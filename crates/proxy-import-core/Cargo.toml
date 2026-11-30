@@ -1,0 +1,16 @@
+[package]
+name = "proxy-import-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Importer registry, detection and dispatch"
+
+[features]
+default = []
+base64-subscriptions = ["dep:base64"]
+
+[dependencies]
+base64 = { workspace = true, optional = true }
+proxy-import-api.workspace = true
+proxy-import-report.workspace = true

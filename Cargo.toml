@@ -1,0 +1,33 @@
+[workspace]
+resolver = "3"
+members = [
+  "crates/proxy-import-model",
+  "crates/proxy-import-report",
+  "crates/proxy-import-api",
+  "crates/proxy-import-core",
+  "crates/proxy-import-share-link",
+  "crates/proxy-import-structured",
+  "crates/proxy-import-mihomo",
+  "crates/proxy-import-openvpn",
+  "crates/proxy-import",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT"
+
+[workspace.dependencies]
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+serde_yaml = "0.9.34"
+sha2 = "0.11.1"
+thiserror = "2.0.21"
+base64 = "0.23.1"
+percent-encoding = "2.3.2"
+url = "2.5.8"
+proxy-import-model = { path = "crates/proxy-import-model", version = "0.1.0" }
+proxy-import-report = { path = "crates/proxy-import-report", version = "0.1.0" }
+proxy-import-api = { path = "crates/proxy-import-api", version = "0.1.0" }
+proxy-import-core = { path = "crates/proxy-import-core", version = "0.1.0" }

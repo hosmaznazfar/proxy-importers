@@ -1,0 +1,12 @@
+[package]
+name = "proxy-import-model"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Format-independent normalized models for proxy and VPN imports"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true

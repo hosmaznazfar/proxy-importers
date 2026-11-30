@@ -1,0 +1,27 @@
+[package]
+name = "proxy-import"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Feature-selectable facade for reusable proxy and VPN importers"
+
+[features]
+default = ["share-link", "sing-box", "xray", "sip008", "mihomo", "ovpn"]
+share-link = ["dep:proxy-import-share-link", "proxy-import-core/base64-subscriptions"]
+sing-box = ["dep:proxy-import-structured", "proxy-import-structured/sing-box", "proxy-import-core/base64-subscriptions"]
+xray = ["dep:proxy-import-structured", "proxy-import-structured/xray", "proxy-import-core/base64-subscriptions"]
+sip008 = ["dep:proxy-import-structured", "proxy-import-structured/sip008", "proxy-import-core/base64-subscriptions"]
+structured = ["sing-box", "xray", "sip008"]
+mihomo = ["dep:proxy-import-mihomo", "proxy-import-core/base64-subscriptions"]
+ovpn = ["dep:proxy-import-openvpn"]
+
+[dependencies]
+proxy-import-api.workspace = true
+proxy-import-core.workspace = true
+proxy-import-model.workspace = true
+proxy-import-report.workspace = true
+proxy-import-share-link = { path = "../proxy-import-share-link", version = "0.1.0", optional = true }
+proxy-import-structured = { path = "../proxy-import-structured", version = "0.1.0", optional = true, default-features = false }
+proxy-import-mihomo = { path = "../proxy-import-mihomo", version = "0.1.0", optional = true }
+proxy-import-openvpn = { path = "../proxy-import-openvpn", version = "0.1.0", optional = true }

@@ -1,0 +1,14 @@
+[package]
+name = "proxy-import-mihomo"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Mihomo and Clash YAML importer"
+
+[dependencies]
+proxy-import-model.workspace = true
+proxy-import-api.workspace = true
+proxy-import-report.workspace = true
+serde_yaml.workspace = true
+serde_json.workspace = true

@@ -1,0 +1,19 @@
+[package]
+name = "proxy-import-structured"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Structured sing-box, Xray and SIP008 JSON importers"
+
+[features]
+default = ["sing-box", "xray", "sip008"]
+sing-box = []
+xray = []
+sip008 = []
+
+[dependencies]
+proxy-import-model.workspace = true
+proxy-import-api.workspace = true
+proxy-import-report.workspace = true
+serde_json.workspace = true
