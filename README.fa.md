@@ -1,41 +1,46 @@
 # Proxy Importers
 
-<p dir="rtl" lang="fa">**کتابخانه‌ای ماژولار با Rust برای تبدیل پیکربندی‌های پراکسی و VPN به داده‌های قابل استفاده در برنامه‌ها.**</p>
+<p dir="rtl" lang="fa">**یک مجموعه کتابخانه‌ای ماژولار با Rust برای واردسازی پیکربندی‌های پراکسی و VPN.**</p>
 
-<p dir="rtl" lang="fa">Proxy Importers روشی یکپارچه برای خواندن قالب‌های پشتیبانی‌شده در اختیار برنامه‌های Rust قرار می‌دهد. می‌توانید از facade با قابلیت انتخاب feature استفاده کنید یا فقط importerهای موردنیاز را مستقیماً به پروژه اضافه کنید. استفاده از این کتابخانه به proxyctl وابسته نیست.</p>
+<p dir="rtl" lang="fa">Proxy Importers یک API مشترک برای خواندن لینک‌ها، اشتراک‌ها و فایل‌های پیکربندی پشتیبانی‌شده در اختیار برنامه‌های Rust قرار می‌دهد. استفاده از آن مستقل از Proxyctl است. می‌توانید از facade با قابلیت انتخاب feature استفاده کنید یا فقط crateهای موردنیاز را مستقیماً به پروژه اضافه کنید.</p>
 
-**مطالعه به زبان:** [English](README.md) · فارسی · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
-
----
+**زبان:** [English](README.md) · فارسی · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
 
 ## قالب‌های پشتیبانی‌شده
 
-| feature | قالب ورودی |
+| Cargo feature | ورودی |
 |---|---|
-| `share-link` | لینک‌های URI پراکسی و اشتراک‌های متنی Base64 |
+| `share-link` | لینک‌های URI پراکسی و اشتراک متنی Base64 |
 | `sing-box` | خروجی‌های JSON مربوط به sing-box |
-| `xray` | خروجی‌های JSON مربوط به Xray |
+| `xray` | خروجی‌های JSON مربوط به Xray و زیرمجموعه پشتیبانی‌شده TCP HTTP header |
 | `sip008` | JSON استاندارد SIP008 برای Shadowsocks |
 | `mihomo` | فایل YAML مربوط به Mihomo / Clash |
 | `ovpn` | پروفایل‌های OpenVPN با پسوند `.ovpn` |
-| `structured` | feature ترکیبی برای فعال‌سازی `sing-box`، `xray` و `sip008` |
+| `wireguard` | فایل `.conf` مربوط به WireGuard و خروجی‌های سازگار با قالب استاندارد WGTunnel |
+| `amneziawg` | فایل `.conf` مربوط به AmneziaWG |
+| `mobile-cleartext` | داده‌های متنی URI/JSON/Base64 برخی برنامه‌های موبایل و قالب‌های NapsternetV |
+| `mobile-http-injector` | پشتیبانی محدود از خروجی‌های بازشده HTTP Injector با پسوند EHI |
+| `mobile-http-custom` | پشتیبانی محدود از خروجی‌های HTTP Custom با پسوند HC |
+| `mobile-ha-tunnel` | پشتیبانی محدود از خروجی‌های HA Tunnel Plus |
+| `structured` | فعال‌سازی یک‌جای featureهای `sing-box`، `xray` و `sip008` |
 
-facade به‌صورت پیش‌فرض importerهای پشتیبانی‌شده را فعال می‌کند. می‌توانید featureهای پیش‌فرض را غیرفعال کنید و فقط قالب‌های موردنیاز برنامه را بسازید.
+facade به‌صورت پیش‌فرض خانواده‌های importer را فعال می‌کند. برای ساخت سبک‌تر، featureهای پیش‌فرض را غیرفعال کنید. جزئیات وابستگی featureها در [مستند انتخاب feature](docs/FEATURES.md) آمده است.
 
-## افزودن به پروژه Rust
+## محدودیت قالب‌های موبایل
 
-نام crate اصلی facade برابر با `proxy-import` است. نمونه زیر از نسخه فعلی بسته در workspace استفاده می‌کند:
+بخشی از قالب‌های موبایل فقط به‌صورت محدود پشتیبانی می‌شوند. مسیرهای پیاده‌سازی‌شده شامل NapsternetV NPVO1، قالب قدیمی NPVT1، پاکت‌های NPVS نسل ۱ و ۲ با گذرواژه سازنده، برخی خروجی‌های بازشده HTTP Injector EHI، برخی خروجی‌های HTTP Custom HC و خروجی‌های HA Tunnel Plus با گذرواژه کاربر هستند.
+
+این موارد به معنی پشتیبانی از تمام نسل‌ها یا فایل‌های قفل‌شده نیست. رمزگشایی NPVTSUB1، روش‌های جایگزین بازکردن NPVS و محتوای رمزگذاری‌شده TLS Tunnel، DARK TUNNEL VPN و ZIVPN هنوز پشتیبانی نمی‌شود. برخی پروفایل‌های EHI/HC/HA در صورت قفل بودن یا وابستگی به دستگاه رد می‌شوند و بعضی تنظیمات اختصاصی SSH یا payload تبدیل نمی‌شوند. NPVT1 نیز هشدارهای مشخصی درباره رمزنگاری بدون احراز اصالت و اعمال‌نشدن محدودیت‌های قفل دارد. از برخی پسوندها فقط URI/JSON متنی یا یک لایه اشتراک متنی Base64 استخراج می‌شود؛ تشخیص پسوند به‌تنهایی به معنی رمزگشایی موفق نیست.
+
+برای جزئیات دقیق، [وضعیت قالب‌ها](docs/FORMAT_STATUS.md) و [پژوهش قالب‌های موبایل](docs/MOBILE_FORMAT_RESEARCH.md) را ببینید.
+
+## استفاده از facade
+
+نسخه فعلی در workspace برابر `1.0.0` است. پیش از استفاده به‌عنوان وابستگی منتشرشده، وجود همین نسخه را در registry بررسی کنید.
 
 ```toml
 [dependencies]
-proxy-import = { version = "0.1.0", default-features = false, features = ["ovpn"] }
-```
-
-برای فعال‌سازی چند قالب:
-
-```toml
-[dependencies]
-proxy-import = { version = "0.1.0", default-features = false, features = [
+proxy-import = { version = "1.0.0", default-features = false, features = [
   "share-link",
   "sing-box",
   "mihomo",
@@ -43,39 +48,44 @@ proxy-import = { version = "0.1.0", default-features = false, features = [
 ] }
 ```
 
-نسخه بالا نسخه فعلی بسته در workspace است؛ پیش از استفاده به‌عنوان وابستگی منتشرشده، در دسترس بودن آن را در مخزن بسته‌ها بررسی کنید.
+نمونه واردسازی با registry:
+
+```rust
+use proxy_import::{api::{ImportInput, ImportOptions}, default_registry};
+
+fn import_profile(bytes: &[u8]) -> Result<(), proxy_import::api::ImportError> {
+    let registry = default_registry();
+    let input = ImportInput { name: Some("profile.conf"), bytes };
+    let document = registry.import(&input, &ImportOptions::default())?;
+    let _ = document;
+    Ok(())
+}
+```
 
 ## اجزای workspace
 
-| crate | کاربرد |
-|---|---|
-| `proxy-import-model` | نوع‌های مشترک داده برای گره و پروفایل |
-| `proxy-import-report` | گزارش واردسازی، هشدارها و تشخیص‌های امنیتی |
-| `proxy-import-api` | رابط عمومی importer و گزینه‌ها |
-| `proxy-import-core` | registry، dispatch و رمزگشایی مشترک |
-| `proxy-import-share-link` | واردسازی URI و اشتراک متنی |
-| `proxy-import-structured` | واردسازی JSON مربوط به sing-box، Xray و SIP008 |
-| `proxy-import-mihomo` | واردسازی YAML مربوط به Mihomo / Clash |
-| `proxy-import-openvpn` | واردسازی پروفایل OpenVPN |
-| `proxy-import` | facade با قابلیت انتخاب feature |
+- `proxy-import-model`: مدل مشترک گره‌ها و پروفایل‌ها.
+- `proxy-import-report`: گزارش ساختاریافته، هشدارها و تشخیص‌های امنیتی.
+- `proxy-import-api`: قرارداد عمومی importer، گزینه‌ها و خطاها.
+- `proxy-import-core`: registry و dispatch.
+- crateهای اختصاصی لینک، JSON ساختاریافته، Mihomo، OpenVPN و WireGuard.
+- `proxy-import-mobile-cleartext`: پردازش محدود payloadهای موبایل و استخراج داده‌های متنی پشتیبانی‌شده.
+- `proxy-import-mobile-decryptors`: primitiveهای رمزگشایی مجزا همراه با مجوزهای مربوط.
+- `proxy-import`: facade با قابلیت انتخاب feature.
 
-می‌توانید از facade استفاده کنید یا مستقیماً به یک crate وابسته شوید و آن را با `ImporterRegistry` ثبت کنید.
+## خروجی و سازگاری
 
-## کار با پیکربندی‌های غیرقابل اعتماد
+نتیجه واردسازی شامل گره‌های نرمال‌شده، پروفایل مشترک اختیاری و گزارش واردسازی است. هشدارها ساختار مشخصی دارند و می‌توان آن‌ها را به پیام ساده برای کاربر یا جزئیات توسعه‌دهنده تبدیل کرد.
 
-فایل‌های پیکربندی ممکن است شامل اطلاعات محرمانه، مقادیر غیرمنتظره یا ارجاع به منابع خارجی باشند. فایل‌هایی را که از منبع ناشناس دریافت می‌کنید، غیرقابل اعتماد در نظر بگیرید.
+موفقیت در تشخیص یا واردسازی به معنی سازگاری قطعی با تمام coreهای پراکسی نیست. برخی پروتکل‌ها فقط به شکل URL عمومی حفظ می‌شوند و هشدار سازگاری دارند. برنامه مصرف‌کننده مسئول ذخیره‌سازی، سازگاری با core مقصد و اجرای اتصال است. Proxyctl در حال حاضر رکوردهای نرمال‌شده گره‌ها را ذخیره می‌کند و تنظیمات سطح پروفایل که قابل ذخیره نیستند با هشدار تبدیل ناقص گزارش می‌شوند.
 
-- importerها اسکریپت یا فرمان موجود در داده‌های واردشده را اجرا نمی‌کنند.
-- فایل‌های منبع اصلی فقط خوانده می‌شوند و تغییر نمی‌کنند.
-- اطلاعات محرمانه در گزارش‌های عادی و جزئیات توسعه‌دهنده پوشانده می‌شوند.
-- هشدارها ساختار یکسانی دارند تا برنامه بتواند پیام خوانا، شدت و محل هشدار را نگه دارد.
-- محدودیت‌های پردازش و قواعد منابع خارجی بخشی از مدل امنیتی هستند.
+## امنیت
 
-پیش از پذیرش فایل‌های غیرقابل اعتماد در برنامه، [الزامات امنیتی](docs/SECURITY.md) را بخوانید.
+فایل‌های ناشناس را ورودی غیرقابل اعتماد در نظر بگیرید. importerها از پردازش محدودشده استفاده می‌کنند، فرمان یا اسکریپت واردشده را اجرا نمی‌کنند و نباید اطلاعات محرمانه را در خطاها، هشدارها یا خروجی debug افشا کنند. این کتابخانه داده واردشده را در پایگاه داده ذخیره نمی‌کند و قفل برنامه یا دستگاه را دور نمی‌زند. [الزامات امنیتی](docs/SECURITY.md) را مطالعه کنید.
 
-## ساخت و آزمون از کد منبع
+## ساخت و آزمون
 
-این مخزن یک Rust workspace است. از پوشه اصلی پروژه اجرا کنید:
+از پوشه اصلی workspace اجرا کنید:
 
 ```sh
 cargo check --workspace --all-features
@@ -83,22 +93,6 @@ cargo test --workspace --all-features
 cargo clippy --workspace --all-features -- -D warnings
 ```
 
-برای بررسی مجموعه کوچک‌تری از قابلیت‌ها:
-
-```sh
-cargo check -p proxy-import --no-default-features --features ovpn
-```
-
-برای ساخت مستندات API روی سیستم خود:
-
-```sh
-cargo doc --workspace --no-deps --open
-```
-
-## وضعیت پروژه
-
-این workspace در حال حاضر importerهای share-link، JSON ساختاریافته، YAML مربوط به Mihomo و پروفایل‌های OpenVPN را همراه با API، مدل و crateهای گزارش مشترک ارائه می‌کند. با گسترش پروژه ممکن است API و قالب‌های پشتیبانی‌شده تغییر کنند.
-
 ## مجوز
 
-به فایل [LICENSE-MIT](LICENSE-MIT) مراجعه کنید.
+به [LICENSE-MIT](LICENSE-MIT) و اعلان مجوز اجزای مستقل مراجعه کنید. برخی decoderهای موبایل شرایط مجوز جداگانه دارند؛ پیش از فعال‌سازی یا بازتوزیع آن‌ها، اعلان مربوط را بررسی کنید.
