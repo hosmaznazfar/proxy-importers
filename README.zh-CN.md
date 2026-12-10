@@ -26,11 +26,11 @@ Proxy Importers 为 Rust 应用提供统一 API，用于读取受支持的链接
 
 facade 默认启用上述 importer 家族。若要减少依赖，可关闭默认 features。具体 feature 关系和示例请参阅[功能选择文档](docs/FEATURES.md)。
 
-## 移动端格式的支持边界
+## 移动端格式兼容性
 
-部分移动端格式仅有有限支持。目前实现的路径包括 NapsternetV NPVO1、文档记录的旧版 NPVT1 容器、使用创建者密码的 NPVS Gen-1/Gen-2、部分已解锁的 HTTP Injector EHI 和 HTTP Custom HC 导出，以及使用用户密码的 HA Tunnel Plus 导出。
+常见移动端格式具有较广泛的实际导入支持，尤其是 NapsternetV 和 HTTP Custom 的常见变体，包括 `.nvpm`、`.nvpt` 和 `.hc` 文件。根据用户的实际测试，这些格式在已测试案例中约有 90% 能够成功导入。该比例仅反映这批测试文件的观察结果，并非对所有文件或版本的兼容性保证。
 
-这并不代表支持所有版本或受保护的导出文件。NPVTSUB1、其他 NPVS 解锁方式，以及 TLS Tunnel、DARK TUNNEL VPN 和 ZIVPN 的加密容器目前不能解密。若 EHI/HC/HA 配置被锁定或绑定到设备，部分配置会被拒绝；某些应用专属 SSH/payload 设置也不会被转换。NPVT1 会明确警告其加密缺少认证，并且锁定策略不会由本库执行。部分扩展名只支持提取明文 URI/JSON 或单层 Base64 文本订阅。仅凭扩展名识别绝不等于成功解码。
+少见变体、受保护或绑定设备的配置、其他解密/解锁方式，以及部分应用专属设置仍可能不受支持或只能部分转换。已知例外包括 NPVTSUB1、部分 NPVS 解锁路径，以及 TLS Tunnel、DARK TUNNEL VPN 和 ZIVPN 的加密容器。成功导入表示配置数据已被提取并转换，并不保证所有设置都被保留，也不保证所有目标代理核心都能运行。被跳过的条目和转换限制会通过导入报告说明。
 
 详细信息请参阅[格式状态](docs/FORMAT_STATUS.md)和[移动端格式研究](docs/MOBILE_FORMAT_RESEARCH.md)。
 
