@@ -26,11 +26,11 @@ Proxy Importers gives Rust applications a shared API for reading supported links
 
 The facade's default feature set enables the importer families listed above. Disable default features to build a smaller dependency set. See [feature selection](docs/FEATURES.md) for exact feature relationships and examples.
 
-## Mobile-format support has important limits
+## Mobile-format compatibility
 
-Some mobile formats are only partially supported. Current implemented paths include NapsternetV NPVO1, the documented legacy NPVT1 container, creator-passphrase NPVS Gen-1/Gen-2 envelopes, selected unlocked HTTP Injector EHI exports, selected HTTP Custom HC exports, and user-passphrase HA Tunnel Plus exports.
+Mobile configuration import is broadly supported across the common NapsternetV and HTTP Custom variants, including `.nvpm`, `.nvpt` and `.hc` files. In the user's real-world testing, these formats imported successfully in roughly 90% of tested cases. This is an observed result from that test set, not a universal compatibility guarantee or a formal benchmark.
 
-This does **not** mean every generation or protected export is supported. NPVTSUB1, alternate NPVS unlock methods, and encrypted TLS Tunnel, DARK TUNNEL VPN and ZIVPN containers remain unsupported for decryption. Some EHI/HC/HA profiles are rejected when locked or device-bound, and several app-specific SSH/payload settings are not mapped. NPVT1 also has explicit warnings about unauthenticated encryption and lock-policy handling. Cleartext URI/JSON or a single Base64 text-subscription layer may be extracted from selected extensions; an extension match alone is never treated as a successful decode.
+Some less common variants, protected or device-bound profiles, alternate encryption/unlock methods, and app-specific settings can still be unsupported or only partially mapped. Known examples include NPVTSUB1 and some NPVS unlock paths, as well as encrypted TLS Tunnel, DARK TUNNEL VPN and ZIVPN containers. A successful import means the configuration data was extracted and represented; it does not guarantee that every setting is preserved or that every destination proxy core can run it. The importer reports skipped entries and conversion limitations rather than treating an extension match alone as a successful decode.
 
 See [format status](docs/FORMAT_STATUS.md) and [mobile-format research](docs/MOBILE_FORMAT_RESEARCH.md) for generation-by-generation details, evidence and limitations.
 
