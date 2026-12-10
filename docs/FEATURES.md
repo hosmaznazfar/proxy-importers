@@ -24,31 +24,31 @@ The share-link importer recognizes the schemes advertised by the installed Thron
 OpenVPN only:
 
 ```toml
-proxy-import = { version = "0.1", default-features = false, features = ["ovpn"] }
+proxy-import = { version = "1.0.0", default-features = false, features = ["ovpn"] }
 ```
 
 WireGuard only:
 
 ```toml
-proxy-import = { version = "0.1", default-features = false, features = ["wireguard"] }
+proxy-import = { version = "1.0.0", default-features = false, features = ["wireguard"] }
 ```
 
 AmneziaWG only:
 
 ```toml
-proxy-import = { version = "0.1", default-features = false, features = ["amneziawg"] }
+proxy-import = { version = "1.0.0", default-features = false, features = ["amneziawg"] }
 ```
 
 Cleartext mobile payloads only:
 
 ```toml
-proxy-import = { version = "0.1", default-features = false, features = ["mobile-cleartext"] }
+proxy-import = { version = "1.0.0", default-features = false, features = ["mobile-cleartext"] }
 ```
 
 Multiple formats:
 
 ```toml
-proxy-import = { version = "0.1", default-features = false, features = ["share-link", "sing-box", "mihomo", "ovpn", "wireguard", "amneziawg", "mobile-cleartext"] }
+proxy-import = { version = "1.0.0", default-features = false, features = ["share-link", "sing-box", "mihomo", "ovpn", "wireguard", "amneziawg", "mobile-cleartext"] }
 ```
 
 ## WireGuard-family scope
