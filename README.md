@@ -28,9 +28,9 @@ The facade's default feature set enables the importer families listed above. Dis
 
 ## Mobile-format compatibility
 
-Mobile configuration import is broadly supported across the common NapsternetV and HTTP Custom variants, including `.nvpm`, `.nvpt` and `.hc` files. In the user's real-world testing, these formats imported successfully in roughly 90% of tested cases. This is an observed result from that test set, not a universal compatibility guarantee or a formal benchmark.
+Mobile configuration import has broad practical coverage for common NapsternetV and HTTP Custom variants, including `.nvpm`, `.nvpt` and `.hc` files. The user reports approximately 90% success across the mobile-format cases tested, while the broader real-world importer-file test set is approximately 95% successful overall. These are observed results from those samples, not universal compatibility guarantees or formal benchmarks.
 
-Some less common variants, protected or device-bound profiles, alternate encryption/unlock methods, and app-specific settings can still be unsupported or only partially mapped. Known examples include NPVTSUB1 and some NPVS unlock paths, as well as encrypted TLS Tunnel, DARK TUNNEL VPN and ZIVPN containers. A successful import means the configuration data was extracted and represented; it does not guarantee that every setting is preserved or that every destination proxy core can run it. The importer reports skipped entries and conversion limitations rather than treating an extension match alone as a successful decode.
+The remaining compatibility-hardening set includes NPVS/NPVT generation and unlock edge cases, broader real-world `.ovpn` verification, and individual files that failed in the user's test set. Some less common variants, protected or device-bound profiles, alternate encryption/unlock methods, and app-specific settings remain unsupported or only partially mapped. Known examples include NPVTSUB1 and some NPVS unlock paths, as well as encrypted TLS Tunnel, DARK TUNNEL VPN and ZIVPN containers. A successful import means the configuration data was extracted and represented; it does not guarantee that every setting is preserved or that every destination proxy core can run it. The importer reports skipped entries and conversion limitations rather than treating an extension match alone as a successful decode.
 
 See [format status](docs/FORMAT_STATUS.md) and [mobile-format research](docs/MOBILE_FORMAT_RESEARCH.md) for generation-by-generation details, evidence and limitations.
 
@@ -77,6 +77,12 @@ fn import_profile(bytes: &[u8]) -> Result<(), proxy_import::api::ImportError> {
 - `proxy-import`: optional feature-selectable facade.
 
 Individual crates can also be integrated directly. See [architecture](docs/ARCHITECTURE.md), [feature selection](docs/FEATURES.md) and [importer development](docs/IMPORTER_DEVELOPMENT.md).
+
+## Integration and validation status
+
+The library is integrated into Proxyctl as its shared importer implementation. Proxyctl constructs the public import input, invokes the registry, and consumes the structured document/report; parsing remains owned by this workspace rather than duplicated in Proxyctl. The two repositories are maintained independently. Remaining work is format compatibility hardening, not a redesign of the integration.
+
+The reported approximately 95% success rate refers to the user's tested file sample and should not be generalized to every version, export mode, or encrypted profile. Keep unresolved files as regression fixtures with secrets removed, and distinguish parser acceptance from per-core runtime compatibility.
 
 ## API output and compatibility
 
