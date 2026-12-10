@@ -1,6 +1,6 @@
 # Cargo feature selection
 
-The `proxy-import` facade allows format selection at compile time. Consumers can disable defaults and select formats they need. Its default feature set includes all importer families, including WireGuard, AmneziaWG and mobile import. NapsternetV NPVO1, the documented three-chunk NPVT1 legacy container, creator-passphrase NPVS Gen-1/Gen-2, unlocked HTTP Injector EHI Xray/V2Ray exports, and HTTP Custom HC Xray/V2Ray exports are implemented with explicit generation and lock limits; NPVTSUB1, remaining proprietary mobile formats and alternate NPVS unlock methods are explicitly partial; unsupported known encrypted families receive format-specific diagnostics rather than generic unknown-format errors.
+The `proxy-import` facade allows format selection at compile time. Consumers can disable defaults and select formats they need. Its default feature set includes all importer families, including WireGuard, AmneziaWG and mobile import. Common NapsternetV and HTTP Custom inputs—including `.nvpm`, `.nvpt` and `.hc`—have broad practical import coverage; user real-world testing reports successful imports in roughly 90% of tested cases. This is an observed result, not a universal guarantee. Less common generations, protected/device-bound profiles, alternate unlock methods and some app-specific settings remain known limitations; unsupported known encrypted families receive format-specific diagnostics rather than generic unknown-format errors.
 
 | Feature | Format |
 |---|---|
@@ -12,7 +12,7 @@ The `proxy-import` facade allows format selection at compile time. Consumers can
 | `ovpn` | OpenVPN client profiles |
 | `wireguard` | WireGuard and standard syntax-compatible WGTunnel .conf |
 | `amneziawg` | AmneziaWG .conf |
-| `mobile-cleartext` | Mobile cleartext URI/JSON/Base64 and NapsternetV NPVO1/NPVT1/NPVS |
+| `mobile-cleartext` | Mobile URI/JSON/Base64 payloads and NapsternetV variants, including `.nvpm` and `.nvpt` |
 | `mobile-http-injector` | HTTP Injector EHI unlocked Xray/V2Ray exports |
 | `mobile-http-custom` | HTTP Custom HC modern/legacy Xray/V2Ray exports and manual-key legacy SSH profiles |
 | `mobile-ha-tunnel` | HA Tunnel Plus .hat/.ha user-passphrase Xray/V2Ray/share-link exports |
@@ -62,7 +62,7 @@ proxy-import = { version = "1.0.0", default-features = false, features = ["share
 
 ## Mobile cleartext scope
 
-The `mobile-cleartext` importer accepts supported URI strings in clear text, JSON string values, or one Base64-encoded UTF-8 subscription layer inside selected mobile config extensions. It decodes NapsternetV NPVO1 open JSON exports and maps VLESS, VMess, Trojan and Shadowsocks profiles only when every non-empty setting has a verified mapping. Creator-passphrase NPVS Gen-1/Gen-2 envelopes use authenticated decryption. The documented three-chunk NPVT1 legacy container is also decoded, with strict structural validation and explicit warnings that its custom counter-mode encryption has no authentication tag and that preserved lockConfig restrictions are not enforced. NPVTSUB1, NPVS AppKey/recipient-key unlock, and other proprietary encrypted, password-locked or device-locked exports remain unsupported. Extension matching alone is never reported as a successful import.
+The `mobile-cleartext` importer handles the supported mobile URI/JSON/Base64 payloads and NapsternetV variants, including `.nvpm` and `.nvpt`. Common `.nvpm`, `.nvpt` and `.hc` cases have broad practical coverage, while some uncommon generations, protected/device-bound exports, alternate unlock methods and app-specific settings remain unsupported or only partially mapped. The importer validates decoded content and reports skipped entries or conversion warnings; extension matching alone is never reported as a successful import.
 
 ## Registry dispatch
 
