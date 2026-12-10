@@ -8,23 +8,34 @@ use proxy_import_model::{OptionEntry, Protocol, ProxyNode, SecretString};
 use super::super::ParseError;
 
 pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
-    let url = Url::parse(input).map_err(|_| ParseError::MalformedUrl)?;
+    let url = Url::parse(input).map_err(|error| match error {
+        url::ParseError::InvalidPort => ParseError::InvalidPort,
+        url::ParseError::EmptyHost => ParseError::MissingServerOrPort,
+        _ => ParseError::MalformedUrl,
+    })?;
     let server = url
         .host_str()
         .filter(|host| !host.is_empty())
         .ok_or(ParseError::MissingServerOrPort)?
         .to_ascii_lowercase();
-    let port = url.port().ok_or(ParseError::MissingServerOrPort)?;
+    let port = url
+        .port_or_known_default()
+        .ok_or(ParseError::MissingServerOrPort)?;
+    if port == 0 {
+        return Err(ParseError::InvalidPort);
+    }
 
     let username = decode_component(url.username())?;
     let password = url.password().map(decode_component).transpose()?;
+    // URI query components are not application/x-www-form-urlencoded data:
+    // a literal '+' is a plus unless it was explicitly percent-encoded.
+    // `Url::query_pairs()` treats '+' as a space, which corrupts common
+    // password, plugin, obfs, and transport values copied from clients.
     let mut entries = url
-        .query_pairs()
-        .map(|(key, value)| OptionEntry {
-            key: key.into_owned(),
-            value: serde_json::Value::String(value.into_owned()),
-        })
-        .collect::<Vec<_>>();
+        .query()
+        .map(parse_query_entries)
+        .transpose()?
+        .unwrap_or_default();
     if protocol == Protocol::WireGuard {
         for entry in &mut entries {
             entry.key = match entry.key.as_str() {
@@ -48,6 +59,32 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
             };
         }
     }
+    // Keep semantics encoded in non-canonical client schemes instead of
+    // flattening every alias into an indistinguishable protocol node.
+    let source_scheme = input
+        .split_once("://")
+        .map(|(scheme, _)| scheme.to_ascii_lowercase())
+        .unwrap_or_default();
+    let scheme_metadata = match source_scheme.as_str() {
+        "https" => Some(("tls", "true")),
+        "naive+https" => Some(("transport", "https")),
+        "naive+quic" => Some(("transport", "quic")),
+        "socks4" => Some(("socks_version", "4")),
+        "socks4a" => Some(("socks_version", "4a")),
+        "socks5h" => Some(("remote_dns", "true")),
+        "hysteria2+realm" => Some(("url_variant", "realm")),
+        "hysteria2+realm+http" => Some(("url_variant", "realm+http")),
+        _ => None,
+    };
+    if let Some((key, value)) = scheme_metadata
+        && !entries.iter().any(|entry| entry.key == key)
+    {
+        entries.push(OptionEntry {
+            key: key.into(),
+            value: serde_json::Value::String(value.into()),
+        });
+    }
+
     let mut options = BTreeMap::new();
     for entry in &entries {
         if let Some(value) = entry.value.as_str() {
@@ -81,6 +118,21 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
             (non_empty_secret(username), password.map(SecretString::new))
         }
         Protocol::AnyTls => (None, non_empty_secret(username)),
+        Protocol::Snell
+        | Protocol::ShadowTls
+        | Protocol::Ssh
+        | Protocol::Mieru
+        | Protocol::TrustTunnel
+        | Protocol::Masque
+        | Protocol::ShadowQuic
+        | Protocol::Sudoku
+        | Protocol::OpenVpn
+        | Protocol::OpenConnect
+        | Protocol::Dnstt
+        | Protocol::VayDns
+        | Protocol::MasterDns
+        | Protocol::PingTunnel
+        | Protocol::Chain => (non_empty_secret(username), password.map(SecretString::new)),
         Protocol::Socks | Protocol::Http | Protocol::Naive => {
             (non_empty_secret(username), password.map(SecretString::new))
         }
@@ -103,16 +155,7 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
                 });
             (public_key.map(SecretString::new), private_key)
         }
-        Protocol::Shadowsocks
-        | Protocol::ShadowsocksR
-        | Protocol::Snell
-        | Protocol::Ssh
-        | Protocol::Mieru
-        | Protocol::TrustTunnel
-        | Protocol::Masque
-        | Protocol::ShadowQuic
-        | Protocol::Sudoku
-        | Protocol::OpenVpn => {
+        Protocol::Shadowsocks | Protocol::ShadowsocksR => {
             return Err(ParseError::UnsupportedScheme);
         }
     };
@@ -136,6 +179,20 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
     .with_option_entries(entries))
 }
 
+fn parse_query_entries(query: &str) -> Result<Vec<OptionEntry>, ParseError> {
+    query
+        .split('&')
+        .filter(|pair| !pair.is_empty())
+        .map(|pair| {
+            let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
+            Ok(OptionEntry {
+                key: decode_component(key)?,
+                value: serde_json::Value::String(decode_component(value)?),
+            })
+        })
+        .collect()
+}
+
 fn decode_component(value: &str) -> Result<String, ParseError> {
     percent_decode_str(value)
         .decode_utf8()
@@ -150,6 +207,112 @@ fn non_empty_secret(value: String) -> Option<SecretString> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reports_out_of_range_or_malformed_ports_as_invalid_port() {
+        for input in [
+            "vless://uuid@example.com:65536",
+            "vless://uuid@example.com:not-a-port",
+        ] {
+            assert_eq!(parse(input, Protocol::Vless), Err(ParseError::InvalidPort));
+        }
+    }
+
+    #[test]
+    fn accepts_client_scheme_aliases_without_losing_protocol_identity() {
+        for (scheme, expected) in [
+            ("socks4", Protocol::Socks),
+            ("socks4a", Protocol::Socks),
+            ("socks5h", Protocol::Socks),
+            ("hy2", Protocol::Hysteria2),
+            ("hysteria2+realm", Protocol::Hysteria2),
+            ("hysteria2+realm+http", Protocol::Hysteria2),
+            ("naive+https", Protocol::Naive),
+            ("naive+quic", Protocol::Naive),
+            ("wg", Protocol::WireGuard),
+        ] {
+            let url = format!("{scheme}://user:pass@example.com:443?mode=fixture");
+            let node = parse(&url, expected).unwrap_or_else(|error| panic!("{scheme}: {error:?}"));
+            assert_eq!(node.protocol, expected, "{scheme}");
+            assert_eq!(node.option("mode").unwrap(), "fixture", "{scheme}");
+            match scheme {
+                "socks4" => assert_eq!(
+                    node.options.get("socks_version").map(String::as_str),
+                    Some("4")
+                ),
+                "socks4a" => assert_eq!(
+                    node.options.get("socks_version").map(String::as_str),
+                    Some("4a")
+                ),
+                "socks5h" => assert_eq!(
+                    node.options.get("remote_dns").map(String::as_str),
+                    Some("true")
+                ),
+                "hysteria2+realm" => assert_eq!(
+                    node.options.get("url_variant").map(String::as_str),
+                    Some("realm")
+                ),
+                "hysteria2+realm+http" => {
+                    assert_eq!(
+                        node.options.get("url_variant").map(String::as_str),
+                        Some("realm+http")
+                    )
+                }
+                "naive+https" => assert_eq!(
+                    node.options.get("transport").map(String::as_str),
+                    Some("https")
+                ),
+                "naive+quic" => assert_eq!(
+                    node.options.get("transport").map(String::as_str),
+                    Some("quic")
+                ),
+                _ => {}
+            }
+        }
+    }
+
+    #[test]
+    fn accepts_ipv6_endpoints_and_percent_encoded_credentials() {
+        let node = parse(
+            "trojan://p%40ss%3Aword@[2001:db8::1]:443?sni=cdn.example#edge%20node",
+            Protocol::Trojan,
+        )
+        .unwrap();
+        assert_eq!(node.server, "[2001:db8::1]");
+        assert_eq!(node.secret.as_ref().unwrap().expose(), "p@ss:word");
+        assert_eq!(node.name.as_deref(), Some("edge node"));
+    }
+
+    #[test]
+    fn preserves_literal_plus_and_percent_encoded_query_values() {
+        let node = parse(
+            "vless://uuid@example.com:443?password=a+b%2Bc&plugin=obfs-local%3Bobfs%3Dhttp%3Bobfs-host%3Dcdn.example",
+            Protocol::Vless,
+        )
+        .unwrap();
+
+        assert_eq!(node.option_entries[0].value, "a+b+c");
+        assert_eq!(
+            node.option_entries[1].value,
+            "obfs-local;obfs=http;obfs-host=cdn.example"
+        );
+    }
+
+    #[test]
+    fn preserves_empty_and_repeated_query_parameters() {
+        let node = parse(
+            "vless://uuid@example.com:443?flag&empty=&alpn=h2&alpn=http%2F1.1",
+            Protocol::Vless,
+        )
+        .unwrap();
+
+        assert_eq!(node.option_entries.len(), 4);
+        assert_eq!(node.option_entries[0].key, "flag");
+        assert_eq!(node.option_entries[0].value, "");
+        assert_eq!(node.option_entries[1].key, "empty");
+        assert_eq!(node.option_entries[2].value, "h2");
+        assert_eq!(node.option_entries[3].value, "http/1.1");
+    }
 
     #[test]
     fn preserves_repeated_query_parameters_in_order() {

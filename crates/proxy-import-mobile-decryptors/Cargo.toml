@@ -1,0 +1,32 @@
+[package]
+name = "proxy-import-mobile-decryptors"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file = "LICENSES.md"
+description = "Isolated local decoders for selected encrypted mobile tunnel export formats"
+
+[features]
+default = []
+ehi = []
+hc = []
+ha-tunnel = []
+
+[dependencies]
+aes = "0.9.3"
+aes-legacy = { package = "aes", version = "0.8.4" }
+argon2 = { version = "0.6.0", default-features = false, features = ["alloc", "kdf"] }
+base64.workspace = true
+cbc = "0.2.1"
+chacha20 = { version = "0.10.2", default-features = false, features = ["legacy"] }
+chacha20poly1305 = { version = "0.11.0", default-features = false, features = ["alloc"] }
+cipher = "0.5.2"
+ecb = { version = "0.1.2", features = ["alloc"] }
+hex = "0.4.3"
+hex-literal = "1.1.0"
+regex = "1.13.1"
+serde_json.workspace = true
+sha2.workspace = true
+sha1 = "0.10.6"
+thiserror.workspace = true
+xxtea = "0.2.0"

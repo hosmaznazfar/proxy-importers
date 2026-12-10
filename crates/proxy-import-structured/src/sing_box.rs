@@ -2,25 +2,56 @@
 use proxy_import_model::{OptionEntry, Protocol, ProxyNode};
 use serde_json::Value;
 
-use super::common::{credentials_valid, entries, has_only_keys, node, proto, push_string_option};
+use super::common::{
+    credentials_valid, entries, has_only_keys, node, optional_bool, optional_number,
+    optional_string, optional_string_or_array, proto, push_string_option,
+};
 
 fn parse_singbox_tls(value: Option<&Value>) -> Option<Vec<OptionEntry>> {
     let Some(tls) = value else {
         return Some(Vec::new());
     };
     let object = tls.as_object()?;
-    if !has_only_keys(
-        tls,
-        &[
-            "enabled",
-            "server_name",
-            "insecure",
-            "disable_sni",
-            "alpn",
-            "utls",
-            "reality",
-        ],
-    ) {
+    if !optional_bool(object.get("enabled"))
+        || !optional_bool(object.get("insecure"))
+        || !optional_bool(object.get("disable_sni"))
+        || !optional_string(object.get("server_name"))
+        || !optional_string_or_array(object.get("alpn"))
+        || !has_only_keys(
+            tls,
+            &[
+                "enabled",
+                "server_name",
+                "insecure",
+                "disable_sni",
+                "alpn",
+                "utls",
+                "reality",
+                "engine",
+                "min_version",
+                "max_version",
+                "cipher_suites",
+                "curve_preferences",
+                "certificate",
+                "certificate_path",
+                "certificate_sha256",
+                "certificate_public_key_sha256",
+                "client_certificate",
+                "client_certificate_path",
+                "client_key",
+                "client_key_path",
+                "fragment",
+                "fragment_fallback_delay",
+                "record_fragment",
+                "kernel_tx",
+                "kernel_rx",
+                "handshake_timeout",
+                "ech",
+                "spoof",
+                "spoof_method",
+            ],
+        )
+    {
         return None;
     }
     if object.get("enabled").and_then(Value::as_bool) == Some(false) {
@@ -33,24 +64,53 @@ fn parse_singbox_tls(value: Option<&Value>) -> Option<Vec<OptionEntry>> {
     push_string_option(&mut entries, "sni", object.get("server_name"));
     push_string_option(&mut entries, "alpn", object.get("alpn"));
     push_string_option(&mut entries, "insecure", object.get("insecure"));
+    // Preserve advanced sing-box TLS settings verbatim in a namespaced form.
+    // The shared node model can retain these even when a downstream core does
+    // not yet expose a first-class mapping for every option.
+    for key in [
+        "engine",
+        "min_version",
+        "max_version",
+        "cipher_suites",
+        "curve_preferences",
+        "certificate",
+        "certificate_path",
+        "certificate_sha256",
+        "certificate_public_key_sha256",
+        "client_certificate",
+        "client_certificate_path",
+        "client_key",
+        "client_key_path",
+        "fragment",
+        "fragment_fallback_delay",
+        "record_fragment",
+        "kernel_tx",
+        "kernel_rx",
+        "handshake_timeout",
+        "ech",
+        "spoof",
+        "spoof_method",
+    ] {
+        if let Some(value) = object.get(key) {
+            entries.push(OptionEntry {
+                key: format!("tls_{key}"),
+                value: value.clone(),
+            });
+        }
+    }
     if let Some(value) = object.get("disable_sni").and_then(Value::as_bool) {
         entries.push(OptionEntry {
             key: "disable_sni".into(),
             value: Value::String(value.to_string()),
         });
     }
-    push_string_option(
-        &mut entries,
-        "congestion_control",
-        object.get("congestion_control"),
-    );
-    push_string_option(&mut entries, "udp_relay_mode", object.get("udp_relay_mode"));
-    push_string_option(&mut entries, "heartbeat", object.get("heartbeat"));
     if let Some(utls) = object.get("utls") {
         let utls = utls.as_object()?;
-        if !utls
-            .keys()
-            .all(|key| ["enabled", "fingerprint"].contains(&key.as_str()))
+        if !optional_bool(utls.get("enabled"))
+            || !optional_string(utls.get("fingerprint"))
+            || !utls
+                .keys()
+                .all(|key| ["enabled", "fingerprint"].contains(&key.as_str()))
         {
             return None;
         }
@@ -60,9 +120,13 @@ fn parse_singbox_tls(value: Option<&Value>) -> Option<Vec<OptionEntry>> {
     }
     if let Some(reality) = object.get("reality") {
         let reality = reality.as_object()?;
-        if !reality
-            .keys()
-            .all(|key| ["enabled", "public_key", "short_id", "server_name"].contains(&key.as_str()))
+        if !optional_bool(reality.get("enabled"))
+            || !optional_string(reality.get("public_key"))
+            || !optional_string(reality.get("short_id"))
+            || !optional_string(reality.get("server_name"))
+            || !reality.keys().all(|key| {
+                ["enabled", "public_key", "short_id", "server_name"].contains(&key.as_str())
+            })
         {
             return None;
         }
@@ -118,6 +182,12 @@ fn parse_singbox_transport(value: Option<&Value>, protocol: Protocol) -> Option<
     }];
     match kind {
         "ws" => {
+            if !optional_string(object.get("path"))
+                || !optional_number(object.get("max_early_data"))
+                || !optional_string(object.get("early_data_header_name"))
+            {
+                return None;
+            }
             push_string_option(&mut entries, "path", object.get("path"));
             if let Some(headers) = object.get("headers") {
                 let headers = headers.as_object()?;
@@ -125,6 +195,9 @@ fn parse_singbox_transport(value: Option<&Value>, protocol: Protocol) -> Option<
                     return None;
                 }
                 if let Some(host) = headers.get("Host").or_else(|| headers.get("host")) {
+                    if !host.is_string() {
+                        return None;
+                    }
                     push_string_option(&mut entries, "host", Some(host));
                 }
                 if headers.keys().any(|key| !key.eq_ignore_ascii_case("host")) {
@@ -135,9 +208,16 @@ fn parse_singbox_transport(value: Option<&Value>, protocol: Protocol) -> Option<
             push_string_option(&mut entries, "eh", object.get("early_data_header_name"));
         }
         "grpc" => {
+            if !optional_string(object.get("service_name")) {
+                return None;
+            }
             push_string_option(&mut entries, "serviceName", object.get("service_name"));
         }
         "http" | "h2" => {
+            if !optional_string(object.get("path")) || !optional_string_or_array(object.get("host"))
+            {
+                return None;
+            }
             push_string_option(&mut entries, "path", object.get("path"));
             if let Some(host) = object.get("host") {
                 let host = match host {
@@ -156,6 +236,9 @@ fn parse_singbox_transport(value: Option<&Value>, protocol: Protocol) -> Option<
             }
         }
         "httpupgrade" => {
+            if !optional_string(object.get("host")) || !optional_string(object.get("path")) {
+                return None;
+            }
             push_string_option(&mut entries, "host", object.get("host"));
             push_string_option(&mut entries, "path", object.get("path"));
         }

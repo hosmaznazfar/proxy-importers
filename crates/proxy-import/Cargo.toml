@@ -4,10 +4,11 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+repository.workspace = true
 description = "Feature-selectable facade for reusable proxy and VPN importers"
 
 [features]
-default = ["share-link", "sing-box", "xray", "sip008", "mihomo", "ovpn"]
+default = ["share-link", "sing-box", "xray", "sip008", "mihomo", "ovpn", "wireguard", "amneziawg", "mobile-cleartext", "mobile-http-injector", "mobile-http-custom", "mobile-ha-tunnel"]
 share-link = ["dep:proxy-import-share-link", "proxy-import-core/base64-subscriptions"]
 sing-box = ["dep:proxy-import-structured", "proxy-import-structured/sing-box", "proxy-import-core/base64-subscriptions"]
 xray = ["dep:proxy-import-structured", "proxy-import-structured/xray", "proxy-import-core/base64-subscriptions"]
@@ -15,13 +16,21 @@ sip008 = ["dep:proxy-import-structured", "proxy-import-structured/sip008", "prox
 structured = ["sing-box", "xray", "sip008"]
 mihomo = ["dep:proxy-import-mihomo", "proxy-import-core/base64-subscriptions"]
 ovpn = ["dep:proxy-import-openvpn"]
+wireguard = ["dep:proxy-import-wireguard", "proxy-import-wireguard/wireguard"]
+amneziawg = ["dep:proxy-import-wireguard", "proxy-import-wireguard/amneziawg"]
+mobile-cleartext = ["dep:proxy-import-mobile-cleartext", "proxy-import-mobile-cleartext/napsternetv-structured"]
+mobile-http-injector = ["mobile-cleartext", "proxy-import-mobile-cleartext/http-injector"]
+mobile-http-custom = ["mobile-cleartext", "proxy-import-mobile-cleartext/http-custom"]
+mobile-ha-tunnel = ["mobile-cleartext", "proxy-import-mobile-cleartext/ha-tunnel"]
 
 [dependencies]
 proxy-import-api.workspace = true
 proxy-import-core.workspace = true
 proxy-import-model.workspace = true
 proxy-import-report.workspace = true
-proxy-import-share-link = { path = "../proxy-import-share-link", version = "0.1.0", optional = true }
-proxy-import-structured = { path = "../proxy-import-structured", version = "0.1.0", optional = true, default-features = false }
-proxy-import-mihomo = { path = "../proxy-import-mihomo", version = "0.1.0", optional = true }
-proxy-import-openvpn = { path = "../proxy-import-openvpn", version = "0.1.0", optional = true }
+proxy-import-share-link = { path = "../proxy-import-share-link", version = "1.0.0", optional = true }
+proxy-import-structured = { path = "../proxy-import-structured", version = "1.0.0", optional = true, default-features = false }
+proxy-import-mihomo = { path = "../proxy-import-mihomo", version = "1.0.0", optional = true }
+proxy-import-openvpn = { path = "../proxy-import-openvpn", version = "1.0.0", optional = true }
+proxy-import-wireguard = { path = "../proxy-import-wireguard", version = "1.0.0", optional = true, default-features = false }
+proxy-import-mobile-cleartext = { path = "../proxy-import-mobile-cleartext", version = "1.0.0", optional = true, default-features = false }

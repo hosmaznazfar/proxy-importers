@@ -1,0 +1,28 @@
+[package]
+name = "proxy-import-mobile-cleartext"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "NapsternetV, HA Tunnel Plus, HTTP Injector, HTTP Custom, and cleartext mobile tunnel importers"
+
+[features]
+default = ["napsternetv-structured"]
+napsternetv-structured = ["dep:proxy-import-structured", "proxy-import-structured/sing-box", "proxy-import-structured/xray"]
+http-injector = ["dep:proxy-import-mobile-decryptors", "proxy-import-mobile-decryptors/ehi", "dep:proxy-import-structured", "proxy-import-structured/xray"]
+http-custom = ["dep:proxy-import-mobile-decryptors", "proxy-import-mobile-decryptors/hc", "dep:proxy-import-structured", "proxy-import-structured/xray"]
+ha-tunnel = ["dep:proxy-import-mobile-decryptors", "proxy-import-mobile-decryptors/ha-tunnel", "dep:proxy-import-structured", "proxy-import-structured/xray"]
+
+[dependencies]
+proxy-import-model.workspace = true
+proxy-import-api.workspace = true
+proxy-import-report.workspace = true
+proxy-import-share-link.workspace = true
+serde_json.workspace = true
+url.workspace = true
+base64.workspace = true
+percent-encoding.workspace = true
+ring.workspace = true
+proxy-import-mobile-decryptors = { path = "../proxy-import-mobile-decryptors", version = "1.0.0", optional = true, default-features = false }
+proxy-import-structured = { path = "../proxy-import-structured", version = "1.0.0", optional = true, default-features = false }

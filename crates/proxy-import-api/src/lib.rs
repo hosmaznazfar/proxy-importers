@@ -66,7 +66,7 @@ impl Default for ImportOptions {
     fn default() -> Self {
         Self {
             password: None,
-            max_input_bytes: Some(8 * 1024 * 1024),
+            max_input_bytes: Some(32 * 1024 * 1024),
             values: BTreeMap::new(),
         }
     }
@@ -139,7 +139,7 @@ mod tests {
             values: BTreeMap::from([("token".into(), "private-token".into())]),
             ..ImportOptions::default()
         };
-        assert_eq!(options.max_input_bytes, Some(8 * 1024 * 1024));
+        assert_eq!(options.max_input_bytes, Some(32 * 1024 * 1024));
         let debug = format!("{options:?}");
         assert!(!debug.contains("private-password"));
         assert!(!debug.contains("private-token"));

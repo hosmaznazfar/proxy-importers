@@ -15,7 +15,7 @@ pub enum ProfileError {
     ResourceLimitExceeded,
 }
 
-const MAX_JSON_INPUT_BYTES: usize = 8 * 1024 * 1024;
+const MAX_JSON_INPUT_BYTES: usize = 32 * 1024 * 1024;
 pub const MAX_OUTBOUND_ENTRIES: usize = 10_000;
 
 #[derive(Debug, Clone, Eq, PartialEq)]
@@ -119,6 +119,9 @@ fn skip_reason(value: &Value) -> &'static str {
             | "tuic"
             | "anytls"
             | "snell"
+            | "socks"
+            | "socks5"
+            | "http"
     ) {
         return "outbound protocol is not supported";
     }
@@ -319,14 +322,342 @@ mod tests {
         assert!(n[0].secret.is_none());
     }
     #[test]
+    fn singbox_tls_advanced_options_are_preserved_verbatim() {
+        let input = r#"{"outbounds":[{"type":"vless","server":"tls.fixture.invalid","server_port":443,"uuid":"synthetic","tls":{"enabled":true,"server_name":"sni.fixture.invalid","min_version":"1.2","max_version":"1.3","cipher_suites":["TLS_AES_128_GCM_SHA256"],"fragment":true,"fragment_fallback_delay":"500ms","record_fragment":true,"kernel_tx":true,"handshake_timeout":"15s","ech":{"enabled":true,"config":["fixture"]}}}]}"#;
+        let parsed = parse_profile(input).unwrap();
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0].option("tls_min_version").unwrap(), "1.2");
+        assert_eq!(parsed[0].option("tls_max_version").unwrap(), "1.3");
+        assert_eq!(
+            parsed[0]
+                .option_entries
+                .iter()
+                .find(|entry| entry.key == "tls_fragment")
+                .unwrap()
+                .value,
+            serde_json::json!(true)
+        );
+        assert_eq!(parsed[0].option("tls_handshake_timeout").unwrap(), "15s");
+        assert_eq!(
+            parsed[0]
+                .option_entries
+                .iter()
+                .find(|entry| entry.key == "tls_cipher_suites")
+                .unwrap()
+                .value,
+            serde_json::json!(["TLS_AES_128_GCM_SHA256"])
+        );
+        assert_eq!(
+            parsed[0]
+                .option_entries
+                .iter()
+                .find(|entry| entry.key == "tls_ech")
+                .unwrap()
+                .value,
+            serde_json::json!({"enabled":true,"config":["fixture"]})
+        );
+    }
+
+    #[test]
+    fn v2rayn_flattened_xray_outbounds_cover_vless_vmess_shadowsocks_and_socks() {
+        let input = r#"{
+            "outbounds": [
+                {
+                    "protocol": "vless",
+                    "tag": "v2rayn-vless",
+                    "settings": {
+                        "address": "vless.flat.fixture.invalid",
+                        "port": 5856,
+                        "id": "11111111-1111-4111-8111-111111111111",
+                        "encryption": "mlkem768x25519plus.native.0rtt.synthetic-key",
+                        "flow": "xtls-rprx-vision",
+                        "email": "vless-user"
+                    },
+                    "streamSettings": {
+                        "network": "raw",
+                        "security": "reality",
+                        "realitySettings": {
+                            "serverName": "play.google.com",
+                            "fingerprint": "chrome",
+                            "publicKey": "synthetic-reality-key",
+                            "shortId": "f4d2522dc36529d1"
+                        }
+                    }
+                },
+                {
+                    "protocol": "vmess",
+                    "tag": "v2rayn-vmess",
+                    "settings": {
+                        "address": "vmess.flat.fixture.invalid",
+                        "port": 18000,
+                        "id": "22222222-2222-4222-8222-222222222222",
+                        "alterId": 0,
+                        "security": "auto",
+                        "email": "vmess-user"
+                    },
+                    "streamSettings": {
+                        "network": "ws",
+                        "wsSettings": {
+                            "path": "/ws",
+                            "host": "front.fixture.invalid"
+                        }
+                    }
+                },
+                {
+                    "protocol": "shadowsocks",
+                    "tag": "v2rayn-shadowsocks",
+                    "settings": {
+                        "address": "ss.flat.fixture.invalid",
+                        "port": 8388,
+                        "method": "chacha20-ietf-poly1305",
+                        "password": "synthetic-ss-password",
+                        "level": 0,
+                        "ota": false
+                    },
+                    "streamSettings": { "network": "raw" }
+                },
+                {
+                    "protocol": "socks",
+                    "tag": "v2rayn-socks",
+                    "settings": {
+                        "address": "socks.flat.fixture.invalid",
+                        "port": 1080,
+                        "user": "synthetic-user",
+                        "pass": "synthetic-password",
+                        "level": 0
+                    },
+                    "streamSettings": { "network": "raw" },
+                    "mux": { "enabled": false, "concurrency": -1 }
+                },
+                {
+                    "protocol": "vless",
+                    "tag": "v2rayn-xhttp",
+                    "settings": {
+                        "address": "xhttp.flat.fixture.invalid",
+                        "port": 443,
+                        "id": "33333333-3333-4333-8333-333333333333",
+                        "encryption": "none"
+                    },
+                    "streamSettings": {
+                        "network": "xhttp",
+                        "finalmask": { "quicParams": { "congestion": "bbr" } },
+                        "xhttpSettings": {
+                            "mode": "auto",
+                            "path": "/xhttp",
+                            "extra": { "mode": "packet-up", "xPaddingBytes": "100-1000" }
+                        }
+                    }
+                },
+                {
+                    "protocol": "vless",
+                    "tag": "v2rayn-grpc",
+                    "settings": {
+                        "address": "grpc.flat.fixture.invalid",
+                        "port": 443,
+                        "id": "44444444-4444-4444-8444-444444444444",
+                        "encryption": "none"
+                    },
+                    "streamSettings": {
+                        "network": "grpc",
+                        "grpcSettings": {
+                            "serviceName": "proxy.Service",
+                            "idle_timeout": 30,
+                            "health_check_timeout": 20,
+                            "initial_windows_size": 65536,
+                            "permit_without_stream": true,
+                            "multiMode": true
+                        }
+                    }
+                }
+            ]
+        }"#;
+
+        let parsed = parse_profile(input).unwrap();
+        assert_eq!(parsed.len(), 6);
+
+        assert_eq!(parsed[0].protocol, Protocol::Vless);
+        assert_eq!(parsed[0].server, "vless.flat.fixture.invalid");
+        assert_eq!(
+            parsed[0].option("encryption").unwrap(),
+            "mlkem768x25519plus.native.0rtt.synthetic-key"
+        );
+        assert_eq!(parsed[0].option("flow").unwrap(), "xtls-rprx-vision");
+        assert_eq!(parsed[0].option("sni").unwrap(), "play.google.com");
+        assert_eq!(parsed[0].option("pbk").unwrap(), "synthetic-reality-key");
+        assert_eq!(parsed[0].option("sid").unwrap(), "f4d2522dc36529d1");
+
+        assert_eq!(parsed[1].protocol, Protocol::Vmess);
+        assert_eq!(
+            parsed[1]
+                .option_entries
+                .iter()
+                .find(|entry| entry.key == "aid")
+                .unwrap()
+                .value,
+            serde_json::json!(0)
+        );
+        assert_eq!(parsed[1].option("scy").unwrap(), "auto");
+        assert_eq!(parsed[1].option("path").unwrap(), "/ws");
+        assert_eq!(parsed[1].option("host").unwrap(), "front.fixture.invalid");
+
+        assert_eq!(parsed[2].protocol, Protocol::Shadowsocks);
+        assert_eq!(
+            parsed[2].identity.as_ref().unwrap().expose(),
+            "chacha20-ietf-poly1305"
+        );
+        assert_eq!(
+            parsed[2].secret.as_ref().unwrap().expose(),
+            "synthetic-ss-password"
+        );
+
+        assert_eq!(parsed[3].protocol, Protocol::Socks);
+        assert_eq!(
+            parsed[3].identity.as_ref().unwrap().expose(),
+            "synthetic-user"
+        );
+        assert_eq!(
+            parsed[3].secret.as_ref().unwrap().expose(),
+            "synthetic-password"
+        );
+        assert_eq!(
+            parsed[3]
+                .option_entries
+                .iter()
+                .find(|entry| entry.key == "mux")
+                .unwrap()
+                .value,
+            serde_json::json!({ "enabled": false, "concurrency": -1 })
+        );
+
+        assert_eq!(parsed[4].protocol, Protocol::Vless);
+        assert_eq!(parsed[4].option("mode").unwrap(), "auto");
+        assert_eq!(parsed[4].option("path").unwrap(), "/xhttp");
+        let finalmask = parsed[4]
+            .option_entries
+            .iter()
+            .find(|entry| entry.key == "finalmask")
+            .unwrap();
+        assert_eq!(finalmask.value["quicParams"]["congestion"], "bbr");
+        let extra = parsed[4]
+            .option_entries
+            .iter()
+            .find(|entry| entry.key == "extra")
+            .unwrap();
+        assert_eq!(extra.value["xPaddingBytes"], "100-1000");
+
+        assert_eq!(parsed[5].protocol, Protocol::Vless);
+        assert_eq!(parsed[5].option("serviceName").unwrap(), "proxy.Service");
+        assert_eq!(
+            parsed[5]
+                .option_entries
+                .iter()
+                .find(|entry| entry.key == "grpcInitialWindowsSize")
+                .unwrap()
+                .value,
+            serde_json::json!(65536)
+        );
+        assert_eq!(
+            parsed[5]
+                .option_entries
+                .iter()
+                .find(|entry| entry.key == "grpcPermitWithoutStream")
+                .unwrap()
+                .value,
+            serde_json::json!(true)
+        );
+    }
+
+    #[test]
     fn xray_vnext_fixture() {
         let n=parse_profile(r#"{"outbounds":[{"protocol":"vless","tag":"fixture","settings":{"vnext":[{"address":"vnext.invalid","port":443,"users":[{"id":"synthetic","flow":"xtls-rprx-vision"}]}]},"streamSettings":{"network":"tcp","security":"reality","realitySettings":{"serverName":"reality.invalid"}}}]}"#).unwrap();
         assert_eq!(n[0].server, "vnext.invalid");
         assert_eq!(n[0].option("flow").unwrap(), "xtls-rprx-vision");
         assert_eq!(n[0].option("security").unwrap(), "reality");
-        assert_eq!(n[0].option("type").unwrap(), "tcp");
+        assert_eq!(n[0].option("type"), None);
         assert_eq!(n[0].option("sni").unwrap(), "reality.invalid");
     }
+    #[test]
+    fn xray_tcp_http_header_settings_are_preserved_without_dropping_unknown_headers() {
+        let input = r#"{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"tcp-http.fixture.invalid","port":443,"users":[{"id":"synthetic"}]}]},"streamSettings":{"network":"tcp","tcpSettings":{"header":{"type":"http","request":{"path":["/","/index"],"headers":{"Host":["front.fixture.invalid"]}}}}}}]}"#;
+        let parsed = parse_profile(input).unwrap();
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0].option("headerType").unwrap(), "http");
+        assert_eq!(parsed[0].option("path").unwrap(), "/,/index");
+        assert_eq!(parsed[0].option("host").unwrap(), "front.fixture.invalid");
+
+        let extended = input.replace(
+            "\"Host\":[\"front.fixture.invalid\"]",
+            "\"Host\":[\"front.fixture.invalid\"],\"User-Agent\":[\"custom\"],\"Accept-Encoding\":[\"gzip\"],\"Pragma\":\"no-cache\"",
+        );
+        let parsed = parse_profile(&extended).unwrap();
+        let headers = parsed[0].option("tcpHeaders").unwrap();
+        assert_eq!(headers["User-Agent"][0], "custom");
+        assert_eq!(headers["Accept-Encoding"][0], "gzip");
+        assert_eq!(headers["Pragma"], "no-cache");
+    }
+
+    #[test]
+    fn xray_grpc_timeout_tuning_is_preserved_as_optional_node_options() {
+        let input = r#"{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"grpc.fixture.invalid","port":443,"users":[{"id":"synthetic"}]}]},"streamSettings":{"network":"grpc","grpcSettings":{"serviceName":"edge","authority":"front.fixture.invalid","multiMode":false,"idle_timeout":60,"health_check_timeout":20}}}]}"#;
+        let parsed = parse_profile(input).unwrap();
+        assert_eq!(parsed[0].option("serviceName").unwrap(), "edge");
+        assert_eq!(
+            parsed[0].option("authority").unwrap(),
+            "front.fixture.invalid"
+        );
+        assert_eq!(parsed[0].option("grpcIdleTimeout").unwrap(), 60);
+        assert_eq!(parsed[0].option("grpcHealthCheckTimeout").unwrap(), 20);
+    }
+
+    #[test]
+    fn xray_rejects_non_string_network_and_security_fields() {
+        for field in ["network", "security"] {
+            let input = format!(
+                r#"{{"outbounds":[{{"protocol":"vless","settings":{{"vnext":[{{"address":"edge.invalid","port":443,"users":[{{"id":"synthetic"}}]}}]}},"streamSettings":{{"{field}":42}}}}]}}"#
+            );
+            let parsed = parse_profile_detailed(&input).unwrap();
+            assert!(parsed.nodes.is_empty(), "{field}");
+            assert_eq!(parsed.skipped.len(), 1, "{field}");
+        }
+    }
+
+    #[test]
+    fn singbox_rejects_wrong_types_in_tls_and_transport_options() {
+        for tls in [
+            r#"{"enabled":"false","server_name":"sni.invalid"}"#,
+            r#"{"enabled":true,"server_name":443}"#,
+            r#"{"enabled":true,"insecure":"true"}"#,
+            r#"{"enabled":true,"utls":{"enabled":"true","fingerprint":"chrome"}}"#,
+            r#"{"enabled":true,"reality":{"enabled":true,"public_key":123}}"#,
+        ] {
+            let input = format!(
+                r#"{{"outbounds":[{{"type":"vless","server":"edge.invalid","server_port":443,"uuid":"synthetic","tls":{tls}}}]}}"#
+            );
+            let parsed = parse_profile_detailed(&input).unwrap();
+            assert!(parsed.nodes.is_empty(), "{tls}");
+            assert_eq!(parsed.skipped.len(), 1, "{tls}");
+        }
+        let input = r#"{"outbounds":[{"type":"vless","server":"edge.invalid","server_port":443,"uuid":"synthetic","transport":{"type":"ws","path":true}}]}"#;
+        assert!(parse_profile(input).unwrap().is_empty());
+    }
+
+    #[test]
+    fn xray_rejects_wrong_types_in_tls_and_transport_options() {
+        for stream in [
+            r#"{"network":"ws","wsSettings":{"path":true}}"#,
+            r#"{"network":"grpc","grpcSettings":{"serviceName":42,"multiMode":"true"}}"#,
+            r#"{"network":"tcp","security":"tls","tlsSettings":{"allowInsecure":"true"}}"#,
+            r#"{"network":"tcp","security":"reality","realitySettings":{"shortId":123}}"#,
+        ] {
+            let input = format!(
+                r#"{{"outbounds":[{{"protocol":"vless","settings":{{"vnext":[{{"address":"edge.invalid","port":443,"users":[{{"id":"synthetic"}}]}}]}},"streamSettings":{stream}}}]}}"#
+            );
+            let parsed = parse_profile_detailed(&input).unwrap();
+            assert!(parsed.nodes.is_empty(), "{stream}");
+            assert_eq!(parsed.skipped.len(), 1, "{stream}");
+        }
+    }
+
     #[test]
     fn singbox_shadowsocks_keeps_method_and_password_separate() {
         let n=parse_profile(r#"{"outbounds":[{"type":"shadowsocks","server":"ss.invalid","server_port":8388,"method":"chacha20-ietf-poly1305","password":"synthetic-secret"}]}"#).unwrap();
@@ -343,6 +674,28 @@ mod tests {
         assert_eq!(n[0].identity.as_ref().unwrap().expose(), "aes-128-gcm");
         assert_eq!(n[0].secret.as_ref().unwrap().expose(), "synthetic-secret");
     }
+    #[test]
+    fn xray_shadowsocks_accepts_napsternetv_noop_flags_and_tcp_header() {
+        let n = parse_profile(
+            r#"{"outbounds":[{"protocol":"shadowsocks","settings":{"servers":[{"address":"ss.invalid","port":8388,"method":"aes-128-gcm","password":"synthetic-secret","isKeyFile":false,"ota":false,"level":0}]},"streamSettings":{"network":"tcp","tcpSettings":{"header":{"type":"none"}}},"mux":{"enabled":false,"concurrency":-1}}]}"#,
+        ).unwrap();
+        assert_eq!(n[0].server, "ss.invalid");
+        assert_eq!(n[0].identity.as_ref().unwrap().expose(), "aes-128-gcm");
+        assert_eq!(n[0].secret.as_ref().unwrap().expose(), "synthetic-secret");
+    }
+
+    #[test]
+    fn xray_shadowsocks_rejects_key_file_and_ota_modes_without_mapping() {
+        for field in ["isKeyFile", "ota"] {
+            let input = format!(
+                r#"{{"outbounds":[{{"protocol":"shadowsocks","settings":{{"servers":[{{"address":"ss.invalid","port":8388,"method":"aes-128-gcm","password":"synthetic-secret","{field}":true}}]}}}}]}}"#
+            );
+            let parsed = parse_profile_detailed(&input).unwrap();
+            assert!(parsed.nodes.is_empty(), "{field}");
+            assert_eq!(parsed.skipped.len(), 1, "{field}");
+        }
+    }
+
     #[test]
     fn skips_direct() {
         assert_eq!(parse_profile(r#"{"outbounds":[{"type":"direct"},{"type":"vless","server":"x.invalid","server_port":1,"uuid":"x"}]}"#).unwrap().len(),1);

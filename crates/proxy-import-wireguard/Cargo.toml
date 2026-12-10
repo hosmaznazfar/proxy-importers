@@ -1,0 +1,19 @@
+[package]
+name = "proxy-import-wireguard"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "WireGuard and AmneziaWG configuration importer"
+
+[features]
+default = ["wireguard", "amneziawg"]
+wireguard = []
+amneziawg = []
+
+[dependencies]
+proxy-import-model.workspace = true
+proxy-import-api.workspace = true
+proxy-import-report.workspace = true
+serde_json.workspace = true

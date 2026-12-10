@@ -44,8 +44,11 @@ pub fn parse(input: &str) -> Result<ProxyNode, ParseError> {
         .next()
         .ok_or(ParseError::InvalidCredentials)?
         .trim_end_matches('/');
-    if server.is_empty() || port == 0 {
+    if server.is_empty() {
         return Err(ParseError::MissingServerOrPort);
+    }
+    if port == 0 {
+        return Err(ParseError::InvalidPort);
     }
     let password = decode_base64(password_encoded).ok_or(ParseError::InvalidCredentials)?;
     let password = String::from_utf8(password).map_err(|_| ParseError::InvalidCredentials)?;
@@ -124,6 +127,14 @@ fn decode_base64(input: &str) -> Option<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rejects_zero_port_in_ssr_payload() {
+        let password = general_purpose::STANDARD_NO_PAD.encode("password");
+        let payload = format!("ssr.example:0:origin:aes-128-ctr:plain:{password}/");
+        let uri = format!("ssr://{}", general_purpose::URL_SAFE_NO_PAD.encode(payload));
+        assert_eq!(parse(&uri).unwrap_err(), ParseError::InvalidPort);
+    }
 
     #[test]
     fn parses_ssr_uri_with_encoded_password_and_parameters() {

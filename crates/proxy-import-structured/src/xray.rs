@@ -3,7 +3,8 @@ use proxy_import_model::{OptionEntry, Protocol, ProxyNode};
 use serde_json::Value;
 
 use super::common::{
-    credentials_valid, has_only_keys, node, proto, push_option, push_string_option,
+    credentials_valid, has_only_keys, node, optional_bool, optional_number, optional_string,
+    optional_string_or_array, proto, push_option, push_string_option,
 };
 
 /// Convert the Xray streamSettings subset understood by the shared adapters into
@@ -22,6 +23,8 @@ fn parse_xray_stream_settings(
         &[
             "network",
             "security",
+            "finalmask",
+            "tcpSettings",
             "tlsSettings",
             "realitySettings",
             "wsSettings",
@@ -34,19 +37,27 @@ fn parse_xray_stream_settings(
         return None;
     }
     let mut entries = Vec::new();
-    let network = object
-        .get("network")
-        .and_then(Value::as_str)
-        .unwrap_or("tcp");
-    push_string_option(
-        &mut entries,
-        if protocol == Protocol::Vmess {
-            "net"
-        } else {
-            "type"
-        },
-        Some(&Value::String(network.to_owned())),
-    );
+    if let Some(finalmask) = object.get("finalmask") {
+        if !finalmask.is_object() {
+            return None;
+        }
+        push_option(&mut entries, "finalmask", finalmask);
+    }
+    let network = match object.get("network") {
+        Some(value) => value.as_str()?,
+        None => "tcp",
+    };
+    if !matches!(network, "tcp" | "raw") {
+        push_string_option(
+            &mut entries,
+            if protocol == Protocol::Vmess {
+                "net"
+            } else {
+                "type"
+            },
+            Some(&Value::String(network.to_owned())),
+        );
+    }
     match network {
         "tcp" | "raw" => {
             if [
@@ -75,10 +86,21 @@ fn parse_xray_stream_settings(
                 return None;
             }
             let settings = object.get("wsSettings")?;
-            if !has_only_keys(
-                settings,
-                &["path", "headers", "maxEarlyData", "earlyDataHeaderName"],
-            ) {
+            if !optional_string(settings.get("path"))
+                || !optional_string(settings.get("host"))
+                || !optional_number(settings.get("maxEarlyData"))
+                || !optional_string(settings.get("earlyDataHeaderName"))
+                || !has_only_keys(
+                    settings,
+                    &[
+                        "path",
+                        "host",
+                        "headers",
+                        "maxEarlyData",
+                        "earlyDataHeaderName",
+                    ],
+                )
+            {
                 return None;
             }
             if settings
@@ -87,16 +109,22 @@ fn parse_xray_stream_settings(
             {
                 return None;
             }
+            let header_host = settings
+                .get("headers")
+                .and_then(|value| value.get("Host"))
+                .or_else(|| settings.get("headers").and_then(|value| value.get("host")));
+            if header_host.is_some_and(|value| !value.is_string())
+                || settings
+                    .get("host")
+                    .zip(header_host)
+                    .is_some_and(|(direct, header)| direct != header)
+            {
+                return None;
+            }
             push_string_option(&mut entries, "path", settings.get("path"));
             push_string_option(&mut entries, "ed", settings.get("maxEarlyData"));
             push_string_option(&mut entries, "eh", settings.get("earlyDataHeaderName"));
-            let headers = settings.get("headers");
-            if let Some(host) = headers
-                .and_then(|value| value.get("Host"))
-                .or_else(|| headers.and_then(|value| value.get("host")))
-            {
-                push_string_option(&mut entries, "host", Some(host));
-            }
+            push_string_option(&mut entries, "host", settings.get("host").or(header_host));
         }
         "grpc" => {
             if [
@@ -111,11 +139,43 @@ fn parse_xray_stream_settings(
                 return None;
             }
             let settings = object.get("grpcSettings")?;
-            if !has_only_keys(settings, &["serviceName", "authority", "multiMode"]) {
+            if !optional_string(settings.get("serviceName"))
+                || !optional_string(settings.get("authority"))
+                || !optional_bool(settings.get("multiMode"))
+                || !optional_number(settings.get("idle_timeout"))
+                || !optional_number(settings.get("health_check_timeout"))
+                || !optional_number(settings.get("initial_windows_size"))
+                || !optional_bool(settings.get("permit_without_stream"))
+                || !has_only_keys(
+                    settings,
+                    &[
+                        "serviceName",
+                        "authority",
+                        "multiMode",
+                        "idle_timeout",
+                        "health_check_timeout",
+                        "initial_windows_size",
+                        "permit_without_stream",
+                    ],
+                )
+            {
                 return None;
             }
             push_string_option(&mut entries, "serviceName", settings.get("serviceName"));
             push_string_option(&mut entries, "authority", settings.get("authority"));
+            for (source, target) in [
+                ("idle_timeout", "grpcIdleTimeout"),
+                ("health_check_timeout", "grpcHealthCheckTimeout"),
+                ("initial_windows_size", "grpcInitialWindowsSize"),
+                ("permit_without_stream", "grpcPermitWithoutStream"),
+            ] {
+                if let Some(value) = settings.get(source) {
+                    entries.push(OptionEntry {
+                        key: target.into(),
+                        value: value.clone(),
+                    });
+                }
+            }
             if settings.get("multiMode").and_then(Value::as_bool) == Some(true) {
                 entries.push(OptionEntry {
                     key: "mode".into(),
@@ -136,7 +196,10 @@ fn parse_xray_stream_settings(
                 return None;
             }
             let settings = object.get("httpSettings")?;
-            if !has_only_keys(settings, &["path", "host"]) {
+            if !optional_string(settings.get("path"))
+                || !optional_string_or_array(settings.get("host"))
+                || !has_only_keys(settings, &["path", "host"])
+            {
                 return None;
             }
             push_string_option(&mut entries, "path", settings.get("path"));
@@ -169,7 +232,10 @@ fn parse_xray_stream_settings(
                 return None;
             }
             let settings = object.get("httpupgradeSettings")?;
-            if !has_only_keys(settings, &["host", "path"]) {
+            if !optional_string(settings.get("host"))
+                || !optional_string(settings.get("path"))
+                || !has_only_keys(settings, &["host", "path"])
+            {
                 return None;
             }
             push_string_option(&mut entries, "host", settings.get("host"));
@@ -188,7 +254,11 @@ fn parse_xray_stream_settings(
                 return None;
             }
             let settings = object.get("xhttpSettings")?;
-            if !has_only_keys(settings, &["host", "path", "mode", "extra"]) {
+            if !optional_string(settings.get("host"))
+                || !optional_string(settings.get("path"))
+                || !optional_string(settings.get("mode"))
+                || !has_only_keys(settings, &["host", "path", "mode", "extra"])
+            {
                 return None;
             }
             push_string_option(&mut entries, "host", settings.get("host"));
@@ -201,11 +271,98 @@ fn parse_xray_stream_settings(
         _ => return None,
     }
 
-    match object
-        .get("security")
-        .and_then(Value::as_str)
-        .unwrap_or("none")
-    {
+    if let Some(settings) = object.get("tcpSettings") {
+        if !matches!(network, "tcp" | "raw") || !has_only_keys(settings, &["header"]) {
+            return None;
+        }
+        if let Some(header) = settings.get("header") {
+            if !has_only_keys(header, &["type", "request"]) {
+                return None;
+            }
+            let header_type = header.get("type")?.as_str()?;
+            if !matches!(header_type, "none" | "http") {
+                return None;
+            }
+            entries.push(OptionEntry {
+                key: "headerType".into(),
+                value: Value::String(header_type.into()),
+            });
+            if header_type == "http"
+                && let Some(request) = header.get("request")
+            {
+                if !has_only_keys(request, &["path", "headers", "version", "method"]) {
+                    return None;
+                }
+                if request
+                    .get("version")
+                    .is_some_and(|v| v.as_str() != Some("1.1"))
+                    || request
+                        .get("method")
+                        .is_some_and(|v| v.as_str() != Some("GET"))
+                {
+                    return None;
+                }
+                if let Some(path) = request.get("path") {
+                    let paths = path.as_array()?;
+                    if paths.iter().any(|value| value.as_str().is_none()) {
+                        return None;
+                    }
+                    entries.push(OptionEntry {
+                        key: "path".into(),
+                        value: Value::String(
+                            paths
+                                .iter()
+                                .filter_map(Value::as_str)
+                                .collect::<Vec<_>>()
+                                .join(","),
+                        ),
+                    });
+                }
+                if let Some(headers_value) = request.get("headers") {
+                    let headers = headers_value.as_object()?;
+                    if headers.values().any(|value| {
+                        value.as_str().is_none()
+                            && !value.as_array().is_some_and(|items| {
+                                items.iter().all(|item| item.as_str().is_some())
+                            })
+                    }) {
+                        return None;
+                    }
+                    if let Some(host) = headers.get("Host").or_else(|| headers.get("host")) {
+                        let host = match host {
+                            Value::Array(values) => values
+                                .iter()
+                                .map(Value::as_str)
+                                .collect::<Option<Vec<_>>>()?
+                                .join(","),
+                            Value::String(value) => value.clone(),
+                            _ => return None,
+                        };
+                        entries.push(OptionEntry {
+                            key: "host".into(),
+                            value: Value::String(host),
+                        });
+                    }
+                    if headers.keys().any(|key| !key.eq_ignore_ascii_case("host")) {
+                        // Preserve the complete header set for future Xray adapter
+                        // support; the normalized host/path remain directly usable.
+                        entries.push(OptionEntry {
+                            key: "tcpHeaders".into(),
+                            value: headers_value.clone(),
+                        });
+                    }
+                }
+            } else if header.get("request").is_some() {
+                return None;
+            }
+        }
+    }
+
+    let security = match object.get("security") {
+        Some(value) => value.as_str()?,
+        None => "none",
+    };
+    match security {
         "none" => {
             if object.contains_key("tlsSettings") || object.contains_key("realitySettings") {
                 return None;
@@ -220,17 +377,26 @@ fn parse_xray_stream_settings(
                 value: Value::String("tls".into()),
             });
             if let Some(settings) = object.get("tlsSettings") {
-                if !has_only_keys(
-                    settings,
-                    &[
-                        "serverName",
-                        "alpn",
-                        "fingerprint",
-                        "allowInsecure",
-                        "pinnedPeerCertSha256",
-                        "verifyPeerCertByName",
-                    ],
-                ) {
+                if !optional_string(settings.get("serverName"))
+                    || !optional_string_or_array(settings.get("alpn"))
+                    || !optional_string(settings.get("fingerprint"))
+                    || !optional_bool(settings.get("allowInsecure"))
+                    || !optional_bool(settings.get("show"))
+                    || !optional_string_or_array(settings.get("pinnedPeerCertSha256"))
+                    || !optional_string(settings.get("verifyPeerCertByName"))
+                    || !has_only_keys(
+                        settings,
+                        &[
+                            "serverName",
+                            "alpn",
+                            "fingerprint",
+                            "allowInsecure",
+                            "show",
+                            "pinnedPeerCertSha256",
+                            "verifyPeerCertByName",
+                        ],
+                    )
+                {
                     return None;
                 }
                 push_string_option(&mut entries, "sni", settings.get("serverName"));
@@ -250,18 +416,30 @@ fn parse_xray_stream_settings(
                 value: Value::String("reality".into()),
             });
             let settings = object.get("realitySettings")?;
-            if !has_only_keys(
-                settings,
-                &[
-                    "publicKey",
-                    "password",
-                    "shortId",
-                    "serverName",
-                    "fingerprint",
-                    "spiderX",
-                    "mldsa65Verify",
-                ],
-            ) {
+            if !optional_string(settings.get("publicKey"))
+                || !optional_string(settings.get("password"))
+                || !optional_string(settings.get("shortId"))
+                || !optional_string(settings.get("serverName"))
+                || !optional_string(settings.get("fingerprint"))
+                || !optional_string(settings.get("spiderX"))
+                || !optional_string(settings.get("mldsa65Verify"))
+                || !optional_bool(settings.get("allowInsecure"))
+                || !optional_bool(settings.get("show"))
+                || !has_only_keys(
+                    settings,
+                    &[
+                        "publicKey",
+                        "password",
+                        "shortId",
+                        "serverName",
+                        "fingerprint",
+                        "spiderX",
+                        "mldsa65Verify",
+                        "allowInsecure",
+                        "show",
+                    ],
+                )
+            {
                 return None;
             }
             push_string_option(
@@ -283,8 +461,33 @@ fn parse_xray_stream_settings(
 }
 
 pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
-    if !has_only_keys(v, &["protocol", "tag", "settings", "streamSettings"]) {
+    if !has_only_keys(v, &["protocol", "tag", "settings", "streamSettings", "mux"]) {
         return None;
+    }
+    let mux = v.get("mux").filter(|value| !value.is_null());
+    if let Some(mux) = mux {
+        if !has_only_keys(
+            mux,
+            &[
+                "enabled",
+                "concurrency",
+                "xudpConcurrency",
+                "xudpProxyUDP443",
+            ],
+        ) || !optional_bool(mux.get("enabled"))
+            || !optional_number(mux.get("concurrency"))
+            || !optional_number(mux.get("xudpConcurrency"))
+            || !optional_string(mux.get("xudpProxyUDP443"))
+        {
+            return None;
+        }
+        if mux
+            .get("xudpProxyUDP443")
+            .and_then(Value::as_str)
+            .is_some_and(|value| !value.is_empty() && !matches!(value, "reject" | "allow"))
+        {
+            return None;
+        }
     }
     let p = proto(v.get("protocol")?.as_str()?)?;
     if matches!(
@@ -299,34 +502,95 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
         return None;
     }
     let settings = v.get("settings")?;
-    if !has_only_keys(settings, &["vnext", "servers"]) {
+    let flattened = settings.get("address").is_some();
+    if !has_only_keys(
+        settings,
+        &[
+            "vnext",
+            "servers",
+            "address",
+            "port",
+            "users",
+            "id",
+            "flow",
+            "encryption",
+            "alterId",
+            "security",
+            "method",
+            "password",
+            "user",
+            "pass",
+            "level",
+            "email",
+            "ota",
+            "isKeyFile",
+        ],
+    ) {
         return None;
     }
     let vnext = settings.get("vnext").and_then(Value::as_array);
     let servers = settings.get("servers").and_then(Value::as_array);
-    if vnext.is_some() && servers.is_some()
+    if flattened && (vnext.is_some() || servers.is_some())
+        || vnext.is_some() && servers.is_some()
         || vnext.is_some_and(|items| items.len() != 1)
         || servers.is_some_and(|items| items.len() != 1)
     {
         return None;
     }
-    let s = settings
-        .get("vnext")
-        .and_then(Value::as_array)
-        .and_then(|a| a.first())
-        .or_else(|| {
-            settings
-                .get("servers")
-                .and_then(Value::as_array)
-                .and_then(|a| a.first())
-        })
-        .unwrap_or(settings);
+    let s = if flattened {
+        settings
+    } else {
+        settings
+            .get("vnext")
+            .and_then(Value::as_array)
+            .and_then(|a| a.first())
+            .or_else(|| {
+                settings
+                    .get("servers")
+                    .and_then(Value::as_array)
+                    .and_then(|a| a.first())
+            })
+            .unwrap_or(settings)
+    };
     if !has_only_keys(
         s,
         &[
-            "address", "port", "users", "method", "password", "level", "email",
+            "address",
+            "port",
+            "users",
+            "id",
+            "flow",
+            "encryption",
+            "alterId",
+            "security",
+            "method",
+            "password",
+            "user",
+            "pass",
+            "level",
+            "email",
+            "ota",
+            "isKeyFile",
         ],
     ) {
+        return None;
+    }
+    if !optional_bool(s.get("ota"))
+        || !optional_bool(s.get("isKeyFile"))
+        || !optional_string(s.get("id"))
+        || !optional_string(s.get("flow"))
+        || !optional_string(s.get("encryption"))
+        || !optional_number(s.get("alterId"))
+        || !optional_string(s.get("security"))
+        || !optional_string(s.get("method"))
+        || !optional_string(s.get("password"))
+        || !optional_string(s.get("user"))
+        || !optional_string(s.get("pass"))
+        || !optional_string(s.get("email"))
+        || !optional_number(s.get("level"))
+        || s.get("ota").and_then(Value::as_bool) == Some(true)
+        || s.get("isKeyFile").and_then(Value::as_bool) == Some(true)
+    {
         return None;
     }
     let server = s.get("address")?.as_str()?.to_owned();
@@ -334,7 +598,11 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
     if server.trim().is_empty() || port == 0 {
         return None;
     }
-    let users = s.get("users").and_then(Value::as_array);
+    let users = if flattened {
+        None
+    } else {
+        s.get("users").and_then(Value::as_array)
+    };
     if users.is_some_and(|users| users.len() != 1) {
         return None;
     }
@@ -358,10 +626,20 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
         return None;
     }
     let identity = match p {
-        Protocol::Vless | Protocol::Vmess => user.and_then(|u| u.get("id")).and_then(Value::as_str),
+        Protocol::Vless | Protocol::Vmess => {
+            if flattened {
+                s.get("id").and_then(Value::as_str)
+            } else {
+                user.and_then(|u| u.get("id")).and_then(Value::as_str)
+            }
+        }
         Protocol::Shadowsocks => s.get("method").and_then(Value::as_str),
         Protocol::Socks | Protocol::Http => {
-            user.and_then(|u| u.get("user")).and_then(Value::as_str)
+            if flattened {
+                s.get("user").and_then(Value::as_str)
+            } else {
+                user.and_then(|u| u.get("user")).and_then(Value::as_str)
+            }
         }
         _ => None,
     };
@@ -379,47 +657,100 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
         | Protocol::AnyTls
         | Protocol::Juicity => s.get("password").and_then(Value::as_str),
         Protocol::Socks | Protocol::Http | Protocol::Naive => {
-            user.and_then(|u| u.get("pass")).and_then(Value::as_str)
+            if flattened {
+                s.get("pass").and_then(Value::as_str)
+            } else {
+                user.and_then(|u| u.get("pass")).and_then(Value::as_str)
+            }
         }
         Protocol::WireGuard => None,
         Protocol::Snell => v.get("psk").and_then(Value::as_str),
-        Protocol::Ssh
+        Protocol::ShadowTls
+        | Protocol::Ssh
         | Protocol::Mieru
         | Protocol::TrustTunnel
         | Protocol::Masque
         | Protocol::ShadowQuic
         | Protocol::Sudoku
-        | Protocol::OpenVpn => None,
+        | Protocol::OpenVpn
+        | Protocol::OpenConnect
+        | Protocol::Dnstt
+        | Protocol::VayDns
+        | Protocol::MasterDns
+        | Protocol::PingTunnel
+        | Protocol::Chain => None,
     };
-    let name = v.get("tag").and_then(Value::as_str).map(str::to_owned);
+    if let Some(ota) = s.get("ota")
+        && (p != Protocol::Shadowsocks || !ota.is_boolean())
+    {
+        return None;
+    }
+    let name = v
+        .get("tag")
+        .and_then(Value::as_str)
+        .filter(|tag| !tag.is_empty() && *tag != "proxy")
+        .or_else(|| s.get("email").and_then(Value::as_str))
+        .map(str::to_owned);
     let mut e = parse_xray_stream_settings(v.get("streamSettings"), p)?;
-    if let Some(x) = user.and_then(|u| u.get("flow")) {
+    if s.get("ota").and_then(Value::as_bool) == Some(true) {
+        e.push(OptionEntry {
+            key: "ota".into(),
+            value: Value::Bool(true),
+        });
+    }
+    if let Some(mux) = mux {
+        e.push(OptionEntry {
+            key: "mux".into(),
+            value: mux.clone(),
+        });
+    }
+    let flow = if flattened {
+        s.get("flow")
+    } else {
+        user.and_then(|u| u.get("flow"))
+    };
+    if let Some(x) = flow {
         e.push(OptionEntry {
             key: "flow".into(),
             value: x.clone(),
         });
     }
     if p == Protocol::Vmess {
-        if let Some(x) = user.and_then(|u| u.get("alterId")) {
+        let alter_id = if flattened {
+            s.get("alterId")
+        } else {
+            user.and_then(|u| u.get("alterId"))
+        };
+        if let Some(x) = alter_id {
             e.push(OptionEntry {
                 key: "aid".into(),
                 value: x.clone(),
             });
         }
-        if let Some(x) = user.and_then(|u| u.get("security")) {
+        let security = if flattened {
+            s.get("security")
+        } else {
+            user.and_then(|u| u.get("security"))
+        };
+        if let Some(x) = security {
             e.push(OptionEntry {
                 key: "scy".into(),
                 value: x.clone(),
             });
         }
     }
-    if p == Protocol::Vless
-        && let Some(x) = user.and_then(|u| u.get("encryption"))
-    {
-        e.push(OptionEntry {
-            key: "encryption".into(),
-            value: x.clone(),
-        });
+    if p == Protocol::Vless {
+        let encryption = if flattened {
+            s.get("encryption")
+        } else {
+            user.and_then(|u| u.get("encryption"))
+        };
+        if let Some(x) = encryption {
+            e.push(OptionEntry {
+                key: "encryption".into(),
+                value: x.clone(),
+            });
+        }
     }
     if !credentials_valid(p, identity, secret) {
         return None;

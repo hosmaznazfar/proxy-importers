@@ -9,11 +9,15 @@ members = [
   "crates/proxy-import-structured",
   "crates/proxy-import-mihomo",
   "crates/proxy-import-openvpn",
+  "crates/proxy-import-wireguard",
+  "crates/proxy-import-mobile-cleartext",
+  "crates/proxy-import-mobile-decryptors",
   "crates/proxy-import",
 ]
 
 [workspace.package]
-version = "0.1.0"
+version = "1.0.0"
+repository = "https://github.com/hosmaznazfar/proxy-importers"
 edition = "2024"
 rust-version = "1.100"
 license = "MIT"
@@ -27,7 +31,11 @@ thiserror = "2.0.21"
 base64 = "0.23.1"
 percent-encoding = "2.3.2"
 url = "2.5.8"
-proxy-import-model = { path = "crates/proxy-import-model", version = "0.1.0" }
-proxy-import-report = { path = "crates/proxy-import-report", version = "0.1.0" }
-proxy-import-api = { path = "crates/proxy-import-api", version = "0.1.0" }
-proxy-import-core = { path = "crates/proxy-import-core", version = "0.1.0" }
+proxy-import-model = { path = "crates/proxy-import-model", version = "1.0.0" }
+proxy-import-report = { path = "crates/proxy-import-report", version = "1.0.0" }
+proxy-import-api = { path = "crates/proxy-import-api", version = "1.0.0" }
+proxy-import-core = { path = "crates/proxy-import-core", version = "1.0.0" }
+
+proxy-import-share-link = { path = "crates/proxy-import-share-link", version = "1.0.0" }
+
+ring = "0.17.14"

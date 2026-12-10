@@ -1,2 +1,7 @@
 /target
 .DS_Store
+# Local credentials and generated data
+.env
+.env.*
+!.env.example
+*.log

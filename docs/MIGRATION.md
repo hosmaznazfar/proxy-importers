@@ -20,7 +20,7 @@ The importer ecosystem owns:
 
 ## Local development dependency
 
-During the initial extraction, Proxyctl uses a sibling path dependency at `../proxy-importers/crates/proxy-import`. Before publishing or pushing the Proxyctl dependency change, publish the importer repository to the chosen Git remote and replace the local path dependency with a pinned Git or crates.io dependency. Do not leave a sibling path dependency in a distributable Proxyctl revision.
+During initial extraction and local validation, Proxyctl may use a sibling path dependency. Distributable builds must use a pinned Git revision or a published crates.io version; do not rely on a sibling folder. Git dependencies on private repositories require the consuming environment to configure access.
 
 ## Compatibility gate
 

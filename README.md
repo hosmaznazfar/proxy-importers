@@ -4,6 +4,7 @@
 
 Proxy Importers gives Rust applications one consistent way to read supported proxy formats. Use the feature-selectable facade for convenience, or integrate individual importer crates when you want tighter control. It can be used independently of proxyctl.
 
+<<<<<<< HEAD
 **Read this page in:** English · [فارسی](README.fa.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
 
 ---
@@ -32,6 +33,56 @@ proxy-import = { version = "0.1.0", default-features = false, features = ["ovpn"
 ```
 
 For example, to enable a few formats:
+=======
+- `proxy-import-model`: shared normalized node and profile model.
+- `proxy-import-report`: structured warnings, security diagnostics and import reports.
+- `proxy-import-api`: public importer contract, options, detection and errors.
+- `proxy-import-core`: explicit registry and dispatch.
+- `proxy-import-share-link`, `proxy-import-structured`, `proxy-import-mihomo`, `proxy-import-openvpn`, `proxy-import-wireguard`: format importers.
+- `proxy-import-mobile-cleartext`: bounded mobile payload import, including NapsternetV NPVO1/NPVT1/NPVS, HA Tunnel Plus passphrase exports, unlocked HTTP Injector EHI Xray/V2Ray exports, HTTP Custom HC Xray/V2Ray exports and manual-key legacy SSH profiles, and cleartext extraction for selected app extensions.
+- `proxy-import-mobile-decryptors`: isolated HA Tunnel/EHI/HC decryption primitives with bundled MIT and custom-license notices, enabled only by their compile-time importer features.
+- `proxy-import`: optional feature-selectable facade.
+
+## Use the facade
+
+```toml
+proxy-import = { version = "0.1", default-features = false, features = ["ovpn", "share-link", "wireguard"] }
+```
+
+Then use the compiled registry:
+
+```rust
+use proxy_import::{api::{ImportInput, ImportOptions}, default_registry};
+
+fn import_profile(profile_bytes: &[u8]) -> Result<(), proxy_import::api::ImportError> {
+    let registry = default_registry();
+    let input = ImportInput { name: Some("profile.conf"), bytes: profile_bytes };
+    let document = registry.import(&input, &ImportOptions::default())?;
+    let _ = document;
+    Ok(())
+}
+```
+
+See [feature selection](docs/FEATURES.md) for all formats, isolated build examples and direct-crate registration.
+
+## Current format coverage
+
+- URI links/subscriptions, including the URL schemes advertised by installed Throne and v2rayN clients; generic protocol URLs are preserved with compatibility warnings when no dedicated converter exists
+- sing-box JSON, Xray JSON, SIP008 JSON
+- Mihomo/Clash YAML
+- OpenVPN .ovpn profiles
+- Standard WireGuard .conf and syntax-compatible WGTunnel exports
+- AmneziaWG .conf with its obfuscation fields
+- NapsternetV NPVO1, NPVT1 legacy containers, and creator-passphrase NPVS Gen-1/Gen-2; cleartext URI/JSON and single-layer Base64 subscriptions in selected mobile tunnel export extensions
+
+NPVTSUB1 and the proprietary encrypted/locked variants of HA Tunnel Plus, HTTP Injector, HTTP Custom, TLS Tunnel, Dark Tunnel and ZIVPN are not decoded. NPVT1 is a legacy three-chunk encrypted container and is supported with explicit warnings about unauthenticated encryption and unenforced lock policy. Other mobile extensions accept only validated cleartext URI/JSON or single-layer Base64 subscription payloads.
+
+See [format status](docs/FORMAT_STATUS.md) for the exact support matrix and limitations.
+
+## Public API and diagnostics
+
+Importers return an `ImportDocument` containing normalized nodes, an optional shared `ImportedProfile` and an `ImportReport`. Warnings are structured once and can be rendered in concise human-readable or detailed developer modes. Developer details must remain redacted; they are not permission to print secrets. The consumer owns persistence, destination-core compatibility, user interaction and runtime behavior.
+>>>>>>> 816172d (commit)
 
 ```toml
 [dependencies]
@@ -43,6 +94,7 @@ proxy-import = { version = "0.1.0", default-features = false, features = [
 ] }
 ```
 
+<<<<<<< HEAD
 The version above describes the current workspace package version; check the package registry before relying on it as a published dependency.
 
 ## How the workspace is organized
@@ -102,3 +154,10 @@ The workspace currently includes share-link, structured JSON, Mihomo YAML, and O
 ## License
 
 See [LICENSE-MIT](LICENSE-MIT).
+=======
+Importers process untrusted files and apply bounded-input handling. Importers never execute imported scripts or commands, never write imported data into a database, and must not expose secrets through errors, warnings or debug output. See [security requirements](docs/SECURITY.md).
+
+## Status and migration
+
+The API remains pre-1.0; see [architecture](docs/ARCHITECTURE.md), [importer development](docs/IMPORTER_DEVELOPMENT.md) and [migration](docs/MIGRATION.md).
+>>>>>>> 816172d (commit)

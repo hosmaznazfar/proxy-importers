@@ -34,7 +34,12 @@ pub fn parse(input: &str) -> Result<ProxyNode, ParseError> {
         .filter(|host| !host.is_empty())
         .ok_or(ParseError::MissingServerOrPort)?
         .to_ascii_lowercase();
-    let port = parsed.port().ok_or(ParseError::MissingServerOrPort)?;
+    let port = parsed
+        .port_or_known_default()
+        .ok_or(ParseError::MissingServerOrPort)?;
+    if port == 0 {
+        return Err(ParseError::InvalidPort);
+    }
 
     let entries = query
         .map(|query| {
@@ -71,17 +76,18 @@ pub fn parse(input: &str) -> Result<ProxyNode, ParseError> {
 }
 
 fn decode_credentials(value: &str) -> Result<String, ParseError> {
-    if let Some(decoded) = decode_base64(value)
+    // Share-link producers commonly percent-encode base64 padding (`=` as `%3D`)
+    // inside the userinfo component. Decode URI escaping before trying base64.
+    let decoded_component = percent_decode_str(value)
+        .decode_utf8()
+        .map_err(|_| ParseError::InvalidCredentials)?;
+    if let Some(decoded) = decode_base64(&decoded_component)
         .and_then(|decoded| String::from_utf8(decoded).ok())
         .filter(|decoded| decoded.contains(':'))
     {
         return Ok(decoded);
     }
-
-    percent_decode_str(value)
-        .decode_utf8()
-        .map(|value| value.into_owned())
-        .map_err(|_| ParseError::InvalidCredentials)
+    Ok(decoded_component.into_owned())
 }
 
 fn decode_component(value: &str) -> Result<Option<String>, ParseError> {
@@ -126,6 +132,23 @@ mod tests {
         assert_eq!(node.server, "ss.example");
         assert_eq!(node.port, 8388);
         assert_eq!(node.name.as_deref(), Some("office"));
+        assert_eq!(
+            node.identity.as_ref().map(|value| value.expose()),
+            Some("chacha20-ietf-poly1305")
+        );
+        assert_eq!(
+            node.secret.as_ref().map(|value| value.expose()),
+            Some("password")
+        );
+    }
+
+    #[test]
+    fn decodes_percent_encoded_base64_padding_in_userinfo() {
+        let credentials = general_purpose::STANDARD.encode("chacha20-ietf-poly1305:password");
+        let escaped = credentials.replace('=', "%3D");
+        let node = parse(&format!("ss://{escaped}@ss.example:8388#escaped-padding")).unwrap();
+        assert_eq!(node.server, "ss.example");
+        assert_eq!(node.port, 8388);
         assert_eq!(
             node.identity.as_ref().map(|value| value.expose()),
             Some("chacha20-ietf-poly1305")

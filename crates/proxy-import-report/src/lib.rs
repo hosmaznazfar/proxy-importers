@@ -232,8 +232,10 @@ fn normalize(k: &str) -> String {
     s.replace(['_', ' '], "-")
 }
 fn is_identity_key(k: &str) -> bool {
+    let normalized = normalize(k);
+    let key = normalized.rsplit(['.', '/']).next().unwrap_or(&normalized);
     matches!(
-        normalize(k).as_str(),
+        key,
         "email"
             | "e-mail"
             | "uuid"
@@ -259,8 +261,10 @@ fn is_identity_key(k: &str) -> bool {
     )
 }
 fn is_credential_key(key: &str) -> bool {
+    let normalized = normalize(key);
+    let key = normalized.rsplit(['.', '/']).next().unwrap_or(&normalized);
     matches!(
-        normalize(key).as_str(),
+        key,
         "password"
             | "passwd"
             | "passphrase"
@@ -278,6 +282,10 @@ fn is_credential_key(key: &str) -> bool {
             | "certificate"
             | "cert"
             | "psk"
+            | "preshared-key"
+            | "presharedkey"
+            | "header-protection-key"
+            | "headerprotectionkey"
             | "secret"
             | "api-key"
             | "apikey"
@@ -440,6 +448,38 @@ mod normalized_secret_tests {
         node.identity = None;
         node.secret = None;
     }
+    #[test]
+    fn namespaced_wireguard_peer_secrets_are_reported_as_credentials() {
+        let node = ProxyNode::new(
+            Protocol::WireGuard,
+            "edge.invalid".into(),
+            51820,
+            None,
+            Some(SecretString::new("public-key")),
+            Some(SecretString::new("private-key")),
+            Default::default(),
+            SecretString::new(""),
+        )
+        .with_option_entries(vec![
+            proxy_import_model::OptionEntry {
+                key: "peer.presharedkey".into(),
+                value: serde_json::json!("sensitive-psk"),
+            },
+            proxy_import_model::OptionEntry {
+                key: "interface.headerprotectionkey".into(),
+                value: serde_json::json!("sensitive-header-key"),
+            },
+        ]);
+        let warnings = analyze_node_security(&node);
+        assert!(warnings.iter().any(|warning| {
+            warning.category == WarningCategory::CredentialExposure
+                && warning.message.contains("credential")
+        }));
+        let rendered = format!("{warnings:?}");
+        assert!(!rendered.contains("sensitive-psk"));
+        assert!(!rendered.contains("sensitive-header-key"));
+    }
+
     #[test]
     fn shadowsocks_method_and_wireguard_public_key_are_not_misclassified_as_identity() {
         let ss = ProxyNode::new(

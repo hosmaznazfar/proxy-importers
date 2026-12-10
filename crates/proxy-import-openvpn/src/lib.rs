@@ -7,8 +7,9 @@ const MAX_REMOTES: usize = 128;
 
 /// Parse an OpenVPN client profile into one node per remote endpoint.
 /// Inline CA/certificate/key and inline username/password blocks are supported. External
-/// credential/certificate files and unsupported directives are rejected rather than guessed.
-pub fn parse_profile(input: &str) -> Result<Vec<ProxyNode>, &'static str> {
+/// credential/certificate files and settings that change the actual tunnel are rejected.
+/// Client-local routing and tuning directives are ignored with explicit conversion warnings.
+fn parse_profile_detailed(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), &'static str> {
     let input = input.strip_prefix('\u{feff}').unwrap_or(input);
     if input.len() > MAX_PROFILE_BYTES {
         return Err("OpenVPN profile exceeds the 2 MiB limit");
@@ -19,18 +20,42 @@ pub fn parse_profile(input: &str) -> Result<Vec<ProxyNode>, &'static str> {
     let mut active_block: Option<String> = None;
     let mut block_content = String::new();
     let mut is_client = false;
+    let mut in_connection = false;
+    let mut external_auth_user_pass = false;
+    let mut ignored_directives = std::collections::BTreeSet::<String>::new();
 
     for line in input.lines() {
         let trimmed = line.trim();
         if let Some(block) = active_block.as_ref() {
             let closing = format!("</{block}>");
             if trimmed.eq_ignore_ascii_case(&closing) {
-                blocks.insert(block.clone(), std::mem::take(&mut block_content));
+                let content = std::mem::take(&mut block_content);
+                if let Some(existing) = blocks.get(block) {
+                    if existing != &content {
+                        return Err("OpenVPN profile contains conflicting repeated inline blocks");
+                    }
+                } else {
+                    blocks.insert(block.clone(), content);
+                }
                 active_block = None;
             } else {
                 block_content.push_str(line);
                 block_content.push('\n');
             }
+            continue;
+        }
+        if trimmed.eq_ignore_ascii_case("</connection>") {
+            if !in_connection {
+                return Err("OpenVPN profile contains an unmatched </connection> block");
+            }
+            in_connection = false;
+            continue;
+        }
+        if trimmed.eq_ignore_ascii_case("<connection>") {
+            if in_connection {
+                return Err("OpenVPN profile contains nested <connection> blocks");
+            }
+            in_connection = true;
             continue;
         }
         if trimmed.is_empty() || trimmed.starts_with('#') || trimmed.starts_with(';') {
@@ -49,8 +74,8 @@ pub fn parse_profile(input: &str) -> Result<Vec<ProxyNode>, &'static str> {
             ) {
                 return Err("OpenVPN profile contains an unsupported inline block");
             }
-            if active_block.is_some() || blocks.contains_key(&block) {
-                return Err("OpenVPN profile contains a repeated or nested inline block");
+            if active_block.is_some() {
+                return Err("OpenVPN profile contains nested inline blocks");
             }
             active_block = Some(block);
             continue;
@@ -97,9 +122,34 @@ pub fn parse_profile(input: &str) -> Result<Vec<ProxyNode>, &'static str> {
                 }
             }
             "auth-user-pass" => {
-                return Err(
-                    "OpenVPN external auth-user-pass files are not imported; use an inline <auth-user-pass> block or Mihomo YAML with explicit credentials",
-                );
+                if !rest.is_empty() {
+                    return Err(
+                        "OpenVPN external auth-user-pass files are not imported; use an inline <auth-user-pass> block with credentials",
+                    );
+                }
+                external_auth_user_pass = true;
+            }
+            // Client-local routing and socket options do not belong in Proxyctl's outbound.
+            "client-cert-not-required"
+            | "connect-retry"
+            | "connect-retry-max"
+            | "inactive"
+            | "mssfix"
+            | "mute-replay-warnings"
+            | "push-peer-info"
+            | "rcvbuf"
+            | "sndbuf"
+            | "setenv"
+            | "script-security"
+            | "route"
+            | "route-delay"
+            | "route-method"
+            | "redirect-gateway"
+            | "dhcp-option"
+            | "lport"
+            | "rport"
+            | "dev-type" => {
+                ignored_directives.insert(key);
             }
             // Common operational directives that do not alter the imported proxy endpoint.
             "resolv-retry"
@@ -117,11 +167,50 @@ pub fn parse_profile(input: &str) -> Result<Vec<ProxyNode>, &'static str> {
             | "allow-pull-fqdn"
             | "pull"
             | "client-to-client" => {}
+            "fast-io" => {
+                ignored_directives.insert(key);
+            }
+            "keepalive" => {
+                if rest.len() != 2 {
+                    return Err("OpenVPN keepalive requires interval and timeout seconds");
+                }
+                let interval = rest[0]
+                    .parse::<u64>()
+                    .ok()
+                    .filter(|value| *value > 0)
+                    .ok_or("OpenVPN keepalive interval is invalid")?;
+                let timeout = rest[1]
+                    .parse::<u64>()
+                    .ok()
+                    .filter(|value| *value > 0)
+                    .ok_or("OpenVPN keepalive timeout is invalid")?;
+                directives.insert("ping".into(), interval.to_string());
+                directives.insert("ping-restart".into(), timeout.to_string());
+            }
+            "compress" => match rest.first().map(|value| value.to_ascii_lowercase()) {
+                None => {
+                    directives.insert("comp-lzo".into(), "yes".into());
+                }
+                Some(value) if value == "lzo" => {
+                    directives.insert("comp-lzo".into(), "yes".into());
+                }
+                Some(value) if value == "stub" || value == "stub-v2" => {
+                    directives.insert("comp-lzo".into(), "no".into());
+                }
+                _ => {
+                    return Err(
+                        "OpenVPN compress mode cannot be represented by Mihomo's comp-lzo option; this compression algorithm is preserved as an unsupported profile rather than silently dropped",
+                    );
+                }
+            },
             _ => return Err("OpenVPN profile contains an unsupported directive"),
         }
     }
     if active_block.is_some() {
         return Err("OpenVPN profile has an unterminated inline block");
+    }
+    if in_connection {
+        return Err("OpenVPN profile has an unterminated <connection> block");
     }
     if !is_client || remotes.is_empty() {
         return Err("OpenVPN profile must contain client and remote directives");
@@ -130,11 +219,8 @@ pub fn parse_profile(input: &str) -> Result<Vec<ProxyNode>, &'static str> {
         .get("ca")
         .filter(|value| !value.trim().is_empty())
         .ok_or("OpenVPN profile requires an inline CA certificate")?;
-    let cert = blocks.get("cert").filter(|value| !value.trim().is_empty());
+    let mut cert = blocks.get("cert").filter(|value| !value.trim().is_empty());
     let key = blocks.get("key").filter(|value| !value.trim().is_empty());
-    if cert.is_some() != key.is_some() {
-        return Err("OpenVPN profile requires both inline client certificate and private key");
-    }
     let auth_user_pass = blocks.get("auth-user-pass").and_then(|value| {
         let mut lines = value.lines().map(str::trim).filter(|line| !line.is_empty());
         let username = lines.next().unwrap_or_default();
@@ -145,14 +231,26 @@ pub fn parse_profile(input: &str) -> Result<Vec<ProxyNode>, &'static str> {
             Some((username.to_owned(), password.to_owned()))
         }
     });
+    if external_auth_user_pass && auth_user_pass.is_none() {
+        return Err(
+            "OpenVPN auth-user-pass requires an external credentials file; Proxyctl needs a two-line inline <auth-user-pass> block",
+        );
+    }
+    if cert.is_some() != key.is_some() {
+        if cert.is_some()
+            && key.is_none()
+            && auth_user_pass.is_some()
+            && ignored_directives.contains("client-cert-not-required")
+        {
+            cert = None;
+            ignored_directives.insert("optional client certificate without a private key".into());
+        } else {
+            return Err("OpenVPN profile requires both inline client certificate and private key");
+        }
+    }
     if cert.is_none() && auth_user_pass.is_none() {
         return Err(
             "OpenVPN profile requires inline client certificate/key or a two-line inline auth-user-pass block",
-        );
-    }
-    if cert.is_some() && auth_user_pass.is_some() {
-        return Err(
-            "OpenVPN profile must choose certificate authentication or auth-user-pass credentials",
         );
     }
     let proto = directives.get("proto").map(String::as_str).unwrap_or("udp");
@@ -194,9 +292,23 @@ pub fn parse_profile(input: &str) -> Result<Vec<ProxyNode>, &'static str> {
     ] {
         if let Some(value) = directives.get(source) {
             entries.retain(|entry| entry.key != target);
+            let option_value = if source == "data-ciphers" {
+                let ciphers = value
+                    .split([':', ','])
+                    .map(str::trim)
+                    .filter(|cipher| !cipher.is_empty())
+                    .map(|cipher| Value::String(cipher.to_owned()))
+                    .collect::<Vec<_>>();
+                if ciphers.is_empty() || ciphers.len() > 32 {
+                    return Err("OpenVPN data-ciphers must contain between 1 and 32 cipher names");
+                }
+                Value::Array(ciphers)
+            } else {
+                Value::String(value.clone())
+            };
             entries.push(OptionEntry {
                 key: target.into(),
-                value: Value::String(value.clone()),
+                value: option_value,
             });
         }
     }
@@ -205,6 +317,9 @@ pub fn parse_profile(input: &str) -> Result<Vec<ProxyNode>, &'static str> {
         value: Value::String(ca.clone()),
     });
     for block in ["cert", "key", "tls-auth", "tls-crypt", "tls-crypt-v2"] {
+        if (block == "cert" && cert.is_none()) || (block == "key" && key.is_none()) {
+            continue;
+        }
         if let Some(value) = blocks.get(block) {
             entries.push(OptionEntry {
                 key: block.into(),
@@ -222,7 +337,7 @@ pub fn parse_profile(input: &str) -> Result<Vec<ProxyNode>, &'static str> {
         let mut node_entries = entries.clone();
         if let Some(remote_proto) = remote_proto {
             let remote_proto = match remote_proto.to_ascii_lowercase().as_str() {
-                "udp" | "udp4" | "udp6" => "udp",
+                "udp" | "udp4" | "udp6" | "udp-client" | "udp4-client" | "udp6-client" => "udp",
                 "tcp" | "tcp-client" | "tcp4-client" | "tcp6-client" => "tcp",
                 _ => return Err("OpenVPN remote protocol must select TCP or UDP"),
             };
@@ -260,14 +375,21 @@ pub fn parse_profile(input: &str) -> Result<Vec<ProxyNode>, &'static str> {
             .with_option_entries(node_entries),
         );
     }
-    Ok(nodes)
+    Ok((nodes, ignored_directives.into_iter().collect()))
+}
+
+pub fn parse_profile(input: &str) -> Result<Vec<ProxyNode>, &'static str> {
+    parse_profile_detailed(input).map(|(nodes, _)| nodes)
 }
 
 use proxy_import_api::{
     DetectionResult, ImportDocument, ImportError, ImportInput, ImportOptions, Importer,
     ImporterMetadata,
 };
-use proxy_import_report::{ImportLocation, analyze_node_security};
+use proxy_import_report::{
+    ImportLocation, ImportWarning, WarningCategory, WarningSeverity, WarningSource,
+    analyze_node_security,
+};
 
 fn report_nodes(nodes: &[ProxyNode], report: &mut proxy_import_report::ImportReport, id: &str) {
     for (index, node) in nodes.iter().enumerate() {
@@ -329,7 +451,8 @@ impl Importer for OpenVpnImporter {
                 "input exceeds the configured size limit".into(),
             ));
         }
-        let nodes = parse_profile(t).map_err(|reason| ImportError::InvalidInput(reason.into()))?;
+        let (nodes, ignored_directives) =
+            parse_profile_detailed(t).map_err(|reason| ImportError::InvalidInput(reason.into()))?;
         let mut doc = ImportDocument {
             source: Some(proxy_import_model::ImportSource {
                 importer_id: "openvpn-profile".into(),
@@ -342,6 +465,23 @@ impl Importer for OpenVpnImporter {
         doc.nodes = nodes;
         doc.report.imported_entries = doc.nodes.len();
         report_nodes(&doc.nodes, &mut doc.report, "openvpn-profile");
+        for directive in ignored_directives {
+            doc.report.push_warning(ImportWarning {
+                source: WarningSource::Conversion,
+                category: WarningCategory::UnsupportedSettings,
+                severity: WarningSeverity::Warning,
+                message: format!(
+                    "OpenVPN directive '{directive}' is not applied; Proxyctl imports the proxy endpoint without changing system routing or client-side socket behavior."
+                ),
+                developer_detail: Some(format!("Ignored OpenVPN directive: {directive}")),
+                location: Some(ImportLocation {
+                    entry: None,
+                    path: Some(directive),
+                    label: Some("OpenVPN profile".into()),
+                }),
+                importer_id: Some("openvpn-profile".into()),
+            });
+        }
         Ok(doc)
     }
 }
@@ -432,6 +572,177 @@ fixture-password
         );
         assert!(nodes[0].option("cert").is_none());
         assert!(nodes[0].option("key").is_none());
+    }
+
+    #[test]
+    fn imports_connection_blocks_and_inline_credentials_with_local_options_warning_data() {
+        let input = r#"client
+<connection>
+remote vpn-connection.example 443 tcp-client
+proto tcp-client
+</connection>
+<ca>
+-----BEGIN CERTIFICATE-----
+synthetic-ca
+-----END CERTIFICATE-----
+</ca>
+<auth-user-pass>
+fixture-user
+fixture-password
+</auth-user-pass>
+auth-user-pass
+connect-retry 3
+redirect-gateway def1
+"#;
+        let (nodes, ignored) = parse_profile_detailed(input).unwrap();
+        assert_eq!(nodes.len(), 1);
+        assert_eq!(nodes[0].server, "vpn-connection.example");
+        assert_eq!(nodes[0].port, 443);
+        assert_eq!(
+            nodes[0].option("proto").and_then(Value::as_str),
+            Some("tcp")
+        );
+        assert_eq!(nodes[0].identity.as_ref().unwrap().expose(), "fixture-user");
+        assert!(ignored.contains(&"connect-retry".to_owned()));
+        assert!(ignored.contains(&"redirect-gateway".to_owned()));
+    }
+
+    #[test]
+    fn maps_keepalive_and_accepts_remote_udp_client_transport() {
+        let input = r#"client
+remote vpn-keepalive.example 8443 udp-client
+proto udp
+keepalive 10 60
+<ca>
+ca
+</ca>
+<auth-user-pass>
+fixture-user
+fixture-password
+</auth-user-pass>
+fast-io
+dev-type tun
+"#;
+        let (nodes, ignored) = parse_profile_detailed(input).unwrap();
+        assert_eq!(nodes.len(), 1);
+        assert_eq!(nodes[0].option("ping").and_then(Value::as_str), Some("10"));
+        assert_eq!(
+            nodes[0].option("ping-restart").and_then(Value::as_str),
+            Some("60")
+        );
+        assert!(ignored.contains(&"fast-io".to_owned()));
+        assert!(ignored.contains(&"dev-type".to_owned()));
+    }
+
+    #[test]
+    fn converts_openvpn_data_ciphers_to_the_mihomo_list_shape() {
+        let input = r#"client
+remote vpn-ciphers.example 443 tcp-client
+data-ciphers AES-256-GCM:AES-128-GCM:CHACHA20-POLY1305
+data-ciphers-fallback AES-256-CBC
+<ca>
+ca
+</ca>
+<auth-user-pass>
+fixture-user
+fixture-password
+</auth-user-pass>
+"#;
+        let nodes = parse_profile(input).unwrap();
+        let ciphers = nodes[0].option("data-ciphers").unwrap();
+        assert_eq!(
+            ciphers,
+            &Value::Array(vec![
+                Value::String("AES-256-GCM".into()),
+                Value::String("AES-128-GCM".into()),
+                Value::String("CHACHA20-POLY1305".into()),
+            ])
+        );
+        assert_eq!(
+            nodes[0]
+                .option("data-ciphers-fallback")
+                .and_then(Value::as_str),
+            Some("AES-256-CBC")
+        );
+    }
+
+    #[test]
+    fn accepts_repeated_identical_inline_blocks_but_rejects_conflicts() {
+        let base = r#"client
+remote vpn-repeat.example 443 tcp-client
+<ca>
+identical-ca
+</ca>
+<ca>
+identical-ca
+</ca>
+<auth-user-pass>
+fixture-user
+fixture-password
+</auth-user-pass>
+<auth-user-pass>
+fixture-user
+fixture-password
+</auth-user-pass>
+"#;
+        assert_eq!(parse_profile(base).unwrap().len(), 1);
+        let conflicting = base.replacen(
+            "<ca>\nidentical-ca\n</ca>\n<auth-user-pass>",
+            "<ca>\ndifferent-ca\n</ca>\n<auth-user-pass>",
+            1,
+        );
+        assert!(parse_profile(&conflicting).is_err());
+    }
+
+    #[test]
+    fn permits_certificate_and_inline_user_pass_together() {
+        let input = r#"client
+remote vpn-both.example 1194 udp
+<ca>
+ca
+</ca>
+<cert>
+cert
+</cert>
+<key>
+key
+</key>
+<auth-user-pass>
+fixture-user
+fixture-password
+</auth-user-pass>
+"#;
+        let nodes = parse_profile(input).unwrap();
+        assert_eq!(nodes.len(), 1);
+        assert!(nodes[0].option("cert").is_some());
+        assert!(nodes[0].option("key").is_some());
+        assert_eq!(nodes[0].identity.as_ref().unwrap().expose(), "fixture-user");
+    }
+
+    #[test]
+    fn optional_certificate_without_key_is_ignored_only_when_explicitly_optional() {
+        let input = r#"client
+remote vpn-optional.example 443 tcp-client
+client-cert-not-required
+<ca>
+ca
+</ca>
+<cert>
+cert
+</cert>
+<auth-user-pass>
+fixture-user
+fixture-password
+</auth-user-pass>
+"#;
+        let (nodes, ignored) = parse_profile_detailed(input).unwrap();
+        assert_eq!(nodes.len(), 1);
+        assert!(nodes[0].option("cert").is_none());
+        assert!(
+            ignored
+                .iter()
+                .any(|entry| entry.contains("optional client certificate"))
+        );
     }
 
     #[test]

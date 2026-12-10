@@ -135,7 +135,33 @@ fn mihomo_plugin_option(v: &Value) -> Option<OptionEntry> {
     })
 }
 
+fn optional_string(value: Option<&Value>) -> bool {
+    value.is_none_or(Value::is_string)
+}
+
+fn optional_string_or_sequence(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| {
+        value.is_string()
+            || value
+                .as_sequence()
+                .is_some_and(|items| items.iter().all(Value::is_string))
+    })
+}
+
 fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>> {
+    // These fields have concrete scalar/container types in Mihomo's schema.
+    // Do not let a YAML number, boolean, or mapping be silently coerced into a
+    // string option (or dropped and interpreted as a default transport).
+    if !optional_string(v.get("network"))
+        || !optional_string(v.get("servername"))
+        || !optional_string(v.get("client-fingerprint"))
+        || !optional_string_or_sequence(v.get("alpn"))
+        || v.get("skip-cert-verify")
+            .is_some_and(|value| !value.is_bool())
+    {
+        return None;
+    }
+
     let mut entries = Vec::new();
     if protocol == Protocol::Vmess {
         push_string_option(&mut entries, "scy", v.get("cipher"));
@@ -152,7 +178,11 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
             }),
             Value::Bool(false) => {}
             Value::Mapping(_) => {
-                if tls.get("enabled").is_some_and(|enabled| !enabled.is_bool())
+                if !optional_string(tls.get("servername"))
+                    || !optional_string(tls.get("server-name"))
+                    || !optional_string_or_sequence(tls.get("alpn"))
+                    || !optional_string(tls.get("client-fingerprint"))
+                    || tls.get("enabled").is_some_and(|enabled| !enabled.is_bool())
                     || values_conflict(tls.get("servername"), tls.get("server-name"))
                     || values_conflict(
                         tls.get("servername").or_else(|| tls.get("server-name")),
@@ -237,7 +267,11 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         }
     }
     if let Some(reality) = v.get("reality-opts") {
-        if !has_only_keys(reality, &["public-key", "short-id", "servername"]) {
+        if !optional_string(reality.get("public-key"))
+            || !optional_string(reality.get("short-id"))
+            || !optional_string(reality.get("servername"))
+            || !has_only_keys(reality, &["public-key", "short-id", "servername"])
+        {
             return None;
         }
         entries.retain(|entry| entry.key != "security");
@@ -251,15 +285,21 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         push_string_option(&mut entries, "fp", v.get("client-fingerprint"));
     }
     if let Some(ws) = v.get("ws-opts") {
-        if !has_only_keys(
-            ws,
-            &[
-                "path",
-                "headers",
-                "max-early-data",
-                "early-data-header-name",
-            ],
-        ) {
+        if !optional_string(ws.get("path"))
+            || !optional_string(ws.get("early-data-header-name"))
+            || ws
+                .get("max-early-data")
+                .is_some_and(|value| !value.is_number())
+            || !has_only_keys(
+                ws,
+                &[
+                    "path",
+                    "headers",
+                    "max-early-data",
+                    "early-data-header-name",
+                ],
+            )
+        {
             return None;
         }
         set_transport_type(&mut entries, protocol, "ws")?;
@@ -270,6 +310,9 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
                 .get(Value::String("Host".into()))
                 .or_else(|| headers.get(Value::String("host".into())))
             {
+                if !host.is_string() {
+                    return None;
+                }
                 push_string_option(&mut entries, "host", Some(host));
             }
             if headers.keys().any(|key| {
@@ -283,7 +326,10 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         push_string_option(&mut entries, "eh", ws.get("early-data-header-name"));
     }
     if let Some(grpc) = v.get("grpc-opts") {
-        if !has_only_keys(grpc, &["grpc-service-name", "grpc-mode"]) {
+        if !optional_string(grpc.get("grpc-service-name"))
+            || !optional_string(grpc.get("grpc-mode"))
+            || !has_only_keys(grpc, &["grpc-service-name", "grpc-mode"])
+        {
             return None;
         }
         set_transport_type(&mut entries, protocol, "grpc")?;
@@ -291,7 +337,10 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         push_string_option(&mut entries, "mode", grpc.get("grpc-mode"));
     }
     if let Some(h2) = v.get("h2-opts") {
-        if !has_only_keys(h2, &["path", "host"]) {
+        if !optional_string(h2.get("path"))
+            || !optional_string_or_sequence(h2.get("host"))
+            || !has_only_keys(h2, &["path", "host"])
+        {
             return None;
         }
         set_transport_type(&mut entries, protocol, "http")?;
@@ -313,7 +362,10 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         }
     }
     if let Some(upgrade) = v.get("http-upgrade-opts") {
-        if !has_only_keys(upgrade, &["host", "path"]) {
+        if !optional_string(upgrade.get("host"))
+            || !optional_string(upgrade.get("path"))
+            || !has_only_keys(upgrade, &["host", "path"])
+        {
             return None;
         }
         set_transport_type(&mut entries, protocol, "httpupgrade")?;
@@ -321,7 +373,11 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         push_string_option(&mut entries, "path", upgrade.get("path"));
     }
     if let Some(xhttp) = v.get("xhttp-opts") {
-        if !has_only_keys(xhttp, &["host", "path", "mode", "extra"]) {
+        if !optional_string(xhttp.get("host"))
+            || !optional_string(xhttp.get("path"))
+            || !optional_string(xhttp.get("mode"))
+            || !has_only_keys(xhttp, &["host", "path", "mode", "extra"])
+        {
             return None;
         }
         set_transport_type(&mut entries, protocol, "xhttp")?;
@@ -333,6 +389,22 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         }
     }
     Some(entries)
+}
+
+fn parse_port(value: &Value) -> Option<u16> {
+    let value = if let Some(value) = value.as_u64() {
+        value
+    } else if let Some(value) = value.as_str() {
+        value.parse::<u64>().ok()?
+    } else {
+        let value = value.as_f64()?;
+        if !value.is_finite() || value.fract() != 0.0 || value < 1.0 {
+            return None;
+        }
+        value as u64
+    };
+    let port = u16::try_from(value).ok()?;
+    (port != 0).then_some(port)
 }
 
 pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
@@ -348,9 +420,7 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
         "trojan" => Protocol::Trojan,
         "ss" | "shadowsocks" => Protocol::Shadowsocks,
         "ssr" => Protocol::ShadowsocksR,
-        "naive" => Protocol::Naive,
         "wireguard" => Protocol::WireGuard,
-        "juicity" => Protocol::Juicity,
         "snell" => Protocol::Snell,
         "ssh" => Protocol::Ssh,
         "mieru" => Protocol::Mieru,
@@ -372,7 +442,7 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
         return None;
     }
     let port: u16 = if let Some(value) = v.get("port") {
-        value.as_u64()?.try_into().ok()?
+        parse_port(value)?
     } else if p == Protocol::OpenVpn {
         1194
     } else if p == Protocol::Mieru {
@@ -388,6 +458,31 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
         return None;
     };
     if server.trim().is_empty() || port == 0 {
+        return None;
+    }
+    if matches!(p, Protocol::WireGuard | Protocol::Masque)
+        && !["ip", "ipv6"].into_iter().any(|key| {
+            v.get(key)
+                .and_then(Value::as_str)
+                .is_some_and(|address| !address.trim().is_empty())
+        })
+    {
+        return None;
+    }
+    if p == Protocol::Mieru
+        && !v
+            .get("transport")
+            .and_then(Value::as_str)
+            .is_some_and(|transport| !transport.trim().is_empty())
+    {
+        return None;
+    }
+    if p == Protocol::OpenVpn
+        && !v
+            .get("ca")
+            .and_then(Value::as_str)
+            .is_some_and(|certificate| !certificate.trim().is_empty())
+    {
         return None;
     }
     let name = v.get("name").and_then(Value::as_str).map(str::to_owned);
@@ -453,7 +548,14 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
                 && secret.is_some_and(|value| !value.trim().is_empty())
         }
         Protocol::Sudoku => identity.is_some_and(|value| !value.trim().is_empty()),
-        Protocol::OpenVpn => true,
+        Protocol::OpenVpn
+        | Protocol::OpenConnect
+        | Protocol::Dnstt
+        | Protocol::VayDns
+        | Protocol::MasterDns
+        | Protocol::PingTunnel
+        | Protocol::Chain
+        | Protocol::ShadowTls => true,
         Protocol::Naive | Protocol::WireGuard | Protocol::Juicity => {
             identity.is_some_and(|value| !value.trim().is_empty())
                 && secret.is_some_and(|value| !value.trim().is_empty())

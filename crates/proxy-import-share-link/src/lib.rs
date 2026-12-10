@@ -25,6 +25,12 @@ pub enum ParseError {
 
 /// Parse one supported proxy URL into a normalized node.
 pub fn parse_proxy_url(input: &str) -> Result<ProxyNode, ParseError> {
+    parse_proxy_url_with_warnings(input).map(|(node, _)| node)
+}
+
+pub fn parse_proxy_url_with_warnings(
+    input: &str,
+) -> Result<(ProxyNode, Option<&'static str>), ParseError> {
     let input = input.trim();
     if input.is_empty() {
         return Err(ParseError::MalformedUrl);
@@ -38,9 +44,52 @@ pub fn parse_proxy_url(input: &str) -> Result<ProxyNode, ParseError> {
     let protocol = Protocol::from_scheme(scheme).ok_or(ParseError::UnsupportedScheme)?;
 
     match protocol {
-        Protocol::Vmess => schemes::vmess::parse(input),
-        Protocol::Shadowsocks => schemes::shadowsocks::parse(input),
-        Protocol::ShadowsocksR => schemes::shadowsocksr::parse(input),
+        Protocol::Vmess => schemes::vmess::parse_with_warnings(input),
+        Protocol::Shadowsocks => match schemes::shadowsocks::parse(input) {
+            Ok(node) => Ok((node, None)),
+            Err(shadowsocks_error) => {
+                // Some Telegram channel exports label a Base64-encoded VMess JSON
+                // object as ss://. Recover only when the complete VMess schema validates;
+                // never reinterpret arbitrary malformed Shadowsocks credentials.
+                let payload = input.strip_prefix("ss://").unwrap_or_default();
+                match schemes::vmess::parse_with_warnings(&format!("vmess://{payload}")) {
+                    Ok((mut node, vmess_warning)) => {
+                        // SNI has no effect without TLS. Some exported VMess JSON
+                        // incorrectly leaves SNI populated while tls is empty; preserve
+                        // the original URL but omit this unusable option with a warning.
+                        let tls_enabled = node.options.get("tls").is_some_and(|value| {
+                            let value = value.trim().to_ascii_lowercase();
+                            !value.is_empty() && !matches!(value.as_str(), "none" | "false" | "0")
+                        });
+                        let ignored_sni = !tls_enabled
+                            && node
+                                .options
+                                .get("sni")
+                                .is_some_and(|value| !value.trim().is_empty());
+                        if ignored_sni {
+                            node.options.remove("sni");
+                            node.option_entries.retain(|entry| entry.key != "sni");
+                        }
+                        let warning = match (ignored_sni, vmess_warning.is_some()) {
+                            (true, true) => {
+                                "The ss:// prefix was incorrect; recovered as VMess. SNI was omitted because TLS is disabled, and the malformed display-name field was omitted."
+                            }
+                            (true, false) => {
+                                "The ss:// prefix was incorrect; recovered as VMess. SNI was omitted because TLS is disabled."
+                            }
+                            (false, true) => {
+                                "The ss:// prefix was incorrect; recovered as VMess. The malformed display-name field was omitted."
+                            }
+                            (false, false) => {
+                                "The ss:// prefix was incorrect; its Base64 payload was valid VMess JSON and was imported as VMess."
+                            }
+                        };
+                        Ok((node, Some(warning)))
+                    }
+                    Err(_) => Err(shadowsocks_error),
+                }
+            }
+        },
         Protocol::Vless
         | Protocol::Trojan
         | Protocol::Hysteria2
@@ -51,15 +100,23 @@ pub fn parse_proxy_url(input: &str) -> Result<ProxyNode, ParseError> {
         | Protocol::Http
         | Protocol::Naive
         | Protocol::WireGuard
-        | Protocol::Juicity => schemes::uri::parse(input, protocol),
-        Protocol::Snell
+        | Protocol::Juicity
+        | Protocol::Snell
+        | Protocol::ShadowTls
         | Protocol::Ssh
         | Protocol::Mieru
         | Protocol::TrustTunnel
         | Protocol::Masque
         | Protocol::ShadowQuic
         | Protocol::Sudoku
-        | Protocol::OpenVpn => Err(ParseError::UnsupportedScheme),
+        | Protocol::OpenVpn
+        | Protocol::OpenConnect
+        | Protocol::Dnstt
+        | Protocol::VayDns
+        | Protocol::MasterDns
+        | Protocol::PingTunnel
+        | Protocol::Chain => schemes::uri::parse(input, protocol).map(|node| (node, None)),
+        Protocol::ShadowsocksR => schemes::shadowsocksr::parse(input).map(|node| (node, None)),
     }
 }
 
@@ -67,10 +124,54 @@ use proxy_import_api::{
     DetectionResult, ImportDocument, ImportError, ImportInput, ImportOptions, Importer,
     ImporterMetadata,
 };
-use proxy_import_report::{ImportLocation, SkippedEntry, analyze_node_security};
+use proxy_import_report::{
+    ImportLocation, ImportWarning, SkippedEntry, WarningCategory, WarningSeverity, WarningSource,
+    analyze_node_security,
+};
 
 fn report_nodes(nodes: &[ProxyNode], report: &mut proxy_import_report::ImportReport, id: &str) {
     for (index, node) in nodes.iter().enumerate() {
+        if matches!(
+            node.protocol,
+            Protocol::Snell
+                | Protocol::ShadowTls
+                | Protocol::Ssh
+                | Protocol::Mieru
+                | Protocol::TrustTunnel
+                | Protocol::Masque
+                | Protocol::ShadowQuic
+                | Protocol::Sudoku
+                | Protocol::OpenVpn
+                | Protocol::OpenConnect
+                | Protocol::Dnstt
+                | Protocol::VayDns
+                | Protocol::MasterDns
+                | Protocol::PingTunnel
+                | Protocol::Chain
+        ) {
+            report.push_warning(proxy_import_report::ImportWarning {
+                source: proxy_import_report::WarningSource::Conversion,
+                category: proxy_import_report::WarningCategory::UnsupportedSettings,
+                severity: proxy_import_report::WarningSeverity::Warning,
+                message: format!("{} URL imported with generic URL-field preservation; validate protocol-specific settings and core compatibility before use.", node.protocol),
+                developer_detail: Some("The URL endpoint, credentials, query parameters, and fragment were retained, but this importer does not yet have a dedicated protocol schema/conversion path for this protocol. A successful import does not guarantee runnable settings in every target core.".into()),
+                location: Some(ImportLocation { entry: Some(index + 1), path: None, label: Some(format!("line/node {}", index + 1)) }),
+                importer_id: Some(id.to_owned()),
+            });
+        }
+        let omitted_standard_http_port = url::Url::parse(node.original_url.expose())
+            .is_ok_and(|url| url.port().is_none() && matches!(url.scheme(), "http" | "https"));
+        if node.protocol == Protocol::Http && omitted_standard_http_port {
+            report.push_warning(proxy_import_report::ImportWarning {
+                source: proxy_import_report::WarningSource::Conversion,
+                category: proxy_import_report::WarningCategory::Other,
+                severity: proxy_import_report::WarningSeverity::Info,
+                message: "HTTP proxy URL imported using its standard port".into(),
+                developer_detail: Some("The source URL omitted its port; the URL parser supplied the scheme's standard port (80 for http, 443 for https).".into()),
+                location: Some(ImportLocation { entry: Some(index + 1), path: None, label: Some(format!("line/node {}", index + 1)) }),
+                importer_id: Some(id.to_owned()),
+            });
+        }
         for mut warning in analyze_node_security(node) {
             warning.importer_id = Some(id.to_owned());
             warning.location = Some(ImportLocation {
@@ -98,6 +199,20 @@ impl Importer for ShareLinkImporter {
                 "trojan://".into(),
                 "ss://".into(),
                 "ssr://".into(),
+                "hysteria://".into(),
+                "hysteria2://".into(),
+                "hy2://".into(),
+                "tuic://".into(),
+                "anytls://".into(),
+                "socks://".into(),
+                "http://".into(),
+                "https://".into(),
+                "naive://".into(),
+                "wireguard://".into(),
+                "mieru://".into(),
+                "shadowtls://".into(),
+                "snell://".into(),
+                "ssh://".into(),
             ],
         }
     }
@@ -107,18 +222,24 @@ impl Importer for ShareLinkImporter {
         };
         let text = text.strip_prefix('\u{feff}').unwrap_or(text);
         let mut has_supported_scheme = false;
+        // Scan the entire bounded input: subscriptions commonly contain more
+        // than 100 comment/invalid lines before the first usable node. Avoid
+        // expensive URL parsing unless the scheme is one we recognize.
         for line in text
             .lines()
-            .take(100)
             .map(str::trim)
             .filter(|line| !line.is_empty() && !line.starts_with('#'))
         {
+            let Some((scheme, _)) = line.split_once("://") else {
+                continue;
+            };
+            if Protocol::from_scheme(scheme).is_none() {
+                continue;
+            }
+            has_supported_scheme = true;
             if parse_proxy_url(line).is_ok() {
                 return DetectionResult::certain("share-link-list");
             }
-            has_supported_scheme |= line
-                .split_once("://")
-                .is_some_and(|(scheme, _)| Protocol::from_scheme(scheme).is_some());
         }
         if has_supported_scheme {
             DetectionResult::probable("share-link-list")
@@ -155,17 +276,47 @@ impl Importer for ShareLinkImporter {
             if line.is_empty() || line.starts_with('#') {
                 continue;
             }
-            match parse_proxy_url(line) {
-                Ok(node) => {
+            match parse_proxy_url_with_warnings(line) {
+                Ok((node, warning)) => {
                     doc.nodes.push(node);
+                    if let Some(message) = warning {
+                        doc.report.push_warning(ImportWarning {
+                            source: WarningSource::Conversion,
+                            category: WarningCategory::LossyConversion,
+                            severity: WarningSeverity::Warning,
+                            message: message.into(),
+                            developer_detail: Some("Only a malformed trailing VMess display-name field was omitted. The server, port, identity, and all fields preceding the display name were parsed normally. The importer does not repair malformed endpoint or credential data.".into()),
+                            location: Some(ImportLocation {
+                                entry: Some(i + 1),
+                                path: None,
+                                label: Some(format!("line {}", i + 1)),
+                            }),
+                            importer_id: Some("share-link".into()),
+                        });
+                    }
                 }
-                Err(_) => doc.report.skipped.push(SkippedEntry {
+                Err(error) => doc.report.skipped.push(SkippedEntry {
                     location: Some(ImportLocation {
                         entry: Some(i + 1),
                         path: None,
                         label: Some(format!("line {}", i + 1)),
                     }),
-                    reason: "line is not a supported proxy share link".into(),
+                    reason: match error {
+                        ParseError::MalformedUrl => "URL is malformed or missing its scheme".into(),
+                        ParseError::UnsupportedScheme => {
+                            "URL scheme is not recognized by the importer".into()
+                        }
+                        ParseError::MissingServerOrPort => {
+                            "URL is missing a server or required endpoint information".into()
+                        }
+                        ParseError::InvalidCredentials => {
+                            "URL credentials or encoded data could not be decoded".into()
+                        }
+                        ParseError::InvalidVmessPayload => {
+                            "VMess payload could not be decoded as valid JSON".into()
+                        }
+                        ParseError::InvalidPort => "URL contains an invalid port".into(),
+                    },
                 }),
             }
         }
@@ -207,6 +358,94 @@ mod tests {
     }
 
     #[test]
+    fn parses_vless_reality_native_mlkem_zero_rtt_configuration() {
+        let link = concat!(
+            "vless://11111111-1111-4111-8111-111111111111@example.com:5856?",
+            "encryption=mlkem768x25519plus.native.0rtt.synthetic-public-key",
+            "&flow=xtls-rprx-vision&security=reality&sni=play.google.com",
+            "&fp=chrome&pbk=synthetic-reality-key&sid=f4d2522dc36529d1",
+            "&type=tcp&headerType=none#native-mlkem-reality"
+        );
+        let node = parse_proxy_url(link).unwrap();
+
+        assert_eq!(node.protocol, Protocol::Vless);
+        assert_eq!(node.server, "example.com");
+        assert_eq!(node.port, 5856);
+        assert_eq!(node.name.as_deref(), Some("native-mlkem-reality"));
+        for (key, expected) in [
+            (
+                "encryption",
+                "mlkem768x25519plus.native.0rtt.synthetic-public-key",
+            ),
+            ("flow", "xtls-rprx-vision"),
+            ("security", "reality"),
+            ("sni", "play.google.com"),
+            ("fp", "chrome"),
+            ("pbk", "synthetic-reality-key"),
+            ("sid", "f4d2522dc36529d1"),
+            ("type", "tcp"),
+            ("headerType", "none"),
+        ] {
+            assert_eq!(
+                node.options.get(key).map(String::as_str),
+                Some(expected),
+                "{key}"
+            );
+        }
+    }
+
+    #[test]
+    fn recovers_base64_vmess_json_mislabeled_with_ss_scheme() {
+        use base64::Engine as _;
+
+        let payload = serde_json::json!({
+            "v": "2",
+            "ps": "fixture-vmess",
+            "add": "example.invalid",
+            "port": "443",
+            "id": "11111111-1111-4111-8111-111111111111",
+            "aid": "0",
+            "net": "tcp",
+            "type": "none",
+            "tls": "",
+            "sni": "community.example.invalid",
+            "scy": "auto"
+        });
+        let encoded = base64::engine::general_purpose::STANDARD.encode(payload.to_string());
+        let link = format!("ss://{encoded}#mislabeled-vmess");
+
+        let (node, warning) = parse_proxy_url_with_warnings(&link).unwrap();
+        assert_eq!(node.protocol, Protocol::Vmess);
+        assert_eq!(node.server, "example.invalid");
+        assert_eq!(node.port, 443);
+        assert_eq!(node.name.as_deref(), Some("fixture-vmess"));
+        assert!(!node.options.contains_key("sni"));
+        assert!(!node.option_entries.iter().any(|entry| entry.key == "sni"));
+        assert!(
+            warning
+                .is_some_and(|message| message.contains("SNI was omitted because TLS is disabled"))
+        );
+
+        let document = ShareLinkImporter
+            .import(
+                &ImportInput {
+                    name: Some("mislabeled.txt"),
+                    bytes: link.as_bytes(),
+                },
+                &ImportOptions::default(),
+            )
+            .unwrap();
+        assert_eq!(document.nodes.len(), 1);
+        assert!(
+            document
+                .report
+                .warnings
+                .iter()
+                .any(|item| item.message.contains("ss:// prefix was incorrect"))
+        );
+    }
+
+    #[test]
     fn parses_trojan_password() {
         let node = parse_proxy_url("trojan://secret@example.com:443?sni=cdn.example#node").unwrap();
         assert_eq!(node.protocol, Protocol::Trojan);
@@ -225,6 +464,147 @@ mod tests {
         let node = parse_proxy_url("hy2://password@example.com:443?sni=example.com").unwrap();
         assert_eq!(node.protocol, Protocol::Hysteria2);
         assert_eq!(node.port, 443);
+    }
+
+    #[test]
+    fn parses_every_conventional_scheme_advertised_by_installed_clients() {
+        let links = [
+            (
+                "anytls://synthetic-password@example.invalid:443",
+                Protocol::AnyTls,
+            ),
+            ("http://user:pass@example.invalid:8080", Protocol::Http),
+            ("https://user:pass@example.invalid", Protocol::Http),
+            (
+                "hy2://synthetic-password@example.invalid:443",
+                Protocol::Hysteria2,
+            ),
+            (
+                "hysteria://example.invalid:443?auth=synthetic-password",
+                Protocol::Hysteria,
+            ),
+            (
+                "hysteria2://synthetic-password@example.invalid:443",
+                Protocol::Hysteria2,
+            ),
+            (
+                "mieru://user:pass@example.invalid:443?transport=TCP",
+                Protocol::Mieru,
+            ),
+            ("naive://user:pass@example.invalid:443", Protocol::Naive),
+            (
+                "shadowtls://user:pass@example.invalid:443",
+                Protocol::ShadowTls,
+            ),
+            (
+                "snell://synthetic-password@example.invalid:443",
+                Protocol::Snell,
+            ),
+            ("socks://user:pass@example.invalid:1080", Protocol::Socks),
+            ("ssh://user:pass@example.invalid:22", Protocol::Ssh),
+            (
+                "trojan://synthetic-password@example.invalid:443",
+                Protocol::Trojan,
+            ),
+            (
+                "tuic://00000000-0000-4000-8000-000000000001:synthetic-password@example.invalid:443",
+                Protocol::Tuic,
+            ),
+            (
+                "vless://00000000-0000-4000-8000-000000000001@example.invalid:443",
+                Protocol::Vless,
+            ),
+            (
+                "wireguard://synthetic-private@example.invalid:51820?publickey=synthetic-public&address=10.0.0.2%2F32",
+                Protocol::WireGuard,
+            ),
+        ];
+        for (link, expected) in links {
+            let node = parse_proxy_url(link).unwrap_or_else(|error| panic!("{link}: {error:?}"));
+            assert_eq!(node.protocol, expected, "{link}");
+            assert_eq!(node.server, "example.invalid", "{link}");
+        }
+    }
+
+    #[test]
+    fn metadata_advertises_all_schemes_found_in_installed_clients() {
+        let formats = ShareLinkImporter.metadata().formats;
+        for scheme in [
+            "anytls://",
+            "http://",
+            "hy2://",
+            "hysteria://",
+            "hysteria2://",
+            "mieru://",
+            "naive://",
+            "shadowtls://",
+            "snell://",
+            "socks://",
+            "ss://",
+            "ssh://",
+            "trojan://",
+            "tuic://",
+            "vless://",
+            "vmess://",
+            "wireguard://",
+        ] {
+            assert!(formats.iter().any(|format| format == scheme), "{scheme}");
+        }
+    }
+
+    #[test]
+    fn accepts_additional_client_url_schemes_with_generic_preservation_and_warnings() {
+        for scheme in [
+            "snell",
+            "shadowtls",
+            "ssh",
+            "mieru",
+            "trusttunnel",
+            "masque",
+            "shadowquic",
+            "sudoku",
+            "openvpn",
+            "openconnect",
+            "dnstt",
+            "vaydns",
+            "masterdns",
+            "ping",
+            "chain",
+        ] {
+            let url = format!("{scheme}://user:pass@example.invalid:443?mode=fixture#name");
+            let node = parse_proxy_url(&url).unwrap_or_else(|error| panic!("{scheme}: {error:?}"));
+            assert_eq!(node.server, "example.invalid", "{scheme}");
+            assert_eq!(node.port, 443, "{scheme}");
+            assert_eq!(node.name.as_deref(), Some("name"), "{scheme}");
+            assert_eq!(node.option("mode").unwrap(), "fixture", "{scheme}");
+            let document = ShareLinkImporter
+                .import(
+                    &ImportInput {
+                        name: Some("links.txt"),
+                        bytes: url.as_bytes(),
+                    },
+                    &ImportOptions::default(),
+                )
+                .unwrap();
+            assert!(
+                document
+                    .report
+                    .warnings
+                    .iter()
+                    .any(|warning| warning.category
+                        == proxy_import_report::WarningCategory::UnsupportedSettings
+                        && warning.message.contains("generic URL-field preservation")),
+                "{scheme}"
+            );
+        }
+    }
+
+    #[test]
+    fn accepts_http_proxy_urls_with_implicit_standard_ports() {
+        let http = parse_proxy_url("http://user:pass@example.com").unwrap();
+        assert_eq!(http.port, 80);
+        let https = parse_proxy_url("https://user:pass@example.com").unwrap();
+        assert_eq!(https.port, 443);
     }
 
     #[test]
@@ -249,6 +629,29 @@ mod importer_contract_tests {
     use super::*;
     use proxy_import_api::DetectionConfidence;
     #[test]
+    fn detection_finds_valid_links_after_more_than_one_hundred_lines() {
+        let mut text = (0..150)
+            .map(|index| format!("invalid-line-{index}"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        text.push_str(
+            "\nvless://11111111-1111-4111-8111-111111111111@late.invalid:443?security=tls",
+        );
+        let importer = ShareLinkImporter;
+        let input = ImportInput {
+            name: Some("large-subscription.txt"),
+            bytes: text.as_bytes(),
+        };
+        assert_eq!(
+            importer.detect(&input).confidence,
+            DetectionConfidence::Certain
+        );
+        let document = importer.import(&input, &ImportOptions::default()).unwrap();
+        assert_eq!(document.nodes.len(), 1);
+        assert_eq!(document.nodes[0].server, "late.invalid");
+    }
+
+    #[test]
     fn detection_scans_past_malformed_lines_and_keeps_partial_import_diagnostics() {
         let text = "not-a-proxy-url\nvless://11111111-1111-4111-8111-111111111111@edge.invalid:443?security=tls";
         let importer = ShareLinkImporter;
@@ -269,6 +672,10 @@ mod importer_contract_tests {
                 .as_ref()
                 .and_then(|l| l.entry),
             Some(1)
+        );
+        assert_eq!(
+            document.report.skipped[0].reason,
+            "URL is malformed or missing its scheme"
         );
     }
 }
