@@ -1,6 +1,8 @@
 # Cargo feature selection
 
-The `proxy-import` facade allows format selection at compile time. Consumers can disable defaults and select formats they need. Its default feature set includes all importer families, including WireGuard, AmneziaWG and mobile import. Common NapsternetV and HTTP Custom inputs—including `.nvpm`, `.nvpt` and `.hc`—have broad practical import coverage; user real-world testing reports successful imports in roughly 90% of tested cases. This is an observed result, not a universal guarantee. Less common generations, protected/device-bound profiles, alternate unlock methods and some app-specific settings remain known limitations; unsupported known encrypted families receive format-specific diagnostics rather than generic unknown-format errors.
+The `proxy-import` facade allows format selection at compile time. Consumers can disable defaults and select formats they need. Its default feature set includes all importer families, including WireGuard, AmneziaWG and mobile import. Common NapsternetV and HTTP Custom inputs—including `.nvpm`, `.nvpt` and `.hc`—have broad practical import coverage. User testing reports approximately 90% success across the tested mobile-format cases and approximately 95% across the broader tested importer-file set. These are observed sample results, not universal guarantees or formal compatibility benchmarks. Less common generations, protected/device-bound profiles, alternate unlock methods and some app-specific settings remain known limitations; unsupported known encrypted families receive format-specific diagnostics rather than generic unknown-format errors.
+
+Feature availability means that the importer is compiled into the consumer; it does not mean every export generation has been decoded or validated against a real device-produced fixture. In particular, NPVS/NPVT variants and individual real-world files remain under compatibility hardening, and OpenVPN needs broader end-to-end real-world verification.
 
 | Feature | Format |
 |---|---|
@@ -62,7 +64,7 @@ proxy-import = { version = "1.0.0", default-features = false, features = ["share
 
 ## Mobile cleartext scope
 
-The `mobile-cleartext` importer handles the supported mobile URI/JSON/Base64 payloads and NapsternetV variants, including `.nvpm` and `.nvpt`. Common `.nvpm`, `.nvpt` and `.hc` cases have broad practical coverage, while some uncommon generations, protected/device-bound exports, alternate unlock methods and app-specific settings remain unsupported or only partially mapped. The importer validates decoded content and reports skipped entries or conversion warnings; extension matching alone is never reported as a successful import.
+The mobile importer family handles supported mobile URI/JSON/Base64 payloads and NapsternetV variants, including `.nvpm`, `.nvpt`, `.npvs` and `.npvt` recognition with generation-specific implementations and limitations. Common `.nvpm`, `.nvpt` and `.hc` cases have broad practical coverage, while some NPVS/NPVT generations, protected/device-bound exports, alternate unlock methods and app-specific settings remain unsupported or only partially mapped. The importer validates decoded content and reports skipped entries or conversion warnings; extension matching alone is never reported as a successful import.
 
 ## Registry dispatch
 
