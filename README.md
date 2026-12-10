@@ -15,7 +15,7 @@ Proxy Importers gives Rust applications a shared API for reading supported links
 | `xray` | Xray JSON outbounds, including the supported TCP HTTP-header subset |
 | `sip008` | SIP008 Shadowsocks JSON |
 | `mihomo` | Mihomo / Clash YAML |
-| `ovpn` | OpenVPN client profiles (`.ovpn`) |
+| `ovpn` | OpenVPN client profile files (`.ovpn`) |
 | `wireguard` | WireGuard `.conf` and standard-syntax-compatible WGTunnel exports |
 | `amneziawg` | AmneziaWG `.conf` |
 | `mobile-cleartext` | Selected mobile cleartext URI/JSON/Base64 payloads and NapsternetV formats |
