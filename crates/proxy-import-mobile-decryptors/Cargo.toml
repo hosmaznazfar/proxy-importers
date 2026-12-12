@@ -3,6 +3,7 @@ name = "proxy-import-mobile-decryptors"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+repository.workspace = true
 license-file = "LICENSES.md"
 description = "Isolated local decoders for selected encrypted mobile tunnel export formats"
 

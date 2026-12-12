@@ -1,6 +1,25 @@
 # Third-party license texts
 
+This crate contains decoder source code distributed under two separate
+license notices. Each notice applies only to the source files identified
+below. The notices do not change the licenses of third-party dependencies.
+
 ## MIT-licensed decoder source
+
+The following files are derived from the MIT-licensed decoder source
+attributed to kralonur:
+
+- `src/ehi.rs`
+- `src/ha_tunnel.rs`
+- `src/hc.rs`
+- `src/hc/legacy.rs`
+- `src/hc/legacy/crypto.rs`
+- `src/hc/legacy/slots.rs`
+- `src/hc/modern.rs`
+- `src/hc/modern/crypto.rs`
+- `src/hc/modern/profile.rs`
+- `src/hc/modern/view.rs`
+- `src/hc/modern_schema.json`
 
 MIT License
 
@@ -25,6 +44,10 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ## ConfigDecryptor manual-key HC decoder source
+
+The following file contains the adapted manual-key HTTP Custom decoder:
+
+- `src/hc_legacy_manual.rs`
 
 Copyright (c) 2026
 
