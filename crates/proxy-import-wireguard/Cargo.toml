@@ -5,6 +5,10 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/proxy-import-wireguard/1.0.0"
+keywords = ["wireguard", "amneziawg", "vpn", "configuration", "importer"]
+categories = ["network-programming", "config", "parser-implementations"]
 description = "WireGuard and AmneziaWG configuration importer"
 
 [features]
