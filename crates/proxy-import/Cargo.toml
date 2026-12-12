@@ -5,6 +5,10 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/proxy-import/1.0.0"
+keywords = ["proxy", "vpn", "importer", "sing-box", "mihomo"]
+categories = ["network-programming", "config", "parser-implementations"]
 description = "Feature-selectable facade for reusable proxy and VPN importers"
 
 [features]
