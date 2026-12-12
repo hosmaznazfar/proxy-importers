@@ -5,6 +5,10 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/proxy-import-mihomo/1.0.0"
+keywords = ["mihomo", "clash", "yaml", "proxy", "importer"]
+categories = ["network-programming", "config", "parser-implementations"]
 description = "Mihomo and Clash YAML importer"
 
 [dependencies]
