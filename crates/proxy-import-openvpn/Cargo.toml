@@ -5,6 +5,10 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/proxy-import-openvpn/1.0.0"
+keywords = ["openvpn", "vpn", "configuration", "importer", "parser"]
+categories = ["network-programming", "config", "parser-implementations"]
 description = "OpenVPN client profile importer"
 
 [dependencies]
