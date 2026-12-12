@@ -7,7 +7,7 @@ license.workspace = true
 repository.workspace = true
 readme = "README.md"
 documentation = "https://docs.rs/proxy-import-api/1.0.0"
-keywords = ["proxy configuration", "vpn", "importer", "api"]
+keywords = ["proxy-configuration", "vpn", "importer", "api"]
 categories = ["network-programming", "config"]
 description = "Public contracts for independent proxy configuration importers"
 
