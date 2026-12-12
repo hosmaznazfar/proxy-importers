@@ -5,6 +5,10 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/proxy-import-mobile-cleartext/1.0.0"
+keywords = ["napsternetv", "http-injector", "http-custom", "mobile-vpn", "importer"]
+categories = ["network-programming", "config", "parser-implementations"]
 description = "NapsternetV, HA Tunnel Plus, HTTP Injector, HTTP Custom, and cleartext mobile tunnel importers"
 
 [features]
