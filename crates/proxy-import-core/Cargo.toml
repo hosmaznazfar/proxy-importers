@@ -7,7 +7,7 @@ license.workspace = true
 repository.workspace = true
 readme = "README.md"
 documentation = "https://docs.rs/proxy-import-core/1.0.0"
-keywords = ["proxy configuration", "vpn", "detection", "registry"]
+keywords = ["proxy-configuration", "vpn", "detection", "registry"]
 categories = ["network-programming", "config", "parser-implementations"]
 description = "Importer registry, detection and dispatch"
 
