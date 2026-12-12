@@ -5,6 +5,10 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/proxy-import-report/1.0.0"
+keywords = ["proxy", "vpn", "diagnostics", "warnings", "security"]
+categories = ["data-structures", "network-programming"]
 description = "Shared safe diagnostics and import reports"
 
 [dependencies]
