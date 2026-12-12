@@ -5,6 +5,10 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/proxy-import-share-link/1.0.0"
+keywords = ["proxy", "vpn", "share-link", "uri", "subscription"]
+categories = ["network-programming", "parser-implementations"]
 description = "Share-link URI parser importer"
 
 [dependencies]
