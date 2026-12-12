@@ -9,25 +9,62 @@ description = "Isolated local decoders for selected encrypted mobile tunnel expo
 
 [features]
 default = []
-ehi = []
-hc = []
-ha-tunnel = []
+
+ehi = [
+    "dep:aes",
+    "dep:argon2",
+    "dep:base64",
+    "dep:cbc",
+    "dep:chacha20poly1305",
+    "dep:cipher",
+    "dep:hex",
+    "dep:hex-literal",
+    "dep:serde_json",
+    "dep:sha2",
+    "dep:thiserror",
+    "dep:xxtea",
+]
+
+hc = [
+    "dep:aes-legacy",
+    "dep:base64",
+    "dep:chacha20",
+    "dep:chacha20poly1305",
+    "dep:cipher",
+    "dep:ecb",
+    "dep:hex",
+    "dep:hex-literal",
+    "dep:regex",
+    "dep:serde_json",
+    "dep:sha1",
+    "dep:sha2",
+    "dep:thiserror",
+]
+
+ha-tunnel = [
+    "dep:aes-legacy",
+    "dep:base64",
+    "dep:ecb",
+    "dep:serde_json",
+    "dep:sha1",
+    "dep:thiserror",
+]
 
 [dependencies]
-aes = "0.9.3"
-aes-legacy = { package = "aes", version = "0.8.4" }
-argon2 = { version = "0.6.0", default-features = false, features = ["alloc", "kdf"] }
-base64.workspace = true
-cbc = "0.2.1"
-chacha20 = { version = "0.10.2", default-features = false, features = ["legacy"] }
-chacha20poly1305 = { version = "0.11.0", default-features = false, features = ["alloc"] }
-cipher = "0.5.2"
-ecb = { version = "0.1.2", features = ["alloc"] }
-hex = "0.4.3"
-hex-literal = "1.1.0"
-regex = "1.13.1"
-serde_json.workspace = true
-sha2.workspace = true
-sha1 = "0.10.6"
-thiserror.workspace = true
-xxtea = "0.2.0"
+aes = { version = "0.9.3", optional = true }
+aes-legacy = { package = "aes", version = "0.8.4", optional = true }
+argon2 = { version = "0.6.0", default-features = false, features = ["alloc", "kdf"], optional = true }
+base64 = { workspace = true, optional = true }
+cbc = { version = "0.2.1", optional = true }
+chacha20 = { version = "0.10.2", default-features = false, features = ["legacy"], optional = true }
+chacha20poly1305 = { version = "0.11.0", default-features = false, features = ["alloc"], optional = true }
+cipher = { version = "0.5.2", optional = true }
+ecb = { version = "0.1.2", features = ["alloc"], optional = true }
+hex = { version = "0.4.3", optional = true }
+hex-literal = { version = "1.1.0", optional = true }
+regex = { version = "1.13.1", optional = true }
+serde_json = { workspace = true, optional = true }
+sha1 = { version = "0.10.6", optional = true }
+sha2 = { workspace = true, optional = true }
+thiserror = { workspace = true, optional = true }
+xxtea = { version = "0.2.0", optional = true }
