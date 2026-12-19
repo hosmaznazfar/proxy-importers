@@ -7,6 +7,22 @@ use super::common::{
     optional_string_or_array, proto, push_option, push_string_option,
 };
 
+fn valid_xray_optional_u64_min(value: Option<&Value>, minimum: u64) -> bool {
+    value.is_none_or(|value| {
+        value
+            .as_u64()
+            .is_some_and(|number| number == 0 || number >= minimum)
+    })
+}
+
+fn valid_xray_optional_i64_range(value: Option<&Value>, minimum: i64, maximum: i64) -> bool {
+    value.is_none_or(|value| {
+        value.as_i64().is_some_and(|number| {
+            number == 0 || (number >= minimum && number <= maximum)
+        })
+    })
+}
+
 fn valid_xray_finalmask(value: &Value) -> bool {
     let Some(object) = value.as_object() else {
         return false;
@@ -95,11 +111,26 @@ fn valid_xray_finalmask(value: &Value) -> bool {
         || !optional_bool(quic.get("disableGSO"))
         || !optional_number(quic.get("maxIncomingStreams"))
         || !optional_bool(quic.get("disableStatelessReset"))
+        || !valid_xray_optional_u64_min(quic.get("initStreamReceiveWindow"), 16384)
+        || !valid_xray_optional_u64_min(quic.get("maxStreamReceiveWindow"), 16384)
+        || !valid_xray_optional_u64_min(quic.get("initConnectionReceiveWindow"), 16384)
+        || !valid_xray_optional_u64_min(quic.get("maxConnectionReceiveWindow"), 16384)
+        || !valid_xray_optional_i64_range(quic.get("maxIdleTimeout"), 4, 120)
+        || !valid_xray_optional_i64_range(quic.get("keepAlivePeriod"), 2, 60)
+        || !valid_xray_optional_i64_range(quic.get("maxIncomingStreams"), 8, i64::MAX)
     {
         return false;
     }
     let congestion = quic.get("congestion").and_then(Value::as_str).unwrap_or("");
     if !matches!(congestion, "" | "brutal" | "reno" | "bbr" | "force-brutal") {
+        return false;
+    }
+    if congestion == "force-brutal"
+        && quic
+            .get("brutalUp")
+            .and_then(Value::as_str)
+            .is_none_or(str::is_empty)
+    {
         return false;
     }
     let profile = quic.get("bbrProfile").and_then(Value::as_str).unwrap_or("");
@@ -1426,6 +1457,14 @@ mod finalmask_schema_tests {
             serde_json::json!({"tcp": [{"type": "filter", "settings": []}]}),
             serde_json::json!({"quicParams": {"debug": "yes"}}),
             serde_json::json!({"quicParams": {"congestion": "unknown"}}),
+            serde_json::json!({"quicParams": {"initStreamReceiveWindow": 16383}}),
+            serde_json::json!({"quicParams": {"maxConnectionReceiveWindow": 1}}),
+            serde_json::json!({"quicParams": {"maxIdleTimeout": 3}}),
+            serde_json::json!({"quicParams": {"maxIdleTimeout": 121}}),
+            serde_json::json!({"quicParams": {"keepAlivePeriod": 1}}),
+            serde_json::json!({"quicParams": {"keepAlivePeriod": 61}}),
+            serde_json::json!({"quicParams": {"maxIncomingStreams": 7}}),
+            serde_json::json!({"quicParams": {"congestion": "force-brutal"}}),
             serde_json::json!({"unknown": true}),
         ] {
             let mut outbound = source.clone();
