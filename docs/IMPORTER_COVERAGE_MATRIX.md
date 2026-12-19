@@ -395,3 +395,6 @@ The parser now checks the official TLS cipher-suite enum, certificate/client-cer
 | Source section | Parser behavior | Evidence / limitation |
 |---|---|---|
 | `endpoints` | Bounded opaque archive under `ImportedProfile.sections["sing-box"].fields["endpoints"]`; endpoint-only JSON is accepted; malformed array/item/type/tag shapes are rejected | Synthetic regression committed; maintainer verification pending. Endpoint schemas and nested secrets are not validated, and no endpoint is converted to a standalone node or activated. |
+
+
+| `inbounds` | Bounded opaque archive under `ImportedProfile.sections["sing-box"]`; endpoint/inbound-only documents may produce a profile with zero nodes; malformed envelope/type/tag rejected | Synthetic tests committed; verification pending. No listener or runtime activation. |
