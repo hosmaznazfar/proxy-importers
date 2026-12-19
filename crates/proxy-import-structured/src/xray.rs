@@ -17,9 +17,9 @@ fn valid_xray_optional_u64_min(value: Option<&Value>, minimum: u64) -> bool {
 
 fn valid_xray_optional_i64_range(value: Option<&Value>, minimum: i64, maximum: i64) -> bool {
     value.is_none_or(|value| {
-        value.as_i64().is_some_and(|number| {
-            number == 0 || (number >= minimum && number <= maximum)
-        })
+        value
+            .as_i64()
+            .is_some_and(|number| number == 0 || (number >= minimum && number <= maximum))
     })
 }
 
