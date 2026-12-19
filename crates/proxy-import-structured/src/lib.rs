@@ -64,9 +64,11 @@ fn validate_sip008_root(root: &Value) -> Result<(), ProfileError> {
     if object
         .get("version")
         .is_some_and(|version| version.as_u64() != Some(1))
-        || ["bytes_used", "bytes_remaining"]
-            .iter()
-            .any(|key| object.get(*key).is_some_and(|value| value.as_u64().is_none()))
+        || ["bytes_used", "bytes_remaining"].iter().any(|key| {
+            object
+                .get(*key)
+                .is_some_and(|value| value.as_u64().is_none())
+        })
     {
         return Err(ProfileError::InvalidProfileSection);
     }
@@ -286,7 +288,9 @@ fn parse_sip008_server(value: &Value) -> Option<ProxyNode> {
     let password = value.get("password")?.as_str()?;
     if server.trim().is_empty()
         || server.len() > 1024
-        || server.chars().any(|character| character.is_control() || character.is_whitespace())
+        || server
+            .chars()
+            .any(|character| character.is_control() || character.is_whitespace())
         || port == 0
         || method.trim().is_empty()
         || method.len() > 128
@@ -338,9 +342,10 @@ fn parse_sip008_server(value: &Value) -> Option<ProxyNode> {
             return None;
         }
     }
-    if remarks.as_ref().is_some_and(|remarks| {
-        remarks.len() > 1024 || remarks.chars().any(char::is_control)
-    }) {
+    if remarks
+        .as_ref()
+        .is_some_and(|remarks| remarks.len() > 1024 || remarks.chars().any(char::is_control))
+    {
         return None;
     }
     Some(common::node(
@@ -1606,9 +1611,24 @@ mod tests {
 
         let invalid_servers = [
             base(r#""""#, "8388", r#""aes-128-gcm""#, r#""secret""#),
-            base(r#""bad host.fixture.invalid""#, "8388", r#""aes-128-gcm""#, r#""secret""#),
-            base(r#""bad\nhost.fixture.invalid""#, "8388", r#""aes-128-gcm""#, r#""secret""#),
-            base(&format!(r#""{}""#, "a".repeat(1025)), "8388", r#""aes-128-gcm""#, r#""secret""#),
+            base(
+                r#""bad host.fixture.invalid""#,
+                "8388",
+                r#""aes-128-gcm""#,
+                r#""secret""#,
+            ),
+            base(
+                r#""bad\nhost.fixture.invalid""#,
+                "8388",
+                r#""aes-128-gcm""#,
+                r#""secret""#,
+            ),
+            base(
+                &format!(r#""{}""#, "a".repeat(1025)),
+                "8388",
+                r#""aes-128-gcm""#,
+                r#""secret""#,
+            ),
         ];
         for server in invalid_servers {
             let input = format!(r#"{{"servers":[{server}]}}"#);
@@ -1618,13 +1638,48 @@ mod tests {
         }
 
         let invalid_credentials = [
-            base(r#""credentials.fixture.invalid""#, "0", r#""aes-128-gcm""#, r#""secret""#),
-            base(r#""credentials.fixture.invalid""#, "65536", r#""aes-128-gcm""#, r#""secret""#),
-            base(r#""credentials.fixture.invalid""#, "8388", r#""""#, r#""secret""#),
-            base(r#""credentials.fixture.invalid""#, "8388", r#""bad\nmethod""#, r#""secret""#),
-            base(r#""credentials.fixture.invalid""#, "8388", r#""aes-128-gcm""#, r#""""#),
-            base(r#""credentials.fixture.invalid""#, "8388", r#""aes-128-gcm""#, r#""bad\nsecret""#),
-            base(r#""credentials.fixture.invalid""#, "8388", r#""aes-128-gcm""#, &format!(r#""{}""#, "p".repeat(4097))),
+            base(
+                r#""credentials.fixture.invalid""#,
+                "0",
+                r#""aes-128-gcm""#,
+                r#""secret""#,
+            ),
+            base(
+                r#""credentials.fixture.invalid""#,
+                "65536",
+                r#""aes-128-gcm""#,
+                r#""secret""#,
+            ),
+            base(
+                r#""credentials.fixture.invalid""#,
+                "8388",
+                r#""""#,
+                r#""secret""#,
+            ),
+            base(
+                r#""credentials.fixture.invalid""#,
+                "8388",
+                r#""bad\nmethod""#,
+                r#""secret""#,
+            ),
+            base(
+                r#""credentials.fixture.invalid""#,
+                "8388",
+                r#""aes-128-gcm""#,
+                r#""""#,
+            ),
+            base(
+                r#""credentials.fixture.invalid""#,
+                "8388",
+                r#""aes-128-gcm""#,
+                r#""bad\nsecret""#,
+            ),
+            base(
+                r#""credentials.fixture.invalid""#,
+                "8388",
+                r#""aes-128-gcm""#,
+                &format!(r#""{}""#, "p".repeat(4097)),
+            ),
         ];
         for server in invalid_credentials {
             let input = format!(r#"{{"servers":[{server}]}}"#);
