@@ -1598,33 +1598,37 @@ mod tests {
     #[cfg(feature = "sip008")]
     #[test]
     fn sip008_endpoint_and_credential_fields_are_bounded_and_safe() {
-        for server in [
-            r#""""#,
-            r#""bad host.fixture.invalid""#,
-            r#""bad\nhost.fixture.invalid""#,
-            &format!(r#""{}""#, "a".repeat(1025)),
-        ] {
-            let input = format!(
-                r#"{{"servers":[{{"server":{server},"server_port":8388,"method":"aes-128-gcm","password":"secret"}}]}}"#
-            );
+        let base = |server: &str, port: &str, method: &str, password: &str| {
+            format!(
+                r#"{{"server":{server},"server_port":{port},"method":{method},"password":{password}}}"#
+            )
+        };
+
+        let invalid_servers = [
+            base(r#""""#, "8388", r#""aes-128-gcm""#, r#""secret""#),
+            base(r#""bad host.fixture.invalid""#, "8388", r#""aes-128-gcm""#, r#""secret""#),
+            base(r#""bad\\nhost.fixture.invalid""#, "8388", r#""aes-128-gcm""#, r#""secret""#),
+            base(&format!(r#""{}""#, "a".repeat(1025)), "8388", r#""aes-128-gcm""#, r#""secret""#),
+        ];
+        for server in invalid_servers {
+            let input = format!(r#"{{"servers":[{server}]}}"#);
             let parsed = parse_profile_detailed(&input).expect("invalid server is skipped");
             assert!(parsed.nodes.is_empty());
             assert_eq!(parsed.skipped.len(), 1);
         }
 
-        for field in [
-            r#""server_port":0"#,
-            r#""server_port":65536"#,
-            r#""method":""#,
-            r#""method":"bad\nmethod""#,
-            r#""password":""#,
-            r#""password":"bad\nsecret""#,
-            &format!(r#""password":"{}""#, "p".repeat(4097)),
-        ] {
-            let input = format!(
-                r#"{{"servers":[{{"server":"credentials.fixture.invalid","server_port":8388,"method":"aes-128-gcm","password":"secret",{field}}}]}}"#
-            );
-            let parsed = parse_profile_detailed(&input).expect("invalid server is skipped");
+        let invalid_credentials = [
+            base(r#""credentials.fixture.invalid""#, "0", r#""aes-128-gcm""#, r#""secret""#),
+            base(r#""credentials.fixture.invalid""#, "65536", r#""aes-128-gcm""#, r#""secret""#),
+            base(r#""credentials.fixture.invalid""#, "8388", r#""""#, r#""secret""#),
+            base(r#""credentials.fixture.invalid""#, "8388", r#""bad\\nmethod""#, r#""secret""#),
+            base(r#""credentials.fixture.invalid""#, "8388", r#""aes-128-gcm""#, r#""""#),
+            base(r#""credentials.fixture.invalid""#, "8388", r#""aes-128-gcm""#, r#""bad\\nsecret""#),
+            base(r#""credentials.fixture.invalid""#, "8388", r#""aes-128-gcm""#, &format!(r#""{}""#, "p".repeat(4097))),
+        ];
+        for server in invalid_credentials {
+            let input = format!(r#"{{"servers":[{server}]}}"#);
+            let parsed = parse_profile_detailed(&input).expect("invalid credentials are skipped");
             assert!(parsed.nodes.is_empty());
             assert_eq!(parsed.skipped.len(), 1);
         }
