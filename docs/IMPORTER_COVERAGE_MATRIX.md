@@ -45,26 +45,26 @@ The matrix reflects current repository source inspection as of 2026-12-19. It is
 
 | Normalized protocol | Share-link importer | sing-box JSON importer | Xray JSON importer | Mihomo YAML importer | Notes / follow-up |
 |---|---:|---:|---:|---:|---|
-| VLESS | D | D | D | D | Transport/TLS/REALITY/FinalMask/XHTTP field matrix still required. |
-| VMess | D | D | D | D | Mux, alterId/security, transports and TLS/REALITY need field-level comparison. |
-| Trojan | D | D | D | D | TLS, transports, mux and source-specific extensions need comparison. |
-| Shadowsocks | D | D | D | D | SIP008 and plugins need independent field audit; cipher/plugin semantics differ by core. |
-| ShadowsocksR | D | — | — | D | Generic protocol support in one runtime must not be inferred for others. |
-| Hysteria v1 / Xray Hysteria v2 transport | P | P | — | D | Important naming/schema mismatch: Xray documents `hysteria` outbound plus Hysteria transport settings; current parser explicitly rejects the Hysteria protocol mapping. |
-| Hysteria2 | D | D | ? | D | Xray's official outbound list documents Hysteria (version 2), not a separate Hysteria2 protocol name; inspect parser acceptance vs valid native Xray schema. |
-| TUIC | D | D | — | D | Xray parser explicitly rejects TUIC. |
-| AnyTLS | D | D | — | D | Xray parser explicitly rejects AnyTLS. |
-| SOCKS | D | D | D | D | SOCKS variants and authentication modes need source-specific checks. |
-| HTTP / HTTPS proxy | D | D | D | D | HTTPS proxy TLS and URL default-port semantics need tests. |
-| NaiveProxy | D | D | — | — | Mihomo 1.19.29/1.19.34 differential checks reject Naive; Xray importer explicitly rejects it. |
-| WireGuard | P | P | — | D | sing-box current configuration uses endpoint semantics; Xray has outbound; multiple peers/profile-level data and adapter conversion need careful treatment. |
+| VLESS | P | D | D | D | Share-link path uses the common URI parser plus FinalMask alias normalization; transport/TLS/REALITY/FinalMask/XHTTP field matrix still required. |
+| VMess | D | D | D | D | Dedicated VMess JSON and URI paths; mux, alterId/security, transports and TLS/REALITY need field-level comparison. |
+| Trojan | P | D | D | D | Share-link path uses common URI credential/query parsing; TLS, transports, mux and source-specific extensions need comparison. |
+| Shadowsocks | D | D | D | D | Dedicated SIP008 and Shadowsocks URI paths; plugin semantics differ by core and need independent audit. |
+| ShadowsocksR | D | — | — | D | Dedicated SSR URI parser; generic protocol support in one runtime must not be inferred for others. |
+| Hysteria v1 / Xray Hysteria v2 transport | P | P | — | D | Share-link query normalization is partial. Xray documents `hysteria` outbound plus Hysteria transport settings; current parser explicitly rejects the Hysteria protocol mapping. |
+| Hysteria2 | P | D | ? | D | Share-link common URI path. Xray's official outbound list documents Hysteria (version 2), not a separate Hysteria2 protocol name; importer parser accepts the spelling but native-schema validity is unverified. |
+| TUIC | P | D | — | D | Share-link common URI path; Xray parser explicitly rejects TUIC. |
+| AnyTLS | P | D | — | D | Share-link common URI path; Xray parser explicitly rejects AnyTLS. |
+| SOCKS | P | D | D | D | Share-link common URI path with SOCKS4/4a/5h aliases; authentication modes need source-specific checks. |
+| HTTP / HTTPS proxy | P | D | D | D | Share-link common URI path preserves HTTPS/TLS distinction; URL default-port semantics need tests. |
+| NaiveProxy | P | D | — | — | Share-link common URI path distinguishes HTTPS vs QUIC; Mihomo 1.19.29/1.19.34 differential checks reject Naive; Xray importer explicitly rejects it. |
+| WireGuard | P | P | — | D | Share-link maps selected key/address aliases. sing-box has endpoint and outbound forms; importer currently parses an older outbound-shaped subset. Xray has an outbound but importer rejects it. |
 | Juicity | G | P | — | — | Share-link generic path; sing-box parser recognizes a protocol name but upstream stable outbound list does not list Juicity; Mihomo checked versions reject it. |
 | Snell | G | P | — | D | sing-box 1.14 adds Snell v4/v6; current parser maps some fields but must verify version, obfs, traffic shaping, userkey, and network. |
 | ShadowTLS | G | — | — | — | sing-box has a dedicated outbound; importer generic URL path cannot represent chained/outer-proxy semantics yet. |
 | SSH | G | — | — | D | sing-box has a dedicated outbound; current shared credential validation does not yet admit SSH as a structured sing-box node. |
 | Mieru | G | — | — | D | Mihomo requires transport; verify every transport, multiplexing, handshake, and traffic-pattern field. |
 | TrustTunnel | G | — | — | D | Mihomo-specific schema exists; do not assume other runtimes support it. |
-| MASQUE | G | — | — | D | sing-box support is endpoint/prerelease-sensitive; Xray has an outbound; model requires tunnel/address/DNS semantics beyond a generic URI. |
+| MASQUE | G | — | — | D | sing-box MASQUE is endpoint-oriented in current docs and not an ordinary outbound in the stable list; Xray has an outbound; model requires tunnel/address/DNS semantics beyond a generic URI. |
 | ShadowQUIC | G | — | — | D | Mihomo-only in current importer path; field/version-specific native validation required. |
 | Sudoku | G | — | — | D | Mihomo-only in current importer path; exact required fields and runtime version must remain explicit. |
 | OpenVPN | G | E | — | D | sing-box OpenVPN client is an endpoint, not a normal outbound. Dedicated `.ovpn` importer exists separately. |
