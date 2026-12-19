@@ -296,7 +296,10 @@ pub(super) fn parse_singbox(v: &Value) -> Option<ProxyNode> {
         if !has_only_keys(v, &["type", "tag", "server", "server_port", "version", "password", "tls"]) {
             return None;
         }
-        let version = v.get("version").and_then(Value::as_u64).unwrap_or(1);
+        let version = match v.get("version") {
+            Some(value) => value.as_u64()?,
+            None => 1,
+        };
         if !(1..=3).contains(&version)
             || (version == 1 && v.get("password").is_some())
             || !optional_string(v.get("password"))
