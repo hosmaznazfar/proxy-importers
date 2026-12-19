@@ -437,14 +437,43 @@ pub(super) fn parse_singbox(v: &Value) -> Option<ProxyNode> {
     if let Some(obfs) = v.get("obfs") {
         if p == Protocol::Hysteria2 {
             let obfs = obfs.as_object()?;
-            if !obfs
-                .keys()
-                .all(|key| ["type", "password"].contains(&key.as_str()))
+            if !obfs.keys().all(|key| {
+                [
+                    "type",
+                    "password",
+                    "min_packet_size",
+                    "max_packet_size",
+                ]
+                .contains(&key.as_str())
+            }) {
+                return None;
+            }
+            let obfs_type = obfs.get("type").and_then(Value::as_str)?;
+            let min_packet_size = obfs.get("min_packet_size");
+            let max_packet_size = obfs.get("max_packet_size");
+            if (min_packet_size.is_some() || max_packet_size.is_some())
+                && obfs_type != "gecko"
+            {
+                return None;
+            }
+            for value in [min_packet_size, max_packet_size].into_iter().flatten() {
+                if value.as_u64().is_none_or(|size| size > u16::MAX as u64) {
+                    return None;
+                }
+            }
+            if let (Some(min), Some(max)) = (min_packet_size, max_packet_size)
+                && min.as_u64()? > max.as_u64()?
             {
                 return None;
             }
             push_string_option(&mut e, "obfs", obfs.get("type"));
             push_string_option(&mut e, "obfs-password", obfs.get("password"));
+            if let Some(value) = min_packet_size {
+                push_option(&mut e, "obfs-min-packet-size", value);
+            }
+            if let Some(value) = max_packet_size {
+                push_option(&mut e, "obfs-max-packet-size", value);
+            }
         } else if p != Protocol::Hysteria || !obfs.is_string() {
             return None;
         }
