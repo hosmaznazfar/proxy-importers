@@ -403,7 +403,7 @@ fn valid_xray_finalmask_settings(kind: &str, settings: &Value, tcp: bool) -> boo
             let domains_ok = settings.get("domains").is_none_or(|domains| domains.as_array().is_some_and(|domains| domains.iter().all(|domain| {
                 has_only_keys(domain, &["names", "lenLimit", "labelLimit", "types", "edns0"])
                     && valid_xray_string_array(domain.get("names"))
-                    && domain.get("names").is_none_or(|names| names.as_array().is_some_and(|names| names.iter().all(|n| n.as_str().is_some_and(|s| !s.is_empty() && !s.contains("..") && !s.chars().any(char::is_whitespace)))))
+                    && domain.get("names").is_none_or(|names| names.as_array().is_some_and(|names| names.iter().all(|n| n.as_str().is_some_and(|s| !s.contains("..") && !s.chars().any(char::is_whitespace)))))
                     && domain.get("lenLimit").is_none_or(|n| n.as_i64().is_some_and(|v| (0..=255).contains(&v)))
                     && domain.get("labelLimit").is_none_or(|n| n.as_i64().is_some_and(|v| (0..=63).contains(&v)))
                     && domain.get("edns0").is_none_or(|n| n.as_i64().is_some_and(|v| {
@@ -415,11 +415,11 @@ fn valid_xray_finalmask_settings(kind: &str, settings: &Value, tcp: bool) -> boo
             let resolvers_ok = settings.get("resolvers").is_none_or(|resolvers| resolvers.as_array().is_some_and(|resolvers| resolvers.iter().all(|resolver| {
                 has_only_keys(resolver, &["addrs", "worker", "tlsConfig", "quicConfig"])
                     && valid_xray_string_array(resolver.get("addrs"))
-                    && resolver.get("addrs").and_then(Value::as_array).is_some_and(|addrs| addrs.iter().all(|v| v.as_str().is_some_and(|addr| {
+                    && resolver.get("addrs").is_none_or(|value| value.as_array().is_some_and(|addrs| addrs.iter().all(|v| v.as_str().is_some_and(|addr| {
                         let (scheme, target) = addr.split_once("://").unwrap_or(("udp", addr));
                         matches!(scheme, "udp" | "tcp" | "https") && !target.is_empty()
                             && (scheme == "https" || target.rsplit_once(':').is_none_or(|(host,port)| !host.is_empty() && (port.is_empty() || port.parse::<u16>().is_ok())))
-                    })))
+                    }))))
                     && resolver.get("worker").is_none_or(|n| n.as_i64().is_some_and(|v| i32::try_from(v).is_ok()))
                     && resolver.get("tlsConfig").is_none_or(valid_xray_tls_config)
                     && resolver.get("quicConfig").is_none_or(valid_xray_quic_params)
@@ -610,9 +610,9 @@ fn parse_xray_stream_settings(
         if !valid_xray_finalmask(finalmask) {
             return None;
         }
-        // Mask-specific settings remain opaque; validate the versioned mask
-        // registry and structural envelope without pretending to implement each
-        // mask's runtime semantics in the core-neutral importer.
+        // Validate the tagged Xray mask schemas and selected builder constraints,
+        // then preserve the complete source object. This does not implement mask
+        // execution or claim that a destination core supports these settings.
         push_option(&mut entries, "finalmask", finalmask);
     }
     // Preserve Xray socket options as one source-specific object. Their fields
