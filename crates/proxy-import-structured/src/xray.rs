@@ -58,17 +58,19 @@ fn parse_xray_stream_settings(
     {
         return None;
     }
-    let normalize_method = |value: &str| match value {
-        "tcp" | "raw" => Some("raw"),
-        "ws" | "websocket" => Some("ws"),
-        "kcp" | "mkcp" => Some("mkcp"),
-        "h2" | "http" => Some("http"),
-        "grpc" => Some("grpc"),
-        "httpupgrade" => Some("httpupgrade"),
-        "xhttp" => Some("xhttp"),
-        "hysteria" => Some("hysteria"),
-        _ => None,
-    };
+    fn normalize_method(value: &str) -> Option<&'static str> {
+        match value {
+            "tcp" | "raw" => Some("raw"),
+            "ws" | "websocket" => Some("ws"),
+            "kcp" | "mkcp" => Some("mkcp"),
+            "h2" | "http" => Some("http"),
+            "grpc" => Some("grpc"),
+            "httpupgrade" => Some("httpupgrade"),
+            "xhttp" => Some("xhttp"),
+            "hysteria" => Some("hysteria"),
+            _ => None,
+        }
+    }
     let network = match (network_value, method_value) {
         (Some(network), Some(method)) => {
             let network = normalize_method(network)?;
