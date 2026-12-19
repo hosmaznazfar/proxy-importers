@@ -183,7 +183,7 @@ Therefore:
 | sing-box JSON | Structured outbound extraction | Current implementation is not full-profile import and does not parse endpoint graphs; audit 1.14.10 outbound fields, endpoint distinction, TLS/REALITY, transports, mux, WireGuard, Snell and advanced options. |
 | Xray JSON | Structured outbound extraction | One remote server/user shape only; strict protocol allowlist; audit all supported outbound and streamSettings fields, including Hysteria/MASQUE and XHTTP/FinalMask. |
 | Mihomo / Clash YAML | `proxies[]` conversion | Does not import full groups/rules/DNS/providers/TUN/listener profile; field-level audit remains open for all proxy types. |
-| SIP008 JSON | Dedicated Shadowsocks list importer; combines `plugin` + `plugin_opts` and archives per-server `id` in SIP008 profile metadata (not as a runtime node option) | Root `version` is recorded but not strictly validated; usage counters are archived as profile metadata. Unknown/custom fields, exact standard requiredness, duplicate server IDs and downstream plugin support remain to be audited. |
+| SIP008 JSON | Dedicated Shadowsocks list importer; combines `plugin` + `plugin_opts` and archives per-server `id` in SIP008 profile metadata (not as a runtime node option) | When present, `version` must be integer 1; usage counters must be unsigned integers; supplied IDs must be UUID-shaped and unique; remarks, endpoint, credential and plugin fields have bounded type/content validation. Legacy omission of version/id/remarks remains accepted for compatibility. Custom-field round-trip and downstream plugin support remain open. Synthetic tests committed; maintainer verification pending. |
 | OpenVPN `.ovpn` | Dedicated bounded client-profile parser | Explicit conversion limits remain; broaden genuine fixture validation and retain client-local directives as warnings or fail-closed cases. |
 | WireGuard `.conf` / WGTunnel plain config | Dedicated parser; multiple peers and profile sections represented | Consumer persistence and per-core conversion of all peer/profile data need verification. |
 | AmneziaWG `.conf` | Dedicated AWG field recognition/preservation | Runtime-specific compatibility/version handling; never assume ordinary WireGuard equivalence. |
@@ -191,10 +191,10 @@ Therefore:
 
 ### SIP008 implementation findings
 
-- The standard SIP008 v1 server object includes optional `id`, `plugin`, and `plugin_opts`; plugin name and options are separate JSON strings. The parser now combines non-empty plugin/options into the common plugin option string. The importer archives per-server `id`, root `version`, `bytes_used`, and `bytes_remaining` in the SIP008 profile section instead of adding source-only metadata to ProxyNode options.
+- The SIP008 v1 specification lists `id` and `remarks` among the server fields, while the importer retains compatibility with legacy documents that omit them. When present, IDs must be UUID-shaped and unique; remarks must be strings without control characters and are bounded. The importer archives per-server IDs, root `version`, `bytes_used`, and `bytes_remaining` in the SIP008 profile section instead of adding source-only metadata to ProxyNode options.
 - Empty or omitted plugin fields are accepted; non-empty `plugin_opts` without a plugin, non-string values, control characters, and oversized combined values reject the affected entry.
-- `remarks` is validated as a string before becoming the node name.
-- Root `version` is recorded as source metadata but not yet strictly validated against the SIP008 version contract; usage counters are archived as source metadata. Custom fields are not a round-trip guarantee. This remains partial coverage, not full SIP008 conformance.
+- Root `version`, when present, must be integer `1`; usage counters, when present, must be unsigned integers. Plugin names/options must be strings, correctly paired, bounded and control-free; the original plugin option string is preserved rather than parsed as a universal grammar.
+- Custom fields are not a round-trip guarantee and downstream plugin support remains core-specific. The implementation deliberately retains legacy omission tolerance, so this is not a claim of strict full SIP008 conformance. See the [official SIP008 v1 specification](https://shadowsocks.org/doc/sip008.html).
 
 ### Share-link and client URI audit
 
