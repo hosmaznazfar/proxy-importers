@@ -116,6 +116,62 @@ fn valid_xray_finalmask_settings(kind: &str, settings: &Value) -> bool {
                     })
                 })
         }
+        "fragment" => {
+            let valid_range = |range: &Value| {
+                has_only_keys(range, &["from", "to"])
+                    && ["from", "to"].iter().all(|key| {
+                        range
+                            .get(*key)
+                            .is_none_or(|value| value.as_i64().is_some_and(|number| i32::try_from(number).is_ok()))
+                    })
+            };
+            let valid_ranges = |value: Option<&Value>| {
+                value.is_none_or(|value| {
+                    value.as_array().is_some_and(|ranges| ranges.iter().all(valid_range))
+                })
+            };
+            if !has_only_keys(settings, &["packets", "length", "delay", "lengths", "delays", "maxSplit"])
+                || !optional_string(settings.get("packets"))
+                || !["length", "delay", "maxSplit"].iter().all(|key| {
+                    settings.get(*key).is_none_or(valid_range)
+                })
+                || !valid_ranges(settings.get("lengths"))
+                || !valid_ranges(settings.get("delays"))
+            {
+                return false;
+            }
+            let length_from = |range: &Value| {
+                range.get("from").and_then(Value::as_i64).unwrap_or(0)
+            };
+            if let Some(lengths) = settings.get("lengths").and_then(Value::as_array).filter(|items| !items.is_empty()) {
+                lengths.last().is_some_and(|range| length_from(range) != 0)
+            } else {
+                settings.get("length").is_some_and(|range| length_from(range) != 0)
+            }
+        }
+        "sudoku" => {
+            has_only_keys(settings, &[
+                "password", "ascii", "customTable", "custom_table",
+                "customTables", "custom_tables", "paddingMin", "padding_min",
+                "paddingMax", "padding_max",
+            ])
+                && ["password", "ascii", "customTable", "custom_table"]
+                    .iter().all(|key| optional_string(settings.get(*key)))
+                && ["customTables", "custom_tables"]
+                    .iter().all(|key| valid_xray_string_array(settings.get(*key)))
+                && ["paddingMin", "padding_min", "paddingMax", "padding_max"]
+                    .iter().all(|key| settings.get(*key).is_none_or(|value| {
+                        value.as_u64().is_some_and(|number| u32::try_from(number).is_ok())
+                    }))
+        }
+        "mkcp-legacy" => {
+            has_only_keys(settings, &["header", "value"])
+                && optional_string(settings.get("header"))
+                && optional_string(settings.get("value"))
+                && settings.get("header").and_then(Value::as_str).is_none_or(|header| {
+                    matches!(header.to_ascii_lowercase().as_str(), "" | "dns" | "dtls" | "srtp" | "utp" | "wechat" | "wireguard")
+                })
+        }
         _ => true,
     }
 }
@@ -1525,10 +1581,27 @@ mod finalmask_schema_tests {
                 "network": "tcp",
                 "security": "none",
                 "finalmask": {
-                    "tcp": [{"type": "filter", "settings": {
-                        "allowedSourceIPs": ["192.0.2.0/24"]
-                    }}],
+                    "tcp": [
+                        {"type": "filter", "settings": {
+                            "allowedSourceIPs": ["192.0.2.0/24"]
+                        }},
+                        {"type": "fragment", "settings": {
+                            "packets": "tlshello",
+                            "length": {"from": 1, "to": 64},
+                            "delay": {"from": 1, "to": 10}
+                        }},
+                        {"type": "sudoku", "settings": {
+                            "password": "synthetic-sudoku",
+                            "paddingMin": 8,
+                            "padding_max": 64,
+                            "customTables": ["alpha", "beta"]
+                        }}
+                    ],
                     "udp": [
+                        {"type": "mkcp-legacy", "settings": {
+                            "header": "dns",
+                            "value": "example.invalid"
+                        }},
                         {"type": "salamander", "settings": {
                             "password": "synthetic-mask-password",
                             "packetSize": {"from": 1200, "to": 1400}
@@ -1574,6 +1647,13 @@ mod finalmask_schema_tests {
             serde_json::json!({"udp": [{"type": "xicmp", "settings": {"dgram": "yes"}}]}),
             serde_json::json!({"udp": [{"type": "xicmp", "settings": {"ips": ["not-an-ip"]}}]}),
             serde_json::json!({"udp": [{"type": "xicmp", "settings": {"unknown": true}}]}),
+            serde_json::json!({"tcp": [{"type": "fragment", "settings": {"length": {"from": "1"}}}]}),
+            serde_json::json!({"tcp": [{"type": "fragment", "settings": {"length": {"from": 0}}}]}),
+            serde_json::json!({"tcp": [{"type": "fragment", "settings": {"unknown": true}}]}),
+            serde_json::json!({"tcp": [{"type": "sudoku", "settings": {"paddingMin": -1}}]}),
+            serde_json::json!({"tcp": [{"type": "sudoku", "settings": {"customTables": "not-an-array"}}]}),
+            serde_json::json!({"udp": [{"type": "mkcp-legacy", "settings": {"header": "unknown"}}]}),
+            serde_json::json!({"udp": [{"type": "mkcp-legacy", "settings": {"value": false}}]}),
             serde_json::json!({"quicParams": {"debug": "yes"}}),
             serde_json::json!({"quicParams": {"congestion": "unknown"}}),
             serde_json::json!({"quicParams": {"initStreamReceiveWindow": 16383}}),
