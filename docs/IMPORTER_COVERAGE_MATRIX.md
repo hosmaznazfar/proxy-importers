@@ -193,6 +193,31 @@ Therefore:
 - `remarks` is validated as a string before becoming the node name.
 - Root `version` and usage counters (`bytes_used`, `bytes_remaining`) are not yet fully validated or retained as profile metadata. Custom fields are not a round-trip guarantee. This remains partial coverage, not full SIP008 conformance.
 
+### Share-link and client URI audit
+
+| URI family | Current parser path | Confirmed preservation/normalization | Limitations |
+|---|---|---|---|
+| VLESS / Trojan / TUIC / AnyTLS / SOCKS / HTTP / Naive / Hysteria / Hysteria2 / Juicity and less-common recognized schemes | Generic URI parser | Endpoint, credentials, query entries (including repeated entries), fragment/name and original URL are retained. Query parsing preserves literal `+` and percent-decodes values. | Generic parsing does not validate protocol-specific schemas or aliases beyond explicit mappings. Successful parsing is not proof of runnable core settings. |
+| VLESS FinalMask | Generic URI parser plus `fm` alias normalization | `fm` becomes structured `finalmask` JSON when valid; malformed content is retained as a string for adapter validation. | Schema validation and adapter support are separate. |
+| Hysteria URI aliases | Generic URI parser | `peer` becomes SNI; `upmbps`/`downmbps` normalize to bandwidth keys; `obfsParam` becomes `obfs_param`. | Does not establish full Hysteria v1/v2 transport, port hopping, TLS, or Realm semantics. |
+| Hysteria2 Realm schemes | Generic URI parser | `hysteria2+realm` and `hysteria2+realm+http` retain a `url_variant` marker. | Realm requires additional rendezvous/HTTP client/STUN/port-mapping semantics; marker alone is not full Realm import. |
+| NaiveProxy schemes | Generic URI parser | `naive+https` and `naive+quic` retain explicit transport metadata. | Does not prove credential mode, TLS, QUIC or transport compatibility. |
+| SOCKS aliases | Generic URI parser | SOCKS4, SOCKS4a, SOCKS5h and standard SOCKS schemes map to SOCKS; variant metadata retained for 4/4a/remote DNS. | More authentication modes and DNS behavior require tests. |
+| WireGuard URI | Generic URI parser | Maps public/private key, local address, preshared key and keepalive aliases; public/private keys are moved into identity/secret fields and removed from plain option map. | A single URI still cannot represent full multi-peer, allowed-IP, DNS, interface and routing profile semantics. |
+| Shadowsocks SIP002 URI | Dedicated Shadowsocks parser | Supports base64 or plain userinfo credentials, IPv6/host:port, name fragment and repeated query entries. | Query uses form-url-encoded decoding; audit literal plus semantics and plugin-specific escaping. |
+| ShadowsocksR URI | Dedicated SSR parser | Decodes protocol/obfs parameters and common remarks/group query values; stores protocol and obfs as options. | Query decoding also uses form-url-encoded semantics; exact client exporter variants and malformed encodings need fixtures. |
+| VMess URI | Dedicated Base64 JSON parser | Parses JSON fields into structured/repeated `OptionEntry` values; supports arrays/objects; fragment fallback and warning for malformed display name. | Must compare every exporter-specific VMess field and preserve absent-vs-default semantics. |
+| Generic uncommon schemes | Generic URI parser plus explicit warning for selected protocol families | Preserves URL envelope and common query parameters. | It does not mean a dedicated schema exists; warning coverage should be exhaustive and explicit for every generic-only protocol. |
+
+**Share-link audit notes:**
+
+- `Protocol::from_scheme` recognizes many aliases, but only VMess, Shadowsocks, SSR and common URI parsing have dedicated parser paths. The generic URI path is an envelope/credential/query parser, not a per-protocol schema.
+- Generic URI parsing stores query values as strings (except parsed VLESS FinalMask JSON); booleans, numbers, arrays and structured objects remain source-native only where the parser explicitly decodes them.
+- Query parameter ordering and duplicates are retained in `option_entries`; the compatibility `options` map collapses repeated keys to the last value.
+- Shadowsocks and SSR use `form_urlencoded::parse` for their query strings, unlike the generic URI parser's percent-only decoding. This creates a potential literal-plus discrepancy and needs explicit regression fixtures before changing behavior.
+- Generic URL parsing keeps the full original URL in `SecretString`; this is useful for source fidelity but remains a credential-bearing value and must stay redacted in diagnostics.
+- The parser's generic warning currently targets selected uncommon protocol families. Review warning coverage against every generic-only protocol so no scheme silently appears fully supported.
+
 ## 7. Field-level matrix — audit backlog
 
 The following field families must be marked individually for each applicable source importer. "Protocol supported" is not sufficient.
