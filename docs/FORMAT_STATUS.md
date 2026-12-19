@@ -92,3 +92,8 @@ The root `route` object is retained under `ImportedProfile.sections["sing-box"].
 ### sing-box DNS section (profile-level preservation)
 
 The root `dns` object is retained under `ImportedProfile.sections["sing-box"].fields["dns"]`, including DNS-only documents, and the importer detects this document shape. The root value must be an object; malformed non-object values fail closed. Nested server, rule, strategy, cache, and resolver semantics remain opaque and are not validated or activated. The report explicitly states that DNS configuration is archived rather than applied. Synthetic regression and detection tests are committed; maintainer verification is pending.
+
+
+### sing-box experimental section (profile-level preservation)
+
+The root `experimental` object is retained under `ImportedProfile.sections["sing-box"].fields["experimental"]`, including experimental-only documents, which the structured importer now detects. The root value must be an object; malformed non-object values fail closed. Nested cache-file, Clash API, and other experimental schemas remain opaque. The report explicitly states that experimental features are archived, not activated; no controller listener, cache file, or runtime feature is created. Synthetic regression and detection tests are committed; maintainer verification is pending.
