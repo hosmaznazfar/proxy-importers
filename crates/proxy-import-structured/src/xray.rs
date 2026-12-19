@@ -37,12 +37,18 @@ fn valid_xray_finalmask(value: &Value) -> bool {
 
     const TCP_MASKS: &[&str] = &["filter", "header-custom", "fragment", "sudoku", "xmc"];
     const UDP_MASKS: &[&str] = &[
-        "filter", "header-custom", "mkcp-legacy", "noise", "salamander",
-        "sudoku", "xdns", "xicmp", "realm", "udphop",
+        "filter",
+        "header-custom",
+        "mkcp-legacy",
+        "noise",
+        "salamander",
+        "sudoku",
+        "xdns",
+        "xicmp",
+        "realm",
+        "udphop",
     ];
-    if !valid_masks(object.get("tcp"), TCP_MASKS)
-        || !valid_masks(object.get("udp"), UDP_MASKS)
-    {
+    if !valid_masks(object.get("tcp"), TCP_MASKS) || !valid_masks(object.get("udp"), UDP_MASKS) {
         return false;
     }
 
@@ -53,12 +59,23 @@ fn valid_xray_finalmask(value: &Value) -> bool {
         || !has_only_keys(
             quic,
             &[
-                "congestion", "debug", "bbrProfile", "brutalUp", "brutalDown",
-                "brutalDisableLossCompensation", "initStreamReceiveWindow",
-                "maxStreamReceiveWindow", "initConnectionReceiveWindow",
-                "maxConnectionReceiveWindow", "maxIdleTimeout", "keepAlivePeriod",
-                "disablePathMTUDiscovery", "disableChromeParrot", "disableGSO",
-                "maxIncomingStreams", "disableStatelessReset",
+                "congestion",
+                "debug",
+                "bbrProfile",
+                "brutalUp",
+                "brutalDown",
+                "brutalDisableLossCompensation",
+                "initStreamReceiveWindow",
+                "maxStreamReceiveWindow",
+                "initConnectionReceiveWindow",
+                "maxConnectionReceiveWindow",
+                "maxIdleTimeout",
+                "keepAlivePeriod",
+                "disablePathMTUDiscovery",
+                "disableChromeParrot",
+                "disableGSO",
+                "maxIncomingStreams",
+                "disableStatelessReset",
             ],
         )
         || !optional_string(quic.get("congestion"))
@@ -1359,7 +1376,6 @@ mod xhttp_schema_tests {
     }
 }
 
-
 #[cfg(test)]
 mod finalmask_schema_tests {
     use super::*;
@@ -1418,4 +1434,3 @@ mod finalmask_schema_tests {
         }
     }
 }
-
