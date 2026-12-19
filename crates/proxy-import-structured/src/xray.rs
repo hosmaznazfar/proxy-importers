@@ -1913,7 +1913,7 @@ mod finalmask_schema_tests {
                         }},
                         {"type": "xdns", "settings": {
                             "domains": [{"names": ["example.invalid"], "lenLimit": 255, "labelLimit": 63, "types": [1, 28], "edns0": 1232}],
-                            "resolvers": [{"addrs": ["udp://1.1.1.1:53", "https://dns.google/dns-query"], "worker": 2}],
+                            "resolvers": [{"addrs": ["udp://1.1.1.1:53", "https://dns.google/dns-query"], "worker": 2, "quicConfig": {"congestion": "bbr", "maxIdleTimeout": 30}}],
                             "extraPoll": 1
                         }},
                         {"type": "realm", "settings": {
@@ -1987,6 +1987,11 @@ mod finalmask_schema_tests {
             serde_json::json!({"udp": [{"type": "realm", "settings": {"url": "realm://token@example.invalid/id", "stunServers": []}}]}),
             serde_json::json!({"udp": [{"type": "realm", "settings": {"url": "realm://token@example.invalid/id", "stunServers": ["no-port"]}}]}),
             serde_json::json!({"tcp": [{"type": "header-custom", "settings": {"clients": "not-an-array"}}]}),
+            serde_json::json!({"tcp": [{"type": "header-custom", "settings": {"mode": "prefix", "client": []}}]}),
+            serde_json::json!({"udp": [{"type": "header-custom", "settings": {"clients": []}}]}),
+            serde_json::json!({"udp": [{"type": "xdns", "settings": {"resolvers": [{"addrs": ["udp://1.1.1.1"], "quicConfig": {"debug": "yes"}}]}}]}),
+            serde_json::json!({"udp": [{"type": "realm", "settings": {"url": "realm://token@example.invalid/id", "stunServers": ["stun.example.invalid:3478"], "tlsConfig": {"allowInsecure": true}}}]}),
+            serde_json::json!({"udp": [{"type": "xdns", "settings": {"domains": [{"names": ["example.invalid"], "edns0": 500}]}}]}),
             serde_json::json!({"udp": [{"type": "header-custom", "settings": {"mode": "unknown"}}]}),
             serde_json::json!({"tcp": [{"type": "header-custom", "settings": {"clients": [[{"randRange": "0-256"}]]}}]}),
             serde_json::json!({"tcp": [{"type": "xmc", "settings": {"password": "", "profiles": []}}]}),
