@@ -1224,18 +1224,25 @@ mod tests {
         assert_eq!(parsed.len(), 1);
         assert_eq!(parsed[0].option("type").and_then(Value::as_str), Some("mkcp"));
 
-        let raw = current
-            .replace(r#""method": "mkcp""#, r#""method": "raw""#)
-            .replace(r#""kcpSettings": {"#, r#""rawSettings": {"#)
-            .replace(
-                r#""mtu": 1350,
-                        "tti": 20,
-                        "uplinkCapacity": 5,
-                        "downlinkCapacity": 20,
-                        "cwndMultiplier": 1,
-                        "maxSendingWindow": 2097152"#,
-                r#""header": {"type": "none"}"#,
-            );
+        let raw = r#"{
+            "outbounds": [{
+                "protocol": "vless",
+                "settings": {
+                    "vnext": [{
+                        "address": "raw.fixture.invalid",
+                        "port": 443,
+                        "users": [{"id": "synthetic-raw-user"}]
+                    }]
+                },
+                "streamSettings": {
+                    "method": "raw",
+                    "rawSettings": {
+                        "acceptProxyProtocol": false,
+                        "header": {"type": "none"}
+                    }
+                }
+            }]
+        }"#;
         let parsed = parse_profile(&raw).unwrap();
         assert_eq!(parsed.len(), 1);
         assert!(parsed[0].option("type").is_none());
