@@ -79,7 +79,7 @@ These are retained from the current format status and prior implementation notes
 
 ### Step 2 — Audit and improve the shared normalized model
 
-- [ ] Compare the matrix against `proxy-import-model` types and the richer `OptionEntry` representation.
+- [x] Perform the initial structural comparison against `proxy-import-model` types, `Transport`, and `OptionEntry`; keep field-by-field source/consumer verification open.
 - [ ] Add missing normalized fields only when they are genuinely core-neutral and needed by more than one source format or consumer.
 - [ ] Preserve nested objects, arrays, repeated parameters, ordering where semantically meaningful, and profile-level sections without forcing them into the flat options map.
 - [ ] Define normalization rules for aliases, defaults, booleans/numbers/strings, endpoint/port semantics, and conflicting duplicate fields.
@@ -188,3 +188,4 @@ Append one entry for each meaningful implementation commit. Record the repositor
 |---|---|---|---|---|
 | 2026-12-19 | Planning | Added this coverage-completion plan after the cross-importer/upstream audit; preserved the existing format status and Proxyctl core-expansion roadmap | `02dd8efbdb9330301db651639efb6f2d74d76ea8` | Plan created; audit matrix and implementation work not yet started |
 | 2026-12-19 | Step 0–1 | Created the initial versioned evidence baseline and protocol/field matrix; distinguished sing-box 1.14.10 stable from 1.15 prerelease, documented Xray v26.11.9 and Mihomo 1.19.29/1.19.34, and corrected endpoint-vs-outbound classification for sing-box OpenVPN/OpenConnect/WireGuard | `8eaba618`, `c661a9d3` | Preliminary matrix only; maintainer review, per-field source audit, fixtures, and native-validator checks remain pending | Audit matrix and implementation work not yet started |
+| 2026-12-19 | Step 0–1 | Audited structured sing-box/Xray parser paths and shared model representation; documented strict nested allowlists, Xray single-server/user limits, XHTTP/FinalMask retention, `OptionEntry` vs legacy-map semantics, and the endpoint/profile model boundary | `c1fa5c6f` | Structural model audit started; per-field upstream schema comparison, fixtures, native validation, and maintainer review remain open; no implementation changes |
