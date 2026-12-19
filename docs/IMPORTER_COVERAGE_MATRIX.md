@@ -131,6 +131,13 @@ This table separates three outcomes:
 | Mihomo Hysteria/Hysteria2 | Protocol-specific options are normalized in addition to common transport/TLS fields. | Broad but not yet field-complete. | Explicitly audit bandwidth units, obfs, port ranges/hop intervals, QUIC settings and protocol-specific TLS behavior. |
 | Mihomo WireGuard | Dedicated protocol mapping exists, but node-shaped output cannot model arbitrary multi-peer/tunnel endpoint semantics. | Partial; profile/peer data must not be flattened or silently dropped. | Audit exact fields retained in `OptionEntry`; add endpoint/profile representation if needed. |
 
+### Xray v26.11.9 protocol/transport structure verified against upstream source
+
+- **Hysteria:** Xray has a dedicated outbound protocol. Its outbound settings require `version: 2`, `address`, and `port`. The protocol layer itself has no authentication; authentication belongs to the Hysteria transport settings. The stream transport has a separate `hysteriaSettings` object with `version`, `auth`, `udpIdleTimeout`, and `masquerade`. The current importer explicitly rejects `Protocol::Hysteria`, and its stream parser does not accept `network: "hysteria"` or `hysteriaSettings`; this is a combined protocol+transport gap, not just a missing protocol enum.
+- **WireGuard:** Xray's client config is a device/tunnel object: `secretKey`, interface `address[]`, `peers[]` (public key, optional preshared key, endpoint, keepalive, allowed IPs), MTU, reserved bytes and remote DNS. It is not a single server/port credential tuple. The current importer rejects it, and flattening it into one `ProxyNode` would lose peer/interface/routing semantics.
+- **MASQUE:** Xray has a dedicated client outbound with required address and port plus optional remote DNS. The MASQUE transport configuration additionally has host/path/user/pass/headers/WARP/xmux fields. The current structured protocol mapper does not recognize MASQUE and the current stream parser does not admit MASQUE settings. These shapes need separate evaluation before any partial parser admission.
+- **Hysteria v2 transport fields:** Xray's `hysteriaSettings` requires `version: 2`; `auth`, UDP idle timeout and masquerade settings are separate from the outbound address/port. A parser that only adds `version/address/port` to the protocol settings would still silently lose the actual transport/authentication configuration.
+
 ### Model boundary findings
 
 - `OptionEntry.value` is arbitrary JSON and entries preserve order/repetition. This is a preservation mechanism, not a typed semantic contract.
