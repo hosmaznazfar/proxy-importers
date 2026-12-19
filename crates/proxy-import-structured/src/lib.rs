@@ -1154,6 +1154,47 @@ mod tests {
     }
 
     #[test]
+    fn xray_tls_pin_uses_current_comma_separated_string_and_rejects_removed_options() {
+        let valid = r#"{
+            "outbounds": [{
+                "protocol": "vless",
+                "settings": {
+                    "vnext": [{
+                        "address": "tls-pin.fixture.invalid",
+                        "port": 443,
+                        "users": [{"id": "synthetic"}]
+                    }]
+                },
+                "streamSettings": {
+                    "network": "tcp",
+                    "security": "tls",
+                    "tlsSettings": {
+                        "pinnedPeerCertSha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef,abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789"
+                    }
+                }
+            }]
+        }"#;
+        let parsed = parse_profile(valid).unwrap();
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(
+            parsed[0].option("pcs").and_then(Value::as_str),
+            Some("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef,abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789")
+        );
+
+        for tls in [
+            r#"{"pinnedPeerCertSha256":["0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"]}"#,
+            r#"{"allowInsecure":true}"#,
+        ] {
+            let input = format!(
+                r#"{{"outbounds":[{{"protocol":"vless","settings":{{"vnext":[{{"address":"tls-invalid.fixture.invalid","port":443,"users":[{{"id":"synthetic"}}]}}]}},"streamSettings":{{"network":"tcp","security":"tls","tlsSettings":{tls}}}}}]}}"#
+            );
+            let parsed = parse_profile_detailed(&input).unwrap();
+            assert!(parsed.nodes.is_empty(), "{tls}");
+            assert_eq!(parsed.skipped.len(), 1, "{tls}");
+        }
+    }
+
+    #[test]
     fn xray_advanced_tls_settings_are_preserved_and_type_checked() {
         let input = r#"{
             "outbounds": [{
