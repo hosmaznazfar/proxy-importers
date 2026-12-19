@@ -131,10 +131,19 @@ fn valid_xray_custom_transform(value: &Value, depth: usize) -> bool {
         let count = ["bytes", "u64", "reuse", "metadata", "transform"]
             .iter().filter(|key| arg.get(**key).is_some()).count();
         count == 1
-            && optional_string(arg.get("reuse"))
+            && optional_string(arg.get("reuse")) && valid_xray_custom_var(arg.get("reuse"))
             && optional_string(arg.get("metadata"))
             && arg.get("u64").is_none_or(|number| number.as_u64().is_some())
             && arg.get("transform").is_none_or(|nested| valid_xray_custom_transform(nested, depth + 1))
+    })
+}
+
+fn valid_xray_custom_var(value: Option<&Value>) -> bool {
+    value.and_then(Value::as_str).is_none_or(|name| {
+        name.is_empty() || name.bytes().enumerate().all(|(index, byte)| {
+            if index == 0 { byte.is_ascii_alphabetic() || byte == b'_' }
+            else { byte.is_ascii_alphanumeric() || byte == b'_' }
+        })
     })
 }
 
@@ -158,6 +167,7 @@ fn valid_xray_custom_item(value: &Value, tcp: bool) -> bool {
         || !optional_string(value.get("type"))
         || !value.get("type").and_then(Value::as_str).is_none_or(|kind| matches!(kind.to_ascii_lowercase().as_str(), "" | "array" | "str" | "hex" | "base64"))
         || !optional_string(value.get("reuse"))
+        || !valid_xray_custom_var(value.get("capture")) || !valid_xray_custom_var(value.get("reuse"))
         || !valid_xray_range(value.get("randRange"))
         || (tcp && !valid_xray_range(value.get("delay")))
         || !value.get("transform").is_none_or(|transform| valid_xray_custom_transform(transform, 0))
