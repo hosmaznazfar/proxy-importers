@@ -1522,10 +1522,16 @@ mod finalmask_schema_tests {
                     "tcp": [{"type": "filter", "settings": {
                         "allowedSourceIPs": ["192.0.2.0/24"]
                     }}],
-                    "udp": [{"type": "salamander", "settings": {
-                        "password": "synthetic-mask-password",
-                        "packetSize": {"from": 1200, "to": 1400}
-                    }}],
+                    "udp": [
+                        {"type": "salamander", "settings": {
+                            "password": "synthetic-mask-password",
+                            "packetSize": {"from": 1200, "to": 1400}
+                        }},
+                        {"type": "xicmp", "settings": {
+                            "dgram": true,
+                            "ips": ["192.0.2.10", "2001:db8::10"]
+                        }}
+                    ],
                     "quicParams": {
                         "congestion": "bbr",
                         "bbrProfile": "standard",
