@@ -601,6 +601,72 @@ mod tests {
     }
 
     #[test]
+    fn hysteria_v1_validates_and_preserves_protocol_and_quic_options() {
+        let valid = r#"proxies:
+  - name: hysteria-v1
+    type: hysteria
+    server: hy1.fixture.invalid
+    port: 443
+    ports: 1000,2000-3000
+    auth-str: synthetic-auth
+    obfs: synthetic-obfs
+    protocol: wechat-video
+    up: "30 Mbps"
+    down: "200 Mbps"
+    sni: hy1.fixture.invalid
+    skip-cert-verify: false
+    name-cert-verify: verify.fixture.invalid
+    fingerprint: chrome
+    alpn: [h3]
+    recv-window-conn: 12582912
+    recv-window: 52428800
+    disable-mtu-discovery: true
+    fast-open: true
+    hop-interval: 17
+    ca: /tmp/fixture-ca.pem
+    ca-str: synthetic-ca
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        let node = &parsed.nodes[0];
+        assert_eq!(node.secret.as_ref().unwrap().expose(), "synthetic-auth");
+        assert_eq!(node.option("ports").unwrap(), "1000,2000-3000");
+        assert_eq!(node.option("protocol").unwrap(), "wechat-video");
+        assert_eq!(node.option("up_mbps").unwrap(), "30 Mbps");
+        assert_eq!(node.option("down_mbps").unwrap(), "200 Mbps");
+        assert_eq!(node.option("fast_open").unwrap(), "true");
+        assert_eq!(node.option("hop_interval").unwrap(), "17");
+        assert_eq!(node.option("recv_window_conn").unwrap(), "12582912");
+        assert_eq!(node.option("recv_window").unwrap(), "52428800");
+        assert_eq!(node.option("disable_mtu_discovery").unwrap(), "true");
+        assert_eq!(node.option("name-cert-verify").unwrap(), "verify.fixture.invalid");
+        assert_eq!(node.option("fingerprint").unwrap(), "chrome");
+        assert_eq!(node.option("ca").unwrap(), "/tmp/fixture-ca.pem");
+        assert_eq!(node.option("ca-str").unwrap(), "synthetic-ca");
+
+        for fields in [
+            "protocol: tcp",
+            "protocol: 1",
+            "ports: [1000, 2000]",
+            "fast-open: \"true\"",
+            "fast-open: 1",
+            "hop-interval: -1",
+            "recv-window-conn: -1",
+            "recv-window: invalid",
+            "ca: [invalid]",
+            "auth-str: 123",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-hy1\n    type: hysteria\n    server: hy1.fixture.invalid\n    port: 443\n    {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+    }
+
+    #[test]
     fn rejects_zero_port_and_missing_credentials() {
         let profile = parse_profile_detailed(
             "proxies:\n - type: vless\n   server: edge.invalid\n   port: 0\n   uuid: synthetic\n - type: hysteria2\n   server: edge.invalid\n   port: 443\n",
