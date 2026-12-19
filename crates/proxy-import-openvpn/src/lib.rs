@@ -1172,6 +1172,197 @@ fixture-password
         assert!(parse_profile(&input).is_err());
     }
 
+
+    #[test]
+    fn normalizes_openvpn_transport_aliases_without_claiming_ip_family_support() {
+        for (alias, expected) in [
+            ("udp", "udp"), ("udp-client", "udp"), ("udp4", "udp"),
+            ("udp6", "udp"), ("udp4-client", "udp"), ("udp6-client", "udp"),
+            ("tcp", "tcp"), ("tcp-client", "tcp"), ("tcp4", "tcp"),
+            ("tcp6", "tcp"), ("tcp4-client", "tcp"), ("tcp6-client", "tcp"),
+        ] {
+            let input = format!(
+                "client\\nproto {alias}\\nremote vpn.example 1194\\n<ca>\\nca\\n</ca>\\n<auth-user-pass>\\nuser\\npass\\n</auth-user-pass>\\n"
+            );
+            let (nodes, ignored) = parse_profile_detailed(&input).unwrap();
+            assert_eq!(nodes[0].option("proto").and_then(Value::as_str), Some(expected), "{alias}");
+            if alias.ends_with('4') || alias.ends_with('6') || alias.contains("4-") || alias.contains("6-") {
+                assert!(ignored.iter().any(|value| value.contains("IP-family")), "{alias}");
+            }
+        }
+        for alias in ["tcp-server", "udp-server", "sctp"] {
+            assert!(normalize_transport(alias).is_err(), "{alias}");
+        }
+    }
+
+    #[test]
+    fn validates_openvpn_directive_types_enums_and_numeric_ranges() {
+        let base = "client\\nremote vpn.example 1194\\n<ca>\\nca\\n</ca>\\n<auth-user-pass>\\nuser\\npass\\n</auth-user-pass>\\n";
+        for directive in [
+            "cipher NOT-A-CIPHER",
+            "data-ciphers AES-256-GCM:NOT-A-CIPHER",
+            "data-ciphers-fallback NOT-A-CIPHER",
+            "auth SHA3-256",
+            "comp-lzo lz4",
+            "key-direction 2\\n<tls-auth>\\nstatic-key\\n</tls-auth>",
+            "dev tap",
+            "dev-type tap",
+            "mtu 100",
+            "tun-mtu 70000",
+            "ping -1",
+            "ping-restart 4294967296",
+            "connect-timeout 0",
+            "port 65536",
+            "proto sctp",
+        ] {
+            assert!(parse_profile(&format!("client\\n{directive}\\n{base}")).is_err(), "{directive}");
+        }
+        let valid = format!(
+            "client\\nproto udp4\\ncipher AES-256-GCM\\ndata-ciphers AES-256-GCM:AES-128-GCM\\nauth SHA512\\ncomp-lzo adaptive\\ndev tun\\nmtu 1400\\nport 8443\\n{base}"
+        );
+        let nodes = parse_profile(&valid).unwrap();
+        assert_eq!(nodes[0].port, 8443);
+        assert_eq!(nodes[0].option("mtu").and_then(Value::as_str), Some("1400"));
+    }
+
+    #[test]
+    fn connection_blocks_keep_remote_and_defaults_scoped_in_file_order() {
+        let input = r#"client
+proto udp4
+port 1194
+<ca>
+ca
+</ca>
+<auth-user-pass>
+user
+pass
+</auth-user-pass>
+<connection>
+remote first.example 443 tcp6-client
+connect-timeout 15
+</connection>
+proto tcp
+port 8443
+ping 20
+<connection>
+remote second.example
+</connection>
+"#;
+        let (nodes, ignored) = parse_profile_detailed(input).unwrap();
+        assert_eq!(nodes.len(), 2);
+        assert_eq!(nodes[0].server, "first.example");
+        assert_eq!(nodes[0].port, 443);
+        assert_eq!(nodes[0].option("proto").and_then(Value::as_str), Some("tcp"));
+        assert_eq!(nodes[0].option("handshake-timeout").and_then(Value::as_str), Some("15"));
+        assert!(nodes[0].option("ping").is_none());
+        assert_eq!(nodes[1].server, "second.example");
+        assert_eq!(nodes[1].port, 8443);
+        assert_eq!(nodes[1].option("proto").and_then(Value::as_str), Some("tcp"));
+        assert_eq!(nodes[1].option("ping").and_then(Value::as_str), Some("20"));
+        assert!(ignored.iter().any(|value| value.contains("IP-family")));
+    }
+
+    #[test]
+    fn remote_proto_and_connection_local_tls_settings_override_global_defaults() {
+        let input = r#"client
+proto udp
+<ca>
+ca
+</ca>
+<auth-user-pass>
+user
+pass
+</auth-user-pass>
+<connection>
+remote one.example 1194 tcp4
+<tls-auth>
+static-one
+</tls-auth>
+key-direction 1
+</connection>
+<connection>
+remote two.example 443 udp6
+<tls-crypt>
+static-two
+</tls-crypt>
+</connection>
+"#;
+        let (nodes, ignored) = parse_profile_detailed(input).unwrap();
+        assert_eq!(nodes.len(), 2);
+        assert_eq!(nodes[0].option("proto").and_then(Value::as_str), Some("tcp"));
+        assert_eq!(nodes[0].option("tls-auth").and_then(Value::as_str).map(str::trim), Some("static-one"));
+        assert_eq!(nodes[0].option("key-direction").and_then(Value::as_str), Some("1"));
+        assert_eq!(nodes[1].option("proto").and_then(Value::as_str), Some("udp"));
+        assert_eq!(nodes[1].option("tls-crypt").and_then(Value::as_str).map(str::trim), Some("static-two"));
+        assert!(ignored.iter().any(|value| value.contains("IP-family")));
+    }
+
+    #[test]
+    fn global_remote_is_not_inherited_by_connection_blocks() {
+        let input = r#"client
+remote outside.example 1194 udp
+<ca>
+ca
+</ca>
+<auth-user-pass>
+user
+pass
+</auth-user-pass>
+<connection>
+remote inside.example 443 tcp
+</connection>
+"#;
+        let (nodes, ignored) = parse_profile_detailed(input).unwrap();
+        assert_eq!(nodes.len(), 1);
+        assert_eq!(nodes[0].server, "inside.example");
+        assert!(ignored.contains(&"remote outside <connection>".to_owned()));
+    }
+
+    #[test]
+    fn archives_safe_profile_fields_and_reports_lossy_settings_without_values() {
+        let input = r#"client
+remote-cert-tls server
+remote vpn-archive.example 1194 udp4
+redirect-gateway def1
+<ca>
+ca-material-private
+</ca>
+<auth-user-pass>
+private-user
+private-password
+</auth-user-pass>
+"#;
+        let bytes = input.as_bytes();
+        let import_input = ImportInput { name: Some("profile.ovpn"), bytes };
+        let document = OpenVpnImporter.import(&import_input, &ImportOptions::default()).unwrap();
+        let profile = document.profile.expect("profile archive");
+        let section = profile.sections.get("openvpn").unwrap();
+        let connections = section.fields.get("connections").unwrap().as_array().unwrap();
+        assert_eq!(connections.len(), 1);
+        let serialized = serde_json::to_string(&section.fields).unwrap();
+        assert!(serialized.contains("vpn-archive.example"));
+        assert!(serialized.contains("remote-cert-tls"));
+        assert!(!serialized.contains("private-user"));
+        assert!(!serialized.contains("private-password"));
+        assert!(!serialized.contains("ca-material-private"));
+        assert!(document.report.warnings.iter().any(|warning| {
+            warning.severity == WarningSeverity::High
+                && warning.message.contains("remote-cert-tls")
+        }));
+        assert!(document.report.warnings.iter().any(|warning| {
+            warning.message.contains("redirect-gateway")
+        }));
+    }
+
+    #[test]
+    fn rejects_empty_or_conflicting_tls_control_material_and_orphan_key_direction() {
+        let base = "client\\nremote vpn.example 1194\\n<ca>\\nca\\n</ca>\\n<auth-user-pass>\\nuser\\npass\\n</auth-user-pass>\\n";
+        assert!(parse_profile(&format!("{base}key-direction 1\\n")).is_err());
+        assert!(parse_profile(&format!("{base}<tls-auth>\\n</tls-auth>\\n")).is_err());
+        assert!(parse_profile(&format!("{base}<tls-crypt>\\n</tls-crypt>\\n")).is_err());
+        assert!(parse_profile(&format!("{base}<tls-auth>\\na\\n</tls-auth>\\n<tls-crypt>\\nb\\n</tls-crypt>\\n")).is_err());
+    }
+
     #[test]
     fn rejects_external_auth_user_pass_and_missing_certificate_material() {
         let base = "client\\nremote vpn.example 1194\\n<ca>\\nca\\n</ca>\\n";
