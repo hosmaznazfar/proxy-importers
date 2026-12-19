@@ -1154,6 +1154,109 @@ mod tests {
     }
 
     #[test]
+    fn xray_advanced_tls_settings_are_preserved_and_type_checked() {
+        let input = r#"{
+            "outbounds": [{
+                "protocol": "vless",
+                "settings": {
+                    "vnext": [{
+                        "address": "tls-advanced.fixture.invalid",
+                        "port": 443,
+                        "users": [{"id": "synthetic-tls-user"}]
+                    }]
+                },
+                "streamSettings": {
+                    "network": "tcp",
+                    "security": "tls",
+                    "tlsSettings": {
+                        "serverName": "tls-advanced.fixture.invalid",
+                        "alpn": ["h2", "http/1.1"],
+                        "rejectUnknownSni": true,
+                        "minVersion": "1.2",
+                        "maxVersion": "1.3",
+                        "cipherSuites": "TLS_AES_128_GCM_SHA256",
+                        "certificates": [{
+                            "certificate": ["synthetic-certificate"],
+                            "key": ["synthetic-private-key"],
+                            "usage": "encipherment",
+                            "ocspStapling": 0,
+                            "certificateFile": "/synthetic/cert.pem",
+                            "keyFile": "/synthetic/key.pem",
+                            "oneTimeLoading": true,
+                            "buildChain": false
+                        }],
+                        "useSystemCA": true,
+                        "disableSystemRoot": false,
+                        "enableSessionResumption": true,
+                        "curvePreferences": ["X25519", "CurveP256"],
+                        "masterKeyLog": "/synthetic/master-key.log",
+                        "echServerKeys": "synthetic-ech-server-keys",
+                        "echConfigList": "synthetic-ech-config-list",
+                        "echSockopt": {"mark": 1}
+                    }
+                }
+            }]
+        }"#;
+
+        let parsed = parse_profile(input).unwrap();
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(
+            parsed[0].option("sni").and_then(Value::as_str),
+            Some("tls-advanced.fixture.invalid")
+        );
+        assert_eq!(
+            parsed[0].option("alpn"),
+            Some(&serde_json::json!(["h2", "http/1.1"]))
+        );
+        assert_eq!(
+            parsed[0].option("xrayTlsSettings"),
+            Some(&serde_json::json!({
+                "rejectUnknownSni": true,
+                "minVersion": "1.2",
+                "maxVersion": "1.3",
+                "cipherSuites": "TLS_AES_128_GCM_SHA256",
+                "certificates": [{
+                    "certificate": ["synthetic-certificate"],
+                    "key": ["synthetic-private-key"],
+                    "usage": "encipherment",
+                    "ocspStapling": 0,
+                    "certificateFile": "/synthetic/cert.pem",
+                    "keyFile": "/synthetic/key.pem",
+                    "oneTimeLoading": true,
+                    "buildChain": false
+                }],
+                "useSystemCA": true,
+                "disableSystemRoot": false,
+                "enableSessionResumption": true,
+                "curvePreferences": ["X25519", "CurveP256"],
+                "masterKeyLog": "/synthetic/master-key.log",
+                "echServerKeys": "synthetic-ech-server-keys",
+                "echConfigList": "synthetic-ech-config-list",
+                "echSockopt": {"mark": 1}
+            }))
+        );
+    }
+
+    #[test]
+    fn xray_advanced_tls_settings_reject_invalid_types_and_unknown_fields() {
+        for tls in [
+            r#"{"rejectUnknownSni":"true"}"#,
+            r#"{"certificates":[{"key":false}]}"#,
+            r#"{"certificates":[{"unknownCertificateField":true}]}"#,
+            r#"{"echSockopt":[]}"#,
+            r#"{"curvePreferences":[1]}"#,
+            r#"{"unexpectedTlsField":true}"#,
+        ] {
+            let input = format!(
+                r#"{{"outbounds":[{{"protocol":"vless","settings":{{"vnext":[{{"address":"tls-invalid.fixture.invalid","port":443,"users":[{{"id":"synthetic"}}]}}]}},"streamSettings":{{"network":"tcp","security":"tls","tlsSettings":{tls}}}}}]}}"#
+            );
+            let parsed = parse_profile_detailed(&input).unwrap();
+            assert!(parsed.nodes.is_empty(), "{tls}");
+            assert_eq!(parsed.skipped.len(), 1, "{tls}");
+        }
+    }
+
+    #[test]
     fn xray_reality_accepts_password_alias_and_rejects_invalid_client_fields() {
         let valid = r#"{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"reality.fixture.invalid","port":443,"users":[{"id":"synthetic"}]}]},"streamSettings":{"network":"tcp","security":"reality","realitySettings":{"password":"synthetic-public-key","shortId":"a1b2","fingerprint":"chrome"}}}]}"#;
         let parsed = parse_profile(valid).unwrap();
