@@ -1462,6 +1462,7 @@ static-two
 <connection>
 remote first.example 1194 udp
 </connection>
+remote-cert-tls server
 <connection>
 remote second.example 443 tcp
 </connection>
@@ -1473,13 +1474,33 @@ late-user
 late-password
 </auth-user-pass>
 "#;
-        let nodes = parse_profile(&input).unwrap();
+        let (nodes, ignored) = parse_profile_detailed(&input).unwrap();
         assert_eq!(nodes.len(), 2);
+        assert!(ignored.contains(&"remote-cert-tls".to_owned()));
         for node in nodes {
             assert_eq!(node.identity.as_ref().unwrap().expose(), "late-user");
             assert_eq!(node.secret.as_ref().unwrap().expose(), "late-password");
             assert_eq!(node.option("ca").and_then(Value::as_str).map(str::trim), Some("global-ca"));
         }
+    }
+
+
+    #[test]
+    fn rejects_profile_wide_directives_inside_connection_blocks() {
+        let input = r#"client
+<connection>
+remote inside.example 443 tcp
+keepalive 10 60
+</connection>
+<ca>
+ca
+</ca>
+<auth-user-pass>
+user
+pass
+</auth-user-pass>
+"#;
+        assert!(parse_profile(input).is_err());
     }
 
     #[test]
