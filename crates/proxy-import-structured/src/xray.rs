@@ -51,7 +51,9 @@ fn parse_xray_stream_settings(
     // "network". Accept both spellings, but never resolve conflicting aliases.
     let network_value = object.get("network").and_then(Value::as_str);
     let method_value = object.get("method").and_then(Value::as_str);
-    if object.get("network").is_some_and(|value| !value.is_string())
+    if object
+        .get("network")
+        .is_some_and(|value| !value.is_string())
         || object.get("method").is_some_and(|value| !value.is_string())
     {
         return None;
@@ -61,7 +63,10 @@ fn parse_xray_stream_settings(
         "ws" | "websocket" => Some("ws"),
         "kcp" | "mkcp" => Some("mkcp"),
         "h2" | "http" => Some("http"),
-        "grpc" | "httpupgrade" | "xhttp" | "hysteria" => Some(value),
+        "grpc" => Some("grpc"),
+        "httpupgrade" => Some("httpupgrade"),
+        "xhttp" => Some("xhttp"),
+        "hysteria" => Some("hysteria"),
         _ => None,
     };
     let network = match (network_value, method_value) {
@@ -199,7 +204,11 @@ fn parse_xray_stream_settings(
                     "maxSendingWindow",
                 ]
                 .iter()
-                .any(|key| settings.get(*key).is_some_and(|value| value.as_u64().is_none()))
+                .any(|key| {
+                    settings
+                        .get(*key)
+                        .is_some_and(|value| value.as_u64().is_none())
+                })
                 {
                     return None;
                 }
@@ -449,7 +458,10 @@ fn parse_xray_stream_settings(
     if object.contains_key("tcpSettings") && object.contains_key("rawSettings") {
         return None;
     }
-    if let Some(settings) = object.get("rawSettings").or_else(|| object.get("tcpSettings")) {
+    if let Some(settings) = object
+        .get("rawSettings")
+        .or_else(|| object.get("tcpSettings"))
+    {
         if network != "raw"
             || !has_only_keys(settings, &["header", "acceptProxyProtocol"])
             || !optional_bool(settings.get("acceptProxyProtocol"))
