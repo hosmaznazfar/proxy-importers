@@ -48,9 +48,12 @@ fn valid_singbox_ech(value: Option<&Value>) -> bool {
             ]
             .contains(&key.as_str())
         })
-        && ["pq_signature_schemes_enabled", "dynamic_record_sizing_disabled"]
-            .iter()
-            .all(|key| optional_bool(object.get(*key)))
+        && [
+            "pq_signature_schemes_enabled",
+            "dynamic_record_sizing_disabled",
+        ]
+        .iter()
+        .all(|key| optional_bool(object.get(*key)))
 }
 
 fn parse_singbox_tls(value: Option<&Value>) -> Option<Vec<OptionEntry>> {
@@ -111,7 +114,13 @@ fn parse_singbox_tls(value: Option<&Value>) -> Option<Vec<OptionEntry>> {
         )
         || !valid_singbox_tls_enum(
             object.get("spoof_method"),
-            &["wrong-sequence", "wrong-checksum", "wrong-ack", "wrong-md5", "wrong-timestamp"],
+            &[
+                "wrong-sequence",
+                "wrong-checksum",
+                "wrong-ack",
+                "wrong-md5",
+                "wrong-timestamp",
+            ],
         )
         || !valid_singbox_ech(object.get("ech"))
     {
