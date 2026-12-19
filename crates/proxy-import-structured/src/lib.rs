@@ -1183,10 +1183,23 @@ mod tests {
             )
         );
 
+        let legacy_show = valid.replace(
+            "\\"pinnedPeerCertSha256\\":",
+            "\\"show\\":true,\\"pinnedPeerCertSha256\\":",
+        );
+        let parsed = parse_profile(&legacy_show).unwrap();
+        assert_eq!(
+            parsed[0]
+                .option("xrayTlsSettings")
+                .and_then(Value::as_object)
+                .and_then(|settings| settings.get("show"))
+                .and_then(Value::as_bool),
+            Some(true)
+        );
+
         for tls in [
             r#"{"pinnedPeerCertSha256":["0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"]}"#,
             r#"{"allowInsecure":true}"#,
-            r#"{"show":true}"#,
         ] {
             let input = format!(
                 r#"{{"outbounds":[{{"protocol":"vless","settings":{{"vnext":[{{"address":"tls-invalid.fixture.invalid","port":443,"users":[{{"id":"synthetic"}}]}}]}},"streamSettings":{{"network":"tcp","security":"tls","tlsSettings":{tls}}}}}]}}"#
