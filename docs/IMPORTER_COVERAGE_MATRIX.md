@@ -383,3 +383,8 @@ Important consequences:
 - Do not turn a generic URI preservation cell into D without dedicated schema tests.
 - Do not mark a protocol D solely because it appears in an enum, protocol-name mapper, upstream runtime list, or GUI URL-scheme inventory.
 - Keep unresolved and deferred rows visible until the maintainer explicitly accepts their limitation.
+
+
+### sing-box TLS follow-up field batch
+
+The parser now checks the official TLS cipher-suite enum, certificate/client-certificate/client-key and path types, fragment enum and fallback-delay type, `record_fragment`, `kernel_tx`/`kernel_rx`, handshake-timeout type, and spoof string type. Focused positive/negative regression coverage is committed; maintainer verification is pending. Values are retained as source-specific TLS options, not runtime activation. [Official sing-box TLS schema](https://sing-box.sagernet.org/configuration/shared/tls/).
