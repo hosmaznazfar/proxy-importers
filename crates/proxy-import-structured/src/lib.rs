@@ -1180,6 +1180,70 @@ mod tests {
     }
 
     #[test]
+    fn xray_current_mkcp_method_preserves_typed_settings_and_legacy_aliases() {
+        let current = r#"{
+            "outbounds": [{
+                "protocol": "vless",
+                "settings": {
+                    "vnext": [{
+                        "address": "mkcp.fixture.invalid",
+                        "port": 443,
+                        "users": [{"id": "synthetic-mkcp-user"}]
+                    }]
+                },
+                "streamSettings": {
+                    "method": "mkcp",
+                    "kcpSettings": {
+                        "mtu": 1350,
+                        "tti": 20,
+                        "uplinkCapacity": 5,
+                        "downlinkCapacity": 20,
+                        "cwndMultiplier": 1,
+                        "maxSendingWindow": 2097152
+                    }
+                }
+            }]
+        }"#;
+        let parsed = parse_profile(current).unwrap();
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0].option("type").and_then(Value::as_str), Some("mkcp"));
+        assert_eq!(
+            parsed[0].option("kcpSettings"),
+            Some(&serde_json::json!({
+                "mtu": 1350,
+                "tti": 20,
+                "uplinkCapacity": 5,
+                "downlinkCapacity": 20,
+                "cwndMultiplier": 1,
+                "maxSendingWindow": 2097152
+            }))
+        );
+
+        let legacy = current.replace(r#""method": "mkcp""#, r#""network": "kcp""#);
+        let parsed = parse_profile(&legacy).unwrap();
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0].option("type").and_then(Value::as_str), Some("mkcp"));
+    }
+
+    #[test]
+    fn xray_mkcp_rejects_invalid_ranges_removed_fields_and_conflicting_aliases() {
+        for stream in [
+            r#"{"method":"mkcp","kcpSettings":{"mtu":575}}"#,
+            r#"{"method":"mkcp","kcpSettings":{"tti":101}}"#,
+            r#"{"method":"mkcp","kcpSettings":{"maxSendingWindow":1000}}"#,
+            r#"{"method":"mkcp","kcpSettings":{"header":{"type":"none"}}}"#,
+            r#"{"network":"ws","method":"mkcp","kcpSettings":{}}"#,
+        ] {
+            let input = format!(
+                r#"{{"outbounds":[{{"protocol":"vless","settings":{{"vnext":[{{"address":"edge.invalid","port":443,"users":[{{"id":"synthetic"}}]}}]}},"streamSettings":{stream}}}]}}"#
+            );
+            let parsed = parse_profile_detailed(&input).unwrap();
+            assert!(parsed.nodes.is_empty(), "{stream}");
+            assert_eq!(parsed.skipped.len(), 1, "{stream}");
+        }
+    }
+
+    #[test]
     fn xray_hysteria_v2_preserves_outbound_transport_auth_and_masquerade() {
         let input = r#"{
             "outbounds": [{
