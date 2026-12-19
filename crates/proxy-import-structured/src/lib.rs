@@ -126,8 +126,8 @@ pub fn parse_profile_detailed(input: &str) -> Result<ParsedProfile, ProfileError
                 || object.contains_key("dns")
                 || object.contains_key("experimental")
             {
-                // Endpoint objects have profile-level lifecycle and routing semantics;
-                // they are archived by the importer rather than flattened into ProxyNode.
+                // These root sections have profile-level semantics and are archived
+                // rather than flattened into standalone ProxyNode records.
             } else if object.contains_key("type") || object.contains_key("protocol") {
                 outbounds.push(&root);
             } else {
