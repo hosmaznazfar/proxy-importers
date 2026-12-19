@@ -54,6 +54,9 @@ fn parse_singbox_tls(value: Option<&Value>) -> Option<Vec<OptionEntry>> {
     {
         return None;
     }
+    if !optional_string_or_array(object.get("certificate_sha256")) {
+        return None;
+    }
     if object.get("enabled").and_then(Value::as_bool) == Some(false) {
         return Some(Vec::new());
     }
@@ -702,4 +705,54 @@ pub(super) fn parse_singbox(v: &Value) -> Option<ProxyNode> {
         return None;
     }
     Some(node(p, server, port, name, identity, secret, e))
+}
+
+
+#[cfg(test)]
+mod singbox_tls_schema_tests {
+    use super::*;
+
+    #[test]
+    fn singbox_tls_certificate_sha256_pins_are_typed_and_preserved() {
+        let base = serde_json::json!({
+            "type": "vless",
+            "server": "tls-pin.fixture.invalid",
+            "server_port": 443,
+            "uuid": "synthetic-tls-pin",
+            "tls": {
+                "enabled": true,
+                "certificate_sha256": [
+                    "synthetic-certificate-sha256-a",
+                    "synthetic-certificate-sha256-b"
+                ]
+            }
+        });
+        let parsed = parse_singbox(&base).expect("valid certificate pin list");
+        assert_eq!(
+            parsed.option("tls_certificate_sha256"),
+            Some(&serde_json::json!([
+                "synthetic-certificate-sha256-a",
+                "synthetic-certificate-sha256-b"
+            ]))
+        );
+
+        let mut scalar = base.clone();
+        scalar["tls"]["certificate_sha256"] =
+            Value::String("synthetic-certificate-sha256".into());
+        let parsed = parse_singbox(&scalar).expect("listable scalar certificate pin");
+        assert_eq!(
+            parsed.option("tls_certificate_sha256"),
+            Some(&Value::String("synthetic-certificate-sha256".into()))
+        );
+
+        for invalid in [
+            Value::Bool(true),
+            serde_json::json!(["valid", 7]),
+            serde_json::json!({"pin": "invalid-shape"}),
+        ] {
+            let mut outbound = base.clone();
+            outbound["tls"]["certificate_sha256"] = invalid;
+            assert!(parse_singbox(&outbound).is_none());
+        }
+    }
 }
