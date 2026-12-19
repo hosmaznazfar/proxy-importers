@@ -138,6 +138,17 @@ fn valid_xray_custom_transform(value: &Value, depth: usize) -> bool {
     })
 }
 
+fn valid_xray_uuid(value: &str) -> bool {
+    let value = value.strip_prefix("urn:uuid:").unwrap_or(value);
+    let value = value.strip_prefix('{').and_then(|v| v.strip_suffix('}')).unwrap_or(value);
+    if value.len() == 32 {
+        return value.bytes().all(|b| b.is_ascii_hexdigit());
+    }
+    value.len() == 36 && value.bytes().enumerate().all(|(i, b)| {
+        if [8, 13, 18, 23].contains(&i) { b == b'-' } else { b.is_ascii_hexdigit() }
+    })
+}
+
 fn valid_xray_custom_item(value: &Value, tcp: bool) -> bool {
     let mut keys = vec!["rand", "randRange", "capture", "type", "reuse", "transform", "packet"];
     if tcp { keys.push("delay"); }
@@ -364,7 +375,14 @@ fn valid_xray_finalmask_settings(kind: &str, settings: &Value, tcp: bool) -> boo
                     && valid_xray_range(item.get("randRange"))
                     && item.get("randRange").and_then(xray_i32_range).is_none_or(|(a,b)| a >= 0 && b <= 255)
                     && !(item.get("packet").is_some() && item.get("rand").and_then(xray_i32_range).is_some_and(|(_,b)| b > 0))
-                    && item.get("packet").is_none_or(|packet| item.get("type").and_then(Value::as_str).is_none_or(|kind| !kind.eq_ignore_ascii_case("exp") || packet.is_string()))
+                    && item.get("packet").is_none_or(|packet| {
+                        let kind = item.get("type").and_then(Value::as_str).unwrap_or("").to_ascii_lowercase();
+                        match kind.as_str() {
+                            "exp" | "str" | "hex" | "base64" => packet.is_string(),
+                            "" | "array" => packet.is_string() || packet.is_array(),
+                            _ => false,
+                        }
+                    })
             })
         }
         "udphop" => {
@@ -427,7 +445,7 @@ fn valid_xray_finalmask_settings(kind: &str, settings: &Value, tcp: bool) -> boo
             settings.get("profiles").and_then(Value::as_array).is_some_and(|profiles| !profiles.is_empty() && profiles.iter().all(|p| {
                 has_only_keys(p, &["username", "uuid", "texturesValue", "texturesSignature"])
                     && p.get("username").and_then(Value::as_str).is_some_and(|s| (3..=16).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_'))
-                    && p.get("uuid").and_then(Value::as_str).is_some_and(|s| s.len() == 36 && s.bytes().enumerate().all(|(i,b)| if [8,13,18,23].contains(&i) { b == b'-' } else { b.is_ascii_hexdigit() }))
+                    && p.get("uuid").and_then(Value::as_str).is_some_and(valid_xray_uuid)
                     && ["texturesValue", "texturesSignature"].iter().all(|k| p.get(*k).and_then(Value::as_str).is_some_and(|s| !s.is_empty()))
             }))
         }
