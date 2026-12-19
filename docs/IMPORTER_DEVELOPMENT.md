@@ -25,3 +25,8 @@ Cargo cannot automatically add an arbitrary third-party crate to another applica
 ## Tests
 
 Run `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --all-features -- -D warnings`, and `cargo test --workspace --all-features`. Use the `proxy-import-testkit` crate when the common fixture/contract test helpers are introduced.
+
+
+## Release
+
+Before publishing a crate, follow the repository [release checklist](RELEASE_CHECKLIST.md). Do not publish directly from unverified remote edits: pull locally, run focused and workspace checks, inspect the package contents, and verify that published dependencies resolve without local patches.
