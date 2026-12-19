@@ -370,10 +370,133 @@ fn parse_xray_stream_settings(
                 return None;
             }
             let settings = object.get("xhttpSettings")?;
-            if !optional_string(settings.get("host"))
-                || !optional_string(settings.get("path"))
-                || !optional_string(settings.get("mode"))
-                || !has_only_keys(settings, &["host", "path", "mode", "extra"])
+            let string_fields = [
+                "host",
+                "path",
+                "mode",
+                "xPaddingKey",
+                "xPaddingHeader",
+                "xPaddingPlacement",
+                "xPaddingMethod",
+                "uplinkHTTPMethod",
+                "sessionIDPlacement",
+                "sessionIDKey",
+                "sessionIDTable",
+                "seqPlacement",
+                "seqKey",
+                "uplinkDataPlacement",
+                "uplinkDataKey",
+            ];
+            let bool_fields = ["xPaddingObfsMode", "noGRPCHeader", "noSSEHeader"];
+            let integer_fields = ["scMaxBufferedPosts", "serverMaxHeaderBytes"];
+            let range_fields = [
+                "xPaddingBytes",
+                "sessionIDLength",
+                "uplinkChunkSize",
+                "scMaxEachPostBytes",
+                "scMinPostsIntervalMs",
+                "scStreamUpServerSecs",
+            ];
+            let allowed_fields = [
+                "host",
+                "path",
+                "mode",
+                "headers",
+                "xPaddingBytes",
+                "xPaddingObfsMode",
+                "xPaddingKey",
+                "xPaddingHeader",
+                "xPaddingPlacement",
+                "xPaddingMethod",
+                "uplinkHTTPMethod",
+                "sessionIDPlacement",
+                "sessionIDKey",
+                "sessionIDTable",
+                "sessionIDLength",
+                "seqPlacement",
+                "seqKey",
+                "uplinkDataPlacement",
+                "uplinkDataKey",
+                "uplinkChunkSize",
+                "noGRPCHeader",
+                "noSSEHeader",
+                "scMaxEachPostBytes",
+                "scMinPostsIntervalMs",
+                "scMaxBufferedPosts",
+                "scStreamUpServerSecs",
+                "serverMaxHeaderBytes",
+                "xmux",
+                "downloadSettings",
+                "h2Params",
+                "extra",
+            ];
+            let valid_range = |range: &Value| {
+                has_only_keys(range, &["from", "to"])
+                    && ["from", "to"].iter().all(|key| {
+                        range.get(*key).is_none_or(|value| {
+                            value.as_i64().is_some_and(|number| i32::try_from(number).is_ok())
+                        })
+                    })
+            };
+            if string_fields
+                .iter()
+                .any(|key| !optional_string(settings.get(*key)))
+                || bool_fields
+                    .iter()
+                    .any(|key| !optional_bool(settings.get(*key)))
+                || integer_fields.iter().any(|key| {
+                    settings.get(*key).is_some_and(|value| {
+                        value.as_i64().is_none_or(|number| {
+                            if *key == "serverMaxHeaderBytes" {
+                                i32::try_from(number).is_err()
+                            } else {
+                                false
+                            }
+                        })
+                    })
+                })
+                || range_fields.iter().any(|key| {
+                    settings.get(*key).is_some_and(|value| !valid_range(value))
+                })
+                || !has_only_keys(settings, &allowed_fields)
+            {
+                return None;
+            }
+            if let Some(headers) = settings.get("headers") {
+                let headers = headers.as_object()?;
+                if headers.values().any(|value| !value.is_string()) {
+                    return None;
+                }
+            }
+            if let Some(xmux) = settings.get("xmux") {
+                let range_keys = [
+                    "maxConcurrency",
+                    "maxConnections",
+                    "cMaxReuseTimes",
+                    "hMaxRequestTimes",
+                    "hMaxReusableSecs",
+                ];
+                if !has_only_keys(
+                    xmux,
+                    &[
+                        "maxConcurrency",
+                        "maxConnections",
+                        "cMaxReuseTimes",
+                        "hMaxRequestTimes",
+                        "hMaxReusableSecs",
+                        "hKeepAlivePeriod",
+                    ],
+                ) || range_keys.iter().any(|key| {
+                    xmux.get(*key).is_some_and(|value| !valid_range(value))
+                }) || xmux.get("hKeepAlivePeriod").is_some_and(|value| {
+                    value.as_i64().is_none_or(|number| number < 0)
+                }) {
+                    return None;
+                }
+            }
+            if settings
+                .get("downloadSettings")
+                .is_some_and(|value| !value.is_object())
             {
                 return None;
             }
@@ -383,6 +506,10 @@ fn parse_xray_stream_settings(
             if let Some(extra) = settings.get("extra") {
                 push_option(&mut entries, "extra", extra);
             }
+            // Retain the full source schema, including fields that the shared
+            // ProxyNode and current adapters cannot represent. This is archival
+            // preservation only; it does not enable XHTTP in a destination core.
+            push_option(&mut entries, "xrayXhttpSettings", settings);
         }
         "hysteria" => {
             if [
@@ -1083,4 +1210,63 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
         return None;
     }
     Some(node(p, server, port, name, identity, secret, e))
+}
+
+
+#[cfg(test)]
+mod xhttp_schema_tests {
+    use super::*;
+
+    #[test]
+    fn xray_xhttp_advanced_settings_are_type_checked_and_preserved() {
+        let source = serde_json::json!({
+            "protocol": "vless",
+            "settings": {
+                "vnext": [{
+                    "address": "xhttp.fixture.invalid",
+                    "port": 443,
+                    "users": [{"id": "00000000-0000-4000-8000-000000000001", "encryption": "none"}]
+                }]
+            },
+            "streamSettings": {
+                "network": "xhttp",
+                "security": "tls",
+                "xhttpSettings": {
+                    "host": "cover.fixture.invalid",
+                    "path": "/xhttp",
+                    "mode": "packet-up",
+                    "headers": {"X-Test": "fixture"},
+                    "xPaddingBytes": {"from": 100, "to": 200},
+                    "xPaddingObfsMode": true,
+                    "uplinkHTTPMethod": "POST",
+                    "sessionIDPlacement": "header",
+                    "sessionIDKey": "X-Session",
+                    "uplinkDataPlacement": "header",
+                    "uplinkChunkSize": {"from": 1024, "to": 2048},
+                    "noGRPCHeader": true,
+                    "xmux": {"maxConcurrency": {"from": 2, "to": 4}},
+                    "h2Params": {"initialWindowSize": 65535},
+                    "extra": {"futureOption": "preserved"}
+                }
+            }
+        });
+        let node = parse_xray(&source).expect("valid XHTTP outbound");
+        let retained = node
+            .option_entries
+            .iter()
+            .find(|entry| entry.key == "xrayXhttpSettings")
+            .expect("opaque XHTTP settings");
+        assert_eq!(retained.value, source["streamSettings"]["xhttpSettings"]);
+        assert_eq!(node.option("host").and_then(Value::as_str), Some("cover.fixture.invalid"));
+        assert_eq!(node.option("path").and_then(Value::as_str), Some("/xhttp"));
+
+        let mut wrong_type = source.clone();
+        wrong_type["streamSettings"]["xhttpSettings"]["noGRPCHeader"] =
+            Value::String("yes".into());
+        assert!(parse_xray(&wrong_type).is_none());
+
+        let mut unknown = source;
+        unknown["streamSettings"]["xhttpSettings"]["unrecognized"] = Value::Bool(true);
+        assert!(parse_xray(&unknown).is_none());
+    }
 }
