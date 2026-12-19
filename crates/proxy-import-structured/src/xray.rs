@@ -182,6 +182,7 @@ fn valid_xray_custom_item(value: &Value, tcp: bool) -> bool {
         .iter().filter(|key| value.get(**key).is_some()).count()
         + if value.get("rand").and_then(Value::as_i64).is_some_and(|n| n > 0) { 1 } else { 0 };
     count <= 1
+        && (value.get("type").and_then(Value::as_str).is_none_or(str::is_empty) || value.get("packet").is_some())
         && value.get("packet").is_none_or(|packet| {
             let kind = value.get("type").and_then(Value::as_str).unwrap_or("").to_ascii_lowercase();
             if matches!(kind.as_str(), "str" | "hex" | "base64") { packet.is_string() }
@@ -385,6 +386,8 @@ fn valid_xray_finalmask_settings(kind: &str, settings: &Value, tcp: bool) -> boo
                     && valid_xray_range(item.get("randRange"))
                     && item.get("randRange").and_then(xray_i32_range).is_none_or(|(a,b)| a >= 0 && b <= 255)
                     && !(item.get("packet").is_some() && item.get("rand").and_then(xray_i32_range).is_some_and(|(_,b)| b > 0))
+                    && (item.get("type").and_then(Value::as_str).is_none_or(str::is_empty) || item.get("packet").is_some())
+                    && (item.get("type").and_then(Value::as_str) != Some("exp") || item.get("packet").is_some())
                     && item.get("packet").is_none_or(|packet| {
                         let kind = item.get("type").and_then(Value::as_str).unwrap_or("").to_ascii_lowercase();
                         match kind.as_str() {
@@ -1986,6 +1989,8 @@ mod finalmask_schema_tests {
             serde_json::json!({"udp": [{"type": "noise", "settings": {"script": "return true", "noise": [{"rand": "0"}]}}]}),
             serde_json::json!({"udp": [{"type": "noise", "settings": {"noise": [{"rand": "1-4", "packet": "aabb"}]}}]}),
             serde_json::json!({"udp": [{"type": "noise", "settings": {"noise": [{"randRange": "0-256"}]}}]}),
+            serde_json::json!({"udp": [{"type": "noise", "settings": {"noise": [{"type": "hex"}]}}]}),
+            serde_json::json!({"tcp": [{"type": "header-custom", "settings": {"clients": [[{"type": "hex"}]]}}]}),
             serde_json::json!({"udp": [{"type": "udphop", "settings": {"mode": "invalid"}}]}),
             serde_json::json!({"udp": [{"type": "udphop", "settings": {"interval": "1-4"}}]}),
             serde_json::json!({"udp": [{"type": "udphop", "settings": {"remoteIPs": ["bad-ip"]}}]}),
