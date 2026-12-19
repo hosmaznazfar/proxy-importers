@@ -434,6 +434,42 @@ mod tests {
     }
 
     #[test]
+    fn singbox_ssh_password_and_private_key_fields_are_preserved() {
+        let password = r#"{"outbounds":[{"type":"ssh","tag":"ssh-password","server":"ssh.fixture.invalid","password":"synthetic-ssh-password","user":"deploy","host_key":["ssh-ed25519 AAAATEST"],"host_key_algorithms":["ssh-ed25519"],"client_version":"SSH-2.0-fixture","cipher":["aes128-ctr"],"mac":["hmac-sha2-256"],"kex_algorithm":["curve25519-sha256"]}]}"#;
+        let parsed = parse_profile(password).unwrap();
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0].protocol, Protocol::Ssh);
+        assert_eq!(parsed[0].port, 22);
+        assert_eq!(parsed[0].identity.as_deref(), Some("deploy"));
+        assert_eq!(
+            parsed[0].secret.as_ref().unwrap().expose(),
+            "synthetic-ssh-password"
+        );
+        assert_eq!(parsed[0].option_entries.iter().find(|entry| entry.key == "host_key").unwrap().value, serde_json::json!(["ssh-ed25519 AAAATEST"]));
+        assert_eq!(parsed[0].option_entries.iter().find(|entry| entry.key == "cipher").unwrap().value, serde_json::json!(["aes128-ctr"]));
+        assert_eq!(parsed[0].option("client_version").unwrap(), "SSH-2.0-fixture");
+
+        let key = r#"{"outbounds":[{"type":"ssh","server":"ssh-key.fixture.invalid","server_port":2222,"private_key":"synthetic-private-key","private_key_passphrase":"synthetic-key-passphrase","private_key_path":"/home/example/.ssh/id_ed25519","host_key_algorithms":[]}]}"#;
+        let parsed = parse_profile(key).unwrap();
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0].identity.as_deref(), Some("root"));
+        assert_eq!(parsed[0].port, 2222);
+        assert!(parsed[0].secret.is_none());
+        for key in ["private_key", "private_key_path", "private_key_passphrase"] {
+            assert!(parsed[0].option_entries.iter().any(|entry| entry.key == key));
+        }
+
+        for invalid in [
+            r#"{"outbounds":[{"type":"ssh","server":"bad.invalid","password":7}]}"#,
+            r#"{"outbounds":[{"type":"ssh","server":"bad.invalid","host_key":"not-an-array"}]}"#,
+            r#"{"outbounds":[{"type":"ssh","server":"bad.invalid","private_key_passphrase":"orphaned"}]}"#,
+            r#"{"outbounds":[{"type":"ssh","server":"bad.invalid","dialer_proxy":"other"}]}"#,
+        ] {
+            assert!(parse_profile(invalid).unwrap().is_empty());
+        }
+    }
+
+    #[test]
     fn singbox_fixture() {
         let n=parse_profile(r#"{"outbounds":[{"type":"vless","server":"edge.invalid","server_port":443,"uuid":"fixture","tls":{"enabled":true,"server_name":"tls.invalid"}}]}"#).unwrap();
         assert_eq!(n.len(), 1);
