@@ -188,7 +188,13 @@ fn parse_profile_flat(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), &'st
                     return Err("OpenVPN directive requires exactly one argument");
                 }
                 if let Some(value) = rest.first() {
-                    directives.insert(key, (*value).trim_matches('"').to_owned());
+                    let value = value.trim_matches('"');
+                    let value = match key.as_str() {
+                        "cipher" | "data-ciphers-fallback" | "auth" => value.to_ascii_uppercase(),
+                        "comp-lzo" | "dev" => value.to_ascii_lowercase(),
+                        _ => value.to_owned(),
+                    };
+                    directives.insert(key, value);
                 }
             }
             "http-proxy" | "socks-proxy" | "http-proxy-option" => {
@@ -452,7 +458,7 @@ fn parse_profile_flat(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), &'st
                     .split([':', ','])
                     .map(str::trim)
                     .filter(|cipher| !cipher.is_empty())
-                    .map(|cipher| Value::String(cipher.to_owned()))
+                    .map(|cipher| Value::String(cipher.to_ascii_uppercase()))
                     .collect::<Vec<_>>();
                 if ciphers.is_empty() || ciphers.len() > 32 {
                     return Err("OpenVPN data-ciphers must contain between 1 and 32 cipher names");
