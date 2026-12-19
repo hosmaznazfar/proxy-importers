@@ -447,11 +447,9 @@ fn parse_xray_stream_settings(
                 || integer_fields.iter().any(|key| {
                     settings.get(*key).is_some_and(|value| {
                         value.as_i64().is_none_or(|number| {
-                            if *key == "serverMaxHeaderBytes" {
-                                i32::try_from(number).is_err()
-                            } else {
-                                false
-                            }
+                            number < 0
+                                || (*key == "serverMaxHeaderBytes"
+                                    && i32::try_from(number).is_err())
                         })
                     })
                 })
@@ -1230,7 +1228,7 @@ mod xhttp_schema_tests {
             },
             "streamSettings": {
                 "network": "xhttp",
-                "security": "tls",
+                "security": "none",
                 "xhttpSettings": {
                     "host": "cover.fixture.invalid",
                     "path": "/xhttp",
