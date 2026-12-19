@@ -420,7 +420,7 @@ impl Importer for StructuredJsonImporter {
                 || t.contains("endpoints")
                 || t.contains("inbounds")
                 || t.contains("route")
-                || t.contains("\\\"dns\\\"")
+                || t.contains("\"dns\"")
                 || t.contains("servers")
                 || t.contains("\"type\"")
                 || t.contains("\"protocol\""))
@@ -669,6 +669,7 @@ mod tests {
             name: Some("sing-box-dns.json"),
             bytes: input.as_bytes(),
         };
+        assert_eq!(importer.detect(&input).confidence, proxy_import_api::DetectionConfidence::Probable);
         let document = importer
             .import(&input, &ImportOptions::default())
             .expect("DNS profile should be retained");
