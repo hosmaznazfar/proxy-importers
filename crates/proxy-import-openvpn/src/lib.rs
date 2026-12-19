@@ -388,6 +388,9 @@ fn parse_profile_flat(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), &'st
     }
     validate_directive_options(&directives)?;
     validate_port_directive(&directives)?;
+    if let Some(value) = directives.get("connect-timeout") {
+        ignored_directives.insert(format!("connect-timeout={value}s"));
+    }
     let proto_value = directives.get("proto").map(String::as_str).unwrap_or("udp");
     let (proto, family_restricted) = normalize_transport(proto_value)?;
     if family_restricted {
@@ -431,7 +434,6 @@ fn parse_profile_flat(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), &'st
         ("ping", "ping"),
         ("ping-restart", "ping-restart"),
         ("tran-window", "tran-window"),
-        ("connect-timeout", "handshake-timeout"),
         ("dev", "dev"),
         ("tun-mtu", "mtu"),
         ("mtu", "mtu"),
@@ -846,7 +848,7 @@ impl Importer for OpenVpnImporter {
         let safe_option_keys = [
             "proto", "udp", "cipher", "data-ciphers", "data-ciphers-fallback",
             "auth", "comp-lzo", "key-direction", "ping", "ping-restart",
-            "tran-window", "handshake-timeout", "dev", "mtu",
+            "tran-window", "dev", "mtu",
         ];
         let connections = doc.nodes.iter().map(|node| {
             let options = safe_option_keys.iter().filter_map(|key| {
@@ -881,12 +883,12 @@ impl Importer for OpenVpnImporter {
             doc.report.push_warning(ImportWarning {
                 source: WarningSource::Conversion,
                 category: WarningCategory::UnsupportedSettings,
-                severity: if directive == "remote-cert-tls" {
+                severity: if directive.starts_with("remote-cert-tls") {
                     WarningSeverity::High
                 } else {
                     WarningSeverity::Warning
                 },
-                message: if directive == "remote-cert-tls" {
+                message: if directive.starts_with("remote-cert-tls") {
                     "OpenVPN remote-cert-tls certificate-role verification is not represented by the current Mihomo adapter; verify the generated core configuration before use.".into()
                 } else {
                     format!("OpenVPN setting '{directive}' is not represented in the normalized proxy node; its source name is archived in the profile and no system routing or client-side socket behavior is applied.")
@@ -1319,7 +1321,8 @@ remote second.example
         assert_eq!(nodes[0].server, "first.example");
         assert_eq!(nodes[0].port, 443);
         assert_eq!(nodes[0].option("proto").and_then(Value::as_str), Some("tcp"));
-        assert_eq!(nodes[0].option("handshake-timeout").and_then(Value::as_str), Some("15"));
+        assert!(nodes[0].option("handshake-timeout").is_none());
+        assert!(ignored.iter().any(|value| value.starts_with("connect-timeout=15")));
         assert!(nodes[0].option("ping").is_none());
         assert_eq!(nodes[1].server, "second.example");
         assert_eq!(nodes[1].port, 8443);
