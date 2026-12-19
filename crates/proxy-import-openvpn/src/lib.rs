@@ -1343,12 +1343,12 @@ fixture-password
 
     #[test]
     fn bounds_inline_auth_user_pass_credentials_and_rejects_controls() {
-        let oversized = format!("{}\\npass", "u".repeat(1025));
-        let extra_line = "user\\npass\\nextra".to_owned();
-        let control = "user\\u{0001}name\\npass".to_owned();
+        let oversized = format!("{}\npass", "u".repeat(1025));
+        let extra_line = "user\npass\nextra".to_owned();
+        let control = "user\u{0001}name\npass".to_owned();
         for credentials in [oversized, extra_line, control] {
             let input = format!(
-                "client\\nremote vpn.example 1194\\n<ca>\\nca\\n</ca>\\n<auth-user-pass>\\n{credentials}\\n</auth-user-pass>\\n"
+                "client\nremote vpn.example 1194\n<ca>\nca\n</ca>\n<auth-user-pass>\n{credentials}\n</auth-user-pass>\n"
             );
             assert!(parse_profile(&input).is_err());
         }
@@ -1373,7 +1373,7 @@ fixture-password
             ("tcp6", "tcp"), ("tcp4-client", "tcp"), ("tcp6-client", "tcp"),
         ] {
             let input = format!(
-                "client\\nproto {alias}\\nremote vpn.example 1194\\n<ca>\\nca\\n</ca>\\n<auth-user-pass>\\nuser\\npass\\n</auth-user-pass>\\n"
+                "client\nproto {alias}\nremote vpn.example 1194\n<ca>\nca\n</ca>\n<auth-user-pass>\nuser\npass\n</auth-user-pass>\n"
             );
             let (nodes, ignored) = parse_profile_detailed(&input).unwrap();
             assert_eq!(nodes[0].option("proto").and_then(Value::as_str), Some(expected), "{alias}");
@@ -1388,14 +1388,14 @@ fixture-password
 
     #[test]
     fn validates_openvpn_directive_types_enums_and_numeric_ranges() {
-        let base = "client\\nremote vpn.example 1194\\n<ca>\\nca\\n</ca>\\n<auth-user-pass>\\nuser\\npass\\n</auth-user-pass>\\n";
+        let base = "client\nremote vpn.example 1194\n<ca>\nca\n</ca>\n<auth-user-pass>\nuser\npass\n</auth-user-pass>\n";
         for directive in [
             "cipher NOT-A-CIPHER",
             "data-ciphers AES-256-GCM:NOT-A-CIPHER",
             "data-ciphers-fallback NOT-A-CIPHER",
             "auth SHA3-256",
             "comp-lzo lz4",
-            "key-direction 2\\n<tls-auth>\\nstatic-key\\n</tls-auth>",
+            "key-direction 2\n<tls-auth>\nstatic-key\n</tls-auth>",
             "dev tap",
             "dev-type tap",
             "mtu 100",
@@ -1406,10 +1406,10 @@ fixture-password
             "port 65536",
             "proto sctp",
         ] {
-            assert!(parse_profile(&format!("client\\n{directive}\\n{base}")).is_err(), "{directive}");
+            assert!(parse_profile(&format!("client\n{directive}\n{base}")).is_err(), "{directive}");
         }
         let valid = format!(
-            "client\\nproto udp4\\ncipher AES-256-GCM\\ndata-ciphers AES-256-GCM:AES-128-GCM\\nauth SHA512\\ncomp-lzo adaptive\\ndev tun\\nmtu 1400\\nport 8443\\n{base}"
+            "client\nproto udp4\ncipher AES-256-GCM\ndata-ciphers AES-256-GCM:AES-128-GCM\nauth SHA512\ncomp-lzo adaptive\ndev tun\nmtu 1400\nport 8443\n{base}"
         );
         let nodes = parse_profile(&valid).unwrap();
         assert_eq!(nodes[0].port, 8443);
@@ -1599,17 +1599,17 @@ private-password
 
     #[test]
     fn rejects_empty_or_conflicting_tls_control_material_and_orphan_key_direction() {
-        let base = "client\\nremote vpn.example 1194\\n<ca>\\nca\\n</ca>\\n<auth-user-pass>\\nuser\\npass\\n</auth-user-pass>\\n";
-        assert!(parse_profile(&format!("{base}key-direction 1\\n")).is_err());
-        assert!(parse_profile(&format!("{base}<tls-auth>\\n</tls-auth>\\n")).is_err());
-        assert!(parse_profile(&format!("{base}<tls-crypt>\\n</tls-crypt>\\n")).is_err());
-        assert!(parse_profile(&format!("{base}<tls-auth>\\na\\n</tls-auth>\\n<tls-crypt>\\nb\\n</tls-crypt>\\n")).is_err());
+        let base = "client\nremote vpn.example 1194\n<ca>\nca\n</ca>\n<auth-user-pass>\nuser\npass\n</auth-user-pass>\n";
+        assert!(parse_profile(&format!("{base}key-direction 1\n")).is_err());
+        assert!(parse_profile(&format!("{base}<tls-auth>\n</tls-auth>\n")).is_err());
+        assert!(parse_profile(&format!("{base}<tls-crypt>\n</tls-crypt>\n")).is_err());
+        assert!(parse_profile(&format!("{base}<tls-auth>\na\n</tls-auth>\n<tls-crypt>\nb\n</tls-crypt>\n")).is_err());
     }
 
     #[test]
     fn rejects_external_auth_user_pass_and_missing_certificate_material() {
-        let base = "client\\nremote vpn.example 1194\\n<ca>\\nca\\n</ca>\\n";
-        assert!(parse_profile(&format!("{base}auth-user-pass credentials.txt\\n")).is_err());
+        let base = "client\nremote vpn.example 1194\n<ca>\nca\n</ca>\n";
+        assert!(parse_profile(&format!("{base}auth-user-pass credentials.txt\n")).is_err());
         assert!(parse_profile(base).is_err());
     }
 }
