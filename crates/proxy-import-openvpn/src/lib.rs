@@ -1446,7 +1446,7 @@ remote second.example
         assert_eq!(nodes[0].option("proto").and_then(Value::as_str), Some("tcp"));
         assert!(nodes[0].option("handshake-timeout").is_none());
         assert!(ignored.iter().any(|value| value.starts_with("connect-timeout=15")));
-        assert!(nodes[0].option("ping").is_none());
+        assert_eq!(nodes[0].option("ping").and_then(Value::as_str), Some("20"));
         assert_eq!(nodes[1].server, "second.example");
         assert_eq!(nodes[1].port, 8443);
         assert_eq!(nodes[1].option("proto").and_then(Value::as_str), Some("tcp"));
