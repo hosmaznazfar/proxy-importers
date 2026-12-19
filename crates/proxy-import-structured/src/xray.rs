@@ -53,6 +53,67 @@ fn valid_xray_brutal_bandwidth(value: Option<&Value>) -> bool {
         .is_some_and(|bytes_per_second| bytes_per_second == 0.0 || bytes_per_second >= 65536.0)
 }
 
+fn valid_xray_string_array(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| {
+        value
+            .as_array()
+            .is_some_and(|items| items.iter().all(Value::is_string))
+    })
+}
+
+fn valid_xray_finalmask_settings(kind: &str, settings: &Value) -> bool {
+    if !settings.is_object() {
+        return false;
+    }
+    match kind {
+        "filter" => {
+            has_only_keys(settings, &["blockedSourceIPs", "allowedSourceIPs"])
+                && valid_xray_string_array(settings.get("blockedSourceIPs"))
+                && valid_xray_string_array(settings.get("allowedSourceIPs"))
+        }
+        "salamander" => {
+            if !has_only_keys(settings, &["password", "packetSize"])
+                || !optional_string(settings.get("password"))
+            {
+                return false;
+            }
+            let Some(packet_size) = settings.get("packetSize") else {
+                return true;
+            };
+            if !has_only_keys(packet_size, &["from", "to"]) {
+                return false;
+            }
+            let range_value = |key: &str| {
+                packet_size.get(key).map_or(Some(0_i64), Value::as_i64)
+                    .filter(|number| i32::try_from(*number).is_ok())
+            };
+            let (Some(from), Some(to)) = (range_value("from"), range_value("to")) else {
+                return false;
+            };
+            to <= 0 || (from > 0 && to <= 2048)
+        }
+        "xicmp" => {
+            if !has_only_keys(settings, &["dgram", "ips"])
+                || !optional_bool(settings.get("dgram"))
+                || !valid_xray_string_array(settings.get("ips"))
+            {
+                return false;
+            }
+            settings
+                .get("ips")
+                .and_then(Value::as_array)
+                .is_none_or(|ips| {
+                    ips.iter().all(|value| {
+                        value
+                            .as_str()
+                            .is_some_and(|ip| ip.parse::<std::net::IpAddr>().is_ok())
+                    })
+                })
+        }
+        _ => true,
+    }
+}
+
 fn valid_xray_finalmask(value: &Value) -> bool {
     let Some(object) = value.as_object() else {
         return false;
@@ -77,7 +138,9 @@ fn valid_xray_finalmask(value: &Value) -> bool {
             };
             allowed.contains(&kind)
                 && has_only_keys(&Value::Object(mask.clone()), &["type", "settings"])
-                && mask.get("settings").is_none_or(Value::is_object)
+                && mask.get("settings").is_none_or(|settings| {
+                    valid_xray_finalmask_settings(kind, settings)
+                })
         })
     }
 
@@ -1492,6 +1555,13 @@ mod finalmask_schema_tests {
             serde_json::json!({"tcp": [{"type": "noise", "settings": {}}]}),
             serde_json::json!({"udp": [{"type": "fragment", "settings": {}}]}),
             serde_json::json!({"tcp": [{"type": "filter", "settings": []}]}),
+            serde_json::json!({"tcp": [{"type": "filter", "settings": {"blockedSourceIPs": "192.0.2.1"}}]}),
+            serde_json::json!({"udp": [{"type": "salamander", "settings": {"packetSize": {"from": 0, "to": 1200}}}]}),
+            serde_json::json!({"udp": [{"type": "salamander", "settings": {"packetSize": {"from": 1200, "to": 2049}}}]}),
+            serde_json::json!({"udp": [{"type": "salamander", "settings": {"password": false}}]}),
+            serde_json::json!({"udp": [{"type": "xicmp", "settings": {"dgram": "yes"}}]}),
+            serde_json::json!({"udp": [{"type": "xicmp", "settings": {"ips": ["not-an-ip"]}}]}),
+            serde_json::json!({"udp": [{"type": "xicmp", "settings": {"unknown": true}}]}),
             serde_json::json!({"quicParams": {"debug": "yes"}}),
             serde_json::json!({"quicParams": {"congestion": "unknown"}}),
             serde_json::json!({"quicParams": {"initStreamReceiveWindow": 16383}}),
