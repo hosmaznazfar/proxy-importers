@@ -1186,6 +1186,7 @@ mod tests {
         for tls in [
             r#"{"pinnedPeerCertSha256":["0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"]}"#,
             r#"{"allowInsecure":true}"#,
+            r#"{"show":true}"#,
         ] {
             let input = format!(
                 r#"{{"outbounds":[{{"protocol":"vless","settings":{{"vnext":[{{"address":"tls-invalid.fixture.invalid","port":443,"users":[{{"id":"synthetic"}}]}}]}},"streamSettings":{{"network":"tcp","security":"tls","tlsSettings":{tls}}}}}]}}"#
