@@ -1225,7 +1225,10 @@ mod tests {
         let legacy = current.replace(r#""method": "mkcp""#, r#""network": "kcp""#);
         let parsed = parse_profile(&legacy).unwrap();
         assert_eq!(parsed.len(), 1);
-        assert_eq!(parsed[0].option("type").and_then(Value::as_str), Some("mkcp"));
+        assert_eq!(
+            parsed[0].option("type").and_then(Value::as_str),
+            Some("mkcp")
+        );
 
         let raw = r#"{
             "outbounds": [{
@@ -1246,7 +1249,7 @@ mod tests {
                 }
             }]
         }"#;
-        let parsed = parse_profile(&raw).unwrap();
+        let parsed = parse_profile(raw).unwrap();
         assert_eq!(parsed.len(), 1);
         assert!(parsed[0].option("type").is_none());
         assert_eq!(
