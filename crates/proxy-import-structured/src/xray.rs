@@ -604,7 +604,6 @@ fn parse_xray_stream_settings(
                     "alpn",
                     "fingerprint",
                     "allowInsecure",
-                    "show",
                     "pinnedPeerCertSha256",
                     "verifyPeerCertByName",
                 ];
@@ -619,7 +618,6 @@ fn parse_xray_stream_settings(
                     || settings
                         .get("allowInsecure")
                         .is_some_and(|value| value.as_bool().is_none_or(|enabled| enabled))
-                    || !optional_bool(settings.get("show"))
                     || !optional_string(settings.get("pinnedPeerCertSha256"))
                     || !optional_string(settings.get("verifyPeerCertByName"))
                     || !optional_bool(settings.get("rejectUnknownSni"))
