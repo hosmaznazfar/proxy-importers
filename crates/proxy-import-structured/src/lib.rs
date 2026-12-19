@@ -12,6 +12,7 @@ use serde_json::Value;
 pub enum ProfileError {
     InvalidJson,
     MissingOutbounds,
+    InvalidEndpointProfile,
     ResourceLimitExceeded,
 }
 
@@ -43,6 +44,28 @@ pub fn parse_profile_detailed(input: &str) -> Result<ParsedProfile, ProfileError
         return Err(ProfileError::ResourceLimitExceeded);
     }
     let root: Value = serde_json::from_str(input).map_err(|_| ProfileError::InvalidJson)?;
+    #[cfg(feature = "sing-box")]
+    if let Some(endpoints) = root.get("endpoints") {
+        let endpoints = endpoints
+            .as_array()
+            .ok_or(ProfileError::InvalidEndpointProfile)?;
+        if endpoints.len() > MAX_OUTBOUND_ENTRIES
+            || endpoints.iter().any(|endpoint| {
+                let Some(endpoint) = endpoint.as_object() else {
+                    return true;
+                };
+                endpoint
+                    .get("type")
+                    .and_then(Value::as_str)
+                    .is_none_or(str::is_empty)
+                    || endpoint
+                        .get("tag")
+                        .is_some_and(|value| !value.is_string())
+            })
+        {
+            return Err(ProfileError::InvalidEndpointProfile);
+        }
+    }
     let mut outbounds = Vec::new();
 
     match &root {
@@ -396,6 +419,9 @@ impl Importer for StructuredJsonImporter {
             ProfileError::MissingOutbounds => {
                 ImportError::InvalidInput("structured profile contains no outbound entries".into())
             }
+            ProfileError::InvalidEndpointProfile => ImportError::InvalidInput(
+                "sing-box endpoint section is malformed or exceeds importer limits".into(),
+            ),
         })?;
         let mut doc = ImportDocument {
             source: Some(proxy_import_model::ImportSource {
@@ -483,6 +509,19 @@ mod tests {
             document.report.skipped[0].reason,
             "sing-box endpoint objects were archived as profile data; they are not standalone proxy nodes"
         );
+
+        for malformed in [
+            r#"{"endpoints":{}}"#,
+            r#"{"endpoints":[null]}"#,
+            r#"{"endpoints":[{"tag":"missing-type"}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-client","tag":42}]}"#,
+        ] {
+            let input = ImportInput {
+                name: Some("malformed-sing-box-endpoints.json"),
+                bytes: malformed.as_bytes(),
+            };
+            assert!(importer.import(&input, &ImportOptions::default()).is_err());
+        }
     }
 
     #[test]
