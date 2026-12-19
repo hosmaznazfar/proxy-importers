@@ -8,8 +8,9 @@ use super::common::{
 };
 
 /// Convert the Xray streamSettings subset understood by the shared adapters into
-/// the core-independent option vocabulary. Native container objects are not stored
-/// as opaque options because doing so makes otherwise valid nodes fail every adapter.
+/// the core-independent option vocabulary. Source-specific objects that cannot be
+/// represented safely are retained under namespaced keys so adapters can reject them
+/// explicitly instead of silently discarding their semantics.
 fn parse_xray_stream_settings(
     value: Option<&Value>,
     protocol: Protocol,
