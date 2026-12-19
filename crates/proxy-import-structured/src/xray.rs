@@ -585,6 +585,7 @@ fn parse_xray_stream_settings(
             });
             if let Some(settings) = object.get("tlsSettings") {
                 let advanced_keys = [
+                    "show",
                     "rejectUnknownSni",
                     "minVersion",
                     "maxVersion",
@@ -620,6 +621,7 @@ fn parse_xray_stream_settings(
                         .is_some_and(|value| value.as_bool().is_none_or(|enabled| enabled))
                     || !optional_string(settings.get("pinnedPeerCertSha256"))
                     || !optional_string(settings.get("verifyPeerCertByName"))
+                    || !optional_bool(settings.get("show"))
                     || !optional_bool(settings.get("rejectUnknownSni"))
                     || !optional_string(settings.get("minVersion"))
                     || !optional_string(settings.get("maxVersion"))
