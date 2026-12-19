@@ -1553,6 +1553,31 @@ mod tests {
 
     #[cfg(feature = "sip008")]
     #[test]
+    fn sip008_plugin_metadata_is_bounded_and_requires_a_plugin_name() {
+        for (plugin, plugin_opts) in [
+            (r#""obfs-local""#, r#""bad\\noption""#),
+            (&format!(r#""{}""#, "p".repeat(1025)), r#""""#),
+            (r#""""#, r#""orphaned""#),
+        ] {
+            let input = format!(
+                r#"{{"servers":[{{"server":"plugin-validation.fixture.invalid","server_port":8388,"method":"aes-128-gcm","password":"secret","plugin":{plugin},"plugin_opts":{plugin_opts}}}]}}"#
+            );
+            let parsed = parse_profile_detailed(&input).expect("invalid plugin entry is skipped");
+            assert!(parsed.nodes.is_empty());
+            assert_eq!(parsed.skipped.len(), 1);
+        }
+
+        let valid = r#"{"servers":[{"server":"plugin-valid.fixture.invalid","server_port":8388,"method":"aes-128-gcm","password":"secret","plugin":"obfs-local","plugin_opts":"obfs=http;obfs-host=cdn.fixture.invalid"}]}"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert_eq!(
+            parsed.nodes[0].option("plugin").and_then(Value::as_str),
+            Some("obfs-local;obfs=http;obfs-host=cdn.fixture.invalid")
+        );
+    }
+
+    #[cfg(feature = "sip008")]
+    #[test]
     fn sip008_server_ids_must_be_unique_canonical_uuid_values() {
         let duplicate = r#"{
             "version": 1,
