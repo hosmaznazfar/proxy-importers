@@ -387,26 +387,26 @@ Important consequences:
 
 ### sing-box TLS follow-up field batch
 
-The parser now checks the official TLS cipher-suite enum, certificate/client-certificate/client-key and path types, boolean `fragment` flag and fallback-delay type, `record_fragment`, `kernel_tx`/`kernel_rx`, handshake-timeout type, and spoof string type. Focused positive/negative regression coverage is committed; maintainer verification is pending. Values are retained as source-specific TLS options, not runtime activation. [Official sing-box TLS schema](https://sing-box.sagernet.org/configuration/shared/tls/).
+The parser now checks the official TLS cipher-suite enum, certificate/client-certificate/client-key and path types, boolean `fragment` flag and fallback-delay type, `record_fragment`, `kernel_tx`/`kernel_rx`, handshake-timeout type, and spoof string type. Focused positive/negative regression coverage is committed; maintainer reports focused tests, formatting, full workspace all-target/all-feature tests and warning-denied Clippy passed. Values are retained as source-specific TLS options, not runtime activation. [Official sing-box TLS schema](https://sing-box.sagernet.org/configuration/shared/tls/).
 
 
 ### sing-box endpoint/profile boundary
 
 | Source section | Parser behavior | Evidence / limitation |
 |---|---|---|
-| `endpoints` | Bounded opaque archive under `ImportedProfile.sections["sing-box"].fields["endpoints"]`; endpoint-only JSON is accepted; malformed array/item/type/tag shapes are rejected | Synthetic regression committed; maintainer verification pending. Endpoint schemas and nested secrets are not validated, and no endpoint is converted to a standalone node or activated. |
+| `endpoints` | Bounded opaque archive under `ImportedProfile.sections["sing-box"].fields["endpoints"]`; endpoint-only JSON is accepted; malformed array/item/type/tag shapes are rejected | Synthetic regression committed; maintainer reports focused tests, formatting, full workspace all-target/all-feature tests and warning-denied Clippy passed. Endpoint schemas and nested secrets are not validated, and no endpoint is converted to a standalone node or activated. |
 
 
-| `inbounds` | Bounded opaque archive under `ImportedProfile.sections["sing-box"]`; endpoint/inbound-only documents may produce a profile with zero nodes; malformed envelope/type/tag rejected | Synthetic tests committed; verification pending. No listener or runtime activation. |
+| `inbounds` | Bounded opaque archive under `ImportedProfile.sections["sing-box"]`; endpoint/inbound-only documents may produce a profile with zero nodes; malformed envelope/type/tag rejected | Synthetic tests committed; maintainer reports focused tests, formatting, full workspace all-target/all-feature tests and warning-denied Clippy passed. No listener or runtime activation. |
 
 
-| `route` | Root object preserved opaquely in the sing-box profile section; route-only documents accepted; non-object root rejected | Synthetic tests committed; verification pending. Nested rule semantics and routing activation are not implemented. |
+| `route` | Root object preserved opaquely in the sing-box profile section; route-only documents accepted; non-object root rejected | Synthetic tests committed; maintainer reports focused tests, formatting, full workspace all-target/all-feature tests and warning-denied Clippy passed. Nested rule semantics and routing activation are not implemented. |
 
 
-| `dns` | Root object preserved opaquely in the sing-box profile section; DNS-only documents detected; non-object root rejected | Synthetic tests committed; verification pending. Nested DNS semantics and runtime activation are not implemented. |
+| `dns` | Root object preserved opaquely in the sing-box profile section; DNS-only documents detected; non-object root rejected | Synthetic tests committed; maintainer reports focused tests, formatting, full workspace all-target/all-feature tests and warning-denied Clippy passed. Nested DNS semantics and runtime activation are not implemented. |
 
 
-| `experimental` | Root object preserved opaquely in the sing-box profile section; experimental-only documents detected; non-object root rejected | Synthetic tests committed; verification pending. Nested experimental schemas and runtime activation are not implemented. |
+| `experimental` | Root object preserved opaquely in the sing-box profile section; experimental-only documents detected; non-object root rejected | Synthetic tests committed; maintainer reports focused tests, formatting, full workspace all-target/all-feature tests and warning-denied Clippy passed. Nested experimental schemas and runtime activation are not implemented. |
 
 
 
