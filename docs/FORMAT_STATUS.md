@@ -5,7 +5,7 @@
 | Format | Status | Notes |
 |---|---|---|
 | Share links / subscriptions | Implemented | URI parser and Base64 text subscription support |
-| sing-box JSON | Implemented | Feature-selectable structured importer; advanced TLS fields (ECH, version bounds, cipher suites, fragmentation and related options) are retained verbatim in namespaced options; nested TLS/transport scalar types are validated; standalone ShadowTLS outbounds preserve versions 1–3, optional v2/v3 password and nested TLS settings with strict root-field validation |
+| sing-box JSON | Implemented | Feature-selectable structured importer; advanced TLS fields (ECH, version bounds, cipher suites, fragmentation and related options) are retained verbatim in namespaced options; nested TLS/transport scalar types are validated; standalone ShadowTLS outbounds preserve versions 1–3, optional v2/v3 password and nested TLS settings with strict root-field validation; SSH outbounds preserve password or private-key authentication, host-key pins/algorithms and SSH cipher/MAC/KEX preferences, with strict field types and documented defaults |
 | Xray JSON | Implemented | Feature-selectable structured importer; supports TCP HTTP header type/path/Host subset, validates nested TLS/transport scalar types and rejects unrepresentable custom headers rather than dropping them |
 | SIP008 JSON | Implemented with explicit limits | Feature-selectable structured importer; combines plugin/plugin_opts, archives per-server IDs and usage counters as source profile metadata, and does not treat source-only IDs as runtime node options; root version validation and custom-field round-trip remain incomplete |
 | Mihomo / Clash YAML | Implemented | YAML parser |
