@@ -152,7 +152,9 @@ fn parse_profile_flat(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), &'st
                 }
                 let port = rest
                     .get(1)
-                    .filter(|value| !value.is_empty() && value.bytes().all(|byte| byte.is_ascii_digit()))
+                    .filter(|value| {
+                        !value.is_empty() && value.bytes().all(|byte| byte.is_ascii_digit())
+                    })
                     .and_then(|value| value.parse::<u16>().ok());
                 if rest.get(1).is_some() && port.is_none_or(|value| value == 0) {
                     return Err("OpenVPN remote port is invalid");
@@ -242,9 +244,18 @@ fn parse_profile_flat(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), &'st
                     | "bind"
                     | "float" => rest.is_empty(),
                     "connect-retry" => (1..=2).contains(&rest.len()),
-                    "connect-retry-max" | "inactive" | "rcvbuf" | "sndbuf"
-                    | "script-security" | "route-method" | "lport" | "rport"
-                    | "dev-type" | "link-mtu" | "local" | "mtu-disc"
+                    "connect-retry-max"
+                    | "inactive"
+                    | "rcvbuf"
+                    | "sndbuf"
+                    | "script-security"
+                    | "route-method"
+                    | "lport"
+                    | "rport"
+                    | "dev-type"
+                    | "link-mtu"
+                    | "local"
+                    | "mtu-disc"
                     | "tun-mtu-extra" => rest.len() == 1,
                     "route-delay" => rest.len() <= 2,
                     "fragment" => (1..=2).contains(&rest.len()),
@@ -716,8 +727,12 @@ fn parse_profile_detailed(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), 
                     .take()
                     .expect("active profile material block");
                 global_material.append(&mut contents);
-                if global_material.iter().map(String::len).sum::<usize>() > MAX_PROFILE_MATERIAL_BYTES {
-                    return Err("OpenVPN profile-level certificate and credential material exceeds the aggregate size limit");
+                if global_material.iter().map(String::len).sum::<usize>()
+                    > MAX_PROFILE_MATERIAL_BYTES
+                {
+                    return Err(
+                        "OpenVPN profile-level certificate and credential material exceeds the aggregate size limit",
+                    );
                 }
             }
             continue;
@@ -735,8 +750,12 @@ fn parse_profile_detailed(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), 
                     .take()
                     .expect("active connection material block");
                 connection_defaults.append(&mut contents);
-                if connection_defaults.iter().map(String::len).sum::<usize>() > MAX_PROFILE_MATERIAL_BYTES {
-                    return Err("OpenVPN connection-level TLS key material exceeds the aggregate size limit");
+                if connection_defaults.iter().map(String::len).sum::<usize>()
+                    > MAX_PROFILE_MATERIAL_BYTES
+                {
+                    return Err(
+                        "OpenVPN connection-level TLS key material exceeds the aggregate size limit",
+                    );
                 }
             }
             continue;
@@ -793,7 +812,11 @@ fn parse_profile_detailed(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), 
         }
         if in_connection {
             if !trimmed.is_empty() && !trimmed.starts_with('#') && !trimmed.starts_with(';') {
-                let key = trimmed.split_whitespace().next().unwrap_or_default().to_ascii_lowercase();
+                let key = trimmed
+                    .split_whitespace()
+                    .next()
+                    .unwrap_or_default()
+                    .to_ascii_lowercase();
                 if !is_connection_option(&key) {
                     return Err("OpenVPN profile contains a directive that is not valid inside a <connection> block");
                 }
