@@ -7,7 +7,7 @@
 | Share links / subscriptions | Implemented | URI parser and Base64 text subscription support |
 | sing-box JSON | Implemented | Feature-selectable structured importer; advanced TLS fields (ECH, version bounds, cipher suites, fragmentation and related options) are retained verbatim in namespaced options; nested TLS/transport scalar types are validated |
 | Xray JSON | Implemented | Feature-selectable structured importer; supports TCP HTTP header type/path/Host subset, validates nested TLS/transport scalar types and rejects unrepresentable custom headers rather than dropping them |
-| SIP008 JSON | Implemented | Feature-selectable structured importer |
+| SIP008 JSON | Implemented with explicit limits | Feature-selectable structured importer; combines plugin/plugin_opts, archives per-server IDs and usage counters as source profile metadata, and does not treat source-only IDs as runtime node options; root version validation and custom-field round-trip remain incomplete |
 | Mihomo / Clash YAML | Implemented | YAML parser |
 | OpenVPN profile files (`.ovpn`) | Implemented with explicit conversion limits | Bounded client-profile parser; multiple remotes and `<connection>` blocks, repeated identical inline blocks, inline CA/cert/key and inline username/password, `keepalive` conversion, `udp-client`/`tcp-client` normalization, `data-ciphers` list conversion, and warnings for client-local device/route/DNS/socket/tuning settings; external credential files, executable hooks, incomplete certificate pairs, and unrepresentable compression modes remain fail-closed |
 | WireGuard .conf | Implemented | Multiple peers and profile-level settings preserved; unknown sections, duplicate keys, invalid endpoint hosts and prohibited hook directives rejected |
