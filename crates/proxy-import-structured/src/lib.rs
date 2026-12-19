@@ -432,6 +432,7 @@ impl Importer for StructuredJsonImporter {
                 || t.contains("inbounds")
                 || t.contains("route")
                 || t.contains("\"dns\"")
+                || t.contains("experimental")
                 || t.contains("servers")
                 || t.contains("\"type\"")
                 || t.contains("\"protocol\""))
