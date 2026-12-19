@@ -438,22 +438,14 @@ pub(super) fn parse_singbox(v: &Value) -> Option<ProxyNode> {
         if p == Protocol::Hysteria2 {
             let obfs = obfs.as_object()?;
             if !obfs.keys().all(|key| {
-                [
-                    "type",
-                    "password",
-                    "min_packet_size",
-                    "max_packet_size",
-                ]
-                .contains(&key.as_str())
+                ["type", "password", "min_packet_size", "max_packet_size"].contains(&key.as_str())
             }) {
                 return None;
             }
             let obfs_type = obfs.get("type").and_then(Value::as_str)?;
             let min_packet_size = obfs.get("min_packet_size");
             let max_packet_size = obfs.get("max_packet_size");
-            if (min_packet_size.is_some() || max_packet_size.is_some())
-                && obfs_type != "gecko"
-            {
+            if (min_packet_size.is_some() || max_packet_size.is_some()) && obfs_type != "gecko" {
                 return None;
             }
             for value in [min_packet_size, max_packet_size].into_iter().flatten() {
