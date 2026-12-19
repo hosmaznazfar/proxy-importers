@@ -24,7 +24,11 @@ fn valid_xray_optional_i64_range(value: Option<&Value>, minimum: i64, maximum: i
 }
 
 fn xray_bandwidth_bytes_per_second(value: Option<&Value>) -> Option<f64> {
-    let value = value.and_then(Value::as_str).unwrap_or("").trim().to_ascii_lowercase();
+    let value = value
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim()
+        .to_ascii_lowercase();
     if value.is_empty() {
         return Some(0.0);
     }
@@ -84,7 +88,9 @@ fn valid_xray_finalmask_settings(kind: &str, settings: &Value) -> bool {
                 return false;
             }
             let range_value = |key: &str| {
-                packet_size.get(key).map_or(Some(0_i64), Value::as_i64)
+                packet_size
+                    .get(key)
+                    .map_or(Some(0_i64), Value::as_i64)
                     .filter(|number| i32::try_from(*number).is_ok())
             };
             let (Some(from), Some(to)) = (range_value("from"), range_value("to")) else {
@@ -138,9 +144,9 @@ fn valid_xray_finalmask(value: &Value) -> bool {
             };
             allowed.contains(&kind)
                 && has_only_keys(&Value::Object(mask.clone()), &["type", "settings"])
-                && mask.get("settings").is_none_or(|settings| {
-                    valid_xray_finalmask_settings(kind, settings)
-                })
+                && mask
+                    .get("settings")
+                    .is_none_or(|settings| valid_xray_finalmask_settings(kind, settings))
         })
     }
 
