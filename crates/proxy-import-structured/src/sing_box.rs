@@ -904,7 +904,7 @@ mod singbox_tls_schema_tests {
                 "client_certificate_path": "/tmp/synthetic-client.pem",
                 "client_key": ["-----BEGIN PRIVATE KEY-----", "synthetic"],
                 "client_key_path": "/tmp/synthetic-client-key.pem",
-                "fragment": "segment",
+                "fragment": true,
                 "fragment_fallback_delay": "500ms",
                 "record_fragment": false,
                 "kernel_tx": true,
@@ -914,6 +914,10 @@ mod singbox_tls_schema_tests {
             }
         });
         let parsed = parse_singbox(&base).expect("valid TLS field schema");
+        assert_eq!(
+            parsed.option_entries.iter().find(|entry| entry.key == "tls_fragment").unwrap().value,
+            serde_json::Value::Bool(true)
+        );
         for key in [
             "tls_cipher_suites",
             "tls_certificate",
