@@ -1556,7 +1556,7 @@ mod tests {
     #[test]
     fn sip008_plugin_metadata_is_bounded_and_requires_a_plugin_name() {
         for (plugin, plugin_opts) in [
-            (r#""obfs-local""#, r#""bad\\noption""#),
+            (r#""obfs-local""#, r#""bad\noption""#),
             (&format!(r#""{}""#, "p".repeat(1025)), r#""""#),
             (r#""""#, r#""orphaned""#),
         ] {
@@ -1601,7 +1601,7 @@ mod tests {
         for server in [
             r#""""#,
             r#""bad host.fixture.invalid""#,
-            r#""bad\\nhost.fixture.invalid""#,
+            r#""bad\nhost.fixture.invalid""#,
             &format!(r#""{}""#, "a".repeat(1025)),
         ] {
             let input = format!(
@@ -1616,7 +1616,7 @@ mod tests {
             r#""server_port":0"#,
             r#""server_port":65536"#,
             r#""method":""#,
-            r#""method":"bad\\nmethod""#,
+            r#""method":"bad\nmethod""#,
             r#""password":""#,
             &format!(r#""password":"{}""#, "p".repeat(4097)),
         ] {
