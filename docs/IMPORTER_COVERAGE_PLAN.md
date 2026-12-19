@@ -217,3 +217,5 @@ Append one entry for each meaningful implementation commit. Record the repositor
 - Snell test assertion correction: the model's `ProxyNode::option()` API returns JSON values, not strings. Updated the new assertions to call `Value::as_str()`; parser behavior unchanged. Commit: `28021c2ecf717dbe6115d36b7439001c498eba78`. The maintainer reran the targeted Snell test, full workspace tests and Clippy successfully.
 
 | 2026-12-19 | Step 3 | Hardened Xray REALITY client-side parsing: support current `password` and legacy `publicKey` alias, reject conflicting aliases and server-only/unsupported fields, validate shortId as even-length hexadecimal up to 16 characters, and add positive/negative regression cases | `adb9b28`, `3c55948` | Based on official Xray REALITY client documentation. Targeted parser tests, workspace tests and Clippy are pending maintainer verification. |
+
+- Xray REALITY Clippy correction: collapsed the nested conflicting-alias check into a let-chain as required by `clippy::collapsible-if`. Commit: `89c78b025ab9d067a44c8215b3a26be17de1c5b5`. Parser behavior is unchanged; maintainer verification remains pending.
