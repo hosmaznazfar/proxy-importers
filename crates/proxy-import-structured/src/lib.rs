@@ -60,6 +60,9 @@ pub fn parse_profile_detailed(input: &str) -> Result<ParsedProfile, ProfileError
                 outbounds.extend(items.iter());
             } else if let Some(items) = object.get("servers").and_then(Value::as_array) {
                 outbounds.extend(items.iter());
+            } else if object.contains_key("endpoints") {
+                // Endpoint objects have profile-level lifecycle and routing semantics;
+                // they are archived by the importer rather than flattened into ProxyNode.
             } else if object.contains_key("type") || object.contains_key("protocol") {
                 outbounds.push(&root);
             } else {
@@ -248,6 +251,42 @@ fn report_nodes(nodes: &[ProxyNode], report: &mut proxy_import_report::ImportRep
     }
 }
 
+#[cfg(feature = "sing-box")]
+fn singbox_endpoint_profile(input: &str) -> Option<proxy_import_model::ImportedProfile> {
+    use std::collections::BTreeMap;
+
+    let root: Value = serde_json::from_str(input).ok()?;
+    let object = root.as_object()?;
+    let endpoints = object.get("endpoints")?.as_array()?;
+    if endpoints.len() > MAX_OUTBOUND_ENTRIES
+        || endpoints.iter().any(|endpoint| {
+            let Some(endpoint) = endpoint.as_object() else {
+                return true;
+            };
+            endpoint
+                .get("type")
+                .is_some_and(|value| !value.is_string())
+                || endpoint
+                    .get("tag")
+                    .is_some_and(|value| !value.is_string())
+        })
+    {
+        return None;
+    }
+
+    Some(proxy_import_model::ImportedProfile {
+        name: None,
+        format: "sing-box".into(),
+        format_version: None,
+        sections: BTreeMap::from([(
+            "sing-box".into(),
+            proxy_import_model::ProfileSection {
+                fields: BTreeMap::from([("endpoints".into(), Value::Array(endpoints.clone()))]),
+            },
+        )]),
+    })
+}
+
 #[cfg(feature = "sip008")]
 fn sip008_profile_metadata(input: &str) -> Option<proxy_import_model::ImportedProfile> {
     use std::collections::BTreeMap;
@@ -323,6 +362,7 @@ impl Importer for StructuredJsonImporter {
         let t = t.trim_start_matches('\u{feff}').trim_start();
         if (t.starts_with('{') || t.starts_with('['))
             && (t.contains("outbounds")
+                || t.contains("endpoints")
                 || t.contains("servers")
                 || t.contains("\"type\"")
                 || t.contains("\"protocol\""))
@@ -367,6 +407,21 @@ impl Importer for StructuredJsonImporter {
             ..ImportDocument::default()
         };
         doc.nodes = parsed.nodes;
+        #[cfg(feature = "sing-box")]
+        if let Some(profile) = singbox_endpoint_profile(t) {
+            if let Some(source) = doc.source.as_mut() {
+                source.format = "sing-box".into();
+            }
+            doc.profile = Some(profile);
+            doc.report.skipped.push(SkippedEntry {
+                location: Some(ImportLocation {
+                    entry: None,
+                    path: Some("endpoints".into()),
+                    label: None,
+                }),
+                reason: "sing-box endpoint objects were archived as profile data; they are not standalone proxy nodes".into(),
+            });
+        }
         #[cfg(feature = "sip008")]
         if let Some(profile) = sip008_profile_metadata(t) {
             if let Some(source) = doc.source.as_mut() {
@@ -395,6 +450,38 @@ impl Importer for StructuredJsonImporter {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(feature = "sing-box")]
+    #[test]
+    fn singbox_endpoint_only_profiles_are_archived_without_flattening() {
+        let input = r#"{
+            "endpoints": [{
+                "type": "openvpn-client",
+                "tag": "vpn-client",
+                "server": "vpn.fixture.invalid",
+                "server_port": 1194,
+                "username": "synthetic-user",
+                "password": "synthetic-password"
+            }]
+        }"#;
+
+        let importer = StructuredJsonImporter;
+        let input = ImportInput::from_text(input);
+        let document = importer
+            .import(&input, &ImportOptions::default())
+            .expect("endpoint profile should be retained");
+        assert!(document.nodes.is_empty());
+        let profile = document.profile.expect("profile section should be archived");
+        assert_eq!(profile.format, "sing-box");
+        assert_eq!(
+            profile.sections["sing-box"].fields["endpoints"][0]["type"],
+            "openvpn-client"
+        );
+        assert_eq!(
+            document.report.skipped[0].reason,
+            "sing-box endpoint objects were archived as profile data; they are not standalone proxy nodes"
+        );
+    }
+
     #[test]
     fn singbox_shadowtls_versions_and_tls_are_preserved() {
         let input = r#"{"outbounds":[{"type":"shadowtls","tag":"shadowtls-v3","server":"shadowtls.fixture.invalid","server_port":443,"version":3,"password":"synthetic-shadowtls-password","tls":{"enabled":true,"server_name":"cover.fixture.invalid","alpn":["h2"]}}]}"#;
