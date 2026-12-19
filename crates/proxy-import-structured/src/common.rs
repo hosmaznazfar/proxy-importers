@@ -20,6 +20,7 @@ pub(super) fn proto(s: &str) -> Option<Protocol> {
         "wireguard" => Some(Protocol::WireGuard),
         "juicity" => Some(Protocol::Juicity),
         "snell" => Some(Protocol::Snell),
+        "ssh" => Some(Protocol::Ssh),
         "socks" | "socks5" => Some(Protocol::Socks),
         "http" => Some(Protocol::Http),
         _ => None,
