@@ -707,7 +707,6 @@ pub(super) fn parse_singbox(v: &Value) -> Option<ProxyNode> {
     Some(node(p, server, port, name, identity, secret, e))
 }
 
-
 #[cfg(test)]
 mod singbox_tls_schema_tests {
     use super::*;
@@ -737,8 +736,7 @@ mod singbox_tls_schema_tests {
         );
 
         let mut scalar = base.clone();
-        scalar["tls"]["certificate_sha256"] =
-            Value::String("synthetic-certificate-sha256".into());
+        scalar["tls"]["certificate_sha256"] = Value::String("synthetic-certificate-sha256".into());
         let parsed = parse_singbox(&scalar).expect("listable scalar certificate pin");
         assert_eq!(
             parsed.option("tls_certificate_sha256"),
