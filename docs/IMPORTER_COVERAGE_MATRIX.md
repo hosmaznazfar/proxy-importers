@@ -50,7 +50,7 @@ The matrix reflects current repository source inspection as of 2026-12-19. It is
 | Trojan | P | D | D | D | Share-link path uses common URI credential/query parsing; TLS, transports, mux and source-specific extensions need comparison. |
 | Shadowsocks | D | D | D | D | Dedicated SIP008 and Shadowsocks URI paths; plugin semantics differ by core and need independent audit. |
 | ShadowsocksR | D | — | — | D | Dedicated SSR URI parser; generic protocol support in one runtime must not be inferred for others. |
-| Hysteria v1 / Xray Hysteria v2 transport | P | P | P | D | Share-link query normalization is partial. Xray v2 uses a `hysteria` outbound (`version`, `address`, `port`) plus a separate `network: hysteria` transport object; the importer now parses this split schema, including auth, UDP idle timeout and typed masquerade data. Focused tests are added; maintainer verification is pending. |
+| Hysteria v1 / Xray Hysteria v2 transport | P | P | P | D | Share-link query normalization is partial. Xray v2 uses a `hysteria` outbound (`version`, `address`, `port`) plus a separate `network: hysteria` transport object; the importer now parses this split schema, including auth, UDP idle timeout and typed masquerade data. The maintainer reports both focused Hysteria tests, full workspace regression, formatting and Clippy passed. |
 | Hysteria2 | P | D | ? | D | Share-link common URI path. Xray's official outbound list documents Hysteria (version 2), not a separate Hysteria2 protocol name; importer parser accepts the spelling but native-schema validity is unverified. |
 | TUIC | P | D | — | D | Share-link common URI path; Xray parser explicitly rejects TUIC. |
 | AnyTLS | P | D | — | D | Share-link common URI path; Xray parser explicitly rejects AnyTLS. |
