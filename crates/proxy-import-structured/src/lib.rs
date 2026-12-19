@@ -38,12 +38,67 @@ pub fn parse_profile(input: &str) -> Result<Vec<ProxyNode>, ProfileError> {
 }
 
 /// Parse recognized outbounds and retain safe diagnostics for every skipped entry.
+#[cfg(feature = "sip008")]
+fn valid_sip008_uuid(value: &str) -> bool {
+    value.len() == 36
+        && value.bytes().enumerate().all(|(index, byte)| {
+            if matches!(index, 8 | 13 | 18 | 23) {
+                byte == b'-'
+            } else {
+                byte.is_ascii_hexdigit()
+            }
+        })
+}
+
+#[cfg(feature = "sip008")]
+fn validate_sip008_root(root: &Value) -> Result<(), ProfileError> {
+    let Some(object) = root.as_object() else {
+        return Ok(());
+    };
+    let Some(servers) = object.get("servers") else {
+        return Ok(());
+    };
+    let servers = servers
+        .as_array()
+        .ok_or(ProfileError::InvalidProfileSection)?;
+    if object
+        .get("version")
+        .is_some_and(|version| version.as_u64() != Some(1))
+        || ["bytes_used", "bytes_remaining"]
+            .iter()
+            .any(|key| object.get(*key).is_some_and(|value| value.as_u64().is_none()))
+    {
+        return Err(ProfileError::InvalidProfileSection);
+    }
+
+    let mut ids = std::collections::BTreeSet::new();
+    for server in servers {
+        let Some(server) = server.as_object() else {
+            return Err(ProfileError::InvalidProfileSection);
+        };
+        if server
+            .get("id")
+            .is_some_and(|id| id.as_str().is_none_or(|id| !valid_sip008_uuid(id) || !ids.insert(id)))
+            || server.get("remarks").is_some_and(|remarks| {
+                remarks.as_str().is_none_or(|remarks| {
+                    remarks.len() > 1024 || remarks.chars().any(char::is_control)
+                })
+            })
+        {
+            return Err(ProfileError::InvalidProfileSection);
+        }
+    }
+    Ok(())
+}
+
 pub fn parse_profile_detailed(input: &str) -> Result<ParsedProfile, ProfileError> {
     let input = input.strip_prefix('\u{feff}').unwrap_or(input);
     if input.len() > MAX_JSON_INPUT_BYTES {
         return Err(ProfileError::ResourceLimitExceeded);
     }
     let root: Value = serde_json::from_str(input).map_err(|_| ProfileError::InvalidJson)?;
+    #[cfg(feature = "sip008")]
+    validate_sip008_root(&root)?;
     #[cfg(feature = "sing-box")]
     if let Some(endpoints) = root.get("endpoints") {
         let endpoints = endpoints
@@ -463,7 +518,7 @@ impl Importer for StructuredJsonImporter {
                 ImportError::InvalidInput("structured profile contains no outbound entries".into())
             }
             ProfileError::InvalidProfileSection => ImportError::InvalidInput(
-                "sing-box profile section is malformed or exceeds importer limits".into(),
+                "structured profile section is malformed or exceeds importer limits".into(),
             ),
         })?;
         let mut doc = ImportDocument {
