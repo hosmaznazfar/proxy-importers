@@ -404,3 +404,6 @@ The parser now checks the official TLS cipher-suite enum, certificate/client-cer
 
 
 | `dns` | Root object preserved opaquely in the sing-box profile section; DNS-only documents detected; non-object root rejected | Synthetic tests committed; verification pending. Nested DNS semantics and runtime activation are not implemented. |
+
+
+| `experimental` | Root object preserved opaquely in the sing-box profile section; experimental-only documents detected; non-object root rejected | Synthetic tests committed; verification pending. Nested experimental schemas and runtime activation are not implemented. |
