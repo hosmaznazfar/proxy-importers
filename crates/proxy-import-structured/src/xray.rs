@@ -442,10 +442,9 @@ fn parse_xray_stream_settings(
             // legacy alias, but never choose silently when both spellings disagree.
             if let (Some(public_key), Some(password)) =
                 (settings.get("publicKey"), settings.get("password"))
+                && public_key != password
             {
-                if public_key != password {
-                    return None;
-                }
+                return None;
             }
             if settings
                 .get("shortId")
