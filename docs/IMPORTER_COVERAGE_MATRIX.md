@@ -60,7 +60,7 @@ The matrix reflects current repository source inspection as of 2026-12-19. It is
 | WireGuard | P | P | — | D | Share-link maps selected key/address aliases. sing-box has endpoint and outbound forms; importer currently parses an older outbound-shaped subset. Xray has an outbound but importer rejects it. |
 | Juicity | G | P | — | — | Share-link generic path; sing-box parser recognizes a protocol name but upstream stable outbound list does not list Juicity; Mihomo checked versions reject it. |
 | Snell | G | P | — | D | sing-box 1.14 adds Snell v4/v6; current parser maps some fields but must verify version, obfs, traffic shaping, userkey, and network. |
-| ShadowTLS | G | D* | — | — | Dedicated sing-box outbound parser now preserves the standalone endpoint, version, password, and nested TLS settings; dial-field/outer-proxy combinations remain outside this parser and require separate evidence. |
+| ShadowTLS | G | D | — | — | Dedicated sing-box outbound parser now preserves the standalone endpoint, version, password, and nested TLS settings; dial-field/outer-proxy combinations remain outside this parser and require separate evidence. |
 | SSH | G | — | — | D | sing-box has a dedicated outbound; current shared credential validation does not yet admit SSH as a structured sing-box node. |
 | Mieru | G | — | — | D | Mihomo requires transport; verify every transport, multiplexing, handshake, and traffic-pattern field. |
 | TrustTunnel | G | — | — | D | Mihomo-specific schema exists; do not assume other runtimes support it. |
