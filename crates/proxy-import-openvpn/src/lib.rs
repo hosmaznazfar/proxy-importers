@@ -553,7 +553,7 @@ fn parse_profile_detailed(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), 
     let mut current = Vec::<String>::new();
     let mut in_connection = false;
     let mut saw_connection = false;
-    let mut outside_remote = false;
+    let mut outside_remote = false;\n    let mut outside_remotes = Vec::<String>::new();
 
     for line in input.lines() {
         let trimmed = line.trim();
@@ -576,12 +576,10 @@ fn parse_profile_detailed(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), 
         }
         if in_connection {
             current.push(line.to_owned());
-        } else if saw_connection && trimmed.to_ascii_lowercase().starts_with("remote ") {
-            // OpenVPN excludes remote from the defaults inherited by later connection blocks.
+        } else if trimmed.to_ascii_lowercase().starts_with("remote ") {
+            // OpenVPN excludes remote from the defaults inherited by connection blocks.
             outside_remote = true;
-        } else if !saw_connection && trimmed.to_ascii_lowercase().starts_with("remote ") {
-            // Retain legacy flat-profile parsing when no connection blocks exist.
-            defaults.push(line.to_owned());
+            outside_remotes.push(line.to_owned());
         } else {
             // Defaults are snapshotted at each block opening, so later globals only
             // affect subsequent connection profiles.
