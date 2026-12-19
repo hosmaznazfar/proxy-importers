@@ -255,6 +255,66 @@ pub(super) fn parse_singbox(v: &Value) -> Option<ProxyNode> {
         proto(kind)?
     };
     let ssh = p == Protocol::Ssh;
+    let snell = p == Protocol::Snell;
+    if snell {
+        if !has_only_keys(
+            v,
+            &[
+                "type",
+                "tag",
+                "server",
+                "server_port",
+                "version",
+                "psk",
+                "userkey",
+                "reuse",
+                "network",
+                "obfs_mode",
+                "obfs_host",
+                "mode",
+            ],
+        ) {
+            return None;
+        }
+        let version = v.get("version")?.as_u64()?;
+        let psk = v.get("psk")?.as_str()?;
+        if !matches!(version, 4 | 6)
+            || psk.is_empty()
+            || (version == 6 && !(12..=255).contains(&psk.len()))
+            || !optional_string(v.get("userkey"))
+            || !optional_bool(v.get("reuse"))
+            || !optional_string(v.get("network"))
+            || !optional_string(v.get("obfs_mode"))
+            || !optional_string(v.get("obfs_host"))
+            || !optional_string(v.get("mode"))
+        {
+            return None;
+        }
+        if let Some(network) = v.get("network").and_then(Value::as_str)
+            && !matches!(network, "tcp" | "udp")
+        {
+            return None;
+        }
+        if version == 4 {
+            if v.get("mode").is_some() {
+                return None;
+            }
+            if v.get("obfs_mode").and_then(Value::as_str).is_some_and(|mode| {
+                !matches!(mode, "none" | "http")
+            }) {
+                return None;
+            }
+        } else {
+            if v.get("obfs_mode").is_some() || v.get("obfs_host").is_some() {
+                return None;
+            }
+            if v.get("mode").and_then(Value::as_str).is_some_and(|mode| {
+                !matches!(mode, "default" | "unshaped" | "unsafe-raw")
+            }) {
+                return None;
+            }
+        }
+    }
     if ssh
         && !has_only_keys(
             v,
@@ -413,20 +473,28 @@ pub(super) fn parse_singbox(v: &Value) -> Option<ProxyNode> {
     }
     if p == Protocol::Snell {
         e.retain(|entry| entry.key != "mode" && entry.key != "version");
-        if let Some(value) = v.get("version") {
+        e.push(OptionEntry {
+            key: "version".into(),
+            value: Value::String(v.get("version")?.as_u64()?.to_string()),
+        });
+        if let Some(value) = v.get("userkey") {
             e.push(OptionEntry {
-                key: "version".into(),
-                value: Value::String(value.as_u64()?.to_string()),
+                key: "userkey".into(),
+                value: value.clone(),
             });
         }
-    }
-    if p == Protocol::Snell
-        && let Some(value) = v.get("mode")
-    {
-        e.push(OptionEntry {
-            key: "snell_mode".into(),
-            value: value.clone(),
-        });
+        if let Some(value) = v.get("reuse").and_then(Value::as_bool) {
+            e.push(OptionEntry {
+                key: "reuse".into(),
+                value: Value::String(value.to_string()),
+            });
+        }
+        if let Some(value) = v.get("mode") {
+            e.push(OptionEntry {
+                key: "snell_mode".into(),
+                value: value.clone(),
+            });
+        }
     }
     if p == Protocol::WireGuard {
         for key in ["local_address", "reserved"] {
