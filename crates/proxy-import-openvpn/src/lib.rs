@@ -224,13 +224,14 @@ fn parse_profile_flat(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), &'st
                 let valid = match key.as_str() {
                     "client-cert-not-required" | "push-peer-info" | "bind" | "float" => rest.is_empty(),
                     "connect-retry" => (1..=2).contains(&rest.len()),
-                    "connect-retry-max" | "inactive" | "mssfix" | "rcvbuf" | "sndbuf"
+                    "connect-retry-max" | "inactive" | "rcvbuf" | "sndbuf"
                     | "script-security" | "route-delay" | "route-method" | "lport"
                     | "rport" | "dev-type" | "fragment" | "link-mtu" | "local"
                     | "mtu-disc" | "tun-mtu-extra" => rest.len() == 1,
                     "setenv" => (2..=3).contains(&rest.len()),
                     "route" => (2..=4).contains(&rest.len()),
-                    "dhcp-option" => !rest.is_empty(),
+                    "redirect-gateway" | "dhcp-option" => !rest.is_empty(),
+                    "mssfix" => rest.len() <= 1,
                     _ => true,
                 };
                 if !valid {
@@ -655,7 +656,11 @@ fn parse_profile_detailed(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), 
         }
         if in_connection {
             current.push(line.to_owned());
-        } else if trimmed.to_ascii_lowercase().starts_with("remote ") {
+        } else if trimmed
+            .split_whitespace()
+            .next()
+            .is_some_and(|key| key.eq_ignore_ascii_case("remote"))
+        {
             // OpenVPN excludes remote from the defaults inherited by connection blocks.
             outside_remote = true;
             outside_remotes.push(line.to_owned());
@@ -690,6 +695,9 @@ fn parse_profile_detailed(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), 
     }
     if nodes.is_empty() {
         return Err("OpenVPN profile must contain at least one remote inside a <connection> block");
+    }
+    if nodes.len() > MAX_REMOTES {
+        return Err("OpenVPN profile contains too many remote endpoints");
     }
     Ok((nodes, ignored.into_iter().collect()))
 }
