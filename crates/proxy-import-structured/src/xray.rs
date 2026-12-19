@@ -59,6 +59,7 @@ fn parse_xray_stream_settings(
         "tcp" | "raw" => Some("raw"),
         "ws" | "websocket" => Some("ws"),
         "kcp" | "mkcp" => Some("mkcp"),
+        "h2" | "http" => Some("http"),
         "grpc" | "httpupgrade" | "xhttp" | "hysteria" => Some(value),
         _ => None,
     };
