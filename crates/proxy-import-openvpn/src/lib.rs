@@ -699,7 +699,7 @@ fn parse_profile_detailed(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), 
             if !in_connection {
                 return Err("OpenVPN profile contains an unmatched </connection> block");
             }
-            profiles.push((defaults.clone(), std::mem::take(&mut current)));
+                profiles.push((defaults.clone(), std::mem::take(&mut current)));
             in_connection = false;
             continue;
         }
@@ -748,6 +748,9 @@ fn parse_profile_detailed(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), 
         merged.push_str(&profile_lines.join("\n"));
         let (mut profile_nodes, profile_ignored) = parse_profile_flat(&merged)?;
         nodes.append(&mut profile_nodes);
+        if nodes.len() > MAX_REMOTES {
+            return Err("OpenVPN profile contains too many remote endpoints");
+        }
         ignored.extend(profile_ignored);
     }
     if nodes.is_empty() {
@@ -860,12 +863,21 @@ impl Importer for OpenVpnImporter {
             })
         }).collect::<Vec<_>>();
         let mut profile_fields = std::collections::BTreeMap::new();
-        profile_fields.insert("archive_kind".into(), serde_json::Value::String("normalized_non_secret_profile_view".into()));
+        profile_fields.insert(
+            "archive_kind".into(),
+            serde_json::Value::String("normalized_non_secret_profile_view".into()),
+        );
         profile_fields.insert("runtime_applied".into(), serde_json::Value::Bool(false));
         profile_fields.insert("connections".into(), serde_json::Value::Array(connections));
         profile_fields.insert(
             "ignored_directives".into(),
-            serde_json::Value::Array(ignored_directives.iter().cloned().map(serde_json::Value::String).collect()),
+            serde_json::Value::Array(
+                ignored_directives
+                    .iter()
+                    .cloned()
+                    .map(serde_json::Value::String)
+                    .collect(),
+            ),
         );
         doc.profile = Some(ImportedProfile {
             name: input.name.map(str::to_owned),
@@ -890,7 +902,9 @@ impl Importer for OpenVpnImporter {
                 message: if directive.starts_with("remote-cert-tls") {
                     "OpenVPN remote-cert-tls certificate-role verification is not represented by the current Mihomo adapter; verify the generated core configuration before use.".into()
                 } else {
-                    format!("OpenVPN setting '{directive}' is not represented in the normalized proxy node; its source name is archived in the profile and no system routing or client-side socket behavior is applied.")
+                    format!(
+                        "OpenVPN setting '{directive}' is not represented in the normalized proxy node; its source name is archived in the profile and no system routing or client-side socket behavior is applied."
+                    )
                 },
                 developer_detail: Some(format!("Ignored OpenVPN directive: {directive}")),
                 location: Some(ImportLocation {
