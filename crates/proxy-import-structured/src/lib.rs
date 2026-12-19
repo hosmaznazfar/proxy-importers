@@ -1184,8 +1184,8 @@ mod tests {
         );
 
         let legacy_show = valid.replace(
-            "\\"pinnedPeerCertSha256\\":",
-            "\\"show\\":true,\\"pinnedPeerCertSha256\\":",
+            r#""pinnedPeerCertSha256":"#,
+            r#""show":true,"pinnedPeerCertSha256":"#,
         );
         let parsed = parse_profile(&legacy_show).unwrap();
         assert_eq!(
