@@ -1,5 +1,7 @@
 # Import format status
 
+> Coverage audit: this page records the current implementation baseline and known limits. The dated protocol/field evidence matrix and completion sequence are maintained in [IMPORTER_COVERAGE_MATRIX.md](IMPORTER_COVERAGE_MATRIX.md) and [IMPORTER_COVERAGE_PLAN.md](IMPORTER_COVERAGE_PLAN.md). Matrix classifications are preliminary until their fixtures and native-validation evidence are complete.
+
 | Format | Status | Notes |
 |---|---|---|
 | Share links / subscriptions | Implemented | URI parser and Base64 text subscription support |
