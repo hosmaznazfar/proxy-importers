@@ -925,7 +925,6 @@ mod tests {
         }
     }
 
-
     #[test]
     fn xray_tls_verification_and_reality_mldsa_options_are_preserved() {
         let input = r#"{
