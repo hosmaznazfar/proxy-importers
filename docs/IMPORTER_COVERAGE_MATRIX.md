@@ -401,3 +401,6 @@ The parser now checks the official TLS cipher-suite enum, certificate/client-cer
 
 
 | `route` | Root object preserved opaquely in the sing-box profile section; route-only documents accepted; non-object root rejected | Synthetic tests committed; verification pending. Nested rule semantics and routing activation are not implemented. |
+
+
+| `dns` | Root object preserved opaquely in the sing-box profile section; DNS-only documents detected; non-object root rejected | Synthetic tests committed; verification pending. Nested DNS semantics and runtime activation are not implemented. |
