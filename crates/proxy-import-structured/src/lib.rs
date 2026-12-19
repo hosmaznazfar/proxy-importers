@@ -123,6 +123,7 @@ fn skip_reason(value: &Value) -> &'static str {
             | "socks"
             | "socks5"
             | "http"
+            | "ssh"
     ) {
         return "outbound protocol is not supported";
     }
