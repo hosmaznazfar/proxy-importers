@@ -540,6 +540,66 @@ mod tests {
     }
 
     #[test]
+    fn hysteria2_validates_and_preserves_advanced_client_options() {
+        let valid = r#"proxies:
+  - name: hysteria2
+    type: hysteria2
+    server: hy2.fixture.invalid
+    port: 443
+    ports: 443-8443
+    hop-interval: "15-30"
+    password: synthetic-password
+    up: "30 Mbps"
+    down: "200 Mbps"
+    obfs: gecko
+    obfs-password: synthetic-obfs-password
+    obfs-min-packet-size: 512
+    obfs-max-packet-size: 1200
+    sni: hy2.fixture.invalid
+    skip-cert-verify: false
+    name-cert-verify: verify.fixture.invalid
+    fingerprint: chrome
+    alpn: [h3]
+    bbr-profile: conservative
+    initial-stream-receive-window: 4096
+    max-stream-receive-window: 8192
+    initial-connection-receive-window: 8192
+    max-connection-receive-window: 16384
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        let node = &parsed.nodes[0];
+        assert_eq!(node.option("ports").unwrap(), "443-8443");
+        assert_eq!(node.option("hop-interval").unwrap(), "15-30");
+        assert_eq!(node.option("up").unwrap(), "30 Mbps");
+        assert_eq!(node.option("down").unwrap(), "200 Mbps");
+        assert_eq!(node.option("obfs").unwrap(), "gecko");
+        assert_eq!(node.option("obfs-min-packet-size").unwrap(), 512);
+        assert_eq!(node.option("obfs-max-packet-size").unwrap(), 1200);
+        assert_eq!(node.option("bbr-profile").unwrap(), "conservative");
+        assert_eq!(node.option("max-connection-receive-window").unwrap(), 16384);
+
+        for fields in [
+            "obfs: unknown",
+            "bbr-profile: turbo",
+            "up: 30",
+            "obfs: salamander\n    obfs-min-packet-size: 512",
+            "obfs: gecko\n    obfs-min-packet-size: 1200\n    obfs-max-packet-size: 512",
+            "hop-interval: \"30-15\"",
+            "initial-stream-receive-window: 8192\n    max-stream-receive-window: 4096",
+            "max-connection-receive-window: 0",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-hy2\n    type: hysteria2\n    server: hy2.fixture.invalid\n    port: 443\n    password: synthetic-password\n    {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+    }
+
+    #[test]
     fn rejects_zero_port_and_missing_credentials() {
         let profile = parse_profile_detailed(
             "proxies:\n - type: vless\n   server: edge.invalid\n   port: 0\n   uuid: synthetic\n - type: hysteria2\n   server: edge.invalid\n   port: 443\n",
