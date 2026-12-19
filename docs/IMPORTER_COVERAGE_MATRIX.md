@@ -218,6 +218,33 @@ Therefore:
 - Generic URL parsing keeps the full original URL in `SecretString`; this is useful for source fidelity but remains a credential-bearing value and must stay redacted in diagnostics.
 - The parser's generic warning currently targets selected uncommon protocol families. Review warning coverage against every generic-only protocol so no scheme silently appears fully supported.
 
+### Mobile and VPN format evidence matrix
+
+| Format / family | Current state | Fixture/evidence status | Next safe action |
+|---|---|---|---|
+| NapsternetV NPVO1 | Documented open JSON-style export; strict marker and URI mapping. | Synthetic/reference-converter fixtures; real device fixture not yet established. | Validate with authorized sanitized export and retain source generation marker. |
+| NapsternetV NPVT1 | Three-chunk legacy container decoder with bounded authenticated? No: unauthenticated transform; lock metadata is parsed and fail-closed. | Deterministic reference-converter fixture; genuine device-produced fixture not independently validated. | Keep integrity warning and obtain a real unlocked fixture before promoting confidence. |
+| NapsternetV NPVS Gen-1 v0/1 and Gen-2 v5 | Creator-passphrase decoding paths; documented unlock constraints. | Synthetic/reference evidence; Gen-2 key method 2, AppKey, recipient-private-key and signature/digest checks remain unsupported. | Do not expand unlock methods without documented rights and authorized fixtures; keep unsupported methods explicit. |
+| NapsternetV NPVTSUB1 | Marker detection only; framing unknown. | No dedicated compatibility fixture or complete public format guide. | Keep fail-closed; do not assume NPVT1 equivalence. |
+| NapsternetV NPV4 / INPV | Detection only. | Reference implementation licensing/algorithm boundary and genuine fixture unresolved. | Keep detection-only until licensed, versioned evidence exists. |
+| HA Tunnel Plus | Passphrase-based decoder for embedded Xray/V2Ray JSON and share links; active lock metadata rejected. | Public app description + synthetic tests; no genuine device-produced fixture. | Require an authorized real export before claiming broad version support; SSH/payload remains unmapped. |
+| HTTP Injector | MIT reference-based unlocked/non-device-bound path; embedded Xray/V2Ray JSON and share links. | Synthetic/reference fixtures; no genuine device-produced fixture. | Keep locked/HWID/provider/expiry cases fail-closed; do not claim SSH/custom payload support. |
+| HTTP Custom | Modern and legacy container paths plus user-key legacy SSH case; lock restrictions fail-closed. | Synthetic round-trip fixtures and user-reported real-world sample success; no complete generation-by-generation device fixture set. | Track exact app builds and fixture provenance; audit remaining uncommon slots/payloads. |
+| TLS Tunnel | Cleartext URI/JSON only; opaque encrypted exports get a specific diagnostic. | Current encryption key path is not established; no authorized current-version fixture. | Keep encrypted generation deferred. |
+| DARK TUNNEL VPN | Cleartext URI/JSON only; encrypted envelope diagnostic. | Available decoder references have incompatible/unestablished licensing; no authorized unlocked fixture. | Keep encrypted generation deferred; distinguish the separate DarkTunnel app. |
+| ZIVPN | Cleartext URI/JSON only; encrypted envelope diagnostic. | One official sample confirms an envelope shape only; no stable key/format semantics or authorized decoder path. | Do not infer AES/key derivation from one sample; keep encrypted import deferred. |
+| OpenVPN `.ovpn` | Bounded client-profile parser; multiple remotes become one node per remote; selected auth/cert/cipher/tuning options mapped. | Synthetic parser fixtures; external credential files, hooks, and several directives fail closed or warn. | Continue field audit for profile-level settings and verify with authorized sanitized real profiles. |
+| WireGuard `.conf` / WGTunnel plain config | One node per peer; interface and peer settings preserved in namespaced options; interface metadata archived separately. | Synthetic fixtures; multi-peer parsing and hook/duplicate/unknown-section checks exist. | Verify Proxyctl persistence and adapter handling for every peer/address/allowed-IP/DNS/MTU/reserved field. |
+| AmneziaWG `.conf` | AWG-specific interface parameters retained; consumer/version compatibility is separate. | Synthetic fixtures; real app-generated version fixtures still required. | Keep explicit AWG-specific warning and test exact destination-core version support. |
+
+**Cross-cutting mobile/VPN safeguards:**
+
+- File extensions are hints, not generation identifiers. Use bounded content markers and schema checks.
+- Password-based decryption is permitted only for documented user-provided creator-passphrase flows. No AppKey recovery, lock bypass, device-binding bypass, signature bypass, or recipient-private-key recovery.
+- Do not copy unlicensed, AGPL/GPL or proprietary-key implementations into this MIT workspace without a licensing decision.
+- For each claimed generation, require synthetic tests plus authorized sanitized real fixtures for normal, password-protected, locked, malformed/truncated and unsupported-version cases where applicable.
+- A detected envelope or decoded payload is not complete format support. Keep exact generation, lock behavior, fields preserved, and fixture provenance visible.
+
 ## 7. Field-level matrix — audit backlog
 
 The following field families must be marked individually for each applicable source importer. "Protocol supported" is not sufficient.
