@@ -465,7 +465,10 @@ mod tests {
         }"#;
 
         let importer = StructuredJsonImporter;
-        let input = ImportInput::from_text(input);
+        let input = ImportInput {
+            name: Some("sing-box-endpoints.json"),
+            bytes: input.as_bytes(),
+        };
         let document = importer
             .import(&input, &ImportOptions::default())
             .expect("endpoint profile should be retained");
