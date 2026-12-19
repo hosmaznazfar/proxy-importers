@@ -836,6 +836,32 @@ mod tests {
     }
 
     #[test]
+    fn sip008_plugin_opts_and_server_id_are_preserved() {
+        let input = r#"{"version":1,"servers":[{"id":"00000000-0000-4000-8000-000000000008","server":"sip008-plugin.fixture.invalid","server_port":8388,"method":"chacha20-ietf-poly1305","password":"synthetic-password","plugin":"obfs-local","plugin_opts":"obfs=http;obfs-host=cdn.fixture.invalid"}]}"#;
+        let parsed = parse_profile(input).unwrap();
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(
+            parsed[0].option("plugin").and_then(Value::as_str),
+            Some("obfs-local;obfs=http;obfs-host=cdn.fixture.invalid")
+        );
+        assert_eq!(
+            parsed[0].option("sip008_id").and_then(Value::as_str),
+            Some("00000000-0000-4000-8000-000000000008")
+        );
+
+        for server in [
+            r#"{"server":"sip008-invalid.fixture.invalid","server_port":8388,"method":"aes-128-gcm","password":"secret","plugin_opts":"orphaned"}"#,
+            r#"{"server":"sip008-invalid.fixture.invalid","server_port":8388,"method":"aes-128-gcm","password":"secret","plugin":"obfs-local","plugin_opts":42}"#,
+            r#"{"server":"sip008-invalid.fixture.invalid","server_port":8388,"method":"aes-128-gcm","password":"secret","id":42}"#,
+        ] {
+            let input = format!(r#"{{"servers":[{server}]}}"#);
+            let parsed = parse_profile_detailed(&input).unwrap();
+            assert!(parsed.nodes.is_empty(), "{server}");
+            assert_eq!(parsed.skipped.len(), 1, "{server}");
+        }
+    }
+
+    #[test]
     fn rejects_json_documents_over_input_limit() {
         let input = " ".repeat(MAX_JSON_INPUT_BYTES + 1);
         assert_eq!(
