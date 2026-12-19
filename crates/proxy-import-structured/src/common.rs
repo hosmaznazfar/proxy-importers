@@ -77,7 +77,6 @@ pub(super) fn credentials_valid(
         | Protocol::Ssh
         | Protocol::Mieru
         | Protocol::TrustTunnel
-        | Protocol::Masque
         | Protocol::ShadowQuic
         | Protocol::Sudoku
         | Protocol::OpenVpn
