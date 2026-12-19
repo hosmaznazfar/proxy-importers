@@ -215,10 +215,6 @@ fn parse_sip008_server(value: &Value) -> Option<ProxyNode> {
         if id.is_empty() || id.len() > 128 || id.chars().any(char::is_control) {
             return None;
         }
-        options.push(OptionEntry {
-            key: "sip008_id".into(),
-            value: Value::String(id.to_owned()),
-        });
     }
     Some(common::node(
         Protocol::Shadowsocks,
@@ -248,6 +244,52 @@ fn report_nodes(nodes: &[ProxyNode], report: &mut proxy_import_report::ImportRep
             report.push_warning(warning);
         }
     }
+}
+
+#[cfg(feature = "sip008")]
+fn sip008_profile_metadata(input: &str) -> Option<proxy_import_model::ImportedProfile> {
+    use std::collections::BTreeMap;
+
+    let root: Value = serde_json::from_str(input).ok()?;
+    let object = root.as_object()?;
+    let servers = object.get("servers")?.as_array()?;
+    let mut fields = BTreeMap::new();
+
+    for key in ["version", "bytes_used", "bytes_remaining"] {
+        if let Some(value) = object.get(key) {
+            fields.insert(key.to_owned(), value.clone());
+        }
+    }
+
+    let server_ids = servers
+        .iter()
+        .enumerate()
+        .filter_map(|(index, server)| {
+            let id = server.get("id")?.as_str()?;
+            Some(serde_json::json!({
+                "index": index + 1,
+                "id": id,
+            }))
+        })
+        .collect::<Vec<_>>();
+    if !server_ids.is_empty() {
+        fields.insert("server_ids".into(), Value::Array(server_ids));
+    }
+
+    let format_version = object
+        .get("version")
+        .and_then(Value::as_u64)
+        .map(|version| version.to_string());
+
+    Some(proxy_import_model::ImportedProfile {
+        name: None,
+        format: "sip008".into(),
+        format_version,
+        sections: BTreeMap::from([(
+            "sip008".into(),
+            proxy_import_model::ProfileSection { fields },
+        )]),
+    })
 }
 
 pub struct StructuredJsonImporter;
@@ -323,6 +365,14 @@ impl Importer for StructuredJsonImporter {
             ..ImportDocument::default()
         };
         doc.nodes = parsed.nodes;
+        #[cfg(feature = "sip008")]
+        if let Some(profile) = sip008_profile_metadata(t) {
+            if let Some(source) = doc.source.as_mut() {
+                source.format = "sip008".into();
+                source.format_version = profile.format_version.clone();
+            }
+            doc.profile = Some(profile);
+        }
         for skipped in parsed.skipped {
             doc.report.skipped.push(SkippedEntry {
                 location: Some(ImportLocation {
