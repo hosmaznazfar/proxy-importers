@@ -638,6 +638,8 @@ fn parse_profile_detailed(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), 
         return Err("OpenVPN profile exceeds the 2 MiB limit");
     }
     let mut defaults = Vec::<String>::new();
+    let mut global_material = Vec::<String>::new();
+    let mut active_global_material: Option<(String, Vec<String>)> = None;
     let mut profiles = Vec::<(Vec<String>, Vec<String>)>::new();
     let mut current = Vec::<String>::new();
     let mut in_connection = false;
@@ -647,6 +649,35 @@ fn parse_profile_detailed(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), 
 
     for line in input.lines() {
         let trimmed = line.trim();
+        if let Some((block, contents)) = active_global_material.as_mut() {
+            contents.push(line.to_owned());
+            if trimmed.eq_ignore_ascii_case(&format!("</{block}>")) {
+                let (_, mut contents) = active_global_material.take().expect("active material block");
+                global_material.append(&mut contents);
+            }
+            continue;
+        }
+        if !in_connection
+            && trimmed.starts_with('<')
+            && trimmed.ends_with('>')
+            && !trimmed.starts_with("</")
+        {
+            let block = trimmed[1..trimmed.len() - 1].to_ascii_lowercase();
+            if matches!(block.as_str(), "ca" | "cert" | "key" | "auth-user-pass") {
+                active_global_material = Some((block, vec![line.to_owned()]));
+                continue;
+            }
+        }
+        if in_connection
+            && trimmed.starts_with('<')
+            && trimmed.ends_with('>')
+            && !trimmed.starts_with("</")
+        {
+            let block = trimmed[1..trimmed.len() - 1].to_ascii_lowercase();
+            if matches!(block.as_str(), "ca" | "cert" | "key" | "auth-user-pass") {
+                return Err("OpenVPN CA/certificate/key and auth-user-pass blocks must be profile-level, not inside <connection>");
+            }
+        }
         if trimmed.eq_ignore_ascii_case("<connection>") {
             if in_connection {
                 return Err("OpenVPN profile contains nested <connection> blocks");
@@ -680,10 +711,14 @@ fn parse_profile_detailed(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), 
             defaults.push(line.to_owned());
         }
     }
+    if active_global_material.is_some() {
+        return Err("OpenVPN profile has an unterminated inline credential or certificate block");
+    }
     if in_connection {
         return Err("OpenVPN profile has an unterminated <connection> block");
     }
     if !saw_connection {
+        defaults.extend(global_material);
         defaults.extend(outside_remotes);
         return parse_profile_flat(&defaults.join("\n"));
     }
@@ -696,6 +731,10 @@ fn parse_profile_detailed(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), 
     for (profile_defaults, profile_lines) in profiles {
         let mut merged = profile_defaults.join("\n");
         if !merged.is_empty() {
+            merged.push('\n');
+        }
+        merged.push_str(&global_material.join("\n"));
+        if !global_material.is_empty() {
             merged.push('\n');
         }
         merged.push_str(&profile_lines.join("\n"));
