@@ -446,9 +446,28 @@ mod tests {
             parsed[0].secret.as_ref().unwrap().expose(),
             "synthetic-ssh-password"
         );
-        assert_eq!(parsed[0].option_entries.iter().find(|entry| entry.key == "host_key").unwrap().value, serde_json::json!(["ssh-ed25519 AAAATEST"]));
-        assert_eq!(parsed[0].option_entries.iter().find(|entry| entry.key == "cipher").unwrap().value, serde_json::json!(["aes128-ctr"]));
-        assert_eq!(parsed[0].option("client_version").unwrap(), "SSH-2.0-fixture");
+        assert_eq!(
+            parsed[0]
+                .option_entries
+                .iter()
+                .find(|entry| entry.key == "host_key")
+                .unwrap()
+                .value,
+            serde_json::json!(["ssh-ed25519 AAAATEST"])
+        );
+        assert_eq!(
+            parsed[0]
+                .option_entries
+                .iter()
+                .find(|entry| entry.key == "cipher")
+                .unwrap()
+                .value,
+            serde_json::json!(["aes128-ctr"])
+        );
+        assert_eq!(
+            parsed[0].option("client_version").unwrap(),
+            "SSH-2.0-fixture"
+        );
 
         let key = r#"{"outbounds":[{"type":"ssh","server":"ssh-key.fixture.invalid","server_port":2222,"private_key":"synthetic-private-key","private_key_passphrase":"synthetic-key-passphrase","private_key_path":"/home/example/.ssh/id_ed25519","host_key_algorithms":[]}]}"#;
         let parsed = parse_profile(key).unwrap();
@@ -457,7 +476,12 @@ mod tests {
         assert_eq!(parsed[0].port, 2222);
         assert!(parsed[0].secret.is_none());
         for key in ["private_key", "private_key_path", "private_key_passphrase"] {
-            assert!(parsed[0].option_entries.iter().any(|entry| entry.key == key));
+            assert!(
+                parsed[0]
+                    .option_entries
+                    .iter()
+                    .any(|entry| entry.key == key)
+            );
         }
 
         for invalid in [

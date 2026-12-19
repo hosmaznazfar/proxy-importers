@@ -259,9 +259,20 @@ pub(super) fn parse_singbox(v: &Value) -> Option<ProxyNode> {
         && !has_only_keys(
             v,
             &[
-                "type", "tag", "server", "server_port", "user", "password",
-                "private_key", "private_key_path", "private_key_passphrase",
-                "host_key", "host_key_algorithms", "client_version", "cipher", "mac",
+                "type",
+                "tag",
+                "server",
+                "server_port",
+                "user",
+                "password",
+                "private_key",
+                "private_key_path",
+                "private_key_passphrase",
+                "host_key",
+                "host_key_algorithms",
+                "client_version",
+                "cipher",
+                "mac",
                 "kex_algorithm",
             ],
         )
@@ -270,8 +281,12 @@ pub(super) fn parse_singbox(v: &Value) -> Option<ProxyNode> {
     }
     if ssh
         && [
-            "user", "password", "private_key", "private_key_path",
-            "private_key_passphrase", "client_version",
+            "user",
+            "password",
+            "private_key",
+            "private_key_path",
+            "private_key_passphrase",
+            "client_version",
         ]
         .iter()
         .any(|key| !optional_string(v.get(key)))
@@ -279,9 +294,15 @@ pub(super) fn parse_singbox(v: &Value) -> Option<ProxyNode> {
         return None;
     }
     if ssh
-        && ["host_key", "host_key_algorithms", "cipher", "mac", "kex_algorithm"]
-            .iter()
-            .any(|key| !optional_string_or_array(v.get(key)))
+        && [
+            "host_key",
+            "host_key_algorithms",
+            "cipher",
+            "mac",
+            "kex_algorithm",
+        ]
+        .iter()
+        .any(|key| !optional_string_or_array(v.get(key)))
     {
         return None;
     }
@@ -561,14 +582,27 @@ pub(super) fn parse_singbox(v: &Value) -> Option<ProxyNode> {
     if ssh {
         e.retain(|entry| {
             ![
-                "user", "private_key_path", "private_key_passphrase", "host_key",
-                "host_key_algorithms", "client_version", "cipher", "mac", "kex_algorithm",
+                "user",
+                "private_key_path",
+                "private_key_passphrase",
+                "host_key",
+                "host_key_algorithms",
+                "client_version",
+                "cipher",
+                "mac",
+                "kex_algorithm",
             ]
             .contains(&entry.key.as_str())
         });
-        if v.get("password").and_then(Value::as_str).is_some_and(str::is_empty)
-            || v.get("private_key").and_then(Value::as_str).is_some_and(str::is_empty)
-            || v.get("private_key_path").and_then(Value::as_str).is_some_and(str::is_empty)
+        if v.get("password")
+            .and_then(Value::as_str)
+            .is_some_and(str::is_empty)
+            || v.get("private_key")
+                .and_then(Value::as_str)
+                .is_some_and(str::is_empty)
+            || v.get("private_key_path")
+                .and_then(Value::as_str)
+                .is_some_and(str::is_empty)
             || (v.get("private_key_passphrase").is_some()
                 && v.get("private_key").is_none()
                 && v.get("private_key_path").is_none())
@@ -576,11 +610,21 @@ pub(super) fn parse_singbox(v: &Value) -> Option<ProxyNode> {
             return None;
         }
         for key in [
-            "private_key", "private_key_path", "private_key_passphrase", "client_version",
-            "host_key", "host_key_algorithms", "cipher", "mac", "kex_algorithm",
+            "private_key",
+            "private_key_path",
+            "private_key_passphrase",
+            "client_version",
+            "host_key",
+            "host_key_algorithms",
+            "cipher",
+            "mac",
+            "kex_algorithm",
         ] {
             if let Some(value) = v.get(key) {
-                e.push(OptionEntry { key: key.to_owned(), value: value.clone() });
+                e.push(OptionEntry {
+                    key: key.to_owned(),
+                    value: value.clone(),
+                });
             }
         }
     }
