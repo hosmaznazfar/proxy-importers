@@ -427,6 +427,12 @@ fn valid_hysteria2_fields(v: &Value) -> Option<()> {
         return None;
     }
     let obfs = v.get("obfs").and_then(Value::as_str).unwrap_or("");
+    let obfs_password = v.get("obfs-password").and_then(Value::as_str).unwrap_or("");
+    if (!obfs.is_empty() && obfs_password.is_empty())
+        || (obfs.is_empty() && !obfs_password.is_empty())
+    {
+        return None;
+    }
     let min = v.get("obfs-min-packet-size");
     let max = v.get("obfs-max-packet-size");
     if (min.is_some() || max.is_some()) && obfs != "gecko" {
@@ -1123,6 +1129,14 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
                 });
             }
         }
+    }
+    if p == Protocol::Hysteria2
+        && let Some(obfs) = v.get("obfs")
+    {
+        entries.push(OptionEntry {
+            key: "obfs".into(),
+            value: serde_json::to_value(obfs).ok()?,
+        });
     }
     if p == Protocol::Hysteria {
         for (source, target) in [
