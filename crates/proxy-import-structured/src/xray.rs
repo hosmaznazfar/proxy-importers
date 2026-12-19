@@ -433,8 +433,7 @@ fn parse_xray_stream_settings(
                     .is_some_and(|kind| !matches!(kind, "" | "file" | "proxy" | "string"))
                     || masquerade.get("statusCode").is_some_and(|value| {
                         value.as_i64().is_none_or(|n| i32::try_from(n).is_err())
-                    })
-                {
+                    }) {
                     return None;
                 }
                 if let Some(headers) = masquerade.get("headers") {
