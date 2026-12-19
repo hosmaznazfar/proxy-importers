@@ -895,7 +895,10 @@ impl Importer for OpenVpnImporter {
                 continue;
             }
             client |= line.eq_ignore_ascii_case("client");
-            remote |= line.to_ascii_lowercase().starts_with("remote ");
+            remote |= line
+                .split_whitespace()
+                .next()
+                .is_some_and(|key| key.eq_ignore_ascii_case("remote"));
         }
         if client && remote {
             DetectionResult::probable("openvpn-profile")
