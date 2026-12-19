@@ -1180,6 +1180,111 @@ mod tests {
     }
 
     #[test]
+    fn xray_hysteria_v2_preserves_outbound_transport_auth_and_masquerade() {
+        let input = r#"{
+            "outbounds": [{
+                "protocol": "hysteria",
+                "tag": "xray-hysteria-v2",
+                "settings": {
+                    "version": 2,
+                    "address": "hysteria.fixture.invalid",
+                    "port": 443
+                },
+                "streamSettings": {
+                    "network": "hysteria",
+                    "hysteriaSettings": {
+                        "version": 2,
+                        "auth": "synthetic-hysteria-auth",
+                        "udpIdleTimeout": 60,
+                        "masquerade": {
+                            "type": "string",
+                            "content": "synthetic-cover-page",
+                            "headers": {"Content-Type": "text/plain"},
+                            "statusCode": 404,
+                            "xForwarded": true
+                        }
+                    }
+                }
+            }]
+        }"#;
+        let parsed = parse_profile(input).unwrap();
+        assert_eq!(parsed.len(), 1);
+        let node = &parsed[0];
+        assert_eq!(node.protocol, Protocol::Hysteria);
+        assert_eq!(node.server, "hysteria.fixture.invalid");
+        assert_eq!(node.port, 443);
+        assert_eq!(
+            node.secret.as_ref().unwrap().expose(),
+            "synthetic-hysteria-auth"
+        );
+        assert_eq!(node.option("type").and_then(Value::as_str), Some("hysteria"));
+        assert_eq!(node.option("hysteriaVersion"), Some(&Value::from(2)));
+        assert_eq!(
+            node.option("hysteriaUdpIdleTimeout"),
+            Some(&Value::from(60))
+        );
+        assert_eq!(
+            node.option("hysteriaMasquerade"),
+            Some(&serde_json::json!({
+                "type": "string",
+                "content": "synthetic-cover-page",
+                "headers": {"Content-Type": "text/plain"},
+                "statusCode": 404,
+                "xForwarded": true
+            }))
+        );
+    }
+
+    #[test]
+    fn xray_hysteria_rejects_invalid_outbound_and_transport_fields() {
+        let valid_transport = r#""streamSettings":{"network":"hysteria","hysteriaSettings":{"version":2}}"#;
+        let base = |settings: &str, stream: &str| {
+            format!(
+                r#"{{"outbounds":[{{"protocol":"hysteria","settings":{settings},{stream}}}]}}"#
+            )
+        };
+        let invalid = [
+            base(
+                r#"{"version":1,"address":"hysteria.fixture.invalid","port":443}"#,
+                valid_transport,
+            ),
+            base(
+                r#"{"version":2,"address":"hysteria.fixture.invalid","port":443}"#,
+                r#""streamSettings":{"network":"hysteria"}"#,
+            ),
+            base(
+                r#"{"version":2,"address":"hysteria.fixture.invalid","port":443}"#,
+                r#""streamSettings":{"network":"tcp","hysteriaSettings":{"version":2}}"#,
+            ),
+            base(
+                r#"{"version":2,"address":"hysteria.fixture.invalid","port":443}"#,
+                r#""streamSettings":{"network":"hysteria","hysteriaSettings":{"version":1}}"#,
+            ),
+            base(
+                r#"{"version":2,"address":"hysteria.fixture.invalid","port":443}"#,
+                r#""streamSettings":{"network":"hysteria","hysteriaSettings":{"version":2,"udpIdleTimeout":601}}"#,
+            ),
+            base(
+                r#"{"version":2,"address":"hysteria.fixture.invalid","port":443}"#,
+                r#""streamSettings":{"network":"hysteria","hysteriaSettings":{"version":2,"masquerade":{"type":"unknown"}}}"#,
+            ),
+            base(
+                r#"{"version":2,"address":"hysteria.fixture.invalid","port":443}"#,
+                r#""streamSettings":{"network":"hysteria","hysteriaSettings":{"version":2,"masquerade":{"headers":{"X-Test":42}}}}"#,
+            ),
+            base(
+                r#"{"version":2,"address":"hysteria.fixture.invalid","port":443}"#,
+                r#""streamSettings":{"network":"hysteria","hysteriaSettings":{"version":2,"masquerade":{"statusCode":2147483648}}}"#,
+            ),
+        ];
+        for input in invalid {
+            let parsed = parse_profile_detailed(&input).unwrap();
+            assert!(parsed.nodes.is_empty(), "{input}");
+            assert_eq!(parsed.skipped.len(), 1, "{input}");
+        }
+    }
+
+    #[test]
     fn rejects_json_documents_over_input_limit() {
         let input = " ".repeat(MAX_JSON_INPUT_BYTES + 1);
         assert_eq!(
