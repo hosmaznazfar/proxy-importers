@@ -1,0 +1,189 @@
+# Importer coverage completion plan
+
+**Status:** Audit and coverage planning in progress  
+**Last reviewed:** 2026-12-19  
+**Scope:** `proxy-importers` format parsing, core-neutral normalization, diagnostics, fixtures, and published crate releases. Proxyctl owns runtime-core compatibility, native configuration, validation, activation, and lifecycle.
+
+This document is the working plan for completing and accurately documenting importer coverage across the source formats and runtime ecosystems relevant to Proxyctl. It supplements the existing importer implementation/status documents; it does not replace their history or declare every listed protocol universally supported.
+
+## 1. Architecture boundaries — fixed decisions
+
+- `proxy-importers` owns source-format detection, decoding where licensed and documented, parsing, normalized core-neutral protocol/node/profile data, import reports, and importer tests.
+- Importers must not depend on Proxyctl, Concord, sing-box, Xray, Mihomo, or any other destination runtime. Source-format parsers may understand a source application's schema, but must not make destination-core compatibility decisions.
+- Proxyctl owns per-core adapters, capability profiles, compatibility outcomes, native config generation and validation, launch arguments, core installation/version lifecycle, activation, stop, and recovery.
+- Adding a runtime core must not create a core-specific importer. Add or extend a source importer only when a source format requires it.
+- A protocol being recognized, parsed, or represented in the shared model does not mean every field is normalized or every runtime supports it.
+- Never silently discard a meaningful source setting. Preserve it in a typed normalized field, a structured/repeated `OptionEntry`, or profile-level data; otherwise report a specific loss/unsupported diagnostic or reject the affected entry.
+- Keep secrets out of diagnostics, fixtures, progress documents, and logs. Regression fixtures must be redacted or synthetic and must not weaken authentication/lock protections.
+- Preserve the existing static importer registry and Cargo feature gates. No dynamic plugin system is planned.
+
+See also Proxyctl's [Multi-core expansion plan](https://github.com/hosmaznazfar/proxyctl/blob/main/docs/CORE_EXPANSION_PLAN.md) for runtime-core sequencing and acceptance.
+
+## 2. Baseline: existing implementation and known limits
+
+The following is an inventory baseline, not a claim that the work is finished. The detailed, evolving source of implementation facts remains [FORMAT_STATUS.md](FORMAT_STATUS.md); architecture boundaries are described in [ARCHITECTURE.md](ARCHITECTURE.md).
+
+### Existing importer families
+
+- Share links and subscriptions, including common VLESS, VMess, Trojan, Shadowsocks, Hysteria/Hysteria2, TUIC, AnyTLS, SOCKS, HTTP, NaiveProxy, WireGuard, and Mieru paths. Generic URL-shaped preservation exists for several less common schemes, but generic preservation is not a dedicated protocol schema.
+- Structured sing-box JSON, Xray JSON, and SIP008 JSON importers.
+- Mihomo/Clash YAML proxy-list importer.
+- OpenVPN client-profile parser and WireGuard/AmneziaWG configuration parsers.
+- Mobile-format importers with format-specific partial/broad support and explicit unsupported generations/lock states.
+
+### Existing shared-model properties
+
+- The model already has a broad protocol enum and structured `OptionEntry` values capable of retaining repeated keys and nested JSON values.
+- `ProxyNode.options` is a convenience map and can be lossy for repeated keys or structured values; new work must preserve the richer option-entry representation.
+- `ImportDocument` can carry both nodes and an optional `ImportedProfile`; Proxyctl currently persists normalized node records only and reports profile-level data it does not persist. Full profile execution/persistence is not implied by importer parsing.
+- Existing importers deliberately reject unknown or unrepresentable fields in many paths. Keep this fail-closed behavior while widening explicitly understood schemas.
+
+### Known pending items carried forward
+
+These are retained from the current format status and prior implementation notes; they are not silently closed by this plan:
+
+- NapsternetV: NPVTSUB1 framing/generation remains unsupported; NPVS Gen-2 key method 2 is diagnosed but not decoded; AppKey and recipient-private-key unlock paths remain unsupported; producer-signature and optional content-digest verification remain outstanding; genuine device-produced fixture confirmation remains outstanding for the implemented NPVT1 legacy layout.
+- NPV Tunnel `.npv4`/`.inpv`: detection only; no verified/licensed decoder or authorized fixture.
+- HA Tunnel Plus: partial user-passphrase decoder; active lock metadata and app-specific SSH/payload settings are not mapped; genuine device-produced fixture is outstanding.
+- HTTP Injector: partial support for the documented/unlocked embedded JSON/share-link subset; locked/device-bound exports and SSH/custom settings remain unsupported; genuine fixture is outstanding.
+- HTTP Custom: broad practical support for tested formats, but uncommon payload/server settings and some legacy slot semantics remain unresolved; protected profiles must remain rejected.
+- TLS Tunnel, DARK TUNNEL VPN, and ZIVPN: generic cleartext/detection paths only where documented; encrypted formats remain unresolved because version/key semantics or licensing/fixtures are insufficient.
+- OpenVPN: continue real-world `.ovpn` verification and preserve explicit conversion limits.
+- Mobile importer sample failures: preserve each newly supplied, secret-redacted failure as a regression fixture with the exact skipped-entry/error reason. Previously reported success percentages are sample-specific observations, not compatibility guarantees.
+- Full source-profile preservation and consumer persistence (groups, routing, DNS, providers, inbounds/listeners, and profile dependencies) remain a separate capability; do not flatten them into standalone nodes.
+- Generic URI support for Snell, ShadowTLS, SSH, Mieru, TrustTunnel, MASQUE, ShadowQUIC, Sudoku, OpenVPN/OpenConnect, DNSTT, VayDNS, MasterDNS, ping-tunnel, and chain labels must not be described as complete dedicated protocol import support unless a schema and fixtures prove it.
+
+## 3. Coverage audit and implementation sequence
+
+### Step 0 — Establish a versioned evidence baseline
+
+- [ ] Record the exact source applications/formats and upstream runtime versions in scope, with checked date and authoritative documentation/release links.
+- [ ] Treat sing-box 1.14.10 as the current stable version audited on 2026-12-19. Do not label it LTS unless the upstream project explicitly does so.
+- [ ] Keep sing-box 1.15 prerelease features in a separate forward-looking column; do not mark them stable 1.14 capabilities.
+- [ ] Record the Xray version/release and the distinct v2rayN share-link/source-format behavior. Do not use “V2Ray” as a synonym for every Xray or v2rayN feature.
+- [ ] Record Mihomo version-specific evidence separately (including the versions already differentially tested); never infer one version's acceptance from another.
+- [ ] For each source format, distinguish official schema support, parser implementation, fixture coverage, and successful native validation.
+
+**Deliverable:** a dated source/version evidence table with links and explicit confidence levels.
+
+### Step 1 — Build the protocol and field coverage matrix
+
+- [ ] Inventory every protocol in the shared `Protocol` enum and every recognized share-link alias.
+- [ ] For sing-box JSON, Xray JSON, Mihomo YAML, share links, SIP008, OpenVPN, WireGuard/AmneziaWG, and each mobile format, record whether each protocol is: dedicated schema; partial schema; generic preservation only; explicitly unsupported; or not applicable.
+- [ ] Track field-level coverage separately from protocol-level presence: credentials, TLS/REALITY/ECH, transports, mux, obfuscation, plugins, UDP behavior, port hopping, peer/profile sections, and protocol-specific extension objects.
+- [ ] Record source-version gates and native-core-version gates separately.
+- [ ] Include importer diagnostics and fixture/native-validation evidence for every claimed supported or unsupported case.
+- [ ] Identify where a field is currently lost, flattened, ambiguously typed, or preserved only in a profile section that Proxyctl does not persist.
+
+**Deliverable:** a maintained matrix linked from this plan and the format status page. No “full coverage” label without field-level evidence.
+
+### Step 2 — Audit and improve the shared normalized model
+
+- [ ] Compare the matrix against `proxy-import-model` types and the richer `OptionEntry` representation.
+- [ ] Add missing normalized fields only when they are genuinely core-neutral and needed by more than one source format or consumer.
+- [ ] Preserve nested objects, arrays, repeated parameters, ordering where semantically meaningful, and profile-level sections without forcing them into the flat options map.
+- [ ] Define normalization rules for aliases, defaults, booleans/numbers/strings, endpoint/port semantics, and conflicting duplicate fields.
+- [ ] Keep protocol-specific data namespaced where a universal field would be misleading; document provenance and whether a value is normalized or source-native.
+- [ ] Add serialization/backward-compatibility tests before changing public model contracts. If a published public crate needs a breaking change, plan a semver-compatible release strategy rather than silently changing the contract.
+
+**Acceptance:** no source setting is silently lost by model conversion; consumers can distinguish normalized values from preserved source-specific extensions.
+
+### Step 3 — Close structured importer gaps
+
+Work from the coverage matrix, in small format-specific increments:
+
+- [ ] **sing-box JSON:** verify the complete stable 1.14.10 outbound schema against the parser. Audit currently missing/partial mappings including ShadowTLS, SSH, OpenVPN, OpenConnect, and any other stable protocol/config fields confirmed by upstream docs. Keep MASQUE and Tailcat/other prerelease-only capabilities out of the 1.14.10 stable claim unless the version evidence changes. Treat Tor/internal/service outbounds separately if they do not fit the standalone-node model.
+- [ ] **Xray JSON:** compare all documented outbound protocols and stream settings with the parser. Audit Hysteria, WireGuard, and MASQUE gaps identified in the initial review; confirm Trojan and Shadowsocks handling; explicitly classify unsupported protocols such as SSR rather than inferring them from other clients. Audit RAW/TCP, XHTTP, mKCP, gRPC, WebSocket, HTTPUpgrade, Hysteria/MASQUE transports, TLS, REALITY, FinalMask, and socket options field by field.
+- [ ] **Mihomo YAML:** complete field-level audits for Hysteria/Hysteria2, VLESS/VMess XHTTP and REALITY options, ECH/JLS/ShadowTLS combinations, UDP behavior, Shadowsocks plugins, WireGuard peers/profile data, and all currently accepted less-common protocol schemas. Preserve version-specific native validator evidence.
+- [ ] **SIP008:** verify plugin strings, credential encoding, optional fields, duplicate behavior, and per-core downstream preservation.
+- [ ] Add one focused parser/test change at a time; update format documentation in the same logical change.
+
+**Acceptance:** each parser's claims match the exact upstream schema/version tested, with typed validation and explicit diagnostics for unsupported fields.
+
+### Step 4 — Complete share-link and client-format coverage
+
+- [ ] Audit common client URI schemes and aliases against current v2rayN, Throne, sing-box, Xray, Mihomo, and other relevant documented exporters.
+- [ ] For every scheme, distinguish parseable URL envelope from a dedicated protocol-specific field parser.
+- [ ] Preserve repeated query parameters, literal plus signs, percent encoding, IPv6 authorities, credentials, fragments, and protocol-specific defaults without ambiguous coercion.
+- [ ] Add dedicated schemas only where the URI format is documented or backed by reliable user-owned fixtures.
+- [ ] Keep chained/detour protocols and overlays out of standalone `ProxyNode` conversion unless the shared profile model can represent their dependency/lifecycle semantics.
+- [ ] Maintain clear diagnostics for unknown scheme, malformed URL, missing endpoint, invalid credentials/encoding, unsupported protocol generation, and unsupported nested settings.
+
+**Acceptance:** supported links round-trip all meaningful fields; generic preservation is visibly labelled as such; unsupported structures are never guessed into a different protocol.
+
+### Step 5 — Finish mobile and VPN format backlog
+
+- [ ] Continue only with documented/licensed formats and user-authorized fixtures.
+- [ ] Resolve or explicitly close each pending NapsternetV generation/unlock/signature item listed in Section 2.
+- [ ] Improve OpenVPN, WireGuard, and AmneziaWG coverage using real-world fixtures while preserving strict handling of hooks, external files, keys, peers, and profile-level data.
+- [ ] Keep protected/device-bound/expiry/provider locks fail-closed. Do not bypass locks or recover secrets.
+- [ ] Keep encrypted proprietary formats deferred when reliable specifications, compatible licenses, or authorized fixtures are absent.
+- [ ] Update `FORMAT_STATUS.md` for every changed support level and explain remaining limitations.
+
+**Acceptance:** every mobile/VPN format has a precise generation/version support statement, evidence, and regression fixtures; no partial implementation is described as complete.
+
+### Step 6 — Cross-format model and regression validation
+
+- [ ] Build sanitized fixtures for each protocol/field family across each applicable importer.
+- [ ] Test equivalent source configurations normalize to equivalent core-neutral data where their semantics genuinely match.
+- [ ] Test repeated options, unknown fields, malformed nested types, duplicate/conflicting aliases, size/depth/count limits, and secret redaction.
+- [ ] Add property/fuzz tests only where they materially improve parser safety; preserve bounded resource use.
+- [ ] Verify facade feature combinations and direct crate usage so optional importers remain independently consumable.
+- [ ] Re-run targeted tests for each small change; run the importer workspace full test/Clippy/release checks at phase boundaries and final regression, not after every small edit.
+
+**Acceptance:** all importer crates compile under supported feature combinations, fixtures prove documented claims, and resource/security limits remain enforced.
+
+### Step 7 — Proxyctl integration and per-core adapter coverage
+
+This step coordinates with, but does not replace, Proxyctl's existing core-expansion plan.
+
+- [ ] Keep Proxyctl consuming published importer crates; any temporary local `[patch.crates-io]` override remains local/uncommitted and must not leak into repository commits.
+- [ ] Confirm Proxyctl persists every normalized node field it claims to support; keep explicit warnings for profile-level data it does not persist.
+- [ ] For every core adapter, maintain a separate protocol/field compatibility matrix with `supported`, `unsupported`, and `invalid` outcomes.
+- [ ] Add a core-neutral importer fixture first, then adapter-specific native config and compatibility tests. Do not put Concord or other core-specific compatibility in importer crates.
+- [ ] Expand Concord protocol groups incrementally from upstream evidence and exact-release native validation. The upstream T0/T1 type inventory is a candidate list only; it is not blanket feature support.
+- [ ] Preserve the existing sing-box, Xray, and Mihomo behavior while adapters are expanded. Do not copy one core's capabilities into another.
+- [ ] Keep Concord TUN disabled until its independent process/device/readiness/stop/cleanup/recovery safety audit and host validation are accepted.
+
+**Acceptance:** importing a source format is independent of selected runtime; each core's actual compatibility is accurately evaluated by Proxyctl and native validation.
+
+### Step 8 — Release, documentation, and final acceptance
+
+- [ ] Update crate-level docs, `FORMAT_STATUS.md`, architecture docs, this plan, and Proxyctl's status/compatibility docs from the same verified evidence.
+- [ ] Publish updated crates only after local tests, API review, licensing review, and release notes are complete. Do not publish intermediate work merely to make Proxyctl consume it.
+- [ ] Remove temporary local dependency patches only when the intended importer versions are published and available; verify Cargo resolves registry packages before committing lockfile changes.
+- [ ] Run the full importer workspace regression and Proxyctl cross-core regression at the agreed phase boundary.
+- [ ] Record known unsupported formats/options and all remaining deferred work explicitly.
+- [ ] Obtain maintainer review/acceptance before marking broad coverage complete.
+
+**Acceptance:** published importer crates, Proxyctl integration, documentation, and evidence matrices agree; no unsupported option is silently dropped; all known pending work is either completed with evidence or retained as an explicit deferral.
+
+## 4. Runtime protocol inventory — candidates, not promises
+
+The initial Concord upstream audit found these T0/T1 protocol types as candidates: VLESS, VMess, Trojan, Shadowsocks, ShadowsocksR, Hysteria, Hysteria2, SOCKS5, HTTP, NaiveProxy, WireGuard, TUIC, AnyTLS, Snell, SSH, Mieru, MASQUE, ShadowQUIC, and OpenVPN. Juicity was absent; TrustTunnel and Sudoku were T2-only in the audited default profile. This inventory must be rechecked against the current upstream release before implementation.
+
+Sing-box 1.14.10 stable and Xray have different protocol/transport surfaces. Their upstream outbound lists are evidence for source parser coverage, not a universal shared runtime capability set. Prerelease features must be recorded separately. Mihomo's accepted schemas are also version-specific and must not be copied to Concord or other cores.
+
+The detailed matrix produced by Steps 0–1 should be the authoritative field-level table. This section intentionally avoids presenting a type inventory as a compatibility guarantee.
+
+## 5. Coordination with the existing Proxyctl plan
+
+The following existing Proxyctl work remains preserved and independently tracked in [CORE_EXPANSION_PLAN.md](https://github.com/hosmaznazfar/proxyctl/blob/main/docs/CORE_EXPANSION_PLAN.md) and [PLAN.md](https://github.com/hosmaznazfar/proxyctl/blob/main/docs/PLAN.md):
+
+- Phase 5 Concord evaluation/integration: initial adapter and digest-backed release lifecycle exist; exact-release native checks and real-node loopback evidence, resource/RAM measurements, and final acceptance remain tracked there. TUN remains disabled pending separate safety review.
+- Phase 6 meow-rs: evaluate source, license, releases, platform support, runtime interface, and actual additional value; integrate only if justified.
+- Phase 7 ClashRS: same evaluation/no-go discipline; avoid duplicating existing cores without meaningful benefit.
+- Deferred core-priority/adaptive selection: custom ordered priority and opt-in evidence-based ranking remain deferred; explicit selection remains authoritative, compatibility/installation are hard gates, and no silent switching/fallback is allowed.
+- Phase 9 cross-core regression/operational validation: conformance, installation/update, lifecycle, loopback safety, real-hardware benchmarking, and regression validation remain pending.
+- Test-suite reorganization remains deferred until all planned core-expansion phases and selected integrations are complete and operationally validated.
+- The separate `proxyctl-ui` application remains deferred until backend/core work is complete and accepted.
+
+Importer completion does not automatically close any Proxyctl core phase, TUN validation, benchmark, or UI gate.
+
+## 6. Progress log
+
+Append one entry for each meaningful implementation commit. Record the repository/commit, the specific coverage change, and the maintainer verification state. Do not mark checks complete until the maintainer reports their results.
+
+| Date | Step | Change | Commit | Verification / remaining work |
+|---|---|---|---|---|
+| 2026-12-19 | Planning | Added this coverage-completion plan after the cross-importer/upstream audit; preserved the existing format status and Proxyctl core-expansion roadmap | pending | Audit matrix and implementation work not yet started |
