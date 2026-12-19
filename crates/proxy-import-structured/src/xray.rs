@@ -86,10 +86,7 @@ fn valid_xray_finalmask(value: &Value) -> bool {
         return false;
     }
     let profile = quic.get("bbrProfile").and_then(Value::as_str).unwrap_or("");
-    if !matches!(profile, "" | "conservative" | "standard" | "aggressive") {
-        return false;
-    }
-    true
+    matches!(profile, "" | "conservative" | "standard" | "aggressive")
 }
 
 /// Convert the Xray streamSettings subset understood by the shared adapters into
