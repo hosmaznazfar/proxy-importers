@@ -175,25 +175,50 @@ fn parse_sip008_server(value: &Value) -> Option<ProxyNode> {
     {
         return None;
     }
+    let remarks = match value.get("remarks") {
+        Some(remarks) => Some(remarks.as_str()?.to_owned()),
+        None => None,
+    };
     let mut options = Vec::new();
-    if let Some(plugin) = value.get("plugin") {
-        let plugin = plugin.as_str()?;
-        if plugin.is_empty() || plugin.len() > 1024 || plugin.chars().any(char::is_control) {
+    let plugin = value.get("plugin").map(Value::as_str).transpose()?;
+    let plugin_opts = value.get("plugin_opts").map(Value::as_str).transpose()?;
+    match (plugin, plugin_opts) {
+        (Some(plugin), plugin_opts) if !plugin.is_empty() => {
+            let plugin_opts = plugin_opts.unwrap_or_default();
+            if plugin.len() + plugin_opts.len() > 1024
+                || plugin.chars().any(char::is_control)
+                || plugin_opts.chars().any(char::is_control)
+            {
+                return None;
+            }
+            let value = if plugin_opts.is_empty() {
+                plugin.to_owned()
+            } else {
+                format!("{plugin};{plugin_opts}")
+            };
+            options.push(OptionEntry {
+                key: "plugin".into(),
+                value: Value::String(value),
+            });
+        }
+        (None | Some(""), None | Some("")) => {}
+        _ => return None,
+    }
+    if let Some(id) = value.get("id") {
+        let id = id.as_str()?;
+        if id.is_empty() || id.len() > 128 || id.chars().any(char::is_control) {
             return None;
         }
         options.push(OptionEntry {
-            key: "plugin".into(),
-            value: Value::String(plugin.to_owned()),
+            key: "sip008_id".into(),
+            value: Value::String(id.to_owned()),
         });
     }
     Some(common::node(
         Protocol::Shadowsocks,
         server,
         port,
-        value
-            .get("remarks")
-            .and_then(Value::as_str)
-            .map(str::to_owned),
+        remarks,
         Some(method),
         Some(password),
         options,
