@@ -616,9 +616,11 @@ fn parse_xray_stream_settings(
                 if !optional_string(settings.get("serverName"))
                     || !optional_string_or_array(settings.get("alpn"))
                     || !optional_string(settings.get("fingerprint"))
-                    || !optional_bool(settings.get("allowInsecure"))
+                    || settings
+                        .get("allowInsecure")
+                        .is_some_and(|value| value.as_bool().is_none_or(|enabled| enabled))
                     || !optional_bool(settings.get("show"))
-                    || !optional_string_or_array(settings.get("pinnedPeerCertSha256"))
+                    || !optional_string(settings.get("pinnedPeerCertSha256"))
                     || !optional_string(settings.get("verifyPeerCertByName"))
                     || !optional_bool(settings.get("rejectUnknownSni"))
                     || !optional_string(settings.get("minVersion"))
