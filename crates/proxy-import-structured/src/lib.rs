@@ -1618,6 +1618,7 @@ mod tests {
             r#""method":""#,
             r#""method":"bad\nmethod""#,
             r#""password":""#,
+            r#""password":"bad\nsecret""#,
             &format!(r#""password":"{}""#, "p".repeat(4097)),
         ] {
             let input = format!(
