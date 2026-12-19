@@ -409,21 +409,32 @@ fn parse_port(value: &Value) -> Option<u16> {
 
 fn valid_hysteria2_fields(v: &Value) -> Option<()> {
     for key in [
-        "ports", "up", "down", "obfs", "obfs-password", "sni",
-        "name-cert-verify", "fingerprint", "ca", "ca-str", "bbr-profile",
+        "ports",
+        "up",
+        "down",
+        "obfs",
+        "obfs-password",
+        "sni",
+        "name-cert-verify",
+        "fingerprint",
+        "ca",
+        "ca-str",
+        "bbr-profile",
     ] {
         if v.get(key).is_some_and(|value| !value.is_string()) {
             return None;
         }
     }
-    if v.get("obfs").and_then(Value::as_str).is_some_and(|kind| {
-        !matches!(kind, "" | "salamander" | "gecko")
-    }) {
+    if v.get("obfs")
+        .and_then(Value::as_str)
+        .is_some_and(|kind| !matches!(kind, "" | "salamander" | "gecko"))
+    {
         return None;
     }
-    if v.get("bbr-profile").and_then(Value::as_str).is_some_and(|profile| {
-        !matches!(profile, "standard" | "conservative" | "aggressive")
-    }) {
+    if v.get("bbr-profile")
+        .and_then(Value::as_str)
+        .is_some_and(|profile| !matches!(profile, "standard" | "conservative" | "aggressive"))
+    {
         return None;
     }
     let obfs = v.get("obfs").and_then(Value::as_str).unwrap_or("");
@@ -439,8 +450,14 @@ fn valid_hysteria2_fields(v: &Value) -> Option<()> {
         return None;
     }
     let packet_size = |value: &Value| value.as_u64().filter(|size| (1..=2048).contains(size));
-    let min = match min { Some(value) => Some(packet_size(value)?), None => None };
-    let max = match max { Some(value) => Some(packet_size(value)?), None => None };
+    let min = match min {
+        Some(value) => Some(packet_size(value)?),
+        None => None,
+    };
+    let max = match max {
+        Some(value) => Some(packet_size(value)?),
+        None => None,
+    };
     if min.zip(max).is_some_and(|(min, max)| min > max) {
         return None;
     }
@@ -448,32 +465,49 @@ fn valid_hysteria2_fields(v: &Value) -> Option<()> {
         if let Some(seconds) = value.as_u64() {
             seconds == 0
         } else if let Some(range) = value.as_str() {
-            let Some((minimum, maximum)) = range.split_once('-') else { return true; };
-            let Ok(minimum) = minimum.parse::<u64>() else { return true; };
-            let Ok(maximum) = maximum.parse::<u64>() else { return true; };
+            let Some((minimum, maximum)) = range.split_once('-') else {
+                return true;
+            };
+            let Ok(minimum) = minimum.parse::<u64>() else {
+                return true;
+            };
+            let Ok(maximum) = maximum.parse::<u64>() else {
+                return true;
+            };
             minimum == 0 || maximum < minimum
-        } else { true }
+        } else {
+            true
+        }
     }) {
         return None;
     }
     for key in [
-        "initial-stream-receive-window", "max-stream-receive-window",
-        "initial-connection-receive-window", "max-connection-receive-window",
+        "initial-stream-receive-window",
+        "max-stream-receive-window",
+        "initial-connection-receive-window",
+        "max-connection-receive-window",
     ] {
-        if v.get(key).is_some_and(|value| value.as_u64().is_none_or(|size| size == 0)) {
+        if v.get(key)
+            .is_some_and(|value| value.as_u64().is_none_or(|size| size == 0))
+        {
             return None;
         }
     }
     if let (Some(initial), Some(maximum)) = (
-        v.get("initial-stream-receive-window").and_then(Value::as_u64),
+        v.get("initial-stream-receive-window")
+            .and_then(Value::as_u64),
         v.get("max-stream-receive-window").and_then(Value::as_u64),
-    ) && initial > maximum {
+    ) && initial > maximum
+    {
         return None;
     }
     if let (Some(initial), Some(maximum)) = (
-        v.get("initial-connection-receive-window").and_then(Value::as_u64),
-        v.get("max-connection-receive-window").and_then(Value::as_u64),
-    ) && initial > maximum {
+        v.get("initial-connection-receive-window")
+            .and_then(Value::as_u64),
+        v.get("max-connection-receive-window")
+            .and_then(Value::as_u64),
+    ) && initial > maximum
+    {
         return None;
     }
     Some(())
