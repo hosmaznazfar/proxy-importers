@@ -136,8 +136,34 @@ This table separates three outcomes:
 - `OptionEntry.value` is arbitrary JSON and entries preserve order/repetition. This is a preservation mechanism, not a typed semantic contract.
 - The legacy `ProxyNode.options` map contains only string values and one value per key; it is a compatibility/display index, not the canonical source of truth.
 - The shared `Transport` type currently has common transport fields plus `xhttp_extra: Option<Value>`, but the structured sing-box parser does not currently populate that type; the current Xray/Mihomo paths also primarily emit `OptionEntry` values. A type existing in the model does not prove a parser uses it.
-- `ImportedProfile.sections` can hold arbitrary structured profile fields, but a node-only persistence path cannot preserve/execute a complete profile without explicit integration.
+- `ImportedProfile.sections` can hold arbitrary structured profile fields. Proxyctl currently archives non-empty imported profile sections and provenance separately from nodes, but does not apply those archived settings to active proxy runtime behavior. Archive persistence is not full-profile execution.
 - Do not use opaque retention as a substitute for source validation, adapter mapping, or a user-visible unsupported/loss warning.
+
+## 5. Shared normalized-model audit
+
+The model is deliberately core-neutral, but its current types have several important boundaries. This audit describes representation and serialization, not whether a destination adapter supports a field.
+
+| Model element | Current capability | Gap / consequence | Audit disposition |
+|---|---|---|---|
+| `Protocol` | Closed enum covering the current known protocol names; `from_scheme` recognizes many URI aliases. | Recognition is not a dedicated parser guarantee. There is no generic `Unknown(String)` protocol variant; adding a new protocol name requires a model enum change. | Keep protocol enum changes explicit and separate from URI scheme recognition. |
+| `ProxyNode` endpoint identity | One protocol, server, port, name, identity, secret and original URL. | Cannot directly represent multiple endpoints, peers, endpoint graphs, tunnel interface configuration, DNS/routes or interactive auth state. | Keep node for standalone proxy entries; use profile/endpoint types for multi-object semantics. |
+| `OptionEntry` | Ordered key/value entries where values are arbitrary JSON; duplicate keys survive. | No namespace/type contract beyond string key + JSON value. Consumers can disagree about key meaning, units, defaults and precedence. | Require documented namespaced keys and per-adapter handling; unknown values must generate explicit compatibility diagnostics. |
+| Legacy `options` map | Backward-compatible string-only last-value index. | Arrays/objects/null are omitted; duplicate keys collapse; only stringifiable scalar values appear. | Never use as canonical source for generation or round-trip fidelity. |
+| `Transport` | Separate type with common transport fields, XHTTP extra, and an `Unknown(String)` transport kind. | It is not a field of `ProxyNode`, does not derive serde serialization/deserialization, and current structured importers primarily emit `OptionEntry` values instead of populating it. | Do not claim transport model round-trip/persistence. Decide whether to integrate it into a future versioned node model or keep OptionEntry as the canonical representation. |
+| `ImportedProfile` / `ProfileSection` | Arbitrary structured section map with format and format-version metadata; serializable. | Generic sections preserve source data but do not define executable semantics or graph references. | Keep source sections namespaced and untrusted; add typed normalized profile structures only where multiple importers need them. |
+| `ImportDocument` | Carries source provenance, nodes, optional profile archive and report. | Importer contract can return both nodes and profile sections, but consumers must persist/use both deliberately. | Preserve both outputs in all integration paths. |
+| `SecretString` | Redacts values from Rust `Debug` output. | Uses transparent serde representation; serialization still contains the underlying string. Debug redaction is not encryption or at-rest protection. | Ensure storage/exports/logging boundaries are separately reviewed; never imply the type encrypts secrets. |
+| Fingerprint | Hashes protocol/server/port/identity/secret/options; ignores display name and original URL spelling. | Option-entry order is sorted by key for fingerprinting, preserving repeated entries but not treating order as identity; semantically ordered option arrays remain inside each JSON value. | Add format-specific identity tests if new multi-peer or profile fields affect connection identity. |
+
+### Proxyctl integration correction
+
+Proxyctl does **not** discard every profile-level section. Its current import service stores non-empty `ImportedProfile.sections` and `ImportSource` provenance in a separate import-profile archive. It then imports each `ProxyNode` into the normal node database. It emits an informational warning that archived profile-level settings are retained but are not yet applied to active proxy runtime behavior.
+
+Therefore:
+- profile archive persistence exists;
+- normalized node persistence exists;
+- profile-aware execution of groups, rules, DNS, endpoint graphs, routing and tunnel semantics is still a separate capability;
+- the import archive must not be presented as if those settings are active.
 
 ## 4. Source-format coverage matrix
 
