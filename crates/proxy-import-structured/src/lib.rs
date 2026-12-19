@@ -180,8 +180,14 @@ fn parse_sip008_server(value: &Value) -> Option<ProxyNode> {
         None => None,
     };
     let mut options = Vec::new();
-    let plugin = value.get("plugin").map(Value::as_str).transpose()?;
-    let plugin_opts = value.get("plugin_opts").map(Value::as_str).transpose()?;
+    let plugin = match value.get("plugin") {
+        Some(value) => Some(value.as_str()?),
+        None => None,
+    };
+    let plugin_opts = match value.get("plugin_opts") {
+        Some(value) => Some(value.as_str()?),
+        None => None,
+    };
     match (plugin, plugin_opts) {
         (Some(plugin), plugin_opts) if !plugin.is_empty() => {
             let plugin_opts = plugin_opts.unwrap_or_default();
