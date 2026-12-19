@@ -57,25 +57,25 @@ These are retained from the current format status and prior implementation notes
 
 ### Step 0 — Establish a versioned evidence baseline
 
-- [ ] Record the exact source applications/formats and upstream runtime versions in scope, with checked date and authoritative documentation/release links.
-- [ ] Treat sing-box 1.14.10 as the current stable version audited on 2026-12-19. Do not label it LTS unless the upstream project explicitly does so.
+- [x] Record the initial source applications/formats and upstream runtime versions in scope, with checked date and authoritative documentation/release links; mobile-exporter generation versions remain explicitly unknown/pending.
+- [x] Treat sing-box 1.14.10 as the current stable version audited on 2026-12-19. Do not label it LTS unless the upstream project explicitly does so.
 - [ ] Keep sing-box 1.15 prerelease features in a separate forward-looking column; do not mark them stable 1.14 capabilities.
-- [ ] Record the Xray version/release and the distinct v2rayN share-link/source-format behavior. Do not use “V2Ray” as a synonym for every Xray or v2rayN feature.
-- [ ] Record Mihomo version-specific evidence separately (including the versions already differentially tested); never infer one version's acceptance from another.
-- [ ] For each source format, distinguish official schema support, parser implementation, fixture coverage, and successful native validation.
+- [x] Record Xray v26.11.9 and distinguish Xray JSON from v2rayN share-link/source-format behavior. Do not use “V2Ray” as a synonym for every Xray or v2rayN feature.
+- [x] Record Mihomo v1.19.34 and v1.19.29 version-specific evidence separately; never infer one version's acceptance from another.
+- [ ] For each source format, complete the distinction between official schema support, parser implementation, fixture coverage, and successful native validation; the preliminary matrix identifies where evidence is still missing.
 
-**Deliverable:** a dated source/version evidence table with links and explicit confidence levels.
+**Deliverable:** [IMPORTER_COVERAGE_MATRIX.md](IMPORTER_COVERAGE_MATRIX.md) contains the dated source/version evidence table, upstream links, preliminary protocol classifications, and field-level audit checklist. This is a draft for maintainer review; it is not final acceptance.
 
 ### Step 1 — Build the protocol and field coverage matrix
 
-- [ ] Inventory every protocol in the shared `Protocol` enum and every recognized share-link alias.
-- [ ] For sing-box JSON, Xray JSON, Mihomo YAML, share links, SIP008, OpenVPN, WireGuard/AmneziaWG, and each mobile format, record whether each protocol is: dedicated schema; partial schema; generic preservation only; explicitly unsupported; or not applicable.
+- [x] Inventory every protocol in the shared `Protocol` enum and the recognized share-link aliases in a preliminary matrix.
+- [x] Add preliminary per-protocol classifications for sing-box JSON, Xray JSON, Mihomo YAML, and share links; [ ] complete equivalent field/generation classifications for SIP008, OpenVPN, WireGuard/AmneziaWG, and each mobile format.
 - [ ] Track field-level coverage separately from protocol-level presence: credentials, TLS/REALITY/ECH, transports, mux, obfuscation, plugins, UDP behavior, port hopping, peer/profile sections, and protocol-specific extension objects.
 - [ ] Record source-version gates and native-core-version gates separately.
 - [ ] Include importer diagnostics and fixture/native-validation evidence for every claimed supported or unsupported case.
 - [ ] Identify where a field is currently lost, flattened, ambiguously typed, or preserved only in a profile section that Proxyctl does not persist.
 
-**Deliverable:** a maintained matrix linked from this plan and the format status page. No “full coverage” label without field-level evidence.
+**Deliverable:** initial draft created at [IMPORTER_COVERAGE_MATRIX.md](IMPORTER_COVERAGE_MATRIX.md). It is not yet complete: per-source field classifications, fixtures, and native-validator evidence remain pending. No “full coverage” label without field-level evidence.
 
 ### Step 2 — Audit and improve the shared normalized model
 
@@ -186,4 +186,5 @@ Append one entry for each meaningful implementation commit. Record the repositor
 
 | Date | Step | Change | Commit | Verification / remaining work |
 |---|---|---|---|---|
-| 2026-12-19 | Planning | Added this coverage-completion plan after the cross-importer/upstream audit; preserved the existing format status and Proxyctl core-expansion roadmap | `02dd8efbdb9330301db651639efb6f2d74d76ea8` | Plan created; audit matrix and implementation work not yet started | Audit matrix and implementation work not yet started |
+| 2026-12-19 | Planning | Added this coverage-completion plan after the cross-importer/upstream audit; preserved the existing format status and Proxyctl core-expansion roadmap | `02dd8efbdb9330301db651639efb6f2d74d76ea8` | Plan created; audit matrix and implementation work not yet started |
+| 2026-12-19 | Step 0–1 | Created the initial versioned evidence baseline and protocol/field matrix; distinguished sing-box 1.14.10 stable from 1.15 prerelease, documented Xray v26.11.9 and Mihomo 1.19.29/1.19.34, and corrected endpoint-vs-outbound classification for sing-box OpenVPN/OpenConnect/WireGuard | `8eaba618`, `c661a9d3` | Preliminary matrix only; maintainer review, per-field source audit, fixtures, and native-validator checks remain pending | Audit matrix and implementation work not yet started |
