@@ -58,9 +58,7 @@ pub fn parse_profile_detailed(input: &str) -> Result<ParsedProfile, ProfileError
                     .get("type")
                     .and_then(Value::as_str)
                     .is_none_or(str::is_empty)
-                    || endpoint
-                        .get("tag")
-                        .is_some_and(|value| !value.is_string())
+                    || endpoint.get("tag").is_some_and(|value| !value.is_string())
             })
         {
             return Err(ProfileError::InvalidProfileSection);
@@ -95,9 +93,7 @@ pub fn parse_profile_detailed(input: &str) -> Result<ParsedProfile, ProfileError
                     .get("type")
                     .and_then(Value::as_str)
                     .is_none_or(str::is_empty)
-                    || inbound
-                        .get("tag")
-                        .is_some_and(|value| !value.is_string())
+                    || inbound.get("tag").is_some_and(|value| !value.is_string())
             })
         {
             return Err(ProfileError::InvalidProfileSection);
@@ -487,11 +483,21 @@ impl Importer for StructuredJsonImporter {
             }
             for section in profile.sections["sing-box"].fields.keys() {
                 let reason = match section.as_str() {
-                    "endpoints" => "sing-box endpoint objects were archived as profile data; they are not standalone proxy nodes",
-                    "inbounds" => "sing-box inbound objects were archived as profile data; they are not standalone proxy nodes",
-                    "route" => "sing-box route settings were archived as profile data; routing rules are not activated",
-                    "dns" => "sing-box DNS settings were archived as profile data; DNS configuration is not activated",
-                    "experimental" => "sing-box experimental settings were archived as profile data; experimental features are not activated",
+                    "endpoints" => {
+                        "sing-box endpoint objects were archived as profile data; they are not standalone proxy nodes"
+                    }
+                    "inbounds" => {
+                        "sing-box inbound objects were archived as profile data; they are not standalone proxy nodes"
+                    }
+                    "route" => {
+                        "sing-box route settings were archived as profile data; routing rules are not activated"
+                    }
+                    "dns" => {
+                        "sing-box DNS settings were archived as profile data; DNS configuration is not activated"
+                    }
+                    "experimental" => {
+                        "sing-box experimental settings were archived as profile data; experimental features are not activated"
+                    }
                     _ => "sing-box profile section was archived without runtime activation",
                 };
                 doc.report.skipped.push(SkippedEntry {
@@ -556,7 +562,9 @@ mod tests {
             .import(&input, &ImportOptions::default())
             .expect("endpoint profile should be retained");
         assert!(document.nodes.is_empty());
-        let profile = document.profile.expect("profile section should be archived");
+        let profile = document
+            .profile
+            .expect("profile section should be archived");
         assert_eq!(profile.format, "sing-box");
         assert_eq!(
             profile.sections["sing-box"].fields["endpoints"][0]["type"],
@@ -601,12 +609,22 @@ mod tests {
             .import(&input, &ImportOptions::default())
             .expect("inbound profile should be retained");
         assert!(document.nodes.is_empty());
-        let profile = document.profile.expect("profile section should be archived");
+        let profile = document
+            .profile
+            .expect("profile section should be archived");
         assert_eq!(
             profile.sections["sing-box"].fields["inbounds"][0]["type"],
             "mixed"
         );
-        assert_eq!(document.report.skipped[0].location.as_ref().unwrap().path.as_deref(), Some("inbounds"));
+        assert_eq!(
+            document.report.skipped[0]
+                .location
+                .as_ref()
+                .unwrap()
+                .path
+                .as_deref(),
+            Some("inbounds")
+        );
         assert_eq!(
             document.report.skipped[0].reason,
             "sing-box inbound objects were archived as profile data; they are not standalone proxy nodes"
@@ -647,7 +665,9 @@ mod tests {
             .import(&input, &ImportOptions::default())
             .expect("route profile should be retained");
         assert!(document.nodes.is_empty());
-        let profile = document.profile.expect("profile section should be archived");
+        let profile = document
+            .profile
+            .expect("profile section should be archived");
         assert_eq!(
             profile.sections["sing-box"].fields["route"]["final"],
             "proxy"
@@ -682,12 +702,17 @@ mod tests {
             name: Some("sing-box-dns.json"),
             bytes: input.as_bytes(),
         };
-        assert_eq!(importer.detect(&input).confidence, proxy_import_api::DetectionConfidence::Probable);
+        assert_eq!(
+            importer.detect(&input).confidence,
+            proxy_import_api::DetectionConfidence::Probable
+        );
         let document = importer
             .import(&input, &ImportOptions::default())
             .expect("DNS profile should be retained");
         assert!(document.nodes.is_empty());
-        let profile = document.profile.expect("profile section should be archived");
+        let profile = document
+            .profile
+            .expect("profile section should be archived");
         assert_eq!(
             profile.sections["sing-box"].fields["dns"]["final"],
             "dns-fixture"
@@ -733,7 +758,9 @@ mod tests {
             .import(&input, &ImportOptions::default())
             .expect("experimental profile should be retained");
         assert!(document.nodes.is_empty());
-        let profile = document.profile.expect("profile section should be archived");
+        let profile = document
+            .profile
+            .expect("profile section should be archived");
         assert_eq!(
             profile.sections["sing-box"].fields["experimental"]["cache_file"]["enabled"],
             true
