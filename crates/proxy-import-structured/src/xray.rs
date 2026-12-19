@@ -32,6 +32,7 @@ fn parse_xray_stream_settings(
             "httpSettings",
             "httpupgradeSettings",
             "xhttpSettings",
+            "hysteriaSettings",
         ],
     ) {
         return None;
@@ -47,6 +48,9 @@ fn parse_xray_stream_settings(
         Some(value) => value.as_str()?,
         None => "tcp",
     };
+    if network != "hysteria" && object.contains_key("hysteriaSettings") {
+        return None;
+    }
     if !matches!(network, "tcp" | "raw") {
         push_string_option(
             &mut entries,
@@ -266,6 +270,86 @@ fn parse_xray_stream_settings(
             push_string_option(&mut entries, "mode", settings.get("mode"));
             if let Some(extra) = settings.get("extra") {
                 push_option(&mut entries, "extra", extra);
+            }
+        }
+        "hysteria" => {
+            if [
+                "tcpSettings",
+                "wsSettings",
+                "grpcSettings",
+                "httpSettings",
+                "httpupgradeSettings",
+                "xhttpSettings",
+            ]
+            .iter()
+            .any(|key| object.contains_key(*key))
+            {
+                return None;
+            }
+            let settings = object.get("hysteriaSettings")?;
+            if !has_only_keys(
+                settings,
+                &["version", "auth", "udpIdleTimeout", "masquerade"],
+            ) || settings.get("version").and_then(Value::as_u64) != Some(2)
+                || !optional_string(settings.get("auth"))
+            {
+                return None;
+            }
+            if let Some(timeout) = settings.get("udpIdleTimeout") {
+                let timeout = timeout.as_u64()?;
+                if timeout != 0 && !(2..=600).contains(&timeout) {
+                    return None;
+                }
+            }
+            if let Some(masquerade) = settings.get("masquerade") {
+                if !has_only_keys(
+                    masquerade,
+                    &[
+                        "type",
+                        "dir",
+                        "url",
+                        "rewriteHost",
+                        "xForwarded",
+                        "insecure",
+                        "content",
+                        "headers",
+                        "statusCode",
+                    ],
+                ) || !optional_string(masquerade.get("type"))
+                    || !optional_string(masquerade.get("dir"))
+                    || !optional_string(masquerade.get("url"))
+                    || !optional_bool(masquerade.get("rewriteHost"))
+                    || !optional_bool(masquerade.get("xForwarded"))
+                    || !optional_bool(masquerade.get("insecure"))
+                    || !optional_string(masquerade.get("content"))
+                    || !optional_number(masquerade.get("statusCode"))
+                {
+                    return None;
+                }
+                if masquerade
+                    .get("type")
+                    .and_then(Value::as_str)
+                    .is_some_and(|kind| !matches!(kind, "" | "file" | "proxy" | "string"))
+                    || masquerade
+                        .get("statusCode")
+                        .is_some_and(|value| value.as_i64().is_none_or(|n| i32::try_from(n).is_err()))
+                {
+                    return None;
+                }
+                if let Some(headers) = masquerade.get("headers") {
+                    let headers = headers.as_object()?;
+                    if headers.values().any(|value| !value.is_string()) {
+                        return None;
+                    }
+                }
+                push_option(&mut entries, "hysteriaMasquerade", masquerade);
+            }
+            entries.push(OptionEntry {
+                key: "hysteriaVersion".into(),
+                value: Value::Number(2.into()),
+            });
+            if let Some(timeout) = settings.get("udpIdleTimeout") {
+                push_option(&mut entries, "hysteriaUdpIdleTimeout", timeout);
             }
         }
         _ => return None,
@@ -518,7 +602,6 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
         p,
         Protocol::Tuic
             | Protocol::AnyTls
-            | Protocol::Hysteria
             | Protocol::Naive
             | Protocol::WireGuard
             | Protocol::Juicity
@@ -527,6 +610,16 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
     }
     let settings = v.get("settings")?;
     let flattened = settings.get("address").is_some();
+    if p == Protocol::Hysteria {
+        if !flattened
+            || !has_only_keys(settings, &["version", "address", "port"])
+            || settings.get("version").and_then(Value::as_u64) != Some(2)
+        {
+            return None;
+        }
+    } else if settings.get("version").is_some() {
+        return None;
+    }
     if !has_only_keys(
         settings,
         &[
@@ -534,6 +627,7 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
             "servers",
             "address",
             "port",
+            "version",
             "users",
             "id",
             "flow",
@@ -581,6 +675,7 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
         &[
             "address",
             "port",
+            "version",
             "users",
             "id",
             "flow",
@@ -669,10 +764,12 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
     };
     let secret = match p {
         Protocol::Vless | Protocol::Vmess => None,
-        Protocol::Hysteria => s
-            .get("auth_str")
-            .or_else(|| s.get("auth"))
-            .and_then(Value::as_str),
+        Protocol::Hysteria => v
+            .get("streamSettings")
+            .and_then(|stream| stream.get("hysteriaSettings"))
+            .and_then(|settings| settings.get("auth"))
+            .and_then(Value::as_str)
+            .filter(|auth| !auth.is_empty()),
         Protocol::Shadowsocks
         | Protocol::ShadowsocksR
         | Protocol::Trojan
