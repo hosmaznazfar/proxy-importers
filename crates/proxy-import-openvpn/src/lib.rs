@@ -1149,6 +1149,7 @@ fixture-password
     #[test]
     fn imports_connection_blocks_and_inline_credentials_with_local_options_warning_data() {
         let input = r#"client
+connect-retry 3
 <connection>
 remote vpn-connection.example 443 tcp-client
 proto tcp-client
@@ -1163,7 +1164,6 @@ fixture-user
 fixture-password
 </auth-user-pass>
 auth-user-pass
-connect-retry 3
 redirect-gateway def1
 "#;
         let (nodes, ignored) = parse_profile_detailed(input).unwrap();
