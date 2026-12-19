@@ -92,7 +92,7 @@ fn valid_xray_range(value: Option<&Value>) -> bool {
 fn valid_xray_port_list(value: Option<&Value>) -> bool {
     value.is_none_or(|value| {
         if let Some(number) = value.as_u64() {
-            return number <= u16::MAX as u64;
+            return number <= u32::MAX as u64;
         }
         let Some(list) = value.as_str() else {
             return false;
@@ -145,6 +145,7 @@ fn valid_xray_custom_item(value: &Value, tcp: bool) -> bool {
         || !value.get("rand").is_none_or(|number| number.as_i64().is_some_and(|n| i32::try_from(n).is_ok()))
         || !optional_string(value.get("capture"))
         || !optional_string(value.get("type"))
+        || !value.get("type").and_then(Value::as_str).is_none_or(|kind| matches!(kind.to_ascii_lowercase().as_str(), "" | "array" | "str" | "hex" | "base64"))
         || !optional_string(value.get("reuse"))
         || !valid_xray_range(value.get("randRange"))
         || (tcp && !valid_xray_range(value.get("delay")))
@@ -159,7 +160,13 @@ fn valid_xray_custom_item(value: &Value, tcp: bool) -> bool {
     let count = ["packet", "reuse", "transform"]
         .iter().filter(|key| value.get(**key).is_some()).count()
         + if value.get("rand").and_then(Value::as_i64).is_some_and(|n| n > 0) { 1 } else { 0 };
-    count <= 1 && (count != 0 || value.get("capture").and_then(Value::as_str).is_none_or(str::is_empty))
+    count <= 1
+        && value.get("packet").is_none_or(|packet| {
+            let kind = value.get("type").and_then(Value::as_str).unwrap_or("").to_ascii_lowercase();
+            if matches!(kind.as_str(), "str" | "hex" | "base64") { packet.is_string() }
+            else { packet.is_string() || packet.is_array() }
+        })
+        && (count != 0 || value.get("capture").and_then(Value::as_str).is_none_or(str::is_empty))
 }
 
 fn valid_xray_quic_params(value: &Value) -> bool {
@@ -284,8 +291,12 @@ fn valid_xray_finalmask_settings(kind: &str, settings: &Value, tcp: bool) -> boo
             let valid_ranges = |value: Option<&Value>| value.is_none_or(|value| {
                 value.as_array().is_some_and(|ranges| ranges.iter().all(|range| xray_i32_range(range).is_some()))
             });
+            let packets_valid = settings.get("packets").and_then(Value::as_str).is_none_or(|packets| {
+                packets.is_empty() || packets.eq_ignore_ascii_case("tlshello")
+                    || xray_i32_range(&Value::String(packets.to_owned())).is_some_and(|(from,_)| from != 0)
+            });
             if !has_only_keys(settings, &["packets", "length", "delay", "lengths", "delays", "maxSplit"])
-                || !optional_string(settings.get("packets"))
+                || !optional_string(settings.get("packets")) || !packets_valid
                 || !["length", "delay", "maxSplit"].iter().all(|key| valid_xray_range(settings.get(*key)))
                 || !valid_ranges(settings.get("lengths")) || !valid_ranges(settings.get("delays"))
             { return false; }
@@ -348,7 +359,9 @@ fn valid_xray_finalmask_settings(kind: &str, settings: &Value, tcp: bool) -> boo
             items.iter().all(|item| {
                 has_only_keys(item, &["rand", "randRange", "type", "packet", "delay"])
                     && valid_xray_range(item.get("rand")) && valid_xray_range(item.get("delay"))
-                    && optional_string(item.get("type")) && valid_xray_range(item.get("randRange"))
+                    && optional_string(item.get("type"))
+                    && item.get("type").and_then(Value::as_str).is_none_or(|kind| matches!(kind.to_ascii_lowercase().as_str(), "" | "array" | "str" | "hex" | "base64" | "exp"))
+                    && valid_xray_range(item.get("randRange"))
                     && item.get("randRange").and_then(xray_i32_range).is_none_or(|(a,b)| a >= 0 && b <= 255)
                     && !(item.get("packet").is_some() && item.get("rand").and_then(xray_i32_range).is_some_and(|(_,b)| b > 0))
                     && item.get("packet").is_none_or(|packet| item.get("type").and_then(Value::as_str).is_none_or(|kind| !kind.eq_ignore_ascii_case("exp") || packet.is_string()))
@@ -360,7 +373,7 @@ fn valid_xray_finalmask_settings(kind: &str, settings: &Value, tcp: bool) -> boo
                 || !valid_xray_port_list(settings.get("remotePorts")) { return false; }
             let mode = settings.get("mode").and_then(Value::as_str).unwrap_or("");
             if !mode.split(',').all(|part| matches!(part.to_ascii_lowercase().as_str(), "intervallocal" | "intervalremote" | "perconnremote")) { return false; }
-            if settings.get("interval").and_then(xray_i32_range).is_some_and(|(from,_)| from < 5) { return false; }
+            if settings.get("interval").and_then(xray_i32_range).is_some_and(|(from,to)| (from != 0 || to != 0) && from < 5) { return false; }
             settings.get("remoteIPs").and_then(Value::as_array).is_none_or(|ips| ips.iter().all(|value| value.as_str().is_some_and(|ip| {
                 if ip.parse::<std::net::IpAddr>().is_ok() { return true; }
                 let Some((host, prefix)) = ip.split_once('/') else { return false; };
