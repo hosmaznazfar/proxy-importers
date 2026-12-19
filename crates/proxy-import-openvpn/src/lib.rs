@@ -1373,18 +1373,37 @@ fixture-password
     #[test]
     fn normalizes_openvpn_transport_aliases_without_claiming_ip_family_support() {
         for (alias, expected) in [
-            ("udp", "udp"), ("udp-client", "udp"), ("udp4", "udp"),
-            ("udp6", "udp"), ("udp4-client", "udp"), ("udp6-client", "udp"),
-            ("tcp", "tcp"), ("tcp-client", "tcp"), ("tcp4", "tcp"),
-            ("tcp6", "tcp"), ("tcp4-client", "tcp"), ("tcp6-client", "tcp"),
+            ("udp", "udp"),
+            ("udp-client", "udp"),
+            ("udp4", "udp"),
+            ("udp6", "udp"),
+            ("udp4-client", "udp"),
+            ("udp6-client", "udp"),
+            ("tcp", "tcp"),
+            ("tcp-client", "tcp"),
+            ("tcp4", "tcp"),
+            ("tcp6", "tcp"),
+            ("tcp4-client", "tcp"),
+            ("tcp6-client", "tcp"),
         ] {
             let input = format!(
                 "client\nproto {alias}\nremote vpn.example 1194\n<ca>\nca\n</ca>\n<auth-user-pass>\nuser\npass\n</auth-user-pass>\n"
             );
             let (nodes, ignored) = parse_profile_detailed(&input).unwrap();
-            assert_eq!(nodes[0].option("proto").and_then(Value::as_str), Some(expected), "{alias}");
-            if alias.ends_with('4') || alias.ends_with('6') || alias.contains("4-") || alias.contains("6-") {
-                assert!(ignored.iter().any(|value| value.contains("IP-family")), "{alias}");
+            assert_eq!(
+                nodes[0].option("proto").and_then(Value::as_str),
+                Some(expected),
+                "{alias}"
+            );
+            if alias.ends_with('4')
+                || alias.ends_with('6')
+                || alias.contains("4-")
+                || alias.contains("6-")
+            {
+                assert!(
+                    ignored.iter().any(|value| value.contains("IP-family")),
+                    "{alias}"
+                );
             }
         }
         for alias in ["tcp-server", "udp-server", "sctp"] {
@@ -1412,14 +1431,20 @@ fixture-password
             "port 65536",
             "proto sctp",
         ] {
-            assert!(parse_profile(&format!("client\n{directive}\n{base}")).is_err(), "{directive}");
+            assert!(
+                parse_profile(&format!("client\n{directive}\n{base}")).is_err(),
+                "{directive}"
+            );
         }
         let valid = format!(
             "client\nproto udp4\ncipher AES-256-GCM\ndata-ciphers AES-256-GCM:AES-128-GCM\nauth SHA512\ncomp-lzo adaptive\ndev tun\nmtu 1400\nport 8443\n{base}"
         );
         let nodes = parse_profile(&valid).unwrap();
         assert_eq!(nodes[0].port, 8443);
-        assert_eq!(nodes[0].option("mtu").and_then(Value::as_str), Some("1400"));
+        assert_eq!(
+            nodes[0].option("mtu").and_then(Value::as_str),
+            Some("1400")
+        );
     }
 
     #[test]
@@ -1449,14 +1474,30 @@ remote second.example
         assert_eq!(nodes.len(), 2);
         assert_eq!(nodes[0].server, "first.example");
         assert_eq!(nodes[0].port, 443);
-        assert_eq!(nodes[0].option("proto").and_then(Value::as_str), Some("tcp"));
+        assert_eq!(
+            nodes[0].option("proto").and_then(Value::as_str),
+            Some("tcp")
+        );
         assert!(nodes[0].option("handshake-timeout").is_none());
-        assert!(ignored.iter().any(|value| value.starts_with("connect-timeout=15")));
-        assert_eq!(nodes[0].option("ping").and_then(Value::as_str), Some("20"));
+        assert!(
+            ignored
+                .iter()
+                .any(|value| value.starts_with("connect-timeout=15"))
+        );
+        assert_eq!(
+            nodes[0].option("ping").and_then(Value::as_str),
+            Some("20")
+        );
         assert_eq!(nodes[1].server, "second.example");
         assert_eq!(nodes[1].port, 8443);
-        assert_eq!(nodes[1].option("proto").and_then(Value::as_str), Some("tcp"));
-        assert_eq!(nodes[1].option("ping").and_then(Value::as_str), Some("20"));
+        assert_eq!(
+            nodes[1].option("proto").and_then(Value::as_str),
+            Some("tcp")
+        );
+        assert_eq!(
+            nodes[1].option("ping").and_then(Value::as_str),
+            Some("20")
+        );
         assert!(ignored.iter().any(|value| value.contains("IP-family")));
     }
 
@@ -1490,14 +1531,34 @@ static-two
         let (nodes, ignored) = parse_profile_detailed(input).unwrap();
         assert_eq!(nodes.len(), 2);
         assert_eq!(nodes[0].port, 9443);
-        assert_eq!(nodes[0].option("proto").and_then(Value::as_str), Some("tcp"));
-        assert_eq!(nodes[0].option("tls-auth").and_then(Value::as_str).map(str::trim), Some("static-one"));
-        assert_eq!(nodes[0].option("key-direction").and_then(Value::as_str), Some("1"));
-        assert_eq!(nodes[1].option("proto").and_then(Value::as_str), Some("udp"));
-        assert_eq!(nodes[1].option("tls-crypt").and_then(Value::as_str).map(str::trim), Some("static-two"));
+        assert_eq!(
+            nodes[0].option("proto").and_then(Value::as_str),
+            Some("tcp")
+        );
+        assert_eq!(
+            nodes[0]
+                .option("tls-auth")
+                .and_then(Value::as_str)
+                .map(str::trim),
+            Some("static-one")
+        );
+        assert_eq!(
+            nodes[0].option("key-direction").and_then(Value::as_str),
+            Some("1")
+        );
+        assert_eq!(
+            nodes[1].option("proto").and_then(Value::as_str),
+            Some("udp")
+        );
+        assert_eq!(
+            nodes[1]
+                .option("tls-crypt")
+                .and_then(Value::as_str)
+                .map(str::trim),
+            Some("static-two")
+        );
         assert!(ignored.iter().any(|value| value.contains("IP-family")));
     }
-
 
     #[test]
     fn profile_level_credentials_after_connection_blocks_apply_to_every_profile() {
@@ -1523,10 +1584,12 @@ late-password
         for node in nodes {
             assert_eq!(node.identity.as_ref().unwrap().expose(), "late-user");
             assert_eq!(node.secret.as_ref().unwrap().expose(), "late-password");
-            assert_eq!(node.option("ca").and_then(Value::as_str).map(str::trim), Some("global-ca"));
+            assert_eq!(
+                node.option("ca").and_then(Value::as_str).map(str::trim),
+                Some("global-ca")
+            );
         }
     }
-
 
     #[test]
     fn rejects_profile_wide_directives_inside_connection_blocks() {
@@ -1582,11 +1645,21 @@ private-password
 </auth-user-pass>
 "#;
         let bytes = input.as_bytes();
-        let import_input = ImportInput { name: Some("profile.ovpn"), bytes };
-        let document = OpenVpnImporter.import(&import_input, &ImportOptions::default()).unwrap();
+        let import_input = ImportInput {
+            name: Some("profile.ovpn"),
+            bytes,
+        };
+        let document = OpenVpnImporter
+            .import(&import_input, &ImportOptions::default())
+            .unwrap();
         let profile = document.profile.expect("profile archive");
         let section = profile.sections.get("openvpn").unwrap();
-        let connections = section.fields.get("connections").unwrap().as_array().unwrap();
+        let connections = section
+            .fields
+            .get("connections")
+            .unwrap()
+            .as_array()
+            .unwrap();
         assert_eq!(connections.len(), 1);
         let serialized = serde_json::to_string(&section.fields).unwrap();
         assert!(serialized.contains("vpn-archive.example"));
@@ -1598,9 +1671,13 @@ private-password
             warning.severity == WarningSeverity::High
                 && warning.message.contains("remote-cert-tls")
         }));
-        assert!(document.report.warnings.iter().any(|warning| {
-            warning.message.contains("redirect-gateway")
-        }));
+        assert!(
+            document
+                .report
+                .warnings
+                .iter()
+                .any(|warning| warning.message.contains("redirect-gateway"))
+        );
     }
 
     #[test]
@@ -1609,7 +1686,12 @@ private-password
         assert!(parse_profile(&format!("{base}key-direction 1\n")).is_err());
         assert!(parse_profile(&format!("{base}<tls-auth>\n</tls-auth>\n")).is_err());
         assert!(parse_profile(&format!("{base}<tls-crypt>\n</tls-crypt>\n")).is_err());
-        assert!(parse_profile(&format!("{base}<tls-auth>\na\n</tls-auth>\n<tls-crypt>\nb\n</tls-crypt>\n")).is_err());
+        assert!(
+            parse_profile(&format!(
+                "{base}<tls-auth>\na\n</tls-auth>\n<tls-crypt>\nb\n</tls-crypt>\n"
+            ))
+            .is_err()
+        );
     }
 
     #[test]
