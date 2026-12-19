@@ -674,6 +674,7 @@ fn parse_profile_detailed(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), 
     let mut connection_defaults = Vec::<String>::new();
     let mut active_global_material: Option<(String, Vec<String>)> = None;
     let mut active_connection_material: Option<(String, Vec<String>)> = None;
+    let mut active_local_material: Option<String> = None;
     let mut profiles = Vec::<(Vec<String>, Vec<String>)>::new();
     let mut current = Vec::<String>::new();
     let mut in_connection = false;
@@ -682,6 +683,13 @@ fn parse_profile_detailed(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), 
 
     for line in input.lines() {
         let trimmed = line.trim();
+        if let Some(block) = active_local_material.as_ref() {
+            current.push(line.to_owned());
+            if trimmed.eq_ignore_ascii_case(&format!("</{block}>")) {
+                active_local_material = None;
+            }
+            continue;
+        }
         if active_global_material.is_some() {
             let closes_block = {
                 let (block, contents) = active_global_material
@@ -738,6 +746,11 @@ fn parse_profile_detailed(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), 
             if matches!(block.as_str(), "ca" | "cert" | "key" | "auth-user-pass") {
                 return Err("OpenVPN CA/certificate/key and auth-user-pass blocks must be profile-level, not inside <connection>");
             }
+            if matches!(block.as_str(), "tls-auth" | "tls-crypt" | "tls-crypt-v2") {
+                current.push(line.to_owned());
+                active_local_material = Some(block);
+                continue;
+            }
         }
         if trimmed.eq_ignore_ascii_case("<connection>") {
             if in_connection {
@@ -777,7 +790,10 @@ fn parse_profile_detailed(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), 
             }
         }
     }
-    if active_global_material.is_some() || active_connection_material.is_some() {
+    if active_global_material.is_some()
+        || active_connection_material.is_some()
+        || active_local_material.is_some()
+    {
         return Err("OpenVPN profile has an unterminated inline credential or TLS key block");
     }
     if in_connection {
