@@ -346,6 +346,32 @@ The current Proxyctl integration has several positive safeguards, but the import
 
 Integration acceptance gaps: trace every newly preserved importer field through the relevant adapter allowlist, native config generation and per-core compatibility tests. A field being present in OptionEntry is insufficient if an adapter rejects it or never emits it.
 
+### Current Proxyctl adapter capability snapshot (high-priority families)
+
+This is the current adapter declaration snapshot, not an upstream-runtime feature comparison.
+
+| Capability | sing-box | Xray | Mihomo | Concord |
+|---|---:|---:|---:|---:|
+| Hysteria v1 | Yes | No | Yes | No |
+| Hysteria2 | Yes | No | Yes | No |
+| WireGuard | Yes (legacy outbound-shaped adapter) | No | Yes | No |
+| XHTTP transport | No | Yes | Yes | No |
+| Xray FinalMask | No | Yes | No | No |
+| VLESS REALITY | Yes (limited optional fields) | Yes | Yes (limited optional fields) | No |
+| VMess REALITY | No | Yes | No | No |
+| VLESS Encryption | No | Yes | Yes | No |
+| Shadowsocks SIP003 plugins | Yes (limited plugin set) | No | Yes (limited plugin set) | No |
+| ShadowsocksR | No | No | Yes | No |
+| OpenVPN | No | No | Yes | No |
+| NaiveProxy | Yes | No | No | No |
+| MASQUE | No | No | Yes | No |
+
+Important consequences:
+- A source profile may be imported successfully while some cores are correctly reported unsupported.
+- Xray FinalMask must not be silently emitted to Mihomo; Proxyctl emits an explicit warning when the XHTTP connection is otherwise supported.
+- WireGuard adapter capability does not mean every source WireGuard representation is equivalent. The importer may produce per-peer nodes from .conf files, while sing-box current configuration is endpoint-oriented and Xray uses a device-level schema not supported by its current adapter.
+- The Concord capability snapshot remains deliberately narrow; do not broaden it based solely on a protocol enum or upstream candidate list.
+
 ## 11. Matrix change control
 
 - Update a cell only after inspecting the exact importer implementation and its tests.
