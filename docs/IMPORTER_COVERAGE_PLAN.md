@@ -152,6 +152,8 @@ This step coordinates with, but does not replace, Proxyctl's existing core-expan
 
 ### Step 8 — Release, documentation, and final acceptance
 
+Follow the [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) before publishing any changed importer crate. Current parser edits are not release-ready until the maintainer runs local tests and package inspection.
+
 - [ ] Update crate-level docs, `FORMAT_STATUS.md`, architecture docs, this plan, and Proxyctl's status/compatibility docs from the same verified evidence.
 - [ ] Publish updated crates only after local tests, API review, licensing review, and release notes are complete. Do not publish intermediate work merely to make Proxyctl consume it.
 - [ ] Remove temporary local dependency patches only when the intended importer versions are published and available; verify Cargo resolves registry packages before committing lockfile changes.
