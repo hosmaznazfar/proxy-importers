@@ -640,7 +640,10 @@ mod tests {
         assert_eq!(node.option("recv_window_conn").unwrap(), "12582912");
         assert_eq!(node.option("recv_window").unwrap(), "52428800");
         assert_eq!(node.option("disable_mtu_discovery").unwrap(), "true");
-        assert_eq!(node.option("name-cert-verify").unwrap(), "verify.fixture.invalid");
+        assert_eq!(
+            node.option("name-cert-verify").unwrap(),
+            "verify.fixture.invalid"
+        );
         assert_eq!(node.option("fingerprint").unwrap(), "chrome");
         assert_eq!(node.option("ca").unwrap(), "/tmp/fixture-ca.pem");
         assert_eq!(node.option("ca-str").unwrap(), "synthetic-ca");
@@ -664,6 +667,18 @@ mod tests {
             assert!(parsed.nodes.is_empty(), "{fields}");
             assert_eq!(parsed.skipped.len(), 1, "{fields}");
         }
+
+        let conflicting_auth = r#"proxies:
+  - name: conflicting-auth
+    type: hysteria
+    server: hy1.fixture.invalid
+    port: 443
+    auth: YXV0aA==
+    auth-str: plaintext
+"#;
+        let parsed = parse_profile_detailed(conflicting_auth).unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
     }
 
     #[test]
