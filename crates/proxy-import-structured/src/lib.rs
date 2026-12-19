@@ -1217,7 +1217,10 @@ mod tests {
             node.secret.as_ref().unwrap().expose(),
             "synthetic-hysteria-auth"
         );
-        assert_eq!(node.option("type").and_then(Value::as_str), Some("hysteria"));
+        assert_eq!(
+            node.option("type").and_then(Value::as_str),
+            Some("hysteria")
+        );
         assert_eq!(node.option("hysteriaVersion"), Some(&Value::from(2)));
         assert_eq!(
             node.option("hysteriaUdpIdleTimeout"),
@@ -1237,11 +1240,10 @@ mod tests {
 
     #[test]
     fn xray_hysteria_rejects_invalid_outbound_and_transport_fields() {
-        let valid_transport = r#""streamSettings":{"network":"hysteria","hysteriaSettings":{"version":2}}"#;
+        let valid_transport =
+            r#""streamSettings":{"network":"hysteria","hysteriaSettings":{"version":2}}"#;
         let base = |settings: &str, stream: &str| {
-            format!(
-                r#"{{"outbounds":[{{"protocol":"hysteria","settings":{settings},{stream}}}]}}"#
-            )
+            format!(r#"{{"outbounds":[{{"protocol":"hysteria","settings":{settings},{stream}}}]}}"#)
         };
         let invalid = [
             base(

@@ -330,9 +330,9 @@ fn parse_xray_stream_settings(
                     .get("type")
                     .and_then(Value::as_str)
                     .is_some_and(|kind| !matches!(kind, "" | "file" | "proxy" | "string"))
-                    || masquerade
-                        .get("statusCode")
-                        .is_some_and(|value| value.as_i64().is_none_or(|n| i32::try_from(n).is_err()))
+                    || masquerade.get("statusCode").is_some_and(|value| {
+                        value.as_i64().is_none_or(|n| i32::try_from(n).is_err())
+                    })
                 {
                     return None;
                 }
