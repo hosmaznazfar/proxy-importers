@@ -117,6 +117,15 @@ fn parse_singbox_tls(value: Option<&Value>) -> Option<Vec<OptionEntry>> {
     {
         return None;
     }
+    let tls_versions = ["1.0", "1.1", "1.2", "1.3"];
+    if let (Some(min), Some(max)) = (
+        object.get("min_version").and_then(Value::as_str),
+        object.get("max_version").and_then(Value::as_str),
+    ) && tls_versions.iter().position(|version| *version == min)?
+        > tls_versions.iter().position(|version| *version == max)?
+    {
+        return None;
+    }
     if object.get("enabled").and_then(Value::as_bool) == Some(false) {
         return Some(Vec::new());
     }
@@ -153,6 +162,7 @@ fn parse_singbox_tls(value: Option<&Value>) -> Option<Vec<OptionEntry>> {
         "ech",
         "spoof",
         "spoof_method",
+        "ech",
     ] {
         if let Some(value) = object.get(key) {
             entries.push(OptionEntry {
