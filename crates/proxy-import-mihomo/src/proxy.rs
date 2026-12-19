@@ -407,6 +407,72 @@ fn parse_port(value: &Value) -> Option<u16> {
     (port != 0).then_some(port)
 }
 
+fn valid_hysteria2_fields(v: &Value) -> Option<()> {
+    for key in [
+        "ports", "up", "down", "obfs", "obfs-password", "sni",
+        "name-cert-verify", "fingerprint", "ca", "ca-str", "bbr-profile",
+    ] {
+        if v.get(key).is_some_and(|value| !value.is_string()) {
+            return None;
+        }
+    }
+    if v.get("obfs").and_then(Value::as_str).is_some_and(|kind| {
+        !matches!(kind, "" | "salamander" | "gecko")
+    }) {
+        return None;
+    }
+    if v.get("bbr-profile").and_then(Value::as_str).is_some_and(|profile| {
+        !matches!(profile, "standard" | "conservative" | "aggressive")
+    }) {
+        return None;
+    }
+    let obfs = v.get("obfs").and_then(Value::as_str).unwrap_or("");
+    let min = v.get("obfs-min-packet-size");
+    let max = v.get("obfs-max-packet-size");
+    if (min.is_some() || max.is_some()) && obfs != "gecko" {
+        return None;
+    }
+    let packet_size = |value: &Value| value.as_u64().filter(|size| (1..=2048).contains(size));
+    let min = min.map(packet_size).transpose()?;
+    let max = max.map(packet_size).transpose()?;
+    if min.zip(max).is_some_and(|(min, max)| min > max) {
+        return None;
+    }
+    if v.get("hop-interval").is_some_and(|value| {
+        if let Some(seconds) = value.as_u64() {
+            seconds == 0
+        } else if let Some(range) = value.as_str() {
+            let Some((minimum, maximum)) = range.split_once('-') else { return true; };
+            let Ok(minimum) = minimum.parse::<u64>() else { return true; };
+            let Ok(maximum) = maximum.parse::<u64>() else { return true; };
+            minimum == 0 || maximum < minimum
+        } else { true }
+    }) {
+        return None;
+    }
+    for key in [
+        "initial-stream-receive-window", "max-stream-receive-window",
+        "initial-connection-receive-window", "max-connection-receive-window",
+    ] {
+        if v.get(key).is_some_and(|value| value.as_u64().is_none_or(|size| size == 0)) {
+            return None;
+        }
+    }
+    if let (Some(initial), Some(maximum)) = (
+        v.get("initial-stream-receive-window").and_then(Value::as_u64),
+        v.get("max-stream-receive-window").and_then(Value::as_u64),
+    ) && initial > maximum {
+        return None;
+    }
+    if let (Some(initial), Some(maximum)) = (
+        v.get("initial-connection-receive-window").and_then(Value::as_u64),
+        v.get("max-connection-receive-window").and_then(Value::as_u64),
+    ) && initial > maximum {
+        return None;
+    }
+    Some(())
+}
+
 pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
     if v.get("network")
         .and_then(Value::as_str)
@@ -476,6 +542,9 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
             .is_some_and(|transport| !transport.trim().is_empty())
     {
         return None;
+    }
+    if p == Protocol::Hysteria2 {
+        valid_hysteria2_fields(v)?;
     }
     if p == Protocol::OpenVpn
         && !v
