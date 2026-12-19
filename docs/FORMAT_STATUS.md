@@ -99,6 +99,4 @@ The root `dns` object is retained under `ImportedProfile.sections["sing-box"].fi
 The root `experimental` object is retained under `ImportedProfile.sections["sing-box"].fields["experimental"]`, including experimental-only documents, which the structured importer now detects. The root value must be an object; malformed non-object values fail closed. Nested cache-file, Clash API, and other experimental schemas remain opaque. The report explicitly states that experimental features are archived, not activated; no controller listener, cache file, or runtime feature is created. Synthetic regression and detection tests are committed; maintainer verification is pending.
 
 
-### sing-box experimental section (profile-level preservation)
 
-The root `experimental` object is retained under `ImportedProfile.sections["sing-box"].fields["experimental"]`, including experimental-only documents, which the structured importer now detects. The root value must be an object; malformed non-object values fail closed. Nested cache-file, Clash API, and other experimental schemas remain opaque. The report explicitly states that experimental features are archived, not activated; no controller listener, cache file, or runtime feature is created. Synthetic regression and detection tests are committed; maintainer verification is pending.
