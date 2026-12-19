@@ -369,16 +369,7 @@ pub(super) fn parse_singbox(v: &Value) -> Option<ProxyNode> {
             "uuid",
             "username",
             "password",
-            "user",
             "private_key",
-            "private_key_path",
-            "private_key_passphrase",
-            "host_key",
-            "host_key_algorithms",
-            "client_version",
-            "cipher",
-            "mac",
-            "kex_algorithm",
             "peer_public_key",
             "psk",
             "userkey",
@@ -568,6 +559,13 @@ pub(super) fn parse_singbox(v: &Value) -> Option<ProxyNode> {
         }
     }
     if ssh {
+        e.retain(|entry| {
+            ![
+                "user", "private_key_path", "private_key_passphrase", "host_key",
+                "host_key_algorithms", "client_version", "cipher", "mac", "kex_algorithm",
+            ]
+            .contains(&entry.key.as_str())
+        });
         if v.get("password").and_then(Value::as_str).is_some_and(str::is_empty)
             || v.get("private_key").and_then(Value::as_str).is_some_and(str::is_empty)
             || v.get("private_key_path").and_then(Value::as_str).is_some_and(str::is_empty)
