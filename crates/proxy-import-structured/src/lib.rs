@@ -284,9 +284,15 @@ fn parse_sip008_server(value: &Value) -> Option<ProxyNode> {
     let method = value.get("method")?.as_str()?;
     let password = value.get("password")?.as_str()?;
     if server.trim().is_empty()
+        || server.len() > 1024
+        || server.chars().any(|character| character.is_control() || character.is_whitespace())
         || port == 0
         || method.trim().is_empty()
+        || method.len() > 128
+        || method.chars().any(char::is_control)
         || password.trim().is_empty()
+        || password.len() > 4096
+        || password.chars().any(char::is_control)
     {
         return None;
     }
@@ -1561,6 +1567,40 @@ mod tests {
         let parsed = parse_profile_detailed(malformed).expect("bad server should be skipped");
         assert!(parsed.nodes.is_empty());
         assert_eq!(parsed.skipped.len(), 1);
+    }
+
+    #[cfg(feature = "sip008")]
+    #[test]
+    fn sip008_endpoint_and_credential_fields_are_bounded_and_safe() {
+        for server in [
+            r#""""#,
+            r#""bad host.fixture.invalid""#,
+            r#""bad\\nhost.fixture.invalid""#,
+            &format!(r#""{}""#, "a".repeat(1025)),
+        ] {
+            let input = format!(
+                r#"{{"servers":[{{"server":{server},"server_port":8388,"method":"aes-128-gcm","password":"secret"}}]}}"#
+            );
+            let parsed = parse_profile_detailed(&input).expect("invalid server is skipped");
+            assert!(parsed.nodes.is_empty());
+            assert_eq!(parsed.skipped.len(), 1);
+        }
+
+        for field in [
+            r#""server_port":0"#,
+            r#""server_port":65536"#,
+            r#""method":""#,
+            r#""method":"bad\\nmethod""#,
+            r#""password":""#,
+            &format!(r#""password":"{}""#, "p".repeat(4097)),
+        ] {
+            let input = format!(
+                r#"{{"servers":[{{"server":"credentials.fixture.invalid","server_port":8388,"method":"aes-128-gcm","password":"secret",{field}}}]}}"#
+            );
+            let parsed = parse_profile_detailed(&input).expect("invalid server is skipped");
+            assert!(parsed.nodes.is_empty());
+            assert_eq!(parsed.skipped.len(), 1);
+        }
     }
 
     #[cfg(feature = "sip008")]
