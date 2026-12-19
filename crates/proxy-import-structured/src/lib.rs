@@ -1607,7 +1607,7 @@ mod tests {
         let invalid_servers = [
             base(r#""""#, "8388", r#""aes-128-gcm""#, r#""secret""#),
             base(r#""bad host.fixture.invalid""#, "8388", r#""aes-128-gcm""#, r#""secret""#),
-            base(r#""bad\\nhost.fixture.invalid""#, "8388", r#""aes-128-gcm""#, r#""secret""#),
+            base(r#""bad\nhost.fixture.invalid""#, "8388", r#""aes-128-gcm""#, r#""secret""#),
             base(&format!(r#""{}""#, "a".repeat(1025)), "8388", r#""aes-128-gcm""#, r#""secret""#),
         ];
         for server in invalid_servers {
@@ -1621,9 +1621,9 @@ mod tests {
             base(r#""credentials.fixture.invalid""#, "0", r#""aes-128-gcm""#, r#""secret""#),
             base(r#""credentials.fixture.invalid""#, "65536", r#""aes-128-gcm""#, r#""secret""#),
             base(r#""credentials.fixture.invalid""#, "8388", r#""""#, r#""secret""#),
-            base(r#""credentials.fixture.invalid""#, "8388", r#""bad\\nmethod""#, r#""secret""#),
+            base(r#""credentials.fixture.invalid""#, "8388", r#""bad\nmethod""#, r#""secret""#),
             base(r#""credentials.fixture.invalid""#, "8388", r#""aes-128-gcm""#, r#""""#),
-            base(r#""credentials.fixture.invalid""#, "8388", r#""aes-128-gcm""#, r#""bad\\nsecret""#),
+            base(r#""credentials.fixture.invalid""#, "8388", r#""aes-128-gcm""#, r#""bad\nsecret""#),
             base(r#""credentials.fixture.invalid""#, "8388", r#""aes-128-gcm""#, &format!(r#""{}""#, "p".repeat(4097))),
         ];
         for server in invalid_credentials {
