@@ -590,6 +590,7 @@ fn parse_profile_detailed(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), 
         return Err("OpenVPN profile has an unterminated <connection> block");
     }
     if !saw_connection {
+        defaults.extend(outside_remotes);
         return parse_profile_flat(&defaults.join("\n"));
     }
 
