@@ -433,8 +433,8 @@ fn valid_hysteria2_fields(v: &Value) -> Option<()> {
         return None;
     }
     let packet_size = |value: &Value| value.as_u64().filter(|size| (1..=2048).contains(size));
-    let min = min.map(packet_size).transpose()?;
-    let max = max.map(packet_size).transpose()?;
+    let min = match min { Some(value) => Some(packet_size(value)?), None => None };
+    let max = match max { Some(value) => Some(packet_size(value)?), None => None };
     if min.zip(max).is_some_and(|(min, max)| min > max) {
         return None;
     }
