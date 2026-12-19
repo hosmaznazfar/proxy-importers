@@ -82,3 +82,8 @@ The structured JSON importer now recognizes a root `endpoints` array, including 
 ### sing-box inbound sections (profile-level preservation)
 
 Root `inbounds` arrays are now retained under `ImportedProfile.sections["sing-box"].fields["inbounds"]`, including inbound-only documents. The importer bounds the array and requires each entry to be an object with a non-empty string `type`; an optional `tag` must be a string. Malformed sections fail closed. Inbounds are profile-level listeners, not standalone proxy nodes: the report says they were archived, and the importer does not create listeners, open ports, request privileges, or activate routing. Nested inbound schemas are not validated, and archived credentials/settings are not encrypted. Synthetic regression coverage is committed; maintainer verification is pending.
+
+
+### sing-box route section (profile-level preservation)
+
+The root `route` object is retained under `ImportedProfile.sections["sing-box"].fields["route"]`, including route-only documents. The importer validates the root section is an object and preserves its nested values opaquely; malformed non-object values fail closed. The import report states that routing rules are archived and not activated. Rule matching, DNS interactions, outbound tag resolution, and execution are not validated or applied. Synthetic regression coverage is committed; maintainer verification is pending.
