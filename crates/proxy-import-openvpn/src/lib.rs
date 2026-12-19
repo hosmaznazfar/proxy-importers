@@ -555,48 +555,46 @@ fn validate_directive_options(
     directives: &std::collections::BTreeMap<String, String>,
 ) -> Result<(), &'static str> {
     for key in ["cipher", "data-ciphers-fallback"] {
-        if let Some(value) = directives.get(key) {
-            if !valid_cipher(value) {
-                return Err("OpenVPN cipher directive contains an unsupported Mihomo cipher");
-            }
+        if let Some(value) = directives.get(key)
+            && !valid_cipher(value)
+        {
+            return Err("OpenVPN cipher directive contains an unsupported Mihomo cipher");
         }
     }
     if let Some(value) = directives.get("data-ciphers") {
         let ciphers = value
             .split([':', ','])
             .map(str::trim)
-            .filter(|cipher| !cipher.is_empty())
             .collect::<Vec<_>>();
         if ciphers.is_empty()
             || ciphers.len() > 32
-            || value.split([':', ',']).any(|cipher| cipher.trim().is_empty())
-            || ciphers.iter().any(|cipher| !valid_cipher(cipher))
+            || ciphers.iter().any(|cipher| cipher.is_empty() || !valid_cipher(cipher))
         {
             return Err("OpenVPN data-ciphers must contain 1 to 32 supported cipher names");
         }
     }
-    if let Some(value) = directives.get("auth") {
-        if !matches!(
+    if let Some(value) = directives.get("auth")
+        && !matches!(
             value.to_ascii_uppercase().as_str(),
             "MD5" | "SHA1" | "SHA256" | "SHA384" | "SHA512"
-        ) {
-            return Err("OpenVPN auth directive contains an unsupported Mihomo digest");
-        }
+        )
+    {
+        return Err("OpenVPN auth directive contains an unsupported Mihomo digest");
     }
-    if let Some(value) = directives.get("comp-lzo") {
-        if !matches!(value.to_ascii_lowercase().as_str(), "yes" | "no" | "adaptive") {
-            return Err("OpenVPN comp-lzo must be yes, no, or adaptive");
-        }
+    if let Some(value) = directives.get("comp-lzo")
+        && !matches!(value.to_ascii_lowercase().as_str(), "yes" | "no" | "adaptive")
+    {
+        return Err("OpenVPN comp-lzo must be yes, no, or adaptive");
     }
-    if let Some(value) = directives.get("key-direction") {
-        if !matches!(value.as_str(), "0" | "1") {
-            return Err("OpenVPN key-direction must be 0 or 1");
-        }
+    if let Some(value) = directives.get("key-direction")
+        && !matches!(value.as_str(), "0" | "1")
+    {
+        return Err("OpenVPN key-direction must be 0 or 1");
     }
-    if let Some(value) = directives.get("dev") {
-        if !value.eq_ignore_ascii_case("tun") {
-            return Err("Mihomo OpenVPN supports only dev tun");
-        }
+    if let Some(value) = directives.get("dev")
+        && !value.eq_ignore_ascii_case("tun")
+    {
+        return Err("Mihomo OpenVPN supports only dev tun");
     }
     for key in ["ping", "ping-restart", "tran-window", "connect-timeout"] {
         if let Some(value) = directives.get(key) {
@@ -621,12 +619,13 @@ fn validate_directive_options(
     Ok(())
 }
 
-fn validate_port_directive(directives: &std::collections::BTreeMap<String, String>) -> Result<(), &'static str> {
-    if let Some(value) = directives.get("port") {
-        let port = value.parse::<u16>().map_err(|_| "OpenVPN port must be an unsigned 16-bit integer")?;
-        if port == 0 {
-            return Err("OpenVPN port must be between 1 and 65535");
-        }
+fn validate_port_directive(
+    directives: &std::collections::BTreeMap<String, String>,
+) -> Result<(), &'static str> {
+    if let Some(value) = directives.get("port")
+        && !value.parse::<u16>().is_ok_and(|port| port > 0)
+    {
+        return Err("OpenVPN port must be between 1 and 65535");
     }
     Ok(())
 }
