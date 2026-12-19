@@ -4,6 +4,36 @@ use serde_json::Value;
 
 const MAX_PROFILE_BYTES: usize = 2 * 1024 * 1024;
 const MAX_REMOTES: usize = 128;
+const MAX_INLINE_CREDENTIAL_BYTES: usize = 8 * 1024;
+const MAX_INLINE_MATERIAL_BYTES: usize = 1024 * 1024;
+
+fn valid_remote_host(host: &str) -> bool {
+    if host.is_empty()
+        || host.len() > 253
+        || host.chars().any(|ch| ch.is_control() || ch.is_whitespace())
+    {
+        return false;
+    }
+    let address = host
+        .strip_prefix('[')
+        .and_then(|value| value.strip_suffix(']'))
+        .unwrap_or(host);
+    if address.parse::<std::net::IpAddr>().is_ok() {
+        return true;
+    }
+    if address.contains(['[', ']', ':', '/', '\\']) {
+        return false;
+    }
+    let hostname = address.strip_suffix('.').unwrap_or(address);
+    !hostname.is_empty()
+        && hostname.split('.').all(|label| {
+            !label.is_empty()
+                && label.len() <= 63
+                && !label.starts_with('-')
+                && !label.ends_with('-')
+                && label.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+        })
+}
 
 /// Parse an OpenVPN client profile into one node per remote endpoint.
 /// Inline CA/certificate/key and inline username/password blocks are supported. External
@@ -41,6 +71,14 @@ fn parse_profile_detailed(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), 
             } else {
                 block_content.push_str(line);
                 block_content.push('\n');
+                let limit = if block == "auth-user-pass" {
+                    MAX_INLINE_CREDENTIAL_BYTES
+                } else {
+                    MAX_INLINE_MATERIAL_BYTES
+                };
+                if block_content.len() > limit {
+                    return Err("OpenVPN inline block exceeds its size limit");
+                }
             }
             continue;
         }
@@ -93,7 +131,17 @@ fn parse_profile_detailed(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), 
                 let Some(host) = rest.first() else {
                     return Err("OpenVPN remote directive is missing a host");
                 };
-                let port = rest.get(1).and_then(|value| value.parse::<u16>().ok());
+                if !valid_remote_host(host) {
+                    return Err("OpenVPN remote host is invalid or exceeds the hostname limit");
+                }
+                if rest.len() > 3 {
+                    return Err("OpenVPN remote directive contains unsupported extra arguments");
+                }
+                let port = rest.get(1).and_then(|value| {
+                    (!value.is_empty() && value.bytes().all(|byte| byte.is_ascii_digit()))
+                        .then(|| value.parse::<u16>().ok())
+                        .flatten()
+                });
                 if rest.get(1).is_some() && port.is_none_or(|value| value == 0) {
                     return Err("OpenVPN remote port is invalid");
                 }
@@ -117,6 +165,9 @@ fn parse_profile_detailed(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), 
             | "dev"
             | "tun-mtu"
             | "mtu" => {
+                if key == "proto" && rest.len() != 1 {
+                    return Err("OpenVPN proto requires exactly one transport value");
+                }
                 if let Some(value) = rest.first() {
                     directives.insert(key, (*value).trim_matches('"').to_owned());
                 }
@@ -225,7 +276,14 @@ fn parse_profile_detailed(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), 
         let mut lines = value.lines().map(str::trim).filter(|line| !line.is_empty());
         let username = lines.next().unwrap_or_default();
         let password = lines.next().unwrap_or_default();
-        if username.is_empty() || password.is_empty() || lines.next().is_some() {
+        if username.is_empty()
+            || password.is_empty()
+            || username.len() > 1024
+            || password.len() > 4096
+            || username.chars().any(char::is_control)
+            || password.chars().any(char::is_control)
+            || lines.next().is_some()
+        {
             None
         } else {
             Some((username.to_owned(), password.to_owned()))
@@ -743,6 +801,57 @@ fixture-password
                 .iter()
                 .any(|entry| entry.contains("optional client certificate"))
         );
+    }
+
+
+    #[test]
+    fn validates_remote_hosts_and_accepts_dns_ipv4_and_ipv6() {
+        for host in ["vpn.example", "vpn.example.", "192.0.2.10", "2001:db8::1", "[2001:db8::1]"] {
+            let input = format!("client\nremote {host} 1194 udp\n<ca>\nca\n</ca>\n<auth-user-pass>\nuser\npass\n</auth-user-pass>\n");
+            assert!(parse_profile(&input).is_ok(), "{host}");
+        }
+        for host in ["", "-bad.example", "bad-.example", "bad..example", "bad host.example", "bad/host", "bad:host"] {
+            assert!(!valid_remote_host(host), "{host}");
+        }
+        assert!(!valid_remote_host(&"a".repeat(254)));
+    }
+
+    #[test]
+    fn rejects_remote_extra_arguments_and_non_decimal_or_overflow_ports() {
+        for remote in [
+            "remote vpn.example 1194 udp extra",
+            "remote vpn.example +1194 udp",
+            "remote vpn.example 65536 udp",
+            "remote vpn.example 0 udp",
+        ] {
+            let input = format!("client\n{remote}\n<ca>\nca\n</ca>\n<auth-user-pass>\nuser\npass\n</auth-user-pass>\n");
+            assert!(parse_profile(&input).is_err(), "{remote}");
+        }
+    }
+
+    #[test]
+    fn rejects_proto_directive_with_missing_or_extra_arguments() {
+        for proto in ["proto", "proto udp tcp"] {
+            let input = format!("client\nremote vpn.example 1194\n{proto}\n<ca>\nca\n</ca>\n<auth-user-pass>\nuser\npass\n</auth-user-pass>\n");
+            assert!(parse_profile(&input).is_err(), "{proto}");
+        }
+    }
+
+    #[test]
+    fn bounds_inline_auth_user_pass_credentials_and_rejects_controls() {
+        let oversized = format!("{}\npass", "u".repeat(1025));
+        let control = "user\npass\nextra";
+        for credentials in [&oversized, &control.to_owned()] {
+            let input = format!("client\nremote vpn.example 1194\n<ca>\nca\n</ca>\n<auth-user-pass>\n{credentials}\n</auth-user-pass>\n");
+            assert!(parse_profile(&input).is_err());
+        }
+    }
+
+    #[test]
+    fn bounds_inline_certificate_and_key_material_blocks() {
+        let large_ca = "x".repeat(MAX_INLINE_MATERIAL_BYTES + 1);
+        let input = format!("client\nremote vpn.example 1194\n<ca>\n{large_ca}\n</ca>\n<auth-user-pass>\nuser\npass\n</auth-user-pass>\n");
+        assert!(parse_profile(&input).is_err());
     }
 
     #[test]
