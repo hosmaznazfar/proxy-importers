@@ -81,22 +81,22 @@ The structured JSON importer now recognizes a root `endpoints` array, including 
 
 ### sing-box inbound sections (profile-level preservation)
 
-Root `inbounds` arrays are now retained under `ImportedProfile.sections["sing-box"].fields["inbounds"]`, including inbound-only documents. The importer bounds the array and requires each entry to be an object with a non-empty string `type`; an optional `tag` must be a string. Malformed sections fail closed. Inbounds are profile-level listeners, not standalone proxy nodes: the report says they were archived, and the importer does not create listeners, open ports, request privileges, or activate routing. Nested inbound schemas are not validated, and archived credentials/settings are not encrypted. Synthetic regression coverage is committed; maintainer verification is pending.
+Root `inbounds` arrays are now retained under `ImportedProfile.sections["sing-box"].fields["inbounds"]`, including inbound-only documents. The importer bounds the array and requires each entry to be an object with a non-empty string `type`; an optional `tag` must be a string. Malformed sections fail closed. Inbounds are profile-level listeners, not standalone proxy nodes: the report says they were archived, and the importer does not create listeners, open ports, request privileges, or activate routing. Nested inbound schemas are not validated, and archived credentials/settings are not encrypted. Synthetic regression coverage is committed; the maintainer reports focused tests, formatting, full workspace all-target/all-feature tests and warning-denied Clippy passed.
 
 
 ### sing-box route section (profile-level preservation)
 
-The root `route` object is retained under `ImportedProfile.sections["sing-box"].fields["route"]`, including route-only documents. The importer validates the root section is an object and preserves its nested values opaquely; malformed non-object values fail closed. The import report states that routing rules are archived and not activated. Rule matching, DNS interactions, outbound tag resolution, and execution are not validated or applied. Synthetic regression coverage is committed; maintainer verification is pending.
+The root `route` object is retained under `ImportedProfile.sections["sing-box"].fields["route"]`, including route-only documents. The importer validates the root section is an object and preserves its nested values opaquely; malformed non-object values fail closed. The import report states that routing rules are archived and not activated. Rule matching, DNS interactions, outbound tag resolution, and execution are not validated or applied. Synthetic regression coverage is committed; the maintainer reports focused tests, formatting, full workspace all-target/all-feature tests and warning-denied Clippy passed.
 
 
 ### sing-box DNS section (profile-level preservation)
 
-The root `dns` object is retained under `ImportedProfile.sections["sing-box"].fields["dns"]`, including DNS-only documents, and the importer detects this document shape. The root value must be an object; malformed non-object values fail closed. Nested server, rule, strategy, cache, and resolver semantics remain opaque and are not validated or activated. The report explicitly states that DNS configuration is archived rather than applied. Synthetic regression and detection tests are committed; maintainer verification is pending.
+The root `dns` object is retained under `ImportedProfile.sections["sing-box"].fields["dns"]`, including DNS-only documents, and the importer detects this document shape. The root value must be an object; malformed non-object values fail closed. Nested server, rule, strategy, cache, and resolver semantics remain opaque and are not validated or activated. The report explicitly states that DNS configuration is archived rather than applied. Synthetic regression and detection tests are committed; the maintainer reports focused tests, formatting, full workspace all-target/all-feature tests and warning-denied Clippy passed.
 
 
 ### sing-box experimental section (profile-level preservation)
 
-The root `experimental` object is retained under `ImportedProfile.sections["sing-box"].fields["experimental"]`, including experimental-only documents, which the structured importer now detects. The root value must be an object; malformed non-object values fail closed. Nested cache-file, Clash API, and other experimental schemas remain opaque. The report explicitly states that experimental features are archived, not activated; no controller listener, cache file, or runtime feature is created. Synthetic regression and detection tests are committed; maintainer verification is pending.
+The root `experimental` object is retained under `ImportedProfile.sections["sing-box"].fields["experimental"]`, including experimental-only documents, which the structured importer now detects. The root value must be an object; malformed non-object values fail closed. Nested cache-file, Clash API, and other experimental schemas remain opaque. The report explicitly states that experimental features are archived, not activated; no controller listener, cache file, or runtime feature is created. Synthetic regression and detection tests are committed; the maintainer reports focused tests, formatting, full workspace all-target/all-feature tests and warning-denied Clippy passed.
 
 
 
