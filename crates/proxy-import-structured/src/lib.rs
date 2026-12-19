@@ -661,11 +661,11 @@ mod tests {
         assert_eq!(parsed[0].option("obfs-password").unwrap(), "synthetic-obfs");
         assert_eq!(
             parsed[0].option("obfs-min-packet-size").unwrap(),
-            &serde_json::json!(512)
+            &serde_json::json!("512")
         );
         assert_eq!(
             parsed[0].option("obfs-max-packet-size").unwrap(),
-            &serde_json::json!(1200)
+            &serde_json::json!("1200")
         );
 
         for obfs in [
