@@ -1797,14 +1797,27 @@ mod finalmask_schema_tests {
                         }},
                         {"type": "fragment", "settings": {
                             "packets": "tlshello",
-                            "length": {"from": 1, "to": 64},
-                            "delay": {"from": 1, "to": 10}
+                            "length": "1-64",
+                            "delay": "1-10"
                         }},
                         {"type": "sudoku", "settings": {
                             "password": "synthetic-sudoku",
                             "paddingMin": 8,
                             "padding_max": 64,
                             "customTables": ["alpha", "beta"]
+                        }},
+                        {"type": "header-custom", "settings": {
+                            "clients": [[{"packet": "aabb", "type": "hex", "capture": "client_data"}]]
+                        }},
+                        {"type": "xmc", "settings": {
+                            "hostname": "minecraft.example.invalid",
+                            "password": "synthetic-xmc-password",
+                            "profiles": [{
+                                "username": "ProxyUser",
+                                "uuid": "00000000-0000-4000-8000-000000000001",
+                                "texturesValue": "synthetic-texture-value",
+                                "texturesSignature": "synthetic-texture-signature"
+                            }]
                         }}
                     ],
                     "udp": [
@@ -1814,11 +1827,38 @@ mod finalmask_schema_tests {
                         }},
                         {"type": "salamander", "settings": {
                             "password": "synthetic-mask-password",
-                            "packetSize": {"from": 1200, "to": 1400}
+                            "packetSize": "1200-1400"
                         }},
                         {"type": "xicmp", "settings": {
                             "dgram": true,
                             "ips": ["192.0.2.10", "2001:db8::10"]
+                        }},
+                        {"type": "noise", "settings": {
+                            "reset": "1-3",
+                            "noise": [{"rand": "0", "randRange": "0-255", "type": "hex", "packet": "aabb", "delay": "1-2"}]
+                        }},
+                        {"type": "udphop", "settings": {
+                            "mode": "intervalremote",
+                            "interval": "5-10",
+                            "remoteIPs": ["192.0.2.0/24", "2001:db8::1"],
+                            "remotePorts": "443,1000-1010"
+                        }},
+                        {"type": "xdns", "settings": {
+                            "domains": [{"names": ["example.invalid"], "lenLimit": 255, "labelLimit": 63, "types": [1, 28], "edns0": 1232}],
+                            "resolvers": [{"addrs": ["udp://1.1.1.1:53", "https://dns.google/dns-query"], "worker": 2}],
+                            "extraPoll": 1
+                        }},
+                        {"type": "realm", "settings": {
+                            "url": "realm://synthetic-token@example.invalid/realm-id",
+                            "stunServers": ["stun.example.invalid:3478"],
+                            "tlsConfig": {"serverName": "example.invalid"},
+                            "ipMode": "dual",
+                            "portMapping": {"enabled": true, "timeout": 30, "lifetime": 60}
+                        }},
+                        {"type": "header-custom", "settings": {
+                            "mode": "prefix",
+                            "client": [{"rand": 1}],
+                            "server": []
                         }}
                     ],
                     "quicParams": {
@@ -1851,19 +1891,38 @@ mod finalmask_schema_tests {
             serde_json::json!({"udp": [{"type": "fragment", "settings": {}}]}),
             serde_json::json!({"tcp": [{"type": "filter", "settings": []}]}),
             serde_json::json!({"tcp": [{"type": "filter", "settings": {"blockedSourceIPs": "192.0.2.1"}}]}),
-            serde_json::json!({"udp": [{"type": "salamander", "settings": {"packetSize": {"from": 0, "to": 1200}}}]}),
-            serde_json::json!({"udp": [{"type": "salamander", "settings": {"packetSize": {"from": 1200, "to": 2049}}}]}),
+            serde_json::json!({"udp": [{"type": "salamander", "settings": {"packetSize": "0-1200"}}]}),
+            serde_json::json!({"udp": [{"type": "salamander", "settings": {"packetSize": "1200-2049"}}]}),
             serde_json::json!({"udp": [{"type": "salamander", "settings": {"password": false}}]}),
             serde_json::json!({"udp": [{"type": "xicmp", "settings": {"dgram": "yes"}}]}),
             serde_json::json!({"udp": [{"type": "xicmp", "settings": {"ips": ["not-an-ip"]}}]}),
             serde_json::json!({"udp": [{"type": "xicmp", "settings": {"unknown": true}}]}),
-            serde_json::json!({"tcp": [{"type": "fragment", "settings": {"length": {"from": "1"}}}]}),
-            serde_json::json!({"tcp": [{"type": "fragment", "settings": {"length": {"from": 0}}}]}),
+            serde_json::json!({"tcp": [{"type": "fragment", "settings": {"length": "not-a-range"}}]}),
+            serde_json::json!({"tcp": [{"type": "fragment", "settings": {"length": "0"}}]}),
             serde_json::json!({"tcp": [{"type": "fragment", "settings": {"unknown": true}}]}),
             serde_json::json!({"tcp": [{"type": "sudoku", "settings": {"paddingMin": -1}}]}),
             serde_json::json!({"tcp": [{"type": "sudoku", "settings": {"customTables": "not-an-array"}}]}),
             serde_json::json!({"udp": [{"type": "mkcp-legacy", "settings": {"header": "unknown"}}]}),
             serde_json::json!({"udp": [{"type": "mkcp-legacy", "settings": {"value": false}}]}),
+            serde_json::json!({"udp": [{"type": "noise", "settings": {"script": 4}}]}),
+            serde_json::json!({"udp": [{"type": "noise", "settings": {"script": "return true", "noise": [{"rand": "0"}]}}]}),
+            serde_json::json!({"udp": [{"type": "noise", "settings": {"noise": [{"rand": "1-4", "packet": "aabb"}]}}]}),
+            serde_json::json!({"udp": [{"type": "noise", "settings": {"noise": [{"randRange": "0-256"}]}}]}),
+            serde_json::json!({"udp": [{"type": "udphop", "settings": {"mode": "invalid"}}]}),
+            serde_json::json!({"udp": [{"type": "udphop", "settings": {"interval": "1-4"}}]}),
+            serde_json::json!({"udp": [{"type": "udphop", "settings": {"remoteIPs": ["bad-ip"]}}]}),
+            serde_json::json!({"udp": [{"type": "udphop", "settings": {"remotePorts": "443,99999"}}]}),
+            serde_json::json!({"udp": [{"type": "xdns", "settings": {"domains": [{"names": "example.invalid"}]}}]}),
+            serde_json::json!({"udp": [{"type": "xdns", "settings": {"extraPoll": 4}}]}),
+            serde_json::json!({"udp": [{"type": "xdns", "settings": {"resolvers": [{"addrs": ["ftp://resolver.invalid"]}]}}]}),
+            serde_json::json!({"udp": [{"type": "realm", "settings": {"url": "https://example.invalid/id", "stunServers": ["stun.example.invalid:3478"]}}]}),
+            serde_json::json!({"udp": [{"type": "realm", "settings": {"url": "realm://token@example.invalid/id", "stunServers": []}}]}),
+            serde_json::json!({"udp": [{"type": "realm", "settings": {"url": "realm://token@example.invalid/id", "stunServers": ["no-port"]}}]}),
+            serde_json::json!({"tcp": [{"type": "header-custom", "settings": {"clients": "not-an-array"}}]}),
+            serde_json::json!({"udp": [{"type": "header-custom", "settings": {"mode": "unknown"}}]}),
+            serde_json::json!({"tcp": [{"type": "header-custom", "settings": {"clients": [[{"randRange": "0-256"}]]}}]}),
+            serde_json::json!({"tcp": [{"type": "xmc", "settings": {"password": "", "profiles": []}}]}),
+            serde_json::json!({"tcp": [{"type": "xmc", "settings": {"password": "secret", "profiles": [{"username": "x", "uuid": "bad", "texturesValue": "v", "texturesSignature": "s"}]}}]}),
             serde_json::json!({"quicParams": {"debug": "yes"}}),
             serde_json::json!({"quicParams": {"congestion": "unknown"}}),
             serde_json::json!({"quicParams": {"initStreamReceiveWindow": 16383}}),
