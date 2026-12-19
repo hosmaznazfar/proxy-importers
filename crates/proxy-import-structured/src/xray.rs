@@ -7,6 +7,91 @@ use super::common::{
     optional_string_or_array, proto, push_option, push_string_option,
 };
 
+fn valid_xray_finalmask(value: &Value) -> bool {
+    let Some(object) = value.as_object() else {
+        return false;
+    };
+    if !has_only_keys(value, &["tcp", "udp", "quicParams"]) {
+        return false;
+    }
+
+    fn valid_masks(value: Option<&Value>, allowed: &[&str]) -> bool {
+        let Some(value) = value else {
+            return true;
+        };
+        let Some(masks) = value.as_array() else {
+            return false;
+        };
+        masks.iter().all(|mask| {
+            let Some(mask) = mask.as_object() else {
+                return false;
+            };
+            let Some(kind) = mask.get("type").and_then(Value::as_str) else {
+                return false;
+            };
+            allowed.contains(&kind)
+                && has_only_keys(&Value::Object(mask.clone()), &["type", "settings"])
+                && mask.get("settings").is_none_or(Value::is_object)
+        })
+    }
+
+    const TCP_MASKS: &[&str] = &["filter", "header-custom", "fragment", "sudoku", "xmc"];
+    const UDP_MASKS: &[&str] = &[
+        "filter", "header-custom", "mkcp-legacy", "noise", "salamander",
+        "sudoku", "xdns", "xicmp", "realm", "udphop",
+    ];
+    if !valid_masks(object.get("tcp"), TCP_MASKS)
+        || !valid_masks(object.get("udp"), UDP_MASKS)
+    {
+        return false;
+    }
+
+    let Some(quic) = object.get("quicParams") else {
+        return true;
+    };
+    if !quic.is_object()
+        || !has_only_keys(
+            quic,
+            &[
+                "congestion", "debug", "bbrProfile", "brutalUp", "brutalDown",
+                "brutalDisableLossCompensation", "initStreamReceiveWindow",
+                "maxStreamReceiveWindow", "initConnectionReceiveWindow",
+                "maxConnectionReceiveWindow", "maxIdleTimeout", "keepAlivePeriod",
+                "disablePathMTUDiscovery", "disableChromeParrot", "disableGSO",
+                "maxIncomingStreams", "disableStatelessReset",
+            ],
+        )
+        || !optional_string(quic.get("congestion"))
+        || !optional_bool(quic.get("debug"))
+        || !optional_string(quic.get("bbrProfile"))
+        || !optional_bool(quic.get("brutalDisableLossCompensation"))
+        || !optional_number(quic.get("brutalUp"))
+        || !optional_number(quic.get("brutalDown"))
+        || !optional_number(quic.get("initStreamReceiveWindow"))
+        || !optional_number(quic.get("maxStreamReceiveWindow"))
+        || !optional_number(quic.get("initConnectionReceiveWindow"))
+        || !optional_number(quic.get("maxConnectionReceiveWindow"))
+        || !optional_number(quic.get("maxIdleTimeout"))
+        || !optional_number(quic.get("keepAlivePeriod"))
+        || !optional_bool(quic.get("disablePathMTUDiscovery"))
+        || !optional_bool(quic.get("disableChromeParrot"))
+        || !optional_bool(quic.get("disableGSO"))
+        || !optional_number(quic.get("maxIncomingStreams"))
+        || !optional_bool(quic.get("disableStatelessReset"))
+    {
+        return false;
+    }
+    let congestion = quic.get("congestion").and_then(Value::as_str).unwrap_or("");
+    if !matches!(congestion, "" | "brutal" | "reno" | "bbr" | "force-brutal") {
+        return false;
+    }
+    let profile = quic.get("bbrProfile").and_then(Value::as_str).unwrap_or("");
+    if !matches!(profile, "" | "conservative" | "standard" | "aggressive") {
+        return false;
+    }
+    true
+}
+
 /// Convert the Xray streamSettings subset understood by the shared adapters into
 /// the core-independent option vocabulary. Source-specific objects that cannot be
 /// represented safely are retained under namespaced keys so adapters can reject them
@@ -44,9 +129,12 @@ fn parse_xray_stream_settings(
     }
     let mut entries = Vec::new();
     if let Some(finalmask) = object.get("finalmask") {
-        if !finalmask.is_object() {
+        if !valid_xray_finalmask(finalmask) {
             return None;
         }
+        // Mask-specific settings remain opaque; validate the versioned mask
+        // registry and structural envelope without pretending to implement each
+        // mask's runtime semantics in the core-neutral importer.
         push_option(&mut entries, "finalmask", finalmask);
     }
     // Preserve Xray socket options as one source-specific object. Their fields
@@ -1268,3 +1356,62 @@ mod xhttp_schema_tests {
         assert!(parse_xray(&unknown).is_none());
     }
 }
+
+
+#[cfg(test)]
+mod finalmask_schema_tests {
+    use super::*;
+
+    #[test]
+    fn xray_finalmask_tcp_udp_and_quic_parameters_are_validated_and_preserved() {
+        let source = serde_json::json!({
+            "protocol": "vless",
+            "settings": {
+                "vnext": [{
+                    "address": "finalmask.fixture.invalid",
+                    "port": 443,
+                    "users": [{"id": "00000000-0000-4000-8000-000000000001", "encryption": "none"}]
+                }]
+            },
+            "streamSettings": {
+                "network": "tcp",
+                "security": "none",
+                "finalmask": {
+                    "tcp": [{"type": "filter", "settings": {
+                        "allowedSourceIPs": ["192.0.2.0/24"]
+                    }}],
+                    "udp": [{"type": "salamander", "settings": {
+                        "password": "synthetic-mask-password",
+                        "packetSize": {"from": 1200, "to": 1400}
+                    }}],
+                    "quicParams": {
+                        "congestion": "bbr",
+                        "bbrProfile": "standard",
+                        "debug": false,
+                        "initStreamReceiveWindow": 65536,
+                        "maxIdleTimeout": 30,
+                        "disableGSO": true
+                    }
+                }
+            }
+        });
+        let node = parse_xray(&source).expect("valid FinalMask outbound");
+        let retained = node.option("finalmask").expect("opaque FinalMask");
+        assert_eq!(retained, &source["streamSettings"]["finalmask"]);
+
+        for invalid in [
+            serde_json::json!({"tcp": "not-an-array"}),
+            serde_json::json!({"tcp": [{"type": "noise", "settings": {}}]}),
+            serde_json::json!({"udp": [{"type": "fragment", "settings": {}}]}),
+            serde_json::json!({"tcp": [{"type": "filter", "settings": []}]}),
+            serde_json::json!({"quicParams": {"debug": "yes"}}),
+            serde_json::json!({"quicParams": {"congestion": "unknown"}}),
+            serde_json::json!({"unknown": true}),
+        ] {
+            let mut outbound = source.clone();
+            outbound["streamSettings"]["finalmask"] = invalid;
+            assert!(parse_xray(&outbound).is_none());
+        }
+    }
+}
+
