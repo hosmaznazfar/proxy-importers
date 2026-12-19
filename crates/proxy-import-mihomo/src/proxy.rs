@@ -744,6 +744,11 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
         "persistent-keepalive",
     ];
     let mut excluded = excluded.to_vec();
+    if p == Protocol::Hysteria2 {
+        // Hysteria2 obfuscation mode is a meaningful option, not a generic
+        // transport marker; retain it alongside the other Hysteria2 fields.
+        excluded.retain(|key| *key != "obfs");
+    }
     if p == Protocol::Ssh {
         excluded.retain(|key| {
             !matches!(
