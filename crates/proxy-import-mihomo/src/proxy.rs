@@ -513,6 +513,46 @@ fn valid_hysteria2_fields(v: &Value) -> Option<()> {
     Some(())
 }
 
+fn valid_hysteria_fields(v: &Value) -> Option<()> {
+    for key in [
+        "ports",
+        "up",
+        "down",
+        "protocol",
+        "auth",
+        "auth-str",
+        "obfs",
+        "sni",
+        "name-cert-verify",
+        "fingerprint",
+        "ca",
+        "ca-str",
+        "certificate",
+        "private-key",
+    ] {
+        if v.get(key).is_some_and(|value| !value.is_string()) {
+            return None;
+        }
+    }
+    if v.get("protocol")
+        .and_then(Value::as_str)
+        .is_some_and(|protocol| !matches!(protocol, "udp" | "wechat-video" | "faketcp"))
+    {
+        return None;
+    }
+    for key in ["disable-mtu-discovery", "fast-open"] {
+        if v.get(key).is_some_and(|value| !value.is_bool()) {
+            return None;
+        }
+    }
+    for key in ["hop-interval", "recv-window-conn", "recv-window"] {
+        if v.get(key).is_some_and(|value| value.as_u64().is_none()) {
+            return None;
+        }
+    }
+    Some(())
+}
+
 pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
     if v.get("network")
         .and_then(Value::as_str)
@@ -582,6 +622,9 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
             .is_some_and(|transport| !transport.trim().is_empty())
     {
         return None;
+    }
+    if p == Protocol::Hysteria {
+        valid_hysteria_fields(v)?;
     }
     if p == Protocol::Hysteria2 {
         valid_hysteria2_fields(v)?;
@@ -1190,6 +1233,9 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
             ("disable-mtu-discovery", "disable_mtu_discovery"),
             ("auth-str", "auth_str"),
             ("obfs", "obfs"),
+            ("protocol", "protocol"),
+            ("fast-open", "fast_open"),
+            ("hop-interval", "hop_interval"),
         ] {
             if let Some(value) = v.get(source) {
                 entries.retain(|entry| entry.key != target);
