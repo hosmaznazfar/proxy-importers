@@ -162,6 +162,39 @@ fn valid_xray_custom_item(value: &Value, tcp: bool) -> bool {
     count <= 1 && (count != 0 || value.get("capture").and_then(Value::as_str).is_none_or(str::is_empty))
 }
 
+fn valid_xray_quic_params(value: &Value) -> bool {
+    if !has_only_keys(value, &[
+        "congestion", "debug", "bbrProfile", "brutalUp", "brutalDown",
+        "brutalDisableLossCompensation", "initStreamReceiveWindow", "maxStreamReceiveWindow",
+        "initConnectionReceiveWindow", "maxConnectionReceiveWindow", "maxIdleTimeout",
+        "keepAlivePeriod", "disablePathMTUDiscovery", "disableChromeParrot", "disableGSO",
+        "maxIncomingStreams", "disableStatelessReset",
+    ]) || !optional_string(value.get("congestion"))
+        || !optional_string(value.get("bbrProfile"))
+        || !optional_string(value.get("brutalUp")) || !optional_string(value.get("brutalDown"))
+        || !valid_xray_brutal_bandwidth(value.get("brutalUp"))
+        || !valid_xray_brutal_bandwidth(value.get("brutalDown"))
+        || !["debug", "brutalDisableLossCompensation", "disablePathMTUDiscovery",
+            "disableChromeParrot", "disableGSO", "disableStatelessReset"]
+            .iter().all(|key| optional_bool(value.get(*key)))
+        || !["initStreamReceiveWindow", "maxStreamReceiveWindow",
+            "initConnectionReceiveWindow", "maxConnectionReceiveWindow",
+            "maxIdleTimeout", "keepAlivePeriod", "maxIncomingStreams"]
+            .iter().all(|key| optional_number(value.get(*key)))
+        || !["initStreamReceiveWindow", "maxStreamReceiveWindow",
+            "initConnectionReceiveWindow", "maxConnectionReceiveWindow"]
+            .iter().all(|key| valid_xray_optional_u64_min(value.get(*key), 16384))
+        || !valid_xray_optional_i64_range(value.get("maxIdleTimeout"), 4, 120)
+        || !valid_xray_optional_i64_range(value.get("keepAlivePeriod"), 2, 60)
+        || !valid_xray_optional_i64_range(value.get("maxIncomingStreams"), 8, i64::MAX)
+    { return false; }
+    let congestion = value.get("congestion").and_then(Value::as_str).unwrap_or("");
+    let profile = value.get("bbrProfile").and_then(Value::as_str).unwrap_or("");
+    matches!(congestion, "" | "brutal" | "reno" | "bbr" | "force-brutal")
+        && matches!(profile, "" | "conservative" | "standard" | "aggressive")
+        && (congestion != "force-brutal" || xray_bandwidth_bytes_per_second(value.get("brutalUp")).is_some_and(|rate| rate > 0.0))
+}
+
 fn valid_xray_tls_config(value: &Value) -> bool {
     if !has_only_keys(value, &[
         "allowInsecure", "certificates", "serverName", "alpn", "enableSessionResumption",
@@ -350,11 +383,11 @@ fn valid_xray_finalmask_settings(kind: &str, settings: &Value, tcp: bool) -> boo
                     && resolver.get("addrs").and_then(Value::as_array).is_some_and(|addrs| !addrs.is_empty() && addrs.iter().all(|v| v.as_str().is_some_and(|addr| {
                         let (scheme, target) = addr.split_once("://").unwrap_or(("udp", addr));
                         matches!(scheme, "udp" | "tcp" | "https") && !target.is_empty()
-                            && (scheme == "https" || target.rsplit_once(':').is_some_and(|(host,port)| !host.is_empty() && (port.is_empty() || port.parse::<u16>().is_ok())))
+                            && (scheme == "https" || target.rsplit_once(':').is_none_or(|(host,port)| !host.is_empty() && (port.is_empty() || port.parse::<u16>().is_ok())))
                     })))
                     && resolver.get("worker").is_none_or(|n| n.as_i64().is_some_and(|v| i32::try_from(v).is_ok() && v >= 0))
                     && resolver.get("tlsConfig").is_none_or(valid_xray_tls_config)
-                    && resolver.get("quicConfig").is_none_or(Value::is_object)
+                    && resolver.get("quicConfig").is_none_or(valid_xray_quic_params)
             })));
             domains_ok && resolvers_ok && settings.get("extraPoll").is_none_or(|n| n.as_i64().is_some_and(|v| (0..=3).contains(&v)))
         }
