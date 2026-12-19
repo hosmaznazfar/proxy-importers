@@ -144,11 +144,10 @@ fn parse_profile_flat(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), &'st
                 if rest.len() > 3 {
                     return Err("OpenVPN remote directive contains unsupported extra arguments");
                 }
-                let port = rest.get(1).and_then(|value| {
-                    (!value.is_empty() && value.bytes().all(|byte| byte.is_ascii_digit()))
-                        .then(|| value.parse::<u16>().ok())
-                        .flatten()
-                });
+                let port = rest
+                    .get(1)
+                    .filter(|value| !value.is_empty() && value.bytes().all(|byte| byte.is_ascii_digit()))
+                    .and_then(|value| value.parse::<u16>().ok());
                 if rest.get(1).is_some() && port.is_none_or(|value| value == 0) {
                     return Err("OpenVPN remote port is invalid");
                 }
@@ -860,6 +859,8 @@ impl Importer for OpenVpnImporter {
             })
         }).collect::<Vec<_>>();
         let mut profile_fields = std::collections::BTreeMap::new();
+        profile_fields.insert("archive_kind".into(), serde_json::Value::String("normalized_non_secret_profile_view".into()));
+        profile_fields.insert("runtime_applied".into(), serde_json::Value::Bool(false));
         profile_fields.insert("connections".into(), serde_json::Value::Array(connections));
         profile_fields.insert(
             "ignored_directives".into(),
@@ -1356,6 +1357,7 @@ static-two
 "#;
         let (nodes, ignored) = parse_profile_detailed(input).unwrap();
         assert_eq!(nodes.len(), 2);
+        assert_eq!(nodes[0].port, 9443);
         assert_eq!(nodes[0].option("proto").and_then(Value::as_str), Some("tcp"));
         assert_eq!(nodes[0].option("tls-auth").and_then(Value::as_str).map(str::trim), Some("static-one"));
         assert_eq!(nodes[0].option("key-direction").and_then(Value::as_str), Some("1"));
