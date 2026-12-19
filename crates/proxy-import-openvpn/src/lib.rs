@@ -649,10 +649,18 @@ fn parse_profile_detailed(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), 
 
     for line in input.lines() {
         let trimmed = line.trim();
-        if let Some((block, contents)) = active_global_material.as_mut() {
-            contents.push(line.to_owned());
-            if trimmed.eq_ignore_ascii_case(&format!("</{block}>")) {
-                let (_, mut contents) = active_global_material.take().expect("active material block");
+        if active_global_material.is_some() {
+            let closes_block = {
+                let (block, contents) = active_global_material
+                    .as_mut()
+                    .expect("active material block");
+                contents.push(line.to_owned());
+                trimmed.eq_ignore_ascii_case(&format!("</{block}>"))
+            };
+            if closes_block {
+                let (_, mut contents) = active_global_material
+                    .take()
+                    .expect("active material block");
                 global_material.append(&mut contents);
             }
             continue;
