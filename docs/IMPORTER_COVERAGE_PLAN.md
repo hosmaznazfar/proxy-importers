@@ -266,3 +266,6 @@ Append one entry for each meaningful implementation commit. Record the repositor
 
 
 | 2026-12-19 | Step 3 / Step 7 | Added opaque preservation for the sing-box root `route` object and route-only documents; malformed non-object route sections fail closed, and reports explicitly state routing rules are not activated | `0bf5cf6d` | Synthetic positive/negative regressions committed; maintainer verification pending. Rule-level semantics and runtime routing remain outside importer scope. |
+
+
+| 2026-12-19 | Step 3 / Step 7 | Added bounded root-object preservation for sing-box `dns` configuration, including DNS-only documents; malformed root types are rejected and import reports explicitly state DNS configuration is not activated | `0f1bba07`, `bf6fa86d` | Synthetic positive/negative and detection regressions committed; maintainer verification pending. Nested DNS server/rule semantics and runtime DNS behavior remain unaudited. |
