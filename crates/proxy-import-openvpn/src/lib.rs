@@ -131,7 +131,12 @@ fn parse_profile_flat(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), &'st
         let key = key.to_ascii_lowercase();
         let rest = parts.collect::<Vec<_>>();
         match key.as_str() {
-            "client" => is_client = true,
+            "client" => {
+                if !rest.is_empty() {
+                    return Err("OpenVPN client directive does not accept arguments");
+                }
+                is_client = true;
+            },
             "remote" => {
                 if remotes.len() >= MAX_REMOTES {
                     return Err("OpenVPN profile contains too many remote endpoints");
