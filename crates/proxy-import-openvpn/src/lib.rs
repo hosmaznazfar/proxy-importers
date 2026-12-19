@@ -630,22 +630,55 @@ fn validate_port_directive(
     Ok(())
 }
 
-/// Expand ordered OpenVPN connection blocks while preserving OpenVPN's forward-only
-/// global-default behavior. Global remote directives are not inherited by connection blocks.
+fn is_connection_option(key: &str) -> bool {
+    matches!(
+        key,
+        "bind"
+            | "connect-retry"
+            | "connect-retry-max"
+            | "connect-timeout"
+            | "explicit-exit-notify"
+            | "float"
+            | "fragment"
+            | "http-proxy"
+            | "http-proxy-option"
+            | "key-direction"
+            | "link-mtu"
+            | "local"
+            | "lport"
+            | "mssfix"
+            | "mtu-disc"
+            | "nobind"
+            | "port"
+            | "proto"
+            | "remote"
+            | "rport"
+            | "socks-proxy"
+            | "tls-auth"
+            | "tls-crypt"
+            | "tls-crypt-v2"
+            | "tun-mtu"
+            | "tun-mtu-extra"
+    )
+}
+
+/// Expand ordered OpenVPN connection blocks. Only connection-scoped options use
+/// forward-only defaults; profile-wide settings and credentials apply to every block.
 fn parse_profile_detailed(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), &'static str> {
     let input = input.strip_prefix('\u{feff}').unwrap_or(input);
     if input.len() > MAX_PROFILE_BYTES {
         return Err("OpenVPN profile exceeds the 2 MiB limit");
     }
-    let mut defaults = Vec::<String>::new();
+    let mut global_settings = Vec::<String>::new();
     let mut global_material = Vec::<String>::new();
+    let mut connection_defaults = Vec::<String>::new();
     let mut active_global_material: Option<(String, Vec<String>)> = None;
+    let mut active_connection_material: Option<(String, Vec<String>)> = None;
     let mut profiles = Vec::<(Vec<String>, Vec<String>)>::new();
     let mut current = Vec::<String>::new();
     let mut in_connection = false;
     let mut saw_connection = false;
     let mut outside_remote = false;
-    let mut outside_remotes = Vec::<String>::new();
 
     for line in input.lines() {
         let trimmed = line.trim();
@@ -653,15 +686,31 @@ fn parse_profile_detailed(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), 
             let closes_block = {
                 let (block, contents) = active_global_material
                     .as_mut()
-                    .expect("active material block");
+                    .expect("active profile material block");
                 contents.push(line.to_owned());
                 trimmed.eq_ignore_ascii_case(&format!("</{block}>"))
             };
             if closes_block {
                 let (_, mut contents) = active_global_material
                     .take()
-                    .expect("active material block");
+                    .expect("active profile material block");
                 global_material.append(&mut contents);
+            }
+            continue;
+        }
+        if active_connection_material.is_some() {
+            let closes_block = {
+                let (block, contents) = active_connection_material
+                    .as_mut()
+                    .expect("active connection material block");
+                contents.push(line.to_owned());
+                trimmed.eq_ignore_ascii_case(&format!("</{block}>"))
+            };
+            if closes_block {
+                let (_, mut contents) = active_connection_material
+                    .take()
+                    .expect("active connection material block");
+                connection_defaults.append(&mut contents);
             }
             continue;
         }
@@ -673,6 +722,10 @@ fn parse_profile_detailed(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), 
             let block = trimmed[1..trimmed.len() - 1].to_ascii_lowercase();
             if matches!(block.as_str(), "ca" | "cert" | "key" | "auth-user-pass") {
                 active_global_material = Some((block, vec![line.to_owned()]));
+                continue;
+            }
+            if matches!(block.as_str(), "tls-auth" | "tls-crypt" | "tls-crypt-v2") {
+                active_connection_material = Some((block, vec![line.to_owned()]));
                 continue;
             }
         }
@@ -699,36 +752,39 @@ fn parse_profile_detailed(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), 
             if !in_connection {
                 return Err("OpenVPN profile contains an unmatched </connection> block");
             }
-                profiles.push((defaults.clone(), std::mem::take(&mut current)));
+            profiles.push((connection_defaults.clone(), std::mem::take(&mut current)));
             in_connection = false;
             continue;
         }
         if in_connection {
+            if !trimmed.is_empty() && !trimmed.starts_with('#') && !trimmed.starts_with(';') {
+                let key = trimmed.split_whitespace().next().unwrap_or_default().to_ascii_lowercase();
+                if !is_connection_option(&key) {
+                    return Err("OpenVPN profile contains a directive that is not valid inside a <connection> block");
+                }
+            }
             current.push(line.to_owned());
-        } else if trimmed
-            .split_whitespace()
-            .next()
-            .is_some_and(|key| key.eq_ignore_ascii_case("remote"))
-        {
-            // OpenVPN excludes remote from the defaults inherited by connection blocks.
-            outside_remote = true;
-            outside_remotes.push(line.to_owned());
         } else {
-            // Defaults are snapshotted at each block opening, so later globals only
-            // affect subsequent connection profiles.
-            defaults.push(line.to_owned());
+            let key = trimmed.split_whitespace().next().unwrap_or_default();
+            if key.eq_ignore_ascii_case("remote") {
+                // OpenVPN excludes remote from defaults inherited by connection blocks.
+                outside_remote = true;
+            } else if is_connection_option(&key.to_ascii_lowercase()) {
+                connection_defaults.push(line.to_owned());
+            } else {
+                // Non-connection options are profile-wide regardless of their position.
+                global_settings.push(line.to_owned());
+            }
         }
     }
-    if active_global_material.is_some() {
-        return Err("OpenVPN profile has an unterminated inline credential or certificate block");
+    if active_global_material.is_some() || active_connection_material.is_some() {
+        return Err("OpenVPN profile has an unterminated inline credential or TLS key block");
     }
     if in_connection {
         return Err("OpenVPN profile has an unterminated <connection> block");
     }
     if !saw_connection {
-        defaults.extend(global_material);
-        defaults.extend(outside_remotes);
-        return parse_profile_flat(&defaults.join("\n"));
+        return parse_profile_flat(input);
     }
 
     let mut nodes = Vec::new();
@@ -737,12 +793,16 @@ fn parse_profile_detailed(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), 
         ignored.insert("remote outside <connection>".into());
     }
     for (profile_defaults, profile_lines) in profiles {
-        let mut merged = profile_defaults.join("\n");
+        let mut merged = global_settings.join("\n");
         if !merged.is_empty() {
             merged.push('\n');
         }
         merged.push_str(&global_material.join("\n"));
         if !global_material.is_empty() {
+            merged.push('\n');
+        }
+        merged.push_str(&profile_defaults.join("\n"));
+        if !profile_defaults.is_empty() {
             merged.push('\n');
         }
         merged.push_str(&profile_lines.join("\n"));
@@ -755,9 +815,6 @@ fn parse_profile_detailed(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), 
     }
     if nodes.is_empty() {
         return Err("OpenVPN profile must contain at least one remote inside a <connection> block");
-    }
-    if nodes.len() > MAX_REMOTES {
-        return Err("OpenVPN profile contains too many remote endpoints");
     }
     Ok((nodes, ignored.into_iter().collect()))
 }
