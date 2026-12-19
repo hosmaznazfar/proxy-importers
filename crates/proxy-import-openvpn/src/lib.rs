@@ -415,9 +415,6 @@ fn parse_profile_flat(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), &'st
     }
     validate_directive_options(&directives)?;
     validate_port_directive(&directives)?;
-    if let Some(value) = directives.get("connect-timeout") {
-        ignored_directives.insert(format!("connect-timeout={value}s"));
-    }
     let proto_value = directives.get("proto").map(String::as_str).unwrap_or("udp");
     let (proto, family_restricted) = normalize_transport(proto_value)?;
     if family_restricted {
@@ -506,6 +503,9 @@ fn parse_profile_flat(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), &'st
 
     let mut nodes = Vec::with_capacity(remotes.len());
     for (host, remote_port, remote_proto) in remotes {
+        if let Some(value) = directives.get("connect-timeout") {
+            ignored_directives.insert(format!("connect-timeout={value}s for {host}"));
+        }
         let mut node_entries = entries.clone();
         if let Some(remote_proto) = remote_proto {
             let (remote_proto, family_restricted) = normalize_transport(&remote_proto)?;
