@@ -669,7 +669,11 @@ fn parse_xray_stream_settings(
                     .get("password")
                     .or_else(|| settings.get("publicKey"))
                     .and_then(Value::as_str)
-                    .is_some_and(str::is_empty)
+                    .is_none_or(str::is_empty)
+                || settings
+                    .get("fingerprint")
+                    .and_then(Value::as_str)
+                    .is_none_or(str::is_empty)
             {
                 return None;
             }
