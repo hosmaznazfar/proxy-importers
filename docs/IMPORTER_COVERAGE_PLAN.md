@@ -257,3 +257,6 @@ Append one entry for each meaningful implementation commit. Record the repositor
 
 
 | 2026-12-19 | Step 3 | Extended sing-box outbound TLS schema checks to cover the official cipher-suite enum, certificate and client-key material/path shapes, boolean TLS fragment flag and fallback-delay type, deprecated record-fragment boolean, kernel TLS flags, handshake-timeout type and spoof string; added positive/negative regression coverage | `034143ba` | Source-backed against the sing-box TLS outbound schema; focused regression, formatting, full workspace tests and warning-denied Clippy pending maintainer verification. These fields are preserved opaquely and do not imply destination-core activation. |
+
+
+| 2026-12-19 | Step 3 / Step 7 | Added bounded, opaque archival for sing-box `endpoints` sections, including endpoint-only JSON documents; malformed endpoint envelopes are rejected, and the report explicitly says endpoint objects are profile data rather than standalone proxy nodes | `5b16b10f`, `f5f70185`, `f0404853` | Upstream endpoint model is separate from outbounds. Implementation and synthetic positive/negative regressions are committed; maintainer verification pending. No endpoint execution, tunnel activation, or destination-core support is implied. |
