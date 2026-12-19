@@ -413,9 +413,6 @@ fn parse_profile_flat(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), &'st
         if blocks.contains_key("tls-crypt") || blocks.contains_key("tls-crypt-v2") {
             return Err("OpenVPN tls-auth conflicts with tls-crypt modes");
         }
-        if !tls_auth.trim().is_empty() && !directives.contains_key("key-direction") {
-            // Mihomo supports bidirectional mode without a direction; preserve absence.
-        }
     }
     if blocks.contains_key("tls-crypt") && blocks.contains_key("tls-crypt-v2") {
         return Err("OpenVPN tls-crypt and tls-crypt-v2 are mutually exclusive");
@@ -943,20 +940,38 @@ impl Importer for OpenVpnImporter {
         };
         doc.nodes = nodes;
         let safe_option_keys = [
-            "proto", "udp", "cipher", "data-ciphers", "data-ciphers-fallback",
-            "auth", "comp-lzo", "key-direction", "ping", "ping-restart",
-            "tran-window", "dev", "mtu",
+            "proto",
+            "udp",
+            "cipher",
+            "data-ciphers",
+            "data-ciphers-fallback",
+            "auth",
+            "comp-lzo",
+            "key-direction",
+            "ping",
+            "ping-restart",
+            "tran-window",
+            "dev",
+            "mtu",
         ];
-        let connections = doc.nodes.iter().map(|node| {
-            let options = safe_option_keys.iter().filter_map(|key| {
-                node.option(key).map(|value| ((*key).to_owned(), value.clone()))
-            }).collect::<serde_json::Map<_, _>>();
-            serde_json::json!({
-                "server": node.server,
-                "port": node.port,
-                "options": options,
+        let connections = doc
+            .nodes
+            .iter()
+            .map(|node| {
+                let options = safe_option_keys
+                    .iter()
+                    .filter_map(|key| {
+                        node.option(key)
+                            .map(|value| ((*key).to_owned(), value.clone()))
+                    })
+                    .collect::<serde_json::Map<_, _>>();
+                serde_json::json!({
+                    "server": node.server.clone(),
+                    "port": node.port,
+                    "options": options,
+                })
             })
-        }).collect::<Vec<_>>();
+            .collect::<Vec<_>>();
         let mut profile_fields = std::collections::BTreeMap::new();
         profile_fields.insert(
             "archive_kind".into(),
