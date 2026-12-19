@@ -551,7 +551,6 @@ fn parse_profile_flat(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), &'st
     Ok((nodes, ignored_directives.into_iter().collect()))
 }
 
-
 fn normalize_transport(value: &str) -> Result<(&'static str, bool), &'static str> {
     match value.to_ascii_lowercase().as_str() {
         "udp" | "udp-client" => Ok(("udp", false)),
@@ -561,7 +560,6 @@ fn normalize_transport(value: &str) -> Result<(&'static str, bool), &'static str
         _ => Err("OpenVPN transport must select a supported TCP or UDP client mode"),
     }
 }
-
 
 fn valid_cipher(value: &str) -> bool {
     matches!(
@@ -1391,7 +1389,6 @@ fixture-password
         );
         assert!(parse_profile(&input).is_err());
     }
-
 
     #[test]
     fn normalizes_openvpn_transport_aliases_without_claiming_ip_family_support() {
