@@ -1153,6 +1153,33 @@ mod tests {
     }
 
     #[test]
+    fn xray_reality_accepts_password_alias_and_rejects_invalid_client_fields() {
+        let valid = r#"{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"reality.fixture.invalid","port":443,"users":[{"id":"synthetic"}]}]},"streamSettings":{"network":"tcp","security":"reality","realitySettings":{"password":"synthetic-public-key","shortId":"a1b2","fingerprint":"chrome"}}}]}"#;
+        let parsed = parse_profile(valid).unwrap();
+        assert_eq!(
+            parsed[0].option("pbk").and_then(Value::as_str),
+            Some("synthetic-public-key")
+        );
+
+        for reality in [
+            r#"{"password":"new-key","publicKey":"old-key"}"#,
+            r#"{"password":"","shortId":"a1"}"#,
+            r#"{"password":"key","shortId":"abc"}"#,
+            r#"{"password":"key","shortId":"gg"}"#,
+            r#"{"password":"key","shortId":"0123456789abcdef00"}"#,
+            r#"{"password":"key","shortId":"a1","show":true}"#,
+            r#"{"password":"key","shortId":"a1","allowInsecure":true}"#,
+        ] {
+            let input = format!(
+                r#"{{"outbounds":[{{"protocol":"vless","settings":{{"vnext":[{{"address":"reality.fixture.invalid","port":443,"users":[{{"id":"synthetic"}}]}}]}},"streamSettings":{{"network":"tcp","security":"reality","realitySettings":{reality}}}}}]}}"#
+            );
+            let parsed = parse_profile_detailed(&input).unwrap();
+            assert!(parsed.nodes.is_empty(), "{reality}");
+            assert_eq!(parsed.skipped.len(), 1, "{reality}");
+        }
+    }
+
+    #[test]
     fn rejects_json_documents_over_input_limit() {
         let input = " ".repeat(MAX_JSON_INPUT_BYTES + 1);
         assert_eq!(
