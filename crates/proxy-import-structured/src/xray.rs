@@ -1800,7 +1800,7 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
             value: mux.clone(),
         });
     }
-    let flow = if flattened {
+    let flow = if flattened || p == Protocol::Trojan {
         s.get("flow")
     } else {
         user.and_then(|u| u.get("flow"))
@@ -2127,6 +2127,18 @@ mod finalmask_schema_tests {
             }
         });
         assert!(parse_xray(&shadowsocks).is_some());
+        let shadowsocks_2022 = serde_json::json!({
+            "protocol": "shadowsocks",
+            "settings": {
+                "servers": [{
+                    "address": "ss2022.fixture.invalid",
+                    "port": 8388,
+                    "method": "2022-blake3-aes-256-gcm",
+                    "password": "redacted-key"
+                }]
+            }
+        });
+        assert!(parse_xray(&shadowsocks_2022).is_some());
         let invalid_shadowsocks = serde_json::json!({
             "protocol": "shadowsocks",
             "settings": {
