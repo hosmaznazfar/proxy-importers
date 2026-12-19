@@ -36,6 +36,23 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
         .map(parse_query_entries)
         .transpose()?
         .unwrap_or_default();
+    // Xray share links commonly use the short `fm` query alias for
+    // FinalMask. Normalize it into the core-neutral option name and parse
+    // its JSON payload so adapters receive the structured object, not a
+    // JSON-encoded string. Keep malformed payloads intact for validation.
+    if protocol == Protocol::Vless {
+        for entry in &mut entries {
+            if entry.key == "fm" {
+                entry.key = "finalmask".into();
+            }
+            if entry.key == "finalmask"
+                && let Some(raw) = entry.value.as_str()
+                && let Ok(parsed) = serde_json::from_str(raw)
+            {
+                entry.value = parsed;
+            }
+        }
+    }
     if protocol == Protocol::WireGuard {
         for entry in &mut entries {
             entry.key = match entry.key.as_str() {
@@ -207,6 +224,42 @@ fn non_empty_secret(value: String) -> Option<SecretString> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn normalizes_vless_finalmask_alias_and_parses_its_json_payload() {
+        let node = parse(
+            "vless://uuid@example.com:443?fm=%7B%22tcp%22%3A%7B%22fragment%22%3A%7B%22packets%22%3A%221%22%7D%7D%7D",
+            Protocol::Vless,
+        )
+        .unwrap();
+
+        assert_eq!(
+            node.option_entries[0].key,
+            "finalmask"
+        );
+        assert_eq!(
+            node.option("finalmask"),
+            Some(&serde_json::json!({
+                "tcp": {
+                    "fragment": {
+                        "packets": "1"
+                    }
+                }
+            }))
+        );
+    }
+
+    #[test]
+    fn preserves_malformed_vless_finalmask_payload_for_adapter_validation() {
+        let node = parse(
+            "vless://uuid@example.com:443?fm=%7Bnot-json%7D",
+            Protocol::Vless,
+        )
+        .unwrap();
+
+        assert_eq!(node.option_entries[0].key, "finalmask");
+        assert_eq!(node.option("finalmask").and_then(|value| value.as_str()), Some("{not-json}"));
+    }
 
     #[test]
     fn reports_out_of_range_or_malformed_ports_as_invalid_port() {
