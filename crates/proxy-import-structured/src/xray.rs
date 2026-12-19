@@ -22,9 +22,11 @@ fn parse_xray_stream_settings(
         stream,
         &[
             "network",
+            "method",
             "security",
             "finalmask",
             "tcpSettings",
+            "kcpSettings",
             "tlsSettings",
             "realitySettings",
             "wsSettings",
@@ -44,14 +46,42 @@ fn parse_xray_stream_settings(
         }
         push_option(&mut entries, "finalmask", finalmask);
     }
-    let network = match object.get("network") {
-        Some(value) => value.as_str()?,
-        None => "tcp",
+    // Xray's current schema calls this field "method"; older configs use
+    // "network". Accept both spellings, but never resolve conflicting aliases.
+    let network_value = object.get("network").and_then(Value::as_str);
+    let method_value = object.get("method").and_then(Value::as_str);
+    if object.get("network").is_some_and(|value| !value.is_string())
+        || object.get("method").is_some_and(|value| !value.is_string())
+    {
+        return None;
+    }
+    let normalize_method = |value: &str| match value {
+        "tcp" | "raw" => Some("raw"),
+        "ws" | "websocket" => Some("websocket"),
+        "kcp" | "mkcp" => Some("mkcp"),
+        "grpc" | "httpupgrade" | "xhttp" | "hysteria" => Some(value),
+        _ => None,
+    };
+    let network = match (network_value, method_value) {
+        (Some(network), Some(method)) => {
+            let network = normalize_method(network)?;
+            let method = normalize_method(method)?;
+            if network != method {
+                return None;
+            }
+            method
+        }
+        (Some(network), None) => normalize_method(network)?,
+        (None, Some(method)) => normalize_method(method)?,
+        (None, None) => "raw",
     };
     if network != "hysteria" && object.contains_key("hysteriaSettings") {
         return None;
     }
-    if !matches!(network, "tcp" | "raw") {
+    if network != "mkcp" && object.contains_key("kcpSettings") {
+        return None;
+    }
+    if !matches!(network, "raw") {
         push_string_option(
             &mut entries,
             if protocol == Protocol::Vmess {
@@ -63,13 +93,14 @@ fn parse_xray_stream_settings(
         );
     }
     match network {
-        "tcp" | "raw" => {
+        "raw" => {
             if [
                 "wsSettings",
                 "grpcSettings",
                 "httpSettings",
                 "httpupgradeSettings",
                 "xhttpSettings",
+                "kcpSettings",
             ]
             .iter()
             .any(|key| object.contains_key(*key))
@@ -129,6 +160,63 @@ fn parse_xray_stream_settings(
             push_string_option(&mut entries, "ed", settings.get("maxEarlyData"));
             push_string_option(&mut entries, "eh", settings.get("earlyDataHeaderName"));
             push_string_option(&mut entries, "host", settings.get("host").or(header_host));
+        }
+        "mkcp" => {
+            if [
+                "tcpSettings",
+                "wsSettings",
+                "grpcSettings",
+                "httpSettings",
+                "httpupgradeSettings",
+                "xhttpSettings",
+            ]
+            .iter()
+            .any(|key| object.contains_key(*key))
+            {
+                return None;
+            }
+            let settings = object.get("kcpSettings");
+            if let Some(settings) = settings {
+                if !has_only_keys(
+                    settings,
+                    &[
+                        "mtu",
+                        "tti",
+                        "uplinkCapacity",
+                        "downlinkCapacity",
+                        "cwndMultiplier",
+                        "maxSendingWindow",
+                    ],
+                ) || [
+                    "mtu",
+                    "tti",
+                    "uplinkCapacity",
+                    "downlinkCapacity",
+                    "cwndMultiplier",
+                    "maxSendingWindow",
+                ]
+                .iter()
+                .any(|key| settings.get(*key).is_some_and(|value| value.as_u64().is_none()))
+                {
+                    return None;
+                }
+                let mtu = settings.get("mtu").and_then(Value::as_u64);
+                let tti = settings.get("tti").and_then(Value::as_u64);
+                let uplink = settings.get("uplinkCapacity").and_then(Value::as_u64);
+                let downlink = settings.get("downlinkCapacity").and_then(Value::as_u64);
+                let cwnd = settings.get("cwndMultiplier").and_then(Value::as_u64);
+                let max_window = settings.get("maxSendingWindow").and_then(Value::as_u64);
+                if mtu.is_some_and(|value| !(576..=1460).contains(&value))
+                    || tti.is_some_and(|value| !(10..=100).contains(&value))
+                    || cwnd.is_some_and(|value| value < 1)
+                    || mtu.zip(max_window).is_some_and(|(mtu, window)| window < mtu)
+                {
+                    return None;
+                }
+                // Keep the complete typed object intact; individual adapters can
+                // decide which mKCP tuning fields they can represent.
+                push_option(&mut entries, "kcpSettings", settings);
+            }
         }
         "grpc" => {
             if [
@@ -356,7 +444,7 @@ fn parse_xray_stream_settings(
     }
 
     if let Some(settings) = object.get("tcpSettings") {
-        if !matches!(network, "tcp" | "raw") || !has_only_keys(settings, &["header"]) {
+        if network != "raw" || !has_only_keys(settings, &["header"]) {
             return None;
         }
         if let Some(header) = settings.get("header") {
