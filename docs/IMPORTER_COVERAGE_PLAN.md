@@ -141,6 +141,7 @@ Work from the coverage matrix, in small format-specific increments:
 
 This step coordinates with, but does not replace, Proxyctl's existing core-expansion plan.
 
+- [x] Verified the Mihomo Hysteria v1 importer-to-adapter path end to end: source `hop-interval` spelling is accepted, bandwidth remains correctly typed for Mihomo, focused regressions pass, and the maintainer reports the complete Proxyctl all-target/all-feature test suite plus warning-denied Clippy pass. This closes this Hysteria v1 adapter slice only; broader per-field and native-validator coverage remains open.
 - [ ] Keep Proxyctl consuming published importer crates; any temporary local `[patch.crates-io]` override remains local/uncommitted and must not leak into repository commits.
 - [ ] Confirm Proxyctl persists every normalized node field it claims to support; keep explicit warnings for profile-level data it does not persist.
 - [ ] For every core adapter, maintain a separate protocol/field compatibility matrix with `supported`, `unsupported`, and `invalid` outcomes.
