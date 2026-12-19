@@ -36,6 +36,7 @@ fn parse_xray_stream_settings(
             "httpupgradeSettings",
             "xhttpSettings",
             "hysteriaSettings",
+            "sockopt",
         ],
     ) {
         return None;
@@ -46,6 +47,15 @@ fn parse_xray_stream_settings(
             return None;
         }
         push_option(&mut entries, "finalmask", finalmask);
+    }
+    // Preserve Xray socket options as one source-specific object. Their fields
+    // can change routing, DNS resolution, interface binding, or privileged
+    // socket behavior; importer retention is not permission to activate them.
+    if let Some(sockopt) = object.get("sockopt") {
+        if !sockopt.is_object() {
+            return None;
+        }
+        push_option(&mut entries, "xraySockopt", sockopt);
     }
     // Xray's current schema calls this field "method"; older configs use
     // "network". Accept both spellings, but never resolve conflicting aliases.
