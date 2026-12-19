@@ -165,7 +165,7 @@ Therefore:
 - profile-aware execution of groups, rules, DNS, endpoint graphs, routing and tunnel semantics is still a separate capability;
 - the import archive must not be presented as if those settings are active.
 
-## 4. Source-format coverage matrix
+## 6. Source-format coverage matrix
 
 | Source format | Current implementation | Confirmed limits / next audit |
 |---|---|---|
@@ -179,7 +179,7 @@ Therefore:
 | AmneziaWG `.conf` | Dedicated AWG field recognition/preservation | Runtime-specific compatibility/version handling; never assume ordinary WireGuard equivalence. |
 | Mobile proprietary formats | Multiple generation-specific decoders and generic cleartext fallbacks | See the carried-forward backlog in `IMPORTER_COVERAGE_PLAN.md` and `FORMAT_STATUS.md`; no lock bypass or undocumented decoder. |
 
-## 5. Field-level matrix — audit backlog
+## 7. Field-level matrix — audit backlog
 
 The following field families must be marked individually for each applicable source importer. "Protocol supported" is not sufficient.
 
@@ -201,7 +201,7 @@ The following field families must be marked individually for each applicable sou
 | Profile sections / groups / rules / DNS | Not currently fully imported | Not currently fully imported | Not imported from full profile | Not applicable | Preserve source profile graph and report Proxyctl persistence limitations. |
 | Source-native extension objects | Namespaced TLS options | FinalMask and XHTTP extra | ShadowTLS/Restls/JLS and extension maps | Repeated query entries | Provenance, version, structured JSON values and forward compatibility. |
 
-## 6. Upstream reference links
+## 8. Upstream reference links
 
 ### sing-box
 - [1.14 changelog](https://sing-box.sagernet.org/changelog/)
@@ -233,7 +233,7 @@ The following field families must be marked individually for each applicable sou
 - [v2rayN upstream](https://github.com/2dust/v2rayN)
 - [Throne upstream](https://github.com/throneproj/Throne)
 
-## 7. Matrix change control
+## 9. Matrix change control
 
 - Update a cell only after inspecting the exact importer implementation and its tests.
 - Attach the exact upstream documentation/version and, where applicable, a native-validator fixture.
