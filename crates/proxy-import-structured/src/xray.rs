@@ -65,8 +65,8 @@ fn valid_xray_finalmask(value: &Value) -> bool {
         || !optional_bool(quic.get("debug"))
         || !optional_string(quic.get("bbrProfile"))
         || !optional_bool(quic.get("brutalDisableLossCompensation"))
-        || !optional_number(quic.get("brutalUp"))
-        || !optional_number(quic.get("brutalDown"))
+        || !optional_string(quic.get("brutalUp"))
+        || !optional_string(quic.get("brutalDown"))
         || !optional_number(quic.get("initStreamReceiveWindow"))
         || !optional_number(quic.get("maxStreamReceiveWindow"))
         || !optional_number(quic.get("initConnectionReceiveWindow"))
@@ -1387,6 +1387,8 @@ mod finalmask_schema_tests {
                     "quicParams": {
                         "congestion": "bbr",
                         "bbrProfile": "standard",
+                        "brutalUp": "10 Mbps",
+                        "brutalDown": "50 Mbps",
                         "debug": false,
                         "initStreamReceiveWindow": 65536,
                         "maxIdleTimeout": 30,
