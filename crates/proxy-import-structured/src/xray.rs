@@ -26,6 +26,7 @@ fn parse_xray_stream_settings(
             "security",
             "finalmask",
             "tcpSettings",
+            "rawSettings",
             "kcpSettings",
             "tlsSettings",
             "realitySettings",
@@ -165,6 +166,7 @@ fn parse_xray_stream_settings(
         "mkcp" => {
             if [
                 "tcpSettings",
+                "rawSettings",
                 "wsSettings",
                 "grpcSettings",
                 "httpSettings",
@@ -444,8 +446,16 @@ fn parse_xray_stream_settings(
         _ => return None,
     }
 
-    if let Some(settings) = object.get("tcpSettings") {
-        if network != "raw" || !has_only_keys(settings, &["header"]) {
+    if object.contains_key("tcpSettings") && object.contains_key("rawSettings") {
+        return None;
+    }
+    if let Some(settings) = object.get("rawSettings").or_else(|| object.get("tcpSettings")) {
+        if network != "raw"
+            || !has_only_keys(settings, &["header", "acceptProxyProtocol"])
+            || !optional_bool(settings.get("acceptProxyProtocol"))
+            // acceptProxyProtocol is inbound-only; this importer parses outbounds.
+            || settings.get("acceptProxyProtocol").and_then(Value::as_bool) == Some(true)
+        {
             return None;
         }
         if let Some(header) = settings.get("header") {
