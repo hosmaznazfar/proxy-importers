@@ -888,15 +888,29 @@ mod tests {
     #[test]
     fn sip008_plugin_opts_and_server_id_are_preserved() {
         let input = r#"{"version":1,"servers":[{"id":"00000000-0000-4000-8000-000000000008","server":"sip008-plugin.fixture.invalid","server_port":8388,"method":"chacha20-ietf-poly1305","password":"synthetic-password","plugin":"obfs-local","plugin_opts":"obfs=http;obfs-host=cdn.fixture.invalid"}]}"#;
-        let parsed = parse_profile(input).unwrap();
-        assert_eq!(parsed.len(), 1);
+        let doc = StructuredJsonImporter
+            .import(
+                &ImportInput {
+                    name: Some("servers.json"),
+                    bytes: input.as_bytes(),
+                },
+                &ImportOptions::default(),
+            )
+            .unwrap();
+        assert_eq!(doc.nodes.len(), 1);
         assert_eq!(
-            parsed[0].option("plugin").and_then(Value::as_str),
+            doc.nodes[0].option("plugin").and_then(Value::as_str),
             Some("obfs-local;obfs=http;obfs-host=cdn.fixture.invalid")
         );
+        assert!(doc.nodes[0].option("sip008_id").is_none());
+        assert_eq!(doc.source.as_ref().unwrap().format, "sip008");
+        let profile = doc.profile.unwrap();
+        let sip008 = &profile.sections["sip008"].fields;
+        assert_eq!(sip008["version"], serde_json::json!(1));
+        assert_eq!(sip008["server_ids"][0]["index"], serde_json::json!(1));
         assert_eq!(
-            parsed[0].option("sip008_id").and_then(Value::as_str),
-            Some("00000000-0000-4000-8000-000000000008")
+            sip008["server_ids"][0]["id"],
+            "00000000-0000-4000-8000-000000000008"
         );
 
         for server in [
