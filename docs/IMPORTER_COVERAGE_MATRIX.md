@@ -1,0 +1,161 @@
+# Importer protocol and field coverage matrix
+
+**Status:** Preliminary evidence matrix — review required  
+**Evidence date:** 2026-12-19  
+**Companion plan:** [IMPORTER_COVERAGE_PLAN.md](IMPORTER_COVERAGE_PLAN.md)  
+**Purpose:** Separate source-runtime capabilities, importer parser behavior, normalized-model preservation, and destination-core compatibility. This is not a blanket compatibility promise.
+
+## 1. Version and evidence baseline
+
+| Source/runtime | Version baseline | Evidence and scope | Confidence / caveat |
+|---|---|---|---|
+| sing-box | **1.14.10 stable** (2026-12-18) | [Official changelog](https://sing-box.sagernet.org/changelog/), [outbound types](https://sing-box.sagernet.org/configuration/outbound/), [endpoint types](https://sing-box.sagernet.org/configuration/endpoint/) | Official stable docs. No official LTS designation established; call it latest stable, not LTS. |
+| sing-box prerelease | 1.15.0-beta.2 observed 2026-12-19 | [GitHub releases](https://github.com/SagerNet/sing-box/releases) | Keep beta/alpha capabilities in a separate prerelease column; never count them as 1.14.10 stable. |
+| Xray-core | **v26.11.9** (2026-11-09) | [Official releases](https://github.com/XTLS/Xray-core/releases), [outbound protocols](https://xtls.github.io/en/config/outbounds/), [transport matrix](https://xtls.github.io/en/config/transport.html) | Official docs list protocols and transport combinations; verify exact version behavior with its native validator. |
+| Mihomo | **v1.19.34** Proxyctl-managed; **v1.19.29** v2rayN-bundled comparison | [Official docs](https://wiki.metacubex.one/en/config/proxies/); local differential validation already recorded in [FORMAT_STATUS.md](FORMAT_STATUS.md) | Two locally checked versions; not proof for every release or every field. |
+| Concord | **v0.1.0+3** | [Upstream repository](https://github.com/concord-net/concord); see Proxyctl [CORE_EXPANSION_PLAN.md](https://github.com/hosmaznazfar/proxyctl/blob/main/docs/CORE_EXPANSION_PLAN.md) | Upstream type inventory is candidate-only; field support and native validation are separate. |
+| v2rayN | **8.0.2 local application binary** | Local URL-scheme inventory recorded in [FORMAT_STATUS.md](FORMAT_STATUS.md) | Scheme presence is not proof of GUI import behavior or Xray schema support. |
+| Throne | **1.4.5 local application binary** | Local URL-scheme inventory recorded in [FORMAT_STATUS.md](FORMAT_STATUS.md) | Same limitation: scheme inventory only. |
+| Mobile exporters | Version/generation-specific | [FORMAT_STATUS.md](FORMAT_STATUS.md) and [MOBILE_FORMAT_RESEARCH.md](MOBILE_FORMAT_RESEARCH.md) | Every proprietary format must be tracked by exact generation, lock state, licensing, and authorized fixture. |
+
+### Important sing-box distinctions
+
+- sing-box 1.14.10 is officially the stable 1.14 release observed on the evidence date. The 1.14.10 release notes are maintenance/fix focused; broad features such as OpenVPN client/server, OpenConnect client, and Snell arrived in 1.14.0.
+- OpenVPN and OpenConnect are **endpoints**, not ordinary proxy outbounds. WireGuard is represented as an endpoint in current configuration docs (and also appears in the outbound type list). The current importer parses outbound objects, not arbitrary endpoint graphs.
+- OpenConnect and OpenVPN endpoints can involve authentication, DNS pushed by the server, tunnel addresses, routing, and lifecycle state. They must not be flattened into a normal server/port proxy node without a model and consumer capable of representing those semantics.
+- MASQUE endpoint support and Tailcat belong to newer prerelease documentation/versions in the audited history; do not mark them as sing-box 1.14.10 stable coverage.
+- sing-box's outbound list includes service/selection/internal types such as direct, block, DNS, selector, and urltest. They are not all standalone remote proxy nodes.
+
+## 2. Status vocabulary
+
+| Code | Meaning |
+|---|---|
+| **D** | Dedicated source parser/schema exists for the listed shape; field-level completeness still needs evidence. |
+| **P** | Partial or constrained schema; explicit fields/variants are not all covered. |
+| **G** | Generic URL/envelope preservation only; not a dedicated protocol schema. |
+| **E** | Recognized source concept but endpoint/profile/chain/overlay semantics are not representable as a standalone `ProxyNode`. |
+| **—** | No dedicated parser path currently identified. |
+| **?** | Requires further source inspection or native validation before classification. |
+
+A D or P entry does not imply destination-core compatibility. A G entry does not imply protocol-specific settings were understood. A source schema may be supported by its upstream runtime but not by our importer.
+
+## 3. Protocol-level importer matrix — preliminary
+
+The matrix reflects current repository source inspection as of 2026-12-19. It is intentionally conservative. Field-level review is still required.
+
+| Normalized protocol | Share-link importer | sing-box JSON importer | Xray JSON importer | Mihomo YAML importer | Notes / follow-up |
+|---|---:|---:|---:|---:|---|
+| VLESS | D | D | D | D | Transport/TLS/REALITY/FinalMask/XHTTP field matrix still required. |
+| VMess | D | D | D | D | Mux, alterId/security, transports and TLS/REALITY need field-level comparison. |
+| Trojan | D | D | D | D | TLS, transports, mux and source-specific extensions need comparison. |
+| Shadowsocks | D | D | D | D | SIP008 and plugins need independent field audit; cipher/plugin semantics differ by core. |
+| ShadowsocksR | D | — | — | D | Generic protocol support in one runtime must not be inferred for others. |
+| Hysteria v1 / Xray Hysteria v2 transport | P | P | — | D | Important naming/schema mismatch: Xray documents `hysteria` outbound plus Hysteria transport settings; current parser explicitly rejects the Hysteria protocol mapping. |
+| Hysteria2 | D | D | ? | D | Xray's official outbound list documents Hysteria (version 2), not a separate Hysteria2 protocol name; inspect parser acceptance vs valid native Xray schema. |
+| TUIC | D | D | — | D | Xray parser explicitly rejects TUIC. |
+| AnyTLS | D | D | — | D | Xray parser explicitly rejects AnyTLS. |
+| SOCKS | D | D | D | D | SOCKS variants and authentication modes need source-specific checks. |
+| HTTP / HTTPS proxy | D | D | D | D | HTTPS proxy TLS and URL default-port semantics need tests. |
+| NaiveProxy | D | D | — | — | Mihomo 1.19.29/1.19.34 differential checks reject Naive; Xray importer explicitly rejects it. |
+| WireGuard | P | P | — | D | sing-box current configuration uses endpoint semantics; Xray has outbound; multiple peers/profile-level data and adapter conversion need careful treatment. |
+| Juicity | G | P | — | — | Share-link generic path; sing-box parser recognizes a protocol name but upstream stable outbound list does not list Juicity; Mihomo checked versions reject it. |
+| Snell | G | P | — | D | sing-box 1.14 adds Snell v4/v6; current parser maps some fields but must verify version, obfs, traffic shaping, userkey, and network. |
+| ShadowTLS | G | — | — | — | sing-box has a dedicated outbound; importer generic URL path cannot represent chained/outer-proxy semantics yet. |
+| SSH | G | — | — | D | sing-box has a dedicated outbound; current shared credential validation does not yet admit SSH as a structured sing-box node. |
+| Mieru | G | — | — | D | Mihomo requires transport; verify every transport, multiplexing, handshake, and traffic-pattern field. |
+| TrustTunnel | G | — | — | D | Mihomo-specific schema exists; do not assume other runtimes support it. |
+| MASQUE | G | — | — | D | sing-box support is endpoint/prerelease-sensitive; Xray has an outbound; model requires tunnel/address/DNS semantics beyond a generic URI. |
+| ShadowQUIC | G | — | — | D | Mihomo-only in current importer path; field/version-specific native validation required. |
+| Sudoku | G | — | — | D | Mihomo-only in current importer path; exact required fields and runtime version must remain explicit. |
+| OpenVPN | G | E | — | D | sing-box OpenVPN client is an endpoint, not a normal outbound. Dedicated `.ovpn` importer exists separately. |
+| OpenConnect | G | E | — | — | sing-box OpenConnect is an endpoint; Xray importer has no dedicated OpenConnect schema. |
+| DNSTT | G | — | — | — | Generic URI preservation only; Mihomo checked versions reject it. |
+| VayDNS | G | — | — | — | Generic URI preservation only; Mihomo checked versions reject it. |
+| MasterDNS | G | — | — | — | Generic URI preservation only; Mihomo checked versions reject it. |
+| PingTunnel | G | — | — | — | Generic URI preservation only; Mihomo checked versions reject it. |
+| Chain | G | — | — | — | Requires graph/detour/profile semantics; do not flatten into one proxy node. |
+
+**Interpretation warnings:**
+
+1. The structured sing-box parser's protocol-name mapping is broader than its complete schema support. For example, the common protocol mapper recognizes only a defined subset; nested TLS/transport parsers use strict allowlists; and credentials validation currently rejects several protocols that the mapper or model enum can name.
+2. The Xray structured parser uses a shared protocol mapper but explicitly rejects TUIC, AnyTLS, Hysteria, Naive, WireGuard, and Juicity. It does not map SSR. Its accepted `hysteria2` spelling requires a separate check against official Xray schema; do not count it as supported solely because a parser branch can construct a node.
+3. Mihomo's type-level parser coverage is comparatively broad, but it is not field-complete. The existing `FORMAT_STATUS.md` records native validator checks and version-specific rejections; the next audit must compare every mapped field with the corresponding official schema.
+4. Share-link D entries mean the scheme has a protocol-aware parser path; the G entries are explicitly warned by the importer as generic URL-field preservation. Neither establishes that every client's private URI extension is understood.
+5. The model's `Protocol` enum being able to name a type is not evidence that any importer parses it.
+
+## 4. Source-format coverage matrix
+
+| Source format | Current implementation | Confirmed limits / next audit |
+|---|---|---|
+| Share-link list / subscriptions | Dedicated URL parsing for common schemes, VMess JSON, Shadowsocks, SSR; generic URI path for several less common types; partial success and line diagnostics | Build per-scheme field matrix against current v2rayN/Throne and documented formats; separate URI envelope from protocol schema. |
+| sing-box JSON | Structured outbound extraction | Current implementation is not full-profile import and does not parse endpoint graphs; audit 1.14.10 outbound fields, endpoint distinction, TLS/REALITY, transports, mux, WireGuard, Snell and advanced options. |
+| Xray JSON | Structured outbound extraction | One remote server/user shape only; strict protocol allowlist; audit all supported outbound and streamSettings fields, including Hysteria/MASQUE and XHTTP/FinalMask. |
+| Mihomo / Clash YAML | `proxies[]` conversion | Does not import full groups/rules/DNS/providers/TUN/listener profile; field-level audit remains open for all proxy types. |
+| SIP008 JSON | Dedicated Shadowsocks list importer | Audit plugin string syntax, URI encoding, optional fields, duplicate behavior and downstream preservation. |
+| OpenVPN `.ovpn` | Dedicated bounded client-profile parser | Explicit conversion limits remain; broaden genuine fixture validation and retain client-local directives as warnings or fail-closed cases. |
+| WireGuard `.conf` / WGTunnel plain config | Dedicated parser; multiple peers and profile sections represented | Consumer persistence and per-core conversion of all peer/profile data need verification. |
+| AmneziaWG `.conf` | Dedicated AWG field recognition/preservation | Runtime-specific compatibility/version handling; never assume ordinary WireGuard equivalence. |
+| Mobile proprietary formats | Multiple generation-specific decoders and generic cleartext fallbacks | See the carried-forward backlog in `IMPORTER_COVERAGE_PLAN.md` and `FORMAT_STATUS.md`; no lock bypass or undocumented decoder. |
+
+## 5. Field-level matrix — audit backlog
+
+The following field families must be marked individually for each applicable source importer. "Protocol supported" is not sufficient.
+
+| Field family | sing-box JSON | Xray JSON | Mihomo YAML | Share links | Cross-model questions |
+|---|---|---|---|---|---|
+| Server, port, identity, password | Partial audit | Partial audit | Partial audit | Partial audit | Credential role and requiredness per protocol; secret-safe validation. |
+| TLS enablement, SNI, ALPN, fingerprint | Parser maps common subset | Parser maps common subset | Parser maps common subset | Query aliases vary | Preserve booleans, arrays and absent-vs-default semantics. |
+| REALITY | Structured nested object subset | Structured nested object subset | `reality-opts` subset | URI query aliases | X25519MLKEM768 / newer keys, spiderX, ML-DSA verification and core-specific constraints. |
+| ECH / certificate controls | Several advanced TLS fields retained namespaced | TLS pinning/verification subset | Not yet fully inventoried | Usually client-specific query values | Retain typed objects; do not stringify arrays/objects. |
+| Transports | WS, gRPC, HTTP/H2, HTTPUpgrade subset | RAW/TCP, WS, gRPC, HTTP/H2, HTTPUpgrade, XHTTP subset | WS, gRPC, H2, HTTPUpgrade, XHTTP subset | Common URI aliases | XHTTP `extra`, mode, FinalMask, headers and defaults; mKCP/Hysteria/MASQUE where source supports them. |
+| Mux / XUDP | Not yet fully inventoried | Mux subset | Not yet fully inventoried | Client-specific | Distinguish protocol-level mux from transport and UDP behavior. |
+| Shadowsocks plugins | Plugin string + plugin_opts | Not mapped by current Xray parser | Obfs plugin subset | SIP008/plugin URL variants | Plugin name/options syntax, nested values, unsupported plugin warnings. |
+| Hysteria/Hysteria2 | Some Hysteria speed/window and obfs fields; needs validation | Xray Hysteria schema mismatch; parser rejection | `up`, `down`, obfs, port hopping, TLS and Realm need audit | Query aliases | Numeric units, bandwidth values, obfs type/password, ports/hop interval, UDP. |
+| WireGuard | Legacy/outbound-shaped fields; current endpoint model differs | Official outbound exists but importer rejects | Required address, key, peer and routing fields | Generic URI path | Multiple peers, addresses, allowed IPs, reserved bytes, DNS, MTU, keepalive, routes and profile semantics. |
+| Snell | Version/PSK/userkey and mode partial | Not supported by Xray schema | Dedicated parser | Generic URL | v4 obfs and v6 shaping, v5 historical behavior, TCP/UDP. |
+| SSH | Not currently admitted as structured node | Not supported by Xray outbound schema | Dedicated parser | Generic URL | Password/private key/passphrase/host-key validation; never log secrets. |
+| OpenVPN/OpenConnect | Endpoint/profile model, not flat proxy node | No OpenConnect/OpenVPN outbound in current docs | OpenVPN proxy schema; OpenConnect unsupported in checked Mihomo | Generic URL only | Separate endpoint/profile representation, interactive auth, tunnel addresses/DNS/routes and lifecycle. |
+| UDP / UDP-over-stream | Partial per protocol | Partial per protocol | Partial per protocol | URI flags vary | Preserve UDP capability vs UDP-over-TCP/stream semantics distinctly. |
+| Profile sections / groups / rules / DNS | Not currently fully imported | Not currently fully imported | Not imported from full profile | Not applicable | Preserve source profile graph and report Proxyctl persistence limitations. |
+| Source-native extension objects | Namespaced TLS options | FinalMask and XHTTP extra | ShadowTLS/Restls/JLS and extension maps | Repeated query entries | Provenance, version, structured JSON values and forward compatibility. |
+
+## 6. Upstream reference links
+
+### sing-box
+- [1.14 changelog](https://sing-box.sagernet.org/changelog/)
+- [Outbound type list](https://sing-box.sagernet.org/configuration/outbound/)
+- [Endpoint type list](https://sing-box.sagernet.org/configuration/endpoint/)
+- [Snell outbound](https://sing-box.sagernet.org/configuration/outbound/snell/)
+- [SSH outbound](https://sing-box.sagernet.org/configuration/outbound/ssh/)
+- [ShadowTLS outbound](https://sing-box.sagernet.org/configuration/outbound/shadowtls/)
+- [OpenVPN client endpoint](https://sing-box.sagernet.org/configuration/endpoint/openvpn-client/)
+- [OpenConnect client endpoint](https://sing-box.sagernet.org/configuration/endpoint/openconnect/)
+- [WireGuard endpoint](https://sing-box.sagernet.org/configuration/endpoint/wireguard/)
+
+### Xray
+- [Outbound protocol list](https://xtls.github.io/en/config/outbounds/)
+- [Transport configuration matrix](https://xtls.github.io/en/config/transport.html)
+- [Hysteria outbound](https://xtls.github.io/en/config/outbounds/hysteria.html)
+- [Hysteria transport](https://xtls.github.io/en/config/transports/hysteria.html)
+- [WireGuard outbound](https://xtls.github.io/en/config/outbounds/wireguard.html)
+- [MASQUE outbound](https://xtls.github.io/en/config/outbounds/masque.html)
+- [VLESS outbound](https://xtls.github.io/en/config/outbounds/vless.html)
+
+### Mihomo
+- [Proxy configuration index](https://wiki.metacubex.one/en/config/proxies/)
+- [Hysteria2 proxy](https://wiki.metacubex.one/en/config/proxies/hysteria2/)
+- [VLESS proxy](https://wiki.metacubex.one/en/config/proxies/vless/)
+
+### Concord and client source formats
+- [Concord upstream](https://github.com/concord-net/concord)
+- [v2rayN upstream](https://github.com/2dust/v2rayN)
+- [Throne upstream](https://github.com/throneproj/Throne)
+
+## 7. Matrix change control
+
+- Update a cell only after inspecting the exact importer implementation and its tests.
+- Attach the exact upstream documentation/version and, where applicable, a native-validator fixture.
+- Record parser acceptance, normalization preservation, and runtime validation as separate evidence columns in future revisions.
+- Do not turn a generic URI preservation cell into D without dedicated schema tests.
+- Do not mark a protocol D solely because it appears in an enum, protocol-name mapper, upstream runtime list, or GUI URL-scheme inventory.
+- Keep unresolved and deferred rows visible until the maintainer explicitly accepts their limitation.
