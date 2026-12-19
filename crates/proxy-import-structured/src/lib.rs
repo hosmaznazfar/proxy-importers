@@ -925,6 +925,70 @@ mod tests {
         }
     }
 
+
+    #[test]
+    fn xray_tls_verification_and_reality_mldsa_options_are_preserved() {
+        let input = r#"{
+            "outbounds": [
+                {
+                    "protocol": "vless",
+                    "tag": "xray-tls-verification",
+                    "settings": {
+                        "vnext": [{
+                            "address": "tls.fixture.invalid",
+                            "port": 443,
+                            "users": [{"id": "synthetic-tls-user"}]
+                        }]
+                    },
+                    "streamSettings": {
+                        "network": "tcp",
+                        "security": "tls",
+                        "tlsSettings": {
+                            "serverName": "tls.fixture.invalid",
+                            "verifyPeerCertByName": "verify.fixture.invalid"
+                        }
+                    }
+                },
+                {
+                    "protocol": "vless",
+                    "tag": "xray-reality-mldsa",
+                    "settings": {
+                        "vnext": [{
+                            "address": "reality.fixture.invalid",
+                            "port": 443,
+                            "users": [{"id": "synthetic-reality-user"}]
+                        }]
+                    },
+                    "streamSettings": {
+                        "network": "tcp",
+                        "security": "reality",
+                        "realitySettings": {
+                            "serverName": "reality.fixture.invalid",
+                            "publicKey": "synthetic-public-key",
+                            "shortId": "0123456789abcdef",
+                            "mldsa65Verify": "synthetic-mldsa65-verification"
+                        }
+                    }
+                }
+            ]
+        }"#;
+
+        let parsed = parse_profile(input).unwrap();
+        assert_eq!(parsed.len(), 2);
+        assert_eq!(
+            parsed[0].option("vcn").and_then(Value::as_str),
+            Some("verify.fixture.invalid")
+        );
+        assert_eq!(
+            parsed[1].option("mldsa65Verify").and_then(Value::as_str),
+            Some("synthetic-mldsa65-verification")
+        );
+        assert_eq!(
+            parsed[1].option("pbk").and_then(Value::as_str),
+            Some("synthetic-public-key")
+        );
+    }
+
     #[test]
     fn rejects_json_documents_over_input_limit() {
         let input = " ".repeat(MAX_JSON_INPUT_BYTES + 1);
