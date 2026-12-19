@@ -21,7 +21,10 @@ fn valid_remote_host(host: &str) -> bool {
     if address.parse::<std::net::IpAddr>().is_ok() {
         return true;
     }
-    if address.contains(['[', ']', ':', '/', '\\']) {
+    if address
+        .chars()
+        .any(|ch| matches!(ch, '[' | ']' | ':' | '/' | '\\'))
+    {
         return false;
     }
     let hostname = address.strip_suffix('.').unwrap_or(address);
