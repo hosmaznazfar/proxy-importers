@@ -117,7 +117,7 @@ This table separates three outcomes:
 | sing-box ECH | ECH object is retained under `tls_ech` without nested semantic validation. | Opaque retention; not proof that all ECH config shapes are valid or usable downstream. | Validate nested ECH schema and consumer behavior. |
 | sing-box transport | Dedicated parser accepts only WS, gRPC, HTTP/H2 and HTTPUpgrade with narrow allowlists. | Partial normalized support. TCP is implicit; unsupported transport types including XHTTP are rejected. | Add XHTTP only after model/adapter semantics are agreed; fixture each transport and nested option. |
 | sing-box Hysteria v1 | Selected numeric `up_mbps`, `down_mbps`, deprecated receive windows and disable-MTU flag are string-normalized. Other root keys may remain opaque. | Partial. Current upstream also documents `up`, `down`, `server_ports`, `hop_interval`, QUIC fields and newer names; generic retention is not semantic support. | Preserve/normalize bandwidth units, hopping and QUIC settings explicitly; test current and deprecated forms. |
-| sing-box Hysteria2 | Password, selected root fields and simple obfs `type/password` are handled. | Partial. The importer now validates and preserves Gecko `min_packet_size/max_packet_size`; root-level hopping, BBR, Realm and other QUIC/dial settings may be opaque rather than interpreted. | Add versioned fixtures and classify Realm separately because it conflicts with server/port node semantics. |
+| sing-box Hysteria2 | Password, selected root fields and simple obfs `type/password` are handled. | Partial. The importer now validates Gecko `min_packet_size/max_packet_size` and normalizes them to the adapter's string-option contract; root-level hopping, BBR, Realm and other QUIC/dial settings may be opaque rather than interpreted. | Add versioned fixtures and classify Realm separately because it conflicts with server/port node semantics. |
 | sing-box WireGuard outbound | Current credential extraction requires top-level `peer_public_key` and `private_key`; local_address/reserved and selected scalar options are normalized. | Legacy, partial and structurally outdated: upstream marks outbound deprecated since 1.11 and removed in 1.13; current 1.14.10 model is endpoint-oriented. Multi-peer `peers[]` shape is not converted into a peer graph by the current node parser. | Treat endpoint/peer migration as a profile-model task, not a small node-field patch. |
 | sing-box Shadowsocks plugin | Plugin and plugin_opts are combined into one string option; non-string plugin options reject. | Partial opaque string representation; runtime plugin support itself is restricted (upstream documents obfs-local and v2ray-plugin). | Parse plugin option grammar only if needed; retain unknown plugin strings but report unsupported runtime plugins at adapter layer. |
 | Xray stream transport | Parser has explicit branches for TCP/RAW, WS, gRPC, HTTP, HTTPUpgrade and XHTTP; only selected fields and shapes pass strict allowlists. | Partial normalized transport support. Unsupported network types or unknown nested fields reject the node. | Build per-transport field matrix and fixtures from v26.11.9 schema. |
@@ -331,6 +331,20 @@ Every non-inline fixture should have a sidecar or manifest entry recording:
 - secret redaction method and a check that no live credentials or subscription tokens remain.
 
 A parser unit test passing is not native runtime validation. A native config validator accepting a generated configuration is not a successful network connection. Keep those evidence classes separate.
+
+## 10. Proxyctl integration and per-core adapter audit
+
+The current Proxyctl integration has several positive safeguards, but the importer model and runtime adapters must remain distinct:
+
+- The shared adapter option reader prefers ProxyNode.option_entries and uses the legacy options map only for older records with no entries. Unknown option keys are rejected by each adapter's allowlist rather than silently ignored.
+- Proxyctl runs per-core compatibility analysis for every imported node. It distinguishes supported, unsupported, and invalid; unsupported settings produce warnings and invalid settings produce higher-severity diagnostics.
+- The import service stores non-empty ImportedProfile.sections plus ImportSource provenance in a separate archive. It then persists each normalized node. The archive is not applied to runtime behavior.
+- Proxyctl adapters normalize transport/TLS from option entries; they do not consume the importer's separate Transport type as a serialized node field.
+- Xray-specific FinalMask is retained by the importer and mapped by the Xray adapter. Mihomo can run supported XHTTP settings but intentionally omits FinalMask and emits an explicit warning. sing-box and Concord report XHTTP incompatibility in the current adapter batch.
+- Hysteria2 Gecko packet-size options are now normalized by the importer into the string-option shape expected by Proxyctl. Proxyctl's sing-box and Mihomo adapters validate and emit those sizes; Xray and Concord do not advertise Hysteria2 support in their current capability sets.
+- WireGuard .conf importer output uses one normalized node per peer plus interface/peer namespaced options and an archived interface section. This is different from the sing-box 1.14.10 endpoint model and Xray device-level configuration; do not infer direct cross-core equivalence.
+
+Integration acceptance gaps: trace every newly preserved importer field through the relevant adapter allowlist, native config generation and per-core compatibility tests. A field being present in OptionEntry is insufficient if an adapter rejects it or never emits it.
 
 ## 10. Matrix change control
 
