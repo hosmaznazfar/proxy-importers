@@ -514,6 +514,9 @@ fn valid_hysteria2_fields(v: &Value) -> Option<()> {
 }
 
 fn valid_hysteria_fields(v: &Value) -> Option<()> {
+    if v.get("auth").is_some() && v.get("auth-str").is_some() {
+        return None;
+    }
     for key in [
         "ports",
         "up",
