@@ -631,7 +631,9 @@ fn parse_xray_stream_settings(
                     || !optional_string(settings.get("masterKeyLog"))
                     || !optional_string(settings.get("echServerKeys"))
                     || !optional_string(settings.get("echConfigList"))
-                    || settings.get("echSockopt").is_some_and(|value| !value.is_object())
+                    || settings
+                        .get("echSockopt")
+                        .is_some_and(|value| !value.is_object())
                     || settings.get("certificates").is_some_and(|value| {
                         value.as_array().is_none_or(|certificates| {
                             certificates.iter().any(|certificate| {
