@@ -1482,6 +1482,25 @@ fn parse_xray_stream_settings(
     Some(entries)
 }
 
+fn valid_xray_shadowsocks_method(method: &str) -> bool {
+    matches!(
+        method.to_ascii_lowercase().as_str(),
+        "aes-128-gcm"
+            | "aead_aes_128_gcm"
+            | "aes-256-gcm"
+            | "aead_aes_256_gcm"
+            | "chacha20-poly1305"
+            | "aead_chacha20_poly1305"
+            | "chacha20-ietf-poly1305"
+            | "xchacha20-poly1305"
+            | "aead_xchacha20_poly1305"
+            | "xchacha20-ietf-poly1305"
+            | "2022-blake3-aes-128-gcm"
+            | "2022-blake3-aes-256-gcm"
+            | "2022-blake3-chacha20-poly1305"
+    )
+}
+
 pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
     if !has_only_keys(v, &["protocol", "tag", "settings", "streamSettings", "mux"]) {
         return None;
@@ -1523,6 +1542,40 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
         return None;
     }
     let settings = v.get("settings")?;
+    if p == Protocol::Masque {
+        if v.get("streamSettings").is_some()
+            || mux.is_some()
+            || !has_only_keys(settings, &["address", "port", "remoteDNS"])
+        {
+            return None;
+        }
+        let server = settings.get("address")?.as_str()?.to_owned();
+        let port: u16 = settings.get("port")?.as_u64()?.try_into().ok()?;
+        if server.trim().is_empty() || port == 0 {
+            return None;
+        }
+        let remote_dns = settings.get("remoteDNS");
+        if remote_dns.is_some_and(|value| {
+            value.as_array().is_none_or(|items| {
+                !items.iter().all(|item| {
+                    item.as_str()
+                        .is_some_and(|address| address.parse::<std::net::IpAddr>().is_ok())
+                })
+            })
+        }) {
+            return None;
+        }
+        let mut entries = Vec::new();
+        if let Some(remote_dns) = remote_dns {
+            push_option(&mut entries, "xrayRemoteDNS", remote_dns);
+        }
+        let name = v
+            .get("tag")
+            .and_then(Value::as_str)
+            .filter(|tag| !tag.is_empty() && *tag != "proxy")
+            .map(str::to_owned);
+        return Some(node(p, server, port, name, None, None, entries));
+    }
     let flattened = settings.get("address").is_some();
     if p == Protocol::Hysteria {
         if !flattened
@@ -1658,6 +1711,14 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
     }) {
         return None;
     }
+    if p == Protocol::Shadowsocks
+        && !s
+            .get("method")
+            .and_then(Value::as_str)
+            .is_some_and(valid_xray_shadowsocks_method)
+    {
+        return None;
+    }
     let identity = match p {
         Protocol::Vless | Protocol::Vmess => {
             if flattened {
@@ -1744,6 +1805,12 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
     } else {
         user.and_then(|u| u.get("flow"))
     };
+    // Xray v26.11.9's Trojan client builder rejects non-empty Flow.
+    if p == Protocol::Trojan
+        && flow.and_then(Value::as_str).is_some_and(|value| !value.is_empty())
+    {
+        return None;
+    }
     if let Some(x) = flow {
         e.push(OptionEntry {
             key: "flow".into(),
@@ -2032,5 +2099,86 @@ mod finalmask_schema_tests {
             outbound["streamSettings"]["finalmask"] = invalid;
             assert!(parse_xray(&outbound).is_none());
         }
+    } 
+    #[test]
+    fn xray_trojan_shadowsocks_hysteria_wireguard_and_masque_schema_batch() {
+        let trojan = serde_json::json!({
+            "protocol": "trojan",
+            "settings": {
+                "servers": [{
+                    "address": "trojan.fixture.invalid",
+                    "port": 443,
+                    "password": "secret",
+                    "flow": "xtls-rprx-vision"
+                }]
+            }
+        });
+        assert!(parse_xray(&trojan).is_none());
+
+        let shadowsocks = serde_json::json!({
+            "protocol": "shadowsocks",
+            "settings": {
+                "servers": [{
+                    "address": "ss.fixture.invalid",
+                    "port": 8388,
+                    "method": "aes-256-gcm",
+                    "password": "secret"
+                }]
+            }
+        });
+        assert!(parse_xray(&shadowsocks).is_some());
+        let invalid_shadowsocks = serde_json::json!({
+            "protocol": "shadowsocks",
+            "settings": {
+                "servers": [{
+                    "address": "ss.fixture.invalid",
+                    "port": 8388,
+                    "method": "unsupported-cipher",
+                    "password": "secret"
+                }]
+            }
+        });
+        assert!(parse_xray(&invalid_shadowsocks).is_none());
+
+        let hysteria_v1 = serde_json::json!({
+            "protocol": "hysteria",
+            "settings": {"version": 1, "address": "hy.fixture.invalid", "port": 443}
+        });
+        assert!(parse_xray(&hysteria_v1).is_none());
+
+        let wireguard = serde_json::json!({
+            "protocol": "wireguard",
+            "settings": {"secretKey": "redacted", "address": ["10.0.0.1/32"], "peers": []}
+        });
+        assert!(parse_xray(&wireguard).is_none());
+
+        let masque = serde_json::json!({
+            "protocol": "masque",
+            "tag": "masque-fixture",
+            "settings": {
+                "address": "masque.fixture.invalid",
+                "port": 443,
+                "remoteDNS": ["1.1.1.1", "2606:4700:4700::1111"]
+            }
+        });
+        let parsed = parse_xray(&masque).expect("valid MASQUE outbound");
+        assert_eq!(parsed.protocol, Protocol::Masque);
+        assert_eq!(parsed.server, "masque.fixture.invalid");
+        assert_eq!(parsed.port, 443);
+        assert!(parsed.option_entries.iter().any(|entry| {
+            entry.key == "xrayRemoteDNS"
+                && entry.value == serde_json::json!(["1.1.1.1", "2606:4700:4700::1111"])
+        }));
+
+        let invalid_masque = serde_json::json!({
+            "protocol": "masque",
+            "settings": {
+                "address": "masque.fixture.invalid",
+                "port": 443,
+                "remoteDNS": ["not-an-ip"]
+            }
+        });
+        assert!(parse_xray(&invalid_masque).is_none());
     }
+
 }
