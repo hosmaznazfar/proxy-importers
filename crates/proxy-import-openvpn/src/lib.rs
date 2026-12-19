@@ -174,7 +174,8 @@ fn parse_profile_flat(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), &'st
             | "connect-timeout"
             | "dev"
             | "tun-mtu"
-            | "mtu" => {
+            | "mtu"
+            | "port" => {
                 if key == "proto" && rest.len() != 1 {
                     return Err("OpenVPN proto requires exactly one transport value");
                 }
@@ -212,7 +213,38 @@ fn parse_profile_flat(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), &'st
             | "dhcp-option"
             | "lport"
             | "rport"
-            | "dev-type" => {
+            | "dev-type"
+            | "bind"
+            | "float"
+            | "fragment"
+            | "link-mtu"
+            | "local"
+            | "mtu-disc"
+            | "tun-mtu-extra" => {
+                let valid = match key.as_str() {
+                    "client-cert-not-required" | "push-peer-info" | "bind" | "float" => rest.is_empty(),
+                    "connect-retry" => (1..=2).contains(&rest.len()),
+                    "connect-retry-max" | "inactive" | "mssfix" | "rcvbuf" | "sndbuf"
+                    | "script-security" | "route-delay" | "route-method" | "lport"
+                    | "rport" | "dev-type" | "fragment" | "link-mtu" | "local"
+                    | "mtu-disc" | "tun-mtu-extra" => rest.len() == 1,
+                    "setenv" => (2..=3).contains(&rest.len()),
+                    "route" => (2..=4).contains(&rest.len()),
+                    "dhcp-option" => !rest.is_empty(),
+                    _ => true,
+                };
+                if !valid {
+                    return Err("OpenVPN client-local directive has an invalid argument count");
+                }
+                if key == "dev-type" && !rest[0].eq_ignore_ascii_case("tun") {
+                    return Err("Mihomo OpenVPN supports only dev-type tun");
+                }
+                if key == "dev-type" {
+                    directives.insert("dev".into(), "tun".into());
+                }
+                if matches!(key.as_str(), "http-proxy" | "socks-proxy") {
+                    return Err("OpenVPN proxy chaining cannot be represented by the current Mihomo node model");
+                }
                 ignored_directives.insert(key);
             }
             // Common operational directives that do not alter the imported proxy endpoint.
@@ -232,9 +264,25 @@ fn parse_profile_flat(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), &'st
             | "allow-pull-fqdn"
             | "pull"
             | "client-to-client" => {
+                let valid = match key.as_str() {
+                    "resolv-retry" | "verb" | "reneg-sec" | "remote-cert-tls" => rest.len() == 1,
+                    "explicit-exit-notify" => rest.len() <= 1,
+                    _ => rest.is_empty(),
+                };
+                if !valid {
+                    return Err("OpenVPN operational directive has an invalid argument count");
+                }
+                if key == "remote-cert-tls"
+                    && !rest.first().is_some_and(|value| value.eq_ignore_ascii_case("server"))
+                {
+                    return Err("OpenVPN client remote-cert-tls must specify server");
+                }
                 ignored_directives.insert(key);
             }
             "fast-io" => {
+                if !rest.is_empty() {
+                    return Err("OpenVPN fast-io does not accept arguments");
+                }
                 ignored_directives.insert(key);
             }
             "keepalive" => {
@@ -333,12 +381,16 @@ fn parse_profile_flat(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), &'st
         );
     }
     validate_directive_options(&directives)?;
+    validate_port_directive(&directives)?;
     let proto_value = directives.get("proto").map(String::as_str).unwrap_or("udp");
     let (proto, family_restricted) = normalize_transport(proto_value)?;
     if family_restricted {
         ignored_directives.insert("IP-family restriction in proto".into());
     }
     if let Some(tls_auth) = blocks.get("tls-auth") {
+        if tls_auth.trim().is_empty() {
+            return Err("OpenVPN tls-auth block must not be empty");
+        }
         if blocks.contains_key("tls-crypt") || blocks.contains_key("tls-crypt-v2") {
             return Err("OpenVPN tls-auth conflicts with tls-crypt modes");
         }
@@ -349,6 +401,15 @@ fn parse_profile_flat(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), &'st
     if blocks.contains_key("tls-crypt") && blocks.contains_key("tls-crypt-v2") {
         return Err("OpenVPN tls-crypt and tls-crypt-v2 are mutually exclusive");
     }
+    for block in ["tls-crypt", "tls-crypt-v2"] {
+        if blocks.get(block).is_some_and(|value| value.trim().is_empty()) {
+            return Err("OpenVPN TLS control-key blocks must not be empty");
+        }
+    }
+    if directives.contains_key("key-direction") && !blocks.contains_key("tls-auth") {
+        return Err("OpenVPN key-direction requires an inline tls-auth block");
+    }
+    
 
     let mut entries = vec![OptionEntry {
         key: "proto".into(),
@@ -443,7 +504,9 @@ fn parse_profile_flat(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), &'st
             ProxyNode::new(
                 Protocol::OpenVpn,
                 host,
-                remote_port.unwrap_or(1194),
+                remote_port.unwrap_or_else(|| {
+                    directives.get("port").and_then(|value| value.parse::<u16>().ok()).unwrap_or(1194)
+                }),
                 name,
                 identity,
                 Some(secret),
@@ -546,10 +609,23 @@ fn validate_directive_options(
     Ok(())
 }
 
+fn validate_port_directive(directives: &std::collections::BTreeMap<String, String>) -> Result<(), &'static str> {
+    if let Some(value) = directives.get("port") {
+        let port = value.parse::<u16>().map_err(|_| "OpenVPN port must be an unsigned 16-bit integer")?;
+        if port == 0 {
+            return Err("OpenVPN port must be between 1 and 65535");
+        }
+    }
+    Ok(())
+}
+
 /// Expand ordered OpenVPN connection blocks while preserving OpenVPN's forward-only
 /// global-default behavior. Global remote directives are not inherited by connection blocks.
 fn parse_profile_detailed(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), &'static str> {
     let input = input.strip_prefix('\u{feff}').unwrap_or(input);
+    if input.len() > MAX_PROFILE_BYTES {
+        return Err("OpenVPN profile exceeds the 2 MiB limit");
+    }
     let mut defaults = Vec::<String>::new();
     let mut profiles = Vec::<(Vec<String>, Vec<String>)>::new();
     let mut current = Vec::<String>::new();
