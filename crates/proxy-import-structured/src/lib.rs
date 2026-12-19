@@ -12,7 +12,7 @@ use serde_json::Value;
 pub enum ProfileError {
     InvalidJson,
     MissingOutbounds,
-    InvalidEndpointProfile,
+    InvalidProfileSection,
     ResourceLimitExceeded,
 }
 
@@ -48,7 +48,7 @@ pub fn parse_profile_detailed(input: &str) -> Result<ParsedProfile, ProfileError
     if let Some(endpoints) = root.get("endpoints") {
         let endpoints = endpoints
             .as_array()
-            .ok_or(ProfileError::InvalidEndpointProfile)?;
+            .ok_or(ProfileError::InvalidProfileSection)?;
         if endpoints.len() > MAX_OUTBOUND_ENTRIES
             || endpoints.iter().any(|endpoint| {
                 let Some(endpoint) = endpoint.as_object() else {
@@ -63,14 +63,14 @@ pub fn parse_profile_detailed(input: &str) -> Result<ParsedProfile, ProfileError
                         .is_some_and(|value| !value.is_string())
             })
         {
-            return Err(ProfileError::InvalidEndpointProfile);
+            return Err(ProfileError::InvalidProfileSection);
         }
     }
     #[cfg(feature = "sing-box")]
     if let Some(inbounds) = root.get("inbounds") {
         let inbounds = inbounds
             .as_array()
-            .ok_or(ProfileError::InvalidEndpointProfile)?;
+            .ok_or(ProfileError::InvalidProfileSection)?;
         if inbounds.len() > MAX_OUTBOUND_ENTRIES
             || inbounds.iter().any(|inbound| {
                 let Some(inbound) = inbound.as_object() else {
@@ -85,7 +85,7 @@ pub fn parse_profile_detailed(input: &str) -> Result<ParsedProfile, ProfileError
                         .is_some_and(|value| !value.is_string())
             })
         {
-            return Err(ProfileError::InvalidEndpointProfile);
+            return Err(ProfileError::InvalidProfileSection);
         }
     }
     let mut outbounds = Vec::new();
@@ -433,8 +433,8 @@ impl Importer for StructuredJsonImporter {
             ProfileError::MissingOutbounds => {
                 ImportError::InvalidInput("structured profile contains no outbound entries".into())
             }
-            ProfileError::InvalidEndpointProfile => ImportError::InvalidInput(
-                "sing-box endpoint section is malformed or exceeds importer limits".into(),
+            ProfileError::InvalidProfileSection => ImportError::InvalidInput(
+                "sing-box profile section is malformed or exceeds importer limits".into(),
             ),
         })?;
         let mut doc = ImportDocument {
