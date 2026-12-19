@@ -101,6 +101,44 @@ The following details are based on the current importer implementation, not infe
 
 These findings refine the protocol-level statuses but do not close the field-level audit. Native validator evidence and fixture coverage remain required for every claimed supported field.
 
+## 4. Field-level audit — structured formats (2026-12-19)
+
+This table separates three outcomes:
+- **Normalized**: converted into a known shared option/model field.
+- **Opaque retained**: source JSON/YAML value survives in `OptionEntry`, but no semantic conversion is guaranteed.
+- **Rejected / not represented**: current parser rejects the shape or the shared node model cannot represent its semantics.
+
+| Source / feature | Current importer behavior | Evidence-based assessment | Follow-up |
+|---|---|---|---|
+| sing-box TLS common fields | `enabled`, `insecure`, `disable_sni`, `server_name`, `alpn` are validated; TLS security/SNI/ALPN/insecure become normalized options. | Partial normalized support. | Test arrays, defaults, and adapter interpretation. |
+| sing-box TLS advanced fields | Selected root keys including engine, min/max version, cipher suites, curve preferences, certificates, client certificates/keys, fragment, kernel flags, handshake timeout, ECH, spoof and spoof_method are retained as namespaced `tls_*` JSON values. | Opaque retention, not complete normalized TLS support. | Compare every field and type with 1.14.10 docs; ensure adapters preserve or report unsupported settings rather than silently dropping them. |
+| sing-box uTLS | Only `enabled` and `fingerprint` are accepted; enabled fingerprint is normalized to `fp`. | Partial; unknown uTLS keys reject the TLS object. | Versioned fixture coverage. |
+| sing-box REALITY | Only `enabled`, `public_key`, `short_id`, and `server_name` are accepted; enabled values normalize to security/pbk/sid/sni/fp. | Partial; future/new REALITY keys are rejected. | Compare exact 1.14.10 schema and add explicit fixtures for accepted/rejected keys. |
+| sing-box ECH | ECH object is retained under `tls_ech` without nested semantic validation. | Opaque retention; not proof that all ECH config shapes are valid or usable downstream. | Validate nested ECH schema and consumer behavior. |
+| sing-box transport | Dedicated parser accepts only WS, gRPC, HTTP/H2 and HTTPUpgrade with narrow allowlists. | Partial normalized support. TCP is implicit; unsupported transport types including XHTTP are rejected. | Add XHTTP only after model/adapter semantics are agreed; fixture each transport and nested option. |
+| sing-box Hysteria v1 | Selected numeric `up_mbps`, `down_mbps`, deprecated receive windows and disable-MTU flag are string-normalized. Other root keys may remain opaque. | Partial. Current upstream also documents `up`, `down`, `server_ports`, `hop_interval`, QUIC fields and newer names; generic retention is not semantic support. | Preserve/normalize bandwidth units, hopping and QUIC settings explicitly; test current and deprecated forms. |
+| sing-box Hysteria2 | Password, selected root fields and simple obfs `type/password` are handled. | Partial. The current obfs allowlist rejects 1.14.0 Gecko `min_packet_size/max_packet_size`; root-level hopping, BBR, Realm and other QUIC/dial settings may be opaque rather than interpreted. | Add versioned fixtures and classify Realm separately because it conflicts with server/port node semantics. |
+| sing-box WireGuard outbound | Current credential extraction requires top-level `peer_public_key` and `private_key`; local_address/reserved and selected scalar options are normalized. | Legacy, partial and structurally outdated: upstream marks outbound deprecated since 1.11 and removed in 1.13; current 1.14.10 model is endpoint-oriented. Multi-peer `peers[]` shape is not converted into a peer graph by the current node parser. | Treat endpoint/peer migration as a profile-model task, not a small node-field patch. |
+| sing-box Shadowsocks plugin | Plugin and plugin_opts are combined into one string option; non-string plugin options reject. | Partial opaque string representation; runtime plugin support itself is restricted (upstream documents obfs-local and v2ray-plugin). | Parse plugin option grammar only if needed; retain unknown plugin strings but report unsupported runtime plugins at adapter layer. |
+| Xray stream transport | Parser has explicit branches for TCP/RAW, WS, gRPC, HTTP, HTTPUpgrade and XHTTP; only selected fields and shapes pass strict allowlists. | Partial normalized transport support. Unsupported network types or unknown nested fields reject the node. | Build per-transport field matrix and fixtures from v26.11.9 schema. |
+| Xray XHTTP | `host`, `path`, `mode`, and structured `extra` are accepted; `extra` is retained as JSON. | Partial. The parser does not claim semantic validation of every XHTTP extra field. | Compare supported `extra` keys against the versioned Xray core implementation and test representative profiles. |
+| Xray FinalMask | Top-level `finalmask` object is retained as structured JSON. | Opaque retained, not normalized or proven understood by each adapter. | Define versioned schema and adapter behavior; preserve unknown fields safely. |
+| Xray REALITY/TLS | TLS and REALITY settings have explicit allowlists and selected fields are converted to normalized options. | Partial. Unknown/new keys reject. | Compare against v26.11.9 source schema, including newer key-exchange and verification settings; add explicit compatibility tests. |
+| Xray outbound shape | Current parser accepts one server entry and at most one user; rejects multiple `vnext`/servers/users and settings outside its allowlists. | Deliberately constrained single-node subset. | Keep multi-server/profile conversion separate; never silently select the first item. |
+| Mihomo common TLS | Selected servername, fingerprint, ALPN and skip-cert-verify values are validated and normalized; REALITY has a strict known-key allowlist. | Partial normalized support; nested extensions outside allowlists reject. | Compare all protocol-specific TLS options and current Mihomo docs. |
+| Mihomo transport | WS, gRPC, HTTP/H2, HTTPUpgrade and XHTTP have explicit conversion paths; XHTTP accepts host/path/mode/extra. | Partial normalized support. | Compare XHTTP extra schema and transport-specific options against Mihomo v1.19.34. |
+| Mihomo Shadowsocks plugins | Dedicated conversion exists for supported plugin names and selected plugin option keys; unsupported names/options reject. | Partial by design. | Keep the supported plugin matrix versioned and test malformed/unknown options. |
+| Mihomo Hysteria/Hysteria2 | Protocol-specific options are normalized in addition to common transport/TLS fields. | Broad but not yet field-complete. | Explicitly audit bandwidth units, obfs, port ranges/hop intervals, QUIC settings and protocol-specific TLS behavior. |
+| Mihomo WireGuard | Dedicated protocol mapping exists, but node-shaped output cannot model arbitrary multi-peer/tunnel endpoint semantics. | Partial; profile/peer data must not be flattened or silently dropped. | Audit exact fields retained in `OptionEntry`; add endpoint/profile representation if needed. |
+
+### Model boundary findings
+
+- `OptionEntry.value` is arbitrary JSON and entries preserve order/repetition. This is a preservation mechanism, not a typed semantic contract.
+- The legacy `ProxyNode.options` map contains only string values and one value per key; it is a compatibility/display index, not the canonical source of truth.
+- The shared `Transport` type currently has common transport fields plus `xhttp_extra: Option<Value>`, but the structured sing-box parser does not currently populate that type; the current Xray/Mihomo paths also primarily emit `OptionEntry` values. A type existing in the model does not prove a parser uses it.
+- `ImportedProfile.sections` can hold arbitrary structured profile fields, but a node-only persistence path cannot preserve/execute a complete profile without explicit integration.
+- Do not use opaque retention as a substitute for source validation, adapter mapping, or a user-visible unsupported/loss warning.
+
 ## 4. Source-format coverage matrix
 
 | Source format | Current implementation | Confirmed limits / next audit |
