@@ -469,10 +469,18 @@ pub(super) fn parse_singbox(v: &Value) -> Option<ProxyNode> {
             push_string_option(&mut e, "obfs", obfs.get("type"));
             push_string_option(&mut e, "obfs-password", obfs.get("password"));
             if let Some(value) = min_packet_size {
-                push_option(&mut e, "obfs-min-packet-size", value);
+                push_string_option(
+                    &mut e,
+                    "obfs-min-packet-size",
+                    Some(&Value::String(value.as_u64()?.to_string())),
+                );
             }
             if let Some(value) = max_packet_size {
-                push_option(&mut e, "obfs-max-packet-size", value);
+                push_string_option(
+                    &mut e,
+                    "obfs-max-packet-size",
+                    Some(&Value::String(value.as_u64()?.to_string())),
+                );
             }
         } else if p != Protocol::Hysteria || !obfs.is_string() {
             return None;
