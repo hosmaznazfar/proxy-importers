@@ -814,7 +814,7 @@ mod tests {
 
     #[test]
     fn xray_vnext_fixture() {
-        let n=parse_profile(r#"{"outbounds":[{"protocol":"vless","tag":"fixture","settings":{"vnext":[{"address":"vnext.invalid","port":443,"users":[{"id":"synthetic","flow":"xtls-rprx-vision"}]}]},"streamSettings":{"network":"tcp","security":"reality","realitySettings":{"serverName":"reality.invalid"}}}]}"#).unwrap();
+        let n=parse_profile(r#"{"outbounds":[{"protocol":"vless","tag":"fixture","settings":{"vnext":[{"address":"vnext.invalid","port":443,"users":[{"id":"synthetic","flow":"xtls-rprx-vision"}]}]},"streamSettings":{"network":"tcp","security":"reality","realitySettings":{"serverName":"reality.invalid","password":"synthetic-public-key","fingerprint":"chrome"}}}]}"#).unwrap();
         assert_eq!(n[0].server, "vnext.invalid");
         assert_eq!(n[0].option("flow").unwrap(), "xtls-rprx-vision");
         assert_eq!(n[0].option("security").unwrap(), "reality");
@@ -1129,6 +1129,7 @@ mod tests {
                             "serverName": "reality.fixture.invalid",
                             "publicKey": "synthetic-public-key",
                             "shortId": "0123456789abcdef",
+                            "fingerprint": "chrome",
                             "mldsa65Verify": "synthetic-mldsa65-verification"
                         }
                     }
@@ -1162,8 +1163,11 @@ mod tests {
         );
 
         for reality in [
-            r#"{"password":"new-key","publicKey":"old-key"}"#,
-            r#"{"password":"","shortId":"a1"}"#,
+            r#"{"password":"new-key","publicKey":"old-key","fingerprint":"chrome"}"#,
+            r#"{"password":"","shortId":"a1","fingerprint":"chrome"}"#,
+            r#"{"password":"key","shortId":"a1"}"#,
+            r#"{"fingerprint":"chrome","shortId":"a1"}"#,
+            r#"{"password":"key","fingerprint":"","shortId":"a1"}"#,
             r#"{"password":"key","shortId":"abc"}"#,
             r#"{"password":"key","shortId":"gg"}"#,
             r#"{"password":"key","shortId":"0123456789abcdef00"}"#,
