@@ -76,16 +76,10 @@ fn validate_sip008_root(root: &Value) -> Result<(), ProfileError> {
         let Some(server) = server.as_object() else {
             return Err(ProfileError::InvalidProfileSection);
         };
-        if server
-            .get("id")
-            .is_some_and(|id| id.as_str().is_none_or(|id| !valid_sip008_uuid(id) || !ids.insert(id)))
-            || server.get("remarks").is_some_and(|remarks| {
-                remarks.as_str().is_none_or(|remarks| {
-                    remarks.len() > 1024 || remarks.chars().any(char::is_control)
-                })
-            })
-        {
-            return Err(ProfileError::InvalidProfileSection);
+        if let Some(id) = server.get("id").and_then(Value::as_str) {
+            if valid_sip008_uuid(id) && !ids.insert(id) {
+                return Err(ProfileError::InvalidProfileSection);
+            }
         }
     }
     Ok(())
@@ -333,9 +327,14 @@ fn parse_sip008_server(value: &Value) -> Option<ProxyNode> {
     }
     if let Some(id) = value.get("id") {
         let id = id.as_str()?;
-        if id.is_empty() || id.len() > 128 || id.chars().any(char::is_control) {
+        if !valid_sip008_uuid(id) {
             return None;
         }
+    }
+    if remarks.as_ref().is_some_and(|remarks| {
+        remarks.len() > 1024 || remarks.chars().any(char::is_control)
+    }) {
+        return None;
     }
     Some(common::node(
         Protocol::Shadowsocks,
