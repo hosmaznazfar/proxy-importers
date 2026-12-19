@@ -7,6 +7,52 @@ use super::common::{
     optional_string, optional_string_or_array, proto, push_string_option,
 };
 
+fn valid_singbox_tls_enum(value: Option<&Value>, allowed: &[&str]) -> bool {
+    value.is_none_or(|value| {
+        value
+            .as_str()
+            .is_some_and(|candidate| allowed.contains(&candidate))
+    })
+}
+
+fn valid_singbox_tls_list(value: Option<&Value>, allowed: &[&str]) -> bool {
+    value.is_none_or(|value| match value {
+        Value::String(candidate) => allowed.contains(&candidate.as_str()),
+        Value::Array(items) => items.iter().all(|item| {
+            item.as_str()
+                .is_some_and(|candidate| allowed.contains(&candidate))
+        }),
+        _ => false,
+    })
+}
+
+fn valid_singbox_ech(value: Option<&Value>) -> bool {
+    let Some(ech) = value else {
+        return true;
+    };
+    let Some(object) = ech.as_object() else {
+        return false;
+    };
+    optional_bool(object.get("enabled"))
+        && optional_string_or_array(object.get("config"))
+        && optional_string(object.get("config_path"))
+        && optional_string(object.get("query_server_name"))
+        && object.keys().all(|key| {
+            [
+                "enabled",
+                "config",
+                "config_path",
+                "query_server_name",
+                "pq_signature_schemes_enabled",
+                "dynamic_record_sizing_disabled",
+            ]
+            .contains(&key.as_str())
+        })
+        && ["pq_signature_schemes_enabled", "dynamic_record_sizing_disabled"]
+            .iter()
+            .all(|key| optional_bool(object.get(*key)))
+}
+
 fn parse_singbox_tls(value: Option<&Value>) -> Option<Vec<OptionEntry>> {
     let Some(tls) = value else {
         return Some(Vec::new());
@@ -54,7 +100,21 @@ fn parse_singbox_tls(value: Option<&Value>) -> Option<Vec<OptionEntry>> {
     {
         return None;
     }
-    if !optional_string_or_array(object.get("certificate_sha256")) {
+    if !optional_string_or_array(object.get("certificate_sha256"))
+        || !optional_string_or_array(object.get("certificate_public_key_sha256"))
+        || !valid_singbox_tls_enum(object.get("engine"), &["go", "apple", "windows"])
+        || !valid_singbox_tls_enum(object.get("min_version"), &["1.0", "1.1", "1.2", "1.3"])
+        || !valid_singbox_tls_enum(object.get("max_version"), &["1.0", "1.1", "1.2", "1.3"])
+        || !valid_singbox_tls_list(
+            object.get("curve_preferences"),
+            &["P256", "P384", "P521", "X25519", "X25519MLKEM768"],
+        )
+        || !valid_singbox_tls_enum(
+            object.get("spoof_method"),
+            &["wrong-sequence", "wrong-checksum", "wrong-ack", "wrong-md5", "wrong-timestamp"],
+        )
+        || !valid_singbox_ech(object.get("ech"))
+    {
         return None;
     }
     if object.get("enabled").and_then(Value::as_bool) == Some(false) {
@@ -710,6 +770,61 @@ pub(super) fn parse_singbox(v: &Value) -> Option<ProxyNode> {
 #[cfg(test)]
 mod singbox_tls_schema_tests {
     use super::*;
+
+    #[test]
+    fn singbox_tls_version_engine_curve_spoof_and_ech_schemas_are_validated() {
+        let base = serde_json::json!({
+            "type": "vless",
+            "server": "tls-schema.fixture.invalid",
+            "server_port": 443,
+            "uuid": "synthetic-tls-schema",
+            "tls": {
+                "enabled": true,
+                "engine": "go",
+                "min_version": "1.2",
+                "max_version": "1.3",
+                "curve_preferences": ["X25519", "P256"],
+                "spoof_method": "wrong-sequence",
+                "ech": {
+                    "enabled": true,
+                    "config": ["synthetic-ech-config"],
+                    "query_server_name": "ech.fixture.invalid"
+                },
+                "certificate_public_key_sha256": ["c3ludGhldGljLXBpbg=="]
+            }
+        });
+        let parsed = parse_singbox(&base).expect("valid current TLS schema");
+        for key in [
+            "tls_engine",
+            "tls_min_version",
+            "tls_max_version",
+            "tls_curve_preferences",
+            "tls_spoof_method",
+            "tls_ech",
+            "tls_certificate_public_key_sha256",
+        ] {
+            assert!(parsed.option_entries.iter().any(|entry| entry.key == key));
+        }
+
+        let mut invalid = Vec::new();
+        for (key, value) in [
+            ("engine", serde_json::json!("openssl")),
+            ("min_version", serde_json::json!("2.0")),
+            ("max_version", serde_json::json!(1.3)),
+            ("curve_preferences", serde_json::json!(["X25519", "P999"])),
+            ("spoof_method", serde_json::json!("unknown")),
+            ("ech", serde_json::json!({"enabled": "yes"})),
+            ("ech", serde_json::json!({"enabled": true, "unknown": true})),
+            ("certificate_public_key_sha256", serde_json::json!([true])),
+        ] {
+            let mut outbound = base.clone();
+            outbound["tls"][key] = value;
+            invalid.push(outbound);
+        }
+        for outbound in invalid {
+            assert!(parse_singbox(&outbound).is_none());
+        }
+    }
 
     #[test]
     fn singbox_tls_certificate_sha256_pins_are_typed_and_preserved() {
