@@ -76,10 +76,11 @@ fn validate_sip008_root(root: &Value) -> Result<(), ProfileError> {
         let Some(server) = server.as_object() else {
             return Err(ProfileError::InvalidProfileSection);
         };
-        if let Some(id) = server.get("id").and_then(Value::as_str) {
-            if valid_sip008_uuid(id) && !ids.insert(id) {
-                return Err(ProfileError::InvalidProfileSection);
-            }
+        if let Some(id) = server.get("id").and_then(Value::as_str)
+            && valid_sip008_uuid(id)
+            && !ids.insert(id)
+        {
+            return Err(ProfileError::InvalidProfileSection);
         }
     }
     Ok(())
