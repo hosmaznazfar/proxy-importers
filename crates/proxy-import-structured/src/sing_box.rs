@@ -15,6 +15,14 @@ fn valid_singbox_tls_enum(value: Option<&Value>, allowed: &[&str]) -> bool {
     })
 }
 
+fn valid_singbox_tls_string_list(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| match value {
+        Value::String(_) => true,
+        Value::Array(items) => items.iter().all(Value::is_string),
+        _ => false,
+    })
+}
+
 fn valid_singbox_tls_list(value: Option<&Value>, allowed: &[&str]) -> bool {
     value.is_none_or(|value| match value {
         Value::String(candidate) => allowed.contains(&candidate.as_str()),
@@ -105,6 +113,41 @@ fn parse_singbox_tls(value: Option<&Value>) -> Option<Vec<OptionEntry>> {
     }
     if !optional_string_or_array(object.get("certificate_sha256"))
         || !optional_string_or_array(object.get("certificate_public_key_sha256"))
+        || !valid_singbox_tls_list(
+            object.get("cipher_suites"),
+            &[
+                "TLS_RSA_WITH_AES_128_CBC_SHA",
+                "TLS_RSA_WITH_AES_256_CBC_SHA",
+                "TLS_RSA_WITH_AES_128_GCM_SHA256",
+                "TLS_RSA_WITH_AES_256_GCM_SHA384",
+                "TLS_AES_128_GCM_SHA256",
+                "TLS_AES_256_GCM_SHA384",
+                "TLS_CHACHA20_POLY1305_SHA256",
+                "TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA",
+                "TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA",
+                "TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA",
+                "TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA",
+                "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
+                "TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
+                "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+                "TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
+                "TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256",
+                "TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256",
+            ],
+        )
+        || !optional_string(object.get("certificate"))
+        || !optional_string(object.get("certificate_path"))
+        || !valid_singbox_tls_string_list(object.get("client_certificate"))
+        || !optional_string(object.get("client_certificate_path"))
+        || !valid_singbox_tls_string_list(object.get("client_key"))
+        || !optional_string(object.get("client_key_path"))
+        || !valid_singbox_tls_enum(object.get("fragment"), &["segment", "disorder", "record"])
+        || !optional_string(object.get("fragment_fallback_delay"))
+        || !optional_bool(object.get("record_fragment"))
+        || !optional_bool(object.get("kernel_tx"))
+        || !optional_bool(object.get("kernel_rx"))
+        || !optional_string(object.get("handshake_timeout"))
+        || !optional_string(object.get("spoof"))
         || !valid_singbox_tls_enum(object.get("engine"), &["go", "apple", "windows"])
         || !valid_singbox_tls_enum(object.get("min_version"), &["1.0", "1.1", "1.2", "1.3"])
         || !valid_singbox_tls_enum(object.get("max_version"), &["1.0", "1.1", "1.2", "1.3"])
@@ -842,6 +885,73 @@ mod singbox_tls_schema_tests {
         }
         for outbound in invalid {
             assert!(parse_singbox(&outbound).is_none());
+        }
+    }
+
+    #[test]
+    fn singbox_tls_cipher_certificate_fragment_and_kernel_fields_are_validated() {
+        let base = serde_json::json!({
+            "type": "vless",
+            "server": "tls-fields.fixture.invalid",
+            "server_port": 443,
+            "uuid": "synthetic-tls-fields",
+            "tls": {
+                "enabled": true,
+                "cipher_suites": ["TLS_AES_128_GCM_SHA256", "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256"],
+                "certificate": "-----BEGIN CERTIFICATE-----\\nsynthetic\\n-----END CERTIFICATE-----",
+                "certificate_path": "/tmp/synthetic-ca.pem",
+                "client_certificate": ["-----BEGIN CERTIFICATE-----", "synthetic"],
+                "client_certificate_path": "/tmp/synthetic-client.pem",
+                "client_key": ["-----BEGIN PRIVATE KEY-----", "synthetic"],
+                "client_key_path": "/tmp/synthetic-client-key.pem",
+                "fragment": "segment",
+                "fragment_fallback_delay": "500ms",
+                "record_fragment": false,
+                "kernel_tx": true,
+                "kernel_rx": false,
+                "handshake_timeout": "15s",
+                "spoof": "synthetic-spoof"
+            }
+        });
+        let parsed = parse_singbox(&base).expect("valid TLS field schema");
+        for key in [
+            "tls_cipher_suites",
+            "tls_certificate",
+            "tls_certificate_path",
+            "tls_client_certificate",
+            "tls_client_certificate_path",
+            "tls_client_key",
+            "tls_client_key_path",
+            "tls_fragment",
+            "tls_fragment_fallback_delay",
+            "tls_record_fragment",
+            "tls_kernel_tx",
+            "tls_kernel_rx",
+            "tls_handshake_timeout",
+            "tls_spoof",
+        ] {
+            assert!(parsed.option_entries.iter().any(|entry| entry.key == key), "missing {key}");
+        }
+
+        for (key, invalid) in [
+            ("cipher_suites", serde_json::json!(["TLS_UNKNOWN_CIPHER"])),
+            ("certificate", serde_json::json!(["not-a-scalar"])),
+            ("certificate_path", serde_json::json!(false)),
+            ("client_certificate", serde_json::json!(["valid", 7])),
+            ("client_certificate_path", serde_json::json!([])),
+            ("client_key", serde_json::json!([false])),
+            ("client_key_path", serde_json::json!(true)),
+            ("fragment", serde_json::json!("unknown")),
+            ("fragment_fallback_delay", serde_json::json!(500)),
+            ("record_fragment", serde_json::json!("false")),
+            ("kernel_tx", serde_json::json!("true")),
+            ("kernel_rx", serde_json::json!(1)),
+            ("handshake_timeout", serde_json::json!(15)),
+            ("spoof", serde_json::json!(true)),
+        ] {
+            let mut outbound = base.clone();
+            outbound["tls"][key] = invalid;
+            assert!(parse_singbox(&outbound).is_none(), "accepted invalid {key}");
         }
     }
 
