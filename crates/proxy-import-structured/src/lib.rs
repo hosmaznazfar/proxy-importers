@@ -1206,7 +1206,10 @@ mod tests {
         }"#;
         let parsed = parse_profile(current).unwrap();
         assert_eq!(parsed.len(), 1);
-        assert_eq!(parsed[0].option("type").and_then(Value::as_str), Some("mkcp"));
+        assert_eq!(
+            parsed[0].option("type").and_then(Value::as_str),
+            Some("mkcp")
+        );
         assert_eq!(
             parsed[0].option("kcpSettings"),
             Some(&serde_json::json!({
@@ -1246,7 +1249,10 @@ mod tests {
         let parsed = parse_profile(&raw).unwrap();
         assert_eq!(parsed.len(), 1);
         assert!(parsed[0].option("type").is_none());
-        assert_eq!(parsed[0].option("headerType").and_then(Value::as_str), Some("none"));
+        assert_eq!(
+            parsed[0].option("headerType").and_then(Value::as_str),
+            Some("none")
+        );
     }
 
     #[test]
