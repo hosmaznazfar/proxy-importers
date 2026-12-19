@@ -456,15 +456,15 @@ mod tests {
             ("obfs_mode", "http"),
             ("obfs_host", "cover.fixture.invalid"),
         ] {
-            assert_eq!(parsed[0].option(key), Some(expected));
+            assert_eq!(parsed[0].option(key).and_then(Value::as_str), Some(expected));
         }
 
         let v6 = r#"{"outbounds":[{"type":"snell","server":"snell-v6.fixture.invalid","server_port":443,"version":6,"psk":"123456789012","mode":"unshaped","reuse":false,"network":"tcp"}]}"#;
         let parsed = parse_profile(v6).unwrap();
         assert_eq!(parsed.len(), 1);
-        assert_eq!(parsed[0].option("version"), Some("6"));
-        assert_eq!(parsed[0].option("snell_mode"), Some("unshaped"));
-        assert_eq!(parsed[0].option("reuse"), Some("false"));
+        assert_eq!(parsed[0].option("version").and_then(Value::as_str), Some("6"));
+        assert_eq!(parsed[0].option("snell_mode").and_then(Value::as_str), Some("unshaped"));
+        assert_eq!(parsed[0].option("reuse").and_then(Value::as_str), Some("false"));
 
         for invalid in [
             r#"{"outbounds":[{"type":"snell","server":"bad.invalid","server_port":443,"version":5,"psk":"secret"}]}"#,
