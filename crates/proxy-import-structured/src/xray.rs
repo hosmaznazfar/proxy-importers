@@ -385,20 +385,24 @@ fn valid_xray_finalmask_settings(kind: &str, settings: &Value, tcp: bool) -> boo
             let domains_ok = settings.get("domains").is_none_or(|domains| domains.as_array().is_some_and(|domains| domains.iter().all(|domain| {
                 has_only_keys(domain, &["names", "lenLimit", "labelLimit", "types", "edns0"])
                     && valid_xray_string_array(domain.get("names"))
-                    && domain.get("names").and_then(Value::as_array).is_some_and(|names| !names.is_empty() && names.iter().all(|n| n.as_str().is_some_and(|s| !s.is_empty() && !s.chars().any(char::is_whitespace))))
-                    && ["lenLimit", "labelLimit", "edns0"].iter().all(|key| domain.get(*key).is_none_or(|n| n.as_i64().is_some_and(|v| i32::try_from(v).is_ok() && v >= 0)))
+                    && domain.get("names").is_none_or(|names| names.as_array().is_some_and(|names| names.iter().all(|n| n.as_str().is_some_and(|s| !s.is_empty() && !s.contains("..") && !s.chars().any(char::is_whitespace)))))
+                    && domain.get("lenLimit").is_none_or(|n| n.as_i64().is_some_and(|v| (0..=255).contains(&v)))
+                    && domain.get("labelLimit").is_none_or(|n| n.as_i64().is_some_and(|v| (0..=63).contains(&v)))
+                    && domain.get("edns0").is_none_or(|n| n.as_i64().is_some_and(|v| {
+                        let edns = v.rem_euclid(65536);
+                        edns == 0 || (512..=4096).contains(&edns)
+                    }))
                     && domain.get("types").is_none_or(|v| v.as_array().is_some_and(|a| a.iter().all(|n| n.as_i64().is_some_and(|v| i32::try_from(v).is_ok()))))
-                    && domain.get("edns0").and_then(Value::as_i64).is_none_or(|v| v <= 65535)
             })));
             let resolvers_ok = settings.get("resolvers").is_none_or(|resolvers| resolvers.as_array().is_some_and(|resolvers| resolvers.iter().all(|resolver| {
                 has_only_keys(resolver, &["addrs", "worker", "tlsConfig", "quicConfig"])
                     && valid_xray_string_array(resolver.get("addrs"))
-                    && resolver.get("addrs").and_then(Value::as_array).is_some_and(|addrs| !addrs.is_empty() && addrs.iter().all(|v| v.as_str().is_some_and(|addr| {
+                    && resolver.get("addrs").and_then(Value::as_array).is_some_and(|addrs| addrs.iter().all(|v| v.as_str().is_some_and(|addr| {
                         let (scheme, target) = addr.split_once("://").unwrap_or(("udp", addr));
                         matches!(scheme, "udp" | "tcp" | "https") && !target.is_empty()
                             && (scheme == "https" || target.rsplit_once(':').is_none_or(|(host,port)| !host.is_empty() && (port.is_empty() || port.parse::<u16>().is_ok())))
                     })))
-                    && resolver.get("worker").is_none_or(|n| n.as_i64().is_some_and(|v| i32::try_from(v).is_ok() && v >= 0))
+                    && resolver.get("worker").is_none_or(|n| n.as_i64().is_some_and(|v| i32::try_from(v).is_ok()))
                     && resolver.get("tlsConfig").is_none_or(valid_xray_tls_config)
                     && resolver.get("quicConfig").is_none_or(valid_xray_quic_params)
             })));
