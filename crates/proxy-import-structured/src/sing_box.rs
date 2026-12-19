@@ -293,7 +293,18 @@ pub(super) fn parse_singbox(v: &Value) -> Option<ProxyNode> {
         _ => v.get("password").and_then(Value::as_str),
     };
     if p == Protocol::ShadowTls {
-        if !has_only_keys(v, &["type", "tag", "server", "server_port", "version", "password", "tls"]) {
+        if !has_only_keys(
+            v,
+            &[
+                "type",
+                "tag",
+                "server",
+                "server_port",
+                "version",
+                "password",
+                "tls",
+            ],
+        ) {
             return None;
         }
         let version = match v.get("version") {
@@ -304,7 +315,10 @@ pub(super) fn parse_singbox(v: &Value) -> Option<ProxyNode> {
             || (version == 1 && v.get("password").is_some())
             || !optional_string(v.get("password"))
             || !v.get("tls").is_some_and(Value::is_object)
-            || v.get("tls").and_then(|tls| tls.get("enabled")).and_then(Value::as_bool) == Some(false)
+            || v.get("tls")
+                .and_then(|tls| tls.get("enabled"))
+                .and_then(Value::as_bool)
+                == Some(false)
         {
             return None;
         }
