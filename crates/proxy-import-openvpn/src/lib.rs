@@ -1505,7 +1505,7 @@ remote second.example
         assert!(
             ignored
                 .iter()
-                .any(|value| value.starts_with("connect-timeout=15"))
+                .any(|value| value == "connect-timeout=15s for first.example")
         );
         assert_eq!(
             nodes[0].option("ping").and_then(Value::as_str),
