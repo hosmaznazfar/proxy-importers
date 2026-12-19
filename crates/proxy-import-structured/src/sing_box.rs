@@ -280,8 +280,8 @@ pub(super) fn parse_singbox(v: &Value) -> Option<ProxyNode> {
             .and_then(Value::as_str),
         Protocol::WireGuard => v.get("private_key").and_then(Value::as_str),
         Protocol::Snell => v.get("psk").and_then(Value::as_str),
-        Protocol::Ssh
-        | Protocol::Mieru
+        Protocol::Ssh => v.get("password").and_then(Value::as_str),
+        Protocol::Mieru
         | Protocol::TrustTunnel
         | Protocol::Masque
         | Protocol::ShadowQuic
