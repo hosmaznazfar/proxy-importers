@@ -407,7 +407,10 @@ mod tests {
         );
         assert_eq!(parsed[0].option("security").unwrap(), "tls");
         assert_eq!(parsed[0].option("sni").unwrap(), "cover.fixture.invalid");
-        assert_eq!(parsed[0].option("alpn").unwrap(), "h2");
+        assert_eq!(
+            parsed[0].option_entries.iter().find(|entry| entry.key == "alpn").unwrap().value,
+            serde_json::json!(["h2"])
+        );
 
         let v1 = r#"{"outbounds":[{"type":"shadowtls","server":"shadowtls-v1.fixture.invalid","server_port":443,"tls":{"enabled":true}}]}"#;
         let parsed = parse_profile(v1).unwrap();
