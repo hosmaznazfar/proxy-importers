@@ -57,7 +57,7 @@ fn parse_xray_stream_settings(
     }
     let normalize_method = |value: &str| match value {
         "tcp" | "raw" => Some("raw"),
-        "ws" | "websocket" => Some("websocket"),
+        "ws" | "websocket" => Some("ws"),
         "kcp" | "mkcp" => Some("mkcp"),
         "grpc" | "httpupgrade" | "xhttp" | "hysteria" => Some(value),
         _ => None,
@@ -202,14 +202,14 @@ fn parse_xray_stream_settings(
                 }
                 let mtu = settings.get("mtu").and_then(Value::as_u64);
                 let tti = settings.get("tti").and_then(Value::as_u64);
-                let uplink = settings.get("uplinkCapacity").and_then(Value::as_u64);
-                let downlink = settings.get("downlinkCapacity").and_then(Value::as_u64);
                 let cwnd = settings.get("cwndMultiplier").and_then(Value::as_u64);
                 let max_window = settings.get("maxSendingWindow").and_then(Value::as_u64);
+                let effective_mtu = mtu.unwrap_or(1350);
+                let effective_max_window = max_window.unwrap_or(2_097_152);
                 if mtu.is_some_and(|value| !(576..=1460).contains(&value))
                     || tti.is_some_and(|value| !(10..=100).contains(&value))
                     || cwnd.is_some_and(|value| value < 1)
-                    || mtu.zip(max_window).is_some_and(|(mtu, window)| window < mtu)
+                    || effective_max_window < effective_mtu
                 {
                     return None;
                 }
