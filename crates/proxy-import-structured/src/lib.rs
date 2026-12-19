@@ -67,6 +67,10 @@ pub fn parse_profile_detailed(input: &str) -> Result<ParsedProfile, ProfileError
         }
     }
     #[cfg(feature = "sing-box")]
+    if root.get("route").is_some_and(|route| !route.is_object()) {
+        return Err(ProfileError::InvalidProfileSection);
+    }
+    #[cfg(feature = "sing-box")]
     if let Some(inbounds) = root.get("inbounds") {
         let inbounds = inbounds
             .as_array()
@@ -105,7 +109,10 @@ pub fn parse_profile_detailed(input: &str) -> Result<ParsedProfile, ProfileError
                 outbounds.extend(items.iter());
             } else if let Some(items) = object.get("servers").and_then(Value::as_array) {
                 outbounds.extend(items.iter());
-            } else if object.contains_key("endpoints") || object.contains_key("inbounds") {
+            } else if object.contains_key("endpoints")
+                || object.contains_key("inbounds")
+                || object.contains_key("route")
+            {
                 // Endpoint objects have profile-level lifecycle and routing semantics;
                 // they are archived by the importer rather than flattened into ProxyNode.
             } else if object.contains_key("type") || object.contains_key("protocol") {
@@ -309,6 +316,9 @@ fn singbox_profile_metadata(input: &str) -> Option<proxy_import_model::ImportedP
     if let Some(inbounds) = object.get("inbounds").and_then(Value::as_array) {
         fields.insert("inbounds".into(), Value::Array(inbounds.clone()));
     }
+    if let Some(route) = object.get("route") {
+        fields.insert("route".into(), route.clone());
+    }
     if fields.is_empty() {
         return None;
     }
@@ -400,6 +410,8 @@ impl Importer for StructuredJsonImporter {
         if (t.starts_with('{') || t.starts_with('['))
             && (t.contains("outbounds")
                 || t.contains("endpoints")
+                || t.contains("inbounds")
+                || t.contains("route")
                 || t.contains("servers")
                 || t.contains("\"type\"")
                 || t.contains("\"protocol\""))
@@ -456,6 +468,7 @@ impl Importer for StructuredJsonImporter {
                 let reason = match section.as_str() {
                     "endpoints" => "sing-box endpoint objects were archived as profile data; they are not standalone proxy nodes",
                     "inbounds" => "sing-box inbound objects were archived as profile data; they are not standalone proxy nodes",
+                    "route" => "sing-box route settings were archived as profile data; routing rules are not activated",
                     _ => "sing-box profile section was archived without runtime activation",
                 };
                 doc.report.skipped.push(SkippedEntry {
@@ -588,6 +601,45 @@ mod tests {
             };
             assert!(importer.import(&input, &ImportOptions::default()).is_err());
         }
+    }
+
+    #[cfg(feature = "sing-box")]
+    #[test]
+    fn singbox_route_only_profiles_are_archived_without_activation() {
+        let input = r#"{
+            "route": {
+                "rules": [{
+                    "domain": ["example.invalid"],
+                    "outbound": "direct"
+                }],
+                "final": "proxy"
+            }
+        }"#;
+        let importer = StructuredJsonImporter;
+        let input = ImportInput {
+            name: Some("sing-box-route.json"),
+            bytes: input.as_bytes(),
+        };
+        let document = importer
+            .import(&input, &ImportOptions::default())
+            .expect("route profile should be retained");
+        assert!(document.nodes.is_empty());
+        let profile = document.profile.expect("profile section should be archived");
+        assert_eq!(
+            profile.sections["sing-box"].fields["route"]["final"],
+            "proxy"
+        );
+        assert_eq!(
+            document.report.skipped[0].reason,
+            "sing-box route settings were archived as profile data; routing rules are not activated"
+        );
+
+        let malformed = r#"{"route":[]}"#;
+        let input = ImportInput {
+            name: Some("malformed-sing-box-route.json"),
+            bytes: malformed.as_bytes(),
+        };
+        assert!(importer.import(&input, &ImportOptions::default()).is_err());
     }
 
     #[test]
