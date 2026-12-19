@@ -200,6 +200,7 @@ fn valid_xray_finalmask(value: &Value) -> bool {
             };
             allowed.contains(&kind)
                 && has_only_keys(&Value::Object(mask.clone()), &["type", "settings"])
+                && (kind != "fragment" || mask.contains_key("settings"))
                 && mask
                     .get("settings")
                     .is_none_or(|settings| valid_xray_finalmask_settings(kind, settings))
