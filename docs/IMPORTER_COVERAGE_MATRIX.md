@@ -173,11 +173,18 @@ Therefore:
 | sing-box JSON | Structured outbound extraction | Current implementation is not full-profile import and does not parse endpoint graphs; audit 1.14.10 outbound fields, endpoint distinction, TLS/REALITY, transports, mux, WireGuard, Snell and advanced options. |
 | Xray JSON | Structured outbound extraction | One remote server/user shape only; strict protocol allowlist; audit all supported outbound and streamSettings fields, including Hysteria/MASQUE and XHTTP/FinalMask. |
 | Mihomo / Clash YAML | `proxies[]` conversion | Does not import full groups/rules/DNS/providers/TUN/listener profile; field-level audit remains open for all proxy types. |
-| SIP008 JSON | Dedicated Shadowsocks list importer | Audit plugin string syntax, URI encoding, optional fields, duplicate behavior and downstream preservation. |
+| SIP008 JSON | Dedicated Shadowsocks list importer; combines `plugin` + `plugin_opts` and preserves per-server `id` in `sip008_id` | Still audit root `version`, `bytes_used`/`bytes_remaining`, unknown/custom fields, exact standard requiredness, duplicate server IDs and downstream plugin support. |
 | OpenVPN `.ovpn` | Dedicated bounded client-profile parser | Explicit conversion limits remain; broaden genuine fixture validation and retain client-local directives as warnings or fail-closed cases. |
 | WireGuard `.conf` / WGTunnel plain config | Dedicated parser; multiple peers and profile sections represented | Consumer persistence and per-core conversion of all peer/profile data need verification. |
 | AmneziaWG `.conf` | Dedicated AWG field recognition/preservation | Runtime-specific compatibility/version handling; never assume ordinary WireGuard equivalence. |
 | Mobile proprietary formats | Multiple generation-specific decoders and generic cleartext fallbacks | See the carried-forward backlog in `IMPORTER_COVERAGE_PLAN.md` and `FORMAT_STATUS.md`; no lock bypass or undocumented decoder. |
+
+### SIP008 implementation findings
+
+- The standard SIP008 v1 server object includes optional `id`, `plugin`, and `plugin_opts`; plugin name and options are separate JSON strings. The parser now combines non-empty plugin/options into the common plugin option string and preserves `id` as `sip008_id`.
+- Empty or omitted plugin fields are accepted; non-empty `plugin_opts` without a plugin, non-string values, control characters, and oversized combined values reject the affected entry.
+- `remarks` is validated as a string before becoming the node name.
+- Root `version` and usage counters (`bytes_used`, `bytes_remaining`) are not yet fully validated or retained as profile metadata. Custom fields are not a round-trip guarantee. This remains partial coverage, not full SIP008 conformance.
 
 ## 7. Field-level matrix — audit backlog
 
@@ -191,7 +198,7 @@ The following field families must be marked individually for each applicable sou
 | ECH / certificate controls | Several advanced TLS fields retained namespaced | TLS pinning/verification subset | Not yet fully inventoried | Usually client-specific query values | Retain typed objects; do not stringify arrays/objects. |
 | Transports | WS, gRPC, HTTP/H2, HTTPUpgrade subset | RAW/TCP, WS, gRPC, HTTP/H2, HTTPUpgrade, XHTTP subset | WS, gRPC, H2, HTTPUpgrade, XHTTP subset | Common URI aliases | XHTTP `extra`, mode, FinalMask, headers and defaults; mKCP/Hysteria/MASQUE where source supports them. |
 | Mux / XUDP | Not yet fully inventoried | Mux subset | Not yet fully inventoried | Client-specific | Distinguish protocol-level mux from transport and UDP behavior. |
-| Shadowsocks plugins | Plugin string + plugin_opts | Not mapped by current Xray parser | Obfs plugin subset | SIP008/plugin URL variants | Plugin name/options syntax, nested values, unsupported plugin warnings. |
+| Shadowsocks plugins | Plugin string + plugin_opts combined; plugin_opts type checked | Not mapped by current Xray parser | Obfs plugin subset | SIP008/plugin URL variants | Plugin name/options syntax, nested values, unsupported plugin warnings. |
 | Hysteria/Hysteria2 | Some Hysteria speed/window and obfs fields; needs validation | Xray Hysteria schema mismatch; parser rejection | `up`, `down`, obfs, port hopping, TLS and Realm need audit | Query aliases | Numeric units, bandwidth values, obfs type/password, ports/hop interval, UDP. |
 | WireGuard | Legacy/outbound-shaped fields; current endpoint model differs | Official outbound exists but importer rejects | Required address, key, peer and routing fields | Generic URI path | Multiple peers, addresses, allowed IPs, reserved bytes, DNS, MTU, keepalive, routes and profile semantics. |
 | Snell | Version/PSK/userkey and mode partial | Not supported by Xray schema | Dedicated parser | Generic URL | v4 obfs and v6 shaping, v5 historical behavior, TCP/UDP. |
