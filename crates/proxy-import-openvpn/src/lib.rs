@@ -34,7 +34,9 @@ fn valid_remote_host(host: &str) -> bool {
                 && label.len() <= 63
                 && !label.starts_with('-')
                 && !label.ends_with('-')
-                && label.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+                && label
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
         })
 }
 
@@ -806,14 +808,29 @@ fixture-password
         );
     }
 
-
     #[test]
     fn validates_remote_hosts_and_accepts_dns_ipv4_and_ipv6() {
-        for host in ["vpn.example", "vpn.example.", "192.0.2.10", "2001:db8::1", "[2001:db8::1]"] {
-            let input = format!("client\nremote {host} 1194 udp\n<ca>\nca\n</ca>\n<auth-user-pass>\nuser\npass\n</auth-user-pass>\n");
+        for host in [
+            "vpn.example",
+            "vpn.example.",
+            "192.0.2.10",
+            "2001:db8::1",
+            "[2001:db8::1]",
+        ] {
+            let input = format!(
+                "client\nremote {host} 1194 udp\n<ca>\nca\n</ca>\n<auth-user-pass>\nuser\npass\n</auth-user-pass>\n"
+            );
             assert!(parse_profile(&input).is_ok(), "{host}");
         }
-        for host in ["", "-bad.example", "bad-.example", "bad..example", "bad host.example", "bad/host", "bad:host"] {
+        for host in [
+            "",
+            "-bad.example",
+            "bad-.example",
+            "bad..example",
+            "bad host.example",
+            "bad/host",
+            "bad:host",
+        ] {
             assert!(!valid_remote_host(host), "{host}");
         }
         assert!(!valid_remote_host(&"a".repeat(254)));
@@ -827,7 +844,9 @@ fixture-password
             "remote vpn.example 65536 udp",
             "remote vpn.example 0 udp",
         ] {
-            let input = format!("client\n{remote}\n<ca>\nca\n</ca>\n<auth-user-pass>\nuser\npass\n</auth-user-pass>\n");
+            let input = format!(
+                "client\n{remote}\n<ca>\nca\n</ca>\n<auth-user-pass>\nuser\npass\n</auth-user-pass>\n"
+            );
             assert!(parse_profile(&input).is_err(), "{remote}");
         }
     }
@@ -835,7 +854,9 @@ fixture-password
     #[test]
     fn rejects_proto_directive_with_missing_or_extra_arguments() {
         for proto in ["proto", "proto udp tcp"] {
-            let input = format!("client\nremote vpn.example 1194\n{proto}\n<ca>\nca\n</ca>\n<auth-user-pass>\nuser\npass\n</auth-user-pass>\n");
+            let input = format!(
+                "client\nremote vpn.example 1194\n{proto}\n<ca>\nca\n</ca>\n<auth-user-pass>\nuser\npass\n</auth-user-pass>\n"
+            );
             assert!(parse_profile(&input).is_err(), "{proto}");
         }
     }
@@ -846,7 +867,9 @@ fixture-password
         let extra_line = "user\\npass\\nextra".to_owned();
         let control = "user\\u{0001}name\\npass".to_owned();
         for credentials in [oversized, extra_line, control] {
-            let input = format!("client\\nremote vpn.example 1194\\n<ca>\\nca\\n</ca>\\n<auth-user-pass>\\n{credentials}\\n</auth-user-pass>\\n");
+            let input = format!(
+                "client\\nremote vpn.example 1194\\n<ca>\\nca\\n</ca>\\n<auth-user-pass>\\n{credentials}\\n</auth-user-pass>\\n"
+            );
             assert!(parse_profile(&input).is_err());
         }
     }
@@ -854,7 +877,9 @@ fixture-password
     #[test]
     fn bounds_inline_certificate_and_key_material_blocks() {
         let large_ca = "x".repeat(MAX_INLINE_MATERIAL_BYTES + 1);
-        let input = format!("client\nremote vpn.example 1194\n<ca>\n{large_ca}\n</ca>\n<auth-user-pass>\nuser\npass\n</auth-user-pass>\n");
+        let input = format!(
+            "client\nremote vpn.example 1194\n<ca>\n{large_ca}\n</ca>\n<auth-user-pass>\nuser\npass\n</auth-user-pass>\n"
+        );
         assert!(parse_profile(&input).is_err());
     }
 
