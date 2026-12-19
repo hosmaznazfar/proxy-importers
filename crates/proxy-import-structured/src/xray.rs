@@ -23,6 +23,35 @@ fn valid_xray_optional_i64_range(value: Option<&Value>, minimum: i64, maximum: i
     })
 }
 
+fn xray_bandwidth_bytes_per_second(value: Option<&Value>) -> Option<f64> {
+    let value = value.and_then(Value::as_str).unwrap_or("").trim().to_ascii_lowercase();
+    if value.is_empty() {
+        return Some(0.0);
+    }
+    let numeric_end = value
+        .find(|character: char| !character.is_ascii_digit() && character != '.')?;
+    let amount = value[..numeric_end].parse::<f64>().ok()?;
+    if !amount.is_finite() || amount < 0.0 {
+        return None;
+    }
+    let multiplier = match value[numeric_end..].trim() {
+        "" | "b" | "bps" => 1.0,
+        "k" | "kb" | "kbps" => 1_000.0,
+        "m" | "mb" | "mbps" => 1_000_000.0,
+        "g" | "gb" | "gbps" => 1_000_000_000.0,
+        "t" | "tb" | "tbps" => 1_000_000_000_000.0,
+        _ => return None,
+    };
+    let bytes_per_second = amount * multiplier / 8.0;
+    (bytes_per_second.is_finite() && bytes_per_second <= u64::MAX as f64)
+        .then_some(bytes_per_second)
+}
+
+fn valid_xray_brutal_bandwidth(value: Option<&Value>) -> bool {
+    xray_bandwidth_bytes_per_second(value)
+        .is_some_and(|bytes_per_second| bytes_per_second == 0.0 || bytes_per_second >= 65536.0)
+}
+
 fn valid_xray_finalmask(value: &Value) -> bool {
     let Some(object) = value.as_object() else {
         return false;
@@ -100,6 +129,8 @@ fn valid_xray_finalmask(value: &Value) -> bool {
         || !optional_bool(quic.get("brutalDisableLossCompensation"))
         || !optional_string(quic.get("brutalUp"))
         || !optional_string(quic.get("brutalDown"))
+        || !valid_xray_brutal_bandwidth(quic.get("brutalUp"))
+        || !valid_xray_brutal_bandwidth(quic.get("brutalDown"))
         || !optional_number(quic.get("initStreamReceiveWindow"))
         || !optional_number(quic.get("maxStreamReceiveWindow"))
         || !optional_number(quic.get("initConnectionReceiveWindow"))
@@ -126,10 +157,8 @@ fn valid_xray_finalmask(value: &Value) -> bool {
         return false;
     }
     if congestion == "force-brutal"
-        && quic
-            .get("brutalUp")
-            .and_then(Value::as_str)
-            .is_none_or(str::is_empty)
+        && xray_bandwidth_bytes_per_second(quic.get("brutalUp"))
+            .is_none_or(|bytes_per_second| bytes_per_second == 0.0)
     {
         return false;
     }
@@ -1465,6 +1494,11 @@ mod finalmask_schema_tests {
             serde_json::json!({"quicParams": {"keepAlivePeriod": 61}}),
             serde_json::json!({"quicParams": {"maxIncomingStreams": 7}}),
             serde_json::json!({"quicParams": {"congestion": "force-brutal"}}),
+            serde_json::json!({"quicParams": {"brutalUp": "100 kbps"}}),
+            serde_json::json!({"quicParams": {"brutalDown": "100 kbps"}}),
+            serde_json::json!({"quicParams": {"brutalUp": "1 mb/s"}}),
+            serde_json::json!({"quicParams": {"brutalUp": "not-a-rate"}}),
+            serde_json::json!({"quicParams": {"congestion": "force-brutal", "brutalUp": "0"}}),
             serde_json::json!({"unknown": true}),
         ] {
             let mut outbound = source.clone();
