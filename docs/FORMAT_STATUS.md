@@ -6,7 +6,7 @@
 |---|---|---|
 | Share links / subscriptions | Implemented | URI parser and Base64 text subscription support |
 | sing-box JSON | Implemented | Feature-selectable structured importer; advanced TLS fields (ECH, version bounds, cipher suites, fragmentation and related options) are retained verbatim in namespaced options; nested TLS/transport scalar types are validated; standalone ShadowTLS outbounds preserve versions 1–3, optional v2/v3 password and nested TLS settings with strict root-field validation; SSH outbounds preserve password or private-key authentication, host-key pins/algorithms and SSH cipher/MAC/KEX preferences, with strict field types and documented defaults |
-| Xray JSON | Implemented | Feature-selectable structured importer; supports TCP HTTP header type/path/Host subset, validates nested TLS/transport scalar types and rejects unrepresentable custom headers rather than dropping them |
+| Xray JSON | Implemented | Feature-selectable structured importer; supports TCP HTTP header type/path/Host subset, validates nested TLS/transport scalar types, rejects unrepresentable custom headers, and now parses the documented Hysteria v2 outbound/transport split with typed auth, UDP idle timeout and masquerade preservation (verification pending) |
 | SIP008 JSON | Implemented with explicit limits | Feature-selectable structured importer; combines plugin/plugin_opts, archives per-server IDs and usage counters as source profile metadata, and does not treat source-only IDs as runtime node options; root version validation and custom-field round-trip remain incomplete |
 | Mihomo / Clash YAML | Implemented | YAML parser |
 | OpenVPN profile files (`.ovpn`) | Implemented with explicit conversion limits | Bounded client-profile parser; multiple remotes and `<connection>` blocks, repeated identical inline blocks, inline CA/cert/key and inline username/password, `keepalive` conversion, `udp-client`/`tcp-client` normalization, `data-ciphers` list conversion, and warnings for client-local device/route/DNS/socket/tuning settings; external credential files, executable hooks, incomplete certificate pairs, and unrepresentable compression modes remain fail-closed |
@@ -56,6 +56,10 @@ The sing-box JSON importer now has a dedicated strict Snell outbound path for th
 
 The sing-box SSH outbound parser is also implemented for password/private-key authentication, host-key pins and algorithms, client version and cipher/MAC/KEX preferences. The maintainer reports the targeted SSH test, full workspace tests and Clippy all passed after the test-fixture corrections. Proxyctl's current sing-box adapter does not advertise SSH support.
 
+
+### Structured Xray Hysteria v2 outbound and transport
+
+The Xray importer now has a constrained Hysteria v2 path matching the upstream split schema: outbound settings require version 2, address and port; `streamSettings.network` must be `hysteria`; `hysteriaSettings.version` must be 2. Optional transport authentication is stored as the node secret. UDP idle timeout is checked against Xray's accepted range/default behavior, and the masquerade object is type-checked and retained as structured data, including string headers and the supported masquerade type values. This is not an Xray Hysteria v1 implementation, nor does it make the separate `hysteria2` outbound spelling supported. Focused positive and fail-closed regression tests have been added; maintainer verification is pending.
 
 ### Structured Xray REALITY client settings
 
