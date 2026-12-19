@@ -441,7 +441,10 @@ mod tests {
         assert_eq!(parsed.len(), 1);
         assert_eq!(parsed[0].protocol, Protocol::Ssh);
         assert_eq!(parsed[0].port, 22);
-        assert_eq!(parsed[0].identity.as_ref().map(|value| value.expose()), Some("deploy"));
+        assert_eq!(
+            parsed[0].identity.as_ref().map(|value| value.expose()),
+            Some("deploy")
+        );
         assert_eq!(
             parsed[0].secret.as_ref().unwrap().expose(),
             "synthetic-ssh-password"
@@ -472,7 +475,10 @@ mod tests {
         let key = r#"{"outbounds":[{"type":"ssh","server":"ssh-key.fixture.invalid","server_port":2222,"private_key":"synthetic-private-key","private_key_passphrase":"synthetic-key-passphrase","private_key_path":"/home/example/.ssh/id_ed25519","host_key_algorithms":[]}]}"#;
         let parsed = parse_profile(key).unwrap();
         assert_eq!(parsed.len(), 1);
-        assert_eq!(parsed[0].identity.as_ref().map(|value| value.expose()), Some("root"));
+        assert_eq!(
+            parsed[0].identity.as_ref().map(|value| value.expose()),
+            Some("root")
+        );
         assert_eq!(parsed[0].port, 2222);
         assert!(parsed[0].secret.is_none());
         for key in ["private_key", "private_key_path", "private_key_passphrase"] {
