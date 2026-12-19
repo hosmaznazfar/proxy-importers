@@ -1169,13 +1169,17 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
             }
         }
     }
-    if p == Protocol::Hysteria2
-        && let Some(obfs) = v.get("obfs")
-    {
-        entries.push(OptionEntry {
-            key: "obfs".into(),
-            value: serde_json::to_value(obfs).ok()?,
-        });
+    if p == Protocol::Hysteria2 {
+        // These fields are shared with Hysteria v1 and excluded from generic
+        // option collection, but are native Hysteria2 client settings too.
+        for key in ["up", "down", "obfs"] {
+            if let Some(value) = v.get(key) {
+                entries.push(OptionEntry {
+                    key: key.into(),
+                    value: serde_json::to_value(value).ok()?,
+                });
+            }
+        }
     }
     if p == Protocol::Hysteria {
         for (source, target) in [
