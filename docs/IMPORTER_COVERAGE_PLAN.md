@@ -272,3 +272,6 @@ Append one entry for each meaningful implementation commit. Record the repositor
 
 
 | 2026-12-19 | Step 3 / Step 7 | Added root-object archival and document detection for sing-box `experimental` settings, including experimental-only documents; malformed root types fail closed and the report explicitly states experimental features are not activated | `3125094d`, `f660bef5` | Synthetic positive/negative and detection regressions committed; maintainer verification pending. Nested experimental schemas remain opaque and no controller/cache/runtime behavior is started. |
+
+
+| 2026-12-19 | Step 3 / Step 7 | Added bounded root-object archival and detection for sing-box `experimental` settings; this completes the five requested profile-section increments (endpoints, inbounds, route, dns, experimental) without flattening them into nodes or activating runtime behavior | `3125094d`, `f660bef5`, `bbcaccd0` | Synthetic positive/negative and detection regressions committed; maintainer verification pending. Nested experimental schemas remain opaque. |
