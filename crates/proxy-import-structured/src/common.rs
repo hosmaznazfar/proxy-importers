@@ -23,6 +23,7 @@ pub(super) fn proto(s: &str) -> Option<Protocol> {
         "ssh" => Some(Protocol::Ssh),
         "socks" | "socks5" => Some(Protocol::Socks),
         "http" => Some(Protocol::Http),
+        "masque" => Some(Protocol::Masque),
         _ => None,
     }
 }
@@ -70,7 +71,7 @@ pub(super) fn credentials_valid(
             identity.is_some_and(|value| !value.trim().is_empty())
                 && secret.is_some_and(|value| !value.trim().is_empty())
         }
-        Protocol::Socks | Protocol::Http => true,
+        Protocol::Socks | Protocol::Http | Protocol::Masque => true,
         Protocol::Snell => secret.is_some_and(|value| !value.trim().is_empty()),
         Protocol::ShadowTls
         | Protocol::Ssh
