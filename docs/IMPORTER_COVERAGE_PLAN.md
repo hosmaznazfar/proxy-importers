@@ -73,13 +73,16 @@ These are retained from the current format status and prior implementation notes
 - [ ] Track field-level coverage separately from protocol-level presence: credentials, TLS/REALITY/ECH, transports, mux, obfuscation, plugins, UDP behavior, port hopping, peer/profile sections, and protocol-specific extension objects.
 - [ ] Record source-version gates and native-core-version gates separately.
 - [ ] Include importer diagnostics and fixture/native-validation evidence for every claimed supported or unsupported case.
-- [ ] Identify where a field is currently lost, flattened, ambiguously typed, or preserved only in a profile section that Proxyctl does not persist.
+- [ ] Identify where a field is currently lost, flattened, ambiguously typed, or preserved only in a profile archive that Proxyctl does not yet apply to active runtime behavior.
 
 **Deliverable:** initial draft created at [IMPORTER_COVERAGE_MATRIX.md](IMPORTER_COVERAGE_MATRIX.md). It is not yet complete: per-source field classifications, fixtures, and native-validator evidence remain pending. No “full coverage” label without field-level evidence.
 
 ### Step 2 — Audit and improve the shared normalized model
 
-- [x] Perform the initial structural comparison against `proxy-import-model` types, `Transport`, and `OptionEntry`; keep field-by-field source/consumer verification open.
+- [x] Perform the structural comparison against `proxy-import-model` types, `Transport`, `OptionEntry`, `ImportedProfile`, and `SecretString`.
+- [x] Trace Proxyctl import integration: non-empty profile sections and provenance are archived separately; active runtime behavior still uses normalized node entries.
+- [x] Record that `Transport` is not embedded in `ProxyNode` and does not currently derive serde serialization/deserialization.
+- [x] Record that `SecretString` redacts `Debug` output but transparent serde does not encrypt serialized values.
 - [ ] Add missing normalized fields only when they are genuinely core-neutral and needed by more than one source format or consumer.
 - [ ] Preserve nested objects, arrays, repeated parameters, ordering where semantically meaningful, and profile-level sections without forcing them into the flat options map.
 - [ ] Define normalization rules for aliases, defaults, booleans/numbers/strings, endpoint/port semantics, and conflicting duplicate fields.
@@ -190,3 +193,4 @@ Append one entry for each meaningful implementation commit. Record the repositor
 | 2026-12-19 | Step 0–1 | Created the initial versioned evidence baseline and protocol/field matrix; distinguished sing-box 1.14.10 stable from 1.15 prerelease, documented Xray v26.11.9 and Mihomo 1.19.29/1.19.34, and corrected endpoint-vs-outbound classification for sing-box OpenVPN/OpenConnect/WireGuard | `8eaba618`, `c661a9d3` | Preliminary matrix only; maintainer review, per-field source audit, fixtures, and native-validator checks remain pending | Audit matrix and implementation work not yet started |
 | 2026-12-19 | Step 0–1 | Audited structured sing-box/Xray parser paths and shared model representation; documented strict nested allowlists, Xray single-server/user limits, XHTTP/FinalMask retention, `OptionEntry` vs legacy-map semantics, and the endpoint/profile model boundary | `c1fa5c6f` | Structural model audit started; per-field upstream schema comparison, fixtures, native validation, and maintainer review remain open; no implementation changes |
 | 2026-12-19 | Step 0–1 | Added a field-level structured-format audit for sing-box TLS/REALITY/ECH/transports/Hysteria/WireGuard/Shadowsocks plugins and Xray transport/XHTTP/FinalMask/REALITY; documented Mihomo common TLS/transports/plugins/Hysteria/WireGuard boundaries and opaque-vs-normalized preservation | `f38a14f5` | First-pass field audit documented; upstream source/schema verification, missing fixture/native-validator evidence, share-link/mobile coverage and full model/consumer tracing remain open; no implementation changes |
+| 2026-12-19 | Step 2 | Audited Protocol, ProxyNode, OptionEntry, Transport, ImportedProfile, ImportDocument and SecretString; traced Proxyctl import storage and corrected profile archive behavior; recorded serialization and endpoint-model boundaries | `4764a218`, `ed6b1be6` | Structural model audit documented; design decisions and semver-safe model changes remain deferred until full field matrix and consumer tracing are complete |
