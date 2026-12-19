@@ -254,8 +254,43 @@ pub(super) fn parse_singbox(v: &Value) -> Option<ProxyNode> {
     } else {
         proto(kind)?
     };
+    let ssh = p == Protocol::Ssh;
+    if ssh
+        && !has_only_keys(
+            v,
+            &[
+                "type", "tag", "server", "server_port", "user", "password",
+                "private_key", "private_key_path", "private_key_passphrase",
+                "host_key", "host_key_algorithms", "client_version", "cipher", "mac",
+                "kex_algorithm",
+            ],
+        )
+    {
+        return None;
+    }
+    if ssh
+        && [
+            "user", "password", "private_key", "private_key_path",
+            "private_key_passphrase", "client_version",
+        ]
+        .iter()
+        .any(|key| !optional_string(v.get(key)))
+    {
+        return None;
+    }
+    if ssh
+        && ["host_key", "host_key_algorithms", "cipher", "mac", "kex_algorithm"]
+            .iter()
+            .any(|key| !optional_string_or_array(v.get(key)))
+    {
+        return None;
+    }
     let server = v.get("server")?.as_str()?.to_owned();
-    let port: u16 = v.get("server_port")?.as_u64()?.try_into().ok()?;
+    let port: u16 = if ssh && v.get("server_port").is_none() {
+        22
+    } else {
+        v.get("server_port")?.as_u64()?.try_into().ok()?
+    };
     if server.trim().is_empty() || port == 0 {
         return None;
     }
@@ -270,6 +305,7 @@ pub(super) fn parse_singbox(v: &Value) -> Option<ProxyNode> {
         Protocol::Socks | Protocol::Http | Protocol::Naive => {
             v.get("username").and_then(Value::as_str)
         }
+        Protocol::Ssh => Some(v.get("user").and_then(Value::as_str).unwrap_or("root")),
         _ => None,
     };
     let secret = match p {
@@ -333,7 +369,16 @@ pub(super) fn parse_singbox(v: &Value) -> Option<ProxyNode> {
             "uuid",
             "username",
             "password",
+            "user",
             "private_key",
+            "private_key_path",
+            "private_key_passphrase",
+            "host_key",
+            "host_key_algorithms",
+            "client_version",
+            "cipher",
+            "mac",
+            "kex_algorithm",
             "peer_public_key",
             "psk",
             "userkey",
@@ -522,7 +567,26 @@ pub(super) fn parse_singbox(v: &Value) -> Option<ProxyNode> {
             return None;
         }
     }
-    if p != Protocol::ShadowTls && !credentials_valid(p, identity, secret) {
+    if ssh {
+        if v.get("password").and_then(Value::as_str).is_some_and(str::is_empty)
+            || v.get("private_key").and_then(Value::as_str).is_some_and(str::is_empty)
+            || v.get("private_key_path").and_then(Value::as_str).is_some_and(str::is_empty)
+            || (v.get("private_key_passphrase").is_some()
+                && v.get("private_key").is_none()
+                && v.get("private_key_path").is_none())
+        {
+            return None;
+        }
+        for key in [
+            "private_key", "private_key_path", "private_key_passphrase", "client_version",
+            "host_key", "host_key_algorithms", "cipher", "mac", "kex_algorithm",
+        ] {
+            if let Some(value) = v.get(key) {
+                e.push(OptionEntry { key: key.to_owned(), value: value.clone() });
+            }
+        }
+    }
+    if p != Protocol::ShadowTls && !ssh && !credentials_valid(p, identity, secret) {
         return None;
     }
     Some(node(p, server, port, name, identity, secret, e))
