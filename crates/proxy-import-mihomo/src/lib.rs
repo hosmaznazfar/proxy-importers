@@ -575,7 +575,6 @@ mod tests {
         assert_eq!(node.option("up").unwrap(), "30 Mbps");
         assert_eq!(node.option("down").unwrap(), "200 Mbps");
         assert_eq!(node.option("obfs").unwrap(), "gecko");
-        assert_eq!(node.option("obfs").unwrap(), "gecko");
         assert_eq!(node.option("obfs-min-packet-size").unwrap(), 512);
         assert_eq!(node.option("obfs-max-packet-size").unwrap(), 1200);
         assert_eq!(node.option("bbr-profile").unwrap(), "conservative");
