@@ -622,6 +622,37 @@ mod tests {
     }
 
     #[test]
+    fn singbox_hysteria2_gecko_obfs_packet_sizes_are_preserved() {
+        let input = r#"{"outbounds":[{"type":"hysteria2","server":"hy2.fixture.invalid","server_port":443,"password":"synthetic-password","obfs":{"type":"gecko","password":"synthetic-obfs","min_packet_size":512,"max_packet_size":1200}}]}"#;
+        let parsed = parse_profile(input).unwrap();
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0].option("obfs").unwrap(), "gecko");
+        assert_eq!(parsed[0].option("obfs-password").unwrap(), "synthetic-obfs");
+        assert_eq!(
+            parsed[0].option("obfs-min-packet-size").unwrap(),
+            &serde_json::json!(512)
+        );
+        assert_eq!(
+            parsed[0].option("obfs-max-packet-size").unwrap(),
+            &serde_json::json!(1200)
+        );
+
+        for obfs in [
+            r#"{"type":"salamander","password":"synthetic","min_packet_size":512}"#,
+            r#"{"type":"gecko","password":"synthetic","min_packet_size":"512"}"#,
+            r#"{"type":"gecko","password":"synthetic","min_packet_size":1200,"max_packet_size":512}"#,
+            r#"{"type":"gecko","password":"synthetic","max_packet_size":70000}"#,
+        ] {
+            let input = format!(
+                r#"{{"outbounds":[{{"type":"hysteria2","server":"hy2.fixture.invalid","server_port":443,"password":"synthetic-password","obfs":{obfs}}}]}}"#
+            );
+            let parsed = parse_profile_detailed(&input).unwrap();
+            assert!(parsed.nodes.is_empty(), "{obfs}");
+            assert_eq!(parsed.skipped.len(), 1, "{obfs}");
+        }
+    }
+
+    #[test]
     fn singbox_rejects_wrong_types_in_tls_and_transport_options() {
         for tls in [
             r#"{"enabled":"false","server_name":"sni.invalid"}"#,
