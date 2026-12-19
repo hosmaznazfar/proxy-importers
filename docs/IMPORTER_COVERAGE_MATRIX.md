@@ -332,7 +332,7 @@ Every non-inline fixture should have a sidecar or manifest entry recording:
 
 A parser unit test passing is not native runtime validation. A native config validator accepting a generated configuration is not a successful network connection. Keep those evidence classes separate.
 
-## 9. Matrix change control
+## 10. Matrix change control
 
 - Update a cell only after inspecting the exact importer implementation and its tests.
 - Attach the exact upstream documentation/version and, where applicable, a native-validator fixture.
