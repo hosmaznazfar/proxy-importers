@@ -299,6 +299,7 @@ pub(super) fn parse_singbox(v: &Value) -> Option<ProxyNode> {
         let version = v.get("version").and_then(Value::as_u64).unwrap_or(1);
         if !(1..=3).contains(&version)
             || (version == 1 && v.get("password").is_some())
+            || !optional_string(v.get("password"))
             || !v.get("tls").is_some_and(Value::is_object)
             || v.get("tls").and_then(|tls| tls.get("enabled")).and_then(Value::as_bool) == Some(false)
         {
@@ -504,7 +505,7 @@ pub(super) fn parse_singbox(v: &Value) -> Option<ProxyNode> {
             return None;
         }
     }
-    if !credentials_valid(p, identity, secret) {
+    if p != Protocol::ShadowTls && !credentials_valid(p, identity, secret) {
         return None;
     }
     Some(node(p, server, port, name, identity, secret, e))
