@@ -87,3 +87,8 @@ Root `inbounds` arrays are now retained under `ImportedProfile.sections["sing-bo
 ### sing-box route section (profile-level preservation)
 
 The root `route` object is retained under `ImportedProfile.sections["sing-box"].fields["route"]`, including route-only documents. The importer validates the root section is an object and preserves its nested values opaquely; malformed non-object values fail closed. The import report states that routing rules are archived and not activated. Rule matching, DNS interactions, outbound tag resolution, and execution are not validated or applied. Synthetic regression coverage is committed; maintainer verification is pending.
+
+
+### sing-box DNS section (profile-level preservation)
+
+The root `dns` object is retained under `ImportedProfile.sections["sing-box"].fields["dns"]`, including DNS-only documents, and the importer detects this document shape. The root value must be an object; malformed non-object values fail closed. Nested server, rule, strategy, cache, and resolver semantics remain opaque and are not validated or activated. The report explicitly states that DNS configuration is archived rather than applied. Synthetic regression and detection tests are committed; maintainer verification is pending.
