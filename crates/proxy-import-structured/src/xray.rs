@@ -75,8 +75,8 @@ fn xray_i32_range(value: &Value) -> Option<(i32, i32)> {
     if let Ok(number) = range.parse::<i32>() {
         return Some((number, number));
     }
-    let split = if range.starts_with('-') {
-        range[1..].find('-').map(|index| index + 1)?
+    let split = if let Some(stripped) = range.strip_prefix('-') {
+        stripped.find('-').map(|index| index + 1)?
     } else {
         range.find('-')?
     };
@@ -376,7 +376,7 @@ fn valid_xray_finalmask_settings(kind: &str, settings: &Value, tcp: bool) -> boo
         "noise" => {
             if !has_only_keys(settings, &["reset", "noise", "script"]) || !valid_xray_range(settings.get("reset")) || !optional_string(settings.get("script")) { return false; }
             let script = settings.get("script").and_then(Value::as_str).unwrap_or("");
-            let Some(items) = settings.get("noise").map(Value::as_array).flatten() else { return settings.get("noise").is_none() && script.is_empty(); };
+            let Some(items) = settings.get("noise").and_then(Value::as_array) else { return settings.get("noise").is_none() && script.is_empty(); };
             if !script.is_empty() && !items.is_empty() { return false; }
             items.iter().all(|item| {
                 has_only_keys(item, &["rand", "randRange", "type", "packet", "delay"])
