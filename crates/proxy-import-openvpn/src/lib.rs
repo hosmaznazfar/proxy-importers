@@ -842,10 +842,10 @@ fixture-password
 
     #[test]
     fn bounds_inline_auth_user_pass_credentials_and_rejects_controls() {
-        let oversized = format!("{}\npass", "u".repeat(1025));
-        let control = "user\npass\nextra";
-        for credentials in [&oversized, &control.to_owned()] {
-            let input = format!("client\nremote vpn.example 1194\n<ca>\nca\n</ca>\n<auth-user-pass>\n{credentials}\n</auth-user-pass>\n");
+        let oversized = format!("{}\\npass", "u".repeat(1025));
+        let control = "user\\npass\\nextra".to_owned();
+        for credentials in [oversized, control] {
+            let input = format!("client\\nremote vpn.example 1194\\n<ca>\\nca\\n</ca>\\n<auth-user-pass>\\n{credentials}\\n</auth-user-pass>\\n");
             assert!(parse_profile(&input).is_err());
         }
     }
