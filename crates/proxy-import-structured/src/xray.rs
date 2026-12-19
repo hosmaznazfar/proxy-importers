@@ -423,8 +423,6 @@ fn parse_xray_stream_settings(
                 || !optional_string(settings.get("fingerprint"))
                 || !optional_string(settings.get("spiderX"))
                 || !optional_string(settings.get("mldsa65Verify"))
-                || !optional_bool(settings.get("allowInsecure"))
-                || !optional_bool(settings.get("show"))
                 || !has_only_keys(
                     settings,
                     &[
@@ -435,10 +433,37 @@ fn parse_xray_stream_settings(
                         "fingerprint",
                         "spiderX",
                         "mldsa65Verify",
-                        "allowInsecure",
-                        "show",
                     ],
                 )
+            {
+                return None;
+            }
+            // Xray renamed the client-side publicKey field to password. Accept the
+            // legacy alias, but never choose silently when both spellings disagree.
+            if let (Some(public_key), Some(password)) =
+                (settings.get("publicKey"), settings.get("password"))
+            {
+                if public_key != password {
+                    return None;
+                }
+            }
+            if settings
+                .get("shortId")
+                .and_then(Value::as_str)
+                .is_some_and(|short_id| {
+                    short_id.len() > 16
+                        || short_id.len() % 2 != 0
+                        || !short_id.bytes().all(|byte| byte.is_ascii_hexdigit())
+                })
+                || settings
+                    .get("fingerprint")
+                    .and_then(Value::as_str)
+                    .is_some_and(str::is_empty)
+                || settings
+                    .get("password")
+                    .or_else(|| settings.get("publicKey"))
+                    .and_then(Value::as_str)
+                    .is_some_and(str::is_empty)
             {
                 return None;
             }
