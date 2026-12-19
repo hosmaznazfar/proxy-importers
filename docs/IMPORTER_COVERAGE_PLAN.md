@@ -260,3 +260,6 @@ Append one entry for each meaningful implementation commit. Record the repositor
 
 
 | 2026-12-19 | Step 3 / Step 7 | Added bounded, opaque archival for sing-box `endpoints` sections, including endpoint-only JSON documents; malformed endpoint envelopes are rejected, and the report explicitly says endpoint objects are profile data rather than standalone proxy nodes | `5b16b10f`, `f5f70185`, `f0404853` | Upstream endpoint model is separate from outbounds. Implementation and synthetic positive/negative regressions are committed; maintainer verification pending. No endpoint execution, tunnel activation, or destination-core support is implied. |
+
+
+| 2026-12-19 | Step 3 / Step 7 | Extended sing-box profile archival to root `inbounds` arrays, including inbound-only documents; bounded object/type/tag validation rejects malformed envelopes and reports that listeners are archived, not activated | `64caae1e`, `69f44bec` | Synthetic positive/negative regressions committed; maintainer verification pending. No listener creation, privilege use, or routing activation is implied. |
