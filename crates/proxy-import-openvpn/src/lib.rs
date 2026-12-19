@@ -1339,7 +1339,9 @@ user
 pass
 </auth-user-pass>
 <connection>
-remote one.example 1194 tcp4
+remote one.example
+port 9443
+proto tcp4
 <tls-auth>
 static-one
 </tls-auth>
@@ -1360,6 +1362,33 @@ static-two
         assert_eq!(nodes[1].option("proto").and_then(Value::as_str), Some("udp"));
         assert_eq!(nodes[1].option("tls-crypt").and_then(Value::as_str).map(str::trim), Some("static-two"));
         assert!(ignored.iter().any(|value| value.contains("IP-family")));
+    }
+
+
+    #[test]
+    fn profile_level_credentials_after_connection_blocks_apply_to_every_profile() {
+        let input = r#"client
+<connection>
+remote first.example 1194 udp
+</connection>
+<connection>
+remote second.example 443 tcp
+</connection>
+<ca>
+global-ca
+</ca>
+<auth-user-pass>
+late-user
+late-password
+</auth-user-pass>
+"#;
+        let nodes = parse_profile(&input).unwrap();
+        assert_eq!(nodes.len(), 2);
+        for node in nodes {
+            assert_eq!(node.identity.as_ref().unwrap().expose(), "late-user");
+            assert_eq!(node.secret.as_ref().unwrap().expose(), "late-password");
+            assert_eq!(node.option("ca").and_then(Value::as_str).map(str::trim), Some("global-ca"));
+        }
     }
 
     #[test]
