@@ -67,6 +67,13 @@ pub fn parse_profile_detailed(input: &str) -> Result<ParsedProfile, ProfileError
         }
     }
     #[cfg(feature = "sing-box")]
+    if root
+        .get("experimental")
+        .is_some_and(|experimental| !experimental.is_object())
+    {
+        return Err(ProfileError::InvalidProfileSection);
+    }
+    #[cfg(feature = "sing-box")]
     if root.get("dns").is_some_and(|dns| !dns.is_object()) {
         return Err(ProfileError::InvalidProfileSection);
     }
@@ -117,6 +124,7 @@ pub fn parse_profile_detailed(input: &str) -> Result<ParsedProfile, ProfileError
                 || object.contains_key("inbounds")
                 || object.contains_key("route")
                 || object.contains_key("dns")
+                || object.contains_key("experimental")
             {
                 // Endpoint objects have profile-level lifecycle and routing semantics;
                 // they are archived by the importer rather than flattened into ProxyNode.
@@ -327,6 +335,9 @@ fn singbox_profile_metadata(input: &str) -> Option<proxy_import_model::ImportedP
     if let Some(dns) = object.get("dns") {
         fields.insert("dns".into(), dns.clone());
     }
+    if let Some(experimental) = object.get("experimental") {
+        fields.insert("experimental".into(), experimental.clone());
+    }
     if fields.is_empty() {
         return None;
     }
@@ -479,6 +490,7 @@ impl Importer for StructuredJsonImporter {
                     "inbounds" => "sing-box inbound objects were archived as profile data; they are not standalone proxy nodes",
                     "route" => "sing-box route settings were archived as profile data; routing rules are not activated",
                     "dns" => "sing-box DNS settings were archived as profile data; DNS configuration is not activated",
+                    "experimental" => "sing-box experimental settings were archived as profile data; experimental features are not activated",
                     _ => "sing-box profile section was archived without runtime activation",
                 };
                 doc.report.skipped.push(SkippedEntry {
@@ -687,6 +699,52 @@ mod tests {
         let malformed = r#"{"dns":[]}"#;
         let input = ImportInput {
             name: Some("malformed-sing-box-dns.json"),
+            bytes: malformed.as_bytes(),
+        };
+        assert!(importer.import(&input, &ImportOptions::default()).is_err());
+    }
+
+    #[cfg(feature = "sing-box")]
+    #[test]
+    fn singbox_experimental_only_profiles_are_archived_without_activation() {
+        let input = r#"{
+            "experimental": {
+                "cache_file": {
+                    "enabled": true,
+                    "path": "cache.db",
+                    "store_fakeip": true
+                },
+                "clash_api": {
+                    "external_controller": "127.0.0.1:9090"
+                }
+            }
+        }"#;
+        let importer = StructuredJsonImporter;
+        let input = ImportInput {
+            name: Some("sing-box-experimental.json"),
+            bytes: input.as_bytes(),
+        };
+        assert_eq!(
+            importer.detect(&input).confidence,
+            proxy_import_api::DetectionConfidence::Probable
+        );
+        let document = importer
+            .import(&input, &ImportOptions::default())
+            .expect("experimental profile should be retained");
+        assert!(document.nodes.is_empty());
+        let profile = document.profile.expect("profile section should be archived");
+        assert_eq!(
+            profile.sections["sing-box"].fields["experimental"]["cache_file"]["enabled"],
+            true
+        );
+        assert_eq!(
+            document.report.skipped[0].reason,
+            "sing-box experimental settings were archived as profile data; experimental features are not activated"
+        );
+
+        let malformed = r#"{"experimental":[]}"#;
+        let input = ImportInput {
+            name: Some("malformed-sing-box-experimental.json"),
             bytes: malformed.as_bytes(),
         };
         assert!(importer.import(&input, &ImportOptions::default()).is_err());
