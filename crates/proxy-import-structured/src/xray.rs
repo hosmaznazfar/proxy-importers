@@ -1480,6 +1480,13 @@ mod finalmask_schema_tests {
         let retained = node.option("finalmask").expect("opaque FinalMask");
         assert_eq!(retained, &source["streamSettings"]["finalmask"]);
 
+        let mut boundary_rate = source.clone();
+        boundary_rate["streamSettings"]["finalmask"]["quicParams"]["brutalUp"] =
+            Value::String("524288 bps".into());
+        boundary_rate["streamSettings"]["finalmask"]["quicParams"]["brutalDown"] =
+            Value::String("524288 bps".into());
+        assert!(parse_xray(&boundary_rate).is_some());
+
         for invalid in [
             serde_json::json!({"tcp": "not-an-array"}),
             serde_json::json!({"tcp": [{"type": "noise", "settings": {}}]}),
