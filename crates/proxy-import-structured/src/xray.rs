@@ -210,8 +210,7 @@ fn parse_xray_stream_settings(
                     settings
                         .get(*key)
                         .is_some_and(|value| value.as_u64().is_none())
-                })
-                {
+                }) {
                     return None;
                 }
                 let mtu = settings.get("mtu").and_then(Value::as_u64);
