@@ -269,3 +269,6 @@ Append one entry for each meaningful implementation commit. Record the repositor
 
 
 | 2026-12-19 | Step 3 / Step 7 | Added bounded root-object preservation for sing-box `dns` configuration, including DNS-only documents; malformed root types are rejected and import reports explicitly state DNS configuration is not activated | `0f1bba07`, `bf6fa86d` | Synthetic positive/negative and detection regressions committed; maintainer verification pending. Nested DNS server/rule semantics and runtime DNS behavior remain unaudited. |
+
+
+| 2026-12-19 | Step 3 / Step 7 | Added root-object archival and document detection for sing-box `experimental` settings, including experimental-only documents; malformed root types fail closed and the report explicitly states experimental features are not activated | `3125094d`, `f660bef5` | Synthetic positive/negative and detection regressions committed; maintainer verification pending. Nested experimental schemas remain opaque and no controller/cache/runtime behavior is started. |
