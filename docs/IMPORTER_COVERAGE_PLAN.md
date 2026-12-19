@@ -263,3 +263,6 @@ Append one entry for each meaningful implementation commit. Record the repositor
 
 
 | 2026-12-19 | Step 3 / Step 7 | Extended sing-box profile archival to root `inbounds` arrays, including inbound-only documents; bounded object/type/tag validation rejects malformed envelopes and reports that listeners are archived, not activated | `64caae1e`, `69f44bec` | Synthetic positive/negative regressions committed; maintainer verification pending. No listener creation, privilege use, or routing activation is implied. |
+
+
+| 2026-12-19 | Step 3 / Step 7 | Added opaque preservation for the sing-box root `route` object and route-only documents; malformed non-object route sections fail closed, and reports explicitly state routing rules are not activated | `0bf5cf6d` | Synthetic positive/negative regressions committed; maintainer verification pending. Rule-level semantics and runtime routing remain outside importer scope. |
