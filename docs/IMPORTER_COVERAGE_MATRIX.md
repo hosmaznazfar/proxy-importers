@@ -180,7 +180,7 @@ Therefore:
 | sing-box JSON | Structured outbound extraction | Current implementation is not full-profile import and does not parse endpoint graphs; audit 1.14.10 outbound fields, endpoint distinction, TLS/REALITY, transports, mux, WireGuard, Snell and advanced options. |
 | Xray JSON | Structured outbound extraction | One remote server/user shape only; strict protocol allowlist; audit all supported outbound and streamSettings fields, including Hysteria/MASQUE and XHTTP/FinalMask. |
 | Mihomo / Clash YAML | `proxies[]` conversion | Does not import full groups/rules/DNS/providers/TUN/listener profile; field-level audit remains open for all proxy types. |
-| SIP008 JSON | Dedicated Shadowsocks list importer; combines `plugin` + `plugin_opts` and preserves per-server `id` in `sip008_id` | Still audit root `version`, `bytes_used`/`bytes_remaining`, unknown/custom fields, exact standard requiredness, duplicate server IDs and downstream plugin support. |
+| SIP008 JSON | Dedicated Shadowsocks list importer; combines `plugin` + `plugin_opts` and archives per-server `id` in SIP008 profile metadata (not as a runtime node option) | Still audit root `version`, `bytes_used`/`bytes_remaining`, unknown/custom fields, exact standard requiredness, duplicate server IDs and downstream plugin support. |
 | OpenVPN `.ovpn` | Dedicated bounded client-profile parser | Explicit conversion limits remain; broaden genuine fixture validation and retain client-local directives as warnings or fail-closed cases. |
 | WireGuard `.conf` / WGTunnel plain config | Dedicated parser; multiple peers and profile sections represented | Consumer persistence and per-core conversion of all peer/profile data need verification. |
 | AmneziaWG `.conf` | Dedicated AWG field recognition/preservation | Runtime-specific compatibility/version handling; never assume ordinary WireGuard equivalence. |
@@ -188,10 +188,10 @@ Therefore:
 
 ### SIP008 implementation findings
 
-- The standard SIP008 v1 server object includes optional `id`, `plugin`, and `plugin_opts`; plugin name and options are separate JSON strings. The parser now combines non-empty plugin/options into the common plugin option string and preserves `id` as `sip008_id`.
+- The standard SIP008 v1 server object includes optional `id`, `plugin`, and `plugin_opts`; plugin name and options are separate JSON strings. The parser now combines non-empty plugin/options into the common plugin option string. The importer archives per-server `id`, root `version`, `bytes_used`, and `bytes_remaining` in the SIP008 profile section instead of adding source-only metadata to ProxyNode options.
 - Empty or omitted plugin fields are accepted; non-empty `plugin_opts` without a plugin, non-string values, control characters, and oversized combined values reject the affected entry.
 - `remarks` is validated as a string before becoming the node name.
-- Root `version` and usage counters (`bytes_used`, `bytes_remaining`) are not yet fully validated or retained as profile metadata. Custom fields are not a round-trip guarantee. This remains partial coverage, not full SIP008 conformance.
+- Root `version` is recorded as source metadata but not yet strictly validated against the SIP008 version contract; usage counters are archived as source metadata. Custom fields are not a round-trip guarantee. This remains partial coverage, not full SIP008 conformance.
 
 ### Share-link and client URI audit
 
