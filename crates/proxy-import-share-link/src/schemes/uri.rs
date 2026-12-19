@@ -233,10 +233,7 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(
-            node.option_entries[0].key,
-            "finalmask"
-        );
+        assert_eq!(node.option_entries[0].key, "finalmask");
         assert_eq!(
             node.option("finalmask"),
             Some(&serde_json::json!({
@@ -258,7 +255,10 @@ mod tests {
         .unwrap();
 
         assert_eq!(node.option_entries[0].key, "finalmask");
-        assert_eq!(node.option("finalmask").and_then(|value| value.as_str()), Some("{not-json}"));
+        assert_eq!(
+            node.option("finalmask").and_then(|value| value.as_str()),
+            Some("{not-json}")
+        );
     }
 
     #[test]
