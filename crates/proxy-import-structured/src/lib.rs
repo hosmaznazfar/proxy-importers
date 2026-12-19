@@ -1178,7 +1178,9 @@ mod tests {
         assert_eq!(parsed.len(), 1);
         assert_eq!(
             parsed[0].option("pcs").and_then(Value::as_str),
-            Some("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef,abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789")
+            Some(
+                "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef,abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789"
+            )
         );
 
         for tls in [
