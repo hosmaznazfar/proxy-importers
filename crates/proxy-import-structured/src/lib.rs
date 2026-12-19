@@ -444,7 +444,10 @@ mod tests {
             parsed[0].identity.as_ref().map(|value| value.expose()),
             Some("synthetic-user-key")
         );
-        assert_eq!(parsed[0].secret.as_ref().unwrap().expose(), "synthetic-snell-psk");
+        assert_eq!(
+            parsed[0].secret.as_ref().unwrap().expose(),
+            "synthetic-snell-psk"
+        );
         for (key, expected) in [
             ("version", "4"),
             ("userkey", "synthetic-user-key"),

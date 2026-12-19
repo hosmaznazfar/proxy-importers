@@ -299,18 +299,20 @@ pub(super) fn parse_singbox(v: &Value) -> Option<ProxyNode> {
             if v.get("mode").is_some() {
                 return None;
             }
-            if v.get("obfs_mode").and_then(Value::as_str).is_some_and(|mode| {
-                !matches!(mode, "none" | "http")
-            }) {
+            if v.get("obfs_mode")
+                .and_then(Value::as_str)
+                .is_some_and(|mode| !matches!(mode, "none" | "http"))
+            {
                 return None;
             }
         } else {
             if v.get("obfs_mode").is_some() || v.get("obfs_host").is_some() {
                 return None;
             }
-            if v.get("mode").and_then(Value::as_str).is_some_and(|mode| {
-                !matches!(mode, "default" | "unshaped" | "unsafe-raw")
-            }) {
+            if v.get("mode")
+                .and_then(Value::as_str)
+                .is_some_and(|mode| !matches!(mode, "default" | "unshaped" | "unsafe-raw"))
+            {
                 return None;
             }
         }
