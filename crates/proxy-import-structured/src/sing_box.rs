@@ -248,7 +248,12 @@ fn parse_singbox_transport(value: Option<&Value>, protocol: Protocol) -> Option<
 }
 
 pub(super) fn parse_singbox(v: &Value) -> Option<ProxyNode> {
-    let p = proto(v.get("type")?.as_str()?)?;
+    let kind = v.get("type")?.as_str()?;
+    let p = if kind == "shadowtls" {
+        Protocol::ShadowTls
+    } else {
+        proto(kind)?
+    };
     let server = v.get("server")?.as_str()?.to_owned();
     let port: u16 = v.get("server_port")?.as_u64()?.try_into().ok()?;
     if server.trim().is_empty() || port == 0 {
@@ -287,6 +292,19 @@ pub(super) fn parse_singbox(v: &Value) -> Option<ProxyNode> {
         }
         _ => v.get("password").and_then(Value::as_str),
     };
+    if p == Protocol::ShadowTls {
+        if !has_only_keys(v, &["type", "tag", "server", "server_port", "version", "password", "tls"]) {
+            return None;
+        }
+        let version = v.get("version").and_then(Value::as_u64).unwrap_or(1);
+        if !(1..=3).contains(&version)
+            || (version == 1 && v.get("password").is_some())
+            || !v.get("tls").is_some_and(Value::is_object)
+            || v.get("tls").and_then(|tls| tls.get("enabled")).and_then(Value::as_bool) == Some(false)
+        {
+            return None;
+        }
+    }
     let mut e = entries(
         v,
         &[
@@ -308,8 +326,16 @@ pub(super) fn parse_singbox(v: &Value) -> Option<ProxyNode> {
             "plugin",
             "plugin_opts",
             "alter_id",
+            "version",
         ],
     );
+    if p == Protocol::ShadowTls {
+        let version = v.get("version").and_then(Value::as_u64).unwrap_or(1);
+        e.push(OptionEntry {
+            key: "version".into(),
+            value: Value::String(version.to_string()),
+        });
+    }
     if p == Protocol::Snell {
         e.retain(|entry| entry.key != "mode" && entry.key != "version");
         if let Some(value) = v.get("version") {
