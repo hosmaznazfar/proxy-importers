@@ -299,6 +299,39 @@ The following field families must be marked individually for each applicable sou
 - [v2rayN upstream](https://github.com/2dust/v2rayN)
 - [Throne upstream](https://github.com/throneproj/Throne)
 
+## 9. Cross-format regression readiness
+
+### Current repository fixture inventory
+
+The current repository tree contains one committed standalone binary fixture:
+- `crates/proxy-import-mobile-cleartext/tests/fixtures/npvt1-three-chunk.npvt`
+
+Most other parser coverage is currently expressed as inline synthetic strings in unit-test modules. That is useful for focused parser edge cases, but it does not yet provide a shared, versioned corpus or cross-importer equivalence suite.
+
+| Regression area | Current evidence | Remaining work |
+|---|---|---|
+| Structured sing-box/Xray/SIP008 | Inline synthetic JSON tests for selected protocols, credentials, TLS/transport types, SIP008 plugin behavior and malformed entries. | Add version-tagged sanitized fixtures from upstream examples and authorized client exports; native-validator results should accompany fixture metadata. |
+| Mihomo | Inline YAML/parser tests for selected protocol fields, plugins, TLS, transports and malformed shapes. | Expand by protocol and exact Mihomo version; add golden normalized output and cross-core compatibility expectations. |
+| Share links | Inline URI tests for VMess, Shadowsocks, SSR, generic schemes, repeated query values, percent encoding, plus behavior and FinalMask. | Add per-client exported fixture corpus with exporter/version provenance and round-trip expectations. |
+| OpenVPN | Inline .ovpn strings for remotes, auth/cert blocks, ciphers, repeated blocks and prohibited external credential paths. | Add authorized sanitized real profiles, plus fixture metadata for client/server version and directive provenance. |
+| WireGuard / AmneziaWG | Inline synthetic multi-peer/interface configurations, duplicate/unknown/hook rejection. | Add real authorized standard and AWG fixtures with versioned AWG fields and destination compatibility notes. |
+| Mobile proprietary formats | Synthetic/reference-derived tests; one standalone NPVT1 fixture. | Add authorized real-device fixtures for every claimed generation and lock/password state; never commit live credentials or proprietary keys. |
+| Cross-format equivalence | No shared golden corpus or systematic equivalence harness identified in the repository tree. | Compare semantically equivalent share-link, sing-box, Xray and Mihomo profiles after normalization; explicitly mark intentional source-native differences. |
+| Property/fuzz/resource testing | Bounded input/count checks and many malformed-input unit tests exist. | Inventory existing fuzz targets (none identified in the current repository tree); add fuzzing only for high-risk decoders and nested parsers where it adds material safety. |
+
+### Required fixture metadata
+
+Every non-inline fixture should have a sidecar or manifest entry recording:
+- importer format and exact source runtime/client version;
+- fixture origin (official example, reference converter, or user-authorized export);
+- whether the fixture is synthetic, sanitized, or real-device-derived;
+- expected parsed protocol/node count and profile-level sections;
+- expected normalized fields and explicitly unsupported/lossy fields;
+- native validator and version, if validation was performed;
+- secret redaction method and a check that no live credentials or subscription tokens remain.
+
+A parser unit test passing is not native runtime validation. A native config validator accepting a generated configuration is not a successful network connection. Keep those evidence classes separate.
+
 ## 9. Matrix change control
 
 - Update a cell only after inspecting the exact importer implementation and its tests.
