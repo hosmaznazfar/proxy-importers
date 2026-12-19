@@ -409,4 +409,4 @@ The parser now checks the official TLS cipher-suite enum, certificate/client-cer
 | `experimental` | Root object preserved opaquely in the sing-box profile section; experimental-only documents detected; non-object root rejected | Synthetic tests committed; verification pending. Nested experimental schemas and runtime activation are not implemented. |
 
 
-| `experimental` | Root object preserved opaquely in the sing-box profile section; experimental-only documents detected; non-object root rejected | Synthetic tests committed; verification pending. Nested experimental schemas and runtime activation are not implemented. |
+
