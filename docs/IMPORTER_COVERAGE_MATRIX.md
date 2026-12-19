@@ -346,7 +346,7 @@ The current Proxyctl integration has several positive safeguards, but the import
 
 Integration acceptance gaps: trace every newly preserved importer field through the relevant adapter allowlist, native config generation and per-core compatibility tests. A field being present in OptionEntry is insufficient if an adapter rejects it or never emits it.
 
-## 10. Matrix change control
+## 11. Matrix change control
 
 - Update a cell only after inspecting the exact importer implementation and its tests.
 - Attach the exact upstream documentation/version and, where applicable, a native-validator fixture.
