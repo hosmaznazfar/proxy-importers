@@ -141,7 +141,7 @@ fn parse_singbox_tls(value: Option<&Value>) -> Option<Vec<OptionEntry>> {
         || !optional_string(object.get("client_certificate_path"))
         || !valid_singbox_tls_string_list(object.get("client_key"))
         || !optional_string(object.get("client_key_path"))
-        || !valid_singbox_tls_enum(object.get("fragment"), &["segment", "disorder", "record"])
+        || !optional_bool(object.get("fragment"))
         || !optional_string(object.get("fragment_fallback_delay"))
         || !optional_bool(object.get("record_fragment"))
         || !optional_bool(object.get("kernel_tx"))
@@ -941,7 +941,7 @@ mod singbox_tls_schema_tests {
             ("client_certificate_path", serde_json::json!([])),
             ("client_key", serde_json::json!([false])),
             ("client_key_path", serde_json::json!(true)),
-            ("fragment", serde_json::json!("unknown")),
+            ("fragment", serde_json::json!("segment")),
             ("fragment_fallback_delay", serde_json::json!(500)),
             ("record_fragment", serde_json::json!("false")),
             ("kernel_tx", serde_json::json!("true")),
