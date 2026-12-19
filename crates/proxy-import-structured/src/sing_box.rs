@@ -915,7 +915,12 @@ mod singbox_tls_schema_tests {
         });
         let parsed = parse_singbox(&base).expect("valid TLS field schema");
         assert_eq!(
-            parsed.option_entries.iter().find(|entry| entry.key == "tls_fragment").unwrap().value,
+            parsed
+                .option_entries
+                .iter()
+                .find(|entry| entry.key == "tls_fragment")
+                .unwrap()
+                .value,
             serde_json::Value::Bool(true)
         );
         for key in [
@@ -934,7 +939,10 @@ mod singbox_tls_schema_tests {
             "tls_handshake_timeout",
             "tls_spoof",
         ] {
-            assert!(parsed.option_entries.iter().any(|entry| entry.key == key), "missing {key}");
+            assert!(
+                parsed.option_entries.iter().any(|entry| entry.key == key),
+                "missing {key}"
+            );
         }
 
         for (key, invalid) in [
