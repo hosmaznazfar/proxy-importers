@@ -66,6 +66,28 @@ pub fn parse_profile_detailed(input: &str) -> Result<ParsedProfile, ProfileError
             return Err(ProfileError::InvalidEndpointProfile);
         }
     }
+    #[cfg(feature = "sing-box")]
+    if let Some(inbounds) = root.get("inbounds") {
+        let inbounds = inbounds
+            .as_array()
+            .ok_or(ProfileError::InvalidEndpointProfile)?;
+        if inbounds.len() > MAX_OUTBOUND_ENTRIES
+            || inbounds.iter().any(|inbound| {
+                let Some(inbound) = inbound.as_object() else {
+                    return true;
+                };
+                inbound
+                    .get("type")
+                    .and_then(Value::as_str)
+                    .is_none_or(str::is_empty)
+                    || inbound
+                        .get("tag")
+                        .is_some_and(|value| !value.is_string())
+            })
+        {
+            return Err(ProfileError::InvalidEndpointProfile);
+        }
+    }
     let mut outbounds = Vec::new();
 
     match &root {
@@ -83,7 +105,7 @@ pub fn parse_profile_detailed(input: &str) -> Result<ParsedProfile, ProfileError
                 outbounds.extend(items.iter());
             } else if let Some(items) = object.get("servers").and_then(Value::as_array) {
                 outbounds.extend(items.iter());
-            } else if object.contains_key("endpoints") {
+            } else if object.contains_key("endpoints") || object.contains_key("inbounds") {
                 // Endpoint objects have profile-level lifecycle and routing semantics;
                 // they are archived by the importer rather than flattened into ProxyNode.
             } else if object.contains_key("type") || object.contains_key("protocol") {
@@ -275,25 +297,19 @@ fn report_nodes(nodes: &[ProxyNode], report: &mut proxy_import_report::ImportRep
 }
 
 #[cfg(feature = "sing-box")]
-fn singbox_endpoint_profile(input: &str) -> Option<proxy_import_model::ImportedProfile> {
+fn singbox_profile_metadata(input: &str) -> Option<proxy_import_model::ImportedProfile> {
     use std::collections::BTreeMap;
 
     let root: Value = serde_json::from_str(input).ok()?;
     let object = root.as_object()?;
-    let endpoints = object.get("endpoints")?.as_array()?;
-    if endpoints.len() > MAX_OUTBOUND_ENTRIES
-        || endpoints.iter().any(|endpoint| {
-            let Some(endpoint) = endpoint.as_object() else {
-                return true;
-            };
-            endpoint
-                .get("type")
-                .is_some_and(|value| !value.is_string())
-                || endpoint
-                    .get("tag")
-                    .is_some_and(|value| !value.is_string())
-        })
-    {
+    let mut fields = BTreeMap::new();
+    if let Some(endpoints) = object.get("endpoints").and_then(Value::as_array) {
+        fields.insert("endpoints".into(), Value::Array(endpoints.clone()));
+    }
+    if let Some(inbounds) = object.get("inbounds").and_then(Value::as_array) {
+        fields.insert("inbounds".into(), Value::Array(inbounds.clone()));
+    }
+    if fields.is_empty() {
         return None;
     }
 
@@ -303,9 +319,7 @@ fn singbox_endpoint_profile(input: &str) -> Option<proxy_import_model::ImportedP
         format_version: None,
         sections: BTreeMap::from([(
             "sing-box".into(),
-            proxy_import_model::ProfileSection {
-                fields: BTreeMap::from([("endpoints".into(), Value::Array(endpoints.clone()))]),
-            },
+            proxy_import_model::ProfileSection { fields },
         )]),
     })
 }
@@ -434,19 +448,26 @@ impl Importer for StructuredJsonImporter {
         };
         doc.nodes = parsed.nodes;
         #[cfg(feature = "sing-box")]
-        if let Some(profile) = singbox_endpoint_profile(t) {
+        if let Some(profile) = singbox_profile_metadata(t) {
             if let Some(source) = doc.source.as_mut() {
                 source.format = "sing-box".into();
             }
+            for section in profile.sections["sing-box"].fields.keys() {
+                let reason = match section.as_str() {
+                    "endpoints" => "sing-box endpoint objects were archived as profile data; they are not standalone proxy nodes",
+                    "inbounds" => "sing-box inbound objects were archived as profile data; they are not standalone proxy nodes",
+                    _ => "sing-box profile section was archived without runtime activation",
+                };
+                doc.report.skipped.push(SkippedEntry {
+                    location: Some(ImportLocation {
+                        entry: None,
+                        path: Some(section.clone()),
+                        label: None,
+                    }),
+                    reason: reason.into(),
+                });
+            }
             doc.profile = Some(profile);
-            doc.report.skipped.push(SkippedEntry {
-                location: Some(ImportLocation {
-                    entry: None,
-                    path: Some("endpoints".into()),
-                    label: None,
-                }),
-                reason: "sing-box endpoint objects were archived as profile data; they are not standalone proxy nodes".into(),
-            });
         }
         #[cfg(feature = "sip008")]
         if let Some(profile) = sip008_profile_metadata(t) {
@@ -518,6 +539,51 @@ mod tests {
         ] {
             let input = ImportInput {
                 name: Some("malformed-sing-box-endpoints.json"),
+                bytes: malformed.as_bytes(),
+            };
+            assert!(importer.import(&input, &ImportOptions::default()).is_err());
+        }
+    }
+
+    #[cfg(feature = "sing-box")]
+    #[test]
+    fn singbox_inbound_only_profiles_are_archived_without_activation() {
+        let input = r#"{
+            "inbounds": [{
+                "type": "mixed",
+                "tag": "local-listener",
+                "listen": "127.0.0.1",
+                "listen_port": 2080
+            }]
+        }"#;
+        let importer = StructuredJsonImporter;
+        let input = ImportInput {
+            name: Some("sing-box-inbounds.json"),
+            bytes: input.as_bytes(),
+        };
+        let document = importer
+            .import(&input, &ImportOptions::default())
+            .expect("inbound profile should be retained");
+        assert!(document.nodes.is_empty());
+        let profile = document.profile.expect("profile section should be archived");
+        assert_eq!(
+            profile.sections["sing-box"].fields["inbounds"][0]["type"],
+            "mixed"
+        );
+        assert_eq!(document.report.skipped[0].location.as_ref().unwrap().path.as_deref(), Some("inbounds"));
+        assert_eq!(
+            document.report.skipped[0].reason,
+            "sing-box inbound objects were archived as profile data; they are not standalone proxy nodes"
+        );
+
+        for malformed in [
+            r#"{"inbounds":{}}"#,
+            r#"{"inbounds":[null]}"#,
+            r#"{"inbounds":[{"tag":"missing-type"}]}"#,
+            r#"{"inbounds":[{"type":"mixed","tag":42}]}"#,
+        ] {
+            let input = ImportInput {
+                name: Some("malformed-sing-box-inbounds.json"),
                 bytes: malformed.as_bytes(),
             };
             assert!(importer.import(&input, &ImportOptions::default()).is_err());
