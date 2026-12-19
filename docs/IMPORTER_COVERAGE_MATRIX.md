@@ -45,7 +45,7 @@ The matrix reflects current repository source inspection as of 2026-12-19. It is
 
 | Normalized protocol | Share-link importer | sing-box JSON importer | Xray JSON importer | Mihomo YAML importer | Notes / follow-up |
 |---|---:|---:|---:|---:|---|
-| VLESS | P | D | D | D | Share-link path uses the common URI parser plus FinalMask alias normalization; TLS/REALITY and transport field coverage is partial. Xray v26.11.9 XHTTP supports a much larger direct settings schema (headers, padding, placements, upload/download tuning, xmux, downloadSettings and h2Params) than the parser's current host/path/mode/opaque-extra subset; FinalMask is retained as an opaque object, not schema-validated or runtime-applied. |
+| VLESS | P | D | D | D | Share-link path uses the common URI parser plus FinalMask alias normalization; TLS/REALITY and transport field coverage is partial. Xray v26.11.9 XHTTP supports a much larger direct settings schema (headers, padding, placements, upload/download tuning, xmux, downloadSettings and h2Params); a new parser increment now type-checks and retains the full direct settings object opaquely while normalizing host/path/mode, pending maintainer tests. FinalMask is retained as an opaque object, not schema-validated or runtime-applied. |
 | VMess | D | D | D | D | Dedicated VMess JSON and URI paths; mux, alterId/security, transports and TLS/REALITY need field-level comparison. |
 | Trojan | P | D | D | D | Share-link path uses common URI credential/query parsing; TLS, transports, mux and source-specific extensions need comparison. |
 | Shadowsocks | D | D | D | D | Dedicated SIP008 and Shadowsocks URI paths; plugin semantics differ by core and need independent audit. |
