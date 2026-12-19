@@ -522,7 +522,9 @@ fn parse_xray_stream_settings(
                 has_only_keys(range, &["from", "to"])
                     && ["from", "to"].iter().all(|key| {
                         range.get(*key).is_none_or(|value| {
-                            value.as_i64().is_some_and(|number| i32::try_from(number).is_ok())
+                            value
+                                .as_i64()
+                                .is_some_and(|number| i32::try_from(number).is_ok())
                         })
                     })
             };
@@ -541,9 +543,9 @@ fn parse_xray_stream_settings(
                         })
                     })
                 })
-                || range_fields.iter().any(|key| {
-                    settings.get(*key).is_some_and(|value| !valid_range(value))
-                })
+                || range_fields
+                    .iter()
+                    .any(|key| settings.get(*key).is_some_and(|value| !valid_range(value)))
                 || !has_only_keys(settings, &allowed_fields)
             {
                 return None;
@@ -572,11 +574,13 @@ fn parse_xray_stream_settings(
                         "hMaxReusableSecs",
                         "hKeepAlivePeriod",
                     ],
-                ) || range_keys.iter().any(|key| {
-                    xmux.get(*key).is_some_and(|value| !valid_range(value))
-                }) || xmux.get("hKeepAlivePeriod").is_some_and(|value| {
-                    value.as_i64().is_none_or(|number| number < 0)
-                }) {
+                ) || range_keys
+                    .iter()
+                    .any(|key| xmux.get(*key).is_some_and(|value| !valid_range(value)))
+                    || xmux
+                        .get("hKeepAlivePeriod")
+                        .is_some_and(|value| value.as_i64().is_none_or(|number| number < 0))
+                {
                     return None;
                 }
             }
@@ -1298,7 +1302,6 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
     Some(node(p, server, port, name, identity, secret, e))
 }
 
-
 #[cfg(test)]
 mod xhttp_schema_tests {
     use super::*;
@@ -1343,12 +1346,14 @@ mod xhttp_schema_tests {
             .find(|entry| entry.key == "xrayXhttpSettings")
             .expect("opaque XHTTP settings");
         assert_eq!(retained.value, source["streamSettings"]["xhttpSettings"]);
-        assert_eq!(node.option("host").and_then(Value::as_str), Some("cover.fixture.invalid"));
+        assert_eq!(
+            node.option("host").and_then(Value::as_str),
+            Some("cover.fixture.invalid")
+        );
         assert_eq!(node.option("path").and_then(Value::as_str), Some("/xhttp"));
 
         let mut wrong_type = source.clone();
-        wrong_type["streamSettings"]["xhttpSettings"]["noGRPCHeader"] =
-            Value::String("yes".into());
+        wrong_type["streamSettings"]["xhttpSettings"]["noGRPCHeader"] = Value::String("yes".into());
         assert!(parse_xray(&wrong_type).is_none());
 
         let mut unknown = source;
