@@ -206,10 +206,10 @@ fn valid_xray_quic_params(value: &Value) -> bool {
         || !valid_xray_optional_i64_range(value.get("keepAlivePeriod"), 2, 60)
         || !valid_xray_optional_i64_range(value.get("maxIncomingStreams"), 8, i64::MAX)
     { return false; }
-    let congestion = value.get("congestion").and_then(Value::as_str).unwrap_or("");
-    let profile = value.get("bbrProfile").and_then(Value::as_str).unwrap_or("");
-    matches!(congestion, "" | "brutal" | "reno" | "bbr" | "force-brutal")
-        && matches!(profile, "" | "conservative" | "standard" | "aggressive")
+    let congestion = value.get("congestion").and_then(Value::as_str).unwrap_or("").to_ascii_lowercase();
+    let profile = value.get("bbrProfile").and_then(Value::as_str).unwrap_or("").to_ascii_lowercase();
+    matches!(congestion.as_str(), "" | "brutal" | "reno" | "bbr" | "force-brutal")
+        && matches!(profile.as_str(), "" | "conservative" | "standard" | "aggressive")
         && (congestion != "force-brutal" || xray_bandwidth_bytes_per_second(value.get("brutalUp")).is_some_and(|rate| rate > 0.0))
 }
 
