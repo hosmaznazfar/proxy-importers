@@ -65,6 +65,152 @@ fn valid_xray_string_array(value: Option<&Value>) -> bool {
     })
 }
 
+
+fn xray_i32_range(value: &Value) -> Option<(i32, i32)> {
+    if let Some(number) = value.as_i64() {
+        let number = i32::try_from(number).ok()?;
+        return Some((number, number));
+    }
+    let range = value.as_str()?;
+    if let Ok(number) = range.parse::<i32>() {
+        return Some((number, number));
+    }
+    let split = if range.starts_with('-') {
+        range[1..].find('-').map(|index| index + 1)?
+    } else {
+        range.find('-')?
+    };
+    let left = range[..split].parse::<i32>().ok()?;
+    let right = range[split + 1..].parse::<i32>().ok()?;
+    Some((left.min(right), left.max(right)))
+}
+
+fn valid_xray_range(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| xray_i32_range(value).is_some())
+}
+
+fn valid_xray_port_list(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| {
+        if let Some(number) = value.as_u64() {
+            return number <= u16::MAX as u64;
+        }
+        let Some(list) = value.as_str() else {
+            return false;
+        };
+        list.split(',').all(|part| {
+            let part = part.trim();
+            if part.is_empty() {
+                return true;
+            }
+            if let Some(name) = part.strip_prefix("env:") {
+                return !name.is_empty();
+            }
+            let (from, to) = part.split_once('-').unwrap_or((part, part));
+            from.parse::<u16>().is_ok_and(|from| {
+                to.parse::<u16>().is_ok_and(|to| from <= to)
+            })
+        })
+    })
+}
+
+fn valid_xray_custom_transform(value: &Value, depth: usize) -> bool {
+    if depth > 32 || !has_only_keys(value, &["op", "args"])
+        || !value.get("op").and_then(Value::as_str).is_some_and(|op| !op.is_empty())
+    {
+        return false;
+    }
+    let Some(args) = value.get("args").and_then(Value::as_array) else {
+        return false;
+    };
+    !args.is_empty() && args.iter().all(|arg| {
+        if !has_only_keys(arg, &["type", "bytes", "u64", "reuse", "metadata", "transform"])
+            || !optional_string(arg.get("type"))
+        {
+            return false;
+        }
+        let count = ["bytes", "u64", "reuse", "metadata", "transform"]
+            .iter().filter(|key| arg.get(**key).is_some()).count();
+        count == 1
+            && optional_string(arg.get("reuse"))
+            && optional_string(arg.get("metadata"))
+            && arg.get("u64").is_none_or(|number| number.as_u64().is_some())
+            && arg.get("transform").is_none_or(|nested| valid_xray_custom_transform(nested, depth + 1))
+    })
+}
+
+fn valid_xray_custom_item(value: &Value, tcp: bool) -> bool {
+    let mut keys = vec!["rand", "randRange", "capture", "type", "reuse", "transform", "packet"];
+    if tcp { keys.push("delay"); }
+    if !has_only_keys(value, &keys)
+        || !value.get("rand").is_none_or(|number| number.as_i64().is_some_and(|n| i32::try_from(n).is_ok()))
+        || !optional_string(value.get("capture"))
+        || !optional_string(value.get("type"))
+        || !optional_string(value.get("reuse"))
+        || !valid_xray_range(value.get("randRange"))
+        || (tcp && !valid_xray_range(value.get("delay")))
+        || !value.get("transform").is_none_or(|transform| valid_xray_custom_transform(transform, 0))
+    {
+        return false;
+    }
+    if let Some(range) = value.get("randRange") {
+        let Some((from, to)) = xray_i32_range(range) else { return false; };
+        if from < 0 || to > 255 { return false; }
+    }
+    let count = ["packet", "reuse", "transform"]
+        .iter().filter(|key| value.get(**key).is_some()).count()
+        + usize::from(value.get("rand").and_then(Value::as_i64).is_some_and(|n| n > 0));
+    count <= 1 && (count != 0 || value.get("capture").and_then(Value::as_str).is_none_or(str::is_empty))
+}
+
+fn valid_xray_tls_config(value: &Value) -> bool {
+    if !has_only_keys(value, &[
+        "allowInsecure", "certificates", "serverName", "alpn", "enableSessionResumption",
+        "disableSystemRoot", "minVersion", "maxVersion", "cipherSuites", "fingerprint",
+        "rejectUnknownSni", "curvePreferences", "masterKeyLog", "pinnedPeerCertSha256",
+        "verifyPeerCertByName", "echServerKeys", "echConfigList", "echSockopt", "useSystemCA",
+    ]) {
+        return false;
+    }
+    let bools = ["allowInsecure", "enableSessionResumption", "disableSystemRoot",
+        "rejectUnknownSni", "useSystemCA"];
+    let strings = ["serverName", "minVersion", "maxVersion", "cipherSuites", "fingerprint",
+        "masterKeyLog", "pinnedPeerCertSha256", "verifyPeerCertByName", "echServerKeys", "echConfigList"];
+    bools.iter().all(|key| optional_bool(value.get(*key)))
+        && strings.iter().all(|key| optional_string(value.get(*key)))
+        && value.get("allowInsecure").and_then(Value::as_bool) != Some(true)
+        && ["alpn", "curvePreferences"].iter().all(|key| {
+            value.get(*key).is_none_or(|item| item.is_string() || valid_xray_string_array(Some(item)))
+        })
+        && value.get("certificates").is_none_or(|certs| certs.as_array().is_some_and(|certs| {
+            certs.iter().all(|cert| has_only_keys(cert, &[
+                "certificateFile", "certificate", "keyFile", "key", "usage",
+                "ocspStapling", "oneTimeLoading", "buildChain",
+            ]) && ["certificateFile", "keyFile", "usage"].iter().all(|key| optional_string(cert.get(*key)))
+                && ["certificate", "key"].iter().all(|key| valid_xray_string_array(cert.get(*key)))
+                && cert.get("ocspStapling").is_none_or(|n| n.as_u64().is_some())
+                && ["oneTimeLoading", "buildChain"].iter().all(|key| optional_bool(cert.get(*key)))
+            )
+        }))
+        && value.get("echSockopt").is_none_or(Value::is_object)
+}
+
+fn valid_xray_header_custom(settings: &Value, tcp: bool) -> bool {
+    if tcp {
+        if !has_only_keys(settings, &["clients", "servers", "errors"]) { return false; }
+        ["clients", "servers", "errors"].iter().all(|key| settings.get(*key).is_none_or(|groups| {
+            groups.as_array().is_some_and(|groups| groups.iter().all(|group| {
+                group.as_array().is_some_and(|items| items.iter().all(|item| valid_xray_custom_item(item, true)))
+            }))
+        }))
+    } else {
+        has_only_keys(settings, &["mode", "client", "server"])
+            && settings.get("mode").and_then(Value::as_str).is_none_or(|mode| matches!(mode, "" | "prefix" | "standalone"))
+            && ["client", "server"].iter().all(|key| settings.get(*key).is_none_or(|items| {
+                items.as_array().is_some_and(|items| items.iter().all(|item| valid_xray_custom_item(item, false)))
+            }))
+    }
+}
+
 fn valid_xray_finalmask_settings(kind: &str, settings: &Value) -> bool {
     if !settings.is_object() {
         return false;
