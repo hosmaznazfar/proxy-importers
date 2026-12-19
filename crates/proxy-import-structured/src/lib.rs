@@ -492,7 +492,8 @@ mod tests {
 
         for invalid in [
             r#"{"outbounds":[{"type":"ssh","server":"bad.invalid","password":7}]}"#,
-            r#"{"outbounds":[{"type":"ssh","server":"bad.invalid","host_key":"not-an-array"}]}"#,
+                        r#"{"outbounds":[{"type":"ssh","server":"bad.invalid","host_key":{}}]}"#,
+            r#"{"outbounds":[{"type":"ssh","server":"bad.invalid","host_key":[7]}]}"#,
             r#"{"outbounds":[{"type":"ssh","server":"bad.invalid","private_key_passphrase":"orphaned"}]}"#,
             r#"{"outbounds":[{"type":"ssh","server":"bad.invalid","dialer_proxy":"other"}]}"#,
         ] {
