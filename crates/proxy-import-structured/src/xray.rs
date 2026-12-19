@@ -29,7 +29,8 @@ fn xray_bandwidth_bytes_per_second(value: Option<&Value>) -> Option<f64> {
         return Some(0.0);
     }
     let numeric_end = value
-        .find(|character: char| !character.is_ascii_digit() && character != '.')?;
+        .find(|character: char| !character.is_ascii_digit() && character != '.')
+        .unwrap_or(value.len());
     let amount = value[..numeric_end].parse::<f64>().ok()?;
     if !amount.is_finite() || amount < 0.0 {
         return None;
