@@ -7,7 +7,8 @@ use serde_json::Value;
 const MAX_PROFILE_BYTES: usize = 2 * 1024 * 1024;
 const MAX_REMOTES: usize = 128;
 const MAX_INLINE_CREDENTIAL_BYTES: usize = 8 * 1024;
-const MAX_INLINE_MATERIAL_BYTES: usize = 1024 * 1024;
+const MAX_INLINE_MATERIAL_BYTES: usize = 256 * 1024;
+const MAX_PROFILE_MATERIAL_BYTES: usize = 256 * 1024;
 
 fn valid_remote_host(host: &str) -> bool {
     if host.is_empty()
@@ -703,6 +704,9 @@ fn parse_profile_detailed(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), 
                     .take()
                     .expect("active profile material block");
                 global_material.append(&mut contents);
+                if global_material.iter().map(String::len).sum::<usize>() > MAX_PROFILE_MATERIAL_BYTES {
+                    return Err("OpenVPN profile-level certificate and credential material exceeds the aggregate size limit");
+                }
             }
             continue;
         }
@@ -719,6 +723,9 @@ fn parse_profile_detailed(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), 
                     .take()
                     .expect("active connection material block");
                 connection_defaults.append(&mut contents);
+                if connection_defaults.iter().map(String::len).sum::<usize>() > MAX_PROFILE_MATERIAL_BYTES {
+                    return Err("OpenVPN connection-level TLS key material exceeds the aggregate size limit");
+                }
             }
             continue;
         }
@@ -764,6 +771,9 @@ fn parse_profile_detailed(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), 
         if trimmed.eq_ignore_ascii_case("</connection>") {
             if !in_connection {
                 return Err("OpenVPN profile contains an unmatched </connection> block");
+            }
+            if profiles.len() >= MAX_REMOTES {
+                return Err("OpenVPN profile contains too many connection blocks");
             }
             profiles.push((connection_defaults.clone(), std::mem::take(&mut current)));
             in_connection = false;
