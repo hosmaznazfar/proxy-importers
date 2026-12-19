@@ -275,9 +275,6 @@ fn parse_profile_flat(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), &'st
                 if key == "dev-type" {
                     directives.insert("dev".into(), "tun".into());
                 }
-                if matches!(key.as_str(), "http-proxy" | "socks-proxy") {
-                    return Err("OpenVPN proxy chaining cannot be represented by the current Mihomo node model");
-                }
                 ignored_directives.insert(key);
             }
             // Common operational directives that do not alter the imported proxy endpoint.
@@ -298,7 +295,11 @@ fn parse_profile_flat(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), &'st
             | "pull"
             | "client-to-client" => {
                 let valid = match key.as_str() {
-                    "resolv-retry" | "verb" | "mute" | "reneg-sec" | "remote-cert-tls" => rest.len() == 1,
+                    "resolv-retry"
+                    | "verb"
+                    | "mute"
+                    | "reneg-sec"
+                    | "remote-cert-tls" => rest.len() == 1,
                     "explicit-exit-notify" => rest.len() <= 1,
                     _ => rest.is_empty(),
                 };
@@ -340,20 +341,20 @@ fn parse_profile_flat(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), &'st
                     return Err("OpenVPN compress accepts at most one mode");
                 }
                 match rest.first().map(|value| value.to_ascii_lowercase()) {
-                None => {
-                    directives.insert("comp-lzo".into(), "yes".into());
-                }
-                Some(value) if value == "lzo" => {
-                    directives.insert("comp-lzo".into(), "yes".into());
-                }
-                Some(value) if value == "stub" || value == "stub-v2" => {
-                    directives.insert("comp-lzo".into(), "no".into());
-                }
-                _ => {
-                    return Err(
-                        "OpenVPN compress mode cannot be represented by Mihomo's comp-lzo option; this compression algorithm is preserved as an unsupported profile rather than silently dropped",
-                    );
-                }
+                    None => {
+                        directives.insert("comp-lzo".into(), "yes".into());
+                    }
+                    Some(value) if value == "lzo" => {
+                        directives.insert("comp-lzo".into(), "yes".into());
+                    }
+                    Some(value) if value == "stub" || value == "stub-v2" => {
+                        directives.insert("comp-lzo".into(), "no".into());
+                    }
+                    _ => {
+                        return Err(
+                            "OpenVPN compress mode cannot be represented by Mihomo's comp-lzo option; this compression algorithm is preserved as an unsupported profile rather than silently dropped",
+                        );
+                    }
                 }
             }
             _ => return Err("OpenVPN profile contains an unsupported directive"),
