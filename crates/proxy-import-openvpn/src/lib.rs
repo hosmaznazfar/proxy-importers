@@ -230,7 +230,11 @@ fn parse_profile_flat(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), &'st
             | "mtu-disc"
             | "tun-mtu-extra" => {
                 let valid = match key.as_str() {
-                    "client-cert-not-required" | "push-peer-info" | "bind" | "float" => rest.is_empty(),
+                    "client-cert-not-required"
+                    | "mute-replay-warnings"
+                    | "push-peer-info"
+                    | "bind"
+                    | "float" => rest.is_empty(),
                     "connect-retry" => (1..=2).contains(&rest.len()),
                     "connect-retry-max" | "inactive" | "rcvbuf" | "sndbuf"
                     | "script-security" | "route-method" | "lport" | "rport"
