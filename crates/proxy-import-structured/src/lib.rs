@@ -1526,6 +1526,60 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "sip008")]
+    #[test]
+    fn sip008_root_version_and_usage_counters_are_typed() {
+        for input in [
+            r#"{"version":2,"servers":[]}"#,
+            r#"{"version":"1","servers":[]}"#,
+            r#"{"version":1,"bytes_used":-1,"servers":[]}"#,
+            r#"{"version":1,"bytes_remaining":"100","servers":[]}"#,
+        ] {
+            assert!(
+                parse_profile_detailed(input).is_err(),
+                "invalid SIP008 root metadata was accepted: {input}"
+            );
+        }
+
+        let valid = r#"{"version":1,"bytes_used":100,"bytes_remaining":200,"servers":[]}"#;
+        assert!(parse_profile_detailed(valid).is_ok());
+    }
+
+    #[cfg(feature = "sip008")]
+    #[test]
+    fn sip008_server_ids_must_be_unique_canonical_uuid_values() {
+        let duplicate = r#"{
+            "version": 1,
+            "servers": [
+                {"id":"00000000-0000-4000-8000-000000000008","server":"a.fixture.invalid","server_port":8388,"method":"aes-128-gcm","password":"secret"},
+                {"id":"00000000-0000-4000-8000-000000000008","server":"b.fixture.invalid","server_port":8388,"method":"aes-128-gcm","password":"secret"}
+            ]
+        }"#;
+        assert!(parse_profile_detailed(duplicate).is_err());
+
+        let malformed = r#"{"version":1,"servers":[{"id":"not-a-uuid","server":"a.fixture.invalid","server_port":8388,"method":"aes-128-gcm","password":"secret"}]}"#;
+        let parsed = parse_profile_detailed(malformed).expect("bad server should be skipped");
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
+    }
+
+    #[cfg(feature = "sip008")]
+    #[test]
+    fn sip008_remarks_reject_non_string_control_and_oversized_values() {
+        for remarks in [
+            r#"42"#,
+            r#""bad\nremark""#,
+            &format!(r#""{}""#, "x".repeat(1025)),
+        ] {
+            let input = format!(
+                r#"{{"servers":[{{"server":"remarks.fixture.invalid","server_port":8388,"method":"aes-128-gcm","password":"secret","remarks":{remarks}}}]}}"#
+            );
+            let parsed = parse_profile_detailed(&input).expect("invalid server is skipped");
+            assert!(parsed.nodes.is_empty());
+            assert_eq!(parsed.skipped.len(), 1);
+        }
+    }
+
     #[test]
     fn xray_tls_verification_and_reality_mldsa_options_are_preserved() {
         let input = r#"{
