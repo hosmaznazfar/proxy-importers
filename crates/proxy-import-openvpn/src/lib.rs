@@ -1,5 +1,7 @@
 //! Bounded importer for certificate-based OpenVPN client profiles (`.ovpn`).
-use proxy_import_model::{\n    ImportedProfile, OptionEntry, ProfileSection, Protocol, ProxyNode, SecretString,\n};
+use proxy_import_model::{
+    ImportedProfile, OptionEntry, ProfileSection, Protocol, ProxyNode, SecretString,
+};
 use serde_json::Value;
 
 const MAX_PROFILE_BYTES: usize = 2 * 1024 * 1024;
@@ -553,7 +555,8 @@ fn parse_profile_detailed(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), 
     let mut current = Vec::<String>::new();
     let mut in_connection = false;
     let mut saw_connection = false;
-    let mut outside_remote = false;\n    let mut outside_remotes = Vec::<String>::new();
+    let mut outside_remote = false;
+    let mut outside_remotes = Vec::<String>::new();
 
     for line in input.lines() {
         let trimmed = line.trim();
