@@ -59,7 +59,7 @@ These are retained from the current format status and prior implementation notes
 
 - [x] Record the initial source applications/formats and upstream runtime versions in scope, with checked date and authoritative documentation/release links; mobile-exporter generation versions remain explicitly unknown/pending.
 - [x] Treat sing-box 1.14.10 as the current stable version audited on 2026-12-19. Do not label it LTS unless the upstream project explicitly does so.
-- [ ] Keep sing-box 1.15 prerelease features in a separate forward-looking column; do not mark them stable 1.14 capabilities.
+- [x] Keep sing-box 1.15 prerelease features in a separate forward-looking column; do not mark them stable 1.14 capabilities.
 - [x] Record Xray v26.11.9 and distinguish Xray JSON from v2rayN share-link/source-format behavior. Do not use “V2Ray” as a synonym for every Xray or v2rayN feature.
 - [x] Record Mihomo v1.19.34 and v1.19.29 version-specific evidence separately; never infer one version's acceptance from another.
 - [ ] For each source format, complete the distinction between official schema support, parser implementation, fixture coverage, and successful native validation; the preliminary matrix identifies where evidence is still missing.
@@ -69,11 +69,12 @@ These are retained from the current format status and prior implementation notes
 ### Step 1 — Build the protocol and field coverage matrix
 
 - [x] Inventory every protocol in the shared `Protocol` enum and the recognized share-link aliases in a preliminary matrix.
-- [x] Add preliminary per-protocol classifications for sing-box JSON, Xray JSON, Mihomo YAML, and share links; [ ] complete equivalent field/generation classifications for SIP008, OpenVPN, WireGuard/AmneziaWG, and each mobile format.
+- [x] Add preliminary per-protocol classifications for sing-box JSON, Xray JSON, Mihomo YAML, and share links.
+- [ ] Complete equivalent field/generation classifications for SIP008, OpenVPN, WireGuard/AmneziaWG, and each mobile format.
 - [ ] Track field-level coverage separately from protocol-level presence: credentials, TLS/REALITY/ECH, transports, mux, obfuscation, plugins, UDP behavior, port hopping, peer/profile sections, and protocol-specific extension objects.
 - [ ] Record source-version gates and native-core-version gates separately.
 - [ ] Include importer diagnostics and fixture/native-validation evidence for every claimed supported or unsupported case.
-- [ ] Identify where a field is currently lost, flattened, ambiguously typed, or preserved only in a profile archive that Proxyctl does not yet apply to active runtime behavior.
+- [x] Identify where a field is currently lost, flattened, ambiguously typed, or preserved only in a profile archive that Proxyctl does not yet apply to active runtime behavior.
 
 **Deliverable:** initial draft created at [IMPORTER_COVERAGE_MATRIX.md](IMPORTER_COVERAGE_MATRIX.md). It is not yet complete: per-source field classifications, fixtures, and native-validator evidence remain pending. No “full coverage” label without field-level evidence.
 
@@ -204,3 +205,4 @@ Append one entry for each meaningful implementation commit. Record the repositor
 | 2026-12-19 | Step 7 | Traced Proxyctl option_entries consumption, strict adapter allowlists, per-core compatibility diagnostics, profile archive persistence, FinalMask warnings and Hysteria2 Gecko packet-size mappings; corrected importer output to the adapter's string-option contract | `f8356a89`, `bdd87547`, `9d7d2be8`, `6fb36fd1` | Integration audit documented; full per-field adapter matrix and local runtime/native-validation evidence remain pending |
 | 2026-12-19 | Step 7 | Added a high-priority per-core capability snapshot covering Hysteria, Hysteria2, WireGuard, XHTTP, FinalMask, REALITY, VLESS Encryption, Shadowsocks plugins, SSR, OpenVPN, Naive and MASQUE | `7e8e41fb` | Snapshot is based on current Proxyctl adapter declarations; full protocol/field compatibility matrix and local generated-config/native validation remain pending |
 | 2026-12-19 | Step 8 | Added a release checklist covering local verification, patch versioning, package inspection, local Proxyctl overrides, registry lockfile resolution and post-publish evidence; linked it from the coverage plan and development guide | `7e4c4150`, `0b2d5383`, `231e449a` | Release preparation documented; no package version was bumped and nothing was published; local tests and package dry-runs remain required |
+| 2026-12-19 | Step 3 / Step 8 | Updated the public format-status page to reflect SIP008 plugin_opts and source-profile metadata preservation without treating IDs as runtime options | `86579a49` | Documentation updated; SIP008 root-version validation and custom-field round-trip remain open |
