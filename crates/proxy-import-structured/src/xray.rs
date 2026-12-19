@@ -584,6 +584,35 @@ fn parse_xray_stream_settings(
                 value: Value::String("tls".into()),
             });
             if let Some(settings) = object.get("tlsSettings") {
+                let advanced_keys = [
+                    "rejectUnknownSni",
+                    "minVersion",
+                    "maxVersion",
+                    "cipherSuites",
+                    "certificates",
+                    "useSystemCA",
+                    "disableSystemRoot",
+                    "enableSessionResumption",
+                    "curvePreferences",
+                    "masterKeyLog",
+                    "echServerKeys",
+                    "echConfigList",
+                    "echSockopt",
+                ];
+                let supported_keys = [
+                    "serverName",
+                    "alpn",
+                    "fingerprint",
+                    "allowInsecure",
+                    "show",
+                    "pinnedPeerCertSha256",
+                    "verifyPeerCertByName",
+                ];
+                let all_keys = supported_keys
+                    .iter()
+                    .chain(advanced_keys.iter())
+                    .copied()
+                    .collect::<Vec<_>>();
                 if !optional_string(settings.get("serverName"))
                     || !optional_string_or_array(settings.get("alpn"))
                     || !optional_string(settings.get("fingerprint"))
@@ -591,18 +620,50 @@ fn parse_xray_stream_settings(
                     || !optional_bool(settings.get("show"))
                     || !optional_string_or_array(settings.get("pinnedPeerCertSha256"))
                     || !optional_string(settings.get("verifyPeerCertByName"))
-                    || !has_only_keys(
-                        settings,
-                        &[
-                            "serverName",
-                            "alpn",
-                            "fingerprint",
-                            "allowInsecure",
-                            "show",
-                            "pinnedPeerCertSha256",
-                            "verifyPeerCertByName",
-                        ],
-                    )
+                    || !optional_bool(settings.get("rejectUnknownSni"))
+                    || !optional_string(settings.get("minVersion"))
+                    || !optional_string(settings.get("maxVersion"))
+                    || !optional_string(settings.get("cipherSuites"))
+                    || !optional_bool(settings.get("useSystemCA"))
+                    || !optional_bool(settings.get("disableSystemRoot"))
+                    || !optional_bool(settings.get("enableSessionResumption"))
+                    || !optional_string_or_array(settings.get("curvePreferences"))
+                    || !optional_string(settings.get("masterKeyLog"))
+                    || !optional_string(settings.get("echServerKeys"))
+                    || !optional_string(settings.get("echConfigList"))
+                    || settings.get("echSockopt").is_some_and(|value| !value.is_object())
+                    || settings.get("certificates").is_some_and(|value| {
+                        value.as_array().is_none_or(|certificates| {
+                            certificates.iter().any(|certificate| {
+                                let Some(certificate) = certificate.as_object() else {
+                                    return true;
+                                };
+                                !has_only_keys(
+                                    &Value::Object(certificate.clone()),
+                                    &[
+                                        "certificate",
+                                        "key",
+                                        "usage",
+                                        "ocspStapling",
+                                        "certificateFile",
+                                        "keyFile",
+                                        "oneTimeLoading",
+                                        "buildChain",
+                                    ],
+                                ) || !optional_string_or_array(certificate.get("certificate"))
+                                    || !optional_string_or_array(certificate.get("key"))
+                                    || !optional_string(certificate.get("usage"))
+                                    || certificate
+                                        .get("ocspStapling")
+                                        .is_some_and(|value| value.as_u64().is_none())
+                                    || !optional_string(certificate.get("certificateFile"))
+                                    || !optional_string(certificate.get("keyFile"))
+                                    || !optional_bool(certificate.get("oneTimeLoading"))
+                                    || !optional_bool(certificate.get("buildChain"))
+                            })
+                        })
+                    })
+                    || !has_only_keys(settings, &all_keys)
                 {
                     return None;
                 }
@@ -612,6 +673,20 @@ fn parse_xray_stream_settings(
                 push_string_option(&mut entries, "insecure", settings.get("allowInsecure"));
                 push_string_option(&mut entries, "pcs", settings.get("pinnedPeerCertSha256"));
                 push_string_option(&mut entries, "vcn", settings.get("verifyPeerCertByName"));
+
+                let mut advanced_settings = serde_json::Map::new();
+                for key in advanced_keys {
+                    if let Some(value) = settings.get(key) {
+                        advanced_settings.insert(key.to_owned(), value.clone());
+                    }
+                }
+                if !advanced_settings.is_empty() {
+                    push_option(
+                        &mut entries,
+                        "xrayTlsSettings",
+                        &Value::Object(advanced_settings),
+                    );
+                }
             }
         }
         "reality" => {
