@@ -158,7 +158,7 @@ fn valid_xray_custom_item(value: &Value, tcp: bool) -> bool {
     }
     let count = ["packet", "reuse", "transform"]
         .iter().filter(|key| value.get(**key).is_some()).count()
-        + usize::from(value.get("rand").and_then(Value::as_i64).is_some_and(|n| n > 0));
+        + if value.get("rand").and_then(Value::as_i64).is_some_and(|n| n > 0) { 1 } else { 0 };
     count <= 1 && (count != 0 || value.get("capture").and_then(Value::as_str).is_none_or(str::is_empty))
 }
 
@@ -211,7 +211,7 @@ fn valid_xray_header_custom(settings: &Value, tcp: bool) -> bool {
     }
 }
 
-fn valid_xray_finalmask_settings(kind: &str, settings: &Value) -> bool {
+fn valid_xray_finalmask_settings(kind: &str, settings: &Value, tcp: bool) -> bool {
     if !settings.is_object() {
         return false;
     }
@@ -370,7 +370,7 @@ fn valid_xray_finalmask_settings(kind: &str, settings: &Value) -> bool {
                 && settings.get("tlsConfig").is_none_or(valid_xray_tls_config)
                 && settings.get("portMapping").is_none_or(|m| has_only_keys(m, &["enabled", "timeout", "lifetime"]) && optional_bool(m.get("enabled")) && ["timeout", "lifetime"].iter().all(|k| m.get(*k).is_none_or(|v| v.as_i64().is_some())))
         }
-        "header-custom" => valid_xray_header_custom(settings, false) || valid_xray_header_custom(settings, true),
+        "header-custom" => valid_xray_header_custom(settings, tcp),
         "xmc" => {
             if !has_only_keys(settings, &["hostname", "profiles", "password"]) || !optional_string(settings.get("hostname"))
                 || !settings.get("password").and_then(Value::as_str).is_some_and(|s| !s.is_empty()) { return false; }
@@ -393,7 +393,7 @@ fn valid_xray_finalmask(value: &Value) -> bool {
         return false;
     }
 
-    fn valid_masks(value: Option<&Value>, allowed: &[&str]) -> bool {
+    fn valid_masks(value: Option<&Value>, allowed: &[&str], tcp: bool) -> bool {
         let Some(value) = value else {
             return true;
         };
@@ -412,7 +412,7 @@ fn valid_xray_finalmask(value: &Value) -> bool {
                 && (kind != "fragment" || mask.contains_key("settings"))
                 && mask
                     .get("settings")
-                    .is_none_or(|settings| valid_xray_finalmask_settings(kind, settings))
+                    .is_none_or(|settings| valid_xray_finalmask_settings(kind, settings, tcp))
         })
     }
 
@@ -429,7 +429,7 @@ fn valid_xray_finalmask(value: &Value) -> bool {
         "realm",
         "udphop",
     ];
-    if !valid_masks(object.get("tcp"), TCP_MASKS) || !valid_masks(object.get("udp"), UDP_MASKS) {
+    if !valid_masks(object.get("tcp"), TCP_MASKS, true) || !valid_masks(object.get("udp"), UDP_MASKS, false) {
         return false;
     }
 
