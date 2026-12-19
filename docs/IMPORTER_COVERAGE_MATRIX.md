@@ -83,6 +83,24 @@ The matrix reflects current repository source inspection as of 2026-12-19. It is
 4. Share-link D entries mean the scheme has a protocol-aware parser path; the G entries are explicitly warned by the importer as generic URL-field preservation. Neither establishes that every client's private URI extension is understood.
 5. The model's `Protocol` enum being able to name a type is not evidence that any importer parses it.
 
+### Source-code findings confirmed in this audit (2026-12-19)
+
+The following details are based on the current importer implementation, not inferred from upstream protocol lists:
+
+- **Shared protocol mapper:** the structured importer mapper recognizes VLESS, VMess, Trojan, Shadowsocks, Hysteria/Hysteria2, TUIC, AnyTLS, Naive, WireGuard, Juicity, Snell, SOCKS and HTTP. Naming a protocol in the shared enum or another parser does not make it available in this mapper.
+- **sing-box root fields:** the current outbound parser copies non-credential fields into ordered `OptionEntry` values, then explicitly normalizes selected fields such as TLS, transport, Snell, WireGuard, Hysteria and plugin settings. Nested TLS and transport objects use strict key allowlists. This means some unknown root fields may be retained generically, while unknown nested fields can reject the node; neither behavior proves the destination adapter understands the retained value.
+- **sing-box TLS:** the parser handles selected TLS fields, uTLS fingerprint, REALITY public key/short ID/server name, and ECH-related keys. It does not establish complete parity with the full 1.14.10 TLS schema. Exact nested keys and value types still require comparison with the versioned schema and fixtures.
+- **sing-box transport:** the structured parser has dedicated conversion for selected transport types. It must not be described as a complete transport implementation; unsupported transport kinds and unknown nested fields fail closed. XHTTP extra is a structured value in the shared transport model, but every source-to-model path and consumer must be checked before claiming end-to-end preservation.
+- **sing-box protocol admission:** SSH and ShadowTLS are not admitted by the current common protocol mapper even though sing-box documents dedicated outbound types. Juicity is recognized by the mapper, but its status remains version-sensitive and should not be equated with stable 1.14.10 support.
+- **Xray Hysteria distinction:** the Xray parser explicitly rejects normalized `Protocol::Hysteria`. It can reach a separate `Hysteria2` branch based on the string mapper, but the official Xray schema uses the Hysteria outbound/version model rather than a proven independent `hysteria2` outbound type. The parser's accepted spelling therefore remains **unverified**, not supported.
+- **Xray settings shape:** the current parser accepts only one `vnext` or one `servers` entry (or a flattened server), one user, and an explicit allowlist of settings. It rejects multiple servers/users and unrecognized settings. Its stream parser has selected RAW/TCP, WS, gRPC, HTTP/H2, HTTPUpgrade and XHTTP branches; XHTTP `extra` and top-level `finalmask` are retained as structured JSON values, but this is not full Xray transport parity.
+- **Xray REALITY/TLS:** only the explicitly enumerated keys are accepted. Newer upstream keys outside those allowlists are rejected rather than silently ignored. The audit must compare the exact Xray release schema, including newer REALITY verification options, before setting a complete status.
+- **Shared model preservation:** `OptionEntry.value` is a `serde_json::Value`, so it can retain structured objects/arrays and repeated entries in order. The legacy `options` map is only a last-value string index and is lossy by design. `ProxyNode::with_option_entries` preserves the full entries separately; consumers must use `option_entries`, not assume the map is authoritative.
+- **Transport model boundary:** the shared `Transport` type has dedicated fields for common transports and an opaque structured `xhttp_extra`, but it is a separate model type. The existence of those fields does not prove that every importer populates them or that Proxyctl persists them.
+- **Endpoint/profile boundary:** the normalized `ProxyNode` has one server, one port, one identity and one secret. It cannot faithfully represent arbitrary endpoint graphs, multiple peer sets, tunnel-assigned addresses, pushed DNS/routes, or full profile dependency graphs. Those require a separate profile/endpoint model rather than overloading a proxy node.
+
+These findings refine the protocol-level statuses but do not close the field-level audit. Native validator evidence and fixture coverage remain required for every claimed supported field.
+
 ## 4. Source-format coverage matrix
 
 | Source format | Current implementation | Confirmed limits / next audit |
