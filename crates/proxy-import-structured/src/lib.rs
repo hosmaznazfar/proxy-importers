@@ -435,6 +435,47 @@ mod tests {
     }
 
     #[test]
+    fn singbox_snell_v4_and_v6_fields_are_validated_and_preserved() {
+        let v4 = r#"{"outbounds":[{"type":"snell","tag":"snell-v4","server":"snell.fixture.invalid","server_port":443,"version":4,"psk":"synthetic-snell-psk","userkey":"synthetic-user-key","reuse":true,"network":"udp","obfs_mode":"http","obfs_host":"cover.fixture.invalid"}]}"#;
+        let parsed = parse_profile(v4).unwrap();
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0].protocol, Protocol::Snell);
+        assert_eq!(
+            parsed[0].identity.as_ref().map(|value| value.expose()),
+            Some("synthetic-user-key")
+        );
+        assert_eq!(parsed[0].secret.as_ref().unwrap().expose(), "synthetic-snell-psk");
+        for (key, expected) in [
+            ("version", "4"),
+            ("userkey", "synthetic-user-key"),
+            ("reuse", "true"),
+            ("network", "udp"),
+            ("obfs_mode", "http"),
+            ("obfs_host", "cover.fixture.invalid"),
+        ] {
+            assert_eq!(parsed[0].option(key), Some(expected));
+        }
+
+        let v6 = r#"{"outbounds":[{"type":"snell","server":"snell-v6.fixture.invalid","server_port":443,"version":6,"psk":"123456789012","mode":"unshaped","reuse":false,"network":"tcp"}]}"#;
+        let parsed = parse_profile(v6).unwrap();
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0].option("version"), Some("6"));
+        assert_eq!(parsed[0].option("snell_mode"), Some("unshaped"));
+        assert_eq!(parsed[0].option("reuse"), Some("false"));
+
+        for invalid in [
+            r#"{"outbounds":[{"type":"snell","server":"bad.invalid","server_port":443,"version":5,"psk":"secret"}]}"#,
+            r#"{"outbounds":[{"type":"snell","server":"bad.invalid","server_port":443,"version":6,"psk":"short","mode":"default"}]}"#,
+            r#"{"outbounds":[{"type":"snell","server":"bad.invalid","server_port":443,"version":4,"psk":"secret","mode":"default"}]}"#,
+            r#"{"outbounds":[{"type":"snell","server":"bad.invalid","server_port":443,"version":6,"psk":"123456789012","obfs_mode":"http"}]}"#,
+            r#"{"outbounds":[{"type":"snell","server":"bad.invalid","server_port":443,"version":4,"psk":"secret","reuse":"yes"}]}"#,
+            r#"{"outbounds":[{"type":"snell","server":"bad.invalid","server_port":443,"version":4,"psk":"secret","unknown_option":true}]}"#,
+        ] {
+            assert!(parse_profile(invalid).unwrap().is_empty());
+        }
+    }
+
+    #[test]
     fn singbox_ssh_password_and_private_key_fields_are_preserved() {
         let password = r#"{"outbounds":[{"type":"ssh","tag":"ssh-password","server":"ssh.fixture.invalid","password":"synthetic-ssh-password","user":"deploy","host_key":["ssh-ed25519 AAAATEST"],"host_key_algorithms":["ssh-ed25519"],"client_version":"SSH-2.0-fixture","cipher":["aes128-ctr"],"mac":["hmac-sha2-256"],"kex_algorithm":["curve25519-sha256"]}]}"#;
         let parsed = parse_profile(password).unwrap();
