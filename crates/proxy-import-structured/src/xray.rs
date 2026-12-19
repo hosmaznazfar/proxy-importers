@@ -224,25 +224,10 @@ fn valid_xray_finalmask_settings(kind: &str, settings: &Value) -> bool {
         "salamander" => {
             if !has_only_keys(settings, &["password", "packetSize"])
                 || !optional_string(settings.get("password"))
-            {
-                return false;
-            }
-            let Some(packet_size) = settings.get("packetSize") else {
-                return true;
-            };
-            if !has_only_keys(packet_size, &["from", "to"]) {
-                return false;
-            }
-            let range_value = |key: &str| {
-                packet_size
-                    .get(key)
-                    .map_or(Some(0_i64), Value::as_i64)
-                    .filter(|number| i32::try_from(*number).is_ok())
-            };
-            let (Some(from), Some(to)) = (range_value("from"), range_value("to")) else {
-                return false;
-            };
-            to <= 0 || (from > 0 && to <= 2048)
+                || !valid_xray_range(settings.get("packetSize"))
+            { return false; }
+            settings.get("packetSize").and_then(xray_i32_range)
+                .is_none_or(|(from, to)| to <= 0 || (from > 0 && to <= 2048))
         }
         "xicmp" => {
             if !has_only_keys(settings, &["dgram", "ips"])
@@ -263,49 +248,18 @@ fn valid_xray_finalmask_settings(kind: &str, settings: &Value) -> bool {
                 })
         }
         "fragment" => {
-            let valid_range = |range: &Value| {
-                has_only_keys(range, &["from", "to"])
-                    && ["from", "to"].iter().all(|key| {
-                        range.get(*key).is_none_or(|value| {
-                            value
-                                .as_i64()
-                                .is_some_and(|number| i32::try_from(number).is_ok())
-                        })
-                    })
-            };
-            let valid_ranges = |value: Option<&Value>| {
-                value.is_none_or(|value| {
-                    value
-                        .as_array()
-                        .is_some_and(|ranges| ranges.iter().all(valid_range))
-                })
-            };
-            if !has_only_keys(
-                settings,
-                &[
-                    "packets", "length", "delay", "lengths", "delays", "maxSplit",
-                ],
-            ) || !optional_string(settings.get("packets"))
-                || !["length", "delay", "maxSplit"]
-                    .iter()
-                    .all(|key| settings.get(*key).is_none_or(valid_range))
-                || !valid_ranges(settings.get("lengths"))
-                || !valid_ranges(settings.get("delays"))
-            {
-                return false;
-            }
-            let length_from =
-                |range: &Value| range.get("from").and_then(Value::as_i64).unwrap_or(0);
-            if let Some(lengths) = settings
-                .get("lengths")
-                .and_then(Value::as_array)
-                .filter(|items| !items.is_empty())
-            {
-                lengths.last().is_some_and(|range| length_from(range) != 0)
+            let valid_ranges = |value: Option<&Value>| value.is_none_or(|value| {
+                value.as_array().is_some_and(|ranges| ranges.iter().all(|range| xray_i32_range(range).is_some()))
+            });
+            if !has_only_keys(settings, &["packets", "length", "delay", "lengths", "delays", "maxSplit"])
+                || !optional_string(settings.get("packets"))
+                || !["length", "delay", "maxSplit"].iter().all(|key| valid_xray_range(settings.get(*key)))
+                || !valid_ranges(settings.get("lengths")) || !valid_ranges(settings.get("delays"))
+            { return false; }
+            if let Some(lengths) = settings.get("lengths").and_then(Value::as_array).filter(|items| !items.is_empty()) {
+                lengths.last().and_then(xray_i32_range).is_some_and(|(from, _)| from != 0)
             } else {
-                settings
-                    .get("length")
-                    .is_some_and(|range| length_from(range) != 0)
+                settings.get("length").and_then(xray_i32_range).is_some_and(|(from, _)| from != 0)
             }
         }
         "sudoku" => {
@@ -352,6 +306,80 @@ fn valid_xray_finalmask_settings(kind: &str, settings: &Value) -> bool {
                             "" | "dns" | "dtls" | "srtp" | "utp" | "wechat" | "wireguard"
                         )
                     })
+        }
+        "noise" => {
+            if !has_only_keys(settings, &["reset", "noise", "script"]) || !valid_xray_range(settings.get("reset")) || !optional_string(settings.get("script")) { return false; }
+            let script = settings.get("script").and_then(Value::as_str).unwrap_or("");
+            let Some(items) = settings.get("noise").map(Value::as_array).flatten() else { return settings.get("noise").is_none() && script.is_empty(); };
+            if !script.is_empty() && !items.is_empty() { return false; }
+            items.iter().all(|item| {
+                has_only_keys(item, &["rand", "randRange", "type", "packet", "delay"])
+                    && valid_xray_range(item.get("rand")) && valid_xray_range(item.get("delay"))
+                    && optional_string(item.get("type")) && valid_xray_range(item.get("randRange"))
+                    && item.get("randRange").and_then(xray_i32_range).is_none_or(|(a,b)| a >= 0 && b <= 255)
+                    && !(item.get("packet").is_some() && item.get("rand").and_then(xray_i32_range).is_some_and(|(_,b)| b > 0))
+                    && item.get("packet").is_none_or(|packet| item.get("type").and_then(Value::as_str).is_none_or(|kind| !kind.eq_ignore_ascii_case("exp") || packet.is_string()))
+            })
+        }
+        "udphop" => {
+            if !has_only_keys(settings, &["mode", "interval", "remoteIPs", "remotePorts"]) || !optional_string(settings.get("mode"))
+                || !valid_xray_range(settings.get("interval")) || !valid_xray_string_array(settings.get("remoteIPs"))
+                || !valid_xray_port_list(settings.get("remotePorts")) { return false; }
+            let mode = settings.get("mode").and_then(Value::as_str).unwrap_or("");
+            if !mode.split(',').all(|part| matches!(part.to_ascii_lowercase().as_str(), "intervallocal" | "intervalremote" | "perconnremote")) { return false; }
+            if settings.get("interval").and_then(xray_i32_range).is_some_and(|(from,_)| from < 5) { return false; }
+            settings.get("remoteIPs").and_then(Value::as_array).is_none_or(|ips| ips.iter().all(|value| value.as_str().is_some_and(|ip| {
+                if ip.parse::<std::net::IpAddr>().is_ok() { return true; }
+                let Some((host, prefix)) = ip.split_once('/') else { return false; };
+                host.parse::<std::net::IpAddr>().ok().zip(prefix.parse::<u8>().ok()).is_some_and(|(addr,p)| p <= if addr.is_ipv4() {32} else {128})
+            })))
+        }
+        "xdns" => {
+            if !has_only_keys(settings, &["domains", "resolvers", "extraPoll"]) { return false; }
+            let domains_ok = settings.get("domains").is_none_or(|domains| domains.as_array().is_some_and(|domains| domains.iter().all(|domain| {
+                has_only_keys(domain, &["names", "lenLimit", "labelLimit", "types", "edns0"])
+                    && valid_xray_string_array(domain.get("names"))
+                    && domain.get("names").and_then(Value::as_array).is_some_and(|names| !names.is_empty() && names.iter().all(|n| n.as_str().is_some_and(|s| !s.is_empty() && !s.chars().any(char::is_whitespace))))
+                    && ["lenLimit", "labelLimit", "edns0"].iter().all(|key| domain.get(*key).is_none_or(|n| n.as_i64().is_some_and(|v| i32::try_from(v).is_ok() && v >= 0)))
+                    && domain.get("types").is_none_or(|v| v.as_array().is_some_and(|a| a.iter().all(|n| n.as_i64().is_some_and(|v| i32::try_from(v).is_ok()))))
+                    && domain.get("edns0").and_then(Value::as_i64).is_none_or(|v| v <= 65535)
+            })));
+            let resolvers_ok = settings.get("resolvers").is_none_or(|resolvers| resolvers.as_array().is_some_and(|resolvers| resolvers.iter().all(|resolver| {
+                has_only_keys(resolver, &["addrs", "worker", "tlsConfig", "quicConfig"])
+                    && valid_xray_string_array(resolver.get("addrs"))
+                    && resolver.get("addrs").and_then(Value::as_array).is_some_and(|addrs| !addrs.is_empty() && addrs.iter().all(|v| v.as_str().is_some_and(|addr| {
+                        let (scheme, target) = addr.split_once("://").unwrap_or(("udp", addr));
+                        matches!(scheme, "udp" | "tcp" | "https") && !target.is_empty()
+                            && (scheme == "https" || target.rsplit_once(':').is_some_and(|(host,port)| !host.is_empty() && (port.is_empty() || port.parse::<u16>().is_ok())))
+                    })))
+                    && resolver.get("worker").is_none_or(|n| n.as_i64().is_some_and(|v| i32::try_from(v).is_ok() && v >= 0))
+                    && resolver.get("tlsConfig").is_none_or(valid_xray_tls_config)
+                    && resolver.get("quicConfig").is_none_or(Value::is_object)
+            })));
+            domains_ok && resolvers_ok && settings.get("extraPoll").is_none_or(|n| n.as_i64().is_some_and(|v| (0..=3).contains(&v)))
+        }
+        "realm" => {
+            if !has_only_keys(settings, &["url", "stunServers", "tlsConfig", "ipMode", "portMapping"])
+                || !optional_string(settings.get("url")) || !optional_string(settings.get("ipMode"))
+                || !valid_xray_string_array(settings.get("stunServers")) { return false; }
+            let url = settings.get("url").and_then(Value::as_str).unwrap_or("");
+            let valid_url = ["realm://", "realm+http://"].iter().any(|scheme| url.starts_with(scheme))
+                && url.split_once("://").is_some_and(|(_,rest)| rest.split_once('@').is_some_and(|(token,hostpath)| !token.is_empty() && hostpath.split_once('/').is_some_and(|(host,id)| !host.is_empty() && !id.is_empty())));
+            valid_url
+                && settings.get("stunServers").and_then(Value::as_array).is_some_and(|a| !a.is_empty() && a.iter().all(|v| v.as_str().is_some_and(|s| s.rsplit_once(':').is_some_and(|(host,port)| !host.is_empty() && port.parse::<u16>().is_ok_and(|p| p > 0)))))
+                && settings.get("tlsConfig").is_none_or(valid_xray_tls_config)
+                && settings.get("portMapping").is_none_or(|m| has_only_keys(m, &["enabled", "timeout", "lifetime"]) && optional_bool(m.get("enabled")) && ["timeout", "lifetime"].iter().all(|k| m.get(*k).is_none_or(|v| v.as_i64().is_some())))
+        }
+        "header-custom" => valid_xray_header_custom(settings, false) || valid_xray_header_custom(settings, true),
+        "xmc" => {
+            if !has_only_keys(settings, &["hostname", "profiles", "password"]) || !optional_string(settings.get("hostname"))
+                || !settings.get("password").and_then(Value::as_str).is_some_and(|s| !s.is_empty()) { return false; }
+            settings.get("profiles").and_then(Value::as_array).is_some_and(|profiles| !profiles.is_empty() && profiles.iter().all(|p| {
+                has_only_keys(p, &["username", "uuid", "texturesValue", "texturesSignature"])
+                    && p.get("username").and_then(Value::as_str).is_some_and(|s| (3..=16).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_'))
+                    && p.get("uuid").and_then(Value::as_str).is_some_and(|s| s.len() == 36 && s.bytes().enumerate().all(|(i,b)| if [8,13,18,23].contains(&i) { b == b'-' } else { b.is_ascii_hexdigit() }))
+                    && ["texturesValue", "texturesSignature"].iter().all(|k| p.get(*k).and_then(Value::as_str).is_some_and(|s| !s.is_empty()))
+            }))
         }
         _ => true,
     }
