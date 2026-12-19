@@ -398,3 +398,6 @@ The parser now checks the official TLS cipher-suite enum, certificate/client-cer
 
 
 | `inbounds` | Bounded opaque archive under `ImportedProfile.sections["sing-box"]`; endpoint/inbound-only documents may produce a profile with zero nodes; malformed envelope/type/tag rejected | Synthetic tests committed; verification pending. No listener or runtime activation. |
+
+
+| `route` | Root object preserved opaquely in the sing-box profile section; route-only documents accepted; non-object root rejected | Synthetic tests committed; verification pending. Nested rule semantics and routing activation are not implemented. |
