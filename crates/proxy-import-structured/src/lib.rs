@@ -115,6 +115,7 @@ fn skip_reason(value: &Value) -> &'static str {
             | "shadowsocks"
             | "hysteria2"
             | "hy2"
+            | "shadowtls"
             | "hysteria"
             | "tuic"
             | "anytls"
@@ -393,6 +394,37 @@ impl Importer for StructuredJsonImporter {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn singbox_shadowtls_versions_and_tls_are_preserved() {
+        let input = r#"{"outbounds":[{"type":"shadowtls","tag":"shadowtls-v3","server":"shadowtls.fixture.invalid","server_port":443,"version":3,"password":"synthetic-shadowtls-password","tls":{"enabled":true,"server_name":"cover.fixture.invalid","alpn":["h2"]}}]}"#;
+        let parsed = parse_profile(input).unwrap();
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0].protocol, Protocol::ShadowTls);
+        assert_eq!(parsed[0].option("version").unwrap(), "3");
+        assert_eq!(
+            parsed[0].secret.as_ref().unwrap().expose(),
+            "synthetic-shadowtls-password"
+        );
+        assert_eq!(parsed[0].option("security").unwrap(), "tls");
+        assert_eq!(parsed[0].option("sni").unwrap(), "cover.fixture.invalid");
+        assert_eq!(parsed[0].option("alpn").unwrap(), "h2");
+
+        let v1 = r#"{"outbounds":[{"type":"shadowtls","server":"shadowtls-v1.fixture.invalid","server_port":443,"tls":{"enabled":true}}]}"#;
+        let parsed = parse_profile(v1).unwrap();
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0].option("version").unwrap(), "1");
+        assert!(parsed[0].secret.is_none());
+
+        for invalid in [
+            r#"{"outbounds":[{"type":"shadowtls","server":"bad.invalid","server_port":443,"version":4,"tls":{}}]}"#,
+            r#"{"outbounds":[{"type":"shadowtls","server":"bad.invalid","server_port":443,"version":1,"password":"not-valid-for-v1","tls":{}}]}"#,
+            r#"{"outbounds":[{"type":"shadowtls","server":"bad.invalid","server_port":443}]}"#,
+            r#"{"outbounds":[{"type":"shadowtls","server":"bad.invalid","server_port":443,"tls":{},"unknown_option":true}]}"#,
+        ] {
+            assert!(parse_profile(invalid).unwrap().is_empty());
+        }
+    }
+
     #[test]
     fn singbox_fixture() {
         let n=parse_profile(r#"{"outbounds":[{"type":"vless","server":"edge.invalid","server_port":443,"uuid":"fixture","tls":{"enabled":true,"server_name":"tls.invalid"}}]}"#).unwrap();
