@@ -186,6 +186,9 @@ fn parse_profile_flat(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), &'st
                     directives.insert(key, (*value).trim_matches('"').to_owned());
                 }
             }
+            "http-proxy" | "socks-proxy" | "http-proxy-option" => {
+                return Err("OpenVPN HTTP/SOCKS proxy chaining cannot be represented by the current Mihomo node model");
+            }
             "auth-user-pass" => {
                 if !rest.is_empty() {
                     return Err(
@@ -225,12 +228,15 @@ fn parse_profile_flat(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), &'st
                     "client-cert-not-required" | "push-peer-info" | "bind" | "float" => rest.is_empty(),
                     "connect-retry" => (1..=2).contains(&rest.len()),
                     "connect-retry-max" | "inactive" | "rcvbuf" | "sndbuf"
-                    | "script-security" | "route-delay" | "route-method" | "lport"
-                    | "rport" | "dev-type" | "fragment" | "link-mtu" | "local"
-                    | "mtu-disc" | "tun-mtu-extra" => rest.len() == 1,
+                    | "script-security" | "route-method" | "lport" | "rport"
+                    | "dev-type" | "link-mtu" | "local" | "mtu-disc"
+                    | "tun-mtu-extra" => rest.len() == 1,
+                    "route-delay" => rest.len() <= 2,
+                    "fragment" => (1..=2).contains(&rest.len()),
                     "setenv" => (2..=3).contains(&rest.len()),
-                    "route" => (2..=4).contains(&rest.len()),
-                    "redirect-gateway" | "dhcp-option" => !rest.is_empty(),
+                    "route" => (1..=4).contains(&rest.len()),
+                    "redirect-gateway" => rest.len() <= 3,
+                    "dhcp-option" => (1..=3).contains(&rest.len()),
                     "mssfix" => rest.len() <= 1,
                     _ => true,
                 };
@@ -266,7 +272,7 @@ fn parse_profile_flat(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), &'st
             | "pull"
             | "client-to-client" => {
                 let valid = match key.as_str() {
-                    "resolv-retry" | "verb" | "reneg-sec" | "remote-cert-tls" => rest.len() == 1,
+                    "resolv-retry" | "verb" | "mute" | "reneg-sec" | "remote-cert-tls" => rest.len() == 1,
                     "explicit-exit-notify" => rest.len() <= 1,
                     _ => rest.is_empty(),
                 };
@@ -560,7 +566,11 @@ fn validate_directive_options(
             .map(str::trim)
             .filter(|cipher| !cipher.is_empty())
             .collect::<Vec<_>>();
-        if ciphers.is_empty() || ciphers.len() > 32 || ciphers.iter().any(|cipher| !valid_cipher(cipher)) {
+        if ciphers.is_empty()
+            || ciphers.len() > 32
+            || value.split([':', ',']).any(|cipher| cipher.trim().is_empty())
+            || ciphers.iter().any(|cipher| !valid_cipher(cipher))
+        {
             return Err("OpenVPN data-ciphers must contain 1 to 32 supported cipher names");
         }
     }
@@ -592,7 +602,7 @@ fn validate_directive_options(
             let parsed = value
                 .parse::<u32>()
                 .map_err(|_| "OpenVPN timer directives must be unsigned 32-bit seconds")?;
-            if key != "tran-window" && parsed == 0 && key != "ping" && key != "ping-restart" {
+            if key == "connect-timeout" && parsed == 0 {
                 return Err("OpenVPN connect-timeout must be greater than zero");
             }
         }
