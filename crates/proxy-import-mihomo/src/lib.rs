@@ -703,7 +703,7 @@ mod tests {
             "version: 5\n    userkey: client-id",
             "version: 6\n    userkey: client-id",
             "version: 5\n    mode: default",
-            "version: 6\n    psk: short",
+            "udp: true",
             "version: 1\n    udp: true",
             "password: password",
             "obfs-opts: { mode: shadow-tls }",
@@ -725,6 +725,15 @@ mod tests {
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert!(parsed.nodes.is_empty(), "{fields}");
             assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+
+        for psk in ["short", &"x".repeat(256)] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-snell-v6-psk\n    type: snell\n    server: snell.fixture.invalid\n    port: 443\n    version: 6\n    psk: {psk}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "PSK length {}", psk.len());
+            assert_eq!(parsed.skipped.len(), 1, "PSK length {}", psk.len());
         }
     }
 
