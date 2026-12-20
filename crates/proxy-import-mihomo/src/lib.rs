@@ -2462,4 +2462,55 @@ mod tests {
         }
     }
 
+    #[test]
+    fn mihomo_shadowquic_transport_and_congestion_options_are_typed() {
+        let valid = r#"proxies:
+  - name: shadowquic
+    type: shadowquic
+    server: shadowquic.fixture.invalid
+    port: 443
+    username: synthetic-user
+    password: synthetic-password
+    quic-versions: [v1, v2]
+    udp-over-stream: true
+    zero-rtt: false
+    keep-alive-interval: 10000
+    congestion-controller: bbr
+    up: "100 Mbps"
+    down: "200 Mbps"
+    cwnd: 32
+    bbr-profile: standard
+    max-datagram-frame-size: 1400
+    max-open-streams: 1024
+    recv-window-conn: 0
+    recv-window: 0
+    disable-mtu-discovery: false
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(parsed.nodes[0].option("quic-versions"), Some(&serde_json::json!(["v1", "v2"])));
+        assert_eq!(parsed.nodes[0].option("congestion-controller"), Some(&serde_json::json!("bbr")));
+
+        for fields in [
+            "quic-versions: [v3]",
+            "udp-over-stream: yes",
+            "zero-rtt: 1",
+            "keep-alive-interval: 0",
+            "congestion-controller: unknown",
+            "bbr-profile: extreme",
+            "cwnd: -1",
+            "max-datagram-frame-size: 0",
+            "max-open-streams: 4294967296",
+            "recv-window: -1",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-shadowquic\n    type: shadowquic\n    server: shadowquic.fixture.invalid\n    port: 443\n    username: synthetic-user\n    password: synthetic-password\n    {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+    }
+
 }
