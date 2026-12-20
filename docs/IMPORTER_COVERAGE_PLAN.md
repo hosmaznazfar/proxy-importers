@@ -552,3 +552,7 @@ Mihomo XHTTP padding validation now gates only placement on `x-padding-obfs-mode
 
 - The Apple/Windows engine fixture no longer includes `certificate_sha256`, which was added in sing-box 1.15.0 and is outside the importer’s 1.14.10 target. The fixture retains supported common TLS settings; the engine validator continues to reject unsupported active features.
 - An empty `spoof` disables SNI spoofing. A configured `spoof_method` does not independently activate spoofing or make an empty spoof hostname invalid; it is retained as a default/configuration value. Validation no longer imposes an undocumented dependency between these fields.
+
+### XHTTP top-level range/session validator placement — 2026-12-20
+
+Corrected a validator placement defect: `x-padding-bytes`, `uplink-chunk-size`, `sc-max-each-post-bytes`, `sc-min-posts-interval-ms`, and `session-table`/`session-length` are validated in the root VLESS `xhttp-opts` mapping, not in nested `download-settings`. The existing negative fixtures cover reversed ranges and insufficient ID-space capacity. This is a placement correction; source-defined limits and range semantics are unchanged. Maintainer verification pending.
