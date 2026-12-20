@@ -1636,6 +1636,11 @@ mod tests {
         private-key: synthetic-private-key
         servername: download.fixture.invalid
         client-fingerprint: chrome
+        reality-opts:
+          public-key: synthetic-public-key
+          short-id: a1b2
+          servername: download.fixture.invalid
+          support-x25519mlkem768: true
         ech-opts:
           enable: true
           config: AQIDBA==
