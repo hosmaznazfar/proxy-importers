@@ -501,3 +501,8 @@ The top-level `http_clients` registry now receives strict v1.14.10 validation, i
 ## sing-box root certificate/log/NTP/network-namespace schemas — Steps 571–600 (2026-12-20)
 
 Added strict validation for the root certificate store and listable certificate sources, log settings, NTP server/port/duration/common dial options, and the default/unshare network-namespace variants with required and unique tags. Complete source sections remain archived. Import does not load certificates, start NTP, open/create namespaces, or write namespace PID files. Local maintainer verification pending. Implementation: `36705b08`; root dispatch and regression: `1f325fbf`.
+
+
+## sing-box service registry envelope — Steps 601–630 (2026-12-20)
+
+The top-level service array now validates the strict service discriminator/tag envelope against the v1.14.10 registry: API, resolved, SSM API, Hysteria Realm, DERP, OOM killer, and USB/IP server/client. Removed CCM/OCM and unknown types are rejected. Complete nested options remain archived but service-specific schemas are not yet audited. Optional build-tag availability is not inferred. No service is started. Local maintainer verification pending. Implementation: `7d746d82`; Clippy style correction: `cb94ae31`.
