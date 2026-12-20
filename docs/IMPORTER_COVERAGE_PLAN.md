@@ -477,3 +477,8 @@ The maintainer's first local verification found source-generation escaping and t
 ## Mihomo preservation follow-up — 2026-12-20
 
 The TrustTunnel, MASQUE, ShadowQUIC and Sudoku increments now explicitly retain their validated protocol-specific settings as typed options after generic-field filtering. Regression fixtures now avoid duplicate YAML keys. TLS alias conflict coverage targets the lower-level proxy parser while public profile parsing continues to reject mapping-valued `tls:` because the checked native Mihomo schema expects a boolean. These corrections are committed; maintainer verification is pending.
+
+
+## sing-box TLS regression fixture follow-up — 2026-12-20
+
+Corrected test data for SHA-256 pin preservation, WebSocket header control-character rejection and inline ECH config validation. No validation behavior was relaxed. The certificate_sha256 field remains a sing-box 1.15.0 addition; certificate_public_key_sha256 is an earlier field. Maintainer verification is pending.
