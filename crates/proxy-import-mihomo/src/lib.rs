@@ -2664,12 +2664,12 @@ mod tests {
         assert!(parsed.skipped.is_empty());
 
         for fields in [
-            "tls:\\n      enabled: true\\n      server-name: different.fixture.invalid",
-            "tls:\\n      enabled: true\\n      alpn: [h3]",
-            "tls:\\n      enabled: true\\n      client-fingerprint: firefox",
+            "tls:\n      enabled: true\n      server-name: different.fixture.invalid",
+            "tls:\n      enabled: true\n      alpn: [h3]",
+            "tls:\n      enabled: true\n      client-fingerprint: firefox",
         ] {
             let yaml = format!(
-                "proxies:\\n  - name: conflicting-tls-alias\\n    type: vless\\n    server: tls-alias.fixture.invalid\\n    port: 443\\n    uuid: synthetic-id\\n    servername: tls.fixture.invalid\\n    alpn: [h2, http/1.1]\\n    client-fingerprint: chrome\\n    {fields}\\n"
+                "proxies:\n  - name: conflicting-tls-alias\n    type: vless\n    server: tls-alias.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    servername: tls.fixture.invalid\n    alpn: [h2, http/1.1]\n    client-fingerprint: chrome\n    {fields}\n"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert!(parsed.nodes.is_empty(), "{fields}");
