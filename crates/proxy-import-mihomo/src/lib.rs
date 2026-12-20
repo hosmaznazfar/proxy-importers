@@ -567,8 +567,17 @@ mod tests {
     udp-over-stream-version: 1
 "#;
         let parsed = parse_profile_detailed(v4).unwrap();
-        assert_eq!(parsed.nodes.len(), 1);
-        assert!(parsed.skipped.is_empty());
+        assert_eq!(
+            parsed.nodes.len(),
+            1,
+            "TUIC v4 fixture was skipped: {:?}",
+            parsed.skipped
+        );
+        assert!(
+            parsed.skipped.is_empty(),
+            "unexpected TUIC v4 skips: {:?}",
+            parsed.skipped
+        );
         assert_eq!(
             parsed.nodes[0].identity.as_ref().unwrap().expose(),
             "synthetic-v4-token"
