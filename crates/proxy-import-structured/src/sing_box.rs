@@ -576,14 +576,8 @@ fn parse_singbox_transport(value: Option<&Value>, protocol: Protocol) -> Option<
             push_string_option(&mut entries, "path", object.get("path"));
             if let Some(headers) = object.get("headers") {
                 let headers = headers.as_object()?;
-                if headers.iter().any(|(name, value)| {
-                    name.is_empty()
-                        || name.chars().any(|ch| ch.is_control())
-                        || value.as_str().is_none_or(|text| {
-                            text.chars()
-                                .any(|ch| ch == '\r' || ch == '\n' || ch == '\0')
-                        })
-                }) {
+                let headers_value = Value::Object(headers.clone());
+                if !valid_singbox_headers(Some(&headers_value)) {
                     return None;
                 }
                 if let Some(host) = headers.get("Host").or_else(|| headers.get("host")) {
@@ -1577,6 +1571,25 @@ mod singbox_tls_schema_tests {
         let mut maximum = base;
         maximum["transport"]["max_early_data"] = serde_json::json!(u32::MAX);
         assert!(parse_singbox(&maximum).is_some());
+    }
+
+    #[test]
+    fn singbox_websocket_headers_accept_listable_values() {
+        let valid = serde_json::json!({
+            "type": "vless",
+            "server": "ws-header-array.fixture.invalid",
+            "server_port": 443,
+            "uuid": "synthetic-ws-header-array",
+            "transport": {
+                "type": "ws",
+                "headers": {"X-Trace": ["first", "second"]}
+            }
+        });
+        let parsed = parse_singbox(&valid).expect("listable WebSocket header values");
+        assert_eq!(
+            parsed.option("ws_headers"),
+            Some(&serde_json::json!({"X-Trace": ["first", "second"]}))
+        );
     }
 
     #[test]
