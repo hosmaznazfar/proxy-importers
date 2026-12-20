@@ -345,3 +345,6 @@ Append one entry for each meaningful implementation commit. Record the repositor
 
 
 | 2026-12-20 | Step 31 | Validate Mihomo common outbound `ip-version` against the documented dual/IPv4/IPv6/prefer enum and preserve the selected value; add positive coverage for all values and negative type/enum cases | `7490e5f8`, `ab6ea38c`, `c2945ab4` | Based on the official common proxy fields reference. Test fixture newline correction is included; maintainer verification pending. |
+
+
+| 2026-12-20 | Step 32 | Require Mihomo common outbound `udp` to be a YAML boolean and preserve true/false without scalar coercion | `319dbfa5`, `a7c7a172` | Based on the official common proxy fields reference; focused regression added. Maintainer verification pending. |
