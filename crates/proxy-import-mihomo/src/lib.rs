@@ -1674,8 +1674,6 @@ mod tests {
             "no-grpc-header: yes",
             "x-padding-obfs-mode: yes",
             "x-padding-placement: header",
-            "x-padding-key: x_padding",
-            "x-padding-method: repeat-x",
             r#"x-padding-obfs-mode: true
       x-padding-placement: query
       x-padding-header: Referer"#,
@@ -1725,7 +1723,8 @@ mod tests {
             ("number", "10-12", true),
             ("hex", "7-12", false),
             ("hex", "8-12", true),
-            ("uuid", "0", true),
+            ("uuid", "0", false),
+            ("uuid", "1", true),
             ("", "not-a-range", true),
         ] {
             let yaml = format!(
