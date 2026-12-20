@@ -200,13 +200,18 @@ Primary reference: [Mihomo TUIC outbound](https://wiki.metacubex.one/en/config/p
 - Validate positive integer heartbeat/request timeout and packet/stream limits; booleans for disable-sni, reduce-rtt, and fast-open; and documented enums for UDP relay mode, congestion controller, and BBR profile.
 - These checks validate source shape only. They do not prove destination-core support or alter QUIC/TLS behavior.
 
-## 8. Mihomo Snell generation-aware fields
+## 8. Mihomo v1.19.34 Snell outbound schema
 
-Primary reference: [Mihomo Snell outbound](https://wiki.metacubex.one/en/config/proxies/snell/).
+Pinned references:
+- [Mihomo v1.19.34 outbound package and SnellOption](https://pkg.go.dev/github.com/metacubex/mihomo@v1.19.34/adapter/outbound)
+- [Mihomo v1.19.34 Snell transport constants](https://pkg.go.dev/github.com/metacubex/mihomo@v1.19.34/transport/snell)
+- [Mihomo Snell outbound documentation](https://wiki.metacubex.one/en/config/proxies/snell/)
 
-- Snell versions 1–6 are accepted as numeric version identifiers. userkey and mode are v6-only; udp is supported from v3 and reuse from v4.
-- The importer validates v6 mode values and the documented obfuscation option envelope, including string fields, ALPN string arrays, and supported obfuscation versions. HTTP/TLS obfuscation modes are rejected for v6.
-- Version-specific values remain source options; no server-side Snell capability or runtime activation is inferred.
+- The tagged v1.19.34 `SnellOption` contains `psk`, `udp`, `version`, `reuse`, `mode`, `obfs-opts` and `client-fingerprint`; it does **not** contain `userkey`. The latter appears in the v1.19.35 option type and must not be accepted under this v1.19.34 audit.
+- The Snell transport's `DefaultSnellVersion` is v1. The importer validates explicit versions 1–6 and applies v1 when the source omits `version`. UDP is active only from v3; reuse is active only from v4. Explicit false values remain valid on earlier versions.
+- v6 mode is restricted to `default`, `unshaped` and `unsafe-raw`; v6 PSKs must contain 12–255 bytes. The importer rejects `password` as a substitute for the schema's required `psk`.
+- Obfuscation modes are `http`, `tls`, `shadow-tls`, `restls` and `jls`; simple HTTP/TLS obfuscation is rejected for v6. Mode-specific fields are type-checked: ShadowTLS password/version/ALPN, Restls password/version hint/script, and JLS username/password. ALPN accepts only `h2` and `http/1.1`.
+- These checks validate and preserve source configuration only. They do not establish server compatibility or instantiate a Snell client.
 
 ## 9. Mihomo Mieru port range and option validation
 
