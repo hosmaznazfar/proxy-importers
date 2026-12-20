@@ -1101,3 +1101,8 @@ The generic URI parser now distinguishes `http://` and `https://` proxy URLs exp
 Pinned source: [SIP002 URI Scheme](https://github.com/shadowsocks/shadowsocks-org/wiki/SIP002-URI-Scheme).
 
 The SS parser now accepts case-insensitive scheme spelling, validates non-empty bounded method/password values and rejects control characters in credentials. It continues supporting standard/URL-safe Base64 with or without padding, percent-encoded userinfo, whole-payload Base64, bracketed IPv6, password values containing colons, literal-plus fragment semantics, and SIP003 plugin query parsing. No cipher execution or plugin loading occurs.
+
+
+## ShadowsocksR URI validation and scheme casing — Steps 1351–1380
+
+The SSR parser now treats scheme spelling case-insensitively and validates method/password bounds and control characters, in addition to the earlier origin/plain defaults, Base64 trailing-delimiter handling, and one-pass query decoding. It continues to require a nonzero uint16 port and preserve protocol/obfs parameters without claiming plugin execution.
