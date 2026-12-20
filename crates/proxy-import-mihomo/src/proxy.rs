@@ -271,7 +271,13 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         if !optional_string(reality.get("public-key"))
             || !optional_string(reality.get("short-id"))
             || !optional_string(reality.get("servername"))
-            || !has_only_keys(reality, &["public-key", "short-id", "servername"])
+            || reality
+                .get("support-x25519mlkem768")
+                .is_some_and(|value| !value.is_bool())
+            || !has_only_keys(
+                reality,
+                &["public-key", "short-id", "servername", "support-x25519mlkem768"],
+            )
         {
             return None;
         }
@@ -283,6 +289,9 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         push_string_option(&mut entries, "pbk", reality.get("public-key"));
         push_string_option(&mut entries, "sid", reality.get("short-id"));
         push_string_option(&mut entries, "sni", reality.get("servername"));
+        if let Some(support) = reality.get("support-x25519mlkem768") {
+            push_option(&mut entries, "support-x25519mlkem768", support);
+        }
         push_string_option(&mut entries, "fp", v.get("client-fingerprint"));
     }
     if let Some(ws) = v.get("ws-opts") {
