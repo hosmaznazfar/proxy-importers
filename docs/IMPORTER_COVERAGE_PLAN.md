@@ -556,3 +556,21 @@ Mihomo XHTTP padding validation now gates only placement on `x-padding-obfs-mode
 ### XHTTP top-level range/session validator placement — 2026-12-20
 
 Corrected a validator placement defect: `x-padding-bytes`, `uplink-chunk-size`, `sc-max-each-post-bytes`, `sc-min-posts-interval-ms`, and `session-table`/`session-length` are validated in the root VLESS `xhttp-opts` mapping, not in nested `download-settings`. The existing negative fixtures cover reversed ranges and insufficient ID-space capacity. This is a placement correction; source-defined limits and range semantics are unchanged. Maintainer verification pending.
+
+
+## Step 6 — Remaining Mihomo transport families (Steps 111–120)
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 111 | Mihomo VMess mKCP transport ownership | Reject mKCP on non-VMess protocols and require `network: mkcp` for `mkcp-opts`. |
+| 112 | mKCP numeric field types | Validate MTU, TTI, capacities, and read/write buffers against upstream uint32 types. |
+| 113 | mKCP congestion and seed | Validate boolean congestion and control-free string seed. |
+| 114 | mKCP packet-header enum | Accept documented header values and empty default; reject unknown values. |
+| 115 | mKCP source preservation | Retain complete validated settings as typed `mkcp_opts`. |
+| 116 | Mihomo VMess Mekya transport ownership | Reject Mekya on non-VMess protocols and require `network: mekya` for `mekya-opts`. |
+| 117 | Mekya URL | Require a non-empty HTTP(S) URL-shaped string without whitespace/control injection. |
+| 118 | Mekya scalar controls | Validate non-negative bounded integer write-delay, request-size, polling-interval, and H2-pool settings. |
+| 119 | Mekya nested KCP | Reuse the mKCP schema validator for nested `kcp`. |
+| 120 | Mekya source preservation and regressions | Preserve complete settings and cover malformed, unknown, mismatched, and cross-protocol cases. |
+
+**Evidence:** Mihomo transport docs and v1.19.34 API types were reviewed before implementation. Implementation and regression tests are committed; maintainer verification pending.
