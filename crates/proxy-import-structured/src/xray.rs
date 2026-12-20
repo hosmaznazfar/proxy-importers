@@ -51,13 +51,14 @@ fn valid_xray_sockopt(value: &Value) -> bool {
     let tfo_valid = object.get("tcpFastOpen").is_none_or(|value| {
         value.as_bool().is_some()
             || value.as_f64().is_some_and(|number| {
-                number.is_finite() && number >= i32::MIN as f64 && number <= i32::MAX as f64
+                number.is_finite() && number >= i32::MIN as f64
             })
     });
-    let domain_strategy_valid = object
-        .get("domainStrategy")
-        .and_then(Value::as_str)
-        .is_none_or(|strategy| {
+    let domain_strategy_valid = optional_string_field("domainStrategy")
+        && object
+            .get("domainStrategy")
+            .and_then(Value::as_str)
+            .is_none_or(|strategy| {
             [
                 "",
                 "asis",
@@ -74,10 +75,11 @@ fn valid_xray_sockopt(value: &Value) -> bool {
             ]
             .contains(&strategy.to_ascii_lowercase().as_str())
         });
-    let address_port_strategy_valid = object
-        .get("addressPortStrategy")
-        .and_then(Value::as_str)
-        .is_none_or(|strategy| {
+    let address_port_strategy_valid = optional_string_field("addressPortStrategy")
+        && object
+            .get("addressPortStrategy")
+            .and_then(Value::as_str)
+            .is_none_or(|strategy| {
             [
                 "",
                 "none",
