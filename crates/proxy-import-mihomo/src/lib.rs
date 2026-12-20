@@ -727,7 +727,8 @@ mod tests {
             assert_eq!(parsed.skipped.len(), 1, "{fields}");
         }
 
-        for psk in ["short", &"x".repeat(256)] {
+        let long_psk = "x".repeat(256);
+        for psk in ["short", long_psk.as_str()] {
             let yaml = format!(
                 "proxies:\n  - name: invalid-snell-v6-psk\n    type: snell\n    server: snell.fixture.invalid\n    port: 443\n    version: 6\n    psk: {psk}\n"
             );
