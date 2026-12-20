@@ -561,7 +561,10 @@ mod tests {
         let parsed = parse_profile_detailed(v4).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
-        assert_eq!(\n            parsed.nodes[0].identity.as_ref().unwrap().expose(),\n            "synthetic-v4-token"\n        );
+        assert_eq!(
+            parsed.nodes[0].identity.as_ref().unwrap().expose(),
+            "synthetic-v4-token"
+        );
         assert_eq!(parsed.nodes[0].option("udp_relay_mode").unwrap(), "native");
         assert_eq!(parsed.nodes[0].option("congestion_control").unwrap(), "bbr");
         assert_eq!(parsed.nodes[0].option("heartbeat").unwrap(), "10000");
@@ -577,8 +580,14 @@ mod tests {
 "#;
         let parsed = parse_profile_detailed(v5).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
-        assert_eq!(\n            parsed.nodes[0].identity.as_ref().unwrap().expose(),\n            "00000000-0000-4000-8000-000000000001"\n        );
-        assert_eq!(\n            parsed.nodes[0].secret.as_ref().unwrap().expose(),\n            "synthetic-v5-password"\n        );
+        assert_eq!(
+            parsed.nodes[0].identity.as_ref().unwrap().expose(),
+            "00000000-0000-4000-8000-000000000001"
+        );
+        assert_eq!(
+            parsed.nodes[0].secret.as_ref().unwrap().expose(),
+            "synthetic-v5-password"
+        );
 
         for fields in [
             "token: ''",
@@ -642,7 +651,10 @@ mod tests {
         assert_eq!(parsed.nodes[0].option("obfs_mode").unwrap(), "tls");
         assert_eq!(parsed.nodes[1].option("snell_mode").unwrap(), "unsafe-raw");
         assert_eq!(parsed.nodes[1].option("obfs_version").unwrap(), "2");
-        assert_eq!(\n            parsed.nodes[1].option("obfs_alpn").unwrap(),\n            serde_json::json!(["h2", "h3"])\n        );
+        assert_eq!(
+            parsed.nodes[1].option("obfs_alpn").unwrap(),
+            serde_json::json!(["h2", "h3"])
+        );
 
         for fields in [
             "version: 0",
@@ -688,8 +700,14 @@ mod tests {
         assert!(parsed.skipped.is_empty());
         assert_eq!(parsed.nodes[0].option("port_range").unwrap(), "2000-2099");
         assert_eq!(parsed.nodes[0].option("transport").unwrap(), "UDP");
-        assert_eq!(\n            parsed.nodes[0].option("multiplexing").unwrap(),\n            "MULTIPLEXING_HIGH"\n        );
-        assert_eq!(\n            parsed.nodes[0].option("handshake_mode").unwrap(),\n            "HANDSHAKE_NO_WAIT"\n        );
+        assert_eq!(
+            parsed.nodes[0].option("multiplexing").unwrap(),
+            "MULTIPLEXING_HIGH"
+        );
+        assert_eq!(
+            parsed.nodes[0].option("handshake_mode").unwrap(),
+            "HANDSHAKE_NO_WAIT"
+        );
 
         for fields in [
             "port-range: 0-10",
@@ -736,8 +754,14 @@ mod tests {
         let parsed = parse_profile_detailed(valid).unwrap();
         assert_eq!(parsed.nodes.len(), 2);
         assert!(parsed.skipped.is_empty());
-        assert_eq!(\n            parsed.nodes[0].option("host-key-algorithms").unwrap(),\n            serde_json::json!(["ssh-ed25519", "rsa-sha2-256"])\n        );
-        assert_eq!(\n            parsed.nodes[1].option("private-key-passphrase").unwrap(),\n            "synthetic-passphrase"\n        );
+        assert_eq!(
+            parsed.nodes[0].option("host-key-algorithms").unwrap(),
+            serde_json::json!(["ssh-ed25519", "rsa-sha2-256"])
+        );
+        assert_eq!(
+            parsed.nodes[1].option("private-key-passphrase").unwrap(),
+            "synthetic-passphrase"
+        );
 
         for fields in [
             "username: user\n    password: 123",
