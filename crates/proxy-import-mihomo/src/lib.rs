@@ -1654,6 +1654,10 @@ mod tests {
             "download.fixture.invalid"
         );
         assert_eq!(
+            options["download-settings"]["reality-opts"]["support-x25519mlkem768"],
+            true
+        );
+        assert_eq!(
             parsed.nodes[0].option("type").and_then(serde_json::Value::as_str),
             Some("xhttp")
         );
@@ -1684,6 +1688,9 @@ mod tests {
             "download-settings: { reuse-settings: { unknown: true } }",
             "download-settings: { ech-opts: { config: not-base64! } }",
             "download-settings: { certificate: only-certificate }",
+            "download-settings: { reality-opts: { short-id: xyz } }",
+            "download-settings: { reality-opts: { support-x25519mlkem768: yes } }",
+            "download-settings: { reality-opts: { unexpected: true } }",
             "unknown-xhttp-option: true",
             "x-padding-bytes: \"100-50\"",
             "sc-max-each-post-bytes: \"0\"",
