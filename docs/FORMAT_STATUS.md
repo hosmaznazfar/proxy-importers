@@ -561,3 +561,8 @@ Added parsing for v2rayN's URL-safe Base64 JSON internal link format, pinned to 
 ## AnyTLS peer-to-SNI alias — Steps 931–960 (2026-12-20)
 
 AnyTLS URI parsing now maps the last non-empty `peer` query value to normalized `sni` only when no non-empty explicit `sni` exists. The original peer entry is retained, and explicit SNI wins without dropping either source option. This is a v2rayN compatibility alias, not an official AnyTLS URI standard. Local maintainer verification pending. Implementation and regression: `21d084c8`.
+
+
+## WireGuard URI query aliases — Steps 961–990 (2026-12-20)
+
+WireGuard share-link parsing now canonicalizes v2rayN query keys case-insensitively, including public/private/preshared keys, address/localAddress, keepalive/persistentKeepaliveInterval and fm. FinalMask JSON is parsed structurally; public/private keys are moved into secret-safe node fields, while other options remain ordered and preserved. No key cryptographic validation or WireGuard activation is claimed. Local maintainer verification pending. Implementation and regression: `7579c2b3`.
