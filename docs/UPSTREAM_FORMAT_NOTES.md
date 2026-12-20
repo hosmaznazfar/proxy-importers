@@ -557,3 +557,8 @@ Structured sing-box: `dcd62d48`, `82797fd7`, `6f5372f3`, `9a13f20d`, `3bbb9ff5`,
 OpenVPN: `4f5f9cb6` (optional cipher support), `79db01a3` (connection-block regression coverage). Additional test, recovery and documentation commits are listed in Git history.
 
 All Steps 51–80 remain pending maintainer local verification. Do not mark the cycle verified until focused package tests, workspace tests, formatting and Clippy all pass.
+
+
+## Local verification fixes for Steps 51–80 — 2026-12-20
+
+The maintainer's first local verification found source-generation escaping and test-call issues before Rust compilation. Corrected Mihomo PEM control-character matching to use Rust newline/carriage-return/tab character literals, corrected sing-box HTTP header CR/LF/NUL character literals in both validation paths, borrowed the temporary replaced ShadowQUIC fixture strings when calling `parse_profile`, and applied rustfmt's required wrapping to the OpenVPN connection-block regression assertions. These are compile/format corrections only; they do not change accepted input semantics. OpenVPN's focused package tests passed locally (25/25) in the reported run. The Mihomo, sing-box, workspace, formatting and Clippy checks must be rerun before this cycle can be marked verified.
