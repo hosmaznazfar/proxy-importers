@@ -402,6 +402,22 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         || v.get("tls").is_some_and(|tls| {
             tls.as_mapping().is_some() && tls.get("enabled").and_then(Value::as_bool) != Some(false)
         });
+    if let Some(options) = v.get("restls-opts") {
+        if !matches!(protocol, Protocol::Vless | Protocol::Vmess | Protocol::Trojan)
+            || !tls_enabled
+            || !has_only_keys(options, &["password", "version-hint", "restls-script"])
+            || options.as_mapping().is_none()
+            || options.get("password").and_then(Value::as_str).is_none_or(|password| password.trim().is_empty())
+            || options.get("version-hint").is_some_and(|value| {
+                value.as_str().is_none_or(|hint| !matches!(hint, "tls12" | "tls13"))
+            })
+            || options.get("restls-script").is_some_and(|value| {
+                value.as_str().is_none_or(|script| script.len() > 4096 || script.chars().any(char::is_control))
+            })
+        {
+            return None;
+        }
+    }
     if let Some(options) = v.get("shadow-tls-opts") {
         let version_valid = options.get("version").is_none_or(|value| {
             matches!(value.as_u64(), Some(1..=3))
