@@ -683,6 +683,94 @@ impl Importer for StructuredJsonImporter {
 mod tests {
     use super::*;
 
+
+    #[cfg(feature = "sing-box")]
+    #[test]
+    fn singbox_tailscale_endpoint_schema_is_validated_and_archived() {
+        let input = r#"{
+            "endpoints": [{
+                "type": "tailscale",
+                "tag": "tailnet",
+                "state_directory": "tailscale-state",
+                "auth_key": "tskey-auth-synthetic",
+                "control_url": "https://control.fixture.invalid",
+                "ephemeral": true,
+                "hostname": "proxyctl-fixture",
+                "accept_routes": true,
+                "exit_node": "100.64.0.10",
+                "exit_node_allow_lan_access": true,
+                "advertise_routes": ["192.0.2.0/24", "2001:db8:1::/48"],
+                "advertise_tags": ["tag:proxy", "tag:fixture"],
+                "listen_port": 41641,
+                "relay_server_port": 3478,
+                "relay_server_static_endpoints": ["192.0.2.10:3478", "[2001:db8::10]:3478"],
+                "system_interface": false,
+                "system_interface_name": "tailscale0",
+                "system_interface_mtu": 1280,
+                "udp_timeout": "30s",
+                "ssh_server": {
+                    "enabled": true,
+                    "disable_pty": true,
+                    "disable_sftp": false,
+                    "disable_forwarding": true
+                },
+                "taildrop_directory": "Taildrop-fixture"
+            }, {
+                "type": "tailscale",
+                "tag": "tailnet-minimal",
+                "ssh_server": false
+            }]
+        }"#;
+        let importer = StructuredJsonImporter;
+        let input = ImportInput {
+            name: Some("sing-box-tailscale-endpoints.json"),
+            bytes: input.as_bytes(),
+        };
+        let document = importer
+            .import(&input, &ImportOptions::default())
+            .expect("Tailscale endpoint profile should be retained");
+        assert!(document.nodes.is_empty());
+        let profile = document.profile.expect("profile should be archived");
+        let endpoints = profile.sections["sing-box"].fields["endpoints"]
+            .as_array()
+            .unwrap();
+        assert_eq!(endpoints.len(), 2);
+        assert_eq!(endpoints[0]["type"], "tailscale");
+        assert_eq!(endpoints[0]["advertise_routes"][1], "2001:db8:1::/48");
+        assert_eq!(endpoints[0]["ssh_server"]["disable_forwarding"], true);
+        assert_eq!(endpoints[1]["ssh_server"], false);
+
+        for malformed in [
+            r#"{"endpoints":[{"type":"tailscale","unknown":true}]}"#,
+            r#"{"endpoints":[{"type":"tailscale","ephemeral":"yes"}]}"#,
+            r#"{"endpoints":[{"type":"tailscale","listen_port":65536}]}"#,
+            r#"{"endpoints":[{"type":"tailscale","relay_server_port":65536}]}"#,
+            r#"{"endpoints":[{"type":"tailscale","system_interface_mtu":4294967296}]}"#,
+            r#"{"endpoints":[{"type":"tailscale","udp_timeout":"not-a-duration"}]}"#,
+            r#"{"endpoints":[{"type":"tailscale","udp_timeout":4294967296}]}"#,
+            r#"{"endpoints":[{"type":"tailscale","advertise_routes":["192.0.2.0/33"]}]}"#,
+            r#"{"endpoints":[{"type":"tailscale","advertise_routes":"192.0.2.0/24"}]}"#,
+            r#"{"endpoints":[{"type":"tailscale","advertise_routes":["0.0.0.0/0"]}]}"#,
+            r#"{"endpoints":[{"type":"tailscale","advertise_routes":["::/0"]}]}"#,
+            r#"{"endpoints":[{"type":"tailscale","advertise_exit_node":true,"exit_node":"100.64.0.10"}]}"#,
+            r#"{"endpoints":[{"type":"tailscale","advertise_tags":[1]}]}"#,
+            r#"{"endpoints":[{"type":"tailscale","relay_server_static_endpoints":["not-an-address"]}]}"#,
+            r#"{"endpoints":[{"type":"tailscale","ssh_server":"enabled"}]}"#,
+            r#"{"endpoints":[{"type":"tailscale","ssh_server":{"enabled":true,"unknown":true}}]}"#,
+            r#"{"endpoints":[{"type":"tailscale","ssh_server":{"disable_pty":1}}]}"#,
+            r#"{"endpoints":[{"type":"tailscale","on_demand":true}]}"#,
+        ] {
+            let input = ImportInput {
+                name: Some("malformed-sing-box-tailscale-endpoint.json"),
+                bytes: malformed.as_bytes(),
+            };
+            assert!(
+                importer.import(&input, &ImportOptions::default()).is_err(),
+                "malformed Tailscale endpoint should be rejected: {malformed}"
+            );
+        }
+    }
+
     #[cfg(feature = "sing-box")]
     #[test]
     fn singbox_wireguard_endpoint_schema_is_validated_and_archived() {
