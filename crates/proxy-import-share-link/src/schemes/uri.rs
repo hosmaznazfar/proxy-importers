@@ -97,7 +97,7 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
         "naive+quic" => Some(("transport", "quic")),
         "socks4" => Some(("socks_version", "4")),
         "socks4a" => Some(("socks_version", "4a")),
-        "socks5h" => Some(("remote_dns", "true")),
+        "socks5" | "socks5h" => Some(("socks_version", "5")),
         "hysteria2+realm" => Some(("url_variant", "realm")),
         "hysteria2+realm+http" => Some(("url_variant", "realm+http")),
         _ => None,
@@ -108,6 +108,12 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
         entries.push(OptionEntry {
             key: key.into(),
             value: serde_json::Value::String(value.into()),
+        });
+    }
+    if source_scheme == "socks5h" && !entries.iter().any(|entry| entry.key == "remote_dns") {
+        entries.push(OptionEntry {
+            key: "remote_dns".into(),
+            value: serde_json::Value::String("true".into()),
         });
     }
 
@@ -300,6 +306,7 @@ mod tests {
         for (scheme, expected) in [
             ("socks4", Protocol::Socks),
             ("socks4a", Protocol::Socks),
+            ("socks5", Protocol::Socks),
             ("socks5h", Protocol::Socks),
             ("hy2", Protocol::Hysteria2),
             ("hysteria2+realm", Protocol::Hysteria2),
@@ -321,10 +328,14 @@ mod tests {
                     node.options.get("socks_version").map(String::as_str),
                     Some("4a")
                 ),
-                "socks5h" => assert_eq!(
-                    node.options.get("remote_dns").map(String::as_str),
-                    Some("true")
+                "socks5" => assert_eq!(
+                    node.options.get("socks_version").map(String::as_str),
+                    Some("5")
                 ),
+                "socks5h" => {
+                    assert_eq!(node.options.get("socks_version").map(String::as_str), Some("5"));
+                    assert_eq!(node.options.get("remote_dns").map(String::as_str), Some("true"));
+                },
                 "hysteria2+realm" => assert_eq!(
                     node.options.get("url_variant").map(String::as_str),
                     Some("realm")
