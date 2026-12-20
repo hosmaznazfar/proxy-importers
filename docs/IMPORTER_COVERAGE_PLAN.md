@@ -348,3 +348,6 @@ Append one entry for each meaningful implementation commit. Record the repositor
 
 
 | 2026-12-20 | Step 32 | Require Mihomo common outbound `udp` to be a YAML boolean and preserve true/false without scalar coercion | `319dbfa5`, `a7c7a172` | Based on the official common proxy fields reference; focused regression added. Maintainer verification pending. |
+
+
+| 2026-12-20 | Steps 33–35 | Validate common Mihomo `interface-name` as a non-empty control-free string, `routing-mark` as uint32, and `tfo`/`mptcp` as booleans; preserve typed values | `b145738d`, `d65ab746` | Based on the official common proxy fields reference. Focused positive/negative regressions added; maintainer verification pending. |
