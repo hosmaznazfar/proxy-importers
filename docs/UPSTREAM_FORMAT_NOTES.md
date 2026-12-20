@@ -616,3 +616,8 @@ The maintainer's focused tests exposed three fixture expectation errors rather t
 - Evidence: https://sing-box.sagernet.org/configuration/shared/tls/ ; https://sing-box.sagernet.org/configuration/shared/v2ray-transport/ ; tagged sing-box v1.14.10 option/tls.go, option/v2ray_transport.go, common/tlsspoof/spoof.go and SagerNet/sing common/json/badoption duration decoder; https://wiki.metacubex.one/en/config/proxies/transport/ ; tagged Mihomo v1.19.34 adapter/outbound/vless.go and transport/xhttp/config.go.
 
 **Implementation status:** Steps 81–110 have source-backed implementation and regression coverage committed. Maintainer formatting, focused package tests, workspace tests and warning-denied Clippy are pending.
+
+
+### sing-box TLS engine validation precision correction — 2026-12-20
+
+The tagged v1.14.10 common/tls/system_client.go checks effective option values, not mere field presence: empty/false defaults are accepted; enabled ECH/uTLS/REALITY, active fragment/record_fragment, disable_sni, non-empty cipher/curve/client-certificate settings, active kernel TLS and non-empty spoof options are unsupported by Apple/Windows. certificate_public_key_sha256 conflicts with certificate or certificate_path on those engines. The importer now mirrors these conditions. Empty spoof remains valid when spoof_method is also empty; spoof_method without a non-empty spoof name is rejected. Outbound certificate is Listable[string], so a line array is accepted and preserved. Evidence: tagged https://github.com/SagerNet/sing-box/blob/v1.14.10/common/tls/system_client.go and option/tls.go.
