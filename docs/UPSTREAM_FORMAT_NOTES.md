@@ -791,3 +791,19 @@ Evidence:
 
 
 TUIC integer decoding regression: YAML positive integers can be represented by serde_yaml as unsigned values even when they fit the tagged Go `int` fields. The importer accepts either signed or unsigned YAML integer representation up to `i64::MAX`, while rejecting floats, strings, and out-of-range values. The UDP-over-stream version enum is normalized through the same safe integer conversion before checking its accepted values. This is a YAML representation detail, not a change to Mihomo's source schema.
+
+
+## sing-box v1.14.10 OpenVPN client endpoint schema — Steps 331–360
+
+Pinned upstream sources:
+- [option/openvpn.go at v1.14.10](https://github.com/SagerNet/sing-box/blob/v1.14.10/option/openvpn.go)
+- [protocol/openvpn/client.go at v1.14.10](https://github.com/SagerNet/sing-box/blob/v1.14.10/protocol/openvpn/client.go)
+- [OpenVPN client endpoint documentation](https://sing-box.sagernet.org/configuration/endpoint/openvpn-client/)
+
+- OpenVPNClientEndpointOptions embeds DialerOptions, ServerOptions and common OpenVPN endpoint settings. Its v1.14.10 field inventory includes TLS and static-key modes, one server or an ordered servers list, network selection, tunnel addresses/routes, authentication, TLS material/control-wrap, data-channel and timing options, interface settings, UDP NAT behavior and UDP timeout. The importer validates the nested client schema before archiving the original endpoint object.
+- mode defaults to tls; only tls and static_key are accepted. server and servers are mutually exclusive and one must be supplied. A top-level server requires a nonzero uint16 server_port; each servers record requires its own server and port, with an optional per-remote network override.
+- Network values follow the tagged enum udp, udp4, udp6, tcp, tcp4, tcp6; each remote can override the top-level network. Address and route fields use listable IP prefixes. Peer-address fields are IP literals and are family-specific.
+- TLS mode requires a tls object and rejects active static-key, key-direction and legacy cipher fields. Static-key mode rejects TLS, username/password authentication, pull behavior, TLS renegotiation/handshake settings and TLS data-cipher fields; it requires static key material plus tunnel addresses and matching peer addresses for each configured IP family.
+- Outbound TLS fields are typed against OpenVPNOutboundTLSOptions, including listable inline material/fingerprints, path strings, certificate enums/version bounds and nested control-wrap. A control-wrap key is required when a wrap type is selected; direction is meaningful only for tls_auth. remote_certificate_eku and remote_certificate_tls conflict in the tagged client builder.
+- udp_mapping and udp_filtering are the three tagged NAT behavior enums. udp_timeout accepts an unsigned 32-bit seconds value or a duration string. The endpoint's on_demand field was added in sing-box 1.15.0 and is deliberately rejected by the v1.14.10 strict allowlist.
+- The importer archives the complete endpoint in sing-box.endpoints; it does not flatten it into a ProxyNode, load certificate/key files, execute OpenVPN, create interfaces/routes, or activate system-level behavior. The existing generic dialer validator does not fully interpret the custom inet4_bind_address/inet6_bind_address wrappers; those remain retained source values rather than a complete semantic validation claim.
