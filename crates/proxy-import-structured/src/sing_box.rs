@@ -194,7 +194,7 @@ fn valid_singbox_reality(value: Option<&Value>) -> bool {
 }
 
 fn valid_singbox_tls_system_engine_fields(object: &serde_json::Map<String, Value>) -> bool {
-    if object.get("enabled").and_then(Value::as_bool) == Some(false) {
+    if object.get("enabled").and_then(Value::as_bool) != Some(true) {
         return true;
     }
     let engine = object.get("engine").and_then(Value::as_str).unwrap_or("go");
@@ -499,8 +499,11 @@ fn parse_singbox_tls(value: Option<&Value>) -> Option<Vec<OptionEntry>> {
     {
         return None;
     }
-    if object.get("enabled").and_then(Value::as_bool) == Some(false) {
-        let mut disabled_entries = Vec::new();
+    if object.get("enabled").and_then(Value::as_bool) != Some(true) {
+        let mut disabled_entries = vec![OptionEntry {
+            key: "tls_config".into(),
+            value: tls.clone(),
+        }];
         for key in ["enabled", "insecure", "disable_sni"] {
             if let Some(value) = object.get(key) {
                 disabled_entries.push(OptionEntry {
@@ -1517,6 +1520,29 @@ mod singbox_tls_schema_tests {
             outbound["tls"][key] = Value::String(value.into());
             assert!(parse_singbox(&outbound).is_none(), "{key}");
         }
+    }
+
+    #[test]
+    fn singbox_tls_without_enabled_flag_remains_disabled_and_archived() {
+        let outbound = serde_json::json!({
+            "type": "vless",
+            "server": "tls-default-disabled.fixture.invalid",
+            "server_port": 443,
+            "uuid": "synthetic-tls-default-disabled",
+            "tls": {
+                "server_name": "tls-default-disabled.fixture.invalid",
+                "insecure": true
+            }
+        });
+        let parsed = parse_singbox(&outbound).expect("TLS options default disabled");
+        assert!(parsed.option("security").is_none());
+        assert_eq!(
+            parsed.option("tls_config"),
+            Some(&serde_json::json!({
+                "server_name": "tls-default-disabled.fixture.invalid",
+                "insecure": true
+            }))
+        );
     }
 
     #[test]
