@@ -238,6 +238,21 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
             || ["statistic", "only-tcp", "padding"].into_iter().any(|key| {
                 smux.get(key).is_some_and(|value| !value.is_bool())
             })
+            || smux.get("brutal-opts").is_some_and(|brutal| {
+                !has_only_keys(brutal, &["enabled", "up", "down"])
+                    || brutal.as_mapping().is_none()
+                    || brutal.get("enabled").is_some_and(|value| !value.is_bool())
+                    || ["up", "down"].into_iter().any(|key| {
+                        brutal.get(key).is_some_and(|value| {
+                            !(value.as_u64().is_some_and(|number| number > 0)
+                                || value.as_str().is_some_and(|text| {
+                                    !text.trim().is_empty()
+                                        && text.len() <= 64
+                                        && !text.chars().any(char::is_control)
+                                }))
+                        })
+                    })
+            })
             || ["max-connections", "min-streams", "max-streams"].into_iter().any(|key| {
                 smux.get(key).is_some_and(|value| value.as_u64().is_none_or(|number| number > u32::MAX as u64))
             })
