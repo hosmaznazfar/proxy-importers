@@ -302,11 +302,12 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         return None;
     }
     if v.get("name-cert-verify").is_some_and(|value| !value.is_string())
-        || v.get("certificate").is_some_and(|value| !value.is_string())
-        || v.get("private-key").is_some_and(|value| !value.is_string())
-        || v.get("certificate").is_some() != v.get("private-key").is_some()
-        || v.get("certificate").and_then(Value::as_str).is_some_and(|value| value.trim().is_empty())
-        || v.get("private-key").and_then(Value::as_str).is_some_and(|value| value.trim().is_empty())
+        || (!matches!(protocol, Protocol::WireGuard | Protocol::Ssh | Protocol::Masque)
+            && (v.get("certificate").is_some_and(|value| !value.is_string())
+                || v.get("private-key").is_some_and(|value| !value.is_string())
+                || v.get("certificate").is_some() != v.get("private-key").is_some()
+                || v.get("certificate").and_then(Value::as_str).is_some_and(|value| value.trim().is_empty())
+                || v.get("private-key").and_then(Value::as_str).is_some_and(|value| value.trim().is_empty())))
     {
         return None;
     }
@@ -324,7 +325,9 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         && v.get("network").and_then(Value::as_str) == Some("xhttp"))
         || !optional_string(v.get("network"))
         || !optional_string(v.get("servername"))
-        || !optional_string(v.get("client-fingerprint"))
+        || !v.get("client-fingerprint").is_none_or(|value| {
+            value.is_string() || value.as_u64() == Some(360)
+        })
         || !optional_string_or_sequence(v.get("alpn"))
         || v.get("skip-cert-verify")
             .is_some_and(|value| !value.is_bool())
