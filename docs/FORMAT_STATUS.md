@@ -279,3 +279,8 @@ TLSMirror's two nanosecond fields, transport-layer-padding enabled flag, and con
 ### Mihomo HTTP transport options (Step 48)
 
 The importer now validates HTTP transport method, path and multi-value header structures, requires `network: http`, and preserves the full nested object. This is not transport execution or adapter support. Maintainer verification pending.
+
+
+### Mihomo gRPC transport options (Step 49)
+
+The gRPC parser now validates the documented user-agent and numeric tuning fields, enforces stream-count conflicts, requires `network: grpc`, and preserves the complete nested object. Runtime multiplexing is not tested. Maintainer verification pending.
