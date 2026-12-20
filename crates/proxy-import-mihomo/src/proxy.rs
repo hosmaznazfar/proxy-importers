@@ -550,6 +550,31 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         }
         push_string_option(&mut entries, "fp", v.get("client-fingerprint"));
     }
+    if let Some(http) = v.get("http-opts") {
+        if v.get("network").and_then(Value::as_str) != Some("http")
+            || !has_only_keys(http, &["method", "path", "headers"])
+            || http.as_mapping().is_none()
+            || http.get("method").is_some_and(|value| {
+                value.as_str().is_none_or(|method| method.is_empty() || method.chars().any(char::is_control))
+            })
+            || http.get("path").is_some_and(|value| {
+                !(value.is_string() || value.as_sequence().is_some_and(|items| {
+                    !items.is_empty() && items.iter().all(|item| item.as_str().is_some_and(|text| !text.is_empty()))
+                }))
+            })
+            || http.get("headers").is_some_and(|value| {
+                value.as_mapping().is_none_or(|headers| headers.iter().any(|(key, item)| {
+                    key.as_str().is_none_or(|name| name.is_empty() || name.chars().any(char::is_control))
+                        || !(item.is_string() || item.as_sequence().is_some_and(|items| {
+                            !items.is_empty() && items.iter().all(Value::is_string)
+                        }))
+                }))
+            })
+        {
+            return None;
+        }
+        push_option(&mut entries, "http_opts", http);
+    }
     if let Some(ws) = v.get("ws-opts") {
         if !optional_string(ws.get("path"))
             || !optional_string(ws.get("early-data-header-name"))
