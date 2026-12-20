@@ -893,3 +893,43 @@ Source evidence is pinned to `option/openvpn.go` and `protocol/openvpn/client.go
 
 
 **Maintainer verification:** the maintainer confirmed the focused OpenVPN client endpoint regression, structured importer tests, formatting, full workspace all-target/all-feature tests and warning-denied Clippy passed. Steps 331–360 are verified. The endpoint remains archived profile data; it is not flattened or activated.
+
+
+## Step 14 — sing-box v1.14.10 WireGuard endpoint schema (Steps 361–390, 2026-12-20)
+
+**Status:** implementation and synthetic regression coverage committed; local maintainer verification pending. Endpoint data is archived and is never activated.
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 361 | Endpoint classification | Apply nested validation only to the wireguard endpoint type. |
+| 362 | Version boundary | Pin to sing-box v1.14.10 and reject later gso and on_demand fields. |
+| 363 | Root allowlist | Reject unknown endpoint keys while accepting tagged WireGuard and shared dialer fields. |
+| 364 | Tag and system mode | Validate optional tag and system-interface flag types. |
+| 365 | Interface name | Validate the optional custom interface name as a string. |
+| 366 | MTU | Validate MTU as uint32 and preserve zero as the source default. |
+| 367 | Local addresses | Require non-empty listable IPv4/IPv6 interface prefixes. |
+| 368 | Private key encoding | Require standard Base64 key material decoding to 32 bytes. |
+| 369 | Listen port | Validate the optional listener port as uint16. |
+| 370 | Peer collection | Validate the optional peer collection as an array of peer records. |
+| 371 | Peer endpoint host | Validate optional peer address strings without interpreting DNS resolution. |
+| 372 | Peer endpoint port | Validate peer port as uint16. |
+| 373 | Peer public key | Require standard Base64 public-key material decoding to 32 bytes. |
+| 374 | Peer pre-shared key | Validate optional pre-shared key encoding and decoded length. |
+| 375 | Allowed IP ownership | Require non-empty listable prefixes for every configured peer. |
+| 376 | Keepalive interval | Validate persistent keepalive as uint16. |
+| 377 | Reserved bytes | Accept an empty value or exactly three uint8 values. |
+| 378 | UDP timeout | Validate the source duration representation. |
+| 379 | UDP mapping | Validate endpoint-independent/address-dependent/address-and-port-dependent enum. |
+| 380 | UDP filtering | Validate the corresponding filtering enum. |
+| 381 | NAT maximum | Validate udp_nat_max as uint32. |
+| 382 | Worker count | Validate the source Go-int representation and preserve zero defaults. |
+| 383 | Shared dialer fields | Reuse the existing typed DialerOptions validator. |
+| 384 | Detour/listen conflict | Reject non-empty detour with a nonzero listen_port. |
+| 385 | Key type failures | Reject malformed Base64 and wrong decoded key lengths. |
+| 386 | Prefix failures | Reject malformed local and peer allowed-IP prefixes. |
+| 387 | Numeric boundaries | Cover MTU, ports, NAT maximum, keepalive, and worker integer boundaries. |
+| 388 | Version and enum failures | Cover unsupported later-version fields and invalid UDP NAT values. |
+| 389 | Source preservation | Retain the complete original WireGuard endpoint object. |
+| 390 | Cross-field regressions | Cover valid full/minimal endpoints, malformed peers, and detour/listen conflicts without runtime activation. |
+
+Upstream evidence is pinned to option/wireguard.go, protocol/wireguard/endpoint.go, and transport/wireguard/endpoint.go at sing-box v1.14.10. The importer validates source structure and key encodings only; it does not instantiate WireGuard or alter host networking. Custom dialer address-wrapper semantics remain preservation-only.
