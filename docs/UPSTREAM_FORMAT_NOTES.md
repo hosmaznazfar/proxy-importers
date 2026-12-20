@@ -716,3 +716,8 @@ Evidence:
 
 
 Implementation follow-ups: Xray TLS/REALITY validation `0aac05d1`; empty password alias fallback `73a9cdfe` and `e2aefc72`.
+
+
+### Xray TLS/REALITY regression fixture correction — 2026-12-20
+
+Updated legacy structured-importer fixtures to use source-valid encodings now required by the Xray v26.11.9 audit: 32-byte raw URL-safe Base64 REALITY public keys, 1952-byte ML-DSA-65 verification material, correctly framed Base64 ECH server-key records, and Base64 ECHConfigList data. Multiple SHA-256 pins are comma-separated; colon separators belong within an individual digest, not between separate digests. These are fixture corrections, not validation relaxations. The SHA-256 pair loop now uses fixed-size slice chunks to satisfy the Rust 1.100 Clippy lint.
