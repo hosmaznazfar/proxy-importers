@@ -69,7 +69,7 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
             }
         }
     }
-    if matches!(protocol, Protocol::Vless | Protocol::Trojan) {
+    if matches!(protocol, Protocol::Vless | Protocol::Trojan | Protocol::Tuic) {
         normalize_basefmt_uri_options(&mut entries, protocol);
     }
     if protocol == Protocol::WireGuard {
@@ -367,6 +367,14 @@ fn normalize_basefmt_uri_options(entries: &mut Vec<OptionEntry>, protocol: Proto
             value: serde_json::Value::Bool(true),
         });
     }
+    if protocol == Protocol::Tuic
+        && last_vless_value(entries, "allow_insecure").is_some_and(|value| value == "1")
+    {
+        entries.push(OptionEntry {
+            key: "insecure".into(),
+            value: serde_json::Value::Bool(true),
+        });
+    }
 
     let source_type_value = last_vless_value(entries, "type");
     let source_type = source_type_value.clone().unwrap_or_else(|| "raw".into());
@@ -556,6 +564,27 @@ mod tests {
                 "{input}"
             );
         }
+    }
+
+    #[test]
+    fn normalizes_tuic_uri_credentials_tls_and_insecure_alias() {
+        let node = parse(
+            "tuic://11111111-1111-4111-8111-111111111111:password@example.com:443?security=tls&sni=cdn.example.com&alpn=h3&allow_insecure=1&congestion_control=bbr#tuic",
+            Protocol::Tuic,
+        ).unwrap();
+        assert_eq!(node.identity.as_ref().map(SecretString::expose), Some("11111111-1111-4111-8111-111111111111"));
+        assert_eq!(node.secret.as_ref().map(SecretString::expose), Some("password"));
+        assert_eq!(node.option("insecure"), Some(&serde_json::json!(true)));
+        assert_eq!(node.option("congestion_control"), Some(&serde_json::json!("bbr")));
+        assert_eq!(node.option("security"), Some(&serde_json::json!("tls")));
+        assert_eq!(node.option("sni"), Some(&serde_json::json!("cdn.example.com")));
+        assert_eq!(node.option("alpn"), Some(&serde_json::json!("h3")));
+
+        let secure = parse(
+            "tuic://uuid:password@example.com:443?allow_insecure=0",
+            Protocol::Tuic,
+        ).unwrap();
+        assert!(secure.option("insecure").is_none());
     }
 
     #[test]
