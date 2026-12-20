@@ -540,3 +540,9 @@ The tagged sing-box v1.14.10 TLS option struct confirms that enabled defaults to
 ### XHTTP follow-up regression coverage
 
 Mihomo XHTTP padding validation now gates only placement on `x-padding-obfs-mode`; key and method remain independently configurable and enum-validated. Session length is checked when the table is a named alphabet or `uuid`, with UUID bypassing generated-alphabet capacity calculation but not the positive lower-bound requirement. Empty table keeps session-length inactive. Added/updated tests for these cases. Also fixed sing-box TLS option helper imports to restore package compilation.
+
+
+## Local verification follow-up — sing-box profile metadata and ECH fixture
+
+- Root `experimental` is now retained in the sing-box profile archive alongside other profile-level sections. Its settings are preserved as data and are not activated as runtime behavior.
+- The advanced outbound TLS fixture now uses the documented PEM `ECH CONFIGS` envelope. A bare Base64 payload is not a valid sing-box ECH `config` line array; this corrects the fixture without relaxing validation.
