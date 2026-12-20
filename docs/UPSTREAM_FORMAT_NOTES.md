@@ -855,3 +855,19 @@ The v1.14.10 option model embeds DialerOptions and defines a required server URL
 - Form entries match by submission_key or by form_id plus name; promote conflicts with value. OpenConnect docs also specify compression_disabled conflicts with compression_mode=all, tcp_keep_alive_enabled conflicts with disable_tcp_keep_alive, and non-negative DPD/reconnect/TNCC durations. MTU and base_mtu are bounded at 65535.
 - on_demand is documented as added in sing-box 1.15.0 and is not part of the v1.14.10 option struct; the strict allowlist rejects it.
 - This importer validates the source structure and selected documented cross-field constraints, then archives the complete endpoint. It does not authenticate, launch OpenConnect, invoke CSD/HIP/TNCC wrappers, create a tunnel interface, or change host routes/DNS. It does not verify PEM material, certificate fingerprints, token secrets, or server reachability.
+
+
+## sing-box v1.14.10 OpenVPN server endpoint schema — Steps 451–480
+
+Pinned upstream sources:
+- [option/openvpn.go at v1.14.10](https://github.com/SagerNet/sing-box/blob/v1.14.10/option/openvpn.go)
+- [protocol/openvpn/server.go at v1.14.10](https://github.com/SagerNet/sing-box/blob/v1.14.10/protocol/openvpn/server.go)
+- [protocol/openvpn/endpoint.go at v1.14.10](https://github.com/SagerNet/sing-box/blob/v1.14.10/protocol/openvpn/endpoint.go)
+- [OpenVPN Server endpoint documentation](https://sing-box.sagernet.org/configuration/endpoint/openvpn-server/)
+
+- The server option model embeds ListenOptions and common OpenVPN endpoint settings. It includes mode/network, remote peer settings for UDP static-key mode, max_clients, address pools, peer addresses, topology, duplicate-CN policy, username/password users, static key material, inbound TLS, data-channel cipher settings, MSS/replay controls, pushed routes/DNS/search domains/DHCP options, keepalive and renegotiation timing.
+- The tagged constructor defaults mode to TLS, network to UDP, MTU to the OpenVPN transport default, and topology to subnet in TLS mode or p2p in static-key mode. Address pools are required, valid, and limited to one IPv4 and one IPv6 prefix. TLS mode requires TLS options and rejects static-key-only fields; static-key mode rejects TLS, users, duplicate-CN, push, TLS timing/renegotiation and TLS data-cipher fields.
+- Static-key mode requires exactly one inline/path static key source, validates key direction, requires a peer address for each configured IP family and rejects a peer address without its matching local address. UDP static-key mode requires remote plus nonzero remote_port; TCP static-key mode rejects those fields. max_clients is 0 or 1 in static-key mode and has a documented maximum of 16,777,215.
+- TLS mode requires server certificate and private key material, with inline/path exclusivity. Client certificate verification policy is require/optional/none; require/optional need client CA material or peer fingerprints. TLS control-wrap supports tls_auth/tls_crypt/tls_crypt_v2, requires a key when configured, restricts direction to tls_auth and force_cookie to tls_crypt_v2. remote_certificate_eku conflicts with explicit remote_certificate_tls.
+- Push options include listable routes, DNS addresses, search domains, DHCP strings, redirect-gateway flags, DNS server records and ping durations. Each modern DNS server requires an addresses list; addresses may be IP literals or IP:port (IPv6 with brackets), with DNSSEC and transport enums. The importer validates shape and type but does not resolve or contact DNS servers.
+- The endpoint constructor creates a listener and OpenVPN server, and its Start path starts the tunnel device. Import-time validation must never invoke these paths. The importer archives the complete endpoint and must not bind sockets, authenticate clients, create interfaces/routes, push settings, or activate system networking.
