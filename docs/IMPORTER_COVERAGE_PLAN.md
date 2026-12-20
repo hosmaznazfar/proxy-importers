@@ -457,7 +457,7 @@ The next thirty increments are organized around concrete source-schema gaps, not
 | 70 | Mihomo Sudoku settings | Sudoku AEAD, padding bounds, custom tables, multiplex and HTTPMask fields validated. |
 | 71 | sing-box TLS uTLS schema | sing-box uTLS fingerprint enum validated; empty fingerprint remains compatible with upstream Chrome default. |
 | 72 | sing-box TLS REALITY client schema | sing-box enabled REALITY requires public key; short IDs are bounded hexadecimal strings. |
-| 73 | sing-box TLS ECH client schema | sing-box ECH inline config and config_path are mutually exclusive; inline config base64 validated. |
+| 73 | sing-box TLS ECH client schema | sing-box ECH inline config and config_path are mutually exclusive; inline config must be a PEM ECH CONFIGS block (or empty for DNS lookup). |
 | 74 | sing-box TLS certificate pin encodings | sing-box TLS SHA-256 pin values require valid base64 decoding to exactly 32 bytes. |
 | 75 | sing-box TLS client certificate/key pairing | sing-box outbound client certificate and key material must be supplied as a pair. |
 | 76 | sing-box transport WebSocket headers | sing-box WebSocket custom header mappings are validated and preserved; Host normalized separately. |
@@ -499,3 +499,17 @@ The maintainer reports all checks passed after the Mihomo preservation, sing-box
 | 82 | sing-box ECH client configuration encoding | Validate one PEM ECH CONFIGS block represented as a line array/string; empty config remains valid for DNS discovery. |
 
 **Evidence:** official sing-box shared TLS documentation and upstream ECH PEM decoding behavior were checked before implementation. Focused local verification pending.
+
+## Steps 81–87 — sing-box TLS and transport schema correctness (2026-12-20)
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 81 | TLS engine-specific field support | Apple/Windows reject Go-only TLS fields. |
+| 82 | ECH client configuration encoding | Validate PEM ECH CONFIGS block and retain empty DNS-discovery config. |
+| 83 | TLS spoof SNI | Reject empty, IP-literal, control-bearing, whitespace-bearing and overlong spoof names. |
+| 84 | TLS duration fields | Validate handshake_timeout and fragment_fallback_delay using upstream duration syntax. |
+| 85 | HTTP/gRPC transport duration fields | Validate idle_timeout and ping_timeout using upstream duration syntax. |
+| 86 | WebSocket early data | Enforce the upstream uint32 max_early_data type and range. |
+| 87 | Verification fixture consolidation | Add positive/negative coverage for PEM ECH string and line-array forms, malformed PEM envelopes, and transport timer errors. |
+
+**Evidence:** official sing-box shared TLS and V2Ray transport docs plus tagged v1.14.10 Go option structs and the shared duration decoder were reviewed before changes. Local verification pending.
