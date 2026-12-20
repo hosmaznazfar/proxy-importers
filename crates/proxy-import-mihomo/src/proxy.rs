@@ -887,40 +887,10 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         push_string_option(&mut entries, "path", upgrade.get("path"));
     }
     if let Some(xhttp) = v.get("xhttp-opts") {
-        if protocol != Protocol::Vless
-            || !optional_string(xhttp.get("host"))
-            || !optional_string(xhttp.get("path"))
-            || !optional_string(xhttp.get("mode"))
-            || xhttp
-                .get("mode")
-                .and_then(Value::as_str)
-                .is_some_and(|mode| {
-                    !matches!(mode, "auto" | "stream-one" | "stream-up" | "packet-up")
-                })
-            || xhttp
-                .get("max-receive-buffer-per-stream")
-                .is_some_and(|value| value.as_u64().is_none_or(|number| number > i32::MAX as u64))
-            || xhttp.get("headers").is_some_and(|headers| {
-                headers.as_mapping().is_none_or(|mapping| {
-                    mapping
-                        .iter()
-                        .any(|(key, value)| key.as_str().is_none() || !value.is_string())
-                })
-            })
-            || !has_only_keys(
-                xhttp,
-                &[
-                    "host",
-                    "path",
-                    "mode",
-                    "extra",
-                    "max-receive-buffer-per-stream",
-                    "headers",
-                ],
-            )
-        {
+        if protocol != Protocol::Vless {
             return None;
         }
+        valid_xhttp_options(xhttp)?;
         set_transport_type(&mut entries, protocol, "xhttp")?;
         push_string_option(&mut entries, "host", xhttp.get("host"));
         push_string_option(&mut entries, "path", xhttp.get("path"));
@@ -934,6 +904,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         if let Some(headers) = xhttp.get("headers") {
             push_option(&mut entries, "headers", headers);
         }
+        push_option(&mut entries, "xhttp_opts", xhttp);
     }
     Some(entries)
 }
@@ -2024,6 +1995,242 @@ fn valid_openvpn_fields(v: &Value) -> Option<()> {
         })
     {
         return None;
+    }
+    Some(())
+}
+
+fn valid_xhttp_headers(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| {
+        value.as_mapping().is_some_and(|headers| {
+            headers.iter().all(|(key, value)| {
+                key.as_str().is_some() && value.as_str().is_some()
+            })
+        })
+    })
+}
+
+fn valid_xhttp_reuse_settings(value: &Value) -> Option<()> {
+    if value.is_null() {
+        return Some(());
+    }
+    if !has_only_keys(
+        value,
+        &[
+            "max-concurrency",
+            "max-connections",
+            "c-max-reuse-times",
+            "h-max-request-times",
+            "h-max-reusable-secs",
+            "h-keep-alive-period",
+        ],
+    ) {
+        return None;
+    }
+    for key in [
+        "max-concurrency",
+        "max-connections",
+        "c-max-reuse-times",
+        "h-max-request-times",
+        "h-max-reusable-secs",
+    ] {
+        if value.get(key).is_some_and(|item| !item.is_string()) {
+            return None;
+        }
+    }
+    if value
+        .get("h-keep-alive-period")
+        .is_some_and(|item| item.as_i64().is_none())
+    {
+        return None;
+    }
+    Some(())
+}
+
+fn valid_xhttp_download_settings(value: &Value) -> Option<()> {
+    if value.is_null() {
+        return Some(());
+    }
+    if !has_only_keys(
+        value,
+        &[
+            "path",
+            "host",
+            "headers",
+            "reuse-settings",
+            "server",
+            "port",
+            "tls",
+            "alpn",
+            "ech-opts",
+            "shadow-tls-opts",
+            "restls-opts",
+            "jls-opts",
+            "reality-opts",
+            "skip-cert-verify",
+            "name-cert-verify",
+            "fingerprint",
+            "certificate",
+            "private-key",
+            "servername",
+            "client-fingerprint",
+        ],
+    ) {
+        return None;
+    }
+    for key in [
+        "path",
+        "host",
+        "server",
+        "name-cert-verify",
+        "fingerprint",
+        "certificate",
+        "private-key",
+        "servername",
+        "client-fingerprint",
+    ] {
+        if value.get(key).is_some_and(|item| !item.is_string()) {
+            return None;
+        }
+    }
+    if value.get("port").is_some_and(|item| {
+        item.as_i64().is_none_or(|port| !(1..=u16::MAX as i64).contains(&port))
+    }) || value
+        .get("tls")
+        .is_some_and(|item| !item.is_bool())
+        || value
+            .get("skip-cert-verify")
+            .is_some_and(|item| !item.is_bool())
+        || value.get("alpn").is_some_and(|item| {
+            !item
+                .as_sequence()
+                .is_some_and(|values| values.iter().all(Value::is_string))
+        })
+        || !valid_xhttp_headers(value.get("headers"))
+    {
+        return None;
+    }
+    if let Some(reuse) = value.get("reuse-settings") {
+        valid_xhttp_reuse_settings(reuse)?;
+    }
+    for key in ["ech-opts", "shadow-tls-opts", "restls-opts", "jls-opts", "reality-opts"] {
+        if value.get(key).is_some_and(|item| !item.is_mapping()) {
+            return None;
+        }
+    }
+    Some(())
+}
+
+fn valid_xhttp_options(value: &Value) -> Option<()> {
+    if !has_only_keys(
+        value,
+        &[
+            "host",
+            "path",
+            "mode",
+            "extra",
+            "max-receive-buffer-per-stream",
+            "headers",
+            "no-grpc-header",
+            "x-padding-bytes",
+            "x-padding-obfs-mode",
+            "x-padding-key",
+            "x-padding-header",
+            "x-padding-placement",
+            "x-padding-method",
+            "uplink-http-method",
+            "session-placement",
+            "session-key",
+            "session-table",
+            "session-length",
+            "seq-placement",
+            "seq-key",
+            "uplink-data-placement",
+            "uplink-data-key",
+            "uplink-chunk-size",
+            "sc-max-each-post-bytes",
+            "sc-min-posts-interval-ms",
+            "reuse-settings",
+            "download-settings",
+        ],
+    ) {
+        return None;
+    }
+    for key in [
+        "host",
+        "path",
+        "mode",
+        "x-padding-bytes",
+        "x-padding-key",
+        "x-padding-header",
+        "x-padding-placement",
+        "x-padding-method",
+        "uplink-http-method",
+        "session-placement",
+        "session-key",
+        "session-table",
+        "session-length",
+        "seq-placement",
+        "seq-key",
+        "uplink-data-placement",
+        "uplink-data-key",
+        "uplink-chunk-size",
+        "sc-max-each-post-bytes",
+        "sc-min-posts-interval-ms",
+    ] {
+        if value.get(key).is_some_and(|item| !item.is_string()) {
+            return None;
+        }
+    }
+    if value
+        .get("max-receive-buffer-per-stream")
+        .is_some_and(|item| item.as_u64().is_none_or(|number| number > i32::MAX as u64))
+        || value
+            .get("no-grpc-header")
+            .is_some_and(|item| !item.is_bool())
+        || value
+            .get("x-padding-obfs-mode")
+            .is_some_and(|item| !item.is_bool())
+        || !valid_xhttp_headers(value.get("headers"))
+    {
+        return None;
+    }
+    if value.get("mode").and_then(Value::as_str).is_some_and(|mode| {
+        !matches!(mode, "auto" | "stream-one" | "stream-up" | "packet-up")
+    }) || value
+        .get("x-padding-placement")
+        .and_then(Value::as_str)
+        .is_some_and(|placement| {
+            !matches!(placement, "queryInHeader" | "cookie" | "header" | "query")
+        })
+        || value
+            .get("x-padding-method")
+            .and_then(Value::as_str)
+            .is_some_and(|method| !matches!(method, "repeat-x" | "tokenish"))
+        || value
+            .get("session-placement")
+            .and_then(Value::as_str)
+            .is_some_and(|placement| !matches!(placement, "path" | "query" | "cookie" | "header"))
+        || value
+            .get("seq-placement")
+            .and_then(Value::as_str)
+            .is_some_and(|placement| !matches!(placement, "path" | "query" | "cookie" | "header"))
+        || value
+            .get("uplink-data-placement")
+            .and_then(Value::as_str)
+            .is_some_and(|placement| !matches!(placement, "body" | "cookie" | "header"))
+    {
+        return None;
+    }
+    if value.get("x-padding-placement").is_some()
+        && value.get("x-padding-obfs-mode").and_then(Value::as_bool) != Some(true)
+    {
+        return None;
+    }
+    if let Some(reuse) = value.get("reuse-settings") {
+        valid_xhttp_reuse_settings(reuse)?;
+    }
+    if let Some(download) = value.get("download-settings") {
+        valid_xhttp_download_settings(download)?;
     }
     Some(())
 }
