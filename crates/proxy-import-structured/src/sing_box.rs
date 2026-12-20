@@ -350,7 +350,6 @@ fn valid_singbox_ech(value: Option<&Value>) -> bool {
         .all(|key| optional_bool(object.get(*key)))
 }
 
-
 fn valid_singbox_domain_resolver(value: Option<&Value>) -> bool {
     value.is_none_or(|value| match value {
         Value::String(_) => true,
@@ -360,34 +359,44 @@ fn valid_singbox_domain_resolver(value: Option<&Value>) -> bool {
                     .get("strategy")
                     .and_then(Value::as_str)
                     .is_none_or(|strategy| {
-                    ["", "as_is", "prefer_ipv4", "prefer_ipv6", "ipv4_only", "ipv6_only"]
+                        [
+                            "",
+                            "as_is",
+                            "prefer_ipv4",
+                            "prefer_ipv6",
+                            "ipv4_only",
+                            "ipv6_only",
+                        ]
                         .contains(&strategy)
-                });
+                    });
             let rewrite_ttl_valid = object
                 .get("rewrite_ttl")
                 .is_none_or(|ttl| ttl.as_u64().is_some_and(|number| number <= u32::MAX as u64));
-            object.get("server").and_then(Value::as_str).is_some_and(|server| {
-                !server.is_empty()
-                    && optional_string(object.get("timeout"))
-                    && valid_go_duration(object.get("timeout"))
-                    && strategy_valid
-                    && optional_bool(object.get("disable_cache"))
-                    && optional_bool(object.get("disable_optimistic_cache"))
-                    && rewrite_ttl_valid
-                    && optional_string(object.get("client_subnet"))
-                    && has_only_keys(
-                        value,
-                        &[
-                            "server",
-                            "timeout",
-                            "strategy",
-                            "disable_cache",
-                            "disable_optimistic_cache",
-                            "rewrite_ttl",
-                            "client_subnet",
-                        ],
-                    )
-            })
+            object
+                .get("server")
+                .and_then(Value::as_str)
+                .is_some_and(|server| {
+                    !server.is_empty()
+                        && optional_string(object.get("timeout"))
+                        && valid_go_duration(object.get("timeout"))
+                        && strategy_valid
+                        && optional_bool(object.get("disable_cache"))
+                        && optional_bool(object.get("disable_optimistic_cache"))
+                        && rewrite_ttl_valid
+                        && optional_string(object.get("client_subnet"))
+                        && has_only_keys(
+                            value,
+                            &[
+                                "server",
+                                "timeout",
+                                "strategy",
+                                "disable_cache",
+                                "disable_optimistic_cache",
+                                "rewrite_ttl",
+                                "client_subnet",
+                            ],
+                        )
+                })
         }
         _ => false,
     })
@@ -396,9 +405,8 @@ fn valid_singbox_domain_resolver(value: Option<&Value>) -> bool {
 fn valid_singbox_network_type(value: Option<&Value>) -> bool {
     value.is_none_or(|value| {
         let valid = |item: &Value| {
-            item.as_str().is_some_and(|kind| {
-                ["wifi", "cellular", "ethernet", "other"].contains(&kind)
-            })
+            item.as_str()
+                .is_some_and(|kind| ["wifi", "cellular", "ethernet", "other"].contains(&kind))
         };
         match value {
             Value::String(_) => valid(value),
@@ -409,14 +417,9 @@ fn valid_singbox_network_type(value: Option<&Value>) -> bool {
 }
 
 fn valid_singbox_dial_fields(value: &Value) -> bool {
-    [
-        "detour",
-        "bind_interface",
-        "protect_path",
-        "netns",
-    ]
-    .iter()
-    .all(|key| optional_string(value.get(*key)))
+    ["detour", "bind_interface", "protect_path", "netns"]
+        .iter()
+        .all(|key| optional_string(value.get(*key)))
         && [
             "bind_address_no_port",
             "reuse_addr",
@@ -427,11 +430,18 @@ fn valid_singbox_dial_fields(value: &Value) -> bool {
         ]
         .iter()
         .all(|key| optional_bool(value.get(*key)))
-        && ["connect_timeout", "tcp_keep_alive", "tcp_keep_alive_interval", "fallback_delay"]
-            .iter()
-            .all(|key| valid_go_duration(value.get(*key)))
+        && [
+            "connect_timeout",
+            "tcp_keep_alive",
+            "tcp_keep_alive_interval",
+            "fallback_delay",
+        ]
+        .iter()
+        .all(|key| valid_go_duration(value.get(*key)))
         && value.get("routing_mark").is_none_or(|mark| match mark {
-            Value::Number(number) => number.as_u64().is_some_and(|number| number <= u32::MAX as u64),
+            Value::Number(number) => number
+                .as_u64()
+                .is_some_and(|number| number <= u32::MAX as u64),
             Value::String(text) => {
                 let (radix, digits) = if let Some(digits) =
                     text.strip_prefix("0x").or_else(|| text.strip_prefix("0X"))
@@ -467,16 +477,21 @@ fn valid_singbox_dial_fields(value: &Value) -> bool {
             .get("domain_strategy")
             .and_then(Value::as_str)
             .is_none_or(|strategy| {
-                ["", "as_is", "prefer_ipv4", "prefer_ipv6", "ipv4_only", "ipv6_only"]
-                    .contains(&strategy)
+                [
+                    "",
+                    "as_is",
+                    "prefer_ipv4",
+                    "prefer_ipv6",
+                    "ipv4_only",
+                    "ipv6_only",
+                ]
+                .contains(&strategy)
             })
-        && value
-            .get("network_strategy")
-            .is_none_or(|_| {
-                value.get("bind_interface").is_none()
-                    && value.get("inet4_bind_address").is_none()
-                    && value.get("inet6_bind_address").is_none()
-            })
+        && value.get("network_strategy").is_none_or(|_| {
+            value.get("bind_interface").is_none()
+                && value.get("inet4_bind_address").is_none()
+                && value.get("inet6_bind_address").is_none()
+        })
 }
 
 fn parse_singbox_tls(value: Option<&Value>) -> Option<Vec<OptionEntry>> {
@@ -2248,8 +2263,14 @@ mod singbox_tls_schema_tests {
             ("domain_strategy", serde_json::json!(7)),
             ("network_strategy", serde_json::json!(true)),
             ("domain_resolver", serde_json::json!({"timeout": "1s"})),
-            ("domain_resolver", serde_json::json!({"server": "dns", "strategy": 7})),
-            ("domain_resolver", serde_json::json!({"server": "dns", "strategy": "ipv4"})),
+            (
+                "domain_resolver",
+                serde_json::json!({"server": "dns", "strategy": 7}),
+            ),
+            (
+                "domain_resolver",
+                serde_json::json!({"server": "dns", "strategy": "ipv4"}),
+            ),
         ] {
             let mut invalid = valid.clone();
             invalid[key] = invalid_value;
@@ -2257,15 +2278,20 @@ mod singbox_tls_schema_tests {
         }
 
         let mut bound = valid.clone();
-        bound.as_object_mut().expect("outbound object").remove("network_strategy");
+        bound
+            .as_object_mut()
+            .expect("outbound object")
+            .remove("network_strategy");
         bound["bind_interface"] = serde_json::json!("eth0");
         let bound = parse_singbox(&bound).expect("interface binding without network strategy");
-        assert_eq!(bound.option("bind_interface"), Some(&serde_json::json!("eth0")));
+        assert_eq!(
+            bound.option("bind_interface"),
+            Some(&serde_json::json!("eth0"))
+        );
 
         let mut conflict = valid.clone();
         conflict["bind_interface"] = serde_json::json!("eth0");
         conflict["network_strategy"] = serde_json::json!("hybrid");
         assert!(parse_singbox(&conflict).is_none());
     }
-
 }

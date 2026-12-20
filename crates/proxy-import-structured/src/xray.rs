@@ -7,91 +7,99 @@ use super::common::{
     optional_string_or_array, proto, push_option, push_string_option,
 };
 
-
 fn valid_xray_sockopt(value: &Value) -> bool {
     let Some(object) = value.as_object() else {
         return false;
     };
     let optional_i32 = |key: &str| {
-        object
-            .get(key)
-            .is_none_or(|value| value.as_i64().is_some_and(|number| i32::try_from(number).is_ok()))
+        object.get(key).is_none_or(|value| {
+            value
+                .as_i64()
+                .is_some_and(|number| i32::try_from(number).is_ok())
+        })
     };
-    let optional_string_field = |key: &str| {
-        object.get(key).is_none_or(Value::is_string)
-    };
-    let optional_bool_field = |key: &str| {
-        object.get(key).is_none_or(Value::is_boolean)
-    };
+    let optional_string_field = |key: &str| object.get(key).is_none_or(Value::is_string);
+    let optional_bool_field = |key: &str| object.get(key).is_none_or(Value::is_boolean);
     let happy_eyeballs_valid = object.get("happyEyeballs").is_none_or(|value| {
         has_only_keys(
             value,
-            &["prioritizeIPv6", "tryDelayMs", "interleave", "maxConcurrentTry"],
+            &[
+                "prioritizeIPv6",
+                "tryDelayMs",
+                "interleave",
+                "maxConcurrentTry",
+            ],
         ) && optional_bool(value.get("prioritizeIPv6"))
             && value
                 .get("tryDelayMs")
                 .is_none_or(|number| number.as_u64().is_some())
-            && value
-                .get("interleave")
-                .is_none_or(|number| number.as_u64().is_some_and(|number| number <= u32::MAX as u64))
-            && value
-                .get("maxConcurrentTry")
-                .is_none_or(|number| number.as_u64().is_some_and(|number| number <= u32::MAX as u64))
+            && value.get("interleave").is_none_or(|number| {
+                number
+                    .as_u64()
+                    .is_some_and(|number| number <= u32::MAX as u64)
+            })
+            && value.get("maxConcurrentTry").is_none_or(|number| {
+                number
+                    .as_u64()
+                    .is_some_and(|number| number <= u32::MAX as u64)
+            })
     });
     let custom_sockopts_valid = object.get("customSockopt").is_none_or(|value| {
         value.as_array().is_some_and(|items| {
             items.iter().all(|item| {
-                has_only_keys(item, &["system", "network", "level", "opt", "value", "type"])
-                    && ["system", "network", "level", "opt", "value", "type"]
-                        .iter()
-                        .all(|key| optional_string(item.get(key)))
+                has_only_keys(
+                    item,
+                    &["system", "network", "level", "opt", "value", "type"],
+                ) && ["system", "network", "level", "opt", "value", "type"]
+                    .iter()
+                    .all(|key| optional_string(item.get(key)))
             })
         })
     });
     let tfo_valid = object.get("tcpFastOpen").is_none_or(|value| {
         value.as_bool().is_some()
-            || value.as_f64().is_some_and(|number| {
-                number.is_finite() && number >= i32::MIN as f64
-            })
+            || value
+                .as_f64()
+                .is_some_and(|number| number.is_finite() && number >= i32::MIN as f64)
     });
     let domain_strategy_valid = optional_string_field("domainStrategy")
         && object
             .get("domainStrategy")
             .and_then(Value::as_str)
             .is_none_or(|strategy| {
-            [
-                "",
-                "asis",
-                "useip",
-                "useipv4",
-                "useipv6",
-                "useipv4v6",
-                "useipv6v4",
-                "forceip",
-                "forceipv4",
-                "forceipv6",
-                "forceipv4v6",
-                "forceipv6v4",
-            ]
-            .contains(&strategy.to_ascii_lowercase().as_str())
-        });
+                [
+                    "",
+                    "asis",
+                    "useip",
+                    "useipv4",
+                    "useipv6",
+                    "useipv4v6",
+                    "useipv6v4",
+                    "forceip",
+                    "forceipv4",
+                    "forceipv6",
+                    "forceipv4v6",
+                    "forceipv6v4",
+                ]
+                .contains(&strategy.to_ascii_lowercase().as_str())
+            });
     let address_port_strategy_valid = optional_string_field("addressPortStrategy")
         && object
             .get("addressPortStrategy")
             .and_then(Value::as_str)
             .is_none_or(|strategy| {
-            [
-                "",
-                "none",
-                "srvportonly",
-                "srvaddressonly",
-                "srvportandaddress",
-                "txtportonly",
-                "txtaddressonly",
-                "txtportandaddress",
-            ]
-            .contains(&strategy.to_ascii_lowercase().as_str())
-        });
+                [
+                    "",
+                    "none",
+                    "srvportonly",
+                    "srvaddressonly",
+                    "srvportandaddress",
+                    "txtportonly",
+                    "txtaddressonly",
+                    "txtportandaddress",
+                ]
+                .contains(&strategy.to_ascii_lowercase().as_str())
+            });
     optional_i32("mark")
         && optional_i32("tcpKeepAliveInterval")
         && optional_i32("tcpKeepAliveIdle")
@@ -111,7 +119,9 @@ fn valid_xray_sockopt(value: &Value) -> bool {
         && custom_sockopts_valid
         && happy_eyeballs_valid
         && object.get("trustedXForwardedFor").is_none_or(|value| {
-            value.as_array().is_some_and(|items| items.iter().all(Value::is_string))
+            value
+                .as_array()
+                .is_some_and(|items| items.iter().all(Value::is_string))
         })
         && address_port_strategy_valid
 }
@@ -2801,5 +2811,4 @@ mod finalmask_schema_tests {
             assert!(parse_xray(&invalid).is_none());
         }
     }
-
 }
