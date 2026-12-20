@@ -516,3 +516,8 @@ Added strict validation for the v1.14.10 experimental root object and cache-file
 ## sing-box DNS root schema — Steps 661–690 (2026-12-20)
 
 Added strict validation for DNS root keys, server/rule array envelopes, transport discriminators, final server, reverse mapping, domain strategy, timeout, cache settings, optimistic mode and client subnet. Recognized transport types are pinned to v1.14.10 registry sources. Nested DNS server options and DNS rule semantics remain explicitly pending; optional build-tag availability is not inferred. No DNS transport or resolver is activated. Local maintainer verification pending. Implementation: `e837373b`; dispatch/regression: `6a44dbdf`.
+
+
+## sing-box route root schema — Steps 691–720 (2026-12-20)
+
+Added strict validation for route root fields, GeoIP/Geosite object envelopes, rule/rule-set array envelopes, final/default interface/HTTP-client strings, booleans, DHCP paths, uint32/base-prefixed default mark, domain resolver, network strategy/types and fallback delay. The documented default_interface/default_network_strategy conflict is rejected. Individual rule, action and rule-set semantics remain pending. No route/interface behavior is activated. Local maintainer verification pending. Implementation: `ac97b09e`, correction `07bd42d7`; dispatch/tests: `e3c197e5`, `59ff7097`.
