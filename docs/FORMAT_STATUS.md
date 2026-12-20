@@ -325,3 +325,7 @@ Three focused regressions were corrected without weakening validation: pin-prese
 ## sing-box TLS engine and ECH validation follow-up — 2026-12-20
 
 The structured importer now enforces the documented field subset for the Apple and Windows TLS engines, rejecting Go-only TLS options while retaining supported common settings. ECH client configuration is validated as a PEM ECH CONFIGS block (or empty for DNS lookup), rather than treating each config line as an independent Base64 value. Both changes have focused positive/negative regression coverage. Maintainer verification pending. No TLS engine is executed by the importer.
+
+## sing-box TLS/transport schema follow-up — 2026-12-20
+
+The parser now enforces the Apple/Windows TLS engine field subset, validates ECH as PEM ECH CONFIGS rather than independent Base64 strings, checks spoof SNI shape, validates Go-style duration strings for TLS/HTTP/gRPC timers, and bounds WebSocket max_early_data to uint32. These are source-schema checks only; no TLS engine, spoof packet, or transport is executed. Focused local verification pending.
