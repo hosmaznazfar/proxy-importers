@@ -265,7 +265,12 @@ fn parse_singbox_tls(value: Option<&Value>) -> Option<Vec<OptionEntry>> {
         if !optional_bool(reality.get("enabled"))
             || !optional_string(reality.get("public_key"))
             || !optional_string(reality.get("short_id"))
+            || reality.get("short_id").and_then(Value::as_str).is_some_and(|id| {
+                id.len() > 16 || id.len() % 2 != 0 || !id.bytes().all(|byte| byte.is_ascii_hexdigit())
+            })
             || !optional_string(reality.get("server_name"))
+            || (reality.get("enabled").and_then(Value::as_bool) == Some(true)
+                && reality.get("public_key").and_then(Value::as_str).is_none_or(str::is_empty))
             || !reality.keys().all(|key| {
                 ["enabled", "public_key", "short_id", "server_name"].contains(&key.as_str())
             })
