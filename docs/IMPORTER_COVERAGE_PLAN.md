@@ -420,3 +420,8 @@ Step 31–50 integration follow-ups: corrected structured-option test assertions
 ### 2026-12-20 — Steps 31–50 build-feedback correction
 
 Corrected the Mihomo WebSocket header mapping conversion to the shared YAML-value serializer API and fixed the ShadowTLS option regression assertion to unwrap the model's optional value. These are build/test integration fixes only; no format coverage claims changed. Steps 31–50 remain pending local maintainer verification.
+
+
+### 2026-12-20 — Mihomo cross-protocol integration follow-up
+
+Addressed the first local verification failures across common fields and protocol-specific private-key semantics. The shared TLS mTLS pairing validator now excludes WireGuard, SSH, and MASQUE, whose `private-key` fields serve other native purposes. Fingerprint validation accepts the numeric YAML scalar representation of `360` and the Shadowsocks TLS-plugin examples documented upstream. Common `udp`, `remote-dns-resolve`, and `dns` are preserved as typed options; duplicate WireGuard UDP stringification was removed. WebSocket options preserve the established inferred-`ws` behavior when no network is stated. Clippy's four collapsible-if findings were corrected. Local verification remains pending.
