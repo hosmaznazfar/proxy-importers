@@ -611,3 +611,8 @@ Hysteria2 URI parsing now normalizes insecure, pinSHA256/pcs precedence, obfs-pa
 ## Hysteria v1 URI normalization — Steps 1231–1260 (2026-12-20)
 
 Hysteria v1 URI parsing now defaults protocol to udp, normalizes peer/SNI, up/down bandwidth aliases, obfsParam and insecure=1. Import reports warnings for missing/non-positive required bandwidth or undocumented protocol/obfs values. Auth remains in SecretString and Hysteria v1 remains distinct from Hysteria2. Local maintainer verification pending. Parser: `d4faf8e9`; report warning: `7303436a`.
+
+
+## SOCKS URI compatibility — Steps 1261–1290 (2026-12-20)
+
+Generic `socks://` now records SOCKS5 by default, while explicit SOCKS4/4a/5/5h aliases remain distinct. The importer also supports v2rayN's legacy Base64 SOCKS payload format, preserving username/password, endpoint and fragment; malformed payloads are rejected. Local maintainer verification pending. Legacy parser/tests: `dcff2bcc`; default alias test: `461ab44b`; generic SOCKS5 default: `b5952047`.
