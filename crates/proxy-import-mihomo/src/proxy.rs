@@ -434,7 +434,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
                 !has_only_keys(value, &["base-nanoseconds", "uniform-random-multiplier-nanoseconds"])
                     || value.as_mapping().is_none()
                     || ["base-nanoseconds", "uniform-random-multiplier-nanoseconds"].into_iter().any(|key| {
-                        value.get(key).is_some_and(|number| !number.is_u64())
+                        value.get(key).is_some_and(|number| number.as_u64().is_none())
                     })
             })
             || options.get("transport-layer-padding").is_some_and(|value| {
