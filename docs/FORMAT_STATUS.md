@@ -259,3 +259,8 @@ Restls options now require enabled TLS, a non-empty password, a supported option
 ### Mihomo JLS TLS options (Step 44)
 
 JLS nested settings now require enabled TLS and non-empty string username/password values, with unknown fields rejected. Values are preserved as source options only. Maintainer verification pending.
+
+
+### Mihomo VMess TLSMirror envelope (Step 45)
+
+TLSMirror is now restricted to VMess with TLS enabled, and its required primary key must decode from standard Base64 to 32 bytes. The top-level object is allowlisted and retained; nested traffic-generator and carrier semantics remain unaudited. Maintainer verification pending.
