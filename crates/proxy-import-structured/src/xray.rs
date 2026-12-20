@@ -591,6 +591,7 @@ fn valid_xray_tls_config(value: &Value) -> bool {
         value,
         &[
             "allowInsecure",
+            "show",
             "certificates",
             "serverName",
             "alpn",
@@ -615,6 +616,7 @@ fn valid_xray_tls_config(value: &Value) -> bool {
     }
     let bools = [
         "allowInsecure",
+        "show",
         "enableSessionResumption",
         "disableSystemRoot",
         "rejectUnknownSni",
@@ -3012,6 +3014,7 @@ mod finalmask_schema_tests {
             ("fingerprint", serde_json::json!("random")),
             ("pinnedPeerCertSha256", serde_json::json!("not-a-sha256-pin")),
             ("echServerKeys", serde_json::json!("not base64!")),
+            ("echServerKeys", serde_json::json!("AAAA")),
             ("echConfigList", serde_json::json!("not base64!")),
             ("echSockopt", serde_json::json!({"mark": "bad"})),
             ("certificates", serde_json::json!([{"certificate": "not-an-array"}])),
@@ -3038,6 +3041,11 @@ mod finalmask_schema_tests {
             assert!(parse_xray(&invalid).is_none(), "{key}");
         }
 
+        let mut unsafe_fingerprint = source.clone();
+        unsafe_fingerprint["streamSettings"]["tlsSettings"]["fingerprint"] =
+            serde_json::json!("unsafe");
+        assert!(parse_xray(&unsafe_fingerprint).is_some());
+
         let mut dns_ech = source.clone();
         dns_ech["streamSettings"]["tlsSettings"]["echConfigList"] =
             serde_json::json!("tls.fixture.invalid+https://1.1.1.1/dns-query");
@@ -3062,6 +3070,10 @@ mod finalmask_schema_tests {
         password_alias["streamSettings"]["realitySettings"]["password"] =
             serde_json::json!(reality_public_key);
         assert!(parse_xray(&password_alias).is_some());
+
+        let mut empty_spider = reality.clone();
+        empty_spider["streamSettings"]["realitySettings"]["spiderX"] = serde_json::json!("");
+        assert!(parse_xray(&empty_spider).is_some());
 
         for (key, invalid_value) in [
             ("publicKey", serde_json::json!("not-base64")),
