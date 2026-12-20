@@ -2987,7 +2987,7 @@ mod finalmask_schema_tests {
                     "cipherSuites": "TLS_AES_128_GCM_SHA256",
                     "alpn": ["h2", "http/1.1"],
                     "curvePreferences": ["X25519", "P-256"],
-                    "pinnedPeerCertSha256": format!("{sha256}:{sha256}"),
+                    "pinnedPeerCertSha256": format!("{sha256},{sha256}"),
                     "verifyPeerCertByName": "one.fixture.invalid,two.fixture.invalid",
                     "echServerKeys": ech_server_keys,
                     "echConfigList": ech_config_list,
@@ -3007,7 +3007,7 @@ mod finalmask_schema_tests {
         });
         let parsed = parse_xray(&source).expect("valid Xray TLS settings");
         let tls = parsed.option("xrayTlsSettings").expect("preserved TLS settings");
-        assert_eq!(tls["pinnedPeerCertSha256"], format!("{sha256}:{sha256}"));
+        assert_eq!(tls["pinnedPeerCertSha256"], format!("{sha256},{sha256}"));
         assert_eq!(tls["echServerKeys"], ech_server_keys);
         assert_eq!(tls["echConfigList"], ech_config_list);
         assert_eq!(tls["echSockopt"], serde_json::json!({"mark": 1234}));
