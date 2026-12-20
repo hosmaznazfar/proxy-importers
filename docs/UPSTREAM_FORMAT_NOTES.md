@@ -1010,3 +1010,8 @@ The importer now parses `v2rayn://<config-type>/<URL-safe-base64-json>` with Con
 ## AnyTLS peer-to-SNI compatibility alias — Steps 931–960
 
 Compatibility evidence: [v2rayN issue #9803](https://github.com/2dust/v2rayN/issues/9803) documents subscription links using `anytls://.../?peer=<server-name>` and the expectation that `peer` is the TLS SNI. The generic AnyTLS URI parser now adds an `sni` option from the last non-empty `peer` value when no non-empty explicit `sni` is supplied. The original `peer` entry remains preserved. An explicit `sni` takes precedence when both are present; neither value is dropped. This is a compatibility alias, not a claim that `peer` is part of an official AnyTLS URI standard.
+
+
+## WireGuard share-link query aliases — Steps 961–990
+
+Pinned evidence: [v2rayN WireguardFmt](https://github.com/2dust/v2rayN/blob/master/v2rayN/ServiceLib/Handler/Fmt/WireguardFmt.cs) reads publickey, presharedkey, reserved, address, mtu, dns and fm query fields; it places the private key in URI userinfo. The generic importer now canonicalizes publickey/privatekey, address/localAddress, presharedkey, keepalive/persistentKeepaliveInterval and fm aliases case-insensitively. FinalMask JSON is parsed into structured data. Public/private keys are moved into SecretString-backed identity/secret fields and removed from option entries; preshared key, address, DNS, MTU, reserved bytes and keepalive remain preserved as options. Repeated query entries remain ordered. This does not activate a WireGuard device or validate cryptographic keys.
