@@ -2546,17 +2546,17 @@ mod tests {
         for fields in [
             "aead-method: aes-256-gcm",
             "padding-min: 101",
-            "padding-min: 8\\n    padding-max: 7",
+            "padding-min: 8\n    padding-max: 7",
             "table-type: unknown",
             "custom-table: xpxvv",
             "custom-tables: [xpxvvpvv, invalid]",
             "multiplex: sometimes",
-            "httpmask:\\n      mode: unknown",
-            "httpmask:\\n      tls: yes",
+            "httpmask:\n      mode: unknown",
+            "httpmask:\n      tls: yes",
             "enable-pure-downlink: yes",
         ] {
             let yaml = format!(
-                "proxies:\\n  - name: invalid-sudoku\\n    type: sudoku\\n    server: sudoku.fixture.invalid\\n    port: 443\\n    key: synthetic-client-key\\n    {fields}\\n"
+                "proxies:\n  - name: invalid-sudoku\n    type: sudoku\n    server: sudoku.fixture.invalid\n    port: 443\n    key: synthetic-client-key\n    {fields}\n"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert!(parsed.nodes.is_empty(), "{fields}");
