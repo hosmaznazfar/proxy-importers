@@ -1089,3 +1089,8 @@ The Hysteria v1 URI scheme uses query `auth`, optional `protocol` defaulting to 
 ## SOCKS URI aliases and v2rayN legacy Base64 links — Steps 1261–1290
 
 Pinned evidence: [v2rayN SocksFmt](https://github.com/2dust/v2rayN/blob/master/v2rayN/ServiceLib/Handler/Fmt/SocksFmt.cs) supports both a direct URI userinfo form and a legacy `socks://<Base64(username:password@host:port)>` form. The importer now defaults generic `socks://` to SOCKS5, retains explicit socks4/socks4a/socks5/socks5h distinctions, and imports the legacy Base64 payload with URL-safe or standard Base64. Legacy credentials are stored in identity/secret fields, server/port and fragment are retained, and malformed payloads are rejected. The importer does not infer a SOCKS4 variant from the legacy v2rayN format.
+
+
+## HTTP and HTTPS proxy URI defaults — Steps 1291–1320
+
+The generic URI parser now distinguishes `http://` and `https://` proxy URLs explicitly: HTTP defaults to port 80 and records `tls=false`; HTTPS defaults to port 443 and records `tls=true`. An explicit `tls` query parameter takes precedence over the scheme-derived default. Credentials remain in identity/secret fields, and query/fragment values are preserved. This follows the registered HTTP/HTTPS URI default-port semantics; no HTTP proxy connection is attempted.
