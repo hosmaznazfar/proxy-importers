@@ -350,25 +350,25 @@ Append one entry for each meaningful implementation commit. Record the repositor
 | 2026-12-20 | Step 32 | Require Mihomo common outbound `udp` to be a YAML boolean and preserve true/false without scalar coercion | `319dbfa5`, `a7c7a172` | Based on the official common proxy fields reference; focused regression added. Maintainer verification pending. |
 
 
-| 2026-12-20 | Steps 33–35 | Validate common Mihomo `interface-name` as a non-empty control-free string, `routing-mark` as uint32, and `tfo`/`mptcp` as booleans; preserve typed values | `b145738d`, `d65ab746` | Based on the official common proxy fields reference. Focused positive/negative regressions added; maintainer verification pending. |
+| 2026-12-20 | Step 33 | Validate common Mihomo `interface-name` as a non-empty control-free string, `routing-mark` as uint32, and `tfo`/`mptcp` as booleans; preserve typed values | `b145738d`, `d65ab746` | Based on the official common proxy fields reference. Focused positive/negative regressions added; maintainer verification pending. |
 
 
-| 2026-12-20 | Step 36 | Validate Mihomo common `dialer-proxy` as a non-empty control-free string and preserve the referenced proxy/group name | `5d4618be`, `0d2e5e1e` | Based on the official dialer-proxy documentation. Graph resolution and relay execution remain outside importer scope; maintainer verification pending. |
+| 2026-12-20 | Step 34 | Validate Mihomo common `dialer-proxy` as a non-empty control-free string and preserve the referenced proxy/group name | `5d4618be`, `0d2e5e1e` | Based on the official dialer-proxy documentation. Graph resolution and relay execution remain outside importer scope; maintainer verification pending. |
 
 
-| 2026-12-20 | Step 37 | Validate Mihomo tunnel `remote-dns-resolve` boolean and non-empty `dns` string sequence for WireGuard/MASQUE/OpenVPN only | `4ce1559b`, `1ae7ef8c` | Based on official WireGuard, MASQUE and OpenVPN outbound references. DNS server reachability and runtime resolution are not tested; maintainer verification pending. |
+| 2026-12-20 | Step 35 | Validate Mihomo tunnel `remote-dns-resolve` boolean and non-empty `dns` string sequence for WireGuard/MASQUE/OpenVPN only | `4ce1559b`, `1ae7ef8c` | Based on official WireGuard, MASQUE and OpenVPN outbound references. DNS server reachability and runtime resolution are not tested; maintainer verification pending. |
 
 
-| 2026-12-20 | Step 38 | Validate Mihomo `smux` object keys, enabled/statistic/only-tcp/padding booleans, and protocol enum | `e3a23371`, `4a79cde0` | Based on the official common proxy fields reference; focused positive/negative regressions added. Numeric limits and brutal-opts are separate follow-ups; maintainer verification pending. |
+| 2026-12-20 | Step 36 | Validate Mihomo `smux` object keys, enabled/statistic/only-tcp/padding booleans, and protocol enum | `e3a23371`, `4a79cde0` | Based on the official common proxy fields reference; focused positive/negative regressions added. Numeric limits and brutal-opts are separate follow-ups; maintainer verification pending. |
 
 
-| 2026-12-20 | Step 39 | Validate Mihomo smux connection/stream counts as bounded unsigned values, enforce positive connection/minimum counts, and reject documented max-streams conflicts | `68e12034`, `6ead3036` | Based on the official common proxy fields reference and its documented conflicts; maintainer verification pending. |
+| 2026-12-20 | Step 37 | Validate Mihomo smux connection/stream counts as bounded unsigned values, enforce positive connection/minimum counts, and reject documented max-streams conflicts | `68e12034`, `6ead3036` | Based on the official common proxy fields reference and its documented conflicts; maintainer verification pending. |
 
 
-| 2026-12-20 | Step 39 | Validate Mihomo smux `brutal-opts` allowlist, enabled boolean and bounded positive numeric/non-empty string bandwidth values | `cd55779a`, `656fbfac` | Cross-checked against the official common-fields example and current Go outbound type; kernel support and full bandwidth-unit grammar are not validated. Maintainer verification pending. |
+| 2026-12-20 | Step 38 | Validate Mihomo smux `brutal-opts` allowlist, enabled boolean and bounded positive numeric/non-empty string bandwidth values | `cd55779a`, `656fbfac` | Cross-checked against the official common-fields example and current Go outbound type; kernel support and full bandwidth-unit grammar are not validated. Maintainer verification pending. |
 
 
-| 2026-12-20 | Step 40 | Validate common Mihomo `name-cert-verify` string and paired non-empty client `certificate`/`private-key` strings | `38abfa72`, `f6002234` | Based on the official TLS configuration reference; no path access, PEM parsing or key matching is performed. Maintainer verification pending. |
+| 2026-12-20 | Steps 39–40 | Validate Mihomo `name-cert-verify` and paired non-empty client `certificate`/`private-key` strings | `38abfa72`, `f6002234` | Based on the official TLS configuration reference; no path access, PEM parsing or key matching is performed. Maintainer verification pending. |
 
 
 | 2026-12-20 | Step 41 | Validate Mihomo `client-fingerprint` against the documented browser/platform enum and preserve its normalized `fp` value | `8641088b`, `ec2ef2c0` | Based on the official TLS configuration reference; focused enum regressions added. Maintainer verification pending. |
