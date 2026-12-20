@@ -223,8 +223,8 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     }) {
         return None;
     }
-    if let Some(smux) = v.get("smux") {
-        if !has_only_keys(
+    if let Some(smux) = v.get("smux")
+        && (!has_only_keys(
             smux,
             &[
                 "enabled", "protocol", "max-connections", "min-streams", "max-streams",
@@ -260,13 +260,12 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
                 smux.get(key).is_some_and(|value| value.as_u64() == Some(0))
             })
             || (smux.get("max-streams").is_some()
-                && (smux.get("max-connections").is_some() || smux.get("min-streams").is_some()))
-        {
-            return None;
-        }
+                && (smux.get("max-connections").is_some() || smux.get("min-streams").is_some())))
+    {
+        return None;
     }
-    if v.get("remote-dns-resolve").is_some() || v.get("dns").is_some() {
-        if !matches!(protocol, Protocol::WireGuard | Protocol::Masque | Protocol::OpenVpn)
+    if (v.get("remote-dns-resolve").is_some() || v.get("dns").is_some())
+        && (!matches!(protocol, Protocol::WireGuard | Protocol::Masque | Protocol::OpenVpn)
             || v.get("remote-dns-resolve").is_some_and(|value| !value.is_bool())
             || v.get("dns").is_some_and(|value| {
                 value.as_sequence().is_none_or(|servers| {
@@ -274,10 +273,9 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
                         server.as_str().is_none_or(|text| text.trim().is_empty() || text.chars().any(char::is_control))
                     })
                 })
-            })
-        {
-            return None;
-        }
+            }))
+    {
+        return None;
     }
     if v.get("interface-name").is_some_and(|value| {
         value.as_str().is_none_or(|name| name.trim().is_empty() || name.chars().any(char::is_control))
@@ -289,10 +287,17 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         return None;
     }
     if v.get("client-fingerprint").is_some_and(|value| {
-        !matches!(protocol, Protocol::Vless | Protocol::Vmess | Protocol::Trojan | Protocol::AnyTls)
-            || value.as_str().is_none_or(|fingerprint| {
-                !matches!(fingerprint, "chrome" | "firefox" | "safari" | "iOS" | "android" | "edge" | "360" | "qq" | "random")
-            })
+        let supported_protocol = matches!(
+            protocol,
+            Protocol::Vless | Protocol::Vmess | Protocol::Trojan | Protocol::AnyTls | Protocol::Snell
+        ) || (protocol == Protocol::Shadowsocks
+            && v.get("plugin").and_then(Value::as_str).is_some_and(|plugin| {
+                matches!(plugin, "shadow-tls" | "restls" | "jls")
+            }));
+        !supported_protocol
+            || !(value.as_str().is_some_and(|fingerprint| {
+                matches!(fingerprint, "chrome" | "firefox" | "safari" | "iOS" | "android" | "edge" | "360" | "qq" | "random")
+            }) || value.as_u64() == Some(360))
     }) {
         return None;
     }
@@ -399,6 +404,11 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     if let Some(value) = v.get("skip-cert-verify") {
         push_string_option(&mut entries, "insecure", Some(value));
     }
+    for key in ["udp", "remote-dns-resolve", "dns"] {
+        if let Some(value) = v.get(key) {
+            push_option(&mut entries, key, value);
+        }
+    }
     let tls_enabled = matches!(v.get("tls"), Some(Value::Bool(true)))
         || v.get("tls").is_some_and(|tls| {
             tls.as_mapping().is_some() && tls.get("enabled").and_then(Value::as_bool) != Some(false)
@@ -453,19 +463,18 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
             return None;
         }
     }
-    if let Some(options) = v.get("jls-opts") {
-        if !matches!(protocol, Protocol::Vless | Protocol::Vmess | Protocol::Trojan)
+    if let Some(options) = v.get("jls-opts")
+        && (!matches!(protocol, Protocol::Vless | Protocol::Vmess | Protocol::Trojan)
             || !tls_enabled
             || !has_only_keys(options, &["username", "password"])
             || options.as_mapping().is_none()
             || options.get("username").and_then(Value::as_str).is_none_or(|username| username.trim().is_empty())
-            || options.get("password").and_then(Value::as_str).is_none_or(|password| password.trim().is_empty())
-        {
-            return None;
-        }
+            || options.get("password").and_then(Value::as_str).is_none_or(|password| password.trim().is_empty()))
+    {
+        return None;
     }
-    if let Some(options) = v.get("restls-opts") {
-        if !matches!(protocol, Protocol::Vless | Protocol::Vmess | Protocol::Trojan)
+    if let Some(options) = v.get("restls-opts")
+        && (!matches!(protocol, Protocol::Vless | Protocol::Vmess | Protocol::Trojan)
             || !tls_enabled
             || !has_only_keys(options, &["password", "version-hint", "restls-script"])
             || options.as_mapping().is_none()
@@ -475,10 +484,9 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
             })
             || options.get("restls-script").is_some_and(|value| {
                 value.as_str().is_none_or(|script| script.len() > 4096 || script.chars().any(char::is_control))
-            })
-        {
-            return None;
-        }
+            }))
+    {
+        return None;
     }
     if let Some(options) = v.get("shadow-tls-opts") {
         let version_valid = options.get("version").is_none_or(|value| {
@@ -580,7 +588,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         push_option(&mut entries, "http_opts", http);
     }
     if let Some(ws) = v.get("ws-opts") {
-        if v.get("network").and_then(Value::as_str) != Some("ws")
+        if v.get("network").and_then(Value::as_str).is_some_and(|network| network != "ws")
             || !optional_string(ws.get("path"))
             || !optional_string(ws.get("early-data-header-name"))
             || ws.get("max-early-data").is_some_and(|value| {
@@ -2091,7 +2099,6 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
             ("persistent-keepalive", "persistent_keepalive_interval"),
             ("mtu", "mtu"),
             ("reserved", "reserved"),
-            ("udp", "udp"),
         ] {
             if let Some(value) = v.get(source) {
                 let value = if let Some(values) = value.as_sequence() {
