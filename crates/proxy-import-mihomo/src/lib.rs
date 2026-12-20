@@ -1577,6 +1577,38 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_common_udp_flag_requires_boolean_and_is_preserved() {
+        let valid = r#"proxies:
+  - name: udp-enabled
+    type: vless
+    server: udp.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    udp: true
+  - name: udp-disabled
+    type: vless
+    server: udp.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    udp: false
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 2);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(parsed.nodes[0].option("udp"), Some(&serde_json::Value::Bool(true)));
+        assert_eq!(parsed.nodes[1].option("udp"), Some(&serde_json::Value::Bool(false)));
+
+        for value in ["'true'", "1", "null", "[]"] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-udp\n    type: vless\n    server: udp.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    udp: {value}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{value}");
+            assert_eq!(parsed.skipped.len(), 1, "{value}");
+        }
+    }
+
+    #[test]
     fn mihomo_common_ip_version_values_are_validated_and_preserved() {
         for version in ["dual", "ipv4", "ipv6", "ipv4-prefer", "ipv6-prefer"] {
             let yaml = format!(
