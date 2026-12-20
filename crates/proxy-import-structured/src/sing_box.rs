@@ -1869,13 +1869,13 @@ pub(super) fn valid_singbox_openvpn_server_endpoint(value: &Value) -> bool {
                 _ => return false,
             }
         }
-    } else if let Some(address) = value.get("address").and_then(Value::as_str) {
-        if let Some((ip, _)) = address.split_once('/') {
-            match ip.parse::<std::net::IpAddr>() {
-                Ok(std::net::IpAddr::V4(_)) => has_v4 = true,
-                Ok(std::net::IpAddr::V6(_)) => has_v6 = true,
-                Err(_) => return false,
-            }
+    } else if let Some(address) = value.get("address").and_then(Value::as_str)
+        && let Some((ip, _)) = address.split_once('/')
+    {
+        match ip.parse::<std::net::IpAddr>() {
+            Ok(std::net::IpAddr::V4(_)) => has_v4 = true,
+            Ok(std::net::IpAddr::V6(_)) => has_v6 = true,
+            Err(_) => return false,
         }
     }
     let peer4 = value.get("peer_address").and_then(Value::as_str).unwrap_or("");
@@ -1887,7 +1887,7 @@ pub(super) fn valid_singbox_openvpn_server_endpoint(value: &Value) -> bool {
     }
     let max_clients = value.get("max_clients").and_then(Value::as_i64).unwrap_or(0);
     if value.get("max_clients").is_some_and(|value| {
-        value.as_i64().is_none_or(|value| value < 0 || value > 16_777_215)
+        value.as_i64().is_none_or(|value| !(0..=16_777_215).contains(&value))
     }) {
         return false;
     }
