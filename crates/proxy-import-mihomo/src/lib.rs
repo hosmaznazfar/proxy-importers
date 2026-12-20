@@ -775,8 +775,8 @@ mod tests {
 
         for fields in [
             "username: user",
-            "username: ''\\n    password: pass",
-            "username: user\\n    password: ''",
+            "username: ''\n    password: pass",
+            "username: user\n    password: ''",
             "username: user\n    password: 123",
             "username: user\n    private-key: [not, a, string]",
             "username: user\n    private-key-passphrase: passphrase",
