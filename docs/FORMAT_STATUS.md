@@ -383,7 +383,7 @@ The sing-box v1.14.10 outbound importer now validates shared DialerOptions field
 
 The Xray v26.11.9 stream `sockopt` object now receives typed validation for signed int32 socket values, boolean/string fields, TCP Fast Open's boolean/numeric representation, domain and address/port strategy enums, Happy Eyeballs limits, custom socket option string members, and trusted X-Forwarded-For arrays. The complete object remains preserved as `xraySockopt`. Kernel algorithm availability, platform support, privileges and runtime effects are not tested or activated.
 
-Implementation commits: sing-box `5ff24437`; Xray `bb70b0cf`. Focused regressions are committed. Maintainer formatting, focused tests, workspace tests and warning-denied Clippy remain pending.
+Implementation commits: sing-box `5ff24437`; Xray `bb70b0cf`. Focused regressions are committed. Maintainer formatting, focused tests, workspace tests and warning-denied Clippy passed.
 
 
 The follow-up review tightened wrong-type enum handling, aligned sing-box routing-mark strings with Go base-0 parsing, left incompletely audited sing-box address wrappers preservation-only, and matched Xray TCP Fast Open's positive numeric clamp. Follow-up commits: sing-box `2a77ff29`, `b3ba0ad0`, `2552a949`; Xray `e86a78c3`, `b9d2e1c0`. Maintainer verification remains pending.
