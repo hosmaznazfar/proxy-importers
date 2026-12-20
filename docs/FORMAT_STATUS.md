@@ -426,7 +426,7 @@ Implementation commits: `2944b6fc`, `827c5d93`, `05ae3b68`, `daa22597`.
 
 The Xray v26.11.9 structured importer now validates `tcpSettings` and legacy `rawSettings` using the tagged TCPConfig and HTTP header-authenticator schemas. It validates the `none`/`http` header discriminator, request/response fields, StringList scalar/array representations and header maps; preserves the complete settings object as `xrayTcpSettings`; and retains existing normalized path/host/header options. Simultaneous TCP aliases and outbound `acceptProxyProtocol: true` are rejected.
 
-The parser also rejects legacy `h2`/`http` transport aliases: Xray v26.11.9 explicitly returns a removed-feature error for HTTP/2 and HTTP transport selection. No TCP camouflage or proxy-protocol listener behavior is executed. Maintainer verification pending.
+The parser also rejects legacy `h2`/`http` transport aliases: Xray v26.11.9 explicitly returns a removed-feature error for HTTP/2 and HTTP transport selection. No TCP camouflage or proxy-protocol listener behavior is executed. Maintainer verification passed; see the checkpoint below.
 
 ## Mihomo Hysteria2 QUIC option precision — Steps 241–270 (2026-12-20)
 
