@@ -1048,7 +1048,7 @@ mod tests {
                 .find(|entry| entry.key == "tls_ech")
                 .unwrap()
                 .value,
-            serde_json::json!({"enabled":true,"config":["fixture"]})
+            serde_json::json!({"enabled":true,"config":["AQ=="]})
         );
     }
 
