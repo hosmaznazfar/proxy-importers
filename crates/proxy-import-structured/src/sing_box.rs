@@ -1470,6 +1470,463 @@ fn valid_singbox_openconnect_form_entry(value: &Value) -> bool {
     (submission_key || named_field) && !(promotes && options.contains_key("value"))
 }
 
+
+fn valid_singbox_openvpn_server_control_wrap(value: &Value) -> bool {
+    let Some(options) = value.as_object() else {
+        return false;
+    };
+    if !has_only_keys(
+        value,
+        &["type", "key", "key_path", "direction", "force_cookie"],
+    ) || !optional_string(options.get("type"))
+        || !valid_singbox_listable_strings(options.get("key"))
+        || !optional_string(options.get("key_path"))
+        || !optional_string(options.get("direction"))
+        || !optional_bool(options.get("force_cookie"))
+    {
+        return false;
+    }
+    let kind = options.get("type").and_then(Value::as_str).unwrap_or("");
+    let direction = options
+        .get("direction")
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    let key_set = options.get("key").is_some_and(|key| match key {
+        Value::String(value) => !value.is_empty(),
+        Value::Array(values) => values
+            .iter()
+            .any(|value| value.as_str().is_some_and(|value| !value.is_empty())),
+        _ => false,
+    });
+    let path_set = options
+        .get("key_path")
+        .and_then(Value::as_str)
+        .is_some_and(|path| !path.is_empty());
+    let configured = !kind.is_empty() || key_set || path_set || !direction.is_empty()
+        || options.get("force_cookie").and_then(Value::as_bool) == Some(true);
+    if !configured {
+        return true;
+    }
+    (key_set ^ path_set)
+        && match kind {
+            "tls_auth" => {
+                ["", "server", "client"].contains(&direction)
+                    && options.get("force_cookie").and_then(Value::as_bool) != Some(true)
+            }
+            "tls_crypt" => {
+                direction.is_empty()
+                    && options.get("force_cookie").and_then(Value::as_bool) != Some(true)
+            }
+            "tls_crypt_v2" => direction.is_empty(),
+            _ => false,
+        }
+}
+
+fn valid_singbox_openvpn_server_tls(value: &Value) -> bool {
+    let Some(options) = value.as_object() else {
+        return false;
+    };
+    let allowed = [
+        "certificate",
+        "certificate_path",
+        "key",
+        "key_path",
+        "client_certificate",
+        "client_certificate_path",
+        "verify_client_certificate",
+        "client_name",
+        "client_name_type",
+        "peer_fingerprint",
+        "crl_path",
+        "remote_certificate_ku",
+        "remote_certificate_eku",
+        "remote_certificate_tls",
+        "certificate_profile",
+        "ns_certificate_type",
+        "version_min",
+        "version_max",
+        "cipher",
+        "groups",
+        "control_wrap",
+    ];
+    if !has_only_keys(value, &allowed)
+        || ["certificate_path", "key_path", "client_certificate_path", "client_name",
+            "crl_path", "remote_certificate_eku", "cipher", "groups"]
+            .iter()
+            .any(|key| !optional_string(options.get(*key)))
+        || ["certificate", "key", "client_certificate", "peer_fingerprint",
+            "remote_certificate_ku"]
+            .iter()
+            .any(|key| !valid_singbox_listable_strings(options.get(*key)))
+        || !valid_singbox_tls_enum(
+            options.get("verify_client_certificate"),
+            &["", "require", "optional", "none"],
+        )
+        || !valid_singbox_tls_enum(
+            options.get("client_name_type"),
+            &["", "subject", "name", "name-prefix"],
+        )
+        || !valid_singbox_tls_enum(
+            options.get("remote_certificate_tls"),
+            &["", "server", "client", "none"],
+        )
+        || !valid_singbox_tls_enum(
+            options.get("certificate_profile"),
+            &["", "legacy", "preferred", "insecure", "suiteb"],
+        )
+        || !valid_singbox_tls_enum(
+            options.get("ns_certificate_type"),
+            &["", "server", "client"],
+        )
+        || !valid_singbox_tls_enum(
+            options.get("version_min"),
+            &["", "1.0", "1.1", "1.2", "1.3"],
+        )
+        || !valid_singbox_tls_enum(
+            options.get("version_max"),
+            &["", "1.0", "1.1", "1.2", "1.3"],
+        )
+    {
+        return false;
+    }
+    let material_present = |inline: &str, path: &str| {
+        options.get(inline).is_some_and(|value| match value {
+            Value::String(value) => !value.is_empty(),
+            Value::Array(values) => values
+                .iter()
+                .any(|value| value.as_str().is_some_and(|value| !value.is_empty())),
+            _ => false,
+        }) || options
+            .get(path)
+            .and_then(Value::as_str)
+            .is_some_and(|path| !path.is_empty())
+    };
+    let material_exclusive = |inline: &str, path: &str| {
+        let inline_set = material_present(inline, "");
+        let path_set = material_present("", path);
+        inline_set ^ path_set
+    };
+    if !material_exclusive("certificate", "certificate_path")
+        || !material_exclusive("key", "key_path")
+    {
+        return false;
+    }
+    let policy = options
+        .get("verify_client_certificate")
+        .and_then(Value::as_str)
+        .unwrap_or("require");
+    let client_ca = material_present("client_certificate", "client_certificate_path");
+    let fingerprint = options.get("peer_fingerprint").is_some_and(|value| match value {
+        Value::String(value) => !value.is_empty(),
+        Value::Array(values) => values
+            .iter()
+            .any(|value| value.as_str().is_some_and(|value| !value.is_empty())),
+        _ => false,
+    });
+    if policy != "none" && !client_ca && !fingerprint {
+        return false;
+    }
+    let eku = options
+        .get("remote_certificate_eku")
+        .and_then(Value::as_str)
+        .is_some_and(|value| !value.is_empty());
+    let tls_role = options
+        .get("remote_certificate_tls")
+        .and_then(Value::as_str)
+        .is_some_and(|value| !value.is_empty());
+    ! (eku && tls_role)
+        && options
+            .get("control_wrap")
+            .is_none_or(valid_singbox_openvpn_server_control_wrap)
+}
+
+fn valid_singbox_openvpn_server_user(value: &Value) -> bool {
+    has_only_keys(value, &["username", "password"])
+        && value
+            .get("username")
+            .and_then(Value::as_str)
+            .is_some_and(|value| !value.is_empty())
+        && value
+            .get("password")
+            .and_then(Value::as_str)
+            .is_some_and(|value| !value.is_empty())
+}
+
+fn valid_singbox_openvpn_dns_server(value: &Value) -> bool {
+    let Some(options) = value.as_object() else {
+        return false;
+    };
+    if !has_only_keys(
+        value,
+        &[
+            "priority",
+            "addresses",
+            "resolve_domains",
+            "dnssec",
+            "transport",
+            "sni",
+        ],
+    ) || options
+        .get("priority")
+        .is_some_and(|priority| priority.as_i64().is_none())
+        || !valid_singbox_listable_strings(options.get("addresses"))
+        || !options.get("addresses").is_some_and(|addresses| match addresses {
+            Value::String(value) => !value.is_empty(),
+            Value::Array(values) => !values.is_empty() && values.iter().all(Value::is_string),
+            _ => false,
+        })
+        || !valid_singbox_listable_strings(options.get("resolve_domains"))
+        || !optional_string(options.get("sni"))
+        || !valid_singbox_tls_enum(options.get("dnssec"), &["", "yes", "optional", "no"])
+        || !valid_singbox_tls_enum(options.get("transport"), &["", "plain", "dot", "doh"])
+    {
+        return false;
+    }
+    options
+        .get("addresses")
+        .and_then(Value::as_array)
+        .is_none_or(|addresses| {
+            addresses.iter().all(|address| {
+                let Some(address) = address.as_str() else {
+                    return false;
+                };
+                address.parse::<std::net::IpAddr>().is_ok()
+                    || address.parse::<std::net::SocketAddr>().is_ok()
+            })
+        })
+}
+
+fn valid_singbox_openvpn_server_push(value: &Value) -> bool {
+    let Some(options) = value.as_object() else {
+        return false;
+    };
+    let allowed = [
+        "routes",
+        "dns",
+        "dns_servers",
+        "search_domains",
+        "dhcp_options",
+        "redirect_gateway",
+        "redirect_gateway_flags",
+        "block_outside_dns",
+        "ping_interval",
+        "ping_restart",
+    ];
+    !(!has_only_keys(value, &allowed)
+        || !valid_singbox_listable_prefixes(options.get("routes"))
+        || !valid_singbox_listable_strings(options.get("dns"))
+        || options.get("dns").is_some_and(|dns| match dns {
+            Value::String(address) => address.parse::<std::net::IpAddr>().is_err(),
+            Value::Array(addresses) => addresses.iter().any(|address| {
+                address
+                    .as_str()
+                    .is_none_or(|address| address.parse::<std::net::IpAddr>().is_err())
+            }),
+            _ => true,
+        })
+        || options.get("dns_servers").is_some_and(|servers| {
+            servers.as_array().is_none_or(|servers| {
+                servers.iter().any(|server| !valid_singbox_openvpn_dns_server(server))
+            })
+        })
+        || !valid_singbox_listable_strings(options.get("search_domains"))
+        || !valid_singbox_listable_strings(options.get("dhcp_options"))
+        || !optional_bool(options.get("redirect_gateway"))
+        || !valid_singbox_listable_strings(options.get("redirect_gateway_flags"))
+        || !optional_bool(options.get("block_outside_dns"))
+        || !valid_go_duration(options.get("ping_interval"))
+        || !valid_go_duration(options.get("ping_restart")))
+}
+
+pub(super) fn valid_singbox_openvpn_server_endpoint(value: &Value) -> bool {
+    let allowed = [
+        "type", "tag", "listen", "listen_port", "bind_interface", "routing_mark",
+        "reuse_addr", "netns", "disable_tcp_keep_alive", "tcp_keep_alive",
+        "tcp_keep_alive_interval", "tcp_fast_open", "tcp_multi_path", "udp_fragment",
+        "udp_timeout", "detour", "proxy_protocol", "proxy_protocol_accept_no_header",
+        "system", "name", "mtu", "udp_mapping", "udp_filtering", "udp_nat_max",
+        "mode", "network", "remote", "remote_port", "max_clients", "address",
+        "peer_address", "peer_address_ipv6", "topology", "duplicate_cn", "users",
+        "static_key", "static_key_path", "key_direction", "tls", "cipher",
+        "data_ciphers", "data_ciphers_fallback", "auth", "mss_fix",
+        "mss_fix_disabled", "mss_fix_mode", "replay_window", "replay_window_time",
+        "push", "ping_interval", "ping_restart", "renegotiate_interval",
+        "renegotiate_disabled", "renegotiate_bytes", "renegotiate_packets",
+        "handshake_window",
+    ];
+    if !has_only_keys(value, &allowed)
+        || value.get("type").and_then(Value::as_str) != Some("openvpn-server")
+        || value.get("tag").is_some_and(|tag| !tag.is_string())
+        || !valid_singbox_dial_fields(value)
+        || !optional_string(value.get("listen"))
+        || value.get("listen_port").is_some_and(|port| {
+            port.as_u64().is_none_or(|port| port > u16::MAX as u64)
+        })
+        || !optional_string(value.get("bind_interface"))
+        || !optional_string(value.get("netns"))
+        || !optional_bool(value.get("disable_tcp_keep_alive"))
+        || !valid_go_duration(value.get("tcp_keep_alive"))
+        || !valid_go_duration(value.get("tcp_keep_alive_interval"))
+        || !optional_bool(value.get("tcp_fast_open"))
+        || !optional_bool(value.get("tcp_multi_path"))
+        || !optional_bool(value.get("reuse_addr"))
+        || !optional_bool(value.get("udp_fragment"))
+        || !valid_go_duration(value.get("udp_timeout"))
+        || !optional_bool(value.get("system"))
+        || !optional_string(value.get("name"))
+        || value.get("mtu").is_some_and(|number| {
+            number.as_u64().is_none_or(|number| number > u32::MAX as u64)
+        })
+        || value.get("udp_nat_max").is_some_and(|number| {
+            number.as_u64().is_none_or(|number| number > u32::MAX as u64)
+        })
+        || !valid_singbox_tls_enum(
+            value.get("udp_mapping"),
+            &["", "endpoint_independent", "address_dependent", "address_and_port_dependent"],
+        )
+        || !valid_singbox_tls_enum(
+            value.get("udp_filtering"),
+            &["", "endpoint_independent", "address_dependent", "address_and_port_dependent"],
+        )
+        || !valid_singbox_tls_enum(value.get("mode"), &["", "tls", "static_key"])
+        || !valid_singbox_tls_enum(value.get("network"), &["", "tcp", "udp"])
+        || !valid_singbox_listable_prefixes(value.get("address"))
+        || !value.get("address").is_some_and(|addresses| match addresses {
+            Value::String(address) => valid_singbox_prefix(&Value::String(address.clone())),
+            Value::Array(addresses) => !addresses.is_empty() && addresses.iter().all(valid_singbox_prefix),
+            _ => false,
+        })
+        || !valid_singbox_tls_enum(value.get("topology"), &["", "subnet", "p2p", "net30"])
+        || !optional_bool(value.get("duplicate_cn"))
+        || value.get("users").is_some_and(|users| {
+            users.as_array().is_none_or(|users| {
+                users.iter().any(|user| !valid_singbox_openvpn_server_user(user))
+                    || users.iter().filter_map(|user| user.get("username").and_then(Value::as_str))
+                        .collect::<std::collections::HashSet<_>>().len() != users.len()
+            })
+        })
+        || !valid_singbox_listable_strings(value.get("static_key"))
+        || !optional_string(value.get("static_key_path"))
+        || !valid_singbox_tls_enum(value.get("key_direction"), &["", "server", "client"])
+        || value.get("remote").is_some_and(|remote| {
+            remote.as_str().is_none_or(|remote| !valid_singbox_server(remote))
+        })
+        || value.get("remote_port").is_some_and(|port| {
+            port.as_u64().is_none_or(|port| port > u16::MAX as u64)
+        })
+        || ["peer_address", "peer_address_ipv6"].iter().any(|key| {
+            value.get(*key).is_some_and(|address| {
+                address.as_str().is_none_or(|address| address.parse::<std::net::IpAddr>().is_err())
+            })
+        })
+        || !optional_string(value.get("cipher"))
+        || !valid_singbox_listable_strings(value.get("data_ciphers"))
+        || !optional_string(value.get("data_ciphers_fallback"))
+        || !optional_string(value.get("auth"))
+        || ["mss_fix", "replay_window"].iter().any(|key| {
+            value.get(*key).is_some_and(|number| {
+                number.as_u64().is_none_or(|number| number > u32::MAX as u64)
+            })
+        })
+        || !optional_bool(value.get("mss_fix_disabled"))
+        || !valid_singbox_tls_enum(value.get("mss_fix_mode"), &["", "mtu", "fixed"])
+        || !valid_go_duration(value.get("replay_window_time"))
+        || ["ping_interval", "ping_restart", "renegotiate_interval", "handshake_window"]
+            .iter().any(|key| !valid_go_duration(value.get(*key)))
+        || !optional_bool(value.get("renegotiate_disabled"))
+        || ["renegotiate_bytes", "renegotiate_packets"].iter().any(|key| {
+            value.get(*key).is_some_and(|number| number.as_u64().is_none())
+        })
+        || value.get("push").is_some_and(|push| !valid_singbox_openvpn_server_push(push))
+    {
+        return false;
+    }
+    let mode = value.get("mode").and_then(Value::as_str).unwrap_or("tls");
+    let network = value.get("network").and_then(Value::as_str).unwrap_or("udp");
+    let addresses = value.get("address").and_then(Value::as_array);
+    let mut has_v4 = false;
+    let mut has_v6 = false;
+    if let Some(addresses) = addresses {
+        for address in addresses {
+            let Some(address) = address.as_str().and_then(|address| address.split_once('/')) else {
+                return false;
+            };
+            match address.0.parse::<std::net::IpAddr>() {
+                Ok(std::net::IpAddr::V4(_)) if !has_v4 => has_v4 = true,
+                Ok(std::net::IpAddr::V6(_)) if !has_v6 => has_v6 = true,
+                _ => return false,
+            }
+        }
+    } else if let Some(address) = value.get("address").and_then(Value::as_str) {
+        if let Some((ip, _)) = address.split_once('/') {
+            match ip.parse::<std::net::IpAddr>() {
+                Ok(std::net::IpAddr::V4(_)) => has_v4 = true,
+                Ok(std::net::IpAddr::V6(_)) => has_v6 = true,
+                Err(_) => return false,
+            }
+        }
+    }
+    let peer4 = value.get("peer_address").and_then(Value::as_str).unwrap_or("");
+    let peer6 = value.get("peer_address_ipv6").and_then(Value::as_str).unwrap_or("");
+    if !peer4.is_empty() && peer4.parse::<std::net::IpAddr>().is_ok_and(|ip| !ip.is_ipv4())
+        || !peer6.is_empty() && peer6.parse::<std::net::IpAddr>().is_ok_and(|ip| !ip.is_ipv6())
+    {
+        return false;
+    }
+    let max_clients = value.get("max_clients").and_then(Value::as_i64).unwrap_or(0);
+    if value.get("max_clients").is_some_and(|value| {
+        value.as_i64().is_none_or(|value| value < 0 || value > 16_777_215)
+    }) {
+        return false;
+    }
+    if mode == "tls" {
+        value.get("tls").is_some_and(valid_singbox_openvpn_server_tls)
+            && !value.get("static_key").is_some_and(|key| match key {
+                Value::String(key) => !key.is_empty(),
+                Value::Array(keys) => !keys.is_empty(),
+                _ => false,
+            })
+            && !value.get("static_key_path").and_then(Value::as_str).is_some_and(|path| !path.is_empty())
+            && !value.get("key_direction").and_then(Value::as_str).is_some_and(|value| !value.is_empty())
+            && !value.get("cipher").and_then(Value::as_str).is_some_and(|value| !value.is_empty())
+            && !value.get("remote").and_then(Value::as_str).is_some_and(|value| !value.is_empty())
+            && value.get("remote_port").and_then(Value::as_u64).unwrap_or(0) == 0
+            && peer4.is_empty()
+            && peer6.is_empty()
+    } else {
+        !value.get("tls").is_some()
+            && value.get("users").is_none_or(|users| users.as_array().is_some_and(Vec::is_empty))
+            && value.get("duplicate_cn").and_then(Value::as_bool) != Some(true)
+            && !value.get("push").is_some()
+            && !["renegotiate_interval", "renegotiate_bytes", "renegotiate_packets", "handshake_window"]
+                .iter().any(|key| value.get(*key).is_some_and(|field| {
+                    field.as_str().is_some_and(|text| !matches!(text, "0" | "0s" | "0ns"))
+                        || field.as_u64().is_some_and(|number| number != 0)
+                        || field.as_bool() == Some(true)
+                }))
+            && value.get("renegotiate_disabled").and_then(Value::as_bool) != Some(true)
+            && value.get("data_ciphers").is_none_or(|ciphers| ciphers.as_array().is_some_and(Vec::is_empty)
+                || ciphers.as_str().is_some_and(str::is_empty))
+            && value.get("data_ciphers_fallback").and_then(Value::as_str).is_none_or(str::is_empty)
+            && (value.get("static_key").is_some_and(|key| match key {
+                Value::String(key) => !key.is_empty(),
+                Value::Array(keys) => !keys.is_empty() && keys.iter().all(Value::is_string),
+                _ => false,
+            }) ^ value.get("static_key_path").and_then(Value::as_str).is_some_and(|path| !path.is_empty()))
+            && ["peer_address", "peer_address_ipv6"].iter().all(|key| {
+                value.get(*key).and_then(Value::as_str).is_none_or(str::is_empty)
+                    || if *key == "peer_address" { has_v4 } else { has_v6 }
+            })
+            && (!has_v4 || !peer4.is_empty())
+            && (!has_v6 || !peer6.is_empty())
+            && (network != "udp" || (!value.get("remote").and_then(Value::as_str).unwrap_or("").is_empty()
+                && value.get("remote_port").and_then(Value::as_u64).is_some_and(|port| port > 0)))
+            && (network != "tcp" || (value.get("remote").and_then(Value::as_str).is_none_or(str::is_empty)
+                && value.get("remote_port").and_then(Value::as_u64).unwrap_or(0) == 0))
+            && max_clients <= 1
+    }
+}
+
 pub(super) fn valid_singbox_openconnect_endpoint(value: &Value) -> bool {
     let allowed = [
         "type",
