@@ -1647,12 +1647,12 @@ fn valid_snell_fields(v: &Value) -> Option<()> {
         }
     }
     if let Some(udp) = v.get("udp")
-        && (!udp.is_bool() || version < 3)
+        && udp.as_bool()? && version < 3
     {
         return None;
     }
     if let Some(reuse) = v.get("reuse")
-        && (!reuse.is_bool() || version < 4)
+        && reuse.as_bool()? && version < 4
     {
         return None;
     }
@@ -1712,7 +1712,8 @@ fn valid_snell_fields(v: &Value) -> Option<()> {
                 if !get("password")
                     .and_then(Value::as_str)
                     .is_some_and(|value| !value.is_empty())
-                    || !matches!(get("version").and_then(Value::as_u64), Some(1..=3))
+                    || get("version")
+                        .is_some_and(|value| !matches!(value.as_u64(), Some(1..=3)))
                     || ["username", "version-hint", "restls-script"]
                         .into_iter()
                         .any(|key| get(key).is_some())
@@ -1761,11 +1762,6 @@ fn valid_snell_fields(v: &Value) -> Option<()> {
                 }
             }
             _ => return None,
-        }
-        if let Some(script) = get("restls-script")
-            && script.as_str().is_none_or(|value| value.is_empty())
-        {
-            return None;
         }
     }
     Some(())
