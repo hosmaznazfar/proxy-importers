@@ -1242,4 +1242,29 @@ mod singbox_tls_schema_tests {
         assert!(parse_singbox(&invalid).is_none());
     }
 
+    #[test]
+    fn singbox_grpc_keepalive_options_are_typed_and_preserved() {
+        let valid = serde_json::json!({
+            "type": "vless",
+            "server": "grpc.fixture.invalid",
+            "server_port": 443,
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "transport": {
+                "type": "grpc",
+                "service_name": "proxy-service",
+                "idle_timeout": "15s",
+                "ping_timeout": "10s",
+                "permit_without_stream": true
+            }
+        });
+        let parsed = parse_singbox(&valid).expect("valid gRPC transport");
+        assert_eq!(parsed.option("serviceName"), Some(&Value::String("proxy-service".into())));
+        assert_eq!(parsed.option("grpc_idle_timeout"), Some(&Value::String("15s".into())));
+        assert_eq!(parsed.option("grpc_permit_without_stream"), Some(&Value::Bool(true)));
+
+        let mut invalid = valid.clone();
+        invalid["transport"]["permit_without_stream"] = serde_json::json!("true");
+        assert!(parse_singbox(&invalid).is_none());
+    }
+
 }
