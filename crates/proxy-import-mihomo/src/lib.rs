@@ -793,13 +793,20 @@ mod tests {
         assert_eq!(parsed.nodes[1].option("tls-crypt").unwrap(), "synthetic-tls-crypt");
 
         for fields in [
-            "username: user",
-            "password: pass",
             "cert: certificate",
             "key: [invalid]",
             "username: user\n    password: pass\n    cert: certificate\n    key: private-key",
             "cert: certificate",
             "key: private-key",
+        for fields in ["", "username: user", "password: pass", "cert: certificate", "key: private-key"] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-openvpn-auth\n    type: openvpn\n    server: openvpn.fixture.invalid\n    port: 1194\n    ca: synthetic-ca\n    {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+
             "proto: tcp4",
             "proto: 17",
             "tls-auth: auth-key\n    tls-crypt: crypt-key",
