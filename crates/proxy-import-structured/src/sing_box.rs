@@ -875,7 +875,8 @@ mod singbox_tls_schema_tests {
                     "query_server_name": "ech.fixture.invalid"
                 },
                 "certificate_public_key_sha256": ["c3ludGhldGljLXBpbg=="],
-                "utls": {"enabled": true, "fingerprint": "chrome"}
+                "utls": {"enabled": true, "fingerprint": "chrome"},
+                "reality": {"enabled": true, "public_key": "synthetic-reality-public-key", "short_id": "a1b2"}
             }
         });
         let parsed = parse_singbox(&base).expect("valid current TLS schema");
@@ -903,6 +904,8 @@ mod singbox_tls_schema_tests {
             ("ech", serde_json::json!({"enabled": true, "unknown": true})),
             ("ech", serde_json::json!({"enabled": true, "config": ["synthetic"], "config_path": "/tmp/ech.json"})),
             ("utls", serde_json::json!({"enabled": true, "fingerprint": "unknown"})),
+            ("reality", serde_json::json!({"enabled": true, "public_key": "key", "short_id": "xyz"})),
+            ("reality", serde_json::json!({"enabled": true, "short_id": "a1b2"})),
             ("certificate_public_key_sha256", serde_json::json!([true])),
         ] {
             let mut outbound = base.clone();
