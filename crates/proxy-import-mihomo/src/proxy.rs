@@ -402,6 +402,26 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         || v.get("tls").is_some_and(|tls| {
             tls.as_mapping().is_some() && tls.get("enabled").and_then(Value::as_bool) != Some(false)
         });
+    if let Some(options) = v.get("tlsmirror-opts") {
+        let primary_key = options.get("primary-key").and_then(Value::as_str);
+        if protocol != Protocol::Vmess
+            || !tls_enabled
+            || !has_only_keys(
+                options,
+                &[
+                    "primary-key", "explicit-nonce-ciphersuites",
+                    "defer-instance-derived-write-time", "transport-layer-padding",
+                    "connection-enrolment", "sequence-watermarking-enabled",
+                    "embedded-traffic-generator",
+                ],
+            )
+            || options.as_mapping().is_none()
+            || primary_key.is_none_or(|key| STANDARD.decode(key).is_err_and(|_| true)
+                || STANDARD.decode(key).is_ok_and(|decoded| decoded.len() != 32))
+        {
+            return None;
+        }
+    }
     if let Some(options) = v.get("jls-opts") {
         if !matches!(protocol, Protocol::Vless | Protocol::Vmess | Protocol::Trojan)
             || !tls_enabled
