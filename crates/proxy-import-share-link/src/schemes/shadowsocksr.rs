@@ -8,9 +8,10 @@ use proxy_import_model::{OptionEntry, Protocol, ProxyNode, SecretString};
 use super::super::ParseError;
 
 pub fn parse(input: &str) -> Result<ProxyNode, ParseError> {
-    let encoded = input
-        .strip_prefix("ssr://")
-        .ok_or(ParseError::MalformedUrl)?;
+    let (scheme, encoded) = input.split_once("://").ok_or(ParseError::MalformedUrl)?;
+    if !scheme.eq_ignore_ascii_case("ssr") {
+        return Err(ParseError::MalformedUrl);
+    }
     let decoded = decode_base64(encoded).ok_or(ParseError::InvalidCredentials)?;
     let decoded = String::from_utf8(decoded).map_err(|_| ParseError::InvalidCredentials)?;
     let (endpoint, query) = decoded.split_once("/?").unwrap_or((&decoded, ""));
@@ -46,9 +47,11 @@ pub fn parse(input: &str) -> Result<ProxyNode, ParseError> {
     if port == 0 {
         return Err(ParseError::InvalidPort);
     }
-    let password = decode_base64(password_encoded).ok_or(ParseError::InvalidCredentials)?;
-    let password = String::from_utf8(password).map_err(|_| ParseError::InvalidCredentials)?;
-    if password.is_empty() {
+    let password = decode_base64(password_encoded)
+        .and_then(|bytes| String::from_utf8(bytes).ok())
+        .filter(|password| !password.is_empty() && password.len() <= 4096 && !password.chars().any(char::is_control))
+        .ok_or(ParseError::InvalidCredentials)?;
+    if method.len() > 128 || method.chars().any(char::is_control) {
         return Err(ParseError::InvalidCredentials);
     }
 
@@ -119,6 +122,31 @@ fn decode_base64(input: &str) -> Option<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn accepts_case_insensitive_ssr_scheme() {
+        let password = general_purpose::URL_SAFE_NO_PAD.encode("password");
+        let payload = format!("ssr.example:8388:origin:aes-128-ctr:plain:{password}");
+        let uri = format!("SSR://{}", general_purpose::URL_SAFE_NO_PAD.encode(payload));
+        let node = parse(&uri).unwrap();
+        assert_eq!(node.protocol, Protocol::ShadowsocksR);
+        assert_eq!(node.server, "ssr.example");
+        assert_eq!(node.port, 8388);
+    }
+
+    #[test]
+    fn rejects_empty_or_control_bearing_ssr_credentials() {
+        for (method, password) in [
+            ("", "password"),
+            ("aes-128-ctr", ""),
+            ("aes-128-ctr", "bad\npassword"),
+        ] {
+            let password = general_purpose::URL_SAFE_NO_PAD.encode(password);
+            let payload = format!("ssr.example:8388:origin:{method}:plain:{password}");
+            let uri = format!("ssr://{}", general_purpose::URL_SAFE_NO_PAD.encode(payload));
+            assert_eq!(parse(&uri), Err(ParseError::InvalidCredentials));
+        }
+    }
 
     #[test]
     fn applies_ssr_defaults_for_empty_protocol_and_obfs() {
