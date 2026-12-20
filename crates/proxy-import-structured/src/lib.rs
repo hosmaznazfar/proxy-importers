@@ -688,6 +688,142 @@ mod tests {
     use super::*;
 
 
+
+    #[cfg(feature = "sing-box")]
+    #[test]
+    fn singbox_openconnect_endpoint_schema_is_validated_and_archived() {
+        let input = r#"{
+            "endpoints": [{
+                "type": "openconnect",
+                "tag": "openconnect-fixture",
+                "server": "vpn.fixture.invalid",
+                "flavor": "anyconnect",
+                "username": "synthetic-user",
+                "password": "synthetic-password",
+                "auth_group": "employees",
+                "cookie": "webvpn=synthetic-cookie",
+                "token": {"mode": "totp", "secret": "JBSWY3DPEHPK3PXP", "counter": 0},
+                "reported_os": "Linux",
+                "user_agent": "synthetic-agent",
+                "version": "v9.21",
+                "local_hostname": "proxyctl-fixture",
+                "mobile": {
+                    "platform_version": "synthetic-os",
+                    "device_type": "synthetic-device",
+                    "device_unique_id": "synthetic-device-id"
+                },
+                "csd": {"wrapper_path": "/usr/libexec/csd-wrapper"},
+                "hip": {"wrapper_path": "/usr/libexec/hip-wrapper"},
+                "tncc": {
+                    "wrapper_path": "/usr/libexec/tncc-wrapper",
+                    "device_id": "synthetic-tncc-device",
+                    "user_agent": "synthetic-tncc-agent",
+                    "machine_identification_enabled": true,
+                    "certificates": [{"certificate": ["synthetic-machine-certificate"]}]
+                },
+                "fortinet_host_check": {
+                    "hostcheck": "synthetic-host-check",
+                    "check_virtual_desktop": "synthetic-desktop-check"
+                },
+                "no_udp": false,
+                "dtls_local_port": 443,
+                "compression_disabled": true,
+                "compression_mode": "stateless",
+                "ipv6_disabled": false,
+                "http_keepalive_disabled": false,
+                "xml_post_disabled": false,
+                "external_auth_disabled": false,
+                "password_authentication_disabled": false,
+                "tcp_keep_alive_enabled": true,
+                "pfs": true,
+                "mtu": 1400,
+                "base_mtu": 1406,
+                "dpd_interval": "30s",
+                "reconnect_timeout": "5m",
+                "trojan_interval": "1h",
+                "queue_length": 32,
+                "allow_insecure_crypto": false,
+                "tls": {
+                    "server_name": "vpn.fixture.invalid",
+                    "peer_fingerprint": ["synthetic-fingerprint"],
+                    "certificate_authority": ["synthetic-ca"],
+                    "client_certificate": ["synthetic-client-certificate"],
+                    "client_key": ["synthetic-client-key"],
+                    "client_key_password": "synthetic-key-password",
+                    "mca_certificate": ["synthetic-mca-certificate"],
+                    "mca_key": ["synthetic-mca-key"],
+                    "mca_key_password": "synthetic-mca-password"
+                },
+                "form_entries": [
+                    {"submission_key": "username", "value": "synthetic-user"},
+                    {"form_id": "login", "name": "otp", "promote": true}
+                ],
+                "udp_mapping": "endpoint_independent",
+                "udp_filtering": "address_dependent",
+                "udp_nat_max": 4096
+            }, {
+                "type": "openconnect",
+                "tag": "openconnect-minimal",
+                "server": "minimal.fixture.invalid"
+            }]
+        }"#;
+        let importer = StructuredJsonImporter;
+        let input = ImportInput {
+            name: Some("sing-box-openconnect-endpoints.json"),
+            bytes: input.as_bytes(),
+        };
+        let document = importer
+            .import(&input, &ImportOptions::default())
+            .expect("OpenConnect endpoint profile should be retained");
+        assert!(document.nodes.is_empty());
+        let profile = document.profile.expect("profile should be archived");
+        let endpoints = profile.sections["sing-box"].fields["endpoints"]
+            .as_array()
+            .unwrap();
+        assert_eq!(endpoints.len(), 2);
+        assert_eq!(endpoints[0]["type"], "openconnect");
+        assert_eq!(endpoints[0]["token"]["mode"], "totp");
+        assert_eq!(endpoints[0]["mobile"]["device_unique_id"], "synthetic-device-id");
+        assert_eq!(endpoints[0]["form_entries"][1]["promote"], true);
+        assert_eq!(endpoints[1]["server"], "minimal.fixture.invalid");
+
+        for malformed in [
+            r#"{"endpoints":[{"type":"openconnect"}]}"#,
+            r#"{"endpoints":[{"type":"openconnect","server":""}]}"#,
+            r#"{"endpoints":[{"type":"openconnect","server":"http://vpn.fixture.invalid"}]}"#,
+            r#"{"endpoints":[{"type":"openconnect","server":"https://user@vpn.fixture.invalid"}]}"#,
+            r#"{"endpoints":[{"type":"openconnect","server":"https://vpn.fixture.invalid?x=1"}]}"#,
+            r#"{"endpoints":[{"type":"openconnect","server":"https://vpn.fixture.invalid/#fragment"}]}"#,
+            r#"{"endpoints":[{"type":"openconnect","server":"vpn.fixture.invalid","flavor":"unknown"}]}"#,
+            r#"{"endpoints":[{"type":"openconnect","server":"vpn.fixture.invalid","token":{"mode":"invalid","secret":"x"}}]}"#,
+            r#"{"endpoints":[{"type":"openconnect","server":"vpn.fixture.invalid","token":{"mode":"totp"}}]}"#,
+            r#"{"endpoints":[{"type":"openconnect","server":"vpn.fixture.invalid","token":{"mode":"hotp","secret":"x","secret_path":"/tmp/token"}}]}"#,
+            r#"{"endpoints":[{"type":"openconnect","server":"vpn.fixture.invalid","mobile":{"platform_version":"x"}}]}"#,
+            r#"{"endpoints":[{"type":"openconnect","server":"vpn.fixture.invalid","csd":{"unknown":true}}]}"#,
+            r#"{"endpoints":[{"type":"openconnect","server":"vpn.fixture.invalid","tncc":{"certificates":[{"certificate":false}]}}]}"#,
+            r#"{"endpoints":[{"type":"openconnect","server":"vpn.fixture.invalid","fortinet_host_check":{"unknown":true}}]}"#,
+            r#"{"endpoints":[{"type":"openconnect","server":"vpn.fixture.invalid","form_entries":[{"value":"x"}]}]}"#,
+            r#"{"endpoints":[{"type":"openconnect","server":"vpn.fixture.invalid","form_entries":[{"submission_key":"x","value":"x","promote":true}]}]}"#,
+            r#"{"endpoints":[{"type":"openconnect","server":"vpn.fixture.invalid","dtls_local_port":65536}]}"#,
+            r#"{"endpoints":[{"type":"openconnect","server":"vpn.fixture.invalid","mtu":4294967296}]}"#,
+            r#"{"endpoints":[{"type":"openconnect","server":"vpn.fixture.invalid","dpd_interval":"-1s"}]}"#,
+            r#"{"endpoints":[{"type":"openconnect","server":"vpn.fixture.invalid","reconnect_timeout":"bad"}]}"#,
+            r#"{"endpoints":[{"type":"openconnect","server":"vpn.fixture.invalid","tls":{"client_certificate":["cert"]}}]}"#,
+            r#"{"endpoints":[{"type":"openconnect","server":"vpn.fixture.invalid","tls":{"unknown":true}}]}"#,
+            r#"{"endpoints":[{"type":"openconnect","server":"vpn.fixture.invalid","on_demand":true}]}"#,
+            r#"{"endpoints":[{"type":"openconnect","server":"vpn.fixture.invalid","tcp_keep_alive_enabled":true,"disable_tcp_keep_alive":true}]}"#,
+        ] {
+            let input = ImportInput {
+                name: Some("malformed-sing-box-openconnect-endpoint.json"),
+                bytes: malformed.as_bytes(),
+            };
+            assert!(
+                importer.import(&input, &ImportOptions::default()).is_err(),
+                "malformed OpenConnect endpoint should be rejected: {malformed}"
+            );
+        }
+    }
+
     #[cfg(feature = "sing-box")]
     #[test]
     fn singbox_tailscale_endpoint_schema_is_validated_and_archived() {
