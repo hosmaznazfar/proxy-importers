@@ -1577,6 +1577,31 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_common_dialer_proxy_reference_is_validated_and_preserved() {
+        let valid = r#"proxies:
+  - name: chained
+    type: vless
+    server: chained.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    dialer-proxy: relay-group
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(parsed.nodes[0].option("dialer-proxy").and_then(serde_json::Value::as_str), Some("relay-group"));
+
+        for value in ["''", "[]", "true", "null"] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-dialer\n    type: vless\n    server: chained.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    dialer-proxy: {value}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{value}");
+            assert_eq!(parsed.skipped.len(), 1, "{value}");
+        }
+    }
+
+    #[test]
     fn mihomo_common_interface_routing_and_tcp_flags_are_typed() {
         let valid = r#"proxies:
   - name: common-options
