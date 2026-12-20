@@ -207,7 +207,7 @@ fn report_nodes(nodes: &[ProxyNode], report: &mut proxy_import_report::ImportRep
 fn parse_v2rayn_internal_url(input: &str) -> Result<(ProxyNode, Option<&'static str>), ParseError> {
     let (_, payload) = input.split_once("://").ok_or(ParseError::MalformedUrl)?;
     let (type_name, encoded) = payload.split_once('/').ok_or(ParseError::MalformedUrl)?;
-    if type_name.is_empty() || encoded.is_empty() || encoded.contains(['?', '#', '/']) {
+    if type_name.is_empty() || encoded.is_empty() || encoded.contains(|character| matches!(character, '?' | '#' | '/')) {
         return Err(ParseError::MalformedUrl);
     }
     let decoded = base64::engine::general_purpose::URL_SAFE_NO_PAD
@@ -242,7 +242,7 @@ fn parse_v2rayn_internal_url(input: &str) -> Result<(ProxyNode, Option<&'static 
         }
     }
     for key in ["ConfigType", "CoreType", "ConfigVersion", "Port", "PreSocksPort", "AlterId"] {
-        if object.get(key).is_some_and(|field| !field.as_i64().is_some()) {
+        if object.get(key).is_some_and(|field| field.as_i64().is_none()) {
             return Err(ParseError::InvalidCredentials);
         }
     }
@@ -324,7 +324,10 @@ fn parse_v2rayn_internal_url(input: &str) -> Result<(ProxyNode, Option<&'static 
     push_v2rayn_string_option(&mut entries, object, "Flow", "flow");
     push_v2rayn_string_option(&mut entries, object, "Security", "legacy_security");
     push_v2rayn_string_option(&mut entries, object, "Id", "legacy_id");
-    push_v2rayn_string_option(&mut entries, object, "Finalmask", "finalmask");
+    if let Some(finalmask) = object.get("Finalmask").and_then(Value::as_str).filter(|value| !value.is_empty()) {
+        let value = serde_json::from_str(finalmask).unwrap_or_else(|_| Value::String(finalmask.to_owned()));
+        entries.push(OptionEntry { key: "finalmask".into(), value });
+    }
     for (source, target) in [
         ("AlterId", "alter_id"),
         ("CoreType", "core_type"),
@@ -343,21 +346,21 @@ fn parse_v2rayn_internal_url(input: &str) -> Result<(ProxyNode, Option<&'static 
         key: "v2rayn_config_version".into(),
         value: Value::Number(config_version.unwrap_or_default().into()),
     });
-    if let Some(extra) = proto_extra {
-        entries.push(OptionEntry { key: "v2rayn_proto_extra".into(), value: extra });
+    if let Some(extra) = &proto_extra {
+        entries.push(OptionEntry { key: "v2rayn_proto_extra".into(), value: extra.clone() });
     }
-    if let Some(extra) = transport_extra {
-        entries.push(OptionEntry { key: "v2rayn_transport_extra".into(), value: extra });
+    if let Some(extra) = &transport_extra {
+        entries.push(OptionEntry { key: "v2rayn_transport_extra".into(), value: extra.clone() });
     }
 
     let (identity, secret) = match protocol {
-        Protocol::Vmess | Protocol::Vless => (non_empty_secret(password.to_owned()), None),
+        Protocol::Vmess | Protocol::Vless => (v2rayn_secret(password), None),
         Protocol::Shadowsocks => {
-            let method = proto_extra_method(object);
+            let method = proto_extra_method(proto_extra.as_ref());
             (method.map(SecretString::new), non_empty_secret(password.to_owned()))
         }
         Protocol::Socks | Protocol::Http | Protocol::Naive => (
-            non_empty_secret(username.to_owned()),
+            v2rayn_secret(username),
             non_empty_secret(password.to_owned()),
         ),
         Protocol::Tuic => (
@@ -408,11 +411,14 @@ fn parse_v2rayn_extra(
     parsed.is_object().then_some(Some(parsed)).ok_or(ParseError::InvalidCredentials)
 }
 
-fn proto_extra_method(object: &serde_json::Map<String, Value>) -> Option<String> {
-    object.get("ProtoExtraObj")
-        .and_then(|extra| extra.get("SsMethod"))
+fn proto_extra_method(extra: Option<&Value>) -> Option<String> {
+    extra.and_then(|extra| extra.get("SsMethod"))
         .and_then(Value::as_str)
         .map(str::to_owned)
+}
+
+fn v2rayn_secret(value: &str) -> Option<SecretString> {
+    (!value.is_empty()).then(|| SecretString::new(value.to_owned()))
 }
 
 fn push_v2rayn_string_option(
@@ -434,7 +440,7 @@ fn has_supported_scheme(text: &str) -> bool {
         .map(str::trim)
         .filter(|line| !line.is_empty() && !line.starts_with('#'))
         .filter_map(|line| line.split_once("://").map(|(scheme, _)| scheme))
-        .any(|scheme| (scheme.eq_ignore_ascii_case("v2rayn") || Protocol::from_scheme(scheme).is_some()))
+        .any(|scheme| scheme.eq_ignore_ascii_case("v2rayn") || Protocol::from_scheme(scheme).is_some())
 }
 
 fn has_parseable_share_link(text: &str) -> bool {
