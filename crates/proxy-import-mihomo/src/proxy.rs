@@ -223,6 +223,20 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     }) {
         return None;
     }
+    if v.get("remote-dns-resolve").is_some() || v.get("dns").is_some() {
+        if !matches!(protocol, Protocol::WireGuard | Protocol::Masque | Protocol::OpenVpn)
+            || v.get("remote-dns-resolve").is_some_and(|value| !value.is_bool())
+            || v.get("dns").is_some_and(|value| {
+                value.as_sequence().is_none_or(|servers| {
+                    servers.is_empty() || servers.iter().any(|server| {
+                        server.as_str().is_none_or(|text| text.trim().is_empty() || text.chars().any(char::is_control))
+                    })
+                })
+            })
+        {
+            return None;
+        }
+    }
     if v.get("interface-name").is_some_and(|value| {
         value.as_str().is_none_or(|name| name.trim().is_empty() || name.chars().any(char::is_control))
     }) || v.get("routing-mark").is_some_and(|value| {
