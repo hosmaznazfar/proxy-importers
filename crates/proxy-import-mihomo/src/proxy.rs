@@ -576,18 +576,20 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         push_option(&mut entries, "http_opts", http);
     }
     if let Some(ws) = v.get("ws-opts") {
-        if !optional_string(ws.get("path"))
+        if v.get("network").and_then(Value::as_str) != Some("ws")
+            || !optional_string(ws.get("path"))
             || !optional_string(ws.get("early-data-header-name"))
-            || ws
-                .get("max-early-data")
-                .is_some_and(|value| !value.is_number())
+            || ws.get("max-early-data").is_some_and(|value| {
+                value.as_u64().is_none_or(|number| number > u32::MAX as u64)
+            })
+            || ["v2ray-http-upgrade", "v2ray-http-upgrade-fast-open"].into_iter().any(|key| {
+                ws.get(key).is_some_and(|value| !value.is_bool())
+            })
             || !has_only_keys(
                 ws,
                 &[
-                    "path",
-                    "headers",
-                    "max-early-data",
-                    "early-data-header-name",
+                    "path", "headers", "max-early-data", "early-data-header-name",
+                    "v2ray-http-upgrade", "v2ray-http-upgrade-fast-open",
                 ],
             )
         {
@@ -597,24 +599,29 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         push_string_option(&mut entries, "path", ws.get("path"));
         if let Some(headers) = ws.get("headers") {
             let headers = headers.as_mapping()?;
-            if let Some(host) = headers
-                .get(Value::String("Host".into()))
-                .or_else(|| headers.get(Value::String("host".into())))
-            {
-                if !host.is_string() {
-                    return None;
-                }
-                push_string_option(&mut entries, "host", Some(host));
-            }
-            if headers.keys().any(|key| {
-                key.as_str()
-                    .is_none_or(|key| !key.eq_ignore_ascii_case("host"))
+            if headers.iter().any(|(key, value)| {
+                key.as_str().is_none_or(|name| name.is_empty() || name.chars().any(char::is_control))
+                    || value.as_str().is_none_or(|text| text.chars().any(char::is_control))
             }) {
                 return None;
             }
+            if let Some(host) = headers.iter().find(|(key, _)| {
+                key.as_str().is_some_and(|name| name.eq_ignore_ascii_case("host"))
+            }).map(|(_, value)| value) {
+                push_string_option(&mut entries, "host", Some(host));
+            }
+            push_option(&mut entries, "ws_headers", headers);
         }
         push_string_option(&mut entries, "ed", ws.get("max-early-data"));
         push_string_option(&mut entries, "eh", ws.get("early-data-header-name"));
+        for (source, target) in [
+            ("v2ray-http-upgrade", "v2ray-http-upgrade"),
+            ("v2ray-http-upgrade-fast-open", "v2ray-http-upgrade-fast-open"),
+        ] {
+            if let Some(value) = ws.get(source) {
+                push_option(&mut entries, target, value);
+            }
+        }
     }
     if let Some(grpc) = v.get("grpc-opts") {
         if v.get("network").and_then(Value::as_str) != Some("grpc")
