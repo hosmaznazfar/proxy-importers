@@ -348,6 +348,25 @@ mod tests {
     use super::*;
 
     #[test]
+    fn reports_hysteria2_port_hopping_as_source_native_compatibility_data() {
+        let link = "hysteria2://password@example.invalid:1234,5000-6000#hopping";
+        let document = ShareLinkImporter.import(
+            &ImportInput { name: Some("hysteria2-hopping.txt"), bytes: link.as_bytes() },
+            &ImportOptions::default(),
+        ).unwrap();
+
+        assert_eq!(document.nodes.len(), 1);
+        assert_eq!(document.nodes[0].port, 1234);
+        assert_eq!(
+            document.nodes[0].option("uri_server_ports"),
+            Some(&serde_json::json!("1234,5000-6000"))
+        );
+        assert!(document.report.warnings.iter().any(|warning| {
+            warning.message.contains("multi-port range was preserved")
+        }));
+    }
+
+    #[test]
     fn parses_vless_uri_and_name() {
         let node = parse_proxy_url(
             "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&type=ws#edge",
