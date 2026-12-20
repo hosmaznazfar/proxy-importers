@@ -1062,7 +1062,8 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
     let name = v.get("name").and_then(Value::as_str).map(str::to_owned);
     let identity = match p {
         Protocol::Shadowsocks => v.get("cipher"),
-        Protocol::Vless | Protocol::Vmess | Protocol::Juicity => v.get("uuid"),\n        Protocol::Tuic => v.get("token").or_else(|| v.get("uuid")),
+        Protocol::Vless | Protocol::Vmess | Protocol::Juicity => v.get("uuid"),
+        Protocol::Tuic => v.get("token").or_else(|| v.get("uuid")),
         Protocol::ShadowsocksR => v.get("cipher"),
         Protocol::WireGuard => v.get("public-key"),
         Protocol::Snell => v.get("userkey"),
