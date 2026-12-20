@@ -470,3 +470,8 @@ WireGuard URI query aliases now normalize case-insensitively, including publicke
 ### ShadowsocksR URI update (2026-12-20)
 
 SSR URI parsing now honors origin/plain defaults for empty fields, preserves Base64 passwords ending in slash, decodes standard query values once, and handles Over-TLS domain/path extensions. It retains UDP/UOT/Over-TLS options as data only; no SSR runtime or Over-TLS behavior is activated.
+
+
+### Shadowsocks SIP003 plugin parsing update (2026-12-20)
+
+SS share links now preserve raw plugin query values and additionally parse plugin name and ordered key/value/bare-flag options using SIP003 escaping. Literal plus is preserved and query components are percent-decoded once. This does not imply the destination core has the plugin installed or can execute it.
