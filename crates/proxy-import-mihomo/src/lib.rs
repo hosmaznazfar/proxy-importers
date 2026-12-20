@@ -1828,6 +1828,45 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_tlsmirror_timing_padding_and_enrolment_are_typed() {
+        let valid = r#"proxies:
+  - name: vmess-tlsmirror-nested
+    type: vmess
+    server: tlsmirror.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    tls: true
+    tlsmirror-opts:
+      primary-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+      defer-instance-derived-write-time:
+        base-nanoseconds: 1000
+        uniform-random-multiplier-nanoseconds: 200
+      transport-layer-padding:
+        enabled: false
+      connection-enrolment:
+        primary-ingress-outbound: ingress
+        primary-egress-outbound: ""
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
+        for fields in [
+            "defer-instance-derived-write-time: { base-nanoseconds: -1 }",
+            "transport-layer-padding: { enabled: 'false' }",
+            "connection-enrolment: { primary-egress-outbound: 123 }",
+            "transport-layer-padding: { enabled: true, extra: false }",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-tlsmirror-nested\n    type: vmess\n    server: tlsmirror.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    tls: true\n    tlsmirror-opts:\n      primary-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=\n      {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+    }
+
+    #[test]
     fn mihomo_tlsmirror_cipher_suite_list_and_watermark_flag_are_typed() {
         let valid = r#"proxies:
   - name: vmess-tlsmirror-ciphers
