@@ -1213,11 +1213,17 @@ proto udp
         assert_eq!(nodes.len(), 2);
         assert_eq!(nodes[0].server, "tcp-connection.fixture.invalid");
         assert_eq!(nodes[0].port, 443);
-        assert_eq!(nodes[0].option("proto").and_then(Value::as_str), Some("tcp"));
+        assert_eq!(
+            nodes[0].option("proto").and_then(Value::as_str),
+            Some("tcp")
+        );
         assert_eq!(nodes[0].option("udp").and_then(Value::as_bool), Some(false));
         assert_eq!(nodes[1].server, "udp-connection.fixture.invalid");
         assert_eq!(nodes[1].port, 1194);
-        assert_eq!(nodes[1].option("proto").and_then(Value::as_str), Some("udp"));
+        assert_eq!(
+            nodes[1].option("proto").and_then(Value::as_str),
+            Some("udp")
+        );
         assert_eq!(nodes[1].option("udp").and_then(Value::as_bool), Some(true));
     }
 
