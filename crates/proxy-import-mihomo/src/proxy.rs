@@ -1618,15 +1618,27 @@ fn valid_tuic_fields(v: &Value) -> Option<()> {
 fn valid_snell_fields(v: &Value) -> Option<()> {
     let version = match v.get("version") {
         Some(value) => u8::try_from(value.as_u64()?).ok()?,
-        None => 3,
+        None => 1,
     };
     if !(1..=6).contains(&version) {
         return None;
     }
+    // Mihomo v1.19.34's SnellOption has no userkey field. It was added
+    // after this pinned schema, so do not accept the newer v1.19.35 option.
     if v.get("userkey").is_some()
-        && (version != 6 || !v.get("userkey").is_some_and(Value::is_string))
+        || v.get("password").is_some()
+        || !v
+            .get("psk")
+            .and_then(Value::as_str)
+            .is_some_and(|psk| !psk.is_empty())
     {
         return None;
+    }
+    if version == 6 {
+        let psk = v.get("psk")?.as_str()?;
+        if !(12..=255).contains(&psk.len()) {
+            return None;
+        }
     }
     if v.get("mode").is_some() {
         let mode = v.get("mode")?.as_str()?;
@@ -1686,15 +1698,72 @@ fn valid_snell_fields(v: &Value) -> Option<()> {
                 return None;
             }
         }
-        if let Some(alpn) = object.get(Value::String("alpn".into()))
-            && !alpn
-                .as_sequence()
-                .is_some_and(|items| items.iter().all(Value::is_string))
-        {
-            return None;
+        let get = |key: &str| object.get(Value::String(key.to_owned()));
+        match mode {
+            "http" | "tls" => {
+                if ["password", "version", "alpn", "username", "version-hint", "restls-script"]
+                    .into_iter()
+                    .any(|key| get(key).is_some())
+                {
+                    return None;
+                }
+            }
+            "shadow-tls" => {
+                if !get("password")
+                    .and_then(Value::as_str)
+                    .is_some_and(|value| !value.is_empty())
+                    || !matches!(get("version").and_then(Value::as_u64), Some(1..=3))
+                    || ["username", "version-hint", "restls-script"]
+                        .into_iter()
+                        .any(|key| get(key).is_some())
+                {
+                    return None;
+                }
+                if let Some(alpn) = get("alpn")
+                    && !alpn.as_sequence().is_some_and(|items| {
+                        !items.is_empty()
+                            && items.iter().all(|item| {
+                                item.as_str().is_some_and(|value| {
+                                    matches!(value, "h2" | "http/1.1")
+                                })
+                            })
+                    })
+                {
+                    return None;
+                }
+            }
+            "restls" => {
+                if !get("password")
+                    .and_then(Value::as_str)
+                    .is_some_and(|value| !value.is_empty())
+                    || get("version").is_some()
+                    || get("alpn").is_some()
+                    || get("username").is_some()
+                    || get("version-hint").is_some_and(|value| {
+                        !matches!(value.as_str(), Some("tls12" | "tls13"))
+                    })
+                {
+                    return None;
+                }
+            }
+            "jls" => {
+                if !get("username")
+                    .and_then(Value::as_str)
+                    .is_some_and(|value| !value.is_empty())
+                    || !get("password")
+                        .and_then(Value::as_str)
+                        .is_some_and(|value| !value.is_empty())
+                    || ["version", "alpn", "version-hint", "restls-script"]
+                        .into_iter()
+                        .any(|key| get(key).is_some())
+                {
+                    return None;
+                }
+            }
+            _ => return None,
         }
-        if let Some(obfs_version) = object.get(Value::String("version".into()))
-            && !matches!(obfs_version.as_u64(), Some(1..=3))
+        if let Some(script) = get("restls-script")
+            && script.as_str().is_none_or(|value| value.is_empty())
         {
             return None;
         }
