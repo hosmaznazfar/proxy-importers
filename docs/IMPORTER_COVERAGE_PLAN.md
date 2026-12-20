@@ -415,3 +415,8 @@ Steps 31–50 are the next 20-batch implementation cycle. Their source and regre
 
 
 Step 31–50 integration follow-ups: corrected structured-option test assertions to unwrap the model's optional values (`b73e25ce`); scoped `client-fingerprint` to the four upstream-supported protocols and simplified TLSMirror key validation (`c0c65f71`); and replaced a non-existent YAML Value integer predicate with `as_u64()` (`c2928fcc`). These are included in the pending local verification checkpoint; no test pass is claimed for Steps 31–50 yet.
+
+
+### 2026-12-20 — Steps 31–50 build-feedback correction
+
+Corrected the Mihomo WebSocket header mapping conversion to the shared YAML-value serializer API and fixed the ShadowTLS option regression assertion to unwrap the model's optional value. These are build/test integration fixes only; no format coverage claims changed. Steps 31–50 remain pending local maintainer verification.
