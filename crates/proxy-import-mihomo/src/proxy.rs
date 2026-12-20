@@ -1401,8 +1401,11 @@ fn valid_ssh_fields(v: &Value) -> Option<()> {
             let items = value.as_sequence()?;
             if items.len() > 64
                 || items.iter().any(|item| {
-                    item.as_str()
-                        .is_none_or(|text| text.len() > 8192 || text.chars().any(char::is_control))
+                    item.as_str().is_none_or(|text| {
+                        text.trim().is_empty()
+                            || text.len() > 8192
+                            || text.chars().any(char::is_control)
+                    })
                 })
             {
                 return None;
