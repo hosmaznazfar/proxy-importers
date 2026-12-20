@@ -541,6 +541,9 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     if let Some(reality) = v.get("reality-opts") {
         if !optional_string(reality.get("public-key"))
             || !optional_string(reality.get("short-id"))
+            || reality.get("short-id").and_then(Value::as_str).is_some_and(|id| {
+                id.len() > 16 || id.len() % 2 != 0 || !id.bytes().all(|byte| byte.is_ascii_hexdigit())
+            })
             || !optional_string(reality.get("servername"))
             || reality
                 .get("support-x25519mlkem768")
