@@ -596,3 +596,8 @@ VLESS share links now receive v2rayN-compatible defaults for encryption, network
 ## Trojan URI normalization — Steps 1141–1170 (2026-12-20)
 
 Trojan share links now use v2rayN BaseFmt transport defaults and canonical transport aliases. `allowInsecure=1` and `insecure=1` map to boolean `insecure=true`, with original query entries retained. TLS/REALITY and transport fields remain source-native; no connection is attempted. Local maintainer verification pending. Implementation and regression: `0bc65c62`.
+
+
+## TUIC URI normalization — Steps 1171–1200 (2026-12-20)
+
+TUIC share links now preserve UUID/password credentials separately, normalize common TLS/REALITY and BaseFmt fields, and map `allow_insecure=1` to boolean `insecure=true`. Congestion control remains preserved as a source-native option. Local maintainer verification pending. Implementation and regression: `22a6a50c`.
