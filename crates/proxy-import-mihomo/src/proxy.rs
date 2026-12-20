@@ -846,6 +846,56 @@ fn valid_ssh_fields(v: &Value) -> Option<()> {
     Some(())
 }
 
+fn valid_openvpn_fields(v: &Value) -> Option<()> {
+    for key in ["ca", "cert", "key", "tls-auth", "tls-crypt", "tls-crypt-v2", "username", "password"] {
+        if v.get(key).is_some_and(|value| !value.is_string()) {
+            return None;
+        }
+    }
+    let has_username = v.get("username").and_then(Value::as_str).is_some_and(|value| !value.is_empty());
+    let has_password = v.get("password").and_then(Value::as_str).is_some_and(|value| !value.is_empty());
+    let has_cert = v.get("cert").and_then(Value::as_str).is_some_and(|value| !value.trim().is_empty());
+    let has_key = v.get("key").and_then(Value::as_str).is_some_and(|value| !value.trim().is_empty());
+    if has_username != has_password || has_cert != has_key || (has_username && has_cert) {
+        return None;
+    }
+    if !has_username && !has_cert {
+        return None;
+    }
+    if v.get("proto").and_then(Value::as_str)
+        .is_some_and(|proto| !matches!(proto, "udp" | "tcp"))
+    {
+        return None;
+    }
+    let tls_key_count = ["tls-auth", "tls-crypt", "tls-crypt-v2"]
+        .into_iter()
+        .filter(|key| v.get(*key).and_then(Value::as_str).is_some_and(|value| !value.trim().is_empty()))
+        .count();
+    if tls_key_count > 1 {
+        return None;
+    }
+    if let Some(direction) = v.get("key-direction") {
+        if !matches!(direction.as_str(), Some("0" | "1")) || v.get("tls-auth").is_none() {
+            return None;
+        }
+    }
+    for key in ["ping", "ping-restart", "tran-window", "handshake-timeout"] {
+        if v.get(key).is_some_and(|value| value.as_u64().is_none_or(|number| number == 0)) {
+            return None;
+        }
+    }
+    if v.get("udp").is_some_and(|value| !value.is_bool())
+        || v.get("cipher").is_some_and(|value| !value.is_string())
+        || v.get("auth").is_some_and(|value| !value.is_string())
+        || v.get("data-ciphers").is_some_and(|value| {
+            !(value.is_string() || value.as_sequence().is_some_and(|items| items.iter().all(Value::is_string)))
+        })
+    {
+        return None;
+    }
+    Some(())
+}
+
 pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
     if v.get("network")
         .and_then(Value::as_str)
