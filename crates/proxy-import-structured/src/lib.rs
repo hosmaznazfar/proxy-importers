@@ -2957,6 +2957,7 @@ mod tests {
             r#"{"endpoints":[{"type":"openvpn-server","mode":"static_key","address":["10.0.0.1/24"],"peer_address":"10.0.0.2","static_key":["key"],"peer_address_ipv6":"2001:db8::2"}]}"#,
             r#"{"endpoints":[{"type":"openvpn-server","mode":"tls","address":["10.0.0.1/24"],"tls":{"certificate":["cert"],"key":["key"]},"users":[{"username":"u"}]}]}"#,
             r#"{"endpoints":[{"type":"openvpn-server","mode":"tls","address":["10.0.0.1/24"],"tls":{"certificate":["cert"],"key":["key"]},"push":{"dns_servers":[{"addresses":["not-an-address"],"transport":"dot"}]}}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-server","mode":"tls","address":["10.0.0.1/24"],"tls":{"certificate":["cert"],"key":["key"]},"push":{"dns_servers":[{"addresses":["1.1.1.1:0"]}]}}]}"#,
             r#"{"endpoints":[{"type":"openvpn-server","mode":"tls","address":["10.0.0.1/24"],"tls":{"certificate":["cert"],"key":["key"]},"push":{"dns_servers":[{"addresses":["1.1.1.1"],"dnssec":"invalid"}]}}]}"#,
             r#"{"endpoints":[{"type":"openvpn-server","mode":"tls","address":["10.0.0.1/24"],"tls":{"certificate":["cert"],"key":["key"]},"push":{"unknown":true}}]}"#,
             r#"{"endpoints":[{"type":"openvpn-server","address":["10.0.0.1/24"],"mss_fix_mode":"mtu"}]}"#,
