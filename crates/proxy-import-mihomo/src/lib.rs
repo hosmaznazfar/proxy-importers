@@ -773,6 +773,16 @@ mod tests {
             assert!(parsed.nodes.is_empty(), "PSK length {}", psk.len());
             assert_eq!(parsed.skipped.len(), 1, "PSK length {}", psk.len());
         }
+
+        for length in [12, 255] {
+            let psk = "x".repeat(length);
+            let yaml = format!(
+                "proxies:\n  - name: valid-snell-v6-psk\n    type: snell\n    server: snell.fixture.invalid\n    port: 443\n    version: 6\n    psk: {psk}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert_eq!(parsed.nodes.len(), 1, "PSK length {length}");
+            assert!(parsed.skipped.is_empty(), "PSK length {length}");
+        }
     }
 
     #[test]
