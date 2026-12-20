@@ -295,6 +295,9 @@ fn parse_v2rayn_internal_url(input: &str) -> Result<(ProxyNode, Option<&'static 
     if object.get("CoreType").is_some_and(|core| !matches!(core.as_i64(), Some(2 | 24))) {
         return Err(ParseError::UnsupportedProfileType);
     }
+    if object.contains_key("CustomOutboundObj") {
+        return Err(ParseError::UnsupportedProfileType);
+    }
 
     let server = object.get("Address").and_then(Value::as_str)
         .filter(|server| !server.trim().is_empty() && !server.chars().any(char::is_whitespace))
@@ -310,6 +313,28 @@ fn parse_v2rayn_internal_url(input: &str) -> Result<(ProxyNode, Option<&'static 
 
     let proto_extra = parse_v2rayn_extra(object, "ProtoExtraObj", "ProtoExtra")?;
     let transport_extra = parse_v2rayn_extra(object, "TransportExtraObj", "TransportExtra")?;
+    match protocol {
+        Protocol::Vmess if !is_v2rayn_uuid(password) => return Err(ParseError::InvalidCredentials),
+        Protocol::Vless if password.is_empty() || (password.len() > 30 && !is_v2rayn_uuid(password)) => {
+            return Err(ParseError::InvalidCredentials);
+        }
+        Protocol::Shadowsocks if password.is_empty() || proto_extra_method(proto_extra.as_ref()).is_none() => {
+            return Err(ParseError::InvalidCredentials);
+        }
+        Protocol::Tuic if username.is_empty() || password.is_empty() => {
+            return Err(ParseError::InvalidCredentials);
+        }
+        Protocol::Trojan | Protocol::Hysteria2 | Protocol::AnyTls if password.is_empty() => {
+            return Err(ParseError::InvalidCredentials);
+        }
+        _ => {}
+    }
+    if matches!(protocol, Protocol::Vless | Protocol::Trojan)
+        && object.get("StreamSecurity").and_then(Value::as_str) == Some("reality")
+        && object.get("PublicKey").and_then(Value::as_str).is_none_or(str::is_empty)
+    {
+        return Err(ParseError::InvalidCredentials);
+    }
     let mut entries = Vec::new();
     push_v2rayn_string_option(&mut entries, object, "Network", "network");
     push_v2rayn_string_option(&mut entries, object, "StreamSecurity", "security");
@@ -424,6 +449,17 @@ fn proto_extra_method(extra: Option<&Value>) -> Option<String> {
     extra.and_then(|extra| extra.get("SsMethod"))
         .and_then(Value::as_str)
         .map(str::to_owned)
+}
+
+fn is_v2rayn_uuid(value: &str) -> bool {
+    value.len() == 36
+        && value.chars().enumerate().all(|(index, character)| {
+            if matches!(index, 8 | 13 | 18 | 23) {
+                character == '-'
+            } else {
+                character.is_ascii_hexdigit()
+            }
+        })
 }
 
 fn v2rayn_secret(value: &str) -> Option<SecretString> {
