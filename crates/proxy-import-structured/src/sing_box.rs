@@ -658,6 +658,12 @@ fn valid_singbox_openvpn_tls(value: &Value) -> bool {
     })
 }
 
+fn singbox_openvpn_duration_is_active(value: Option<&Value>) -> bool {
+    value
+        .and_then(Value::as_str)
+        .is_some_and(|value| !matches!(value, "0" | "0s" | "0ns" | "0us" | "0µs" | "0μs" | "0ms" | "0m" | "0h" | "0d"))
+}
+
 pub(super) fn valid_singbox_openvpn_client_endpoint(value: &Value) -> bool {
     let allowed = [
         "type", "tag", "mode", "server", "server_port", "servers", "remote_random",
@@ -855,14 +861,23 @@ pub(super) fn valid_singbox_openvpn_client_endpoint(value: &Value) -> bool {
             || value.get("static_challenge_echo").and_then(Value::as_bool) == Some(true)
             || value.get("route_no_pull").and_then(Value::as_bool) == Some(true)
             || value.get("pull_filters").is_some_and(|filters| filters.as_array().is_some_and(|filters| !filters.is_empty()))
-            || ["renegotiate_interval", "renegotiate_disabled", "renegotiate_bytes", "renegotiate_packets", "tls_timeout", "handshake_window", "data_ciphers", "data_ciphers_fallback"]
+            || value.get("renegotiate_disabled").and_then(Value::as_bool) == Some(true)
+            || ["renegotiate_bytes", "renegotiate_packets"]
+                .iter()
+                .any(|key| value.get(*key).and_then(Value::as_u64).is_some_and(|number| number > 0))
+            || [
+                "renegotiate_interval",
+                "tls_timeout",
+                "handshake_window",
+            ]
+            .iter()
+            .any(|key| singbox_openvpn_duration_is_active(value.get(*key)))
+            || ["data_ciphers", "data_ciphers_fallback"]
                 .iter()
                 .any(|key| value.get(*key).is_some_and(|value| match value {
-                    Value::Bool(flag) => *flag,
                     Value::Array(items) => !items.is_empty(),
                     Value::String(text) => !text.is_empty(),
-                    Value::Number(number) => number.as_u64().is_some_and(|number| number > 0),
-                    _ => true,
+                    _ => false,
                 }))
         {
             return false;
