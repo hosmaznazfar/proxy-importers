@@ -31,6 +31,110 @@ fn set_transport_type(
     Some(())
 }
 
+fn valid_mkcp_options(value: &Value) -> Option<()> {
+    let options = value.as_mapping()?;
+    if !has_only_keys(
+        value,
+        &[
+            "mtu",
+            "tti",
+            "uplink-capacity",
+            "downlink-capacity",
+            "congestion",
+            "write-buffer",
+            "read-buffer",
+            "seed",
+            "header",
+        ],
+    ) {
+        return None;
+    }
+    for key in [
+        "mtu",
+        "tti",
+        "uplink-capacity",
+        "downlink-capacity",
+        "write-buffer",
+        "read-buffer",
+    ] {
+        if options.get(Value::String(key.into())).is_some_and(|item| {
+            item.as_u64().is_none_or(|number| number > u32::MAX as u64)
+        }) {
+            return None;
+        }
+    }
+    if options
+        .get(Value::String("congestion".into()))
+        .is_some_and(|item| !item.is_bool())
+        || options
+            .get(Value::String("seed".into()))
+            .is_some_and(|item| {
+                item.as_str().is_none_or(|text| text.chars().any(char::is_control))
+            })
+        || options
+            .get(Value::String("header".into()))
+            .is_some_and(|item| {
+                item.as_str().is_none_or(|header| {
+                    !header.is_empty()
+                        && ![
+                            "none",
+                            "srtp",
+                            "utp",
+                            "wechat-video",
+                            "dtls",
+                            "wireguard",
+                        ]
+                        .contains(&header)
+                })
+            })
+    {
+        return None;
+    }
+    Some(())
+}
+
+fn valid_mekya_options(value: &Value) -> Option<()> {
+    let options = value.as_mapping()?;
+    if !has_only_keys(
+        value,
+        &[
+            "url",
+            "max-write-delay",
+            "max-request-size",
+            "polling-interval-initial",
+            "h2-pool-size",
+            "kcp",
+        ],
+    ) {
+        return None;
+    }
+    let url = options.get(Value::String("url".into()))?.as_str()?;
+    let (scheme, authority) = url.split_once("://")?;
+    if !["http", "https"].contains(&scheme)
+        || authority.is_empty()
+        || authority.chars().any(|ch| ch.is_whitespace() || ch.is_control())
+        || url.chars().any(char::is_control)
+    {
+        return None;
+    }
+    for key in [
+        "max-write-delay",
+        "max-request-size",
+        "polling-interval-initial",
+        "h2-pool-size",
+    ] {
+        if options.get(Value::String(key.into())).is_some_and(|item| {
+            item.as_u64().is_none_or(|number| number > i32::MAX as u64)
+        }) {
+            return None;
+        }
+    }
+    if let Some(kcp) = options.get(Value::String("kcp".into())) {
+        valid_mkcp_options(kcp)?;
+    }
+    Some(())
+}
+
 fn mihomo_plugin_option(v: &Value) -> Option<OptionEntry> {
     let plugin = v.get("plugin")?.as_str()?;
     let options = v.get("plugin-opts");
@@ -411,7 +515,9 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     // These fields have concrete scalar/container types in Mihomo's schema.
     // Do not let a YAML number, boolean, or mapping be silently coerced into a
     // string option (or dropped and interpreted as a default transport).
-    if (protocol != Protocol::Vless && v.get("network").and_then(Value::as_str) == Some("xhttp"))
+    if ((protocol != Protocol::Vless && v.get("network").and_then(Value::as_str) == Some("xhttp"))
+        || (protocol != Protocol::Vmess
+            && matches!(v.get("network").and_then(Value::as_str), Some("mkcp" | "mekya")))
         || !optional_string(v.get("network"))
         || !optional_string(v.get("servername"))
         || !v
@@ -431,6 +537,24 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     }
     if let Some(network) = v.get("network").and_then(Value::as_str) {
         set_transport_type(&mut entries, protocol, network)?;
+    }
+    if let Some(mkcp) = v.get("mkcp-opts") {
+        if protocol != Protocol::Vmess
+            || v.get("network").and_then(Value::as_str) != Some("mkcp")
+        {
+            return None;
+        }
+        valid_mkcp_options(mkcp)?;
+        push_option(&mut entries, "mkcp_opts", mkcp);
+    }
+    if let Some(mekya) = v.get("mekya-opts") {
+        if protocol != Protocol::Vmess
+            || v.get("network").and_then(Value::as_str) != Some("mekya")
+        {
+            return None;
+        }
+        valid_mekya_options(mekya)?;
+        push_option(&mut entries, "mekya_opts", mekya);
     }
     if let Some(tls) = v.get("tls") {
         match tls {
@@ -2636,6 +2760,8 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
         "h2-opts",
         "http-upgrade-opts",
         "xhttp-opts",
+        "mkcp-opts",
+        "mekya-opts",
         "congestion-controller",
         "udp-relay-mode",
         "heartbeat-interval",
