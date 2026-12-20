@@ -2050,3 +2050,41 @@ This adds source URI compatibility only; it does not certify the destination cor
 | 1228 | Compatibility | Keep standard Hysteria2 default port and Realm credential handling. |
 | 1229 | Documentation | Record source client compatibility behavior. |
 | 1230 | Regression and docs | Add option alias tests. |
+
+
+## Step 43 — Hysteria v1 URI semantics (Steps 1231–1260, 2026-12-20)
+
+**Status:** implementation and regression coverage committed; local maintainer verification pending.
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 1231 | Official source | Audit Hysteria v1 URI scheme documentation. |
+| 1232 | Protocol distinction | Keep hysteria:// distinct from hysteria2://. |
+| 1233 | Auth | Read auth query as secret. |
+| 1234 | Protocol default | Default protocol to udp. |
+| 1235 | Protocol enum | Preserve udp/wechat-video/faketcp. |
+| 1236 | Up bandwidth | Map upmbps to up_mbps. |
+| 1237 | Down bandwidth | Map downmbps to down_mbps. |
+| 1238 | Legacy aliases | Accept up/down aliases. |
+| 1239 | Required bandwidth | Warn when up_mbps/down_mbps missing or non-positive. |
+| 1240 | Peer | Normalize peer to SNI. |
+| 1241 | Insecure | Normalize insecure=1 to boolean true. |
+| 1242 | ALPN | Preserve ALPN list string. |
+| 1243 | Obfs | Preserve xplus obfuscation. |
+| 1244 | Obfs parameter | Normalize obfsParam to obfs_param. |
+| 1245 | Unknown protocol | Warn for values outside documented protocol enum. |
+| 1246 | Unknown obfs | Warn for non-empty obfs values outside xplus. |
+| 1247 | Query order | Preserve source query entries. |
+| 1248 | Percent encoding | Decode values once and preserve literal plus. |
+| 1249 | Fragment | Preserve display name. |
+| 1250 | Host | Require valid host and explicit port. |
+| 1251 | Port | Enforce nonzero uint16. |
+| 1252 | Auth safety | Store auth in SecretString. |
+| 1253 | Query fallback | Preserve auth_str legacy alias. |
+| 1254 | Bandwidth fixture | Cover required up/down fields. |
+| 1255 | Default fixture | Cover protocol=udp. |
+| 1256 | SNI fixture | Cover peer alias. |
+| 1257 | Obfs fixture | Cover xplus/obfsParam. |
+| 1258 | Warning fixture | Cover missing/invalid bandwidth/protocol/obfs. |
+| 1259 | Runtime boundary | Do not connect or test QUIC. |
+| 1260 | Regression and docs | Add URI normalization and report warnings. |
