@@ -295,7 +295,9 @@ pub fn parse_profile_detailed(input: &str) -> Result<ParsedProfile, ProfileError
         }
     }
     #[cfg(feature = "sing-box")]
-    if root.get("dns").is_some_and(|dns| !dns.is_object()) {
+    if root.get("dns").is_some_and(|dns| {
+        dns.as_object().is_none_or(|dns| !sing_box::valid_singbox_dns_options(&Value::Object(dns.clone())))
+    }) {
         return Err(ProfileError::InvalidProfileSection);
     }
     #[cfg(feature = "sing-box")]
@@ -2923,6 +2925,67 @@ mod tests {
             r#"{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"bad.invalid","port":443,"users":[{"id":"fixture"}]}]},"streamSettings":{"sockopt":"mark"}}]}"#,
         ] {
             assert!(parse_profile(invalid).unwrap().is_empty());
+        }
+    }
+
+    #[cfg(feature = "sing-box")]
+    #[test]
+    fn singbox_dns_root_and_transport_registry_are_validated() {
+        let valid = r#"{
+            "outbounds": [],
+            "dns": {
+                "servers": [
+                    {"type": "udp", "tag": "dns-udp", "server": "1.1.1.1"},
+                    {"type": "https", "tag": "dns-https", "server": "cloudflare-dns.com", "path": "/dns-query"},
+                    {"type": "hosts", "tag": "dns-hosts", "path": ["/etc/hosts"]},
+                    {"type": "local", "tag": "dns-local"},
+                    {"type": "fakeip", "tag": "dns-fakeip", "inet4_range": "198.18.0.0/15"},
+                    {"type": "resolved", "tag": "dns-resolved"},
+                    {"type": "quic", "tag": "dns-quic"},
+                    {"type": "dhcp", "tag": "dns-dhcp"},
+                    {"type": "tailscale", "tag": "dns-tailscale"},
+                    {"type": "openconnect", "tag": "dns-openconnect"},
+                    {"type": "openvpn", "tag": "dns-openvpn"}
+                ],
+                "rules": [{"domain_suffix": ["example.invalid"], "server": "dns-udp"}],
+                "final": "dns-https",
+                "reverse_mapping": true,
+                "strategy": "prefer_ipv4",
+                "timeout": "5s",
+                "disable_cache": false,
+                "disable_expire": false,
+                "independent_cache": true,
+                "cache_capacity": 4096,
+                "optimistic": {"enabled": true, "timeout": "500ms"},
+                "client_subnet": "192.0.2.0/24"
+            }
+        }"#;
+        let importer = StructuredJsonImporter;
+        let input = ImportInput { name: Some("sing-box-dns.json"), bytes: valid.as_bytes() };
+        let document = importer.import(&input, &ImportOptions::default()).expect("DNS registry envelope should be archived");
+        let profile = document.profile.expect("profile should be archived");
+        let dns = &profile.sections["sing-box"].fields["dns"];
+        assert_eq!(dns["servers"].as_array().unwrap().len(), 11);
+        assert_eq!(dns["strategy"], "prefer_ipv4");
+        assert_eq!(dns["optimistic"]["timeout"], "500ms");
+
+        for malformed in [
+            r#"{"outbounds":[],"dns":[]}"#,
+            r#"{"outbounds":[],"dns":{"servers":{}}}"#,
+            r#"{"outbounds":[],"dns":{"servers":[{"type":"legacy"}]}}"#,
+            r#"{"outbounds":[],"dns":{"servers":[{"type":"unknown"}]}}"#,
+            r#"{"outbounds":[],"dns":{"servers":[null]}}"#,
+            r#"{"outbounds":[],"dns":{"servers":[{"type":"udp","tag":1}]}}"#,
+            r#"{"outbounds":[],"dns":{"strategy":"ipv4"}}"#,
+            r#"{"outbounds":[],"dns":{"timeout":"forever"}}"#,
+            r#"{"outbounds":[],"dns":{"cache_capacity":4294967296}}"#,
+            r#"{"outbounds":[],"dns":{"optimistic":{"enabled":"yes"}}}"#,
+            r#"{"outbounds":[],"dns":{"rules":{}}}"#,
+            r#"{"outbounds":[],"dns":{"reverse_mapping":"yes"}}"#,
+            r#"{"outbounds":[],"dns":{"unexpected":true}}"#
+        ] {
+            let input = ImportInput { name: Some("invalid-sing-box-dns.json"), bytes: malformed.as_bytes() };
+            assert!(importer.import(&input, &ImportOptions::default()).is_err(), "unexpectedly accepted: {malformed}");
         }
     }
 
