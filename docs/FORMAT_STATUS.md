@@ -133,3 +133,8 @@ Modern HC section count is now bounded to 2,000 before per-section decryption an
 
 
 Step 14 integration follow-up: the cleartext importer now maps the modern decoder's early profile-count rejection to ResourceLimitExceeded and rejects empty manual keys before decryption. This keeps the resource boundary effective before section work and ensures the empty-key regression expects PasswordRequired.
+
+
+### Maintainer feedback correction (Step 15)
+
+The WireGuard repeated-field and invalid-keepalive tests now replace actual newline delimiters rather than literal backslash-n text, ensuring the tests exercise repeated Address/DNS/AllowedIPs and the out-of-range keepalive case. The WireGuard source also adopts Rust 1.100 Clippy's let-chain suggestions and removes a redundant String conversion. Hostname validation accepts a single DNS root dot but rejects multiple trailing dots. The HTTP Custom profile-limit test module now follows its helper functions to satisfy `items_after_test_module`. These are corrective test/layout/lint changes; maintainer verification is pending.

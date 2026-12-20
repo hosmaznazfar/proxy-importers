@@ -165,8 +165,8 @@ fn valid_host(value: &str) -> bool {
     if value.parse::<IpAddr>().is_ok() {
         return true;
     }
-    let value = value.trim_end_matches('.');
-    if value.is_empty() || value.len() > 253 {
+    let value = value.strip_suffix('.').unwrap_or(value);
+    if value.is_empty() || value.ends_with('.') || value.len() > 253 {
         return false;
     }
     value.split('.').all(|label| {
@@ -250,10 +250,10 @@ fn validate_peer_fields(section: &Section) -> Result<(), &'static str> {
     if !valid_key(public) {
         return Err("Peer PublicKey must be canonical base64 encoding of exactly 32 bytes");
     }
-    if let Some(key) = get(section, "presharedkey") {
-        if !valid_key(key) {
-            return Err("Peer PresharedKey must be canonical base64 encoding of exactly 32 bytes");
-        }
+    if let Some(key) = get(section, "presharedkey")
+        && !valid_key(key)
+    {
+        return Err("Peer PresharedKey must be canonical base64 encoding of exactly 32 bytes");
     }
     for value in values(section, "allowedips") {
         for network in value.split(',').map(str::trim) {
@@ -262,10 +262,11 @@ fn validate_peer_fields(section: &Section) -> Result<(), &'static str> {
             }
         }
     }
-    if let Some(keepalive) = get(section, "persistentkeepalive") {
-        if keepalive != "off" && keepalive.parse::<u16>().is_err() {
-            return Err("PersistentKeepalive must be off or an integer from 0 to 65535");
-        }
+    if let Some(keepalive) = get(section, "persistentkeepalive")
+        && keepalive != "off"
+        && keepalive.parse::<u16>().is_err()
+    {
+        return Err("PersistentKeepalive must be off or an integer from 0 to 65535");
     }
     Ok(())
 }
@@ -492,7 +493,7 @@ fn parse(t: &str, want_awg: bool) -> Result<ImportDocument, &'static str> {
         nodes.push(
             ProxyNode::new(
                 Protocol::WireGuard,
-                h.into(),
+                h,
                 port,
                 Some(format!("WireGuard peer {}", idx + 1)),
                 Some(SecretString::new(pubkey)),
@@ -655,7 +656,7 @@ mod tests {
 
     #[test]
     fn rejects_empty_or_whitespace_endpoint_hosts() {
-        for endpoint in [":51820", "bad host:51820"] {
+        for endpoint in [":51820", "bad host:51820", "example.invalid..:51820"] {
             let input = WG.replace("example.invalid:51820", endpoint);
             assert!(parse_wireguard(&input).is_err());
         }
@@ -665,13 +666,13 @@ mod tests {
     fn repeated_wg_quick_fields_and_allowed_ips_are_preserved() {
         let input = WG
             .replace(
-                "Address=10.8.0.2/32\\n",
-                "Address=10.8.0.2/32\\nAddress=fd00::2/128\\n",
+                "Address=10.8.0.2/32\n",
+                "Address=10.8.0.2/32\nAddress=fd00::2/128\n",
             )
-            .replace("DNS=1.1.1.1\\n", "DNS=1.1.1.1\\nDNS=example.org\\n")
+            .replace("DNS=1.1.1.1\n", "DNS=1.1.1.1\nDNS=example.org\n")
             .replace(
-                "AllowedIPs=0.0.0.0/0, ::/0\\n",
-                "AllowedIPs=0.0.0.0/0\\nAllowedIPs=::/0\\n",
+                "AllowedIPs=0.0.0.0/0, ::/0\n",
+                "AllowedIPs=0.0.0.0/0\nAllowedIPs=::/0\n",
             );
         let d = parse_wireguard(&input).unwrap();
         assert_eq!(
@@ -711,8 +712,8 @@ mod tests {
             assert!(parse_wireguard(&WG.replace(from, to)).is_err());
         }
         let invalid_keepalive = WG.replace(
-            "AllowedIPs=0.0.0.0/0, ::/0\\n",
-            "AllowedIPs=0.0.0.0/0\\nPersistentKeepalive=65536\\n",
+            "AllowedIPs=0.0.0.0/0, ::/0\n",
+            "AllowedIPs=0.0.0.0/0\nPersistentKeepalive=65536\n",
         );
         assert!(parse_wireguard(&invalid_keepalive).is_err());
     }

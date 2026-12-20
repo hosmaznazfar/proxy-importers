@@ -257,20 +257,6 @@ fn validate_profile_count(count: usize) -> Result<(), HcError> {
     Ok(())
 }
 
-#[cfg(test)]
-mod profile_limit_tests {
-    use super::{HcError, validate_profile_count};
-
-    #[test]
-    fn enforces_the_profile_count_boundary_before_section_decoding() {
-        assert!(validate_profile_count(2_000).is_ok());
-        assert!(matches!(
-            validate_profile_count(2_001),
-            Err(HcError::TooManyProfiles)
-        ));
-    }
-}
-
 fn string<'a>(value: &'a Value, key: &str) -> Result<&'a str, HcError> {
     value
         .get(key)
@@ -288,3 +274,18 @@ fn section_aad(aad: &[u8], context: &str) -> Vec<u8> {
     result.extend_from_slice(context.as_bytes());
     result
 }
+
+#[cfg(test)]
+mod profile_limit_tests {
+    use super::{HcError, validate_profile_count};
+
+    #[test]
+    fn enforces_the_profile_count_boundary_before_section_decoding() {
+        assert!(validate_profile_count(2_000).is_ok());
+        assert!(matches!(
+            validate_profile_count(2_001),
+            Err(HcError::TooManyProfiles)
+        ));
+    }
+}
+
