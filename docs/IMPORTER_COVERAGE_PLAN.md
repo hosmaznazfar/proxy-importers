@@ -425,3 +425,45 @@ Corrected the Mihomo WebSocket header mapping conversion to the shared YAML-valu
 ### 2026-12-20 — Mihomo cross-protocol integration follow-up
 
 Addressed the first local verification failures across common fields and protocol-specific private-key semantics. The shared TLS mTLS pairing validator now excludes WireGuard, SSH, and MASQUE, whose `private-key` fields serve other native purposes. Fingerprint validation accepts the numeric YAML scalar representation of `360` and the Shadowsocks TLS-plugin examples documented upstream. Common `udp`, `remote-dns-resolve`, and `dns` are preserved as typed options; duplicate WireGuard UDP stringification was removed. WebSocket options preserve the established inferred-`ws` behavior when no network is stated. Clippy's four collapsible-if findings were corrected. Local verification remains pending.
+
+
+## Step 4 — Field-level schema increments 51–80 (2026-12-20)
+
+**Status:** implementation in progress; no verification claim until maintainer reports local checks.
+
+The next thirty increments are organized around concrete source-schema gaps, not protocol-name expansion:
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 51 | Mihomo TLS root-level CA fields | Type-check and preserve CA path/inline aliases without confusing them with client certificate material |
+| 52 | Mihomo TLS verification-name aliases | Reject conflicts and preserve the DNS verification target separately from SNI |
+| 53 | Mihomo TLS ALPN/fingerprint alias interactions | Preserve precedence and reject conflicting root/nested values |
+| 54 | Mihomo REALITY ML-KEM/short-ID edge cases | Validate exact documented types, bounds, and empty/default semantics |
+| 55 | Mihomo ECH enable/config coupling | Preserve enabled/config/query-server-name with bounded base64 and typed checks |
+| 56 | Mihomo Hysteria v1 protocol/obfs combinations | Validate protocol-specific auth/obfs and preserve native field types |
+| 57 | Mihomo Hysteria2 CA and certificate fields | Validate CA source exclusivity and preserve strings/lists as documented |
+| 58 | Mihomo Hysteria2 port hopping and interval | Validate range grammar, interval units and boundary values |
+| 59 | Mihomo WireGuard peer identity and local address requirements | Validate peer keys, local IP fields and DNS option shapes without flattening peer arrays |
+| 60 | Mihomo WireGuard reserved/MTU fields | Validate reserved bytes and numeric MTU boundaries |
+| 61 | Mihomo OpenVPN credentials and certificate options | Validate auth/certificate/CA aliases and required-field relationships |
+| 62 | Mihomo OpenVPN remote and transport fields | Validate remote host/port/proto forms and protocol-specific transport settings |
+| 63 | Mihomo SSH authentication combinations | Enforce password/private-key requirements and preserve host-key metadata |
+| 64 | Mihomo SSH algorithm preferences | Validate list cardinality, non-empty values and control characters |
+| 65 | Mihomo Mieru transport modes | Validate documented transport enum and required mode-specific fields |
+| 66 | Mihomo Mieru multiplex/handshake settings | Validate typed limits and supported enum values |
+| 67 | Mihomo TrustTunnel required fields | Validate endpoint, token and TLS-related field relationships |
+| 68 | Mihomo MASQUE address and DNS fields | Validate address family, DNS list and required local-address semantics |
+| 69 | Mihomo ShadowQUIC settings | Validate required identity, congestion and transport option types |
+| 70 | Mihomo Sudoku settings | Validate required keys, enum fields and numeric bounds |
+| 71 | sing-box TLS uTLS schema | Strict nested allowlist, enabled/fingerprint pairing and preserve source object |
+| 72 | sing-box TLS REALITY client schema | Validate client-only fields, short-ID encoding and enabled/key relationships |
+| 73 | sing-box TLS ECH client schema | Validate config/config_path exclusivity and enabled semantics |
+| 74 | sing-box TLS certificate pin encodings | Validate base64 SHA-256 pin length and scalar/list normalization |
+| 75 | sing-box TLS client certificate/key pairing | Validate inline/path combinations and prevent ambiguous credentials |
+| 76 | sing-box transport WebSocket headers | Preserve arbitrary documented headers and reject invalid header names/values |
+| 77 | sing-box transport gRPC options | Validate service name and any supported source-version fields |
+| 78 | sing-box transport HTTP/HTTPUpgrade options | Validate host/path forms and aliases against 1.14.10 schema |
+| 79 | OpenVPN cipher negotiation directives | Validate optional cipher prefixes, list separators, fallback and legacy cipher interactions |
+| 80 | OpenVPN connection-scoped directive semantics | Preserve remote-specific proto/port/TLS settings and diagnose conflicting profile/global settings |
+
+**Evidence baseline:** Mihomo common/TLS documentation and the official sing-box shared TLS documentation were reviewed on 2026-12-20. OpenVPN 2.6 manual and cipher-negotiation documentation were reviewed for cipher-list behavior. Each increment still requires source-version-specific checks before its implementation is accepted. Relevant references are recorded in [UPSTREAM_FORMAT_NOTES.md](UPSTREAM_FORMAT_NOTES.md).
