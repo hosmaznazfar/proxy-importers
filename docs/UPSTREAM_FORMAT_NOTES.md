@@ -562,3 +562,10 @@ All Steps 51–80 remain pending maintainer local verification. Do not mark the 
 ## Local verification fixes for Steps 51–80 — 2026-12-20
 
 The maintainer's first local verification found source-generation escaping and test-call issues before Rust compilation. Corrected Mihomo PEM control-character matching to use Rust newline/carriage-return/tab character literals, corrected sing-box HTTP header CR/LF/NUL character literals in both validation paths, borrowed the temporary replaced ShadowQUIC fixture strings when calling `parse_profile`, and applied rustfmt's required wrapping to the OpenVPN connection-block regression assertions. These are compile/format corrections only; they do not change accepted input semantics. OpenVPN's focused package tests passed locally (25/25) in the reported run. The Mihomo, sing-box, workspace, formatting and Clippy checks must be rerun before this cycle can be marked verified.
+
+
+## Mihomo protocol option preservation and fixture corrections — 2026-12-20
+
+The first focused local run showed that several protocol validators accepted fields that were then removed by the generic exclusion list. The Mihomo node conversion now explicitly re-adds validated TrustTunnel QUIC/TLS fields, ShadowQUIC transport/congestion/window fields, Sudoku AEAD/padding/table/HTTPMask fields, and MASQUE address/MTU/network/congestion/timeout fields as typed JSON options. Validation remains structural; these settings are not executed by the importer.
+
+The MASQUE negative fixtures now mutate a single existing YAML field rather than appending duplicate mapping keys (which made the YAML itself invalid before validation). The TLS alias regression exercises the lower-level proxy parser directly because the public profile parser intentionally rejects mapping-valued `tls:` entries: the checked native Mihomo schema requires `tls` to be a boolean. This preserves alias-conflict regression coverage without broadening native profile acceptance. The five focused Mihomo tests and the full package/workspace checks still require maintainer rerun.
