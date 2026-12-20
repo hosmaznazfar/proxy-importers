@@ -1080,10 +1080,36 @@ fn valid_vless_vmess_fields(v: &Value, protocol: Protocol) -> Option<()> {
     Some(())
 }
 
+fn valid_ip_prefix(value: &str, expected_v6: Option<bool>) -> bool {
+    let (address, prefix) = value.split_once('/').unwrap_or((value, ""));
+    let Ok(address) = address.parse::<std::net::IpAddr>() else {
+        return false;
+    };
+    let is_v6 = address.is_ipv6();
+    if expected_v6.is_some_and(|expected| expected != is_v6) {
+        return false;
+    }
+    if prefix.is_empty() {
+        return !value.contains('/');
+    }
+    let Ok(prefix) = prefix.parse::<u8>() else {
+        return false;
+    };
+    prefix <= if is_v6 { 128 } else { 32 }
+}
+
+fn valid_allowed_ip(value: &Value) -> bool {
+    value.as_str().is_some_and(|value| valid_ip_prefix(value, None))
+}
+
 fn valid_wireguard_fields(v: &Value) -> Option<()> {
     if v.get("private-key").is_some_and(|value| !value.is_string())
-        || v.get("ip").is_some_and(|value| !value.is_string())
-        || v.get("ipv6").is_some_and(|value| !value.is_string())
+        || v.get("ip").is_some_and(|value| {
+            value.as_str().is_none_or(|address| !valid_ip_prefix(address, Some(false)))
+        })
+        || v.get("ipv6").is_some_and(|value| {
+            value.as_str().is_none_or(|address| !valid_ip_prefix(address, Some(true)))
+        })
         || v.get("udp").is_some_and(|value| !value.is_bool())
         || v.get("mtu").is_some_and(|value| {
             value.as_u64().is_none_or(|mtu| !(1..=65535).contains(&mtu))
@@ -1121,9 +1147,7 @@ fn valid_wireguard_fields(v: &Value) -> Option<()> {
             return None;
         }
         let allowed = peer.get("allowed-ips")?.as_sequence()?;
-        if allowed.is_empty()
-            || allowed.iter().any(|item| item.as_str().is_none_or(str::is_empty))
-        {
+        if allowed.is_empty() || allowed.iter().any(|item| !valid_allowed_ip(item)) {
             return None;
         }
         let canonical = serde_json::to_string(allowed).ok()?;
