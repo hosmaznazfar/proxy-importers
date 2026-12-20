@@ -2164,3 +2164,41 @@ This adds source URI compatibility only; it does not certify the destination cor
 | 1318 | Original URL | Preserve full source URI. |
 | 1319 | Matrix | Update HTTP/HTTPS scheme coverage. |
 | 1320 | Regression and docs | Add default-port and TLS tests. |
+
+
+## Step 46 — Shadowsocks URI credential and authority edge cases (Steps 1321–1350, 2026-12-20)
+
+**Status:** implementation and regression coverage committed; local maintainer verification pending.
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 1321 | SIP002 source | Reconfirm SIP002 URI credential encodings. |
+| 1322 | Scheme case | Accept case-insensitive ss scheme. |
+| 1323 | Base64 standard | Keep standard padded/unpadded decoding. |
+| 1324 | Base64 URL-safe | Keep URL-safe padded/unpadded decoding. |
+| 1325 | Userinfo percent encoding | Decode percent-encoded base64 padding and delimiters once. |
+| 1326 | Whole payload | Keep whole-payload Base64 form. |
+| 1327 | Method | Require non-empty bounded cipher/method. |
+| 1328 | Password | Require non-empty bounded password. |
+| 1329 | Secret controls | Reject control-bearing method/password. |
+| 1330 | Password colon | Preserve colons after first method/password separator. |
+| 1331 | IPv4/domain | Preserve normal endpoint parsing. |
+| 1332 | IPv6 | Preserve bracketed IPv6 authority. |
+| 1333 | Port | Require explicit nonzero uint16 port. |
+| 1334 | Fragment | Decode display name once. |
+| 1335 | Plus fragment | Preserve literal plus in fragment. |
+| 1336 | Query | Preserve query parameters and duplicates. |
+| 1337 | Literal plus query | Preserve literal plus in URI query values. |
+| 1338 | Plugin | Keep SIP003 plugin structured parsing. |
+| 1339 | Escaped plugin delimiters | Keep escaped semicolon/equal/colon/backslash behavior. |
+| 1340 | Credentials | Keep method in identity and password in SecretString. |
+| 1341 | Invalid empty method | Reject empty cipher. |
+| 1342 | Invalid empty password | Reject empty secret. |
+| 1343 | Control characters | Reject control-bearing credentials. |
+| 1344 | Base64 invalid | Reject malformed Base64/UTF-8. |
+| 1345 | Duplicate query | Preserve repeated OptionEntry values. |
+| 1346 | Plugin duplicates | Preserve repeated plugin entries. |
+| 1347 | Original URL | Preserve complete source URL. |
+| 1348 | Runtime boundary | Do not instantiate cipher or plugin. |
+| 1349 | Regression | Cover uppercase scheme, IPv6 and colon password. |
+| 1350 | Documentation | Record SIP002 edge-case handling. |
