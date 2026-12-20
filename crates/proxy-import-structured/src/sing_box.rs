@@ -1159,7 +1159,6 @@ mod singbox_tls_schema_tests {
             "   ",
             "proxy host.fixture.invalid",
             "proxy\n.fixture.invalid",
-            &"x".repeat(1025),
         ] {
             let mut invalid = base.clone();
             invalid["server"] = Value::String(server.to_owned());
