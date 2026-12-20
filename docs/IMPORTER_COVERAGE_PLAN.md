@@ -1228,3 +1228,43 @@ This schema work does not construct HTTP transports, resolve shared tags, perfor
 | 600 | Regression and documentation | Record upstream schema evidence and tests. |
 
 No certificate store is loaded, NTP service is started, namespace is opened/created, or PID file is written during import.
+
+
+## Step 22 — sing-box v1.14.10 service registry envelope (Steps 601–630, 2026-12-20)
+
+**Status:** implementation and regression coverage committed; local maintainer verification pending. This batch validates only service registry identity/envelope; nested service option schemas remain explicitly unaudited.
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 601 | Service array | Validate top-level services array. |
+| 602 | Resource bounds | Apply the shared maximum-entry limit. |
+| 603 | Service object | Require each service entry to be an object. |
+| 604 | Service discriminator | Require a non-empty registered type. |
+| 605 | Optional tag | Validate tag string type. |
+| 606 | Strict envelope | Reject unknown top-level service envelope keys. |
+| 607 | API service | Recognize API registration. |
+| 608 | Resolved service | Recognize resolved registration. |
+| 609 | SSM API service | Recognize Shadowsocks Manager API registration. |
+| 610 | Hysteria Realm | Recognize QUIC build-tag registration. |
+| 611 | DERP | Recognize Tailscale build-tag registration/stub. |
+| 612 | OOM killer | Recognize default OOM-killer service registration. |
+| 613 | USB/IP server | Recognize supported USB/IP build-tag registration. |
+| 614 | USB/IP client | Recognize supported USB/IP build-tag registration. |
+| 615 | Removed CCM | Reject removed CCM service type. |
+| 616 | Removed OCM | Reject removed OCM service type. |
+| 617 | Unknown service | Reject unknown service types. |
+| 618 | Build variants | Do not claim optional service runtime availability. |
+| 619 | Option payload | Preserve nested service option fields without flattening. |
+| 620 | Profile archival | Keep services as profile-level data. |
+| 621 | API fixture | Cover API service envelope. |
+| 622 | Resolved fixture | Cover resolved service envelope. |
+| 623 | SSM fixture | Cover typed server map archival. |
+| 624 | Optional fixtures | Cover QUIC/DERP/USBIP/OOM registry names. |
+| 625 | Removed fixtures | Cover CCM and OCM rejection. |
+| 626 | Unknown fixture | Cover unknown discriminator rejection. |
+| 627 | Malformed array | Cover wrong root shape and non-object entries. |
+| 628 | Malformed tag | Cover non-string tag. |
+| 629 | Unknown envelope key | Cover strict service wrapper. |
+| 630 | Regression and docs | Document that service-specific nested schemas remain pending. |
+
+No service is started and no listener, namespace, system service or external device is activated.
