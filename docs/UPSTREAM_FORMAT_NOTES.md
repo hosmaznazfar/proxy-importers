@@ -807,3 +807,18 @@ Pinned upstream sources:
 - Outbound TLS fields are typed against OpenVPNOutboundTLSOptions, including listable inline material/fingerprints, path strings, certificate enums/version bounds and nested control-wrap. A control-wrap key is required when a wrap type is selected; direction is meaningful only for tls_auth. remote_certificate_eku and remote_certificate_tls conflict in the tagged client builder.
 - udp_mapping and udp_filtering are the three tagged NAT behavior enums. udp_timeout accepts an unsigned 32-bit seconds value or a duration string. The endpoint's on_demand field was added in sing-box 1.15.0 and is deliberately rejected by the v1.14.10 strict allowlist.
 - The importer archives the complete endpoint in sing-box.endpoints; it does not flatten it into a ProxyNode, load certificate/key files, execute OpenVPN, create interfaces/routes, or activate system-level behavior. The existing generic dialer validator does not fully interpret the custom inet4_bind_address/inet6_bind_address wrappers; those remain retained source values rather than a complete semantic validation claim.
+
+
+## sing-box v1.14.10 WireGuard endpoint schema — Steps 361–390
+
+Pinned upstream sources:
+- [option/wireguard.go at v1.14.10](https://github.com/SagerNet/sing-box/blob/v1.14.10/option/wireguard.go)
+- [protocol/wireguard/endpoint.go at v1.14.10](https://github.com/SagerNet/sing-box/blob/v1.14.10/protocol/wireguard/endpoint.go)
+- [transport/wireguard/endpoint.go at v1.14.10](https://github.com/SagerNet/sing-box/blob/v1.14.10/transport/wireguard/endpoint.go)
+- [WireGuard endpoint documentation](https://sing-box.sagernet.org/configuration/endpoint/wireguard/)
+
+- The tagged WireGuardEndpointOptions fields are system, name, uint32 MTU, listable local address prefixes, private key, uint16 listen port, peer list, duration-valued UDP timeout, UDP mapping/filtering enums, uint32 UDP NAT maximum, Go-int worker count, and embedded DialerOptions. The importer validates these source field types and preserves the complete endpoint object.
+- Each peer contains optional endpoint address/port, public key, optional pre-shared key, listable allowed-IP prefixes, uint16 persistent keepalive, and a byte-array reserved field. The tagged endpoint constructor requires non-empty allowed IPs for every configured peer and accepts reserved bytes only when the supplied length is exactly three. WireGuard keys are standard Base64 and decode to 32-byte key material before being passed to wireguard-go.
+- The endpoint constructor rejects a non-empty detour together with a nonzero listen port. MTU zero is a source default (1408); worker count remains a source Go int, and zero is preserved for the runtime's default behavior.
+- UDP NAT mapping/filtering use the endpoint-independent, address-dependent, and address-and-port-dependent enum values. The v1.14.10 schema does not contain later gso or on_demand fields; the strict allowlist rejects them.
+- This is source-schema validation and archival only. The importer does not read or activate a system interface, create a WireGuard device, install routes, resolve peer domains, or establish a tunnel. Common custom dialer address wrappers remain preservation-only, as in the earlier endpoint audit.
