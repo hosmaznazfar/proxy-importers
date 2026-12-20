@@ -1180,4 +1180,54 @@ mod singbox_tls_schema_tests {
         }
     }
 
+    #[test]
+    fn singbox_http_and_upgrade_transports_preserve_validated_headers() {
+        let http = serde_json::json!({
+            "type": "vless",
+            "server": "http-transport.fixture.invalid",
+            "server_port": 443,
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "transport": {
+                "type": "http",
+                "host": ["front.fixture.invalid", "backup.fixture.invalid"],
+                "path": "/tunnel",
+                "method": "GET",
+                "headers": {"Host": "front.fixture.invalid", "X-Trace": "trace"},
+                "idle_timeout": "15s",
+                "ping_timeout": "15s"
+            }
+        });
+        let parsed = parse_singbox(&http).expect("valid HTTP transport");
+        assert_eq!(parsed.option("http_method"), Some(&Value::String("GET".into())));
+        assert_eq!(
+            parsed.option("http_headers"),
+            Some(&serde_json::json!({"Host": "front.fixture.invalid", "X-Trace": "trace"}))
+        );
+        assert_eq!(parsed.option("http_idle_timeout"), Some(&Value::String("15s".into())));
+
+        let upgrade = serde_json::json!({
+            "type": "vless",
+            "server": "upgrade-transport.fixture.invalid",
+            "server_port": 443,
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "transport": {
+                "type": "httpupgrade",
+                "host": "upgrade.fixture.invalid",
+                "path": "/upgrade",
+                "headers": {"X-Upgrade": "enabled"}
+            }
+        });
+        let parsed = parse_singbox(&upgrade).expect("valid HTTPUpgrade transport");
+        assert_eq!(
+            parsed.option("httpupgrade_headers"),
+            Some(&serde_json::json!({"X-Upgrade": "enabled"}))
+        );
+
+        let mut invalid = http.clone();
+        invalid["transport"]["headers"] = serde_json::json!({"X-Trace": 123});
+        assert!(parse_singbox(&invalid).is_none());
+        invalid["transport"]["headers"] = serde_json::json!({"X-Trace": "bad\\r\\nvalue"});
+        assert!(parse_singbox(&invalid).is_none());
+    }
+
 }
