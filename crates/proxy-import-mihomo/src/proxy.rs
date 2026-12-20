@@ -1056,8 +1056,12 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
                 && secret.is_some_and(|value| !value.trim().is_empty())
         }
         Protocol::Tuic => {
-            identity.is_some_and(|value| !value.trim().is_empty())
-                && secret.is_some_and(|value| !value.trim().is_empty())
+            if v.get("token").is_some() {
+                identity.is_some_and(|value| !value.trim().is_empty())
+            } else {
+                identity.is_some_and(|value| !value.trim().is_empty())
+                    && secret.is_some_and(|value| !value.trim().is_empty())
+            }
         }
         Protocol::Hysteria => true,
         Protocol::Trojan | Protocol::Hysteria2 | Protocol::AnyTls => {
