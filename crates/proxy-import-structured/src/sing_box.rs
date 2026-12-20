@@ -1689,18 +1689,19 @@ fn valid_singbox_openvpn_dns_server(value: &Value) -> bool {
     {
         return false;
     }
-    options
-        .get("addresses")
-        .and_then(Value::as_array)
-        .is_none_or(|addresses| {
-            addresses.iter().all(|address| {
-                let Some(address) = address.as_str() else {
-                    return false;
-                };
+    options.get("addresses").is_some_and(|addresses| match addresses {
+        Value::String(address) => {
+            address.parse::<std::net::IpAddr>().is_ok()
+                || address.parse::<std::net::SocketAddr>().is_ok()
+        }
+        Value::Array(addresses) => addresses.iter().all(|address| {
+            address.as_str().is_some_and(|address| {
                 address.parse::<std::net::IpAddr>().is_ok()
                     || address.parse::<std::net::SocketAddr>().is_ok()
             })
-        })
+        }),
+        _ => false,
+    })
 }
 
 fn valid_singbox_openvpn_server_push(value: &Value) -> bool {
@@ -1778,7 +1779,12 @@ pub(super) fn valid_singbox_openvpn_server_endpoint(value: &Value) -> bool {
         || !optional_bool(value.get("tcp_multi_path"))
         || !optional_bool(value.get("reuse_addr"))
         || !optional_bool(value.get("udp_fragment"))
-        || !valid_go_duration(value.get("udp_timeout"))
+        || !value.get("udp_timeout").is_none_or(|timeout| {
+            timeout.as_u64().is_some_and(|timeout| timeout <= u32::MAX as u64)
+                || valid_go_duration(Some(timeout))
+        })
+        || !optional_bool(value.get("proxy_protocol"))
+        || !optional_bool(value.get("proxy_protocol_accept_no_header"))
         || !optional_bool(value.get("system"))
         || !optional_string(value.get("name"))
         || value.get("mtu").is_some_and(|number| {
@@ -1835,6 +1841,8 @@ pub(super) fn valid_singbox_openvpn_server_endpoint(value: &Value) -> bool {
         })
         || !optional_bool(value.get("mss_fix_disabled"))
         || !valid_singbox_tls_enum(value.get("mss_fix_mode"), &["", "mtu", "fixed"])
+        || (value.get("mss_fix_mode").and_then(Value::as_str).is_some_and(|mode| !mode.is_empty())
+            && value.get("mss_fix").and_then(Value::as_u64).unwrap_or(0) == 0)
         || !valid_go_duration(value.get("replay_window_time"))
         || ["ping_interval", "ping_restart", "renegotiate_interval", "handshake_window"]
             .iter().any(|key| !valid_go_duration(value.get(*key)))
