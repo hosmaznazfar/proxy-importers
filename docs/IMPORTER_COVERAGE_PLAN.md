@@ -1584,3 +1584,43 @@ Multi-port authority parsing is explicitly not included in this batch and remain
 | 870 | Regression and docs | Add parser and import-report tests. |
 
 Port hopping is preserved as data only; the importer does not change networking or select random ports.
+
+
+## Step 31 — Base64 share-link subscription decoding (Steps 871–900, 2026-12-20)
+
+**Status:** implementation and regression coverage committed; local maintainer verification pending.
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 871 | Subscription evidence | Audit v2rayN subscription Base64 decoding behavior. |
+| 872 | Direct text precedence | Keep raw share-link lists on the direct parser path. |
+| 873 | Base64 detection | Detect encoded text only when no recognized scheme appears in source text. |
+| 874 | Standard Base64 | Decode padded standard Base64. |
+| 875 | Standard unpadded | Decode standard Base64 without padding. |
+| 876 | URL-safe Base64 | Decode URL-safe alphabet. |
+| 877 | URL-safe unpadded | Decode URL-safe Base64 without padding. |
+| 878 | Wrapped input | Ignore ASCII whitespace in Base64 envelope. |
+| 879 | UTF-8 output | Require decoded UTF-8 text. |
+| 880 | Scheme gate | Require at least one recognized proxy scheme in decoded text. |
+| 881 | Parseability detection | Report certain only when at least one decoded link parses. |
+| 882 | Probable detection | Report probable for recognized but malformed decoded entries. |
+| 883 | Source format | Mark decoded content share-link-base64-subscription. |
+| 884 | Plain source format | Keep direct lists marked share-link-list. |
+| 885 | Mixed entries | Preserve comments, blank lines and per-line ordering. |
+| 886 | VMess nodes | Parse embedded vmess:// Base64 JSON normally after subscription decode. |
+| 887 | Shadowsocks nodes | Parse embedded ss:// links with dedicated parser after decode. |
+| 888 | URL-safe test | Cover URL-safe unpadded subscription. |
+| 889 | Standard test | Cover standard padded subscription with multiple protocols. |
+| 890 | Plain list test | Ensure plain lists do not get decoded. |
+| 891 | Arbitrary Base64 | Do not classify decoded ordinary text as subscription. |
+| 892 | Input size | Apply ImportOptions max_input_bytes before decoding. |
+| 893 | Decoder cap | Bound encoded subscription decoding at 32 MiB. |
+| 894 | Invalid UTF-8 | Reject binary decoded payload as subscription. |
+| 895 | Invalid Base64 | Keep ordinary invalid input on normal skipped-entry path. |
+| 896 | BOM | Handle UTF-8 BOM consistently before and after decoding. |
+| 897 | No network | Keep importer offline; do not fetch subscription URLs. |
+| 898 | No compression | Do not imply gzip/deflate response decoding. |
+| 899 | Documentation | Record upstream subscription behavior and limits. |
+| 900 | Regression and docs | Add detection/import tests and update matrix. |
+
+This batch imports an already-downloaded Base64 text payload; remote subscription management, HTTP headers, gzip, and periodic refresh remain outside this importer.
