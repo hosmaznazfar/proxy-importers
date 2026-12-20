@@ -1692,6 +1692,8 @@ mod tests {
             "session-length: \"0-32\"",
             "session-table: unknown",
             "reuse-settings: { max-concurrency: \"32-16\" }",
+            "reuse-settings: { max-concurrency: \"16-32\", max-connections: \"2\" }",
+            "download-settings: { reuse-settings: { max-concurrency: \"16-32\", max-connections: \"2\" } }",
             "download-settings: { reuse-settings: { h-max-request-times: \"bad\" } }",
         ] {
             let yaml = format!(
