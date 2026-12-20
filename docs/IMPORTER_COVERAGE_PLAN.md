@@ -443,7 +443,7 @@ The next thirty increments are organized around concrete source-schema gaps, not
 | 56 | Mihomo Hysteria v1 protocol/obfs combinations | Validate protocol-specific auth/obfs and preserve native field types |
 | 57 | Mihomo Hysteria2 CA and certificate fields | Validate CA source exclusivity and preserve strings/lists as documented |
 | 58 | Mihomo Hysteria2 port hopping and interval | Validate range grammar, interval units and boundary values |
-| 59 | Mihomo WireGuard peer identity and local address requirements | Validate peer keys, local IP fields and DNS option shapes without flattening peer arrays |
+| 59 | Mihomo WireGuard peer identity and local address requirements | Validate peer keys, local IP fields and DNS option shapes without flattening peer arrays; local IPv4/IPv6 address families and AllowedIPs CIDR syntax/prefix lengths are now checked |
 | 60 | Mihomo WireGuard reserved/MTU fields | Validate reserved bytes and numeric MTU boundaries |
 | 61 | Mihomo OpenVPN credentials and certificate options | Validate auth/certificate/CA aliases and required-field relationships |
 | 62 | Mihomo OpenVPN remote and transport fields | Validate remote host/port/proto forms and protocol-specific transport settings |
