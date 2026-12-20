@@ -495,3 +495,8 @@ VLESS share links now normalize encryption/network defaults and common transport
 ### Trojan URI normalization update (2026-12-20)
 
 Trojan URI parsing now normalizes v2rayN transport defaults and aliases and recognizes both allowInsecure=1 and insecure=1 as normalized insecure=true. Original query entries remain preserved; no TLS runtime behavior is activated.
+
+
+### TUIC URI normalization update (2026-12-20)
+
+TUIC URI parsing now retains UUID/password separately and normalizes TLS/REALITY options plus `allow_insecure=1` to `insecure=true`. Congestion-control and original query values remain preserved; no TUIC runtime connection is activated.
