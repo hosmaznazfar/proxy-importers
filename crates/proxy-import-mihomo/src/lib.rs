@@ -681,9 +681,37 @@ mod tests {
       password: synthetic-obfs-password
       version: 2
       alpn: [h2, http/1.1]
+  - name: snell-restls
+    type: snell
+    server: restls.fixture.invalid
+    port: 443
+    psk: synthetic-psk
+    obfs-opts:
+      mode: restls
+      host: restls.fixture.invalid
+      password: synthetic-restls-password
+      version-hint: tls13
+      restls-script: synthetic-script
+  - name: snell-jls
+    type: snell
+    server: jls.fixture.invalid
+    port: 443
+    psk: synthetic-psk
+    obfs-opts:
+      mode: jls
+      host: jls.fixture.invalid
+      username: synthetic-user
+      password: synthetic-jls-password
+  - name: snell-default-version
+    type: snell
+    server: default.fixture.invalid
+    port: 443
+    psk: synthetic-psk
+    udp: false
+    reuse: false
 "#;
         let parsed = parse_profile_detailed(valid).unwrap();
-        assert_eq!(parsed.nodes.len(), 2);
+        assert_eq!(parsed.nodes.len(), 5);
         assert!(parsed.skipped.is_empty());
         assert_eq!(parsed.nodes[0].option("version").unwrap(), "4");
         assert_eq!(parsed.nodes[0].option("obfs_mode").unwrap(), "tls");
@@ -693,6 +721,15 @@ mod tests {
             parsed.nodes[1].option("obfs_alpn").unwrap(),
             &serde_json::json!(["h2", "http/1.1"])
         );
+        assert_eq!(
+            parsed.nodes[2].option("obfs_version_hint").unwrap(),
+            "tls13"
+        );
+        assert_eq!(
+            parsed.nodes[3].option("obfs_username").unwrap(),
+            "synthetic-user"
+        );
+        assert!(parsed.nodes[4].option("version").is_none());
 
         for fields in [
             "version: 0",
