@@ -31,7 +31,9 @@ fn valid_singbox_headers(value: Option<&Value>) -> bool {
                             .any(|ch| ch == '\r' || ch == '\n' || ch == '\0'),
                         Value::Array(values) => values.iter().all(|value| {
                             value.as_str().is_some_and(|text| {
-                                !text.chars().any(|ch| ch == '\r' || ch == '\n' || ch == '\0')
+                                !text
+                                    .chars()
+                                    .any(|ch| ch == '\r' || ch == '\n' || ch == '\0')
                             })
                         }),
                         _ => false,
@@ -43,7 +45,9 @@ fn valid_singbox_headers(value: Option<&Value>) -> bool {
 
 fn valid_singbox_server(value: &str) -> bool {
     !value.trim().is_empty()
-        && !value.chars().any(|character| character.is_whitespace() || character.is_control())
+        && !value
+            .chars()
+            .any(|character| character.is_whitespace() || character.is_control())
 }
 
 fn valid_singbox_spoof_name(value: Option<&Value>) -> bool {
@@ -51,9 +55,9 @@ fn valid_singbox_spoof_name(value: Option<&Value>) -> bool {
         value.as_str().is_some_and(|name| {
             name.is_empty()
                 || (name.len() <= 253
-                && !name.chars().any(char::is_whitespace)
-                && !name.chars().any(char::is_control)
-                && name.parse::<std::net::IpAddr>().is_err())
+                    && !name.chars().any(char::is_whitespace)
+                    && !name.chars().any(char::is_control)
+                    && name.parse::<std::net::IpAddr>().is_err())
         })
     })
 }
@@ -119,11 +123,7 @@ fn valid_go_duration_text(value: &str) -> bool {
 }
 
 fn valid_go_duration(value: Option<&Value>) -> bool {
-    value.is_none_or(|value| {
-        value
-            .as_str()
-            .is_some_and(valid_go_duration_text)
-    })
+    value.is_none_or(|value| value.as_str().is_some_and(valid_go_duration_text))
 }
 
 fn valid_singbox_tls_enum(value: Option<&Value>, allowed: &[&str]) -> bool {
@@ -180,7 +180,9 @@ fn valid_singbox_reality(value: Option<&Value>) -> bool {
             .get("short_id")
             .and_then(Value::as_str)
             .is_some_and(|id| {
-                id.len() > 16 || id.len() % 2 != 0 || !id.bytes().all(|byte| byte.is_ascii_hexdigit())
+                id.len() > 16
+                    || id.len() % 2 != 0
+                    || !id.bytes().all(|byte| byte.is_ascii_hexdigit())
             })
         && optional_string(reality.get("server_name"))
         && !(reality.get("enabled").and_then(Value::as_bool) == Some(true)
@@ -249,8 +251,7 @@ fn valid_singbox_tls_system_engine_fields(object: &serde_json::Map<String, Value
             Value::Array(values) => !values.is_empty(),
             _ => false,
         });
-    let has_custom_certificate =
-        list_nonempty("certificate") || path_nonempty("certificate_path");
+    let has_custom_certificate = list_nonempty("certificate") || path_nonempty("certificate_path");
     !(has_public_key_pins && has_custom_certificate)
 }
 
@@ -656,9 +657,9 @@ fn parse_singbox_transport(value: Option<&Value>, protocol: Protocol) -> Option<
     match kind {
         "ws" => {
             if !optional_string(object.get("path"))
-                || object
-                    .get("max_early_data")
-                    .is_some_and(|value| value.as_u64().is_none_or(|number| number > u32::MAX as u64))
+                || object.get("max_early_data").is_some_and(|value| {
+                    value.as_u64().is_none_or(|number| number > u32::MAX as u64)
+                })
                 || !optional_string(object.get("early_data_header_name"))
             {
                 return None;
@@ -1298,17 +1299,26 @@ mod singbox_tls_schema_tests {
         });
         let mut no_spoof = base.clone();
         no_spoof["tls"]["spoof"] = Value::String(String::new());
-        assert!(parse_singbox(&no_spoof).is_some(), "empty spoof disables spoofing");
+        assert!(
+            parse_singbox(&no_spoof).is_some(),
+            "empty spoof disables spoofing"
+        );
         no_spoof["tls"]["spoof_method"] = Value::String("wrong-checksum".into());
-        assert!(parse_singbox(&no_spoof).is_some(), "spoof_method alone does not enable spoofing");
+        assert!(
+            parse_singbox(&no_spoof).is_some(),
+            "spoof_method alone does not enable spoofing"
+        );
 
         let parsed = parse_singbox(&base).expect("valid current TLS schema");
         assert_eq!(parsed.option("fp"), Some(&Value::String("chrome".into())));
         let mut string_pem = base.clone();
         string_pem["tls"]["ech"]["config"] = Value::String(
-            "-----BEGIN ECH CONFIGS-----\nAQIDBA==\n-----END ECH CONFIGS-----".into()
+            "-----BEGIN ECH CONFIGS-----\nAQIDBA==\n-----END ECH CONFIGS-----".into(),
         );
-        assert!(parse_singbox(&string_pem).is_some(), "single-string PEM config");
+        assert!(
+            parse_singbox(&string_pem).is_some(),
+            "single-string PEM config"
+        );
         for key in [
             "tls_enabled",
             "tls_insecure",
@@ -1339,9 +1349,18 @@ mod singbox_tls_schema_tests {
                 "ech",
                 serde_json::json!({"enabled": true, "config": ["-----BEGIN ECH CONFIGS-----", "not-base64!", "-----END ECH CONFIGS-----"]}),
             ),
-            ("ech", serde_json::json!({"enabled": true, "config": ["AQIDBA=="]})),
-            ("ech", serde_json::json!({"enabled": true, "config": ["-----BEGIN CERTIFICATE-----", "AQIDBA==", "-----END CERTIFICATE-----"]})),
-            ("ech", serde_json::json!({"enabled": true, "config": ["-----BEGIN ECH CONFIGS-----", "AQIDBA==", "-----END ECH CONFIGS-----", "trailing"]})),
+            (
+                "ech",
+                serde_json::json!({"enabled": true, "config": ["AQIDBA=="]}),
+            ),
+            (
+                "ech",
+                serde_json::json!({"enabled": true, "config": ["-----BEGIN CERTIFICATE-----", "AQIDBA==", "-----END CERTIFICATE-----"]}),
+            ),
+            (
+                "ech",
+                serde_json::json!({"enabled": true, "config": ["-----BEGIN ECH CONFIGS-----", "AQIDBA==", "-----END ECH CONFIGS-----", "trailing"]}),
+            ),
             (
                 "ech",
                 serde_json::json!({"enabled": true, "config": ["-----BEGIN ECH CONFIGS-----", "AQ==", "-----END ECH CONFIGS-----"], "config_path": "/tmp/ech.json"}),
@@ -1389,7 +1408,11 @@ mod singbox_tls_schema_tests {
         let parsed = parse_singbox(&outbound).expect("listable CA certificate lines");
         assert_eq!(
             parsed.option("tls_certificate"),
-            Some(&serde_json::json!(["-----BEGIN CERTIFICATE-----", "AQIDBA==", "-----END CERTIFICATE-----"]))
+            Some(&serde_json::json!([
+                "-----BEGIN CERTIFICATE-----",
+                "AQIDBA==",
+                "-----END CERTIFICATE-----"
+            ]))
         );
     }
 
@@ -1440,19 +1463,37 @@ mod singbox_tls_schema_tests {
                 ("record_fragment", serde_json::json!(true)),
                 ("spoof", serde_json::json!("spoof.fixture.invalid")),
                 ("spoof_method", serde_json::json!("wrong-checksum")),
-                ("certificate_public_key_sha256", serde_json::json!("AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=")),
-                ("cipher_suites", serde_json::json!(["TLS_AES_128_GCM_SHA256"])),
+                (
+                    "certificate_public_key_sha256",
+                    serde_json::json!("AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="),
+                ),
+                (
+                    "cipher_suites",
+                    serde_json::json!(["TLS_AES_128_GCM_SHA256"]),
+                ),
                 ("curve_preferences", serde_json::json!(["X25519"])),
-                ("client_certificate", serde_json::json!("synthetic-client-cert")),
-                ("client_certificate_path", serde_json::json!("/tmp/client.pem")),
+                (
+                    "client_certificate",
+                    serde_json::json!("synthetic-client-cert"),
+                ),
+                (
+                    "client_certificate_path",
+                    serde_json::json!("/tmp/client.pem"),
+                ),
                 ("client_key", serde_json::json!("synthetic-client-key")),
                 ("client_key_path", serde_json::json!("/tmp/client.key")),
                 ("fragment", serde_json::json!(true)),
                 ("kernel_tx", serde_json::json!(true)),
                 ("kernel_rx", serde_json::json!(true)),
                 ("ech", serde_json::json!({"enabled": true})),
-                ("utls", serde_json::json!({"enabled": true, "fingerprint": "chrome"})),
-                ("reality", serde_json::json!({"enabled": true, "public_key": "synthetic"})),
+                (
+                    "utls",
+                    serde_json::json!({"enabled": true, "fingerprint": "chrome"}),
+                ),
+                (
+                    "reality",
+                    serde_json::json!({"enabled": true, "public_key": "synthetic"}),
+                ),
             ] {
                 let mut invalid = valid.clone();
                 invalid["tls"][key] = value;
@@ -1497,10 +1538,14 @@ mod singbox_tls_schema_tests {
 
     #[test]
     fn singbox_go_duration_fields_accept_compound_values_and_reject_malformed_values() {
-        for valid in ["0", "0s", "500ms", "1m30s", "1.5h", "250us", "2µs", "1ns", "2d"] {
+        for valid in [
+            "0", "0s", "500ms", "1m30s", "1.5h", "250us", "2µs", "1ns", "2d",
+        ] {
             assert!(valid_go_duration_text(valid), "{valid}");
         }
-        for invalid in ["", "15", "1", "s", "1x", "1ss", "1..2s", "1 s", "NaNs", "1e3s"] {
+        for invalid in [
+            "", "15", "1", "s", "1x", "1ss", "1..2s", "1 s", "NaNs", "1e3s",
+        ] {
             assert!(!valid_go_duration_text(invalid), "{invalid}");
         }
 
@@ -1573,7 +1618,9 @@ mod singbox_tls_schema_tests {
         );
         assert_eq!(
             parsed.option("tls_reality"),
-            Some(&serde_json::json!({"enabled": false, "public_key": "synthetic-public-key", "short_id": "a1b2"}))
+            Some(
+                &serde_json::json!({"enabled": false, "public_key": "synthetic-public-key", "short_id": "a1b2"})
+            )
         );
 
         for invalid_tls in [
@@ -1747,7 +1794,10 @@ mod singbox_tls_schema_tests {
             assert!(parse_singbox(&valid).is_some(), "{protocol}");
             let mut invalid = valid;
             invalid["transport"]["path"] = Value::String("/extra".into());
-            assert!(parse_singbox(&invalid).is_none(), "{protocol} extra QUIC field");
+            assert!(
+                parse_singbox(&invalid).is_none(),
+                "{protocol} extra QUIC field"
+            );
         }
     }
 
@@ -1927,7 +1977,10 @@ mod singbox_tls_schema_tests {
         );
         assert_eq!(
             parsed.option("http_hosts"),
-            Some(&serde_json::json!(["front.fixture.invalid", "backup.fixture.invalid"]))
+            Some(&serde_json::json!([
+                "front.fixture.invalid",
+                "backup.fixture.invalid"
+            ]))
         );
 
         let upgrade = serde_json::json!({

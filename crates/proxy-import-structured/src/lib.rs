@@ -149,15 +149,20 @@ pub fn parse_profile_detailed(input: &str) -> Result<ParsedProfile, ProfileError
     if ["log", "ntp", "certificate"]
         .into_iter()
         .any(|key| root.get(key).is_some_and(|value| !value.is_object()))
-        || ["certificate_providers", "http_clients", "network_namespaces", "services"]
-            .into_iter()
-            .any(|key| {
-                root.get(key).is_some_and(|value| {
-                    value
-                        .as_array()
-                        .is_none_or(|items| items.len() > MAX_OUTBOUND_ENTRIES)
-                })
+        || [
+            "certificate_providers",
+            "http_clients",
+            "network_namespaces",
+            "services",
+        ]
+        .into_iter()
+        .any(|key| {
+            root.get(key).is_some_and(|value| {
+                value
+                    .as_array()
+                    .is_none_or(|items| items.len() > MAX_OUTBOUND_ENTRIES)
             })
+        })
     {
         return Err(ProfileError::InvalidProfileSection);
     }

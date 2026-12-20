@@ -2011,13 +2011,13 @@ fn valid_xhttp_headers(value: Option<&Value>) -> bool {
     value.is_none_or(|value| {
         value.as_mapping().is_some_and(|headers| {
             headers.iter().all(|(key, value)| {
-                key.as_str().is_some_and(|name| {
-                    !name.is_empty() && !name.chars().any(char::is_control)
-                }) && value.as_str().is_some_and(|text| {
-                    !text
-                        .chars()
-                        .any(|character| character == '\r' || character == '\n' || character == '\0')
-                })
+                key.as_str()
+                    .is_some_and(|name| !name.is_empty() && !name.chars().any(char::is_control))
+                    && value.as_str().is_some_and(|text| {
+                        !text.chars().any(|character| {
+                            character == '\r' || character == '\n' || character == '\0'
+                        })
+                    })
             })
         })
     })
@@ -2036,10 +2036,9 @@ fn valid_xhttp_range(value: &str, require_positive: bool) -> bool {
             (number, number)
         }
         [minimum, maximum] => {
-            let (Ok(minimum), Ok(maximum)) = (
-                minimum.trim().parse::<i64>(),
-                maximum.trim().parse::<i64>(),
-            ) else {
+            let (Ok(minimum), Ok(maximum)) =
+                (minimum.trim().parse::<i64>(), maximum.trim().parse::<i64>())
+            else {
                 return false;
             };
             (minimum, maximum)
@@ -2142,7 +2141,8 @@ fn valid_xhttp_reuse_settings(value: &Value) -> Option<()> {
         "h-max-reusable-secs",
     ] {
         if value.get(key).is_some_and(|item| {
-            item.as_str().is_none_or(|range| !valid_xhttp_range(range, false))
+            item.as_str()
+                .is_none_or(|range| !valid_xhttp_range(range, false))
         }) {
             return None;
         }
@@ -2209,10 +2209,10 @@ fn valid_xhttp_download_settings(value: &Value) -> Option<()> {
         .get("max-receive-buffer-per-stream")
         .is_some_and(|item| item.as_u64().is_none_or(|number| number > i32::MAX as u64))
         || value.get("port").is_some_and(|item| {
-            item.as_i64().is_none_or(|port| !(1..=u16::MAX as i64).contains(&port))
-        }) || value
-        .get("tls")
-        .is_some_and(|item| !item.is_bool())
+            item.as_i64()
+                .is_none_or(|port| !(1..=u16::MAX as i64).contains(&port))
+        })
+        || value.get("tls").is_some_and(|item| !item.is_bool())
         || value
             .get("skip-cert-verify")
             .is_some_and(|item| !item.is_bool())
@@ -2231,7 +2231,13 @@ fn valid_xhttp_download_settings(value: &Value) -> Option<()> {
     if let Some(reuse) = value.get("reuse-settings") {
         valid_xhttp_reuse_settings(reuse)?;
     }
-    for key in ["ech-opts", "shadow-tls-opts", "restls-opts", "jls-opts", "reality-opts"] {
+    for key in [
+        "ech-opts",
+        "shadow-tls-opts",
+        "restls-opts",
+        "jls-opts",
+        "reality-opts",
+    ] {
         if value.get(key).is_some_and(|item| !item.is_mapping()) {
             return None;
         }
@@ -2307,7 +2313,8 @@ fn valid_xhttp_options(value: &Value) -> Option<()> {
         ("sc-min-posts-interval-ms", true),
     ] {
         if value.get(key).is_some_and(|item| {
-            item.as_str().is_none_or(|range| !valid_xhttp_range(range, positive))
+            item.as_str()
+                .is_none_or(|range| !valid_xhttp_range(range, positive))
         }) {
             return None;
         }
@@ -2326,14 +2333,16 @@ fn valid_xhttp_options(value: &Value) -> Option<()> {
     {
         return None;
     }
-    if value.get("mode").and_then(Value::as_str).is_some_and(|mode| {
-        !matches!(mode, "auto" | "stream-one" | "stream-up" | "packet-up")
-    }) || value
-        .get("x-padding-placement")
+    if value
+        .get("mode")
         .and_then(Value::as_str)
-        .is_some_and(|placement| {
-            !matches!(placement, "queryInHeader" | "cookie" | "header" | "query")
-        })
+        .is_some_and(|mode| !matches!(mode, "auto" | "stream-one" | "stream-up" | "packet-up"))
+        || value
+            .get("x-padding-placement")
+            .and_then(Value::as_str)
+            .is_some_and(|placement| {
+                !matches!(placement, "queryInHeader" | "cookie" | "header" | "query")
+            })
         || value
             .get("x-padding-method")
             .and_then(Value::as_str)
@@ -2344,8 +2353,16 @@ fn valid_xhttp_options(value: &Value) -> Option<()> {
             .is_some_and(|table| {
                 !matches!(
                     table,
-                    "" | "uuid" | "ALPHABET" | "Alphabet" | "BASE36" | "Base62" | "HEX"
-                        | "alphabet" | "base36" | "hex" | "number"
+                    "" | "uuid"
+                        | "ALPHABET"
+                        | "Alphabet"
+                        | "BASE36"
+                        | "Base62"
+                        | "HEX"
+                        | "alphabet"
+                        | "base36"
+                        | "hex"
+                        | "number"
                 )
             })
         || value
@@ -2363,10 +2380,8 @@ fn valid_xhttp_options(value: &Value) -> Option<()> {
     {
         return None;
     }
-    let padding_obfuscation = value
-        .get("x-padding-obfs-mode")
-        .and_then(Value::as_bool)
-        == Some(true);
+    let padding_obfuscation =
+        value.get("x-padding-obfs-mode").and_then(Value::as_bool) == Some(true);
     if value.get("x-padding-placement").is_some() && !padding_obfuscation {
         return None;
     }

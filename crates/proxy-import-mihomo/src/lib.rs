@@ -1663,7 +1663,9 @@ mod tests {
             true
         );
         assert_eq!(
-            parsed.nodes[0].option("type").and_then(serde_json::Value::as_str),
+            parsed.nodes[0]
+                .option("type")
+                .and_then(serde_json::Value::as_str),
             Some("xhttp")
         );
     }
@@ -1732,7 +1734,11 @@ mod tests {
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert_eq!(parsed.nodes.len() == 1, expected, "{table} {length}");
-            assert_eq!(parsed.skipped.len(), usize::from(!expected), "{table} {length}");
+            assert_eq!(
+                parsed.skipped.len(),
+                usize::from(!expected),
+                "{table} {length}"
+            );
         }
     }
 
