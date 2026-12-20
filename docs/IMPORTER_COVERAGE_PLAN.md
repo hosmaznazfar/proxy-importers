@@ -1544,3 +1544,43 @@ The parser records path data without claiming that a particular protocol consume
 | 840 | Regression and docs | Add default-port and Realm credential tests. |
 
 Multi-port authority parsing is explicitly not included in this batch and remains a separate follow-up because the normalized node currently requires one numeric port.
+
+
+## Step 30 — Hysteria 2 multi-port URI authority (Steps 841–870, 2026-12-20)
+
+**Status:** implementation and regression coverage committed; local maintainer verification pending.
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 841 | Upstream port syntax | Audit Hysteria client multi-port address format. |
+| 842 | Individual ports | Accept comma-separated single ports. |
+| 843 | Port ranges | Accept ascending start-end ranges. |
+| 844 | Mixed lists | Accept individual ports and ranges in one authority. |
+| 845 | First port | Select first list member/start as normalized numeric node port. |
+| 846 | Source preservation | Retain complete original authority list in uri_server_ports. |
+| 847 | IPv4/domain authority | Parse multi-port after domain/IPv4 host. |
+| 848 | IPv6 authority | Parse multi-port after bracketed IPv6 host. |
+| 849 | Empty list item | Reject leading/trailing/doubled commas. |
+| 850 | Empty range endpoint | Reject missing range start/end. |
+| 851 | Reversed range | Reject start greater than end. |
+| 852 | Port zero | Reject zero in any list/range. |
+| 853 | Port overflow | Reject values above 65535. |
+| 854 | Whitespace | Reject whitespace within authority port list. |
+| 855 | Multiple hyphens | Reject malformed range tokens. |
+| 856 | Explicit single port | Keep ordinary single-port URL parsing unchanged. |
+| 857 | Default port | Keep 443 default when no port is supplied. |
+| 858 | Realm exclusion | Reject multi-port authority in Hysteria Realm mode. |
+| 859 | Query coexistence | Preserve query parameters with rewritten parser authority. |
+| 860 | Fragment coexistence | Preserve display fragment. |
+| 861 | Userinfo coexistence | Preserve percent-decoded Hysteria auth. |
+| 862 | Original URL | Preserve exact source URL. |
+| 863 | Source-native field | Keep port list in uri_server_ports rather than pretending it is a scalar port. |
+| 864 | Warning | Warn that adapters must consume uri_server_ports for actual hopping. |
+| 865 | Adapter boundary | Do not claim existing adapters apply hopping. |
+| 866 | Invalid fixture set | Cover malformed lists and ranges. |
+| 867 | IPv6 fixture | Cover bracketed IPv6 with port range. |
+| 868 | Mixed fixture | Cover mixed individual/range sequence. |
+| 869 | Documentation | Record URI syntax and compatibility warning. |
+| 870 | Regression and docs | Add parser and import-report tests. |
+
+Port hopping is preserved as data only; the importer does not change networking or select random ports.
