@@ -17,7 +17,7 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
     let port = url
         .port_or_known_default()
         .or_else(|| match url.scheme() {
-            "naive+https" | "naive+quic" | "hysteria2" | "hy2" | "hysteria2+realm" => Some(443),
+            "naive+https" | "naive+quic" | "hysteria2" | "hy2" | "hysteria2+realm" | "anytls" => Some(443),
             "hysteria2+realm+http" => Some(80),
             _ => None,
         })
@@ -152,6 +152,14 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
             });
         }
     }
+    if protocol == Protocol::AnyTls
+        && last_vless_value(&entries, "insecure").is_some_and(|value| value == "1")
+    {
+        entries.push(OptionEntry {
+            key: "insecure".into(),
+            value: serde_json::Value::Bool(true),
+        });
+    }
     // Keep semantics encoded in non-canonical client schemes instead of
     // flattening every alias into an indistinguishable protocol node.
     let source_scheme = input
@@ -212,7 +220,7 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
         Protocol::Vless | Protocol::Vmess => {
             (non_empty_secret(username), password.map(SecretString::new))
         }
-        Protocol::Trojan => (None, non_empty_secret(password.unwrap_or(username))),
+        Protocol::Trojan => (None, non_empty_secret(combine_userinfo(username, password))),
         Protocol::Hysteria2 if hysteria2_realm => {
             if username.trim().is_empty() || password.is_some() || url.path() == "/" {
                 return Err(ParseError::InvalidCredentials);
@@ -224,7 +232,7 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
                 .ok_or(ParseError::InvalidCredentials)?;
             (None, Some(SecretString::new(auth)))
         }
-        Protocol::Hysteria2 => (None, non_empty_secret(password.unwrap_or(username))),
+        Protocol::Hysteria2 => (None, non_empty_secret(combine_userinfo(username, password))),
         Protocol::Hysteria => {
             let auth = entries
                 .iter()
@@ -237,7 +245,7 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
         Protocol::Tuic | Protocol::Juicity => {
             (non_empty_secret(username), password.map(SecretString::new))
         }
-        Protocol::AnyTls => (None, non_empty_secret(username)),
+        Protocol::AnyTls => (None, non_empty_secret(combine_userinfo(username, password))),
         Protocol::Snell
         | Protocol::ShadowTls
         | Protocol::Ssh
@@ -561,6 +569,13 @@ fn decode_component(value: &str) -> Result<String, ParseError> {
         .map_err(|_| ParseError::InvalidCredentials)
 }
 
+fn combine_userinfo(username: String, password: Option<String>) -> String {
+    match password {
+        Some(password) => format!("{username}:{password}"),
+        None => username,
+    }
+}
+
 fn non_empty_secret(value: String) -> Option<SecretString> {
     (!value.is_empty()).then(|| SecretString::new(value))
 }
@@ -645,6 +660,39 @@ mod tests {
         assert_eq!(node.option("up_mbps"), Some(&serde_json::json!("50")));
         assert_eq!(node.option("down_mbps"), Some(&serde_json::json!("80")));
         assert!(node.option("insecure").is_none());
+    }
+
+    #[test]
+    fn preserves_colon_credentials_for_hysteria2_trojan_and_anytls() {
+        let hysteria2 = parse(
+            "hysteria2://username:password@example.com",
+            Protocol::Hysteria2,
+        ).unwrap();
+        assert_eq!(hysteria2.port, 443);
+        assert_eq!(hysteria2.secret.as_ref().map(SecretString::expose), Some("username:password"));
+
+        let trojan = parse(
+            "trojan://password:with:colons@example.com:443",
+            Protocol::Trojan,
+        ).unwrap();
+        assert_eq!(trojan.secret.as_ref().map(SecretString::expose), Some("password:with:colons"));
+
+        let anytls = parse(
+            "anytls://username:password@example.com?insecure=1",
+            Protocol::AnyTls,
+        ).unwrap();
+        assert_eq!(anytls.port, 443);
+        assert_eq!(anytls.secret.as_ref().map(SecretString::expose), Some("username:password"));
+        assert_eq!(anytls.option("insecure"), Some(&serde_json::json!(true)));
+    }
+
+    #[test]
+    fn accepts_percent_encoded_colon_in_single_component_auth() {
+        let node = parse(
+            "hysteria2://username%3Apassword@example.com:443",
+            Protocol::Hysteria2,
+        ).unwrap();
+        assert_eq!(node.secret.as_ref().map(SecretString::expose), Some("username:password"));
     }
 
     #[test]
