@@ -164,7 +164,7 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
         "naive+quic" => Some(("transport", "quic")),
         "socks4" => Some(("socks_version", "4")),
         "socks4a" => Some(("socks_version", "4a")),
-        "socks5" | "socks5h" => Some(("socks_version", "5")),
+        "socks" | "socks5" | "socks5h" => Some(("socks_version", "5")),
         "hysteria2+realm" => Some(("url_variant", "realm")),
         "hysteria2+realm+http" => Some(("url_variant", "realm+http")),
         _ => None,
