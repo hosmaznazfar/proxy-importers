@@ -1677,6 +1677,8 @@ mod tests {
             "headers: { X-Test: \"bad\\r\\nvalue\" }",
             "headers: { \"bad\\nname\": value }",
             "download-settings: { reuse-settings: { unknown: true } }",
+            "download-settings: { ech-opts: { config: not-base64! } }",
+            "download-settings: { certificate: only-certificate }",
             "unknown-xhttp-option: true",
             "x-padding-bytes: \"100-50\"",
             "sc-max-each-post-bytes: \"0\"",
