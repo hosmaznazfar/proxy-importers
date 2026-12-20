@@ -723,13 +723,18 @@ mod tests {
             "traffic-pattern: not-base64!",
             "traffic-pattern: 123",
         ] {
+            let port = if fields.starts_with("port:") {
+                ""
+            } else {
+                "    port: 443\n"
+            };
             let transport = if fields.starts_with("transport:") {
                 ""
             } else {
                 "    transport: TCP\n"
             };
             let yaml = format!(
-                "proxies:\n  - name: invalid-mieru\n    type: mieru\n    server: mieru.fixture.invalid\n    port: 443\n    username: synthetic-user\n    password: synthetic-password\n{transport}    {fields}\n"
+                "proxies:\n  - name: invalid-mieru\n    type: mieru\n    server: mieru.fixture.invalid\n{port}    username: synthetic-user\n    password: synthetic-password\n{transport}    {fields}\n"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert!(parsed.nodes.is_empty(), "{fields}");
