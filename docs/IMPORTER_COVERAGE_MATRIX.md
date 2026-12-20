@@ -430,3 +430,8 @@ Generic URI parser now retains non-root path segments in a source-native `uri_pa
 ### SOCKS share-link alias update (2026-12-20)
 
 The generic URI parser now records explicit `socks_version=5` for `socks5://` and `socks5h://`, plus `remote_dns=true` for SOCKS5h. SOCKS4 and SOCKS4a remain distinct. This is source URI semantic preservation, not a destination-core support claim.
+
+
+### NaiveProxy URI update (2026-12-20)
+
+The generic share-link parser applies default port 443 for both `naive+https` and `naive+quic` when omitted, based on the NaiveProxy URI specification. Query options such as padding and extra-headers remain source-native values; no Naive runtime behavior is implied.
