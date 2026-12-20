@@ -1117,3 +1117,13 @@ Pinned evidence:
 - [Hysteria2 URI scheme](https://v2.hysteria.network/docs/developers/URI-Scheme/)
 
 Trojan, Hysteria2 and AnyTLS use the complete decoded URI userinfo as their authentication string. When a raw colon causes the URL parser to split username/password, the importer now rejoins them with the colon instead of dropping the username component. Percent-encoded colons remain a single component and are preserved. AnyTLS now defaults to port 443, and `insecure=1` maps to boolean `insecure=true`; the existing `peer`-to-SNI alias remains. No authentication is attempted.
+
+
+## NaiveProxy HTTPS/QUIC URI semantics — Steps 1411–1440
+
+Pinned evidence:
+- [v2rayN NaiveFmt](https://github.com/2dust/v2rayN/blob/master/v2rayN/ServiceLib/Handler/Fmt/NaiveFmt.cs)
+- [v2rayN NaiveFmt tests](https://github.com/2dust/v2rayN/blob/master/v2rayN/ServiceLib.Tests/Fmt/NaiveFmtTests.cs)
+- [v2rayN Naive userinfo tests](https://github.com/2dust/v2rayN/blob/master/v2rayN/ServiceLib.Tests/Fmt/NaiveFmtUserInfoTests.cs)
+
+The parser applies port 443 when omitted for both `naive+https` and `naive+quic`, preserves the transport distinction, and marks QUIC with `naive_quic=true`. Userinfo is split before percent decoding: `username:password` populates both fields, while a single userinfo component is the password with no username. Positive `insecure-concurrency` is preserved as a numeric canonical option. Query/fragment values remain retained; no Naive connection is attempted.
