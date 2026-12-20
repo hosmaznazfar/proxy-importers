@@ -269,3 +269,8 @@ TLSMirror is now restricted to VMess with TLS enabled, and its required primary 
 ### Mihomo TLSMirror cipher and watermark fields (Step 46)
 
 TLSMirror explicit-nonce cipher suites now require a bounded array of uint16 values, and sequence-watermarking-enabled requires a boolean. Runtime cipher negotiation and watermarking are outside importer scope. Maintainer verification pending.
+
+
+### Mihomo TLSMirror timing and connection options (Step 47)
+
+TLSMirror's two nanosecond fields, transport-layer-padding enabled flag, and connection-enrolment outbound tag strings now receive structural validation. Values are preserved but not executed or graph-resolved. Maintainer verification pending.
