@@ -693,7 +693,7 @@ pub(super) fn valid_singbox_openvpn_client_endpoint(value: &Value) -> bool {
         return false;
     }
     for key in [
-        "mode", "network", "topology", "username", "password", "auth_retry",
+        "server", "mode", "network", "topology", "username", "password", "auth_retry",
         "static_challenge", "static_key_path", "key_direction", "cipher",
         "data_ciphers_fallback", "auth", "mss_fix_mode", "compression",
         "compression_lzo", "allow_compression", "name",
@@ -781,8 +781,17 @@ pub(super) fn valid_singbox_openvpn_client_endpoint(value: &Value) -> bool {
     {
         return false;
     }
-    if let Some(server) = value.get("server") {
-        if server.as_str().is_none_or(|server| !valid_singbox_server(server))
+    if value.get("server_port").is_some_and(|port| {
+        port.as_u64().is_none_or(|port| port > u16::MAX as u64)
+    }) {
+        return false;
+    }
+    let server = value
+        .get("server")
+        .and_then(Value::as_str)
+        .filter(|server| !server.is_empty());
+    if let Some(server) = server {
+        if !valid_singbox_server(server)
             || value.get("servers").is_some()
             || value
                 .get("server_port")
@@ -792,9 +801,6 @@ pub(super) fn valid_singbox_openvpn_client_endpoint(value: &Value) -> bool {
             return false;
         }
     } else {
-        if value.get("server_port").is_some() {
-            return false;
-        }
         let Some(servers) = value.get("servers").and_then(Value::as_array) else {
             return false;
         };
