@@ -387,3 +387,6 @@ Append one entry for each meaningful implementation commit. Record the repositor
 
 
 | 2026-12-20 | Step 46 | Validate TLSMirror explicit-nonce-ciphersuites as a bounded uint16 sequence and sequence-watermarking-enabled as boolean | `d6d1dde6`, `68850c42` | Based on the official TLSMirror field reference; no TLS carrier or watermark runtime behavior implied. Maintainer verification pending. |
+
+
+| 2026-12-20 | Step 47 | Validate TLSMirror nanosecond timing object, transport-layer-padding boolean, and connection-enrolment outbound tag strings | `b5cf99bc`, `3a978115` | Based on official TLSMirror nested-field documentation; timing behavior and outbound references are not executed/resolved. Maintainer verification pending. |
