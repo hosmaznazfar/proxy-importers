@@ -3,9 +3,10 @@
 mod schemes;
 
 use base64::Engine as _;
+use serde_json::Value;
 use thiserror::Error;
 
-use proxy_import_model::{Protocol, ProxyNode};
+use proxy_import_model::{OptionEntry, Protocol, ProxyNode, SecretString};
 
 /// Errors returned while parsing a proxy URL.
 #[derive(Debug, Error, Eq, PartialEq)]
@@ -22,6 +23,8 @@ pub enum ParseError {
     InvalidVmessPayload,
     #[error("the URL contains an invalid port")]
     InvalidPort,
+    #[error("the v2rayN profile type cannot be represented as a proxy node")]
+    UnsupportedProfileType,
 }
 
 /// Parse one supported proxy URL into a normalized node.
@@ -42,6 +45,9 @@ pub fn parse_proxy_url_with_warnings(
         .map(|(scheme, _)| scheme)
         .ok_or(ParseError::MalformedUrl)?;
 
+    if scheme.eq_ignore_ascii_case("v2rayn") {
+        return parse_v2rayn_internal_url(input);
+    }
     let protocol = Protocol::from_scheme(scheme).ok_or(ParseError::UnsupportedScheme)?;
 
     match protocol {
@@ -197,12 +203,238 @@ fn report_nodes(nodes: &[ProxyNode], report: &mut proxy_import_report::ImportRep
 }
 
 
+
+fn parse_v2rayn_internal_url(input: &str) -> Result<(ProxyNode, Option<&'static str>), ParseError> {
+    let (_, payload) = input.split_once("://").ok_or(ParseError::MalformedUrl)?;
+    let (type_name, encoded) = payload.split_once('/').ok_or(ParseError::MalformedUrl)?;
+    if type_name.is_empty() || encoded.is_empty() || encoded.contains(['?', '#', '/']) {
+        return Err(ParseError::MalformedUrl);
+    }
+    let decoded = base64::engine::general_purpose::URL_SAFE_NO_PAD
+        .decode(encoded)
+        .or_else(|_| base64::engine::general_purpose::URL_SAFE.decode(encoded))
+        .map_err(|_| ParseError::InvalidCredentials)?;
+    let value: Value = serde_json::from_slice(&decoded).map_err(|_| ParseError::InvalidCredentials)?;
+    let object = value.as_object().ok_or(ParseError::InvalidCredentials)?;
+
+    const ALLOWED: &[&str] = &[
+        "IndexId", "ConfigType", "CoreType", "ConfigVersion", "Subid", "IsSub",
+        "PreSocksPort", "DisplayLog", "Remarks", "Address", "Port", "Password",
+        "Username", "Network", "HeaderType", "RequestHost", "Path", "StreamSecurity",
+        "AllowInsecure", "Sni", "Alpn", "Fingerprint", "PublicKey", "ShortId",
+        "SpiderX", "Mldsa65Verify", "Extra", "MuxEnabled", "Cert", "CertSha",
+        "EchConfigList", "VerifyPeerCertByName", "Finalmask", "ProtoExtra",
+        "TransportExtra", "Ports", "AlterId", "Flow", "Id", "Security",
+        "ProtoExtraObj", "TransportExtraObj",
+    ];
+    if object.keys().any(|key| !ALLOWED.contains(&key.as_str())) {
+        return Err(ParseError::InvalidCredentials);
+    }
+    for key in [
+        "IndexId", "Subid", "Remarks", "Address", "Password", "Username", "Network",
+        "HeaderType", "RequestHost", "Path", "StreamSecurity", "AllowInsecure", "Sni",
+        "Alpn", "Fingerprint", "PublicKey", "ShortId", "SpiderX", "Mldsa65Verify",
+        "Extra", "Cert", "CertSha", "EchConfigList", "VerifyPeerCertByName",
+        "Finalmask", "ProtoExtra", "TransportExtra", "Ports", "Flow", "Id", "Security",
+    ] {
+        if object.get(key).is_some_and(|field| !field.is_string()) {
+            return Err(ParseError::InvalidCredentials);
+        }
+    }
+    for key in ["ConfigType", "CoreType", "ConfigVersion", "Port", "PreSocksPort", "AlterId"] {
+        if object.get(key).is_some_and(|field| !field.as_i64().is_some()) {
+            return Err(ParseError::InvalidCredentials);
+        }
+    }
+    for key in ["IsSub", "DisplayLog", "MuxEnabled"] {
+        if object.get(key).is_some_and(|field| !field.is_boolean()) {
+            return Err(ParseError::InvalidCredentials);
+        }
+    }
+    if object.get("ProtoExtraObj").is_some_and(|field| !field.is_object())
+        || object.get("TransportExtraObj").is_some_and(|field| !field.is_object())
+        || (object.contains_key("ProtoExtraObj") && object.contains_key("ProtoExtra"))
+        || (object.contains_key("TransportExtraObj") && object.contains_key("TransportExtra"))
+    {
+        return Err(ParseError::InvalidCredentials);
+    }
+
+    let config_version = object.get("ConfigVersion").and_then(Value::as_i64);
+    if config_version != Some(4) {
+        return Err(ParseError::UnsupportedProfileType);
+    }
+    let config_type = object.get("ConfigType").and_then(Value::as_i64)
+        .ok_or(ParseError::InvalidCredentials)?;
+    let protocol = match (type_name.to_ascii_lowercase().as_str(), config_type) {
+        ("vmess", 1) => Protocol::Vmess,
+        ("shadowsocks", 3) => Protocol::Shadowsocks,
+        ("socks", 4) => Protocol::Socks,
+        ("vless", 5) => Protocol::Vless,
+        ("trojan", 6) => Protocol::Trojan,
+        ("hysteria2", 7) => Protocol::Hysteria2,
+        ("tuic", 8) => Protocol::Tuic,
+        ("wireguard", 9) => Protocol::WireGuard,
+        ("http", 10) => Protocol::Http,
+        ("anytls", 11) => Protocol::AnyTls,
+        ("naive", 12) => Protocol::Naive,
+        ("masque", 14) => Protocol::Masque,
+        ("custom" | "outbound" | "policygroup" | "proxychain", _) => {
+            return Err(ParseError::UnsupportedProfileType);
+        }
+        _ => return Err(ParseError::InvalidCredentials),
+    };
+    if object.get("CoreType").is_some_and(|core| !matches!(core.as_i64(), Some(2 | 24))) {
+        return Err(ParseError::UnsupportedProfileType);
+    }
+
+    let server = object.get("Address").and_then(Value::as_str)
+        .filter(|server| !server.trim().is_empty() && !server.chars().any(char::is_whitespace))
+        .ok_or(ParseError::MissingServerOrPort)?
+        .to_owned();
+    let port = object.get("Port").and_then(Value::as_i64)
+        .filter(|port| (1..=u16::MAX as i64).contains(port))
+        .ok_or(ParseError::InvalidPort)? as u16;
+    let name = object.get("Remarks").and_then(Value::as_str)
+        .filter(|name| !name.is_empty()).map(str::to_owned);
+    let username = object.get("Username").and_then(Value::as_str).unwrap_or_default();
+    let password = object.get("Password").and_then(Value::as_str).unwrap_or_default();
+
+    let proto_extra = parse_v2rayn_extra(object, "ProtoExtraObj", "ProtoExtra")?;
+    let transport_extra = parse_v2rayn_extra(object, "TransportExtraObj", "TransportExtra")?;
+    let mut entries = Vec::new();
+    push_v2rayn_string_option(&mut entries, object, "Network", "network");
+    push_v2rayn_string_option(&mut entries, object, "StreamSecurity", "security");
+    push_v2rayn_string_option(&mut entries, object, "Sni", "sni");
+    push_v2rayn_string_option(&mut entries, object, "Alpn", "alpn");
+    push_v2rayn_string_option(&mut entries, object, "Fingerprint", "fp");
+    push_v2rayn_string_option(&mut entries, object, "PublicKey", "pbk");
+    push_v2rayn_string_option(&mut entries, object, "ShortId", "sid");
+    push_v2rayn_string_option(&mut entries, object, "SpiderX", "spx");
+    push_v2rayn_string_option(&mut entries, object, "Mldsa65Verify", "pqv");
+    push_v2rayn_string_option(&mut entries, object, "AllowInsecure", "insecure");
+    push_v2rayn_string_option(&mut entries, object, "HeaderType", "headerType");
+    push_v2rayn_string_option(&mut entries, object, "RequestHost", "host");
+    push_v2rayn_string_option(&mut entries, object, "Path", "path");
+    push_v2rayn_string_option(&mut entries, object, "Extra", "extra");
+    push_v2rayn_string_option(&mut entries, object, "Cert", "certificate");
+    push_v2rayn_string_option(&mut entries, object, "CertSha", "certificate_sha256");
+    push_v2rayn_string_option(&mut entries, object, "EchConfigList", "ech");
+    push_v2rayn_string_option(&mut entries, object, "VerifyPeerCertByName", "verify_peer_cert_by_name");
+    push_v2rayn_string_option(&mut entries, object, "Ports", "ports");
+    push_v2rayn_string_option(&mut entries, object, "Flow", "flow");
+    push_v2rayn_string_option(&mut entries, object, "Security", "legacy_security");
+    push_v2rayn_string_option(&mut entries, object, "Id", "legacy_id");
+    push_v2rayn_string_option(&mut entries, object, "Finalmask", "finalmask");
+    for (source, target) in [
+        ("AlterId", "alter_id"),
+        ("CoreType", "core_type"),
+        ("PreSocksPort", "pre_socks_port"),
+        ("MuxEnabled", "mux_enabled"),
+    ] {
+        if let Some(value) = object.get(source) {
+            entries.push(OptionEntry { key: target.into(), value: value.clone() });
+        }
+    }
+    entries.push(OptionEntry {
+        key: "v2rayn_config_type".into(),
+        value: Value::String(type_name.to_ascii_lowercase()),
+    });
+    entries.push(OptionEntry {
+        key: "v2rayn_config_version".into(),
+        value: Value::Number(config_version.unwrap_or_default().into()),
+    });
+    if let Some(extra) = proto_extra {
+        entries.push(OptionEntry { key: "v2rayn_proto_extra".into(), value: extra });
+    }
+    if let Some(extra) = transport_extra {
+        entries.push(OptionEntry { key: "v2rayn_transport_extra".into(), value: extra });
+    }
+
+    let (identity, secret) = match protocol {
+        Protocol::Vmess | Protocol::Vless => (non_empty_secret(password.to_owned()), None),
+        Protocol::Shadowsocks => {
+            let method = proto_extra_method(object);
+            (method.map(SecretString::new), non_empty_secret(password.to_owned()))
+        }
+        Protocol::Socks | Protocol::Http | Protocol::Naive => (
+            non_empty_secret(username.to_owned()),
+            non_empty_secret(password.to_owned()),
+        ),
+        Protocol::Tuic => (
+            non_empty_secret(username.to_owned()),
+            non_empty_secret(password.to_owned()),
+        ),
+        Protocol::WireGuard => (
+            proto_extra.as_ref().and_then(|extra| extra.get("WgPublicKey"))
+                .and_then(Value::as_str).map(|key| SecretString::new(key.to_owned())),
+            non_empty_secret(password.to_owned()),
+        ),
+        Protocol::Trojan | Protocol::Hysteria2 | Protocol::AnyTls | Protocol::Masque => {
+            (None, non_empty_secret(password.to_owned()))
+        }
+        _ => (non_empty_secret(username.to_owned()), non_empty_secret(password.to_owned())),
+    };
+    let mut options = std::collections::BTreeMap::new();
+    for entry in &entries {
+        if let Some(value) = entry.value.as_str() {
+            options.insert(entry.key.clone(), value.to_owned());
+        }
+    }
+    let node = ProxyNode::new(
+        protocol,
+        server,
+        port,
+        name,
+        identity,
+        secret,
+        options,
+        SecretString::new(input),
+    ).with_option_entries(entries);
+    Ok((node, Some("v2rayN internal profile imported; protocol and transport extension objects are retained as source-native data and require destination-core compatibility checks.")))
+}
+
+fn parse_v2rayn_extra(
+    object: &serde_json::Map<String, Value>,
+    object_key: &str,
+    string_key: &str,
+) -> Result<Option<Value>, ParseError> {
+    if let Some(value) = object.get(object_key) {
+        return value.is_object().then(|| value.clone()).map(Some).ok_or(ParseError::InvalidCredentials);
+    }
+    let Some(value) = object.get(string_key).and_then(Value::as_str).filter(|value| !value.is_empty()) else {
+        return Ok(None);
+    };
+    let parsed: Value = serde_json::from_str(value).map_err(|_| ParseError::InvalidCredentials)?;
+    parsed.is_object().then_some(Some(parsed)).ok_or(ParseError::InvalidCredentials)
+}
+
+fn proto_extra_method(object: &serde_json::Map<String, Value>) -> Option<String> {
+    object.get("ProtoExtraObj")
+        .and_then(|extra| extra.get("SsMethod"))
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+}
+
+fn push_v2rayn_string_option(
+    entries: &mut Vec<OptionEntry>,
+    object: &serde_json::Map<String, Value>,
+    source: &str,
+    target: &str,
+) {
+    if let Some(value) = object.get(source).and_then(Value::as_str).filter(|value| !value.is_empty()) {
+        entries.push(OptionEntry {
+            key: target.into(),
+            value: Value::String(value.to_owned()),
+        });
+    }
+}
+
 fn has_supported_scheme(text: &str) -> bool {
     text.lines()
         .map(str::trim)
         .filter(|line| !line.is_empty() && !line.starts_with('#'))
         .filter_map(|line| line.split_once("://").map(|(scheme, _)| scheme))
-        .any(|scheme| Protocol::from_scheme(scheme).is_some())
+        .any(|scheme| (scheme.eq_ignore_ascii_case("v2rayn") || Protocol::from_scheme(scheme).is_some()))
 }
 
 fn has_parseable_share_link(text: &str) -> bool {
@@ -261,6 +493,7 @@ impl Importer for ShareLinkImporter {
                 "snell://".into(),
                 "ssh://".into(),
                 "base64-encoded share-link subscription".into(),
+                "v2rayn://".into(),
             ],
         }
     }
@@ -364,6 +597,7 @@ impl Importer for ShareLinkImporter {
                             "VMess payload could not be decoded as valid JSON".into()
                         }
                         ParseError::InvalidPort => "URL contains an invalid port".into(),
+                        ParseError::UnsupportedProfileType => "v2rayN internal profile type or core cannot be represented by a standalone proxy node".into(),
                     },
                 }),
             }
