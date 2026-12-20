@@ -1,5 +1,7 @@
 use std::collections::BTreeMap;
 
+use base64::Engine as _;
+
 use percent_encoding::percent_decode_str;
 use url::Url;
 
@@ -39,6 +41,9 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
         .unwrap_or_default();
     if protocol == Protocol::Hysteria2 {
         normalize_hysteria2_uri_options(&mut entries);
+    }
+    if protocol == Protocol::Juicity {
+        normalize_juicity_uri_options(&mut entries)?;
     }
     if protocol == Protocol::Naive {
         if input.split_once("://").is_some_and(|(scheme, _)| scheme.eq_ignore_ascii_case("naive+quic")) {
@@ -259,8 +264,14 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
                 .map(str::to_owned);
             (None, auth.map(SecretString::new))
         }
-        Protocol::Tuic | Protocol::Juicity => {
+        Protocol::Tuic => {
             (non_empty_secret(username), password.map(SecretString::new))
+        }
+        Protocol::Juicity => {
+            if !valid_juicity_uuid(&username) || password.as_deref().is_none_or(str::is_empty) {
+                return Err(ParseError::InvalidCredentials);
+            }
+            (Some(SecretString::new(username)), password.map(SecretString::new))
         }
         Protocol::AnyTls => (None, non_empty_secret(combine_userinfo(username, password))),
         Protocol::Snell
@@ -404,6 +415,72 @@ fn parse_hysteria_port_list(value: &str) -> Result<u16, ParseError> {
 }
 
 
+
+
+fn normalize_juicity_uri_options(entries: &mut Vec<OptionEntry>) -> Result<(), ParseError> {
+    let congestion = last_vless_value(entries, "congestion_control")
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| "bbr".into());
+    if !matches!(congestion.as_str(), "bbr" | "cubic" | "new_reno") {
+        return Err(ParseError::InvalidCredentials);
+    }
+    if last_vless_value(entries, "congestion_control").is_none_or(|value| value.is_empty()) {
+        entries.push(OptionEntry {
+            key: "congestion_control".into(),
+            value: serde_json::Value::String("bbr".into()),
+        });
+    }
+
+    let allow_insecure = last_vless_value(entries, "allow_insecure");
+    if allow_insecure.as_deref().is_some_and(|value| !matches!(value, "0" | "1")) {
+        return Err(ParseError::InvalidCredentials);
+    }
+    entries.push(OptionEntry {
+        key: "insecure".into(),
+        value: serde_json::Value::Bool(allow_insecure.as_deref() == Some("1")),
+    });
+
+    let has_sni = entries.iter().rev().any(|entry| {
+        entry.key == "sni" && entry.value.as_str().is_some_and(|value| !value.is_empty())
+    });
+    if !has_sni
+        && let Some(peer) = last_vless_value(entries, "peer").filter(|peer| !peer.is_empty())
+    {
+        entries.push(OptionEntry {
+            key: "sni".into(),
+            value: serde_json::Value::String(peer),
+        });
+    }
+
+    if let Some(pin) = last_vless_value(entries, "pinned_certchain_sha256")
+        && !valid_juicity_sha256_pin(&pin)
+    {
+        return Err(ParseError::InvalidCredentials);
+    }
+    Ok(())
+}
+
+fn valid_juicity_uuid(value: &str) -> bool {
+    value.len() == 36
+        && value.chars().enumerate().all(|(index, character)| {
+            if matches!(index, 8 | 13 | 18 | 23) {
+                character == '-'
+            } else {
+                character.is_ascii_hexdigit()
+            }
+        })
+}
+
+fn valid_juicity_sha256_pin(value: &str) -> bool {
+    if value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return true;
+    }
+    base64::engine::general_purpose::STANDARD
+        .decode(value)
+        .or_else(|_| base64::engine::general_purpose::URL_SAFE.decode(value))
+        .or_else(|_| base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(value))
+        .is_ok_and(|bytes| bytes.len() == 32)
+}
 
 fn normalize_hysteria2_uri_options(entries: &mut Vec<OptionEntry>) {
     let insecure = last_vless_value(entries, "insecure").is_some_and(|value| value == "1");
@@ -681,6 +758,45 @@ mod tests {
         assert_eq!(node.option("up_mbps"), Some(&serde_json::json!("50")));
         assert_eq!(node.option("down_mbps"), Some(&serde_json::json!("80")));
         assert!(node.option("insecure").is_none());
+    }
+
+    #[test]
+    fn normalizes_juicity_uri_credentials_tls_pin_and_congestion() {
+        let pin = base64::engine::general_purpose::STANDARD.encode([7u8; 32]);
+        let node = parse(
+            &format!("juicity://00000000-0000-4000-8000-000000000001:password@example.com:443?congestion_control=cubic&sni=cdn.example.com&allow_insecure=0&pinned_certchain_sha256={pin}"),
+            Protocol::Juicity,
+        ).unwrap();
+        assert_eq!(node.identity.as_ref().map(SecretString::expose), Some("00000000-0000-4000-8000-000000000001"));
+        assert_eq!(node.secret.as_ref().map(SecretString::expose), Some("password"));
+        assert_eq!(node.option("congestion_control"), Some(&serde_json::json!("cubic")));
+        assert_eq!(node.option("sni"), Some(&serde_json::json!("cdn.example.com")));
+        assert_eq!(node.option("insecure"), Some(&serde_json::json!(false)));
+        assert_eq!(node.option("pinned_certchain_sha256"), Some(&serde_json::json!(pin)));
+    }
+
+    #[test]
+    fn applies_juicity_defaults_and_peer_alias() {
+        let node = parse(
+            "juicity://00000000-0000-4000-8000-000000000001:password@example.com:443?peer=cdn.example.com&allow_insecure=1",
+            Protocol::Juicity,
+        ).unwrap();
+        assert_eq!(node.option("congestion_control"), Some(&serde_json::json!("bbr")));
+        assert_eq!(node.option("sni"), Some(&serde_json::json!("cdn.example.com")));
+        assert_eq!(node.option("insecure"), Some(&serde_json::json!(true)));
+    }
+
+    #[test]
+    fn rejects_invalid_juicity_uuid_password_congestion_and_pin() {
+        for uri in [
+            "juicity://not-a-uuid:password@example.com:443",
+            "juicity://00000000-0000-4000-8000-000000000001@example.com:443",
+            "juicity://00000000-0000-4000-8000-000000000001:password@example.com:443?congestion_control=reno",
+            "juicity://00000000-0000-4000-8000-000000000001:password@example.com:443?allow_insecure=yes",
+            "juicity://00000000-0000-4000-8000-000000000001:password@example.com:443?pinned_certchain_sha256=bad",
+        ] {
+            assert!(parse(uri, Protocol::Juicity).is_err(), "{uri}");
+        }
     }
 
     #[test]
