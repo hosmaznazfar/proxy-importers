@@ -2642,4 +2642,39 @@ mod tests {
         }
     }
 
+    #[test]
+    fn mihomo_root_and_nested_tls_aliases_reject_conflicting_values() {
+        let valid = r#"proxies:
+  - name: tls-aliases
+    type: vless
+    server: tls-alias.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    servername: tls.fixture.invalid
+    alpn: [h2, http/1.1]
+    client-fingerprint: chrome
+    tls:
+      enabled: true
+      server-name: tls.fixture.invalid
+      alpn: [h2, http/1.1]
+      client-fingerprint: chrome
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
+        for fields in [
+            "tls:\\n      enabled: true\\n      server-name: different.fixture.invalid",
+            "tls:\\n      enabled: true\\n      alpn: [h3]",
+            "tls:\\n      enabled: true\\n      client-fingerprint: firefox",
+        ] {
+            let yaml = format!(
+                "proxies:\\n  - name: conflicting-tls-alias\\n    type: vless\\n    server: tls-alias.fixture.invalid\\n    port: 443\\n    uuid: synthetic-id\\n    servername: tls.fixture.invalid\\n    alpn: [h2, http/1.1]\\n    client-fingerprint: chrome\\n    {fields}\\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+    }
+
 }
