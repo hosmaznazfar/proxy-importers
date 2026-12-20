@@ -57,9 +57,10 @@ fn valid_mkcp_options(value: &Value) -> Option<()> {
         "write-buffer",
         "read-buffer",
     ] {
-        if options.get(Value::String(key.into())).is_some_and(|item| {
-            item.as_u64().is_none_or(|number| number > u32::MAX as u64)
-        }) {
+        if options
+            .get(Value::String(key.into()))
+            .is_some_and(|item| item.as_u64().is_none_or(|number| number > u32::MAX as u64))
+        {
             return None;
         }
     }
@@ -69,22 +70,16 @@ fn valid_mkcp_options(value: &Value) -> Option<()> {
         || options
             .get(Value::String("seed".into()))
             .is_some_and(|item| {
-                item.as_str().is_none_or(|text| text.chars().any(char::is_control))
+                item.as_str()
+                    .is_none_or(|text| text.chars().any(char::is_control))
             })
         || options
             .get(Value::String("header".into()))
             .is_some_and(|item| {
                 item.as_str().is_none_or(|header| {
                     !header.is_empty()
-                        && ![
-                            "none",
-                            "srtp",
-                            "utp",
-                            "wechat-video",
-                            "dtls",
-                            "wireguard",
-                        ]
-                        .contains(&header)
+                        && !["none", "srtp", "utp", "wechat-video", "dtls", "wireguard"]
+                            .contains(&header)
                 })
             })
     {
@@ -112,7 +107,9 @@ fn valid_mekya_options(value: &Value) -> Option<()> {
     let (scheme, authority) = url.split_once("://")?;
     if !["http", "https"].contains(&scheme)
         || authority.is_empty()
-        || authority.chars().any(|ch| ch.is_whitespace() || ch.is_control())
+        || authority
+            .chars()
+            .any(|ch| ch.is_whitespace() || ch.is_control())
         || url.chars().any(char::is_control)
     {
         return None;
@@ -123,9 +120,10 @@ fn valid_mekya_options(value: &Value) -> Option<()> {
         "polling-interval-initial",
         "h2-pool-size",
     ] {
-        if options.get(Value::String(key.into())).is_some_and(|item| {
-            item.as_u64().is_none_or(|number| number > i64::MAX as u64)
-        }) {
+        if options
+            .get(Value::String(key.into()))
+            .is_some_and(|item| item.as_u64().is_none_or(|number| number > i64::MAX as u64))
+        {
             return None;
         }
     }
@@ -517,7 +515,10 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     // string option (or dropped and interpreted as a default transport).
     if protocol != Protocol::Vless && v.get("network").and_then(Value::as_str) == Some("xhttp")
         || (protocol != Protocol::Vmess
-            && matches!(v.get("network").and_then(Value::as_str), Some("mkcp" | "mekya")))
+            && matches!(
+                v.get("network").and_then(Value::as_str),
+                Some("mkcp" | "mekya")
+            ))
         || !optional_string(v.get("network"))
         || !optional_string(v.get("servername"))
         || !v
@@ -535,26 +536,21 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         push_string_option(&mut entries, "scy", v.get("cipher"));
         push_string_option(&mut entries, "aid", v.get("alterId"));
     }
-    if v.get("network").and_then(Value::as_str) == Some("mekya")
-        && v.get("mekya-opts").is_none()
-    {
+    if v.get("network").and_then(Value::as_str) == Some("mekya") && v.get("mekya-opts").is_none() {
         return None;
     }
     if let Some(network) = v.get("network").and_then(Value::as_str) {
         set_transport_type(&mut entries, protocol, network)?;
     }
     if let Some(mkcp) = v.get("mkcp-opts") {
-        if protocol != Protocol::Vmess
-            || v.get("network").and_then(Value::as_str) != Some("mkcp")
-        {
+        if protocol != Protocol::Vmess || v.get("network").and_then(Value::as_str) != Some("mkcp") {
             return None;
         }
         valid_mkcp_options(mkcp)?;
         push_option(&mut entries, "mkcp_opts", mkcp);
     }
     if let Some(mekya) = v.get("mekya-opts") {
-        if protocol != Protocol::Vmess
-            || v.get("network").and_then(Value::as_str) != Some("mekya")
+        if protocol != Protocol::Vmess || v.get("network").and_then(Value::as_str) != Some("mekya")
         {
             return None;
         }

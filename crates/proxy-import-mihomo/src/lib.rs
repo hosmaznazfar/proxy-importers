@@ -2518,9 +2518,17 @@ mod tests {
 
         for (protocol, network, options) in [
             ("vless", "mkcp", "mkcp-opts:\n      mtu: 1350"),
-            ("trojan", "mekya", "mekya-opts:\n      url: https://mekya.fixture.invalid"),
+            (
+                "trojan",
+                "mekya",
+                "mekya-opts:\n      url: https://mekya.fixture.invalid",
+            ),
             ("vmess", "ws", "mkcp-opts:\n      mtu: 1350"),
-            ("vmess", "mkcp", "mekya-opts:\n      url: https://mekya.fixture.invalid"),
+            (
+                "vmess",
+                "mkcp",
+                "mekya-opts:\n      url: https://mekya.fixture.invalid",
+            ),
         ] {
             let yaml = format!(
                 "proxies:\n  - name: invalid-transport-pair\n    type: {protocol}\n    server: transport.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    password: synthetic-password\n    network: {network}\n    {options}\n"
