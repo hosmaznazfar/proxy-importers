@@ -2768,12 +2768,19 @@ mod finalmask_schema_tests {
         let sockopt = parsed.option("xraySockopt").expect("preserved sockopt");
         assert_eq!(sockopt, &source["streamSettings"]["sockopt"]);
 
+        let mut clamped_tfo = source.clone();
+        clamped_tfo["streamSettings"]["sockopt"]["tcpFastOpen"] = serde_json::json!(2147483648_u64);
+        assert!(parse_xray(&clamped_tfo).is_some());
+
         for invalid_sockopt in [
             serde_json::json!({"mark": 2147483648_i64}),
             serde_json::json!({"tcpKeepAliveIdle": -2147483649_i64}),
             serde_json::json!({"tcpFastOpen": "enabled"}),
+            serde_json::json!({"tcpFastOpen": -2147483649_i64}),
             serde_json::json!({"tproxy": 1}),
             serde_json::json!({"domainStrategy": "UseIPv5"}),
+            serde_json::json!({"domainStrategy": 7}),
+            serde_json::json!({"addressPortStrategy": false}),
             serde_json::json!({"dialerProxy": false}),
             serde_json::json!({"acceptProxyProtocol": "false"}),
             serde_json::json!({"tcpCongestion": []}),
