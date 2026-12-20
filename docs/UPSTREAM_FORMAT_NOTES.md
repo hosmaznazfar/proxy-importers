@@ -963,3 +963,8 @@ The root route schema now validates strict top-level keys, GeoIP/Geosite legacy 
 ## Share-link URI path preservation — Steps 721–750
 
 The generic URI parser previously retained authority, userinfo, query parameters and fragment/name, but silently dropped non-root path segments. It now stores a non-root parsed path in the source-native `uri_path` option entry, preserving percent-encoded path text. Query entries remain ordered and repeated; a same-named query option remains a separate ordered entry. This does not claim that a particular protocol's path is semantically understood or executable.
+
+
+## Share-link SOCKS URI scheme semantics — Steps 751–780
+
+The generic parser now preserves explicit SOCKS5 identity for `socks5://` and `socks5h://` as `socks_version=5`; `socks5h://` additionally retains `remote_dns=true`. `socks4://` and `socks4a://` remain distinguished by their existing `socks_version` values. Semantics were cross-checked against the official curl `CURLOPT_PROXY` documentation: SOCKS4a and SOCKS5h send hostnames for proxy-side resolution, while SOCKS4 and SOCKS5 resolve locally. The importer records source semantics only; it does not claim that every destination adapter consumes these fields.
