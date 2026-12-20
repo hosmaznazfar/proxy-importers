@@ -1063,3 +1063,10 @@ The generic VLESS URI parser now defaults missing/empty encryption to `none`, ma
 Pinned evidence: [v2rayN TrojanFmt](https://github.com/2dust/v2rayN/blob/master/v2rayN/ServiceLib/Handler/Fmt/TrojanFmt.cs) and shared [BaseFmt URI query handling](https://github.com/2dust/v2rayN/blob/master/v2rayN/ServiceLib/Handler/Fmt/BaseFmt.cs).
 
 Trojan share links now use the same source-client transport normalization as VLESS: default raw network, TCP-to-raw alias, supported transport allowlist with unknown fallback to raw/source_type, header/path/gRPC defaults, and canonical transport aliases. Trojan's `allowInsecure=1` and `insecure=1` aliases add normalized boolean `insecure=true`; original query values remain preserved. TLS/REALITY, SNI, ALPN, fingerprint, public-key, short-ID, ECH, certificate pin and FinalMask query fields remain retained. No TLS connection is attempted.
+
+
+## TUIC URI TLS and credential options — Steps 1171–1200
+
+Pinned evidence: [v2rayN TuicFmt](https://github.com/2dust/v2rayN/blob/master/v2rayN/ServiceLib/Handler/Fmt/TuicFmt.cs) and shared [BaseFmt URI query handling](https://github.com/2dust/v2rayN/blob/master/v2rayN/ServiceLib/Handler/Fmt/BaseFmt.cs).
+
+TUIC URI userinfo is split once into UUID/username and password, retained in identity/secret fields. The parser applies shared TLS/REALITY, SNI, ALPN, fingerprint, public-key, short-ID, ECH, certificate-pin and FinalMask query normalization, and maps `allow_insecure=1` to boolean `insecure=true`. `congestion_control` remains a source-native option. The original query values remain preserved; no QUIC/TUIC connection is attempted.
