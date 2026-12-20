@@ -193,6 +193,56 @@ fn valid_singbox_reality(value: Option<&Value>) -> bool {
             .all(|key| ["enabled", "public_key", "short_id", "server_name"].contains(&key.as_str()))
 }
 
+fn valid_singbox_tls_system_engine_fields(object: &serde_json::Map<String, Value>) -> bool {
+    let engine = object.get("engine").and_then(Value::as_str).unwrap_or("go");
+    if engine == "go" {
+        return true;
+    }
+    let enabled = |key: &str| object.get(key).and_then(Value::as_bool) == Some(true);
+    let list_nonempty = |key: &str| {
+        object.get(key).is_some_and(|value| match value {
+            Value::String(text) => !text.is_empty(),
+            Value::Array(values) => !values.is_empty(),
+            _ => false,
+        })
+    };
+    let path_nonempty = |key: &str| {
+        object
+            .get(key)
+            .and_then(Value::as_str)
+            .is_some_and(|path| !path.is_empty())
+    };
+    if enabled("disable_sni")
+        || list_nonempty("cipher_suites")
+        || list_nonempty("curve_preferences")
+        || list_nonempty("client_certificate")
+        || path_nonempty("client_certificate_path")
+        || list_nonempty("client_key")
+        || path_nonempty("client_key_path")
+        || enabled("fragment")
+        || enabled("record_fragment")
+        || enabled("kernel_tx")
+        || enabled("kernel_rx")
+        || enabled("ech")
+        || enabled("utls")
+        || enabled("reality")
+        || path_nonempty("spoof")
+        || path_nonempty("spoof_method")
+    {
+        return false;
+    }
+    let has_public_key_pins = object
+        .get("certificate_public_key_sha256")
+        .is_some_and(|value| match value {
+            Value::String(text) => !text.is_empty(),
+            Value::Array(values) => !values.is_empty(),
+            _ => false,
+        });
+    let has_custom_certificate =
+        list_nonempty("certificate") || path_nonempty("certificate_path");
+    !(has_public_key_pins && has_custom_certificate)
+}
+
 fn valid_singbox_tls_string_list(value: Option<&Value>) -> bool {
     value.is_none_or(|value| match value {
         Value::String(_) => true,
@@ -337,29 +387,9 @@ fn parse_singbox_tls(value: Option<&Value>) -> Option<Vec<OptionEntry>> {
     {
         return None;
     }
-    // The Apple and Windows TLS engines intentionally expose a smaller client
-    // schema than Go. Reject Go-only fields instead of preserving a profile
-    // that the selected engine cannot consume.
-    let engine = object.get("engine").and_then(Value::as_str).unwrap_or("go");
-    if engine != "go"
-        && [
-            "disable_sni",
-            "cipher_suites",
-            "curve_preferences",
-            "client_certificate",
-            "client_certificate_path",
-            "client_key",
-            "client_key_path",
-            "fragment",
-            "kernel_tx",
-            "kernel_rx",
-            "ech",
-            "utls",
-            "reality",
-        ]
-        .iter()
-        .any(|key| object.contains_key(*key))
-    {
+    // Apple and Windows expose the common TLS subset, with unsupported
+    // options rejected only when they would activate the unsupported feature.
+    if !valid_singbox_tls_system_engine_fields(object) {
         return None;
     }
     if !valid_singbox_sha256_pins(object.get("certificate_sha256"))
