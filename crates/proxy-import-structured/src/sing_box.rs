@@ -486,8 +486,13 @@ fn parse_singbox_tls(value: Option<&Value>) -> Option<Vec<OptionEntry>> {
     if let (Some(min), Some(max)) = (
         object.get("min_version").and_then(Value::as_str),
         object.get("max_version").and_then(Value::as_str),
-    ) && tls_versions.iter().position(|version| *version == min)?
-        > tls_versions.iter().position(|version| *version == max)?
+    ) && !min.is_empty()
+        && !max.is_empty()
+        && tls_versions
+            .iter()
+            .position(|version| *version == min)
+            .zip(tls_versions.iter().position(|version| *version == max))
+            .is_some_and(|(minimum, maximum)| minimum > maximum)
     {
         return None;
     }
