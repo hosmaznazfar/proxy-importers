@@ -2610,22 +2610,20 @@ mod tests {
         assert_eq!(parsed.nodes[0].option("network"), Some(&serde_json::json!("quic")));
         assert_eq!(parsed.nodes[0].option("mtu"), Some(&serde_json::json!(1280)));
 
-        for fields in [
-            "private-key: not-base64!",
-            "ip: 2001:db8::1/64",
-            "ipv6: 10.0.0.2/32",
-            "mtu: 0",
-            "network: unknown",
-            "network: h3-l4proxy\n    udp: true",
-            "ip-stack:\n      mode: unknown",
-            "handshake-timeout: -1",
+        for (needle, replacement) in [
+            ("private-key: c3ludGhldGljLXByaXZhdGU=", "private-key: not-base64!"),
+            ("ip: 10.0.0.2/32", "ip: 2001:db8::1/64"),
+            ("ipv6: fd00::2/128", "ipv6: 10.0.0.2/32"),
+            ("mtu: 1280", "mtu: 0"),
+            ("network: quic", "network: unknown"),
+            ("network: quic", "network: h3-l4proxy"),
+            ("mode: auto", "mode: unknown"),
+            ("handshake-timeout: 30", "handshake-timeout: -1"),
         ] {
-            let yaml = format!(
-                "proxies:\n  - name: invalid-masque\n    type: masque\n    server: masque.fixture.invalid\n    port: 443\n    private-key: c3ludGhldGljLXByaXZhdGU=\n    public-key: c3ludGhldGljLXB1YmxpYw==\n    ip: 10.0.0.2/32\n    {fields}\n"
-            );
+            let yaml = valid.replace(needle, replacement);
             let parsed = parse_profile_detailed(&yaml).unwrap();
-            assert!(parsed.nodes.is_empty(), "{fields}");
-            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+            assert!(parsed.nodes.is_empty(), "{replacement}");
+            assert_eq!(parsed.skipped.len(), 1, "{replacement}");
         }
     }
 
@@ -2663,9 +2661,17 @@ mod tests {
       alpn: [h2, http/1.1]
       client-fingerprint: chrome
 "#;
-        let parsed = parse_profile_detailed(valid).unwrap();
-        assert_eq!(parsed.nodes.len(), 1);
-        assert!(parsed.skipped.is_empty());
+        // parse_profile_detailed intentionally rejects mapping-valued tls:
+        // the checked native Mihomo schema requires tls to be a boolean.
+        // Exercise the lower-level alias validator directly so this test
+        // still covers conflict handling without broadening native acceptance.
+        let parsed: Value = serde_yaml::from_str(valid).unwrap();
+        let entry = parsed
+            .get("proxies")
+            .and_then(Value::as_sequence)
+            .and_then(|proxies| proxies.first())
+            .unwrap();
+        assert!(proxy::parse_proxy(entry).is_some());
 
         for fields in [
             "tls:\n      enabled: true\n      server-name: different.fixture.invalid",
@@ -2675,9 +2681,13 @@ mod tests {
             let yaml = format!(
                 "proxies:\n  - name: conflicting-tls-alias\n    type: vless\n    server: tls-alias.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    servername: tls.fixture.invalid\n    alpn: [h2, http/1.1]\n    client-fingerprint: chrome\n    {fields}\n"
             );
-            let parsed = parse_profile_detailed(&yaml).unwrap();
-            assert!(parsed.nodes.is_empty(), "{fields}");
-            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+            let parsed: Value = serde_yaml::from_str(&yaml).unwrap();
+            let entry = parsed
+                .get("proxies")
+                .and_then(Value::as_sequence)
+                .and_then(|proxies| proxies.first())
+                .unwrap();
+            assert!(proxy::parse_proxy(entry).is_none(), "{fields}");
         }
     }
 
