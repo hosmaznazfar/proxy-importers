@@ -241,15 +241,23 @@ fn parse_v2rayn_internal_url(input: &str) -> Result<(ProxyNode, Option<&'static 
             return Err(ParseError::InvalidCredentials);
         }
     }
-    for key in ["ConfigType", "CoreType", "ConfigVersion", "Port", "PreSocksPort", "AlterId"] {
+    for key in ["ConfigType", "ConfigVersion", "Port", "AlterId"] {
         if object.get(key).is_some_and(|field| field.as_i64().is_none()) {
             return Err(ParseError::InvalidCredentials);
         }
     }
-    for key in ["IsSub", "DisplayLog", "MuxEnabled"] {
+    for key in ["CoreType", "PreSocksPort"] {
+        if object.get(key).is_some_and(|field| !field.is_null() && field.as_i64().is_none()) {
+            return Err(ParseError::InvalidCredentials);
+        }
+    }
+    for key in ["IsSub", "DisplayLog"] {
         if object.get(key).is_some_and(|field| !field.is_boolean()) {
             return Err(ParseError::InvalidCredentials);
         }
+    }
+    if object.get("MuxEnabled").is_some_and(|field| !field.is_null() && !field.is_boolean()) {
+        return Err(ParseError::InvalidCredentials);
     }
     if object.get("ProtoExtraObj").is_some_and(|field| !field.is_object())
         || object.get("TransportExtraObj").is_some_and(|field| !field.is_object())
