@@ -338,18 +338,22 @@ fn parse_singbox_transport(value: Option<&Value>, protocol: Protocol) -> Option<
             push_string_option(&mut entries, "path", object.get("path"));
             if let Some(headers) = object.get("headers") {
                 let headers = headers.as_object()?;
-                if headers.keys().any(|key| !key.eq_ignore_ascii_case("host")) {
+                if headers.iter().any(|(name, value)| {
+                    name.is_empty()
+                        || name.chars().any(|ch| ch.is_control())
+                        || value.as_str().is_none_or(|text| {
+                            text.chars().any(|ch| ch == '\\r' || ch == '\\n' || ch == '\\0')
+                        })
+                }) {
                     return None;
                 }
                 if let Some(host) = headers.get("Host").or_else(|| headers.get("host")) {
-                    if !host.is_string() {
-                        return None;
-                    }
                     push_string_option(&mut entries, "host", Some(host));
                 }
-                if headers.keys().any(|key| !key.eq_ignore_ascii_case("host")) {
-                    return None;
-                }
+                entries.push(OptionEntry {
+                    key: "ws_headers".into(),
+                    value: headers.clone().into(),
+                });
             }
             push_string_option(&mut entries, "ed", object.get("max_early_data"));
             push_string_option(&mut entries, "eh", object.get("early_data_header_name"));
