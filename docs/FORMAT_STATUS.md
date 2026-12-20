@@ -317,3 +317,7 @@ Local regression output exposed that validated TrustTunnel, ShadowQUIC, Sudoku a
 ### sing-box TLS test fixture corrections — 2026-12-20
 
 Three focused regressions were corrected without weakening validation: pin-preservation expected values now match the valid Base64 inputs; the WebSocket negative case uses actual CR/LF control characters; and the advanced ECH fixture uses valid Base64 config bytes. Maintainer rerun of structured package tests, workspace tests, formatting and warning-denied Clippy remains pending.
+
+### Verification follow-up
+
+- Corrected the sing-box advanced TLS/ECH preservation assertion to expect the valid Base64 config fixture `AQ==` used by the test input. This resolves a stale expected value; no importer behavior changed.
