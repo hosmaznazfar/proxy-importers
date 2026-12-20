@@ -182,3 +182,11 @@ The modern HC decoder's 2,000-section guard is mapped by the cleartext integrati
 - The Hysteria v1 fixture uses `1000,2000-3000/4000`, which is valid under the official Mihomo port-range grammar (`-` for ranges; `/` and `,` as separators).
 - Removed a stale contradictory assertion that expected the same parsed option to be truncated to `1000,2000-3000`. The remaining assertion verifies that validation leaves the complete original expression unchanged.
 - No parser behavior changed; this correction aligns the regression test with the documented preservation contract.
+
+
+### Step 16 regression-test correction — WireGuard SaveConfig
+
+- Upstream `wg-quick(8)` documents `SaveConfig` as a boolean Interface option (`true`/`false`); the upstream Linux implementation consumes it with `read_bool` rather than passing it to `wg`.
+- The parser had mistakenly grouped `saveconfig` with executable hook directives and rejected it before interface validation. It is now accepted as inert profile metadata and validated by the existing boolean check. Import does not save, rewrite, or otherwise mutate a WireGuard configuration.
+- `PreUp`, `PostUp`, `PreDown`, and `PostDown` remain prohibited; no hook command is executed or imported as an action.
+- References: [upstream wg-quick(8)](https://github.com/WireGuard/wireguard-tools/blob/master/src/man/wg-quick.8) and [upstream Linux parser](https://github.com/WireGuard/wireguard-tools/blob/master/src/wg-quick/linux.bash).
