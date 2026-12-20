@@ -69,8 +69,8 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
             }
         }
     }
-    if protocol == Protocol::Vless {
-        normalize_vless_uri_options(&mut entries);
+    if matches!(protocol, Protocol::Vless | Protocol::Trojan) {
+        normalize_basefmt_uri_options(&mut entries, protocol);
     }
     if protocol == Protocol::WireGuard {
         for entry in &mut entries {
@@ -348,11 +348,23 @@ fn last_vless_value(entries: &[OptionEntry], key: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
-fn normalize_vless_uri_options(entries: &mut Vec<OptionEntry>) {
-    if last_vless_value(entries, "encryption").is_none_or(|value| value.is_empty()) {
+fn normalize_basefmt_uri_options(entries: &mut Vec<OptionEntry>, protocol: Protocol) {
+    if protocol == Protocol::Vless
+        && last_vless_value(entries, "encryption").is_none_or(|value| value.is_empty())
+    {
         entries.push(OptionEntry {
             key: "encryption".into(),
             value: serde_json::Value::String("none".into()),
+        });
+    }
+    if protocol == Protocol::Trojan
+        && ["allowInsecure", "insecure"].iter().any(|key| {
+            last_vless_value(entries, key).is_some_and(|value| value == "1")
+        })
+    {
+        entries.push(OptionEntry {
+            key: "insecure".into(),
+            value: serde_json::Value::Bool(true),
         });
     }
 
@@ -544,6 +556,27 @@ mod tests {
                 "{input}"
             );
         }
+    }
+
+    #[test]
+    fn normalizes_trojan_uri_insecure_alias_and_transport_options() {
+        let node = parse(
+            "trojan://password@example.com:443?security=tls&sni=cdn.example.com&alpn=h2%2Chttp%2F1.1&allowInsecure=1&type=ws&host=cdn.example.com#trojan",
+            Protocol::Trojan,
+        ).unwrap();
+        assert_eq!(node.secret.as_ref().map(SecretString::expose), Some("password"));
+        assert_eq!(node.option("insecure"), Some(&serde_json::json!(true)));
+        assert_eq!(node.option("network"), Some(&serde_json::json!("ws")));
+        assert_eq!(node.option("security"), Some(&serde_json::json!("tls")));
+        assert_eq!(node.option("sni"), Some(&serde_json::json!("cdn.example.com")));
+        assert_eq!(node.option("alpn"), Some(&serde_json::json!("h2,http/1.1")));
+        assert_eq!(node.option("path"), Some(&serde_json::json!("/")));
+
+        let insecure_alias = parse(
+            "trojan://password@example.com:443?insecure=1",
+            Protocol::Trojan,
+        ).unwrap();
+        assert_eq!(insecure_alias.option("insecure"), Some(&serde_json::json!(true)));
     }
 
     #[test]
