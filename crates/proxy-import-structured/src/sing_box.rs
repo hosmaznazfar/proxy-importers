@@ -134,6 +134,65 @@ fn valid_singbox_tls_enum(value: Option<&Value>, allowed: &[&str]) -> bool {
     })
 }
 
+fn valid_singbox_utls(value: Option<&Value>) -> bool {
+    let Some(value) = value else {
+        return true;
+    };
+    let Some(utls) = value.as_object() else {
+        return false;
+    };
+    optional_bool(utls.get("enabled"))
+        && optional_string(utls.get("fingerprint"))
+        && !utls
+            .get("fingerprint")
+            .and_then(Value::as_str)
+            .is_some_and(|fingerprint| {
+                !matches!(
+                    fingerprint,
+                    "" | "chrome"
+                        | "firefox"
+                        | "edge"
+                        | "safari"
+                        | "360"
+                        | "qq"
+                        | "ios"
+                        | "android"
+                        | "random"
+                        | "randomized"
+                )
+            })
+        && utls
+            .keys()
+            .all(|key| ["enabled", "fingerprint"].contains(&key.as_str()))
+}
+
+fn valid_singbox_reality(value: Option<&Value>) -> bool {
+    let Some(value) = value else {
+        return true;
+    };
+    let Some(reality) = value.as_object() else {
+        return false;
+    };
+    optional_bool(reality.get("enabled"))
+        && optional_string(reality.get("public_key"))
+        && optional_string(reality.get("short_id"))
+        && !reality
+            .get("short_id")
+            .and_then(Value::as_str)
+            .is_some_and(|id| {
+                id.len() > 16 || id.len() % 2 != 0 || !id.bytes().all(|byte| byte.is_ascii_hexdigit())
+            })
+        && optional_string(reality.get("server_name"))
+        && !(reality.get("enabled").and_then(Value::as_bool) == Some(true)
+            && reality
+                .get("public_key")
+                .and_then(Value::as_str)
+                .is_none_or(str::is_empty))
+        && reality
+            .keys()
+            .all(|key| ["enabled", "public_key", "short_id", "server_name"].contains(&key.as_str()))
+}
+
 fn valid_singbox_tls_string_list(value: Option<&Value>) -> bool {
     value.is_none_or(|value| match value {
         Value::String(_) => true,
@@ -234,7 +293,9 @@ fn parse_singbox_tls(value: Option<&Value>) -> Option<Vec<OptionEntry>> {
         return Some(Vec::new());
     };
     let object = tls.as_object()?;
-    if !optional_bool(object.get("enabled"))
+    if !valid_singbox_utls(object.get("utls"))
+        || !valid_singbox_reality(object.get("reality"))
+        || !optional_bool(object.get("enabled"))
         || !optional_bool(object.get("insecure"))
         || !optional_bool(object.get("disable_sni"))
         || !optional_string(object.get("server_name"))
@@ -461,32 +522,6 @@ fn parse_singbox_tls(value: Option<&Value>) -> Option<Vec<OptionEntry>> {
     }
     if let Some(utls) = object.get("utls") {
         let utls = utls.as_object()?;
-        if !optional_bool(utls.get("enabled"))
-            || !optional_string(utls.get("fingerprint"))
-            || utls
-                .get("fingerprint")
-                .and_then(Value::as_str)
-                .is_some_and(|fingerprint| {
-                    !matches!(
-                        fingerprint,
-                        "" | "chrome"
-                            | "firefox"
-                            | "edge"
-                            | "safari"
-                            | "360"
-                            | "qq"
-                            | "ios"
-                            | "android"
-                            | "random"
-                            | "randomized"
-                    )
-                })
-            || !utls
-                .keys()
-                .all(|key| ["enabled", "fingerprint"].contains(&key.as_str()))
-        {
-            return None;
-        }
         push_option(&mut entries, "tls_utls", object.get("utls")?);
         if utls.get("enabled").and_then(Value::as_bool) == Some(true) {
             push_string_option(&mut entries, "fp", utls.get("fingerprint"));
@@ -494,29 +529,6 @@ fn parse_singbox_tls(value: Option<&Value>) -> Option<Vec<OptionEntry>> {
     }
     if let Some(reality) = object.get("reality") {
         let reality = reality.as_object()?;
-        if !optional_bool(reality.get("enabled"))
-            || !optional_string(reality.get("public_key"))
-            || !optional_string(reality.get("short_id"))
-            || reality
-                .get("short_id")
-                .and_then(Value::as_str)
-                .is_some_and(|id| {
-                    id.len() > 16
-                        || id.len() % 2 != 0
-                        || !id.bytes().all(|byte| byte.is_ascii_hexdigit())
-                })
-            || !optional_string(reality.get("server_name"))
-            || (reality.get("enabled").and_then(Value::as_bool) == Some(true)
-                && reality
-                    .get("public_key")
-                    .and_then(Value::as_str)
-                    .is_none_or(str::is_empty))
-            || !reality.keys().all(|key| {
-                ["enabled", "public_key", "short_id", "server_name"].contains(&key.as_str())
-            })
-        {
-            return None;
-        }
         push_option(&mut entries, "tls_reality", object.get("reality")?);
         if reality.get("enabled").and_then(Value::as_bool) == Some(true) {
             entries.retain(|entry| entry.key != "security");
