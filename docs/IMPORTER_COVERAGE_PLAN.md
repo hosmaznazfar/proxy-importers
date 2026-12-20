@@ -1148,3 +1148,43 @@ Upstream evidence is pinned to `option/origin_ca.go`, `service/origin_ca/service
 | 540 | Regression and documentation | Cover positive/negative provider schemas and record upstream evidence. |
 
 The ACME implementation intentionally validates structure rather than remote API credentials or CA-specific issuance requirements. It does not create listeners, perform challenges, issue certificates, write private keys, or renew certificates. Tailscale endpoint references are not resolved during import.
+
+
+## Step 20 — sing-box v1.14.10 shared HTTP-client registry and schema (Steps 541–570, 2026-12-20)
+
+**Status:** implementation and regression coverage committed; local maintainer verification pending.
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 541 | HTTP client registry | Validate the top-level `http_clients` array. |
+| 542 | HTTP client envelope | Require an object and a non-empty tag. |
+| 543 | Tag uniqueness | Reject duplicate shared HTTP-client tags. |
+| 544 | Provider references | Preserve string references and reject empty references. |
+| 545 | Inline HTTP client | Validate strict object keys and source field types. |
+| 546 | Engine enum | Validate Go and Apple engines. |
+| 547 | Version default | Treat omitted/zero HTTP version as HTTP/2. |
+| 548 | HTTP/1 | Reject HTTP/2 and QUIC-only fields under version 1. |
+| 549 | HTTP/2 | Validate idle/keepalive durations and receive windows. |
+| 550 | HTTP/2 concurrency | Validate signed integer max-concurrent-streams. |
+| 551 | HTTP/3 | Validate QUIC-specific initial packet size and MTU toggle. |
+| 552 | HTTP/3 inherited fields | Preserve HTTP/2 options inherited by the QUIC option struct. |
+| 553 | Version conflicts | Reject QUIC-only fields for version 2 and reject unknown versions. |
+| 554 | Apple engine | Reject explicitly selected HTTP version and version fallback control. |
+| 555 | Apple HTTP fields | Reject HTTP2 and QUIC-specific fields. |
+| 556 | HTTP headers | Validate object keys and listable string values. |
+| 557 | TLS reuse | Reuse the full sing-box outbound TLS validator. |
+| 558 | Apple TLS | Enforce the documented Apple TLS subset. |
+| 559 | Dial options | Reuse common DialerOptions validation, including domain resolver and strategy. |
+| 560 | Bind addresses | Validate bind-address wrapper types without claiming host/runtime availability. |
+| 561 | HTTP client refs | Support shared tag strings and inline objects in provider references. |
+| 562 | ACME integration | Exercise shared/inline HTTP client semantics through ACME provider options. |
+| 563 | Cloudflare integration | Exercise the shared helper through Origin CA provider options. |
+| 564 | Tag collision | Reject duplicate provider tags according to upstream defaults. |
+| 565 | Profile preservation | Archive complete HTTP-client definitions and provider references. |
+| 566 | Version-3 fixture | Cover inherited HTTP2 fields together with QUIC-only fields. |
+| 567 | Version-1 fixture | Cover strict HTTP/1 field ownership. |
+| 568 | Apple fixture | Cover accepted subset and rejected options. |
+| 569 | Invalid fixtures | Cover malformed headers, TLS, dial fields and duplicate tags. |
+| 570 | Regression and docs | Record exact v1.14.10 schema behavior and tests. |
+
+This schema work does not construct HTTP transports, resolve shared tags, perform network requests, or validate remote endpoints.
