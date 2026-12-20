@@ -557,6 +557,14 @@ mod tests {
     max-udp-relay-packet-size: 1500
     max-open-streams: 20
     bbr-profile: conservative
+    ip: 192.0.2.10
+    alpn: [h3]
+    cwnd: 48
+    recv-window-conn: 1048576
+    recv-window: 2097152
+    max-datagram-frame-size: 1300
+    udp-over-stream: true
+    udp-over-stream-version: 1
 "#;
         let parsed = parse_profile_detailed(v4).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
@@ -569,6 +577,9 @@ mod tests {
         assert_eq!(parsed.nodes[0].option("congestion_control").unwrap(), "bbr");
         assert_eq!(parsed.nodes[0].option("heartbeat").unwrap(), "10000");
         assert_eq!(parsed.nodes[0].option("reduce_rtt").unwrap(), "true");
+        assert_eq!(parsed.nodes[0].option("cwnd").unwrap(), 48);
+        assert_eq!(parsed.nodes[0].option("udp-over-stream-version").unwrap(), 1);
+        assert_eq!(parsed.nodes[0].option("alpn").unwrap(), &serde_json::json!(["h3"]));
 
         let v5 = r#"proxies:
   - name: tuic-v5
@@ -577,6 +588,15 @@ mod tests {
     port: 443
     uuid: 00000000-0000-4000-8000-000000000001
     password: synthetic-v5-password
+    heartbeat-interval: 0
+    request-timeout: 0
+    max-udp-relay-packet-size: 0
+    max-open-streams: 0
+    cwnd: 0
+    recv-window-conn: 0
+    recv-window: 0
+    max-datagram-frame-size: 0
+    udp-over-stream-version: 0
 "#;
         let parsed = parse_profile_detailed(v5).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
@@ -588,6 +608,8 @@ mod tests {
             parsed.nodes[0].secret.as_ref().unwrap().expose(),
             "synthetic-v5-password"
         );
+        assert_eq!(parsed.nodes[0].option("heartbeat").unwrap(), "0");
+        assert_eq!(parsed.nodes[0].option("request-timeout").unwrap(), 0);
 
         for fields in [
             "token: ''",
@@ -598,10 +620,18 @@ mod tests {
             "udp-relay-mode: invalid",
             "congestion-controller: reno",
             "bbr-profile: turbo",
-            "heartbeat-interval: 0",
-            "request-timeout: -1",
-            "max-udp-relay-packet-size: 0",
-            "max-open-streams: 0",
+            "heartbeat-interval: invalid",
+            "request-timeout: 1.5",
+            "max-udp-relay-packet-size: '1200'",
+            "max-open-streams: []",
+            "cwnd: 1.5",
+            "recv-window: '4096'",
+            "max-datagram-frame-size: 1.5",
+            "udp-over-stream-version: 3",
+            "ip: [invalid]",
+            "alpn: h3",
+            "skip-cert-verify: 'false'",
+            "certificate: synthetic-cert",
             "disable-sni: 'false'",
             "reduce-rtt: 1",
             "fast-open: yes",
