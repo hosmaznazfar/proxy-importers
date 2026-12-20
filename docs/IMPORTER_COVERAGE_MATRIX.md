@@ -445,3 +445,8 @@ Share-link parsing now applies the documented port-443 default for `hysteria2://
 ### Hysteria2 port-hopping URI update (2026-12-20)
 
 Hysteria2 share links now parse comma-separated ports and ranges, retaining the complete value in `uri_server_ports` and using the first port as the model's numeric port. An explicit compatibility warning states that destination adapters must consume this source-native value to provide port hopping. Realm multi-port remains unsupported as specified upstream.
+
+
+### Base64 subscription update (2026-12-20)
+
+Share-link importer accepts downloaded Base64-encoded newline-delimited proxy lists (standard/URL-safe, padded/unpadded) and distinguishes their source format from plain lists. It does not fetch remote subscriptions, decompress HTTP responses, parse response metadata, or refresh/merge subscriptions.
