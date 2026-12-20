@@ -2272,6 +2272,68 @@ mod tests {
 
     #[cfg(feature = "sip008")]
     #[test]
+    fn sip008_custom_fields_and_extension_server_arrays_are_preserved() {
+        let input = r#"{
+            "version": 1,
+            "protocols": ["ss", "vmess"],
+            "bytes_used": 100,
+            "bytes_remaining": 200,
+            "custom_provider_field": {"region": "fixture-region"},
+            "servers": [{
+                "id": "00000000-0000-4000-8000-000000000008",
+                "remarks": "sip008-custom",
+                "server": "sip008-custom.fixture.invalid",
+                "server_port": 8388,
+                "method": "chacha20-ietf-poly1305",
+                "password": "synthetic-password",
+                "provider_extension": {"priority": 7}
+            }],
+            "vmess_servers": [{
+                "remarks": "extension-node",
+                "address": "vmess.fixture.invalid",
+                "port": 443
+            }]
+        }"#;
+        let importer = StructuredJsonImporter;
+        let input = ImportInput { name: Some("sip008-extension.json"), bytes: input.as_bytes() };
+        let document = importer.import(&input, &ImportOptions::default()).unwrap();
+
+        assert_eq!(document.nodes.len(), 1);
+        assert_eq!(document.nodes[0].name.as_deref(), Some("sip008-custom"));
+        assert_eq!(document.source.as_ref().unwrap().format, "sip008");
+        let profile = document.profile.expect("SIP008 source document should be archived");
+        let fields = &profile.sections["sip008"].fields;
+        assert_eq!(fields["protocols"][1], "vmess");
+        assert_eq!(fields["custom_provider_field"]["region"], "fixture-region");
+        assert_eq!(fields["servers"][0]["provider_extension"]["priority"], 7);
+        assert_eq!(fields["vmess_servers"][0]["address"], "vmess.fixture.invalid");
+        assert!(document.report.skipped.iter().any(|entry| {
+            entry.location.as_ref().and_then(|location| location.path.as_deref()) == Some("vmess_servers")
+        }));
+    }
+
+    #[cfg(feature = "sip008")]
+    #[test]
+    fn sip008_bytes_remaining_requires_bytes_used_and_ids_are_case_insensitive() {
+        assert!(parse_profile_detailed(r#"{"version":1,"bytes_remaining":100,"servers":[]}"#).is_err());
+        let duplicate = r#"{
+            "version": 1,
+            "servers": [
+                {"id":"00000000-0000-4000-8000-000000000008","server":"a.fixture.invalid","server_port":8388,"method":"aes-128-gcm","password":"secret"},
+                {"id":"00000000-0000-4000-8000-000000000008".toUpperCase(),"server":"b.fixture.invalid","server_port":8388,"method":"aes-128-gcm","password":"secret"}
+            ]
+        }"#;
+        let duplicate = duplicate.replace(
+            r#""00000000-0000-4000-8000-000000000008".toUpperCase()"#,
+            r#""00000000-0000-4000-8000-000000000008""#
+        );
+        assert!(parse_profile_detailed(&duplicate).is_err());
+        let legacy = r#"{"servers":[{"server":"legacy.fixture.invalid","server_port":8388,"method":"aes-128-gcm","password":"secret"}]}"#;
+        assert!(parse_profile_detailed(legacy).is_ok());
+    }
+
+    #[cfg(feature = "sip008")]
+    #[test]
     fn sip008_server_ids_must_be_unique_canonical_uuid_values() {
         let duplicate = r#"{
             "version": 1,
