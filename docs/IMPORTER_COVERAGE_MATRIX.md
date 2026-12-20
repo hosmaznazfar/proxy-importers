@@ -505,3 +505,8 @@ TUIC URI parsing now retains UUID/password separately and normalizes TLS/REALITY
 ### Hysteria2 URI option update (2026-12-20)
 
 Hysteria2 share links now normalize insecure/pinSHA256/pcs precedence, obfs-password, mport and Gecko packet sizes. v2rayN's 512/1200 Gecko defaults and pinSHA256 insecure behavior are preserved; source query entries remain available.
+
+
+### Hysteria v1 URI update (2026-12-20)
+
+Hysteria v1 links now normalize protocol default, auth, bandwidth, peer/SNI, insecure and obfs aliases. The importer warns when required bandwidth or documented protocol/obfs values are missing/unsupported. This is separate from Hysteria2.
