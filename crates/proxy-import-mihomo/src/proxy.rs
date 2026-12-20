@@ -288,6 +288,15 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     }) {
         return None;
     }
+    if v.get("name-cert-verify").is_some_and(|value| !value.is_string())
+        || v.get("certificate").is_some_and(|value| !value.is_string())
+        || v.get("private-key").is_some_and(|value| !value.is_string())
+        || v.get("certificate").is_some() != v.get("private-key").is_some()
+        || v.get("certificate").and_then(Value::as_str).is_some_and(|value| value.trim().is_empty())
+        || v.get("private-key").and_then(Value::as_str).is_some_and(|value| value.trim().is_empty())
+    {
+        return None;
+    }
     if v.get("ip-version").is_some_and(|value| {
         value.as_str().is_none_or(|version| {
             !matches!(version, "dual" | "ipv4" | "ipv6" | "ipv4-prefer" | "ipv6-prefer")
