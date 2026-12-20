@@ -662,12 +662,12 @@ The `max-receive-buffer-per-stream` field in both root `xhttp-opts` and nested `
 
 ### sing-box
 
-The source audit is pinned to \`SagerNet/sing-box\` tag \`v1.14.10\`, especially \`option/outbound.go\`, \`option/types.go\`, and \`constant/network.go\`.
+The source audit is pinned to `SagerNet/sing-box` tag `v1.14.10`, especially `option/outbound.go`, `option/types.go`, and `constant/network.go`.
 
-- \`DialerOptions\` embeds \`AbstractDialerOptions\`. The tagged struct defines \`detour\`, \`bind_interface\`, \`inet4_bind_address\`, \`inet6_bind_address\`, \`bind_address_no_port\`, \`protect_path\`, \`routing_mark\` (\`FwMark\`, uint32 or base-0 string (decimal, hexadecimal, binary, or octal)), \`reuse_addr\`, \`netns\`, \`connect_timeout\`, \`tcp_fast_open\`, \`tcp_multi_path\`, \`disable_tcp_keep_alive\`, \`tcp_keep_alive\`, \`tcp_keep_alive_interval\`, \`udp_fragment\`, \`domain_resolver\`, \`network_strategy\`, \`network_type\`, \`fallback_network_type\`, \`fallback_delay\`, and deprecated \`domain_strategy\`.
-- \`DomainResolveOptions\` accepts either a server string or an object. The object requires \`server\` and supports \`timeout\`, \`strategy\`, \`disable_cache\`, \`disable_optimistic_cache\`, \`rewrite_ttl\` (uint32), and \`client_subnet\`.
-- v1.14.10 \`DomainStrategy\` values are empty/\`as_is\`, \`prefer_ipv4\`, \`prefer_ipv6\`, \`ipv4_only\`, and \`ipv6_only\`. \`NetworkStrategy\` values are \`default\`, \`fallback\`, and \`hybrid\`. \`InterfaceType\` values are \`wifi\`, \`cellular\`, \`ethernet\`, and \`other\`.
-- The importer validates these typed fields and retains their source values. \`inet4_bind_address\` and \`inet6_bind_address\` are not included in the validation claim because the complete \`badoption.Addr\` wrapper semantics were not audited here. OS-specific support, referenced tag existence, namespace availability and runtime network behavior are not tested.
+- `DialerOptions` embeds `AbstractDialerOptions`. The tagged struct defines `detour`, `bind_interface`, `inet4_bind_address`, `inet6_bind_address`, `bind_address_no_port`, `protect_path`, `routing_mark` (`FwMark`, uint32 or base-0 string (decimal, hexadecimal, binary, or octal)), `reuse_addr`, `netns`, `connect_timeout`, `tcp_fast_open`, `tcp_multi_path`, `disable_tcp_keep_alive`, `tcp_keep_alive`, `tcp_keep_alive_interval`, `udp_fragment`, `domain_resolver`, `network_strategy`, `network_type`, `fallback_network_type`, `fallback_delay`, and deprecated `domain_strategy`.
+- `DomainResolveOptions` accepts either a server string or an object. The object requires `server` and supports `timeout`, `strategy`, `disable_cache`, `disable_optimistic_cache`, `rewrite_ttl` (uint32), and `client_subnet`.
+- v1.14.10 `DomainStrategy` values are empty/`as_is`, `prefer_ipv4`, `prefer_ipv6`, `ipv4_only`, and `ipv6_only`. `NetworkStrategy` values are `default`, `fallback`, and `hybrid`. `InterfaceType` values are `wifi`, `cellular`, `ethernet`, and `other`.
+- The importer validates these typed fields and retains their source values. `inet4_bind_address` and `inet6_bind_address` are not included in the validation claim because the complete `badoption.Addr` wrapper semantics were not audited here. OS-specific support, referenced tag existence, namespace availability and runtime network behavior are not tested.
 
 Evidence:
 - https://github.com/SagerNet/sing-box/blob/v1.14.10/option/outbound.go
@@ -677,11 +677,11 @@ Evidence:
 
 ### Xray
 
-The source audit is pinned to \`XTLS/Xray-core\` tag \`v26.11.9\`, \`infra/conf/transport_sockopt.go\`.
+The source audit is pinned to `XTLS/Xray-core` tag `v26.11.9`, `infra/conf/transport_sockopt.go`.
 
-- \`SocketConfig\` defines signed int32 fields \`mark\`, \`tcpKeepAliveInterval\`, \`tcpKeepAliveIdle\`, \`tcpWindowClamp\`, \`tcpMaxSeg\`, and \`tcpUserTimeout\`; \`tcpFastOpen\` accepts bool or numeric JSON values.
-- String/boolean fields include \`tproxy\`, \`domainStrategy\`, \`dialerProxy\`, \`tcpCongestion\`, \`interface\`, \`addressPortStrategy\`, \`acceptProxyProtocol\`, \`penetrate\`, \`v6only\`, and \`tcpMptcp\`.
-- \`domainStrategy\` and \`addressPortStrategy\` are checked against the tagged builder's accepted values. Happy Eyeballs uses bool/uint64/uint32 fields with source defaults. \`customSockopt\` is an array of string-valued records; \`trustedXForwardedFor\` is a string array.
+- `SocketConfig` defines signed int32 fields `mark`, `tcpKeepAliveInterval`, `tcpKeepAliveIdle`, `tcpWindowClamp`, `tcpMaxSeg`, and `tcpUserTimeout`; `tcpFastOpen` accepts bool or numeric JSON values.
+- String/boolean fields include `tproxy`, `domainStrategy`, `dialerProxy`, `tcpCongestion`, `interface`, `addressPortStrategy`, `acceptProxyProtocol`, `penetrate`, `v6only`, and `tcpMptcp`.
+- `domainStrategy` and `addressPortStrategy` are checked against the tagged builder's accepted values. Happy Eyeballs uses bool/uint64/uint32 fields with source defaults. `customSockopt` is an array of string-valued records; `trustedXForwardedFor` is a string array.
 - The importer preserves the complete source object. It does not activate privileged socket behavior, verify kernel congestion-control availability, or prove that a particular operating system supports an option.
 
 Evidence:
@@ -692,7 +692,7 @@ Evidence:
 
 ### Structured dial/socket validation follow-ups
 
-- sing-box routing marks now follow Go base-0 integer string prefixes (decimal, \`0x\`, \`0b\`, \`0o\`, and leading-zero octal) and remain bounded to uint32.
+- sing-box routing marks now follow Go base-0 integer string prefixes (decimal, `0x`, `0b`, `0o`, and leading-zero octal) and remain bounded to uint32.
 - Xray enum fields now reject non-string JSON values rather than accidentally treating failed string extraction as an absent/default value.
-- Xray \`tcpFastOpen\` numeric behavior follows the tagged builder's positive-value clamp to \`math.MaxInt32\`; values below the int32 minimum are rejected. A regression covers the clamp boundary.
-- Additional follow-up commits: sing-box \`2a77ff29\`, \`b3ba0ad0\`, \`2552a949\`; Xray \`e86a78c3\`, \`b9d2e1c0\`.
+- Xray `tcpFastOpen` numeric behavior follows the tagged builder's positive-value clamp to `math.MaxInt32`; values below the int32 minimum are rejected. A regression covers the clamp boundary.
+- Additional follow-up commits: sing-box `2a77ff29`, `b3ba0ad0`, `2552a949`; Xray `e86a78c3`, `b9d2e1c0`.
