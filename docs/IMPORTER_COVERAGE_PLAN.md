@@ -1702,3 +1702,41 @@ IndexId and child references are intentionally not imported; preserving them as 
 | 958 | Documentation | Mark peer as compatibility alias, not official URI standard. |
 | 959 | Matrix | Update AnyTLS compatibility coverage. |
 | 960 | Regression and docs | Add peer alias and precedence tests. |
+
+
+## Step 34 — WireGuard URI query alias normalization (Steps 961–990, 2026-12-20)
+
+**Status:** implementation and regression coverage committed; local maintainer verification pending.
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 961 | Upstream format | Audit v2rayN WireguardFmt query fields. |
+| 962 | Key casing | Normalize aliases case-insensitively. |
+| 963 | Public key | Map publickey to public_key identity. |
+| 964 | Private key | Map privatekey to private_key secret. |
+| 965 | Address | Map address to local_address. |
+| 966 | Local address | Map localAddress alias case-insensitively. |
+| 967 | Preshared key | Map presharedkey to pre_shared_key. |
+| 968 | Keepalive | Map keepalive to persistent_keepalive_interval. |
+| 969 | Persistent keepalive | Accept persistentKeepaliveInterval alias. |
+| 970 | FinalMask alias | Map fm to finalmask. |
+| 971 | FinalMask JSON | Parse valid JSON payload into structured value. |
+| 972 | Private key source | Preserve URI userinfo private key. |
+| 973 | Query private key | Preserve query private key as fallback. |
+| 974 | Public key source | Move public key to identity field. |
+| 975 | Secret safety | Move private key to SecretString field. |
+| 976 | Key removal | Remove private/public keys from ordinary option entries after normalization. |
+| 977 | Preshared secret | Preserve preshared key as option entry. |
+| 978 | Reserved bytes | Preserve reserved option. |
+| 979 | MTU | Preserve MTU option. |
+| 980 | DNS | Preserve DNS option. |
+| 981 | Repeated address | Preserve repeated query entries in order. |
+| 982 | Last-value map | Retain compatibility map last-value behavior. |
+| 983 | Plus semantics | Keep literal plus distinct from encoded plus. |
+| 984 | Percent encoding | Decode values safely. |
+| 985 | IPv6 endpoint | Keep bracketed IPv6 authority support. |
+| 986 | Invalid URL | Keep port/host validation. |
+| 987 | No cryptographic claim | Do not validate key material beyond source preservation. |
+| 988 | Runtime boundary | Do not create or activate WireGuard interface. |
+| 989 | Matrix | Update WireGuard URI support row. |
+| 990 | Regression and docs | Add mixed-case query alias fixture. |
