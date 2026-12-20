@@ -1306,7 +1306,7 @@ mod singbox_tls_schema_tests {
         assert_eq!(parsed.option("fp"), Some(&Value::String("chrome".into())));
         let mut string_pem = base.clone();
         string_pem["tls"]["ech"]["config"] = Value::String(
-            "-----BEGIN ECH CONFIGS-----\\nAQIDBA==\\n-----END ECH CONFIGS-----".into()
+            "-----BEGIN ECH CONFIGS-----\nAQIDBA==\n-----END ECH CONFIGS-----".into()
         );
         assert!(parse_singbox(&string_pem).is_some(), "single-string PEM config");
         for key in [
