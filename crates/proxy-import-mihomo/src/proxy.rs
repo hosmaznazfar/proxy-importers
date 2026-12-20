@@ -730,6 +730,66 @@ fn valid_tuic_fields(v: &Value) -> Option<()> {
     Some(())
 }
 
+fn valid_snell_fields(v: &Value) -> Option<()> {
+    let version = match v.get("version") {
+        Some(value) => u8::try_from(value.as_u64()?).ok()?,
+        None => 3,
+    };
+    if !(1..=6).contains(&version) {
+        return None;
+    }
+    if v.get("userkey").is_some() && version != 6 {
+        return None;
+    }
+    if v.get("mode").is_some() {
+        let mode = v.get("mode")?.as_str()?;
+        if version != 6 || !matches!(mode, "default" | "unshaped" | "unsafe-raw") {
+            return None;
+        }
+    }
+    if let Some(udp) = v.get("udp") {
+        if !udp.is_bool() || (version < 3 && udp.as_bool() == Some(true)) {
+            return None;
+        }
+    }
+    if let Some(reuse) = v.get("reuse") {
+        if !reuse.is_bool() || (version < 4 && reuse.as_bool() == Some(true)) {
+            return None;
+        }
+    }
+    if let Some(options) = v.get("obfs-opts") {
+        let object = options.as_mapping()?;
+        if object.keys().any(|key| {
+            !matches!(key.as_str(), Some("mode" | "host" | "password" | "version" | "alpn" | "username" | "version-hint" | "restls-script"))
+        }) {
+            return None;
+        }
+        let mode = object.get(Value::String("mode".into())).and_then(Value::as_str)?;
+        if !matches!(mode, "http" | "tls" | "shadow-tls" | "restls" | "jls") {
+            return None;
+        }
+        if version == 6 && matches!(mode, "http" | "tls") {
+            return None;
+        }
+        for key in ["host", "password", "username", "version-hint", "restls-script"] {
+            if object.get(Value::String(key.into())).is_some_and(|value| !value.is_string()) {
+                return None;
+            }
+        }
+        if let Some(alpn) = object.get(Value::String("alpn".into())) {
+            if !alpn.as_sequence().is_some_and(|items| items.iter().all(Value::is_string)) {
+                return None;
+            }
+        }
+        if let Some(obfs_version) = object.get(Value::String("version".into())) {
+            if !matches!(obfs_version.as_u64(), Some(1..=3)) {
+                return None;
+            }
+        }
+    }
+    Some(())
+}
+
 pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
     if v.get("network")
         .and_then(Value::as_str)
