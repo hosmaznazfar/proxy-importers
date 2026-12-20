@@ -1042,4 +1042,41 @@ mod singbox_tls_schema_tests {
             assert!(parse_singbox(&outbound).is_none());
         }
     }
+    #[test]
+    fn singbox_websocket_headers_preserve_custom_fields_and_reject_invalid_values() {
+        let valid = serde_json::json!({
+            "type": "vless",
+            "server": "ws.fixture.invalid",
+            "server_port": 443,
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "transport": {
+                "type": "ws",
+                "path": "/socket",
+                "headers": {
+                    "Host": "ws.fixture.invalid",
+                    "X-Trace-Id": "synthetic-trace"
+                }
+            }
+        });
+        let parsed = parse_singbox(&valid).expect("valid WebSocket headers");
+        assert_eq!(
+            parsed.option("ws_headers"),
+            Some(&serde_json::json!({
+                "Host": "ws.fixture.invalid",
+                "X-Trace-Id": "synthetic-trace"
+            }))
+        );
+        assert_eq!(parsed.option("host"), Some(&Value::String("ws.fixture.invalid".into())));
+
+        for headers in [
+            serde_json::json!({"X-Trace-Id": 123}),
+            serde_json::json!({"X-Trace-Id": "bad\\r\\nvalue"}),
+            serde_json::json!({"": "empty-name"}),
+        ] {
+            let mut outbound = valid.clone();
+            outbound["transport"]["headers"] = headers;
+            assert!(parse_singbox(&outbound).is_none());
+        }
+    }
+
 }
