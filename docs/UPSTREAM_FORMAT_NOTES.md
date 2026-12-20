@@ -951,3 +951,10 @@ Pinned sources: `option/experimental.go`, `option/debug.go`, and the experimenta
 Pinned sources: `option/dns.go`, `include/registry.go`, `include/quic.go`, and the Tailscale/OpenConnect/OpenVPN include files.
 
 The DNS root schema includes servers, rules, final server, reverse_mapping and DNS client options (strategy, timeout, cache flags/capacity, optimistic mode and client subnet). The importer validates these root scalar/object shapes and the server registry discriminators: tcp, udp, tls, https, hosts, local, mdns, fakeip, resolved, quic, dhcp, tailscale, openconnect and openvpn. The legacy empty/legacy transport and unknown type are rejected. DNS server-specific nested option objects and DNS rule semantics remain archived without claiming full nested schema validation; build-tag availability is not inferred.
+
+
+## sing-box v1.14.10 route root schema — Steps 691–720
+
+Pinned sources: `option/route.go`, `option/outbound.go`, and the v1.14.10 Route / Route Rule / Rule Action documentation.
+
+The root route schema now validates strict top-level keys, GeoIP/Geosite legacy object shapes, rule and rule-set arrays as object envelopes, final/default interface/default HTTP-client strings, process/neighbor/interface flags, listable DHCP lease paths, firewall mark numeric/base-prefixed forms, default domain resolver, default network strategy/type/fallback type and fallback delay. It rejects default_network_strategy combined with default_interface, matching the documented conflict. Individual route-rule, rule-set, and action semantics remain preserved as nested profile data and are not claimed as fully validated.
