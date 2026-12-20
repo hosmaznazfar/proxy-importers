@@ -348,3 +348,12 @@ Primary reference: [Mihomo common proxy fields](https://wiki.metacubex.one/en/co
 
 - `brutal-opts` accepts only `enabled`, `up`, and `down`; enabled is boolean.
 - Upload/download values preserve numeric Mbps or non-empty bounded string forms (including explicit units). This validates shape only; it does not parse every unit grammar or check kernel TCP Brutal availability.
+
+
+## 25. Mihomo common TLS certificate verification and client identity
+
+Primary reference: [Mihomo TLS configuration](https://wiki.metacubex.one/en/config/proxies/tls/).
+
+- `name-cert-verify` must be a string and remains distinct from SNI.
+- Client `certificate` and `private-key` must be supplied together as non-empty strings; PEM contents and filesystem paths are both retained as source values.
+- The importer does not read paths, parse PEM, verify certificate/key correspondence, or activate mTLS.
