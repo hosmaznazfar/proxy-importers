@@ -1243,6 +1243,66 @@ mod tests {
     }
 
     #[test]
+    fn vless_xhttp_options_are_versioned_typed_and_preserved() {
+        let valid = r#"proxies:
+  - name: vless-xhttp
+    type: vless
+    server: xhttp.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    network: xhttp
+    xhttp-opts:
+      host: xhttp.fixture.invalid
+      path: /proxy
+      mode: stream-up
+      max-receive-buffer-per-stream: 1048576
+      headers:
+        X-Forwarded-For: 192.0.2.10
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        let node = &parsed.nodes[0];
+        assert_eq!(node.option("type").unwrap(), "xhttp");
+        assert_eq!(node.option("mode").unwrap(), "stream-up");
+        assert_eq!(node.option("max-receive-buffer-per-stream").unwrap(), 1048576);
+        assert_eq!(
+            node.option("headers").unwrap()["X-Forwarded-For"],
+            "192.0.2.10"
+        );
+
+        for fields in [
+            "mode: unknown",
+            "max-receive-buffer-per-stream: -1",
+            "max-receive-buffer-per-stream: 2147483648",
+            "headers: [invalid]",
+            "headers: { X-Test: 123 }",
+            "unexpected: true",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-xhttp\n    type: vless\n    server: xhttp.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    network: xhttp\n    xhttp-opts:\n      {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+
+        let vmess = r#"proxies:
+  - name: invalid-vmess-xhttp
+    type: vmess
+    server: xhttp.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    network: xhttp
+    xhttp-opts:
+      mode: stream-one
+"#;
+        let parsed = parse_profile_detailed(vmess).unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
+    }
+
+    #[test]
     fn mihomo_yaml_flow_style_and_quoted_scalars_are_handled_consistently() {
         let yaml = r#"proxies: [{name: flow, type: vless, server: flow.fixture.invalid, port: 443, uuid: synthetic, tls: true, skip-cert-verify: false}]"#;
         let parsed = parse_profile(yaml).unwrap();
