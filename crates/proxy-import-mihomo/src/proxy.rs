@@ -238,6 +238,7 @@ fn optional_string_or_sequence(value: Option<&Value>) -> bool {
 }
 
 fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>> {
+    valid_reality_opts(v)?;
     if v.get("ca").is_some_and(|value| {
         value
             .as_str()
@@ -1047,7 +1048,6 @@ fn valid_hysteria2_realm_opts(v: &Value) -> Option<()> {
 fn valid_hysteria2_fields(v: &Value) -> Option<()> {
     valid_client_certificate_pair(v)?;
     valid_ech_opts(v)?;
-    valid_reality_opts(v)?;
     valid_hysteria2_realm_opts(v)?;
     for key in [
         "ports",
