@@ -2971,6 +2971,8 @@ mod tests {
         for malformed in [
             r#"{"outbounds":[],"route":[]}"#,
             r#"{"outbounds":[],"route":{"find_process":"yes"}}"#,
+            r#"{"outbounds":[],"route":{"default_mark":"not-a-mark"}}"#,
+            r#"{"outbounds":[],"route":{"default_interface":"wlan0","default_network_strategy":"fallback"}}"#,
             r#"{"outbounds":[],"route":{"dhcp_lease_files":[1]}}"#,
             r#"{"outbounds":[],"route":{"default_network_strategy":"parallel"}}"#,
             r#"{"outbounds":[],"route":{"default_network_type":["wifi","satellite"]}}"#,
