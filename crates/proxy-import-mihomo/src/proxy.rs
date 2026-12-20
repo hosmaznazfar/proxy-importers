@@ -790,6 +790,38 @@ fn valid_snell_fields(v: &Value) -> Option<()> {
     Some(())
 }
 
+fn valid_mieru_fields(v: &Value) -> Option<()> {
+    if v.get("port-range").is_some() {
+        let range = v.get("port-range")?.as_str()?;
+        let (start, end) = range.split_once('-')?;
+        let start = start.parse::<u16>().ok()?;
+        let end = end.parse::<u16>().ok()?;
+        if start == 0 || end < start || range.contains('-') && end == 0 {
+            return None;
+        }
+    }
+    if v.get("transport").and_then(Value::as_str)
+        .is_some_and(|value| !matches!(value, "TCP" | "UDP"))
+        || v.get("multiplexing").and_then(Value::as_str)
+            .is_some_and(|value| !matches!(value, "MULTIPLEXING_OFF" | "MULTIPLEXING_LOW" | "MULTIPLEXING_MIDDLE" | "MULTIPLEXING_HIGH"))
+        || v.get("handshake-mode").and_then(Value::as_str)
+            .is_some_and(|value| !matches!(value, "HANDSHAKE_STANDARD" | "HANDSHAKE_NO_WAIT"))
+    {
+        return None;
+    }
+    for key in ["transport", "multiplexing", "handshake-mode", "traffic-pattern"] {
+        if v.get(key).is_some_and(|value| !value.is_string()) {
+            return None;
+        }
+    }
+    if let Some(pattern) = v.get("traffic-pattern").and_then(Value::as_str) {
+        if pattern.len() > 4096 || (!pattern.is_empty() && STANDARD.decode(pattern).is_err()) {
+            return None;
+        }
+    }
+    Some(())
+}
+
 pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
     if v.get("network")
         .and_then(Value::as_str)
