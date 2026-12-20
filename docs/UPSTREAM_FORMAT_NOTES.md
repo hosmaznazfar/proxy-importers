@@ -744,3 +744,19 @@ Evidence:
 - https://github.com/XTLS/Xray-core/blob/v26.11.9/transport/internet/websocket/config.go
 - https://github.com/XTLS/Xray-core/blob/v26.11.9/transport/internet/httpupgrade/config.go
 
+
+
+## Xray v26.11.9 RAW/TCP header authenticator and removed HTTP transport — 2026-12-20
+
+Primary sources are pinned to XTLS/Xray-core tag `v26.11.9`:
+
+- `infra/conf/transport_internet.go` defines `StreamConfig` with `rawSettings` and `tcpSettings` as aliases for the same `TCPConfig`. If both are supplied, the upstream builder assigns `RAWSettings` over `TCPSettings`; the importer rejects simultaneous aliases to avoid ambiguous source intent.
+- `infra/conf/transport_method.go` defines `TCPConfig.header` as raw JSON, loaded by a discriminator with `none` and `http` variants. `acceptProxyProtocol` is boolean. The importer retains false/default values but rejects true for outbound imports because it is listener-side proxy-protocol acceptance rather than an outbound node setting.
+- The HTTP authenticator has optional `request` and `response` objects. Request fields are `version`, `method`, `path`, and `headers`; response fields are `version`, `status`, `reason`, and `headers`. Header values and request paths use Xray's custom `StringList`.
+- `infra/conf/common.go` implements `StringList.UnmarshalJSON`: a JSON string is split on commas, or a JSON array of strings is accepted. Header maps are `map[string]*StringList`; null/non-string list values fail when the HTTP config is built. The importer validates these forms and archives the complete source TCP settings object. It does not execute header camouflage.
+- The same `TransportProtocol.Build()` in `transport_internet.go` returns a removed-feature error for `h2`, `h3`, and `http` (legacy HTTP transport). The importer therefore rejects `h2` and `http` rather than claiming that the old HTTP/2 transport is active. Xray's current StreamConfig no longer has an `httpSettings` field.
+
+Evidence:
+- https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/transport_internet.go
+- https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/transport_method.go
+- https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/common.go
