@@ -498,11 +498,11 @@ fn valid_xray_tls_fingerprint(value: Option<&Value>, reality: bool) -> bool {
         "hellochrome_115_pq", "hellochrome_115_pq_psk", "hellochrome_120_pq",
     ];
     known.contains(&fingerprint.as_str())
-        && (!reality
-            || !matches!(
-                fingerprint.as_str(),
-                "random" | "randomized" | "randomizednoalpn" | "unsafe"
-            ))
+        && !matches!(
+            fingerprint.as_str(),
+            "random" | "randomized" | "randomizednoalpn"
+        )
+        && (!reality || fingerprint != "unsafe")
 }
 
 fn valid_xray_pinned_peer_sha256(value: Option<&Value>) -> bool {
@@ -553,9 +553,36 @@ fn valid_xray_ech_config_list(value: Option<&Value>) -> bool {
 
 fn valid_xray_ech_server_keys(value: Option<&Value>) -> bool {
     value.is_none_or(|value| {
-        value.as_str().is_some_and(|encoded| {
-            encoded.is_empty() || STANDARD.decode(encoded).is_ok()
-        })
+        let Some(encoded) = value.as_str() else {
+            return false;
+        };
+        if encoded.is_empty() {
+            return true;
+        }
+        let Ok(bytes) = STANDARD.decode(encoded) else {
+            return false;
+        };
+        let mut offset = 0;
+        while offset < bytes.len() {
+            if bytes.len() - offset < 4 {
+                return false;
+            }
+            let key_length =
+                u16::from_be_bytes([bytes[offset], bytes[offset + 1]]) as usize;
+            offset += 2;
+            if bytes.len() - offset < key_length + 2 {
+                return false;
+            }
+            offset += key_length;
+            let config_length =
+                u16::from_be_bytes([bytes[offset], bytes[offset + 1]]) as usize;
+            offset += 2;
+            if bytes.len() - offset < config_length {
+                return false;
+            }
+            offset += config_length;
+        }
+        true
     })
 }
 
@@ -2928,7 +2955,7 @@ mod finalmask_schema_tests {
     #[test]
     fn xray_tls_and_reality_security_material_is_validated_and_preserved() {
         let sha256 = "aa".repeat(32);
-        let ech_server_keys = STANDARD.encode(b"synthetic-ech-server-key-material");
+        let ech_server_keys = STANDARD.encode([0_u8, 2, 1, 2, 0, 2, 3, 4]);
         let ech_config_list = STANDARD.encode(b"synthetic-ech-config-list");
         let reality_public_key = URL_SAFE_NO_PAD.encode([7_u8; 32]);
         let mldsa65_verify = URL_SAFE_NO_PAD.encode(vec![9_u8; 1952]);
@@ -2982,6 +3009,7 @@ mod finalmask_schema_tests {
 
         for (key, invalid_value) in [
             ("fingerprint", serde_json::json!("not-a-real-fingerprint")),
+            ("fingerprint", serde_json::json!("random")),
             ("pinnedPeerCertSha256", serde_json::json!("not-a-sha256-pin")),
             ("echServerKeys", serde_json::json!("not base64!")),
             ("echConfigList", serde_json::json!("not base64!")),
