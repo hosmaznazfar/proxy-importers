@@ -532,3 +532,7 @@ The maintainer reports all checks passed after the Mihomo preservation, sing-box
 ## sing-box TLS engine follow-up — 2026-12-20
 
 The Apple/Windows TLS engine checks were refined against the tagged v1.14.10 ValidateSystemTLSOptions implementation. Unsupported options are rejected when active, not merely present with false/empty defaults. The certificate_public_key_sha256/custom-certificate conflict is enforced. Outbound certificate is Listable[string] and is now accepted as either a string or line array. The spoof field may be empty when disabled; spoof_method requires a non-empty spoof name.
+
+### Steps 81–110 follow-up corrections
+
+The tagged sing-box v1.14.10 TLS option struct confirms that enabled defaults to false and certificate is Listable[string]. The importer now keeps TLS inactive unless enabled is explicitly true, archives disabled TLS source objects, and skips system-engine activation checks when disabled. Apple/Windows validation now mirrors upstream's value-based unsupported-feature checks and certificate-public-key-pin conflict. Follow-up commits: `228c88e0`, `23b7de38`, `0bcb7757`, `1130187a`, `74ea7682`, `65cc698d`, `1e8a1eaf`, `a8b60a8f`.
