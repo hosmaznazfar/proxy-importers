@@ -9,9 +9,10 @@ use proxy_import_model::{OptionEntry, Protocol, ProxyNode, SecretString};
 use super::super::ParseError;
 
 pub fn parse(input: &str) -> Result<ProxyNode, ParseError> {
-    let without_scheme = input
-        .strip_prefix("ss://")
-        .ok_or(ParseError::MalformedUrl)?;
+    let (scheme, without_scheme) = input.split_once("://").ok_or(ParseError::MalformedUrl)?;
+    if !scheme.eq_ignore_ascii_case("ss") {
+        return Err(ParseError::MalformedUrl);
+    }
     let (without_fragment, fragment) = split_once_or_all(without_scheme, '#');
     let (authority, query) = split_once_or_all(without_fragment, '?');
     let name = decode_component(fragment.unwrap_or_default())?.filter(|value| !value.is_empty());
@@ -67,6 +68,15 @@ pub fn parse(input: &str) -> Result<ProxyNode, ParseError> {
     let (method, password) = credentials
         .split_once(':')
         .ok_or(ParseError::InvalidCredentials)?;
+    if method.trim().is_empty()
+        || password.is_empty()
+        || method.len() > 128
+        || password.len() > 4096
+        || method.chars().any(char::is_control)
+        || password.chars().any(char::is_control)
+    {
+        return Err(ParseError::InvalidCredentials);
+    }
 
     Ok(ProxyNode::new(
         Protocol::Shadowsocks,
@@ -243,6 +253,27 @@ fn split_once_or_all(input: &str, separator: char) -> (&str, Option<&str>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn supports_case_insensitive_ss_scheme_and_ipv6_authority() {
+        let credentials = general_purpose::URL_SAFE_NO_PAD.encode("chacha20-ietf-poly1305:password:with:colons");
+        let node = parse(&format!("SS://{credentials}@[2001:db8::1]:8388#plus+name")).unwrap();
+        assert_eq!(node.server, "[2001:db8::1]");
+        assert_eq!(node.port, 8388);
+        assert_eq!(node.secret.as_ref().map(SecretString::expose), Some("password:with:colons"));
+        assert_eq!(node.name.as_deref(), Some("plus+name"));
+    }
+
+    #[test]
+    fn rejects_empty_or_control_bearing_ss_credentials() {
+        for credentials in [":password", "method:", "method:\npassword"] {
+            let encoded = general_purpose::URL_SAFE_NO_PAD.encode(credentials);
+            assert_eq!(
+                parse(&format!("ss://{encoded}@ss.example:8388")),
+                Err(ParseError::InvalidCredentials)
+            );
+        }
+    }
 
     #[test]
     fn parses_sip002_base64_userinfo() {
