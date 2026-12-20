@@ -683,7 +683,6 @@ mod tests {
         let node = &parsed.nodes[0];
         assert_eq!(node.option("ports").unwrap(), "1000,2000-3000/4000");
         assert_eq!(node.secret.as_ref().unwrap().expose(), "synthetic-auth");
-        assert_eq!(node.option("ports").unwrap(), "1000,2000-3000");
         assert_eq!(node.option("protocol").unwrap(), "wechat-video");
         assert_eq!(node.option("up_mbps").unwrap(), "30 Mbps");
         assert_eq!(node.option("down_mbps").unwrap(), "200 Mbps");
