@@ -1653,6 +1653,13 @@ fn valid_singbox_openvpn_server_user(value: &Value) -> bool {
         && value.get("password").and_then(Value::as_str).is_some()
 }
 
+fn valid_singbox_openvpn_dns_address(value: &str) -> bool {
+    value.parse::<std::net::IpAddr>().is_ok()
+        || value
+            .parse::<std::net::SocketAddr>()
+            .is_ok_and(|address| address.port() != 0)
+}
+
 fn valid_singbox_openvpn_dns_server(value: &Value) -> bool {
     let Some(options) = value.as_object() else {
         return false;
@@ -1685,13 +1692,11 @@ fn valid_singbox_openvpn_dns_server(value: &Value) -> bool {
     }
     options.get("addresses").is_some_and(|addresses| match addresses {
         Value::String(address) => {
-            address.parse::<std::net::IpAddr>().is_ok()
-                || address.parse::<std::net::SocketAddr>().is_ok()
+            valid_singbox_openvpn_dns_address(address)
         }
         Value::Array(addresses) => addresses.iter().all(|address| {
             address.as_str().is_some_and(|address| {
-                address.parse::<std::net::IpAddr>().is_ok()
-                    || address.parse::<std::net::SocketAddr>().is_ok()
+                valid_singbox_openvpn_dns_address(address)
             })
         }),
         _ => false,
