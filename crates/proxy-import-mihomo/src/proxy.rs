@@ -124,7 +124,7 @@ fn valid_mekya_options(value: &Value) -> Option<()> {
         "h2-pool-size",
     ] {
         if options.get(Value::String(key.into())).is_some_and(|item| {
-            item.as_u64().is_none_or(|number| number > i32::MAX as u64)
+            item.as_u64().is_none_or(|number| number > i64::MAX as u64)
         }) {
             return None;
         }
