@@ -1828,6 +1828,27 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_client_tls_fingerprint_values_follow_documented_enum() {
+        for fingerprint in ["chrome", "firefox", "safari", "iOS", "android", "edge", "360", "qq", "random"] {
+            let yaml = format!(
+                "proxies:\n  - name: fingerprint\n    type: vless\n    server: tls.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    client-fingerprint: {fingerprint}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert_eq!(parsed.nodes.len(), 1, "{fingerprint}");
+            assert!(parsed.skipped.is_empty(), "{fingerprint}");
+            assert_eq!(parsed.nodes[0].option("fp").and_then(serde_json::Value::as_str), Some(fingerprint));
+        }
+        for fingerprint in ["unknown", "Chrome", "randomized"] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-fingerprint\n    type: vless\n    server: tls.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    client-fingerprint: {fingerprint}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fingerprint}");
+            assert_eq!(parsed.skipped.len(), 1, "{fingerprint}");
+        }
+    }
+
+    #[test]
     fn mihomo_common_tls_name_and_client_certificate_pair_are_validated() {
         let valid = r#"proxies:
   - name: tls-client-cert
