@@ -684,7 +684,8 @@ mod tests {
                 "server": "vpn.fixture.invalid",
                 "server_port": 1194,
                 "username": "synthetic-user",
-                "password": "synthetic-password"
+                "password": "synthetic-password",
+                "tls": {}
             }]
         }"#;
 
@@ -715,6 +716,12 @@ mod tests {
             r#"{"endpoints":[null]}"#,
             r#"{"endpoints":[{"tag":"missing-type"}]}"#,
             r#"{"endpoints":[{"type":"openvpn-client","tag":42}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-client","tag":"missing-server"}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-client","tag":"no-tls","server":"vpn.fixture.invalid","server_port":1194}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-client","tag":"tls-without-server","tls":{}}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-client","tag":"bad-mode","server":"vpn.fixture.invalid","server_port":1194,"tls":{},"mode":"static_key"}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-client","tag":"bad-network","server":"vpn.fixture.invalid","server_port":1194,"tls":{},"network":"icmp"}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-client","tag":"future-field","server":"vpn.fixture.invalid","server_port":1194,"tls":{},"on_demand":true}]}"#,
         ] {
             let input = ImportInput {
                 name: Some("malformed-sing-box-endpoints.json"),
