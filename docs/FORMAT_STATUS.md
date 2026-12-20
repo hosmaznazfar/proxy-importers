@@ -264,3 +264,8 @@ JLS nested settings now require enabled TLS and non-empty string username/passwo
 ### Mihomo VMess TLSMirror envelope (Step 45)
 
 TLSMirror is now restricted to VMess with TLS enabled, and its required primary key must decode from standard Base64 to 32 bytes. The top-level object is allowlisted and retained; nested traffic-generator and carrier semantics remain unaudited. Maintainer verification pending.
+
+
+### Mihomo TLSMirror cipher and watermark fields (Step 46)
+
+TLSMirror explicit-nonce cipher suites now require a bounded array of uint16 values, and sequence-watermarking-enabled requires a boolean. Runtime cipher negotiation and watermarking are outside importer scope. Maintainer verification pending.
