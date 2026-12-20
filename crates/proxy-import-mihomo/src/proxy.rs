@@ -289,9 +289,10 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         return None;
     }
     if v.get("client-fingerprint").is_some_and(|value| {
-        value.as_str().is_none_or(|fingerprint| {
-            !matches!(fingerprint, "chrome" | "firefox" | "safari" | "iOS" | "android" | "edge" | "360" | "qq" | "random")
-        })
+        !matches!(protocol, Protocol::Vless | Protocol::Vmess | Protocol::Trojan | Protocol::AnyTls)
+            || value.as_str().is_none_or(|fingerprint| {
+                !matches!(fingerprint, "chrome" | "firefox" | "safari" | "iOS" | "android" | "edge" | "360" | "qq" | "random")
+            })
     }) {
         return None;
     }
@@ -403,7 +404,11 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
             tls.as_mapping().is_some() && tls.get("enabled").and_then(Value::as_bool) != Some(false)
         });
     if let Some(options) = v.get("tlsmirror-opts") {
-        let primary_key = options.get("primary-key").and_then(Value::as_str);
+        let primary_key_valid = options
+            .get("primary-key")
+            .and_then(Value::as_str)
+            .and_then(|key| STANDARD.decode(key).ok())
+            .is_some_and(|decoded| decoded.len() == 32);
         if protocol != Protocol::Vmess
             || !tls_enabled
             || !has_only_keys(
@@ -416,8 +421,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
                 ],
             )
             || options.as_mapping().is_none()
-            || primary_key.is_none_or(|key| STANDARD.decode(key).is_err_and(|_| true)
-                || STANDARD.decode(key).is_ok_and(|decoded| decoded.len() != 32))
+            || !primary_key_valid
             || options.get("explicit-nonce-ciphersuites").is_some_and(|value| {
                 value.as_sequence().is_none_or(|items| {
                     items.len() > 256 || items.iter().any(|item| {
