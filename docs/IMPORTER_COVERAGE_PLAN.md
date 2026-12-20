@@ -1268,3 +1268,43 @@ No certificate store is loaded, NTP service is started, namespace is opened/crea
 | 630 | Regression and docs | Document that service-specific nested schemas remain pending. |
 
 No service is started and no listener, namespace, system service or external device is activated.
+
+
+## Step 23 — sing-box v1.14.10 experimental root schemas (Steps 631–660, 2026-12-20)
+
+**Status:** implementation and regression coverage committed; local maintainer verification pending.
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 631 | Experimental envelope | Validate strict experimental object. |
+| 632 | Section registry | Allow cache_file, clash_api, v2ray_api and debug. |
+| 633 | Cache file | Validate strict cache-file keys. |
+| 634 | Cache enablement | Validate enabled boolean. |
+| 635 | Cache path/ID | Validate path and cache ID strings. |
+| 636 | Cache storage flags | Validate fake-IP, RDRC and DNS storage booleans. |
+| 637 | RDRC timeout | Validate duration string. |
+| 638 | Clash API | Validate strict Clash API option keys. |
+| 639 | Controller/UI fields | Validate controller, UI, download URL and detour strings. |
+| 640 | Clash secret/mode | Validate secret and default-mode strings. |
+| 641 | CORS | Validate listable access-control origins. |
+| 642 | Private network | Validate private-network boolean. |
+| 643 | Deprecated Clash options | Preserve and type-check legacy cache fields accepted by v1.14.10. |
+| 644 | V2Ray API | Validate strict V2Ray API envelope. |
+| 645 | V2Ray listen | Validate listen string. |
+| 646 | Stats envelope | Validate nested stats object. |
+| 647 | Stats enablement | Validate enabled boolean. |
+| 648 | Stats inbound list | Validate string array. |
+| 649 | Stats outbound list | Validate string array. |
+| 650 | Stats user list | Validate string array. |
+| 651 | Debug envelope | Validate strict debug keys. |
+| 652 | Debug listen/trace | Validate string fields. |
+| 653 | Debug numeric controls | Validate signed GC, stack and thread integer types. |
+| 654 | Debug booleans | Validate panic-on-fault and OOM-killer booleans. |
+| 655 | Memory limit | Validate string/unsigned numeric memory representation. |
+| 656 | Unknown fields | Reject unknown experimental sections and nested fields. |
+| 657 | Positive fixture | Preserve all experimental subsections. |
+| 658 | Negative fixture | Cover malformed scalar and array types. |
+| 659 | Side-effect boundary | Keep APIs/cache/debug inactive during import. |
+| 660 | Regression and docs | Record v1.14.10 source evidence and limitations. |
+
+No listeners, API servers, cache files or process debug settings are activated by importer validation.
