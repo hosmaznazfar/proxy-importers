@@ -1291,11 +1291,7 @@ pub(super) fn valid_singbox_openconnect_endpoint(value: &Value) -> bool {
                         !has_only_keys(certificate, &["certificate", "certificate_path"])
                             || !valid_singbox_listable_strings(certificate.get("certificate"))
                             || !optional_string(certificate.get("certificate_path"))
-                            || (certificate.get("certificate").is_some_and(|material| match material {
-                                Value::String(material) => !material.is_empty(),
-                                Value::Array(material) => !material.is_empty(),
-                                _ => false,
-                            }) && certificate.get("certificate_path").and_then(Value::as_str).is_some_and(|path| !path.is_empty()))
+
                     }))
                 })
         })
