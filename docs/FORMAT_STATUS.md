@@ -254,3 +254,8 @@ ShadowTLS nested options now require enabled TLS and a supported version/passwor
 ### Mihomo Restls TLS options (Step 43)
 
 Restls options now require enabled TLS, a non-empty password, a supported optional TLS version hint, and a bounded control-free script string. Script syntax is preserved but not interpreted. Maintainer verification pending.
+
+
+### Mihomo JLS TLS options (Step 44)
+
+JLS nested settings now require enabled TLS and non-empty string username/password values, with unknown fields rejected. Values are preserved as source options only. Maintainer verification pending.
