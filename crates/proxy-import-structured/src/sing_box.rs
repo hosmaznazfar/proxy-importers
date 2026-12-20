@@ -27,7 +27,7 @@ fn valid_singbox_headers(value: Option<&Value>) -> bool {
                 !name.is_empty()
                     && !name.chars().any(char::is_control)
                     && value.as_str().is_some_and(|text| {
-                        !text.chars().any(|ch| ch == '\\r' || ch == '\\n' || ch == '\\0')
+                        !text.chars().any(|ch| ch == '\r' || ch == '\n' || ch == '\0')
                     })
             })
         })
@@ -407,7 +407,7 @@ fn parse_singbox_transport(value: Option<&Value>, protocol: Protocol) -> Option<
                     name.is_empty()
                         || name.chars().any(|ch| ch.is_control())
                         || value.as_str().is_none_or(|text| {
-                            text.chars().any(|ch| ch == '\\r' || ch == '\\n' || ch == '\\0')
+                            text.chars().any(|ch| ch == '\r' || ch == '\n' || ch == '\0')
                         })
                 }) {
                     return None;
