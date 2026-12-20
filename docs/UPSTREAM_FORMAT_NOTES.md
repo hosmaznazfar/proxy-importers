@@ -117,3 +117,10 @@ No importer change should claim runtime support. Every batch requires positive a
 - The maintained MIT converter's `decodeOneNPVTToken` first removes whitespace, then treats a token as hex only when it has an even length of at least 32 characters and contains only hexadecimal characters; otherwise it tries Base64 (including URL-safe and unpadded forms).
 - The importer now matches this discriminator and whitespace behavior. This matters because a short Base64 token can consist solely of hexadecimal characters and must not be reinterpreted as half as many bytes of hex.
 - Reference: [NPVT Terminal Converter source](https://github.com/TheLouisMahdi/npvt-terminal-converter/blob/main/Index.html), functions `decodeOneNPVTToken`, `stripWs`, and `isHex`. License is MIT; this is behavior alignment, not copying the application/UI.
+
+
+### Step 12 — HA Tunnel Plus export restrictions
+
+- [Official HA Tunnel Plus Google Play listing](https://play.google.com/store/apps/details?id=com.hatunnel.plus): .hat is an encrypted text export; the creator may lock method settings so recipients cannot inspect or edit them. It does not document the wire format or serialized lock keys.
+- The current AES-128-ECB/SHA-1 decoder is an implementation-level reverse-engineered path, not an official cryptographic specification. Do not claim authenticated encryption or complete generation coverage.
+- The importer now treats plural device-ID/allowed-device arrays as active restrictions, rejects empty passphrase input, and keeps the existing fail-closed behavior for active lock metadata. Unknown lock schemas remain a compatibility boundary; no lock bypass is attempted.

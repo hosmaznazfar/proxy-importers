@@ -72,3 +72,8 @@ For each app, maintain synthetic tests plus user-authorized, sanitized real expo
 ### NPVT1 chunk encoding compatibility
 
 NPVT1 chunk decoding now strips internal ASCII whitespace before choosing an encoding and follows the maintained MIT reference's discriminator: only even-length hexadecimal tokens of at least 32 characters are treated as hex; shorter tokens use Base64 decoding. This avoids misclassifying short Base64 strings made entirely of hexadecimal characters. Synthetic regressions cover whitespace-separated hex and the ambiguous short-token case. This does not change the legacy cipher, add authentication, or expand NPVTSUB1 support.
+
+
+### HA Tunnel Plus lock-field boundary
+
+The official app description confirms that .hat is an encrypted text export and that the exporter can lock method settings from inspection/editing. It does not publish a stable JSON schema or exact lock-field names. The importer therefore applies conservative recursive lock detection to known lock/device/expiry key families (including plural device ID and allowed-device lists), rejects non-empty restrictions, and does not claim exhaustive lock-schema coverage. Empty passphrases are treated as missing input. This is a safety gate, not a lock-bypass/decryption expansion.

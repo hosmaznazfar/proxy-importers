@@ -12,7 +12,9 @@ pub(super) fn import(
     input: &ImportInput<'_>,
     password: Option<&str>,
 ) -> Result<ImportDocument, ImportError> {
-    let password = password.ok_or(ImportError::PasswordRequired)?;
+    let password = password
+        .filter(|value| !value.is_empty())
+        .ok_or(ImportError::PasswordRequired)?;
     let decoded =
         proxy_import_mobile_decryptors::ha_tunnel::decrypt_hat_file(input.bytes, password)
             .map_err(|error| ImportError::InvalidInput(error.to_string()))?;
@@ -127,7 +129,8 @@ fn has_active_lock(value: &Value) -> bool {
             if (key.contains("lock") && !key.contains("unlock"))
                 || matches!(
                     key.as_str(),
-                    "hwid" | "deviceid" | "expirydate" | "expiredate"
+                    "hwid" | "deviceid" | "deviceids" | "deviceidlist"
+                        | "alloweddevices" | "expirydate" | "expiredate"
                 )
             {
                 return active(value);
@@ -165,6 +168,10 @@ mod tests {
             &json!({"lockMethodSettings": {"enabled": true}})
         ));
         assert!(has_active_lock(&json!({"deviceId": "bound-device"})));
+        assert!(has_active_lock(&json!({"deviceIds": ["device-a", "device-b"]})));
+        assert!(has_active_lock(&json!({"deviceIdList": ["device-a"]})));
+        assert!(has_active_lock(&json!({"allowedDevices": ["device-a"]})));
+        assert!(!has_active_lock(&json!({"deviceIds": []})));
         assert!(has_active_lock(&json!({"expiryDate": "2030-01-01"})));
         assert!(!has_active_lock(&json!({"isLocked": false, "hwid": ""})));
     }
@@ -178,6 +185,10 @@ mod tests {
         assert!(recognizes(&input));
         assert_eq!(
             import(&input, None).unwrap_err(),
+            ImportError::PasswordRequired
+        );
+        assert_eq!(
+            import(&input, Some("")) .unwrap_err(),
             ImportError::PasswordRequired
         );
     }

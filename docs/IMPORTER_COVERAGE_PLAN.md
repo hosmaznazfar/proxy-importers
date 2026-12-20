@@ -289,3 +289,6 @@ Append one entry for each meaningful implementation commit. Record the repositor
 
 
 | 2026-12-20 | Step 11 | NPVT1 chunk decoding alignment: strip embedded whitespace before encoding detection and match the maintained MIT reference's hex discriminator (even-length hexadecimal tokens of at least 32 characters); shorter hex-alphabet strings are decoded as Base64 to avoid misclassifying valid Base64 | Pending maintainer verification | Verified against the maintained converter's `decodeOneNPVTToken`, `isHex`, and `stripWs` implementation. NPVT1 remains unauthenticated legacy counter-mode encryption; no authenticity claim is added. |
+
+
+| 2026-12-20 | Step 12 | HA Tunnel Plus lock/passphrase hardening: treat plural device-ID lists and allowed-device lists as active export restrictions, preserve empty-list compatibility, and require a non-empty user-supplied import passphrase before deriving the AES key | Pending maintainer verification | Official app listing confirms encrypted .hat exports and optional exporter locking; exact lock-field schema remains reverse-engineered and is not claimed complete. |

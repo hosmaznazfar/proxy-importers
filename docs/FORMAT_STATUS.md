@@ -115,3 +115,8 @@ AmneziaWG imports now infer a minimum feature generation from the highest-versio
 ### NapsternetV NPVT1 chunk encoding compatibility (Step 11)
 
 The NPVT1 chunk decoder now removes embedded ASCII whitespace before encoding detection and aligns with the maintained MIT reference's hex-vs-Base64 discriminator (hex requires an even-length token of at least 32 characters). Short all-hex-alphabet strings are treated as Base64, preventing ambiguous short tokens from being misdecoded. Positive and negative regression tests are committed; maintainer verification is pending. NPVT1 remains unauthenticated and NPVTSUB1 remains unsupported.
+
+
+### HA Tunnel Plus lock and passphrase hardening (Step 12)
+
+The HAT importer now refuses empty passphrases as well as absent ones. Recursive lock detection also recognizes plural device-ID and allowed-device lists, while empty lists remain inactive. This closes a gap where device restrictions could be missed by checking only a singular deviceId field. The official app description confirms that exported .hat files are encrypted and can be locked by their creator; it does not publish the exact serialized field names. Regression coverage is committed; maintainer verification is pending.
