@@ -2424,4 +2424,42 @@ mod tests {
         }
     }
 
+    #[test]
+    fn mihomo_trusttunnel_quic_and_reuse_options_are_typed_and_preserved() {
+        let valid = r#"proxies:
+  - name: trusttunnel-quic
+    type: trusttunnel
+    server: trust.fixture.invalid
+    port: 443
+    username: synthetic-user
+    password: synthetic-password
+    quic: true
+    congestion-controller: bbr
+    bbr-profile: aggressive
+    max-streams: 0
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(parsed.nodes[0].option("quic"), Some(&serde_json::json!(true)));
+        assert_eq!(parsed.nodes[0].option("congestion-controller"), Some(&serde_json::json!("bbr")));
+        assert_eq!(parsed.nodes[0].option("max-streams"), Some(&serde_json::json!(0)));
+
+        for fields in [
+            "quic: 'true'",
+            "congestion-controller: unknown",
+            "bbr-profile: extreme",
+            "max-connections: 8\\n    max-streams: 4",
+            "min-streams: 0",
+            "max-streams: 4294967296",
+        ] {
+            let yaml = format!(
+                "proxies:\\n  - name: invalid-trusttunnel\\n    type: trusttunnel\\n    server: trust.fixture.invalid\\n    port: 443\\n    username: synthetic-user\\n    password: synthetic-password\\n    {fields}\\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+    }
+
 }
