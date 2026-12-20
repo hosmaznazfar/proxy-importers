@@ -1441,7 +1441,7 @@ mod tests {
         assert!(parsed.nodes.is_empty());
         assert_eq!(parsed.skipped.len(), 1);
 
-        let vmess_without_options = "proxies:\\n  - name: invalid-vmess-xhttp-network\\n    type: vmess\\n    server: xhttp.fixture.invalid\\n    port: 443\\n    uuid: synthetic-id\\n    network: xhttp\\n";
+        let vmess_without_options = "proxies:\n  - name: invalid-vmess-xhttp-network\n    type: vmess\n    server: xhttp.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    network: xhttp\n";
         let parsed = parse_profile_detailed(vmess_without_options).unwrap();
         assert!(parsed.nodes.is_empty());
         assert_eq!(parsed.skipped.len(), 1);
