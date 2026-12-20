@@ -1049,3 +1049,10 @@ Pinned evidence:
 - [v2rayN VMess security list](https://github.com/2dust/v2rayN/blob/master/v2rayN/ServiceLib/Global.cs)
 
 The parser now supports both legacy Base64 JSON `vmess://` links and standard `vmess://uuid@host:port?...#name` links. Standard URI query values are percent-decoded once with literal plus preserved. The `encryption` parameter is VMess cipher security, distinct from `security` transport TLS/REALITY; the v2rayN supported values are aes-128-gcm, chacha20-poly1305, auto, none and zero. Missing/unknown encryption follows v2rayN behavior and normalizes to auto, retaining an unknown source value separately. SNI, ALPN, fingerprint, transport host/path and other query values remain source-native options.
+
+
+## VLESS URI normalization and defaults — Steps 1111–1140
+
+Pinned evidence: [v2rayN BaseFmt](https://github.com/2dust/v2rayN/blob/master/v2rayN/ServiceLib/Handler/Fmt/BaseFmt.cs), [v2rayN Global transport/security constants](https://github.com/2dust/v2rayN/blob/master/v2rayN/ServiceLib/Global.cs), and the [Xray-core VMess/VLESS URI discussion](https://github.com/XTLS/Xray-core/discussions/716).
+
+The generic VLESS URI parser now defaults missing/empty encryption to `none`, maps `type=tcp` to normalized `network=raw`, recognizes v2rayN's raw/xhttp/kcp/grpc/ws/httpupgrade/xdrive transport names, and falls back unknown types to raw while retaining the original in `source_type`. It applies source-client defaults for raw/KCP header type, WS/HTTPUpgrade/XHTTP path, and gRPC mode. It adds canonical transport aliases for header type, gRPC service/authority, KCP seed/MTU and XHTTP mode/extra, while retaining every original query entry. This does not claim that every target adapter supports each transport.
