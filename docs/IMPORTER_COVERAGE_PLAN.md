@@ -375,3 +375,6 @@ Append one entry for each meaningful implementation commit. Record the repositor
 
 
 | 2026-12-20 | Step 42 | Require Mihomo `shadow-tls-opts` to accompany enabled TLS; validate its allowlist, v1–v3 version and non-empty password | `90f26328`, `815eb797` | Based on the official TLS configuration reference; no handshake/runtime support implied. Maintainer verification pending. |
+
+
+| 2026-12-20 | Step 43 | Require enabled TLS for Mihomo `restls-opts`; validate password, tls12/tls13 version hint, script type/size and unknown keys | `c526cf88`, `112199e8` | Based on the official TLS configuration reference; script semantics are not interpreted. Maintainer verification pending. |
