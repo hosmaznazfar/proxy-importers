@@ -3386,6 +3386,60 @@ fn valid_singbox_origin_ca_http_tls(value: Option<&Value>) -> bool {
 
 
 
+
+pub(super) fn valid_singbox_experimental_options(value: &Value) -> bool {
+    has_only_keys(value, &["cache_file", "clash_api", "v2ray_api", "debug"])
+        && value.get("cache_file").is_none_or(valid_singbox_cache_file)
+        && value.get("clash_api").is_none_or(valid_singbox_clash_api)
+        && value.get("v2ray_api").is_none_or(valid_singbox_v2ray_api)
+        && value.get("debug").is_none_or(valid_singbox_debug_options)
+}
+
+fn valid_singbox_cache_file(value: &Value) -> bool {
+    has_only_keys(value, &["enabled", "path", "cache_id", "store_fakeip", "store_rdrc", "rdrc_timeout", "store_dns"])
+        && ["enabled", "store_fakeip", "store_rdrc", "store_dns"].iter().all(|key| optional_bool(value.get(*key)))
+        && ["path", "cache_id"].iter().all(|key| optional_string(value.get(*key)))
+        && valid_go_duration(value.get("rdrc_timeout"))
+}
+
+fn valid_singbox_clash_api(value: &Value) -> bool {
+    has_only_keys(value, &[
+        "external_controller", "external_ui", "external_ui_download_url", "external_ui_download_detour",
+        "secret", "default_mode", "access_control_allow_origin", "access_control_allow_private_network",
+        "cache_file", "cache_id", "store_mode", "store_selected", "store_fakeip",
+    ])
+        && ["external_controller", "external_ui", "external_ui_download_url", "external_ui_download_detour",
+            "secret", "default_mode", "cache_file", "cache_id"]
+            .iter().all(|key| optional_string(value.get(*key)))
+        && optional_bool(value.get("access_control_allow_private_network"))
+        && ["store_mode", "store_selected", "store_fakeip"].iter().all(|key| optional_bool(value.get(*key)))
+        && valid_singbox_listable_strings(value.get("access_control_allow_origin"))
+}
+
+fn valid_singbox_v2ray_api(value: &Value) -> bool {
+    has_only_keys(value, &["listen", "stats"])
+        && optional_string(value.get("listen"))
+        && value.get("stats").is_none_or(|stats| {
+            has_only_keys(stats, &["enabled", "inbounds", "outbounds", "users"])
+                && optional_bool(stats.get("enabled"))
+                && ["inbounds", "outbounds", "users"].iter().all(|key| {
+                    stats.get(*key).is_none_or(|items| items.as_array().is_some_and(|items| items.iter().all(Value::is_string)))
+                })
+        })
+}
+
+fn valid_singbox_debug_options(value: &Value) -> bool {
+    has_only_keys(value, &["listen", "gc_percent", "max_stack", "max_threads", "panic_on_fault", "trace_back", "memory_limit", "oom_killer"])
+        && optional_string(value.get("listen"))
+        && ["gc_percent", "max_stack", "max_threads"].iter().all(|key| {
+            value.get(*key).is_none_or(|number| number.as_i64().is_some())
+        })
+        && optional_bool(value.get("panic_on_fault"))
+        && optional_string(value.get("trace_back"))
+        && value.get("memory_limit").is_none_or(|memory| memory.is_string() || memory.as_u64().is_some())
+        && optional_bool(value.get("oom_killer"))
+}
+
 pub(super) fn valid_singbox_certificate_options(value: &Value) -> bool {
     has_only_keys(value, &["store", "certificate", "certificate_path", "certificate_directory_path"])
         && valid_singbox_tls_enum(value.get("store"), &["", "system", "mozilla", "chrome", "none"])
