@@ -1466,3 +1466,41 @@ The parser records path data without claiming that a particular protocol consume
 | 778 | Path preservation | Keep source-native URI path retention. |
 | 779 | Documentation | Record evidence and adapter boundary. |
 | 780 | Regression and docs | Add positive alias assertions. |
+
+
+## Step 28 — NaiveProxy share-link URI semantics (Steps 781–810, 2026-12-20)
+
+**Status:** implementation and regression coverage committed; local maintainer verification pending.
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 781 | Naive URI source | Audit naive+https/naive+quic URI specification. |
+| 782 | Scheme ownership | Preserve HTTPS and QUIC transport distinctions. |
+| 783 | Default port | Apply port 443 when omitted for both documented Naive schemes. |
+| 784 | Explicit port | Preserve user-supplied port. |
+| 785 | Basic auth | Preserve percent-decoded username/password. |
+| 786 | Optional auth | Permit omitted userinfo where endpoint format allows it. |
+| 787 | Padding | Preserve padding query parameter as source-native option. |
+| 788 | Extra headers | Preserve extra-headers query value after URI percent decoding. |
+| 789 | CRLF values | Preserve percent-encoded CR/LF as data, not HTTP header execution. |
+| 790 | Fragment | Preserve display name. |
+| 791 | Query ordering | Preserve repeated query parameters in order. |
+| 792 | Literal plus | Preserve literal plus versus percent-encoded plus. |
+| 793 | URI path | Preserve non-root path source data. |
+| 794 | Naive+HTTPS | Add omitted-port fixture. |
+| 795 | Naive+QUIC | Add omitted-port fixture. |
+| 796 | Explicit port fixture | Verify explicit port overrides default. |
+| 797 | Malformed authority | Keep malformed host/port rejection. |
+| 798 | Original URL | Preserve complete source URI. |
+| 799 | Generic warning | Keep warning that Naive settings are not deeply interpreted. |
+| 800 | Client compatibility | Keep generic parser separate from v2rayN/Throne GUI claims. |
+| 801 | HTTP transport | Preserve naive+https transport metadata. |
+| 802 | QUIC transport | Preserve naive+quic transport metadata. |
+| 803 | Extra headers fixture | Cover percent-encoded multi-header value. |
+| 804 | Query unknowns | Preserve unknown query options rather than dropping them. |
+| 805 | Credentials safety | Keep secrets in SecretString and redact diagnostics. |
+| 806 | Port boundary | Keep 1–65535 and reject zero/out-of-range. |
+| 807 | Scheme case | Preserve case-insensitive scheme recognition. |
+| 808 | Compatibility regression | Run existing generic URI aliases. |
+| 809 | Documentation | Record URI-spec boundary and non-execution. |
+| 810 | Regression and docs | Add default-port and explicit-port regressions. |
