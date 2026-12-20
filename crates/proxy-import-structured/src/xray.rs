@@ -3297,4 +3297,125 @@ mod finalmask_schema_tests {
         }
     }
 
+
+    #[test]
+    fn xray_raw_tcp_header_authenticator_schema_follows_v26_11_9() {
+        let base = serde_json::json!({
+            "protocol": "vless",
+            "settings": {
+                "vnext": [{
+                    "address": "raw-tcp.fixture.invalid",
+                    "port": 443,
+                    "users": [{
+                        "id": "00000000-0000-4000-8000-000000000001",
+                        "encryption": "none"
+                    }]
+                }]
+            },
+            "streamSettings": {"network": "tcp", "security": "none"}
+        });
+
+        let mut http_header = base.clone();
+        http_header["streamSettings"]["tcpSettings"] = serde_json::json!({
+            "acceptProxyProtocol": false,
+            "header": {
+                "type": "http",
+                "request": {
+                    "version": "1.1",
+                    "method": "GET",
+                    "path": "/,/health",
+                    "headers": {
+                        "hOsT": ["front.fixture.invalid", "backup.fixture.invalid"],
+                        "User-Agent": ["proxyctl-test", "secondary"],
+                        "Accept": "application/json"
+                    }
+                },
+                "response": {
+                    "version": "1.1",
+                    "status": "200",
+                    "reason": "OK",
+                    "headers": {
+                        "Content-Type": ["application/octet-stream"],
+                        "X-Fixture": "preserved"
+                    }
+                }
+            }
+        });
+        let parsed = parse_xray(&http_header).expect("valid HTTP header authenticator");
+        assert_eq!(
+            parsed.option("headerType"),
+            Some(&serde_json::json!("http"))
+        );
+        assert_eq!(
+            parsed.option("path"),
+            Some(&serde_json::json!("/,/health"))
+        );
+        assert_eq!(
+            parsed.option("host"),
+            Some(&serde_json::json!("front.fixture.invalid,backup.fixture.invalid"))
+        );
+        assert_eq!(
+            parsed.option("xrayTcpSettings"),
+            Some(&http_header["streamSettings"]["tcpSettings"])
+        );
+        assert_eq!(
+            parsed.option("tcpHeaders").and_then(Value::as_object).unwrap()["User-Agent"],
+            serde_json::json!(["proxyctl-test", "secondary"])
+        );
+
+        let mut none_header = base.clone();
+        none_header["streamSettings"]["rawSettings"] = serde_json::json!({
+            "header": {"type": "none"}
+        });
+        assert!(parse_xray(&none_header).is_some());
+
+        let mut empty_settings = base.clone();
+        empty_settings["streamSettings"]["tcpSettings"] = serde_json::json!({});
+        let parsed = parse_xray(&empty_settings).expect("empty TCP settings use upstream defaults");
+        assert_eq!(
+            parsed.option("xrayTcpSettings"),
+            Some(&empty_settings["streamSettings"]["tcpSettings"])
+        );
+
+        for invalid_settings in [
+            serde_json::json!({"acceptProxyProtocol": true}),
+            serde_json::json!({"acceptProxyProtocol": "false"}),
+            serde_json::json!({"header": {"type": "unknown"}}),
+            serde_json::json!({"header": {"type": "none", "request": {}}}),
+            serde_json::json!({"header": {"type": "http", "unknown": true}}),
+            serde_json::json!({"header": {"type": "http", "request": {"method": 7}}}),
+            serde_json::json!({"header": {"type": "http", "request": {"path": 7}}}),
+            serde_json::json!({"header": {"type": "http", "request": {"headers": {"Host": 7}}}}),
+            serde_json::json!({"header": {"type": "http", "request": {"headers": {"Host": [null]}}}}),
+            serde_json::json!({"header": {"type": "http", "request": {"unknown": "field"}}}),
+            serde_json::json!({"header": {"type": "http", "response": {"status": 200}}}),
+            serde_json::json!({"header": {"type": "http", "response": {"headers": []}}}),
+            serde_json::json!({"unknown": true}),
+        ] {
+            let mut invalid = base.clone();
+            invalid["streamSettings"]["tcpSettings"] = invalid_settings;
+            assert!(parse_xray(&invalid).is_none(), "{invalid}");
+        }
+
+        let mut conflicting_aliases = base.clone();
+        conflicting_aliases["streamSettings"]["tcpSettings"] = serde_json::json!({});
+        conflicting_aliases["streamSettings"]["rawSettings"] = serde_json::json!({});
+        assert!(parse_xray(&conflicting_aliases).is_none());
+
+        let mut wrong_network = base.clone();
+        wrong_network["streamSettings"]["network"] = serde_json::json!("ws");
+        wrong_network["streamSettings"]["tcpSettings"] = serde_json::json!({});
+        assert!(parse_xray(&wrong_network).is_none());
+
+        for removed_network in ["http", "h2"] {
+            let mut removed = base.clone();
+            removed["streamSettings"]["network"] = serde_json::json!(removed_network);
+            removed["streamSettings"]["httpSettings"] = serde_json::json!({
+                "host": ["removed.fixture.invalid"],
+                "path": "/"
+            });
+            assert!(parse_xray(&removed).is_none(), "{removed_network}");
+        }
+    }
+
 }
