@@ -231,3 +231,7 @@ Primary reference: [Mihomo OpenVPN outbound](https://wiki.metacubex.one/en/confi
 - A non-empty CA certificate is required. Authentication must use exactly one complete mode: username/password or client certificate/private-key.
 - proto is limited to UDP/TCP; tls-auth, tls-crypt, and tls-crypt-v2 are mutually exclusive; key-direction accepts only 0/1 and requires tls-auth.
 - Timing fields, UDP flags, cipher/auth strings, and data-cipher string/list types are validated. Certificate/key contents remain sensitive source material and are not parsed or activated by the importer.
+
+## Mihomo protocol validator dispatch follow-up
+
+The TUIC, Snell, Mieru, SSH, and OpenVPN validators added in steps 21–25 are now invoked from `parse_proxy` for their matching protocol types. Previously they were defined but not connected to the dispatch path, so malformed fields were not rejected and Rust reported the functions as dead code. The dispatch now runs before node normalization. Clippy's Rust 1.100 `collapsible_if` findings in these validators were also corrected. This is an integration correction, not an expansion of the documented schemas.
