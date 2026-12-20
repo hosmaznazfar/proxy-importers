@@ -763,6 +763,45 @@ mod tests {
     }
 
     #[test]
+    fn imports_v2rayn_shadowsocks_and_parses_flattened_extra_json() {
+        let payload = serde_json::json!({
+            "ConfigType": 3,
+            "ConfigVersion": 4,
+            "Address": "ss.example.invalid",
+            "Port": 443,
+            "Password": "synthetic-password",
+            "ProtoExtra": "{\"SsMethod\":\"aes-128-gcm\"}",
+            "TransportExtra": "{\"Path\":\"/ignored-by-ss\"}"
+        });
+        let encoded = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(payload.to_string());
+        let node = parse_proxy_url(&format!("v2rayn://shadowsocks/{encoded}")).unwrap();
+        assert_eq!(node.protocol, Protocol::Shadowsocks);
+        assert_eq!(node.identity.as_ref().map(SecretString::expose), Some("aes-128-gcm"));
+        assert_eq!(node.secret.as_ref().map(SecretString::expose), Some("synthetic-password"));
+        assert_eq!(node.option("v2rayn_proto_extra").unwrap()["SsMethod"], "aes-128-gcm");
+    }
+
+    #[test]
+    fn rejects_invalid_v2rayn_vmess_and_shadowsocks_credentials() {
+        for (type_name, payload) in [
+            ("vmess", serde_json::json!({
+                "ConfigType": 1, "ConfigVersion": 4, "Address": "node.example.invalid",
+                "Port": 443, "Password": "not-a-guid"
+            })),
+            ("shadowsocks", serde_json::json!({
+                "ConfigType": 3, "ConfigVersion": 4, "Address": "node.example.invalid",
+                "Port": 443, "Password": "password"
+            }))
+        ] {
+            let encoded = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(payload.to_string());
+            assert!(
+                parse_proxy_url(&format!("v2rayn://{type_name}/{encoded}")).is_err(),
+                "{type_name}"
+            );
+        }
+    }
+
+    #[test]
     fn detects_v2rayn_internal_share_links() {
         let payload = serde_json::json!({
             "ConfigType": 10,
