@@ -999,7 +999,7 @@ Upstream evidence is pinned to option/tailscale.go, protocol/tailscale/endpoint.
 | 432 | Mobile identity | Require all three mobile identity string fields together. |
 | 433 | CSD and HIP | Validate strict wrapper-path objects. |
 | 434 | TNCC options | Validate wrapper/device/user-agent strings and machine-identification boolean. |
-| 435 | TNCC certificates | Validate certificate records and inline/path exclusivity. |
+| 435 | TNCC certificates | Validate certificate record object shapes and inline/path field types. |
 | 436 | Fortinet host check | Validate strict hostcheck/check_virtual_desktop string fields. |
 | 437 | Authentication form entries | Validate array records and their string/boolean field types. |
 | 438 | Form matching | Require submission_key or the form_id/name pair. |
