@@ -2260,6 +2260,8 @@ mod tests {
             "private-key: /tmp/client.key",
             "certificate: 123\n    private-key: /tmp/client.key",
             "certificate: /tmp/client.crt\n    private-key: ''",
+            "name-cert-verify: invalid host",
+            "servername: invalid host",
             "name-cert-verify: []",
         ] {
             let yaml = format!(
