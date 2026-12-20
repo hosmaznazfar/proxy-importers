@@ -601,7 +601,7 @@ The maintainer's focused tests exposed three fixture expectation errors rather t
 
 - Outbound TLS engine validation follows the tagged Go option struct and the platform TLS engine's unsupported-field checks. Apple/Windows engine selections reject Go-only fields.
 - ECH client config is a PEM block of type ECH CONFIGS, represented as a line array or full string. The importer validates the PEM envelope and Base64 payload; it does not parse the inner ECHConfigList.
-- TLS spoof_method requires a non-empty spoof SNI. Empty spoof with no method remains a valid disabled setting; IP literals are rejected per the upstream changelog's SNI constraint.
+- TLS spoof_method is an enum independent of the spoof hostname for the Go engine: an empty spoof disables injection and a method alone remains inert. Apple/Windows reject either non-empty spoof field per tagged ValidateSystemTLSOptions. IP literals are rejected for non-empty spoof SNI.
 - TLS handshake/fragment fallback and HTTP/gRPC transport timers use the tagged sing duration syntax, including compound units, fractions, microsecond spellings and the upstream day extension.
 - WebSocket max_early_data is uint32. V2Ray HTTPHeader is map[string]Listable[string], so WS/HTTP/HTTPUpgrade header values accept a string or string array while rejecting control characters.
 - The QUIC V2Ray transport is a valid empty-options transport in the tagged v1.14.10 option union.
@@ -620,7 +620,7 @@ The maintainer's focused tests exposed three fixture expectation errors rather t
 
 ### sing-box TLS engine validation precision correction — 2026-12-20
 
-The tagged v1.14.10 common/tls/system_client.go checks effective option values, not mere field presence: empty/false defaults are accepted; enabled ECH/uTLS/REALITY, active fragment/record_fragment, disable_sni, non-empty cipher/curve/client-certificate settings, active kernel TLS and non-empty spoof options are unsupported by Apple/Windows. certificate_public_key_sha256 conflicts with certificate or certificate_path on those engines. The importer now mirrors these conditions. Empty spoof remains valid when spoof_method is also empty; spoof_method without a non-empty spoof name is rejected. Outbound certificate is Listable[string], so a line array is accepted and preserved. Evidence: tagged https://github.com/SagerNet/sing-box/blob/v1.14.10/common/tls/system_client.go and option/tls.go.
+The tagged v1.14.10 common/tls/system_client.go checks effective option values, not mere field presence: empty/false defaults are accepted; enabled ECH/uTLS/REALITY, active fragment/record_fragment, disable_sni, non-empty cipher/curve/client-certificate settings, active kernel TLS and non-empty spoof options are unsupported by Apple/Windows. certificate_public_key_sha256 conflicts with certificate or certificate_path on those engines. The importer now mirrors these conditions. For the Go engine, empty spoof disables injection and spoof_method alone remains inert. Apple/Windows reject either non-empty spoof or spoof_method, matching ValidateSystemTLSOptions. Outbound certificate is Listable[string], so a line array is accepted and preserved. Evidence: tagged https://github.com/SagerNet/sing-box/blob/v1.14.10/common/tls/system_client.go and option/tls.go.
 
 ### sing-box TLS default and engine semantics — 2026-12-20
 
@@ -640,4 +640,4 @@ The public Mihomo transport reference documents only `x-padding-placement` as co
 ## Local verification follow-up — sing-box TLS engine and spoof defaults
 
 - The Apple/Windows engine fixture no longer includes `certificate_sha256`, which was added in sing-box 1.15.0 and is outside the importer’s 1.14.10 target. The fixture retains supported common TLS settings; the engine validator continues to reject unsupported active features.
-- An empty `spoof` disables SNI spoofing. A configured `spoof_method` does not independently activate spoofing or make an empty spoof hostname invalid; it is retained as a default/configuration value. Validation no longer imposes an undocumented dependency between these fields.
+- For the Go engine, an empty `spoof` disables SNI spoofing; `spoof_method` alone does not activate it and remains a valid inert setting. Apple/Windows reject any non-empty `spoof` or `spoof_method`, as required by the tagged system-engine validator.
