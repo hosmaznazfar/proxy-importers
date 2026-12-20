@@ -1066,6 +1066,1078 @@ mod tests {
             "ech-opts: { config: not-base64! }",
             "ech-opts: { unexpected: true }",
             "private-key: synthetic-key",
+//! Mihomo profile traversal and safe skipped-entry diagnostics.
+mod common;
+mod limits;
+mod proxy;
+mod yaml;
+use proxy_import_model::ProxyNode;
+use serde_yaml::Value;
+
+#[derive(Debug, Clone, Eq, PartialEq)]
+pub enum ProfileError {
+    InvalidYaml,
+    MissingProxies,
+    ResourceLimitExceeded,
+}
+
+use limits::*;
+use proxy::parse_proxy;
+use yaml::expand_yaml_merges;
+
+#[derive(Debug, Clone, Eq, PartialEq)]
+pub struct SkippedProxy {
+    /// One-based position within the YAML `proxies` sequence.
+    pub index: usize,
+    /// A fixed, credential-free explanation; never contains source fragments.
+    pub reason: &'static str,
+}
+
+#[derive(Debug, Clone)]
+pub struct ParsedProfile {
+    pub nodes: Vec<ProxyNode>,
+    pub skipped: Vec<SkippedProxy>,
+}
+
+pub fn parse_profile(input: &str) -> Result<Vec<ProxyNode>, ProfileError> {
+    parse_profile_detailed(input).map(|profile| profile.nodes)
+}
+
+/// Parse every proxy entry and retain safe diagnostics for entries that cannot
+/// become standalone ProxyNode records.
+pub fn parse_profile_detailed(input: &str) -> Result<ParsedProfile, ProfileError> {
+    let input = input.strip_prefix('\u{feff}').unwrap_or(input);
+    if input.len() > MAX_YAML_INPUT_BYTES {
+        return Err(ProfileError::ResourceLimitExceeded);
+    }
+    let parsed: Value = serde_yaml::from_str(input).map_err(|_| ProfileError::InvalidYaml)?;
+    let mut remaining_nodes = MAX_EXPANDED_YAML_NODES;
+    let root = expand_yaml_merges(&parsed, 0, &mut remaining_nodes)
+        .ok_or(ProfileError::ResourceLimitExceeded)?;
+    let proxies = root.get("proxies").ok_or(ProfileError::MissingProxies)?;
+    // Some node-import workflows accept name-to-proxy maps as well as the
+    // native Mihomo sequence. Normalize that convenience shape without
+    // changing the profile's source data or silently overwriting a proxy name.
+    let entries: Vec<Value> = match proxies {
+        Value::Sequence(items) => items.clone(),
+        Value::Mapping(items) => {
+            if items.len() > MAX_PROXY_ENTRIES {
+                return Err(ProfileError::ResourceLimitExceeded);
+            }
+            items
+                .iter()
+                .map(|(name, value)| {
+                    let mut proxy = value.as_mapping()?.clone();
+                    let name_key = Value::String("name".into());
+                    if !proxy.contains_key(&name_key) {
+                        let name = name.as_str()?;
+                        proxy.insert(name_key, Value::String(name.to_owned()));
+                    }
+                    Some(Value::Mapping(proxy))
+                })
+                .collect::<Option<Vec<_>>>()
+                .ok_or(ProfileError::InvalidYaml)?
+        }
+        _ => return Err(ProfileError::MissingProxies),
+    };
+    if entries.len() > MAX_PROXY_ENTRIES {
+        return Err(ProfileError::ResourceLimitExceeded);
+    }
+
+    let mut nodes = Vec::with_capacity(entries.len());
+    let mut skipped = Vec::new();
+    for (index, value) in entries.iter().enumerate() {
+        // Mihomo Meta v1.19.29 validates `tls` as a boolean. A mapping here
+        // is not a native Mihomo profile shape and must not be normalized as
+        // though the source profile were runtime-compatible.
+        let non_native_tls_shape = value.get("tls").is_some_and(Value::is_mapping);
+        match (!non_native_tls_shape)
+            .then(|| parse_proxy(value))
+            .flatten()
+        {
+            Some(node) => nodes.push(node),
+            None => skipped.push(SkippedProxy {
+                index: index + 1,
+                reason: skip_reason(value),
+            }),
+        }
+    }
+    Ok(ParsedProfile { nodes, skipped })
+}
+
+fn skip_reason(value: &Value) -> &'static str {
+    let Some(mapping) = value.as_mapping() else {
+        return "proxy entry is not a YAML mapping";
+    };
+    if mapping
+        .get(Value::String("tls".into()))
+        .is_some_and(Value::is_mapping)
+    {
+        return "Mihomo expects `tls` to be a boolean; nested TLS mappings are not accepted by the checked Mihomo Meta v1.19.29 core";
+    }
+    let Some(kind) = mapping
+        .get(Value::String("type".into()))
+        .and_then(Value::as_str)
+    else {
+        return "proxy entry is missing a valid type";
+    };
+    let network = mapping
+        .get(Value::String("network".into()))
+        .and_then(Value::as_str);
+    if network.is_some_and(|network| network.eq_ignore_ascii_case("xdrive")) {
+        return "XDRIVE requires VLESS Encryption, Mux and remote-storage configuration; it is not representable as a standalone server/port proxy node";
+    }
+    let kind_lower = kind.to_ascii_lowercase();
+    if matches!(
+        kind_lower.as_str(),
+        "naive"
+            | "juicity"
+            | "openconnect"
+            | "shadowtls"
+            | "shadow-tls"
+            | "amneziawg"
+            | "dnstt"
+            | "vaydns"
+            | "masterdns"
+            | "pingtunnel"
+            | "ping"
+            | "chain"
+    ) {
+        return "The checked Mihomo Meta v1.19.29 and v1.19.34 cores do not support this proxy type; retain/import it through a client or core that implements the protocol";
+    }
+    if matches!(kind_lower.as_str(), "tailscale" | "zerotier" | "easytier") {
+        return "Mihomo supports this overlay outbound, but its identity, peer and route state cannot be represented as a standalone server/port proxy node";
+    }
+    if kind_lower == "mieru"
+        && !mapping
+            .get(Value::String("transport".into()))
+            .and_then(Value::as_str)
+            .is_some_and(|transport| !transport.trim().is_empty())
+    {
+        return "Mihomo Mieru entries require a non-empty `transport` field";
+    }
+    if matches!(kind_lower.as_str(), "wireguard" | "masque")
+        && !["ip", "ipv6"].into_iter().any(|key| {
+            mapping
+                .get(Value::String(key.into()))
+                .and_then(Value::as_str)
+                .is_some_and(|address| !address.trim().is_empty())
+        })
+    {
+        return "Mihomo WireGuard and MASQUE entries require at least one local `ip` or `ipv6` address";
+    }
+    if kind_lower == "openvpn"
+        && !mapping
+            .get(Value::String("ca".into()))
+            .and_then(Value::as_str)
+            .is_some_and(|certificate| !certificate.trim().is_empty())
+    {
+        return "Mihomo OpenVPN entries require a non-empty CA certificate";
+    }
+    if !matches!(
+        kind.to_ascii_lowercase().as_str(),
+        "vless"
+            | "vmess"
+            | "trojan"
+            | "ss"
+            | "shadowsocks"
+            | "ssr"
+            | "hysteria"
+            | "hysteria2"
+            | "hy2"
+            | "tuic"
+            | "anytls"
+            | "wireguard"
+            | "snell"
+            | "ssh"
+            | "mieru"
+            | "trusttunnel"
+            | "masque"
+            | "shadowquic"
+            | "sudoku"
+            | "openvpn"
+    ) {
+        return "proxy protocol is not supported";
+    }
+    "proxy entry is missing a valid server, port, or required credential field"
+}
+
+/// Expand YAML merge keys with explicit fields taking precedence over defaults.
+use proxy_import_api::{
+    DetectionResult, ImportDocument, ImportError, ImportInput, ImportOptions, Importer,
+    ImporterMetadata,
+};
+use proxy_import_report::{ImportLocation, SkippedEntry, analyze_node_security};
+
+fn report_nodes(nodes: &[ProxyNode], report: &mut proxy_import_report::ImportReport, id: &str) {
+    for (index, node) in nodes.iter().enumerate() {
+        for mut warning in analyze_node_security(node) {
+            warning.importer_id = Some(id.to_owned());
+            warning.location = Some(ImportLocation {
+                entry: Some(index + 1),
+                path: None,
+                label: Some(format!("profile node #{}", index + 1)),
+            });
+            report.push_warning(warning);
+        }
+    }
+}
+
+pub struct MihomoImporter;
+impl Importer for MihomoImporter {
+    fn metadata(&self) -> ImporterMetadata {
+        ImporterMetadata {
+            id: "mihomo-yaml".into(),
+            display_name: "Mihomo / Clash YAML".into(),
+            version: env!("CARGO_PKG_VERSION").into(),
+            extensions: vec!["yaml".into(), "yml".into()],
+            mime_types: vec!["application/yaml".into(), "text/yaml".into()],
+            formats: vec!["mihomo".into(), "clash".into()],
+        }
+    }
+    fn detect(&self, input: &ImportInput<'_>) -> DetectionResult {
+        let Ok(t) = input.text() else {
+            return DetectionResult::none();
+        };
+        let t = t.trim_start_matches('\u{feff}');
+        if t.lines().any(|l| l.trim_start().starts_with("proxies:")) {
+            DetectionResult::certain("mihomo-yaml")
+        } else {
+            DetectionResult::none()
+        }
+    }
+    fn import(
+        &self,
+        input: &ImportInput<'_>,
+        options: &ImportOptions,
+    ) -> Result<ImportDocument, ImportError> {
+        let t = input.text()?;
+        if options
+            .max_input_bytes
+            .is_some_and(|m| input.bytes.len() > m)
+        {
+            return Err(ImportError::ResourceLimitExceeded(
+                "input exceeds the configured size limit".into(),
+            ));
+        }
+        let parsed = parse_profile_detailed(t).map_err(|e| match e {
+            ProfileError::ResourceLimitExceeded => ImportError::ResourceLimitExceeded(
+                "Mihomo YAML profile exceeds importer resource limits".into(),
+            ),
+            ProfileError::InvalidYaml => {
+                ImportError::InvalidInput("Mihomo YAML profile could not be parsed".into())
+            }
+            ProfileError::MissingProxies => {
+                ImportError::InvalidInput("YAML profile contains no proxy entries".into())
+            }
+        })?;
+        let mut doc = ImportDocument {
+            source: Some(proxy_import_model::ImportSource {
+                importer_id: "mihomo-yaml".into(),
+                format: "mihomo-yaml".into(),
+                format_version: None,
+                display_name: input.name.map(str::to_owned),
+            }),
+            ..ImportDocument::default()
+        };
+        doc.nodes = parsed.nodes;
+        for skipped in parsed.skipped {
+            doc.report.skipped.push(SkippedEntry {
+                location: Some(ImportLocation {
+                    entry: Some(skipped.index),
+                    path: Some(format!("proxies[{}]", skipped.index - 1)),
+                    label: None,
+                }),
+                reason: skipped.reason.into(),
+            });
+        }
+        doc.report.imported_entries = doc.nodes.len();
+        doc.report.rejected_entries = doc.report.skipped.len();
+        report_nodes(&doc.nodes, &mut doc.report, "mihomo-yaml");
+        Ok(doc)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use proxy_import_model::Protocol;
+
+    #[test]
+    fn skips_protocol_types_rejected_by_installed_mihomo_version() {
+        for kind in [
+            "naive",
+            "juicity",
+            "openconnect",
+            "shadowtls",
+            "shadow-tls",
+            "amneziawg",
+            "dnstt",
+            "vaydns",
+            "masterdns",
+            "pingtunnel",
+            "ping",
+            "chain",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: unsupported\n    type: {kind}\n    server: fixture.invalid\n    port: 443\n    username: synthetic-user\n    password: synthetic-password\n",
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{kind}");
+            assert_eq!(parsed.skipped.len(), 1, "{kind}");
+            assert!(
+                parsed.skipped[0].reason.contains("do not support")
+                    || parsed.skipped[0].reason.contains("does not support")
+                    || parsed.skipped[0].reason.contains("requires chained"),
+                "{}: {}",
+                kind,
+                parsed.skipped[0].reason
+            );
+        }
+    }
+
+    #[test]
+    fn parses_additional_proxy_types_confirmed_by_installed_mihomo_core() {
+        let yaml = r#"proxies:
+  - name: ssh
+    type: ssh
+    server: ssh.fixture.invalid
+    port: 2222
+    username: synthetic-user
+    password: synthetic-password
+  - name: shadowquic
+    type: shadowquic
+    server: shadowquic.fixture.invalid
+    port: 443
+    username: synthetic-user
+    password: synthetic-password
+  - name: sudoku
+    type: sudoku
+    server: sudoku.fixture.invalid
+    port: 443
+    key: synthetic-key
+  - name: trusttunnel
+    type: trusttunnel
+    server: trust.fixture.invalid
+    port: 443
+    username: synthetic-user
+    password: synthetic-password
+  - name: masque
+    type: masque
+    server: masque.fixture.invalid
+    port: 443
+    private-key: MHcCAQEEIG/JB/+idEkpS1+Qz1/IvBjBd+paLxE9Mhgnu4EReTzloAoGCCqGSM49AwEHoUQDQgAEdcdAfBmUFj2hvAF2U48UHOSF56F3LFnD7TDXqxM/hvKdoq6G/mxuSgY5fdr5ye8DJRmMqqs1gI+ibxvO6JXpoA==
+    public-key: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEdcdAfBmUFj2hvAF2U48UHOSF56F3LFnD7TDXqxM/hvKdoq6G/mxuSgY5fdr5ye8DJRmMqqs1gI+ibxvO6JXpoA==
+    ip: 10.0.0.2/32
+    ipv6: fd00::2/128
+  - name: openvpn
+    type: openvpn
+    server: openvpn.fixture.invalid
+    port: 1194
+    username: synthetic-user
+    password: synthetic-password
+    ca: synthetic-test-ca
+"#;
+        let parsed = parse_profile_detailed(yaml).unwrap();
+        assert_eq!(parsed.nodes.len(), 6);
+        assert!(parsed.skipped.is_empty(), "{:?}", parsed.skipped);
+        assert_eq!(parsed.nodes[0].protocol, Protocol::Ssh);
+        assert_eq!(parsed.nodes[1].protocol, Protocol::ShadowQuic);
+        assert_eq!(parsed.nodes[2].protocol, Protocol::Sudoku);
+        assert_eq!(parsed.nodes[3].protocol, Protocol::TrustTunnel);
+        assert_eq!(parsed.nodes[4].protocol, Protocol::Masque);
+        assert_eq!(parsed.nodes[4].option("ip").unwrap(), "10.0.0.2/32");
+        assert_eq!(parsed.nodes[4].option("ipv6").unwrap(), "fd00::2/128");
+        assert_eq!(parsed.nodes[5].protocol, Protocol::OpenVpn);
+    }
+
+    #[test]
+    fn skips_overlay_types_with_explanation_even_though_mihomo_accepts_them() {
+        for (kind, fields) in [
+            ("tailscale", ""),
+            ("zerotier", "    network: 8056c2e21c000001\n"),
+            (
+                "easytier",
+                "    network-name: fixture-network\n    peers: [tcp://peer.fixture.invalid:11010]\n",
+            ),
+        ] {
+            let yaml = format!("proxies:\n  - name: overlay\n    type: {kind}\n{fields}");
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{kind}");
+            assert!(
+                parsed.skipped[0].reason.contains("overlay outbound"),
+                "{kind}"
+            );
+        }
+    }
+
+    #[test]
+    fn skips_native_protocol_entries_missing_required_fields() {
+        for (kind, fields, expected) in [
+            (
+                "mieru",
+                "username: user\n    password: pass\n",
+                "require a non-empty `transport`",
+            ),
+            (
+                "wireguard",
+                "private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n    public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n",
+                "require at least one local `ip` or `ipv6`",
+            ),
+            (
+                "openvpn",
+                "username: user\n    password: pass\n",
+                "require a non-empty CA certificate",
+            ),
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: incomplete\n    type: {kind}\n    server: fixture.invalid\n    port: 443\n    {fields}"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{kind}");
+            assert_eq!(parsed.skipped.len(), 1, "{kind}");
+            assert!(
+                parsed.skipped[0].reason.contains(expected),
+                "{}: {}",
+                kind,
+                parsed.skipped[0].reason
+            );
+        }
+    }
+
+    #[test]
+    fn skips_naive_type_rejected_by_installed_mihomo_version() {
+        let parsed = parse_profile_detailed(
+            "proxies:\n  - name: naive\n    type: naive\n    server: naive.fixture.invalid\n    port: 443\n    username: synthetic-user\n    password: synthetic-password\n",
+        )
+        .unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
+        assert!(parsed.skipped[0].reason.contains(
+            "checked Mihomo Meta v1.19.29 and v1.19.34 cores do not support this proxy type"
+        ));
+    }
+
+    #[test]
+    fn retains_native_mieru_transport_and_extended_fields() {
+        let yaml = "proxies:\n  - name: mieru\n    type: mieru\n    server: mieru.fixture.invalid\n    port: 443\n    username: synthetic-user\n    password: synthetic-password\n    transport: TCP\n    multiplexing: MULTIPLEXING_HIGH\n    handshake-mode: HANDSHAKE_NO_WAIT\n    traffic-pattern: ''\n";
+        let parsed = parse_profile(yaml).unwrap();
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0].option("transport").unwrap(), "TCP");
+        assert_eq!(
+            parsed[0].option("multiplexing").unwrap(),
+            "MULTIPLEXING_HIGH"
+        );
+        assert_eq!(
+            parsed[0].option("handshake_mode").unwrap(),
+            "HANDSHAKE_NO_WAIT"
+        );
+        assert_eq!(parsed[0].option("traffic_pattern").unwrap(), "");
+    }
+
+    #[test]
+    fn detection_finds_proxies_after_more_than_eighty_yaml_lines() {
+        let mut yaml = (0..100)
+            .map(|index| format!("metadata_{index}: value"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        yaml.push_str("\nproxies:\n  - type: vless\n    server: late.fixture.invalid\n    port: 443\n    uuid: synthetic\n");
+        let input = ImportInput {
+            name: Some("late.yaml"),
+            bytes: yaml.as_bytes(),
+        };
+        assert_eq!(
+            MihomoImporter.detect(&input).confidence,
+            proxy_import_api::DetectionConfidence::Certain
+        );
+    }
+
+    #[test]
+    fn skips_proxy_types_rejected_by_the_installed_mihomo_core() {
+        let yaml = "proxies:\n - type: dnstt\n   server: tunnel.invalid\n   port: 443\n   opaque-setting: retained\n";
+        let input = ImportInput {
+            name: Some("fixture.yaml"),
+            bytes: yaml.as_bytes(),
+        };
+        let document = MihomoImporter
+            .import(&input, &ImportOptions::default())
+            .unwrap();
+        assert!(document.nodes.is_empty());
+        assert_eq!(document.report.rejected_entries, 1);
+        assert!(
+            document.report.skipped[0]
+                .reason
+                .contains("checked Mihomo Meta v1.19.29 and v1.19.34 cores do not support")
+        );
+        assert!(!document.report.skipped[0].reason.contains("opaque-setting"));
+    }
+
+    #[test]
+    fn fixture_nested_options() {
+        let n = parse_profile("proxies:\n - name: fixture\n   type: vless\n   server: edge.invalid\n   port: 443\n   uuid: synthetic\n   tls: true\n   servername: tls.invalid\n   ws-opts:\n     path: /fixture\n").unwrap();
+        assert_eq!(n.len(), 1);
+        assert_eq!(n[0].identity.as_ref().unwrap().expose(), "synthetic");
+        assert_eq!(n[0].option("security").unwrap(), "tls");
+        assert_eq!(n[0].option("sni").unwrap(), "tls.invalid");
+        assert_eq!(n[0].option("type").unwrap(), "ws");
+        assert_eq!(n[0].option("path").unwrap(), "/fixture");
+    }
+
+    #[test]
+    fn ss_credentials() {
+        let n = parse_profile("proxies:\n - type: ss\n   server: ss.invalid\n   port: 8388\n   cipher: aes-128-gcm\n   password: synthetic\n").unwrap();
+        assert_eq!(n[0].identity.as_ref().unwrap().expose(), "aes-128-gcm");
+        assert_eq!(n[0].secret.as_ref().unwrap().expose(), "synthetic");
+    }
+
+    #[test]
+    fn reports_each_unsupported_and_malformed_entry_without_source_values() {
+        let profile = parse_profile_detailed(
+            "proxies:\n - type: direct\n   password: must-not-appear\n - type: vless\n   server: edge.invalid\n   port: 70000\n   uuid: private-value\n - type: trojan\n   server: edge.invalid\n   port: 443\n",
+        )
+        .unwrap();
+        assert!(profile.nodes.is_empty());
+        assert_eq!(profile.skipped.len(), 3);
+        assert_eq!(profile.skipped[0].index, 1);
+        assert_eq!(profile.skipped[0].reason, "proxy protocol is not supported");
+        assert_eq!(profile.skipped[1].index, 2);
+        assert_eq!(profile.skipped[2].index, 3);
+        let diagnostics = format!("{:?}", profile.skipped);
+        assert!(!diagnostics.contains("must-not-appear"));
+        assert!(!diagnostics.contains("private-value"));
+    }
+
+    #[test]
+    fn tuic_v4_v5_authentication_and_options_are_validated() {
+        let v4 = r#"proxies:
+  - name: tuic-v4
+    type: tuic
+    server: tuic.fixture.invalid
+    port: 443
+    token: synthetic-v4-token
+    udp-relay-mode: native
+    congestion-controller: bbr
+    heartbeat-interval: 10000
+    request-timeout: 8000
+    disable-sni: false
+    reduce-rtt: true
+    fast-open: false
+    max-udp-relay-packet-size: 1500
+    max-open-streams: 20
+    bbr-profile: conservative
+"#;
+        let parsed = parse_profile_detailed(v4).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(
+            parsed.nodes[0].identity.as_ref().unwrap().expose(),
+            "synthetic-v4-token"
+        );
+        assert_eq!(parsed.nodes[0].option("udp_relay_mode").unwrap(), "native");
+        assert_eq!(parsed.nodes[0].option("congestion_control").unwrap(), "bbr");
+        assert_eq!(parsed.nodes[0].option("heartbeat").unwrap(), "10000");
+        assert_eq!(parsed.nodes[0].option("reduce_rtt").unwrap(), "true");
+
+        let v5 = r#"proxies:
+  - name: tuic-v5
+    type: tuic
+    server: tuic.fixture.invalid
+    port: 443
+    uuid: 00000000-0000-4000-8000-000000000001
+    password: synthetic-v5-password
+"#;
+        let parsed = parse_profile_detailed(v5).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert_eq!(
+            parsed.nodes[0].identity.as_ref().unwrap().expose(),
+            "00000000-0000-4000-8000-000000000001"
+        );
+        assert_eq!(
+            parsed.nodes[0].secret.as_ref().unwrap().expose(),
+            "synthetic-v5-password"
+        );
+
+        for fields in [
+            "token: ''",
+            "token: legacy\n    uuid: 00000000-0000-4000-8000-000000000001\n    password: secret",
+            "uuid: 00000000-0000-4000-8000-000000000001",
+            "password: secret",
+            "uuid: ''\n    password: secret",
+            "udp-relay-mode: invalid",
+            "congestion-controller: reno",
+            "bbr-profile: turbo",
+            "heartbeat-interval: 0",
+            "request-timeout: -1",
+            "max-udp-relay-packet-size: 0",
+            "max-open-streams: 0",
+            "disable-sni: 'false'",
+            "reduce-rtt: 1",
+            "fast-open: yes",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-tuic\n    type: tuic\n    server: tuic.fixture.invalid\n    port: 443\n    {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+    }
+
+    #[test]
+    fn snell_generation_and_obfuscation_fields_are_validated() {
+        let valid = r#"proxies:
+  - name: snell-v4
+    type: snell
+    server: snell.fixture.invalid
+    port: 443
+    psk: synthetic-psk
+    version: 4
+    udp: true
+    reuse: true
+    obfs-opts:
+      mode: tls
+      host: snell.fixture.invalid
+  - name: snell-v6
+    type: snell
+    server: snell6.fixture.invalid
+    port: 443
+    psk: synthetic-psk
+    version: 6
+    userkey: synthetic-client-id
+    mode: unsafe-raw
+    obfs-opts:
+      mode: shadow-tls
+      host: snell6.fixture.invalid
+      password: synthetic-obfs-password
+      version: 2
+      alpn: [h2, h3]
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 2);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(parsed.nodes[0].option("version").unwrap(), "4");
+        assert_eq!(parsed.nodes[0].option("obfs_mode").unwrap(), "tls");
+        assert_eq!(parsed.nodes[1].option("snell_mode").unwrap(), "unsafe-raw");
+        assert_eq!(parsed.nodes[1].option("obfs_version").unwrap(), "2");
+        assert_eq!(
+            parsed.nodes[1].option("obfs_alpn").unwrap(),
+            &serde_json::json!(["h2", "h3"])
+        );
+
+        for fields in [
+            "version: 0",
+            "version: 7",
+            "version: '6'",
+            "version: 2\n    udp: true",
+            "version: 3\n    reuse: true",
+            "version: 5\n    userkey: client-id",
+            "version: 5\n    mode: default",
+            "version: 6\n    mode: unknown",
+            "version: 6\n    obfs-opts: { mode: http, host: example.invalid }",
+            "obfs-opts: { mode: unknown }",
+            "obfs-opts: { mode: tls, host: 123 }",
+            "obfs-opts: { mode: tls, alpn: h2 }",
+            "obfs-opts: { mode: tls, version: 4 }",
+            "obfs-opts: { mode: tls, unknown: true }",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-snell\n    type: snell\n    server: snell.fixture.invalid\n    port: 443\n    psk: synthetic-psk\n    {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+    }
+
+    #[test]
+    fn mieru_port_range_enums_and_traffic_pattern_are_validated() {
+        let valid = r#"proxies:
+  - name: mieru-range
+    type: mieru
+    server: mieru.fixture.invalid
+    port-range: 2000-2099
+    username: synthetic-user
+    password: synthetic-password
+    transport: UDP
+    multiplexing: MULTIPLEXING_HIGH
+    handshake-mode: HANDSHAKE_NO_WAIT
+    traffic-pattern: AQIDBA==
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(parsed.nodes[0].option("port_range").unwrap(), "2000-2099");
+        assert_eq!(parsed.nodes[0].option("transport").unwrap(), "UDP");
+        assert_eq!(
+            parsed.nodes[0].option("multiplexing").unwrap(),
+            "MULTIPLEXING_HIGH"
+        );
+        assert_eq!(
+            parsed.nodes[0].option("handshake_mode").unwrap(),
+            "HANDSHAKE_NO_WAIT"
+        );
+
+        for fields in [
+            "port-range: 0-10",
+            "port-range: 2000-0",
+            "port-range: 2100-2000",
+            "port-range: 2000-65536",
+            "port-range: 2000-",
+            "port: 443\n    port-range: 2000-2099",
+            "transport: tcp",
+            "transport: QUIC",
+            "multiplexing: HIGH",
+            "handshake-mode: NO_WAIT",
+            "traffic-pattern: not-base64!",
+            "traffic-pattern: 123",
+        ] {
+            let port = if fields.starts_with("port:") {
+                ""
+            } else {
+                "    port: 443\n"
+            };
+            let transport = if fields.starts_with("transport:") {
+                ""
+            } else {
+                "    transport: TCP\n"
+            };
+            let yaml = format!(
+                "proxies:\n  - name: invalid-mieru\n    type: mieru\n    server: mieru.fixture.invalid\n{port}    username: synthetic-user\n    password: synthetic-password\n{transport}    {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+    }
+
+    #[test]
+    fn ssh_authentication_and_host_key_metadata_are_validated() {
+        let valid = r#"proxies:
+  - name: ssh-password
+    type: ssh
+    server: ssh.fixture.invalid
+    port: 22
+    username: synthetic-user
+    password: synthetic-password
+    host-key: ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFIXTURE"]
+    host-key-algorithms: [ssh-ed25519, rsa-sha2-256]
+  - name: ssh-key
+    type: ssh
+    server: ssh-key.fixture.invalid
+    port: 22
+    username: synthetic-user
+    private-key: synthetic-private-key
+    private-key-passphrase: synthetic-passphrase
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 2);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(
+            parsed.nodes[0].option("host-key-algorithms").unwrap(),
+            &serde_json::json!(["ssh-ed25519", "rsa-sha2-256"])
+        );
+        assert_eq!(
+            parsed.nodes[1].option("private-key-passphrase").unwrap(),
+            "synthetic-passphrase"
+        );
+
+        for fields in [
+            "username: user\n    password: 123",
+            "username: user\n    private-key: [not, a, string]",
+            "username: user\n    private-key-passphrase: passphrase",
+            "username: user\n    private-key: key\n    private-key-passphrase: [invalid]",
+            "username: user\n    password: pass\n    host-key: invalid",
+            "username: user\n    password: pass\n    host-key: [123]",
+            "username: user\n    password: pass\n    host-key-algorithms: rsa",
+            "username: user\n    password: pass\n    host-key: ['']",
+            "username: user\n    password: pass\n    host-key-algorithms: ['']",
+            "username: user\n    password: pass\n    host-key-algorithms: [rsa, 123]",
+            "username: user\n    password: pass\n    host-key: ['']",
+            "username: user\n    password: pass\n    host-key-algorithms: ['']",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-ssh\n    type: ssh\n    server: ssh.fixture.invalid\n    port: 22\n    {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+    }
+
+    #[test]
+    fn openvpn_authentication_and_tls_material_combinations_are_validated() {
+        let valid = r#"proxies:
+  - name: openvpn-password
+    type: openvpn
+    server: openvpn.fixture.invalid
+    port: 1194
+    proto: udp
+    username: synthetic-user
+    password: synthetic-password
+    ca: synthetic-ca
+    tls-auth: synthetic-tls-auth
+    key-direction: "1"
+    cipher: AES-128-GCM
+    data-ciphers: [AES-256-GCM, AES-128-GCM]
+    auth: SHA256
+    handshake-timeout: 30
+  - name: openvpn-cert
+    type: openvpn
+    server: openvpn-cert.fixture.invalid
+    port: 1194
+    cert: synthetic-cert
+    key: synthetic-key
+    ca: synthetic-ca
+    tls-crypt: synthetic-tls-crypt
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 2);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(parsed.nodes[0].option("proto").unwrap(), "udp");
+        assert_eq!(
+            parsed.nodes[0].option("data-ciphers").unwrap(),
+            &serde_json::json!(["AES-256-GCM", "AES-128-GCM"])
+        );
+        assert_eq!(
+            parsed.nodes[1].option("tls-crypt").unwrap(),
+            "synthetic-tls-crypt"
+        );
+
+        for fields in [
+            "cert: certificate",
+            "key: [invalid]",
+            "username: user\n    password: pass\n    cert: certificate\n    key: private-key",
+            "proto: tcp4",
+            "proto: 17",
+            "tls-auth: auth-key\n    tls-crypt: crypt-key",
+            "tls-crypt: crypt-key\n    tls-crypt-v2: crypt-v2-key",
+            "key-direction: '2'\n    tls-auth: auth-key",
+            "key-direction: '1'",
+            "handshake-timeout: 0",
+            "ping: -1",
+            "udp: 'true'",
+            "cipher: [AES-128-GCM]",
+            "data-ciphers: [AES-128-GCM, 123]",
+        ] {
+            let has_auth_fields = fields.contains("username:")
+                || fields.contains("password:")
+                || fields.contains("cert:")
+                || fields.contains("key:");
+            let authentication = if has_auth_fields {
+                ""
+            } else {
+                "    username: user\n    password: pass\n"
+            };
+            let yaml = format!(
+                "proxies:\n  - name: invalid-openvpn\n    type: openvpn\n    server: openvpn.fixture.invalid\n    port: 1194\n    ca: synthetic-ca\n{authentication}    {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+
+        for fields in [
+            "",
+            "username: user",
+            "password: pass",
+            "cert: certificate",
+            "key: private-key",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-openvpn-auth\n    type: openvpn\n    server: openvpn.fixture.invalid\n    port: 1194\n    ca: synthetic-ca\n    {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+    }
+
+    #[test]
+    fn hysteria2_validates_and_preserves_advanced_client_options() {
+        let valid = r#"proxies:
+  - name: hysteria2
+    type: hysteria2
+    server: hy2.fixture.invalid
+    port: 443
+    ports: 443-8443
+    hop-interval: "15-30"
+    password: synthetic-password
+    up: "30 Mbps"
+    down: "200 Mbps"
+    obfs: gecko
+    obfs-password: synthetic-obfs-password
+    obfs-min-packet-size: 512
+    obfs-max-packet-size: 1200
+    sni: hy2.fixture.invalid
+    skip-cert-verify: false
+    name-cert-verify: verify.fixture.invalid
+    fingerprint: chrome
+    alpn: [h3]
+    ech-opts:
+      enable: true
+      config: AQIDBA==
+      query-server-name: ech.fixture.invalid
+    certificate: synthetic-cert
+    private-key: synthetic-key
+    realm-opts:
+      enable: true
+      server-url: https://realm.fixture.invalid
+      token: synthetic-token
+      realm-id: fixture-realm
+      stun-servers: [stun.fixture.invalid:3478]
+      sni: realm.fixture.invalid
+      skip-cert-verify: false
+      name-cert-verify: realm.fixture.invalid
+      fingerprint: synthetic-fingerprint
+      certificate: synthetic-realm-cert
+      private-key: synthetic-realm-key
+      alpn: [h2]
+    bbr-profile: conservative
+    initial-stream-receive-window: 4096
+    max-stream-receive-window: 8192
+    initial-connection-receive-window: 8192
+    max-connection-receive-window: 16384
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        let node = &parsed.nodes[0];
+        assert_eq!(node.option("ports").unwrap(), "443-8443");
+        assert_eq!(node.option("hop-interval").unwrap(), "15-30");
+        assert_eq!(node.option("up").unwrap(), "30 Mbps");
+        assert_eq!(node.option("down").unwrap(), "200 Mbps");
+        assert_eq!(node.option("obfs").unwrap(), "gecko");
+        assert_eq!(node.option("obfs-min-packet-size").unwrap(), 512);
+        assert_eq!(node.option("obfs-max-packet-size").unwrap(), 1200);
+        assert_eq!(node.option("bbr-profile").unwrap(), "conservative");
+        assert_eq!(node.option("max-connection-receive-window").unwrap(), 16384);
+        let realm = node
+            .option_entries
+            .iter()
+            .find(|entry| entry.key == "realm-opts")
+            .unwrap();
+        assert_eq!(realm.value["server-url"], "https://realm.fixture.invalid");
+        assert_eq!(realm.value["stun-servers"][0], "stun.fixture.invalid:3478");
+
+        for fields in [
+            "ports: 443,,8443",
+            "ports: 0",
+            "ports: 443-0",
+            "ports: 8443-443",
+            "ports: 65536",
+            "ports: 443-",
+            "certificate: synthetic-cert",
+            "private-key: [invalid]",
+            "ech-opts: []",
+            "ech-opts: { enable: \"true\" }",
+            "ech-opts: { config: not-base64! }",
+            "ech-opts: { unexpected: true }",
+            "private-key: synthetic-key",
+            "realm-opts: []",
+            "realm-opts: { enable: \"true\" }",
+            "realm-opts: { stun-servers: [123] }",
+            "realm-opts: { alpn: h2 }",
+            "realm-opts: { certificate: synthetic-cert }",
+            "realm-opts: { unexpected: true }",
+            "obfs: unknown",
+            "obfs: gecko",
+            "bbr-profile: turbo",
+            "up: 30",
+            "obfs: salamander\n    obfs-min-packet-size: 512",
+            "obfs: gecko\n    obfs-min-packet-size: 1200\n    obfs-max-packet-size: 512",
+            "hop-interval: \"30-15\"",
+            "initial-stream-receive-window: 8192\n    max-stream-receive-window: 4096",
+            "max-connection-receive-window: 0",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-hy2\n    type: hysteria2\n    server: hy2.fixture.invalid\n    port: 443\n    password: synthetic-password\n    {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+    }
+
+    #[test]
+    fn hysteria_v1_validates_and_preserves_protocol_and_quic_options() {
+        let valid = r#"proxies:
+  - name: hysteria-v1
+    type: hysteria
+    server: hy1.fixture.invalid
+    port: 443
+    ports: 1000,2000-3000/4000
+    auth-str: synthetic-auth
+    obfs: synthetic-obfs
+    protocol: wechat-video
+    up: "30 Mbps"
+    down: "200 Mbps"
+    sni: hy1.fixture.invalid
+    skip-cert-verify: false
+    name-cert-verify: verify.fixture.invalid
+    fingerprint: chrome
+    alpn: [h3]
+    ech-opts:
+      enable: true
+      config: AQIDBA==
+      query-server-name: ech.fixture.invalid
+    certificate: synthetic-cert
+    private-key: synthetic-key
+    recv-window-conn: 12582912
+    recv-window: 52428800
+    disable-mtu-discovery: true
+    fast-open: true
+    hop-interval: 17
+    ca: /tmp/fixture-ca.pem
+    ca-str: synthetic-ca
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        let node = &parsed.nodes[0];
+        assert_eq!(node.option("ports").unwrap(), "1000,2000-3000/4000");
+        assert_eq!(node.secret.as_ref().unwrap().expose(), "synthetic-auth");
+        assert_eq!(node.option("protocol").unwrap(), "wechat-video");
+        assert_eq!(node.option("up_mbps").unwrap(), "30 Mbps");
+        assert_eq!(node.option("down_mbps").unwrap(), "200 Mbps");
+        assert_eq!(node.option("fast_open").unwrap(), "true");
+        assert_eq!(node.option("hop_interval").unwrap(), "17");
+        assert_eq!(node.option("recv_window_conn").unwrap(), "12582912");
+        assert_eq!(node.option("recv_window").unwrap(), "52428800");
+        assert_eq!(node.option("disable_mtu_discovery").unwrap(), "true");
+        assert_eq!(
+            node.option("name-cert-verify").unwrap(),
+            "verify.fixture.invalid"
+        );
+        assert_eq!(node.option("fingerprint").unwrap(), "chrome");
+        assert_eq!(node.option("ca").unwrap(), "/tmp/fixture-ca.pem");
+        assert_eq!(node.option("ca-str").unwrap(), "synthetic-ca");
+
+        for fields in [
+            "ports: 443,,8443",
+            "ports: 0",
+            "ports: 65536",
+            "ports: 3000-2000",
+            "ports: 443-",
+            "protocol: tcp",
+            "protocol: 1",
+            "ports: [1000, 2000]",
+            "fast-open: \"true\"",
+            "fast-open: 1",
+            "hop-interval: -1",
+            "recv-window-conn: -1",
+            "recv-window: invalid",
+            "ca: [invalid]",
+            "certificate: synthetic-cert",
+            "private-key: synthetic-key",
+            "ech-opts: []",
+            "ech-opts: { enable: \"true\" }",
+            "ech-opts: { config: not-base64! }",
+            "ech-opts: { unexpected: true }",
+            "private-key: synthetic-key",
+            "hop-interval: 0",
+            "hop-interval: 86401",
+            "up: ''",
+            "recv-window: 4294967296",
             "auth-str: 123",
         ] {
             let yaml = format!(
