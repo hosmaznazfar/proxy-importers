@@ -432,7 +432,7 @@ The parser also rejects legacy `h2`/`http` transport aliases: Xray v26.11.9 expl
 
 The Mihomo v1.19.34 Hysteria2 importer now validates and preserves cwnd, udp-mtu, and handshake-timeout as signed source int values. The four QUIC receive-window options are validated as unsigned 64-bit values, with zero accepted as the upstream per-field default. Importer-only initial/max ordering checks were removed because the tagged quic-go config does not perform those comparisons. The focused regression also covers integer type failures and source-value preservation.
 
-This is source-schema validation and preservation only. Negative signed values are retained as source data, not certified as useful runtime tuning. The importer does not construct a QUIC client or validate live network behavior. Maintainer verification pending.
+This is source-schema validation and preservation only. Negative signed values are retained as source data, not certified as useful runtime tuning. The importer does not construct a QUIC client or validate live network behavior. Maintainer verification passed.
 
 Implementation commits: 69c74771, 97415152, 7ee27d1e, 81483d40.
 
@@ -448,3 +448,8 @@ The Mihomo v1.19.34 TUIC importer now validates the full optional source field s
 This is source-schema validation and preservation only. It does not construct a TUIC client, establish QUIC, or certify unusual signed values as useful runtime tuning. Maintainer verification pending.
 
 Implementation commits: a8e127e5, ddb8750e.
+
+
+## Maintainer verification checkpoint — Mihomo Hysteria2 Steps 241–270 (2026-12-20)
+
+The maintainer confirmed formatting, the focused Hysteria2 regression, Mihomo importer tests, full workspace all-target/all-feature tests, and warning-denied Clippy passed. The Hysteria2 QUIC schema correction is verified.
