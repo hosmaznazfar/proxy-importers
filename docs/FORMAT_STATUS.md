@@ -249,3 +249,8 @@ The shared client fingerprint field now accepts only the documented browser/plat
 ### Mihomo ShadowTLS option dependency (Step 42)
 
 ShadowTLS nested options now require enabled TLS and a supported version/password shape. The importer preserves source options but does not execute ShadowTLS or certify a target core. Maintainer verification pending.
+
+
+### Mihomo Restls TLS options (Step 43)
+
+Restls options now require enabled TLS, a non-empty password, a supported optional TLS version hint, and a bounded control-free script string. Script syntax is preserved but not interpreted. Maintainer verification pending.
