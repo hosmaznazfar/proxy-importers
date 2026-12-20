@@ -766,3 +766,42 @@ The KCP header is typed as `json.RawMessage` in the tagged config; this importer
 | 240 | Cross-field regressions | Cover alias conflicts, invalid field types, unknown fields, and removed transport cases. |
 
 Xray's tagged `TCPConfig.header` is raw JSON decoded by a discriminator loader with `none` and `http` variants. HTTP request/response path and header values use the custom `StringList` type, which accepts either a comma-separated string or a string array. The importer validates these decoded shapes and preserves the entire original settings object. The v26.11.9 `TransportProtocol.Build()` explicitly returns a removed-feature error for `h2`, `h3`, and `http`; those aliases must not be reported as successfully imported active transports. Evidence is recorded in `UPSTREAM_FORMAT_NOTES.md`.
+
+## Step 11 — Mihomo Hysteria2 QUIC option schema precision (Steps 241–270, 2026-12-20)
+
+**Status:** implementation and regression coverage committed; maintainer verification pending. The audit is pinned to Mihomo v1.19.34 and its exact metacubex/quic-go dependency revision. It corrects importer assumptions about QUIC receive-window defaults and validates the remaining signed-integer Hysteria2 client controls without activating a QUIC connection.
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 241 | Hysteria2 option inventory | Compare all advanced Hysteria2 outbound fields with the tagged Hysteria2Option struct. |
+| 242 | Congestion window type | Validate cwnd as the source Go int representation. |
+| 243 | Congestion window preservation | Preserve zero/default and signed source values without inventing a positivity rule. |
+| 244 | UDP MTU type | Validate udp-mtu as a source Go int. |
+| 245 | UDP MTU default | Preserve zero, which selects Mihomo's QUIC datagram MTU default. |
+| 246 | Handshake timeout type | Validate handshake-timeout as a source Go int. |
+| 247 | Handshake timeout range | Follow the source integer width rather than imposing an unsupported uint32 limit. |
+| 248 | Signed scalar preservation | Retain the original numeric values for all three fields. |
+| 249 | Receive-window source types | Validate all four QUIC receive-window fields as unsigned 64-bit values. |
+| 250 | Initial stream window zero | Accept zero; quic-go replaces it with its default. |
+| 251 | Maximum stream window zero | Accept zero; quic-go replaces it with its default. |
+| 252 | Initial connection window zero | Accept zero; quic-go replaces it with its default. |
+| 253 | Maximum connection window zero | Accept zero; quic-go replaces it with its default. |
+| 254 | Independent defaults | Do not assume one zero window inherits another field's value. |
+| 255 | Stream window relationship | Do not reject initial values greater than maximum values when the tagged source does not perform that comparison. |
+| 256 | Connection window relationship | Do not reject initial values greater than maximum values when the tagged source does not perform that comparison. |
+| 257 | Maximum stream window handling | Preserve the source value; quic-go clamps values above its QUIC-varint maximum. |
+| 258 | Maximum connection window handling | Preserve the source value; quic-go clamps values above its QUIC-varint maximum. |
+| 259 | Initial stream window upper range | Retain valid uint64 source values without an invented importer cap. |
+| 260 | Initial connection window upper range | Retain valid uint64 source values without an invented importer cap. |
+| 261 | Fractional cwnd rejection | Reject non-integer numeric values. |
+| 262 | String udp-mtu rejection | Reject string values for integer fields. |
+| 263 | Fractional timeout rejection | Reject non-integer timeout values. |
+| 264 | Signed integer overflow | Reject values outside the source Go int/Rust i64 range. |
+| 265 | Negative signed timeout preservation | Preserve signed integer values accepted by the source struct; do not claim runtime usefulness. |
+| 266 | Negative cwnd preservation | Preserve source-typed signed values without claiming congestion-controller validity. |
+| 267 | Negative UDP MTU preservation | Preserve source-typed signed values without claiming QUIC runtime validity. |
+| 268 | Full Hysteria2 object preservation | Keep the source-native options intact in the normalized option entries. |
+| 269 | Existing TLS/REALITY regressions | Ensure the focused change does not weaken certificate, ECH, obfuscation, realm, or port-hop validation. |
+| 270 | Cross-field regressions | Cover defaults, signed scalar types, window relationships, and preservation together. |
+
+The quic-go source independently substitutes defaults for each zero receive-window field and clamps only the maximum receive-window fields to its QUIC-varint maximum. Its config validation does not compare initial and maximum receive-window values. The importer therefore validates source integer types and preserves the supplied values rather than imposing a stricter relationship. Signed Hysteria2 controls are type-checked against the source Go int representation; negative values are retained as source data, not endorsed as valid runtime tuning. Evidence is recorded in UPSTREAM_FORMAT_NOTES.md.
