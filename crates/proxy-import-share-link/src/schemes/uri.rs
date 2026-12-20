@@ -106,6 +106,36 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
             };
         }
     }
+    if protocol == Protocol::Hysteria {
+        if last_vless_value(&entries, "protocol").is_none_or(|value| value.is_empty()) {
+            entries.push(OptionEntry {
+                key: "protocol".into(),
+                value: serde_json::Value::String("udp".into()),
+            });
+        }
+        if last_vless_value(&entries, "up_mbps").is_none_or(|value| value.is_empty())
+            && let Some(value) = last_vless_value(&entries, "up")
+        {
+            entries.push(OptionEntry {
+                key: "up_mbps".into(),
+                value: serde_json::Value::String(value),
+            });
+        }
+        if last_vless_value(&entries, "down_mbps").is_none_or(|value| value.is_empty())
+            && let Some(value) = last_vless_value(&entries, "down")
+        {
+            entries.push(OptionEntry {
+                key: "down_mbps".into(),
+                value: serde_json::Value::String(value),
+            });
+        }
+        if last_vless_value(&entries, "insecure").is_some_and(|value| value == "1") {
+            entries.push(OptionEntry {
+                key: "insecure".into(),
+                value: serde_json::Value::Bool(true),
+            });
+        }
+    }
     if protocol == Protocol::AnyTls {
         let has_sni = entries.iter().rev().any(|entry| {
             entry.key == "sni" && entry.value.as_str().is_some_and(|value| !value.is_empty())
@@ -587,6 +617,33 @@ mod tests {
             parse("hysteria2://password@example.com:0", Protocol::Hysteria2),
             Err(ParseError::InvalidPort)
         );
+    }
+
+    #[test]
+    fn normalizes_hysteria_v1_uri_auth_peer_bandwidth_and_obfs() {
+        let node = parse(
+            "hysteria://host.example:443?auth=secret&protocol=faketcp&peer=cdn.example.com&insecure=1&upmbps=100&downmbps=200&alpn=hysteria&obfs=xplus&obfsParam=obfs-secret",
+            Protocol::Hysteria,
+        ).unwrap();
+        assert_eq!(node.secret.as_ref().map(SecretString::expose), Some("secret"));
+        assert_eq!(node.option("protocol"), Some(&serde_json::json!("faketcp")));
+        assert_eq!(node.option("sni"), Some(&serde_json::json!("cdn.example.com")));
+        assert_eq!(node.option("insecure"), Some(&serde_json::json!(true)));
+        assert_eq!(node.option("up_mbps"), Some(&serde_json::json!("100")));
+        assert_eq!(node.option("down_mbps"), Some(&serde_json::json!("200")));
+        assert_eq!(node.option("obfs_param"), Some(&serde_json::json!("obfs-secret")));
+    }
+
+    #[test]
+    fn applies_hysteria_v1_udp_default_and_legacy_bandwidth_aliases() {
+        let node = parse(
+            "hysteria://host.example:443?auth=secret&up=50&down=80&insecure=0",
+            Protocol::Hysteria,
+        ).unwrap();
+        assert_eq!(node.option("protocol"), Some(&serde_json::json!("udp")));
+        assert_eq!(node.option("up_mbps"), Some(&serde_json::json!("50")));
+        assert_eq!(node.option("down_mbps"), Some(&serde_json::json!("80")));
+        assert!(node.option("insecure").is_none());
     }
 
     #[test]
