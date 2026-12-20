@@ -41,7 +41,7 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
         normalize_hysteria2_uri_options(&mut entries);
     }
     if protocol == Protocol::Naive {
-        if source_scheme == "naive+quic" {
+        if input.split_once("://").is_some_and(|(scheme, _)| scheme.eq_ignore_ascii_case("naive+quic")) {
             entries.push(OptionEntry {
                 key: "naive_quic".into(),
                 value: serde_json::Value::Bool(true),
@@ -284,7 +284,7 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
         Protocol::Naive => match password {
             Some(password) => (non_empty_secret(username), non_empty_secret(password)),
             None => (None, non_empty_secret(username)),
-        }
+        },
         Protocol::WireGuard => {
             let public_key = entries
                 .iter()
