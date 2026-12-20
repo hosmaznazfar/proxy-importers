@@ -163,7 +163,7 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
                 .ok_or(ParseError::InvalidCredentials)?;
             (None, Some(SecretString::new(auth)))
         }
-        Protocol::Hysteria2 => (None, non_empty_secret(password.unwrap_or(username)))
+        Protocol::Hysteria2 => (None, non_empty_secret(password.unwrap_or(username))),
         Protocol::Hysteria => {
             let auth = entries
                 .iter()
