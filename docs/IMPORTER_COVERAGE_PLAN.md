@@ -2088,3 +2088,41 @@ This adds source URI compatibility only; it does not certify the destination cor
 | 1258 | Warning fixture | Cover missing/invalid bandwidth/protocol/obfs. |
 | 1259 | Runtime boundary | Do not connect or test QUIC. |
 | 1260 | Regression and docs | Add URI normalization and report warnings. |
+
+
+## Step 44 — SOCKS URI aliases and legacy v2rayN Base64 links (Steps 1261–1290, 2026-12-20)
+
+**Status:** implementation and regression coverage committed; local maintainer verification pending.
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 1261 | Upstream source | Audit v2rayN SocksFmt direct and legacy formats. |
+| 1262 | Generic socks | Default socks:// to SOCKS5. |
+| 1263 | SOCKS4 | Preserve explicit version 4. |
+| 1264 | SOCKS4a | Preserve explicit version 4a. |
+| 1265 | SOCKS5 | Preserve explicit version 5. |
+| 1266 | SOCKS5h | Preserve version 5 and remote DNS. |
+| 1267 | HTTP/HTTPS | Keep HTTP proxy and TLS-protected HTTPS proxy distinct. |
+| 1268 | Legacy format | Recognize socks://Base64(user:pass@host:port). |
+| 1269 | URL-safe Base64 | Decode URL-safe padded payload. |
+| 1270 | URL-safe unpadded | Decode URL-safe unpadded payload. |
+| 1271 | Standard Base64 | Accept standard padded payload. |
+| 1272 | Standard unpadded | Accept standard unpadded payload. |
+| 1273 | Credentials | Split username/password once. |
+| 1274 | Secret safety | Store password in SecretString. |
+| 1275 | Server | Parse host including IPv6 last-colon boundary. |
+| 1276 | Port | Enforce nonzero uint16. |
+| 1277 | Fragment | Decode display name. |
+| 1278 | Original URL | Preserve complete source URI. |
+| 1279 | Direct URI precedence | Keep normal userinfo URL parser first. |
+| 1280 | Fallback | Attempt legacy decoder only after direct URI parse fails. |
+| 1281 | Invalid payload | Reject malformed Base64/UTF-8. |
+| 1282 | Invalid credentials | Reject missing @ or missing username/password separator. |
+| 1283 | Invalid endpoint | Reject missing host/port, zero and malformed port. |
+| 1284 | Extra separators | Reject additional raw @ or credential colons as v2rayN parser does. |
+| 1285 | Query | Reject unexpected query suffix on legacy Base64 payload. |
+| 1286 | Detection | Recognize legacy links through normal importer detection. |
+| 1287 | Subscription | Support legacy SOCKS links inside Base64 subscriptions. |
+| 1288 | SOCKS version | Mark legacy v2rayN SOCKS links as SOCKS5. |
+| 1289 | No protocol inference | Do not infer SOCKS4/4a from legacy format. |
+| 1290 | Regression and docs | Cover direct aliases and Base64 legacy format. |
