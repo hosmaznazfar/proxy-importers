@@ -2181,10 +2181,12 @@ mod tests {
     #[test]
     fn xray_mkcp_rejects_invalid_ranges_removed_fields_and_conflicting_aliases() {
         for stream in [
-            r#"{"method":"mkcp","kcpSettings":{"mtu":575}}"#,
-            r#"{"method":"mkcp","kcpSettings":{"tti":101}}"#,
+            r#"{"method":"mkcp","kcpSettings":{"mtu":20}}"#,
+            r#"{"method":"mkcp","kcpSettings":{"tti":9}}"#,
+            r#"{"method":"mkcp","kcpSettings":{"tti":1001}}"#,
             r#"{"method":"mkcp","kcpSettings":{"maxSendingWindow":1000}}"#,
-            r#"{"method":"mkcp","kcpSettings":{"header":{"type":"none"}}}"#,
+            r#"{"method":"mkcp","kcpSettings":{"seed":false}}"#,
+            r#"{"method":"mkcp","kcpSettings":{"unknown":true}}"#,
             r#"{"method":"raw","rawSettings":{"acceptProxyProtocol":true}}"#,
             r#"{"network":"ws","method":"mkcp","kcpSettings":{}}"#,
         ] {
