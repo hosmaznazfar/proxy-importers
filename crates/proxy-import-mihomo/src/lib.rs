@@ -1577,6 +1577,41 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_smux_brutal_options_are_typed_and_bounded() {
+        let valid = r#"proxies:
+  - name: smux-brutal
+    type: vless
+    server: smux.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    smux:
+      brutal-opts:
+        enabled: true
+        up: 50
+        down: "100 Mbps"
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(parsed.nodes[0].option("smux")["brutal-opts"]["up"], 50);
+        assert_eq!(parsed.nodes[0].option("smux")["brutal-opts"]["down"], "100 Mbps");
+
+        for fields in [
+            "enabled: yes",
+            "up: 0",
+            "down: []",
+            "up: 50\n        unknown: 10",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-smux-brutal\n    type: vless\n    server: smux.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    smux:\n      brutal-opts:\n        {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+    }
+
+    #[test]
     fn mihomo_smux_numeric_limits_and_mutual_exclusion_are_validated() {
         let valid = r#"proxies:
   - name: smux-limits
