@@ -1538,7 +1538,7 @@ mod tests {
         assert!(parsed.skipped.is_empty());
         assert_eq!(parsed.nodes[0].option("flow").unwrap(), "xtls-rprx-vision");
         assert_eq!(parsed.nodes[0].option("encryption").unwrap(), "");
-        assert_eq!(parsed.nodes[1].option("aid").unwrap(), 16);
+        assert_eq!(parsed.nodes[1].option("aid").unwrap(), "16");
         assert_eq!(parsed.nodes[1].option("global-padding").unwrap(), true);
         assert_eq!(parsed.nodes[1].option("authenticated-length").unwrap(), false);
 
