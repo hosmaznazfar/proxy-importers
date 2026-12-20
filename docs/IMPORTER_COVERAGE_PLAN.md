@@ -1858,3 +1858,43 @@ No SSR protocol/obfuscation plugin or Over-TLS transport is executed by the impo
 | 1080 | Regression and docs | Add custom field and SIP008ext tests. |
 
 SIP008ext non-Shadowsocks protocol arrays are retained but not converted to nodes until their individual registered schemas are implemented.
+
+
+## Step 38 — Standard VMess URI links (Steps 1081–1110, 2026-12-20)
+
+**Status:** implementation and regression coverage committed; local maintainer verification pending.
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 1081 | Xray URI source | Audit standard VMess URI share format. |
+| 1082 | Dual format | Keep Base64 JSON and add standard userinfo URI support. |
+| 1083 | Scheme casing | Recognize VMess scheme case-insensitively. |
+| 1084 | Userinfo | Percent-decode UUID/user identity. |
+| 1085 | Userinfo password | Reject unsupported separate userinfo password component. |
+| 1086 | Host | Parse domain/IP/IPv6 endpoint. |
+| 1087 | Port | Require explicit nonzero uint16 port. |
+| 1088 | Fragment | Decode fragment into display name. |
+| 1089 | Query parsing | Percent-decode keys/values exactly once. |
+| 1090 | Plus semantics | Preserve literal plus in query values. |
+| 1091 | Encryption | Separate VMess cipher encryption from transport security. |
+| 1092 | Default encryption | Apply auto when encryption is omitted. |
+| 1093 | Supported encryption | Recognize v2rayN aes-128-gcm/chacha20-poly1305/auto/none/zero. |
+| 1094 | Unknown encryption | Fall back to auto while preserving source value. |
+| 1095 | Transport security | Preserve security=tls/reality independently. |
+| 1096 | SNI | Preserve sni query. |
+| 1097 | ALPN | Preserve alpn query. |
+| 1098 | Fingerprint | Preserve fp query. |
+| 1099 | Transport type | Preserve type query. |
+| 1100 | Host/path | Preserve host and path transport query. |
+| 1101 | Other options | Preserve unknown query values and repeats. |
+| 1102 | Query order | Preserve ordered OptionEntry values. |
+| 1103 | Base64 compatibility | Keep legacy JSON payload parsing. |
+| 1104 | Base64 fragment | Keep JSON ps and URI fragment fallback. |
+| 1105 | IPv6 fixture | Cover bracketed IPv6 host. |
+| 1106 | Invalid endpoint | Cover missing/zero port and malformed userinfo. |
+| 1107 | Encryption fixture | Cover v2rayN known and unknown encryption behavior. |
+| 1108 | Detection | Ensure standard VMess links remain recognized. |
+| 1109 | Documentation | Record Xray/v2rayN evidence. |
+| 1110 | Regression and docs | Add standard URI tests. |
+
+This adds source URI compatibility only; it does not certify the destination core's support for every transport option.
