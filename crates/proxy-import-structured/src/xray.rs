@@ -519,7 +519,9 @@ fn valid_xray_pinned_peer_sha256(value: Option<&Value>) -> bool {
             pin.len() == 64
                 && pin
                     .as_bytes()
-                    .chunks_exact(2)
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
                     .all(|pair| {
                         std::str::from_utf8(pair)
                             .ok()
