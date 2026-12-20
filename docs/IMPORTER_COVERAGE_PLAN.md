@@ -390,3 +390,6 @@ Append one entry for each meaningful implementation commit. Record the repositor
 
 
 | 2026-12-20 | Step 47 | Validate TLSMirror nanosecond timing object, transport-layer-padding boolean, and connection-enrolment outbound tag strings | `b5cf99bc`, `3a978115` | Based on official TLSMirror nested-field documentation; timing behavior and outbound references are not executed/resolved. Maintainer verification pending. |
+
+
+| 2026-12-20 | Step 48 | Add Mihomo `http-opts` schema validation for method/path/header types, enforce `network: http`, and preserve the structured object | `2221acd4`, `e7158d12` | Based on official transport configuration examples; destination transport behavior is not implied. Maintainer verification pending. |
