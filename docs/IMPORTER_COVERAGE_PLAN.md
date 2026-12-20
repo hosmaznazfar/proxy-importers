@@ -1740,3 +1740,43 @@ IndexId and child references are intentionally not imported; preserving them as 
 | 988 | Runtime boundary | Do not create or activate WireGuard interface. |
 | 989 | Matrix | Update WireGuard URI support row. |
 | 990 | Regression and docs | Add mixed-case query alias fixture. |
+
+
+## Step 35 — ShadowsocksR URI correctness (Steps 991–1020, 2026-12-20)
+
+**Status:** implementation and regression coverage committed; local maintainer verification pending.
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 991 | SSR source | Audit URL-safe Base64 SSR QR-code scheme. |
+| 992 | Outer Base64 | Keep standard/URL-safe padded/unpadded decoding. |
+| 993 | IPv4/domain authority | Parse server and port. |
+| 994 | IPv6 authority | Support bracketed IPv6 host. |
+| 995 | Protocol field | Accept empty protocol and default to origin. |
+| 996 | Method field | Require non-empty cipher/method. |
+| 997 | Obfs field | Accept empty obfs and default to plain. |
+| 998 | Password Base64 | Decode inner password field. |
+| 999 | Trailing slash | Strip exactly one field delimiter, preserving Base64 slash characters. |
+| 1000 | Port | Enforce nonzero uint16 port. |
+| 1001 | Host validation | Reject empty/whitespace/control-bearing host. |
+| 1002 | Query split | Preserve optional /? query structure. |
+| 1003 | Form decoding | Decode query percent/form encoding exactly once. |
+| 1004 | Remarks | Decode Base64 remarks into display name. |
+| 1005 | Obfs parameter | Decode obfsparam into obfs-param. |
+| 1006 | Protocol parameter | Decode protoparam into protocol-param. |
+| 1007 | Group | Decode group metadata but do not assign it to node options. |
+| 1008 | Over-TLS domain | Decode ot_domain. |
+| 1009 | Over-TLS path | Decode ot_path. |
+| 1010 | Over-TLS flags | Preserve ot_enable and dangerous_mode. |
+| 1011 | Client ID | Preserve client_id. |
+| 1012 | UDP port | Preserve udpport extension. |
+| 1013 | UDP over TCP | Preserve uot extension. |
+| 1014 | Repeated query | Preserve repeated source option entries. |
+| 1015 | Query map | Retain last-value compatibility map. |
+| 1016 | Double decode | Prevent second percent-decoding pass. |
+| 1017 | Standard Base64 slash | Add password fixture whose Base64 ends in slash. |
+| 1018 | Empty defaults | Add origin/plain defaults fixture. |
+| 1019 | Regression | Cover Over-TLS and query decoding. |
+| 1020 | Documentation | Record exact SSR URI behavior and unsupported execution. |
+
+No SSR protocol/obfuscation plugin or Over-TLS transport is executed by the importer.
