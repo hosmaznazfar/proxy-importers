@@ -625,6 +625,114 @@ mod tests {
     use super::*;
 
     #[test]
+    fn imports_v2rayn_internal_http_profile() {
+        let payload = serde_json::json!({
+            "IndexId": "AIy0Iw",
+            "ConfigType": 10,
+            "ConfigVersion": 4,
+            "Remarks": "office-http",
+            "Address": "127.0.0.1",
+            "Port": 8080,
+            "Password": "pass",
+            "Username": "user"
+        });
+        let encoded = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(payload.to_string());
+        let uri = format!("v2rayn://http/{encoded}");
+        let (node, warning) = parse_proxy_url_with_warnings(&uri).unwrap();
+
+        assert_eq!(node.protocol, Protocol::Http);
+        assert_eq!(node.server, "127.0.0.1");
+        assert_eq!(node.port, 8080);
+        assert_eq!(node.name.as_deref(), Some("office-http"));
+        assert_eq!(node.identity.as_ref().map(SecretString::expose), Some("user"));
+        assert_eq!(node.secret.as_ref().map(SecretString::expose), Some("pass"));
+        assert_eq!(node.option("v2rayn_config_type"), Some(&serde_json::json!("http")));
+        assert!(warning.is_some());
+    }
+
+    #[test]
+    fn preserves_v2rayn_protocol_and_transport_extra_objects() {
+        let payload = serde_json::json!({
+            "ConfigType": 5,
+            "ConfigVersion": 4,
+            "CoreType": 24,
+            "Remarks": "vless-extra",
+            "Address": "node.example.invalid",
+            "Port": 443,
+            "Password": "11111111-1111-4111-8111-111111111111",
+            "StreamSecurity": "reality",
+            "Sni": "cdn.example.invalid",
+            "PublicKey": "synthetic-public-key",
+            "ShortId": "abcd",
+            "ProtoExtraObj": {"Flow": "xtls-rprx-vision", "VlessEncryption": "none"},
+            "TransportExtraObj": {"XhttpMode": "packet-up", "Path": "/upload"}
+        });
+        let encoded = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(payload.to_string());
+        let uri = format!("v2rayn://vless/{encoded}");
+        let node = parse_proxy_url(&uri).unwrap();
+
+        assert_eq!(node.protocol, Protocol::Vless);
+        assert_eq!(node.identity.as_ref().map(SecretString::expose), Some("11111111-1111-4111-8111-111111111111"));
+        assert_eq!(node.option("security"), Some(&serde_json::json!("reality")));
+        assert_eq!(node.option("v2rayn_proto_extra").unwrap()["Flow"], "xtls-rprx-vision");
+        assert_eq!(node.option("v2rayn_transport_extra").unwrap()["XhttpMode"], "packet-up");
+    }
+
+    #[test]
+    fn rejects_unsupported_or_mismatched_v2rayn_internal_profiles() {
+        let base = serde_json::json!({
+            "ConfigType": 10,
+            "ConfigVersion": 4,
+            "Address": "127.0.0.1",
+            "Port": 8080
+        });
+        let cases = [
+            ("vless", serde_json::json!({"ConfigType": 10, "ConfigVersion": 4, "Address": "127.0.0.1", "Port": 443})),
+            ("http", serde_json::json!({"ConfigType": 10, "ConfigVersion": 3, "Address": "127.0.0.1", "Port": 8080})),
+            ("http", serde_json::json!({"ConfigType": 10, "ConfigVersion": 4, "CoreType": 1, "Address": "127.0.0.1", "Port": 8080})),
+            ("policygroup", serde_json::json!({"ConfigType": 101, "ConfigVersion": 4})),
+            ("proxychain", serde_json::json!({"ConfigType": 102, "ConfigVersion": 4})),
+            ("custom", serde_json::json!({"ConfigType": 2, "ConfigVersion": 4})),
+            ("outbound", serde_json::json!({"ConfigType": 13, "ConfigVersion": 4, "CustomOutboundObj": {}})),
+        ];
+        for (type_name, payload) in cases {
+            let encoded = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(payload.to_string());
+            let uri = format!("v2rayn://{type_name}/{encoded}");
+            let result = parse_proxy_url(&uri);
+            if matches!(type_name, "policygroup" | "proxychain" | "custom" | "outbound") {
+                assert_eq!(result, Err(ParseError::UnsupportedProfileType), "{type_name}");
+            } else {
+                assert!(result.is_err(), "{type_name}");
+            }
+        }
+        let mut unknown = base;
+        unknown["Unexpected"] = serde_json::json!(true);
+        let encoded = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(unknown.to_string());
+        assert_eq!(
+            parse_proxy_url(&format!("v2rayn://http/{encoded}")),
+            Err(ParseError::InvalidCredentials)
+        );
+    }
+
+    #[test]
+    fn detects_v2rayn_internal_share_links() {
+        let payload = serde_json::json!({
+            "ConfigType": 10,
+            "ConfigVersion": 4,
+            "Address": "127.0.0.1",
+            "Port": 8080
+        });
+        let encoded = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(payload.to_string());
+        let uri = format!("v2rayn://http/{encoded}");
+        let input = ImportInput { name: Some("v2rayn.txt"), bytes: uri.as_bytes() };
+        assert_eq!(ShareLinkImporter.detect(&input).format.as_deref(), Some("share-link-list"));
+        let document = ShareLinkImporter.import(&input, &ImportOptions::default()).unwrap();
+        assert_eq!(document.nodes.len(), 1);
+        assert_eq!(document.nodes[0].protocol, Protocol::Http);
+        assert!(document.report.warnings.iter().any(|warning| warning.message.contains("v2rayN internal profile imported")));
+    }
+
+    #[test]
     fn detects_and_imports_base64_subscription_payloads() {
         let links = concat!(
             "# exported subscription\n",
