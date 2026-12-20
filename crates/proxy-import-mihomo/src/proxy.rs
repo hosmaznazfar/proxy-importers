@@ -102,7 +102,7 @@ fn mihomo_plugin_option(v: &Value) -> Option<OptionEntry> {
             let host = options.get(Value::String("host".into()))?.as_str()?;
             let password = options.get(Value::String("password".into()))?.as_str()?;
             let unsafe_atom = |value: &str| {
-                value.chars().any(|ch| ch.is_control() || ch == ';' || ch == '\\\\')
+                value.chars().any(|ch| ch.is_control() || ch == ';' || ch == '\\')
             };
             if host.is_empty() || password.is_empty() || unsafe_atom(host) || unsafe_atom(password) {
                 return None;
@@ -111,7 +111,7 @@ fn mihomo_plugin_option(v: &Value) -> Option<OptionEntry> {
             for key in ["version-hint", "restls-script"] {
                 if let Some(item) = options.get(Value::String(key.into())) {
                     let item = item.as_str()?;
-                    if item.chars().any(|ch| ch.is_control() || ch == ';' || ch == '\\\\') {
+                    if item.chars().any(|ch| ch.is_control() || ch == ';' || ch == '\\') {
                         return None;
                     }
                     value.push_str(&format!(";{key}={item}"));
@@ -129,7 +129,7 @@ fn mihomo_plugin_option(v: &Value) -> Option<OptionEntry> {
             let username = options.get(Value::String("username".into()))?.as_str()?;
             let password = options.get(Value::String("password".into()))?.as_str()?;
             let unsafe_atom = |value: &str| {
-                value.chars().any(|ch| ch.is_control() || ch == ';' || ch == '\\\\')
+                value.chars().any(|ch| ch.is_control() || ch == ';' || ch == '\\')
             };
             if host.is_empty()
                 || username.is_empty()
@@ -147,7 +147,7 @@ fn mihomo_plugin_option(v: &Value) -> Option<OptionEntry> {
                     || protocols.iter().any(|item| {
                         item.is_empty()
                             || item.contains(',')
-                            || item.chars().any(|ch| ch.is_control() || ch == ';' || ch == '\\\\')
+                            || item.chars().any(|ch| ch.is_control() || ch == ';' || ch == '\\')
                     })
                 {
                     return None;
