@@ -340,3 +340,11 @@ Primary reference: [Mihomo common proxy fields](https://wiki.metacubex.one/en/co
 - `max-connections`, `min-streams`, and `max-streams` are bounded unsigned 32-bit integers.
 - `max-connections` and `min-streams` must be positive when supplied; `max-streams` may be zero as shown by upstream's example.
 - `max-streams` conflicts with either `max-connections` or `min-streams`, matching the documented schema.
+
+
+## 24. Mihomo sing-mux TCP Brutal options
+
+Primary reference: [Mihomo common proxy fields](https://wiki.metacubex.one/en/config/proxies/); the current Go outbound type declares bandwidth values as strings, while the official YAML example also demonstrates integer Mbps values.
+
+- `brutal-opts` accepts only `enabled`, `up`, and `down`; enabled is boolean.
+- Upload/download values preserve numeric Mbps or non-empty bounded string forms (including explicit units). This validates shape only; it does not parse every unit grammar or check kernel TCP Brutal availability.
