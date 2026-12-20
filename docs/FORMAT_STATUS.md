@@ -541,3 +541,8 @@ The generic URI parser now applies the documented default port 443 for `naive+ht
 ## Hysteria2 and Realm URI semantics — Steps 811–840 (2026-12-20)
 
 The generic URI parser now applies port 443 defaults for standard Hysteria2/Hy2 and HTTPS Realm links, and port 80 for HTTP Realm links. Realm userinfo is retained as `realm_token`; the Hysteria password comes from query `auth`; realm path and repeated STUN options are preserved. Incomplete Realm URIs are rejected. Multi-port authority syntax remains pending. Local maintainer verification pending. Implementation and regression: `601b2d3f`.
+
+
+## Hysteria2 multi-port URI support — Steps 841–870 (2026-12-20)
+
+Hysteria2/Hy2 URI authority parsing now accepts comma-separated ports and ascending ranges, including mixed lists and bracketed IPv6. The first port is used for the normalized numeric port; the complete original port list is preserved in `uri_server_ports`. Invalid port members/ranges and Realm multi-port forms are rejected. Import reports a warning that port hopping requires explicit adapter support. Local maintainer verification pending. Parser: `2de66efd`, delimiter correction: `63d9f4e0`; warning: `338edc5a`; tests: `630fe397`.
