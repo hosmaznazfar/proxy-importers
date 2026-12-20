@@ -187,6 +187,32 @@ pub fn parse_profile_detailed(input: &str) -> Result<ParsedProfile, ProfileError
         return Err(ProfileError::InvalidProfileSection);
     }
     #[cfg(feature = "sing-box")]
+    if let Some(providers) = root.get("certificate_providers") {
+        let providers = providers
+            .as_array()
+            .ok_or(ProfileError::InvalidProfileSection)?;
+        if providers.iter().any(|provider| {
+            let Some(provider) = provider.as_object() else {
+                return true;
+            };
+            let Some(provider_type) = provider.get("type").and_then(Value::as_str) else {
+                return true;
+            };
+            if provider.get("tag").is_some_and(|tag| !tag.is_string()) {
+                return true;
+            }
+            match provider_type {
+                "cloudflare-origin-ca" => {
+                    !sing_box::valid_singbox_cloudflare_origin_ca_provider(&Value::Object(provider.clone()))
+                }
+                "acme" | "tailscale" => false,
+                _ => true,
+            }
+        }) {
+            return Err(ProfileError::InvalidProfileSection);
+        }
+    }
+    #[cfg(feature = "sing-box")]
     if root.get("dns").is_some_and(|dns| !dns.is_object()) {
         return Err(ProfileError::InvalidProfileSection);
     }
@@ -2815,6 +2841,92 @@ mod tests {
             r#"{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"bad.invalid","port":443,"users":[{"id":"fixture"}]}]},"streamSettings":{"sockopt":"mark"}}]}"#,
         ] {
             assert!(parse_profile(invalid).unwrap().is_empty());
+        }
+    }
+
+    #[cfg(feature = "sing-box")]
+    #[test]
+    fn singbox_cloudflare_origin_ca_provider_schema_is_validated_and_archived() {
+        let input = r#"{
+            "outbounds": [],
+            "certificate_providers": [
+                {
+                    "type": "cloudflare-origin-ca",
+                    "tag": "origin-ca-fixture",
+                    "domain": ["example.invalid", "*.edge.example.invalid"],
+                    "data_directory": "$HOME/.local/share/proxyctl/origin-ca",
+                    "api_token": "synthetic-api-token",
+                    "request_type": "origin-ecc",
+                    "requested_validity": 730,
+                    "http_client": {
+                        "engine": "go",
+                        "version": 2,
+                        "headers": {"X-Fixture": ["one", "two"]},
+                        "idle_timeout": "30s",
+                        "keep_alive_period": "15s",
+                        "max_concurrent_streams": 64,
+                        "tls": {
+                            "enabled": true,
+                            "server_name": "api.cloudflare.com",
+                            "min_version": "1.2"
+                        },
+                        "connect_timeout": "10s",
+                        "tcp_fast_open": true
+                    }
+                },
+                {
+                    "type": "acme",
+                    "tag": "acme-fixture"
+                },
+                {
+                    "type": "tailscale",
+                    "tag": "tailscale-fixture"
+                }
+            ]
+        }"#;
+        let importer = StructuredJsonImporter;
+        let input = ImportInput {
+            name: Some("sing-box-origin-ca.json"),
+            bytes: input.as_bytes(),
+        };
+        let document = importer
+            .import(&input, &ImportOptions::default())
+            .expect("Cloudflare Origin CA provider should be archived");
+        assert!(document.nodes.is_empty());
+        let profile = document.profile.expect("profile should be archived");
+        let providers = profile.sections["sing-box"].fields["certificate_providers"]
+            .as_array()
+            .unwrap();
+        assert_eq!(providers.len(), 3);
+        assert_eq!(providers[0]["type"], "cloudflare-origin-ca");
+        assert_eq!(providers[0]["requested_validity"], 730);
+        assert_eq!(providers[0]["http_client"]["headers"]["X-Fixture"][1], "two");
+        assert_eq!(providers[1]["type"], "acme");
+        assert_eq!(providers[2]["type"], "tailscale");
+
+        for malformed in [
+            r#"{"type":"cloudflare-origin-ca","domain":["example.invalid"]}"#,
+            r#"{"type":"cloudflare-origin-ca","domain":[],"api_token":"token"}"#,
+            r#"{"type":"cloudflare-origin-ca","domain":["127.0.0.1"],"api_token":"token"}"#,
+            r#"{"type":"cloudflare-origin-ca","domain":["*.invalid"],"api_token":"token"}"#,
+            r#"{"type":"cloudflare-origin-ca","domain":["example.invalid"],"api_token":"token","origin_ca_key":"key"}"#,
+            r#"{"type":"cloudflare-origin-ca","domain":["example.invalid"],"api_token":"token","request_type":"ed25519"}"#,
+            r#"{"type":"cloudflare-origin-ca","domain":["example.invalid"],"api_token":"token","requested_validity":31}"#,
+            r#"{"type":"cloudflare-origin-ca","domain":["example.invalid"],"api_token":"token","unexpected":true}"#,
+            r#"{"type":"cloudflare-origin-ca","domain":["example.invalid"],"api_token":"token","http_client":{"version":4}}"#,
+            r#"{"type":"cloudflare-origin-ca","domain":["example.invalid"],"api_token":"token","http_client":{"version":1,"idle_timeout":"1s"}}"#,
+            r#"{"type":"cloudflare-origin-ca","domain":["example.invalid"],"api_token":"token","http_client":{"version":3,"max_concurrent_streams":5}}"#,
+            r#"{"type":"unknown-provider"}"#
+        ] {
+            let invalid = format!(r#"{{"outbounds":[],"certificate_providers":[{malformed}]}}"#);
+            let input = ImportInput {
+                name: Some("invalid-origin-ca.json"),
+                bytes: invalid.as_bytes(),
+            };
+            assert!(
+                importer.import(&input, &ImportOptions::default()).is_err(),
+                "malformed provider unexpectedly accepted: {malformed}"
+            );
         }
     }
 
