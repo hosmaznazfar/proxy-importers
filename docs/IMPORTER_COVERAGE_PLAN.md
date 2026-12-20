@@ -506,7 +506,7 @@ The maintainer reports all checks passed after the Mihomo preservation, sing-box
 |---:|---|---|
 | 81 | TLS engine-specific field support | Apple/Windows reject active Go-only TLS features; false/empty defaults remain valid, and public-key pins conflict with custom certificate material. |
 | 82 | ECH client configuration encoding | Validate PEM ECH CONFIGS block and retain empty DNS-discovery config. |
-| 83 | TLS spoof SNI | Allow empty spoof when disabled; reject IP-literal, control-bearing, whitespace-bearing and overlong non-empty names, and require spoof_method to accompany a non-empty spoof name. |
+| 83 | TLS spoof SNI | Allow empty spoof when disabled; reject IP-literal, control-bearing, whitespace-bearing and overlong non-empty names, and preserve the independent spoof_method enum; Go treats a method without spoof as inert, while Apple/Windows reject non-empty spoof settings. |
 | 84 | TLS duration fields | Validate handshake_timeout and fragment_fallback_delay using upstream duration syntax. |
 | 85 | HTTP/gRPC transport duration fields | Validate idle_timeout and ping_timeout using upstream duration syntax. |
 | 86 | WebSocket early data | Enforce the upstream uint32 max_early_data type and range. |
@@ -519,7 +519,7 @@ The maintainer reports all checks passed after the Mihomo preservation, sing-box
 | Steps | Scope | Acceptance focus |
 |---:|---|---|
 | 81–86 | sing-box TLS and transport scalar semantics | Engine-specific fields, ECH PEM, spoof dependency, Go duration syntax, WebSocket uint32 bounds. |
-| 87–95 | sing-box HTTP/transport preservation and validation | Listable headers, server/tag shape, typed TLS flags/nested options, disabled TLS validation, spoof_method dependency. |
+| 87–95 | sing-box HTTP/transport preservation and validation | Listable headers, server/tag shape, typed TLS flags/nested options, disabled TLS validation, spoof-method enum and engine-specific restrictions. |
 | 96–98 | sing-box profile structure and transport union | Archive root profile sections, validate outbound entries without breaking Xray protocol discriminators, support empty-options QUIC transport. |
 | 99–107 | Mihomo XHTTP extended schema | Full typed client/download option groups, range syntax, receive-buffer limits, header controls, padding dependencies, reuse conflict, nested ECH/certificate/REALITY validation. |
 | 108–110 | Mihomo XHTTP session and preservation coverage | Enforce session ID space capacity, preserve typed source configuration, and document the full regression set. |
@@ -531,7 +531,7 @@ The maintainer reports all checks passed after the Mihomo preservation, sing-box
 
 ## sing-box TLS engine follow-up — 2026-12-20
 
-The Apple/Windows TLS engine checks were refined against the tagged v1.14.10 ValidateSystemTLSOptions implementation. Unsupported options are rejected when active, not merely present with false/empty defaults. The certificate_public_key_sha256/custom-certificate conflict is enforced. Outbound certificate is Listable[string] and is now accepted as either a string or line array. The spoof field may be empty when disabled; spoof_method requires a non-empty spoof name.
+The Apple/Windows TLS engine checks were refined against the tagged v1.14.10 ValidateSystemTLSOptions implementation. Unsupported options are rejected when active, not merely present with false/empty defaults. The certificate_public_key_sha256/custom-certificate conflict is enforced. Outbound certificate is Listable[string] and is now accepted as either a string or line array. For Go, an empty spoof disables injection and spoof_method alone is inert; Apple/Windows reject either non-empty spoof field.
 
 ### Steps 81–110 follow-up corrections
 
