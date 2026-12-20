@@ -560,7 +560,7 @@ fn push_v2rayn_string_option(
 
 fn has_supported_scheme(text: &str) -> bool {
     text.lines()
-        .map(str::trim)
+        .map(|line| line.trim().trim_start_matches('\u{feff}'))
         .filter(|line| !line.is_empty() && !line.starts_with('#'))
         .filter_map(|line| line.split_once("://").map(|(scheme, _)| scheme))
         .any(|scheme| scheme.eq_ignore_ascii_case("v2rayn") || Protocol::from_scheme(scheme).is_some())
@@ -568,7 +568,7 @@ fn has_supported_scheme(text: &str) -> bool {
 
 fn has_parseable_share_link(text: &str) -> bool {
     text.lines()
-        .map(str::trim)
+        .map(|line| line.trim().trim_start_matches('\u{feff}'))
         .filter(|line| !line.is_empty() && !line.starts_with('#'))
         .any(|line| parse_proxy_url(line).is_ok())
 }
@@ -589,6 +589,7 @@ fn decode_base64_subscription(text: &str) -> Option<String> {
         .or_else(|_| base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(&compact))
         .ok()?;
     let decoded = String::from_utf8(decoded).ok()?;
+    let decoded = decoded.trim_start_matches('\u{feff}').to_owned();
     has_supported_scheme(&decoded).then_some(decoded)
 }
 
@@ -682,7 +683,7 @@ impl Importer for ShareLinkImporter {
             ..ImportDocument::default()
         };
         for (i, line) in text.lines().enumerate() {
-            let line = line.trim();
+            let line = line.trim().trim_start_matches('\u{feff}');
             if line.is_empty() || line.starts_with('#') {
                 continue;
             }
@@ -746,6 +747,29 @@ impl Importer for ShareLinkImporter {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn imports_bom_crlf_and_comment_share_link_lists() {
+        let text = "\u{feff}# subscription header\r\nvless://11111111-1111-4111-8111-111111111111@vless.example:443\r\n\u{feff}trojan://password@trojan.example:443\r\n";
+        let input = ImportInput { name: Some("bom-list.txt"), bytes: text.as_bytes() };
+        assert_eq!(ShareLinkImporter.detect(&input).confidence, DetectionConfidence::Certain);
+        let document = ShareLinkImporter.import(&input, &ImportOptions::default()).unwrap();
+        assert_eq!(document.nodes.len(), 2);
+        assert_eq!(document.nodes[0].protocol, Protocol::Vless);
+        assert_eq!(document.nodes[1].protocol, Protocol::Trojan);
+        assert_eq!(document.report.imported_entries, 2);
+    }
+
+    #[test]
+    fn imports_base64_subscription_with_decoded_bom_and_crlf() {
+        let text = "\u{feff}# provider subscription\r\nvless://11111111-1111-4111-8111-111111111111@vless.example:443\r\n";
+        let encoded = base64::engine::general_purpose::STANDARD.encode(text);
+        let input = ImportInput { name: Some("bom-subscription.txt"), bytes: encoded.as_bytes() };
+        assert_eq!(ShareLinkImporter.detect(&input).format.as_deref(), Some("share-link-base64-subscription"));
+        let document = ShareLinkImporter.import(&input, &ImportOptions::default()).unwrap();
+        assert_eq!(document.nodes.len(), 1);
+        assert_eq!(document.source.as_ref().unwrap().format, "share-link-base64-subscription");
+    }
 
     #[test]
     fn imports_v2rayn_legacy_base64_socks_uri() {
