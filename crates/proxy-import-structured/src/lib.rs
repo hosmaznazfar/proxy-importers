@@ -270,6 +270,25 @@ pub fn parse_profile_detailed(input: &str) -> Result<ParsedProfile, ProfileError
         }
     }
     #[cfg(feature = "sing-box")]
+    if let Some(services) = root.get("services") {
+        let services = services.as_array().ok_or(ProfileError::InvalidProfileSection)?;
+        if services.len() > MAX_OUTBOUND_ENTRIES || services.iter().any(|service| {
+            let Some(service) = service.as_object() else { return true; };
+            if service.keys().any(|key| !["type", "tag"].contains(&key.as_str())) {
+                return true;
+            }
+            if service.get("tag").is_some_and(|tag| !tag.is_string()) {
+                return true;
+            }
+            matches!(
+                service.get("type").and_then(Value::as_str),
+                Some("api" | "resolved" | "ssm-api" | "hysteria-realm" | "derp" | "oom-killer" | "usbip-server" | "usbip-client")
+            ) == false
+        }) {
+            return Err(ProfileError::InvalidProfileSection);
+        }
+    }
+    #[cfg(feature = "sing-box")]
     if root.get("dns").is_some_and(|dns| !dns.is_object()) {
         return Err(ProfileError::InvalidProfileSection);
     }
@@ -2898,6 +2917,45 @@ mod tests {
             r#"{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"bad.invalid","port":443,"users":[{"id":"fixture"}]}]},"streamSettings":{"sockopt":"mark"}}]}"#,
         ] {
             assert!(parse_profile(invalid).unwrap().is_empty());
+        }
+    }
+
+    #[cfg(feature = "sing-box")]
+    #[test]
+    fn singbox_service_registry_is_versioned_and_archived() {
+        let valid = r#"{
+            "outbounds": [],
+            "services": [
+                {"type": "api", "tag": "api-service", "listen": "127.0.0.1:8080"},
+                {"type": "resolved", "tag": "resolved-service", "listen": "127.0.0.53"},
+                {"type": "ssm-api", "tag": "ssm-service", "servers": {"server-a": "secret-redacted"}},
+                {"type": "hysteria-realm", "tag": "realm-service"},
+                {"type": "derp", "tag": "derp-service"},
+                {"type": "oom-killer", "tag": "oom-service"},
+                {"type": "usbip-server", "tag": "usbip-server"},
+                {"type": "usbip-client", "tag": "usbip-client"}
+            ]
+        }"#;
+        let importer = StructuredJsonImporter;
+        let input = ImportInput { name: Some("sing-box-services.json"), bytes: valid.as_bytes() };
+        let document = importer.import(&input, &ImportOptions::default()).expect("registered service envelopes should be archived");
+        let profile = document.profile.expect("profile should be archived");
+        let services = profile.sections["sing-box"].fields["services"].as_array().unwrap();
+        assert_eq!(services.len(), 8);
+        assert_eq!(services[0]["type"], "api");
+        assert_eq!(services[2]["servers"]["server-a"], "secret-redacted");
+
+        for malformed in [
+            r#"{"outbounds":[],"services":{}}"#,
+            r#"{"outbounds":[],"services":[null]}"#,
+            r#"{"outbounds":[],"services":[{"type":"unknown"}]}"#,
+            r#"{"outbounds":[],"services":[{"type":"ccm"}]}"#,
+            r#"{"outbounds":[],"services":[{"type":"ocm"}]}"#,
+            r#"{"outbounds":[],"services":[{"type":"api","tag":1}]}"#,
+            r#"{"outbounds":[],"services":[{"type":"api","tag":"api","unexpected":true}]}"#
+        ] {
+            let input = ImportInput { name: Some("invalid-sing-box-services.json"), bytes: malformed.as_bytes() };
+            assert!(importer.import(&input, &ImportOptions::default()).is_err(), "unexpectedly accepted: {malformed}");
         }
     }
 
