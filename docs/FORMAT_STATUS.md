@@ -591,3 +591,8 @@ VMess share-link parsing now accepts standard `vmess://uuid@host:port` URI links
 ## VLESS URI normalization — Steps 1111–1140 (2026-12-20)
 
 VLESS share links now receive v2rayN-compatible defaults for encryption, network type, raw/KCP header, WS/HTTPUpgrade/XHTTP path and gRPC mode. Transport type aliases and canonical service/authority/KCP/XHTTP options are added while original query entries remain preserved. Unknown network types fall back to raw with source_type retained. Local maintainer verification pending. Implementation: `104ee71a`; borrow-safe normalization correction: `0394b750`.
+
+
+## Trojan URI normalization — Steps 1141–1170 (2026-12-20)
+
+Trojan share links now use v2rayN BaseFmt transport defaults and canonical transport aliases. `allowInsecure=1` and `insecure=1` map to boolean `insecure=true`, with original query entries retained. TLS/REALITY and transport fields remain source-native; no connection is attempted. Local maintainer verification pending. Implementation and regression: `0bc65c62`.
