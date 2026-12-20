@@ -520,3 +520,8 @@ The share-link importer now defaults generic socks:// to SOCKS5 and supports v2r
 ### HTTP/HTTPS proxy URI update (2026-12-20)
 
 HTTP proxy URLs now default to port 80/tls=false; HTTPS proxy URLs default to port 443/tls=true. Explicit tls query values override the scheme default.
+
+
+### Shadowsocks URI robustness update (2026-12-20)
+
+SS URI parsing now validates non-empty bounded method/password credentials, accepts case-insensitive schemes, and covers IPv6 and colon-containing passwords while retaining the SIP002 Base64 and SIP003 plugin formats.
