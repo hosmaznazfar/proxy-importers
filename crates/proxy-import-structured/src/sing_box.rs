@@ -1495,6 +1495,29 @@ mod singbox_tls_schema_tests {
     }
 
     #[test]
+    fn singbox_http_and_grpc_keepalive_fields_use_duration_syntax() {
+        for kind in ["http", "grpc"] {
+            let base = serde_json::json!({
+                "type": "vless",
+                "server": "transport-duration.fixture.invalid",
+                "server_port": 443,
+                "uuid": "synthetic-transport-duration",
+                "transport": {
+                    "type": kind,
+                    "idle_timeout": "1m30s",
+                    "ping_timeout": "500ms"
+                }
+            });
+            assert!(parse_singbox(&base).is_some(), "{kind}");
+            for key in ["idle_timeout", "ping_timeout"] {
+                let mut invalid = base.clone();
+                invalid["transport"][key] = Value::String("15".into());
+                assert!(parse_singbox(&invalid).is_none(), "{kind}.{key}");
+            }
+        }
+    }
+
+    #[test]
     fn singbox_websocket_max_early_data_uses_uint32_schema() {
         let base = serde_json::json!({
             "type": "vless",
