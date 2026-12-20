@@ -105,3 +105,8 @@ The root `experimental` object is retained under `ImportedProfile.sections["sing
 ### WireGuard field correctness (Step 9)
 
 The WireGuard importer now validates canonical base64 32-byte interface private keys, peer public keys and optional preshared keys; parses DNS/IP endpoints including bracketed IPv6; validates Address and AllowedIPs IP/CIDR syntax and prefix bounds; and validates PersistentKeepalive as `off` or an unsigned 16-bit interval. Repeated `[Interface]` Address/DNS and `[Peer]` AllowedIPs entries are accepted and retained in ordered `OptionEntry` records/profile metadata. Other duplicate keys remain rejected. The implementation is source-aligned with upstream `wg(8)` and `wg-quick(8)`; it does not execute hooks or activate wg-quick routes/DNS. Focused positive/negative regressions are committed; maintainer verification is pending.
+
+
+### AmneziaWG generation-aware validation (Step 10)
+
+AmneziaWG imports now infer a minimum feature generation from the highest-version fields present (1.x, 1.5, 2.0, or 3.1), without claiming an exact application build. Validation covers Jc/Jmin/Jmax/S1-S4 uint16 values, H1-H4 uint32 scalar/ranges and non-overlap (including defaults), Jmin/Jmax ordering, official CPS tags `b`, `t`, `r`, `rc`, and `rd` with a 1,000-byte random-length ceiling and one timestamp tag per packet, AWG 3.1 timing/padding ranges, on/off flags, and HeaderProtectionKey's 32-byte key plus S1-S4 minimum 12-byte requirement. The profile archive redacts HeaderProtectionKey. Positive/negative synthetic regressions are committed; maintainer verification is pending. This does not claim matching server-side parameters or destination runtime support.

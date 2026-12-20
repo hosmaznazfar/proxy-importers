@@ -16,26 +16,11 @@ use std::{collections::BTreeMap, net::IpAddr};
 const MAX_BYTES: usize = 2 * 1024 * 1024;
 const MAX_PEERS: usize = 128;
 const AWG_KEYS: &[&str] = &[
-    "jc",
-    "jmin",
-    "jmax",
-    "s1",
-    "s2",
-    "s3",
-    "s4",
-    "h1",
-    "h2",
-    "h3",
-    "h4",
-    "i1",
-    "i2",
-    "i3",
-    "i4",
-    "i5",
-    "headerprotectionkey",
-    "randomtrailers",
-    "disablecookies",
-    "contentpaddingaddition",
+    "jc", "jmin", "jmax", "s1", "s2", "s3", "s4",
+    "h1", "h2", "h3", "h4", "i1", "i2", "i3", "i4", "i5",
+    "headerprotectionkey", "randomtrailers", "disablecookies",
+    "contentpaddingaddition", "rekeyaftertime", "rekeytimeout",
+    "rejectaftertime", "keepalivetimeout", "maxhandshakeattempts",
 ];
 #[derive(Clone)]
 struct Section {
@@ -103,6 +88,27 @@ fn values(s: &Section, k: &str) -> Vec<String> {
 }
 fn awg(i: &Section) -> bool {
     i.fields.iter().any(|(k, _)| AWG_KEYS.contains(&k.as_str()))
+}
+fn awg_generation(section: &Section) -> &'static str {
+    if section.fields.iter().any(|(key, _)| matches!(
+        key.as_str(),
+        "headerprotectionkey" | "contentpaddingaddition" | "rekeyaftertime"
+            | "rekeytimeout" | "rejectaftertime" | "keepalivetimeout"
+            | "maxhandshakeattempts" | "randomtrailers" | "disablecookies"
+    )) {
+        "3.1"
+    } else if section.fields.iter().any(|(key, value)| {
+        matches!(key.as_str(), "s3" | "s4")
+            || (matches!(key.as_str(), "h1" | "h2" | "h3" | "h4") && value.contains('-'))
+    }) {
+        "2.0"
+    } else if section.fields.iter().any(|(key, _)| {
+        matches!(key.as_str(), "i1" | "i2" | "i3" | "i4" | "i5")
+    }) {
+        "1.5"
+    } else {
+        "1.x"
+    }
 }
 fn detect_awg(t: &str) -> Option<bool> {
     let parsed = sections(t).ok()?;
@@ -224,6 +230,98 @@ fn validate_peer_fields(section: &Section) -> Result<(), &'static str> {
     }
     Ok(())
 }
+fn parse_range_u16(value: &str) -> Option<(u16, u16)> {
+    if matches!(value, "off" | "(off)") { return Some((0, 0)); }
+    let (min, max) = match value.split_once('-') {
+        Some((min, max)) => (min.parse::<u16>().ok()?, max.parse::<u16>().ok()?),
+        None => { let value = value.parse::<u16>().ok()?; (value, value) }
+    };
+    (min <= max).then_some((min, max))
+}
+fn parse_range_u32(value: &str) -> Option<(u32, u32)> {
+    if matches!(value, "off" | "(off)") { return Some((0, 0)); }
+    let (min, max) = match value.split_once('-') {
+        Some((min, max)) => (min.parse::<u32>().ok()?, max.parse::<u32>().ok()?),
+        None => { let value = value.parse::<u32>().ok()?; (value, value) }
+    };
+    (min <= max).then_some((min, max))
+}
+fn valid_cps(value: &str) -> bool {
+    let mut remaining = value.trim();
+    if remaining.is_empty() { return false; }
+    let mut timestamp_seen = false;
+    while !remaining.is_empty() {
+        let Some(after_open) = remaining.strip_prefix('<') else { return false; };
+        let Some((tag, tail)) = after_open.split_once('>') else { return false; };
+        let mut parts = tag.split_ascii_whitespace();
+        let Some(kind) = parts.next() else { return false; };
+        let argument = parts.next();
+        if parts.next().is_some() { return false; }
+        let valid = match (kind, argument) {
+            ("t", None) if !timestamp_seen => { timestamp_seen = true; true }
+            ("b", Some(bytes)) => {
+                let hex = bytes.strip_prefix("0x").unwrap_or(bytes);
+                !hex.is_empty() && hex.len() % 2 == 0 && hex.bytes().all(|b| b.is_ascii_hexdigit())
+            }
+            ("r" | "rc" | "rd", Some(length)) =>
+                length.parse::<u16>().is_ok_and(|length| length <= 1000),
+            _ => false,
+        };
+        if !valid { return false; }
+        remaining = tail.trim_start();
+    }
+    true
+}
+fn validate_amneziawg_fields(section: &Section) -> Result<(), &'static str> {
+    for (key, value) in &section.fields {
+        if matches!(key.as_str(), "jc" | "jmin" | "jmax" | "s1" | "s2" | "s3" | "s4")
+            && value.parse::<u16>().is_err()
+        { return Err("AmneziaWG Jc/Jmin/Jmax/S1-S4 values must be unsigned 16-bit integers"); }
+        if matches!(key.as_str(), "h1" | "h2" | "h3" | "h4") && parse_range_u32(value).is_none() {
+            return Err("AmneziaWG H1-H4 values must be uint32 values or ascending uint32 ranges");
+        }
+        if matches!(key.as_str(), "contentpaddingaddition" | "rekeyaftertime" | "rekeytimeout"
+            | "rejectaftertime" | "keepalivetimeout" | "maxhandshakeattempts")
+            && parse_range_u16(value).is_none()
+        { return Err("AmneziaWG padding and timing values must be uint16 values or ascending uint16 ranges"); }
+        if matches!(key.as_str(), "randomtrailers" | "disablecookies")
+            && !matches!(value.as_str(), "on" | "off")
+        { return Err("AmneziaWG RandomTrailers and DisableCookies must be on or off"); }
+        if key == "headerprotectionkey" && !valid_key(value) {
+            return Err("AmneziaWG HeaderProtectionKey must be canonical base64 encoding of exactly 32 bytes");
+        }
+        if matches!(key.as_str(), "i1" | "i2" | "i3" | "i4" | "i5") && !valid_cps(value) {
+            return Err("AmneziaWG CPS I1-I5 contains invalid tag syntax or an out-of-range length");
+        }
+    }
+    let junk_min = get(section, "jmin").unwrap_or("0").parse::<u16>()
+        .map_err(|_| "AmneziaWG Jmin must be an unsigned 16-bit integer")?;
+    let junk_max = get(section, "jmax").unwrap_or("0").parse::<u16>()
+        .map_err(|_| "AmneziaWG Jmax must be an unsigned 16-bit integer")?;
+    if junk_min > junk_max { return Err("AmneziaWG Jmin must not be greater than Jmax"); }
+    let mut headers = Vec::new();
+    for (index, key) in ["h1", "h2", "h3", "h4"].iter().enumerate() {
+        let default = (index as u32 + 1, index as u32 + 1);
+        let range = get(section, key).and_then(parse_range_u32)
+            .filter(|range| *range != (0, 0)).unwrap_or(default);
+        headers.push(range);
+    }
+    for left in 0..headers.len() {
+        for right in left + 1..headers.len() {
+            if headers[left].0 <= headers[right].1 && headers[right].0 <= headers[left].1 {
+                return Err("AmneziaWG H1-H4 header ranges must not overlap");
+            }
+        }
+    }
+    if get(section, "headerprotectionkey").is_some() {
+        for key in ["s1", "s2", "s3", "s4"] {
+            if get(section, key).and_then(|v| v.parse::<u16>().ok()).is_none_or(|v| v < 12) {
+                return Err("AmneziaWG HeaderProtectionKey requires S1-S4 to each be at least 12");
+            }
+        }
+    }
+    Ok(())
+}
 fn parse(t: &str, want_awg: bool) -> Result<ImportDocument, &'static str> {
     if t.len() > MAX_BYTES {
         return Err("configuration exceeds 2 MiB limit");
@@ -247,6 +345,7 @@ fn parse(t: &str, want_awg: bool) -> Result<ImportDocument, &'static str> {
     }
     validate_interface_fields(i)?;
     let is_awg = awg(i);
+    if is_awg { validate_amneziawg_fields(i)?; }
     if is_awg != want_awg {
         return Err(if is_awg {
             "AmneziaWG-specific parameters found; select AmneziaWG"
@@ -255,10 +354,13 @@ fn parse(t: &str, want_awg: bool) -> Result<ImportDocument, &'static str> {
         });
     }
     let mut pf = BTreeMap::new();
+    if is_awg {
+        pf.insert("minimum_feature_generation".into(), json!(awg_generation(i)));
+    }
     for (k, v) in &i.fields {
         pf.insert(
             k.clone(),
-            if k == "privatekey" {
+            if matches!(k.as_str(), "privatekey" | "headerprotectionkey") {
                 json!("[REDACTED]")
             } else {
                 val(v)
@@ -425,7 +527,8 @@ mod tests {
     #[test]
     fn awg_preserved() {
         let d = parse_amneziawg(AW).unwrap();
-        assert_eq!(d.profile.unwrap().format, "amneziawg");
+        assert_eq!(d.profile.as_ref().unwrap().format, "amneziawg");
+        assert_eq!(d.profile.as_ref().unwrap().sections["interface"].fields["minimum_feature_generation"], json!("2.0"));
         assert_eq!(
             d.nodes[0].option("interface.h1").unwrap(),
             &json!("100-200")
@@ -489,6 +592,27 @@ mod tests {
     #[test]
     fn reject_script_directives() {
         assert!(parse_wireguard("[Interface]\nPrivateKey=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\nAddress=1.2.3.4\nPostUp=script\n[Peer]\nPublicKey=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\nEndpoint=host:123\n").is_err());
+    }
+    #[test]
+    fn validates_amneziawg_numeric_ranges_cps_and_boolean_fields() {
+        for input in [
+            AW.replace("Jc=4", "Jc=65536"),
+            AW.replace("H1=100-200", "H1=200-100"),
+            AW.replace("I1=<r 128>", "I1=<r 1001>"),
+            AW.replace("I1=<r 128>", "I1=<unknown 2>"),
+            AW.replace("I1=<r 128>", "I1=<t><t>"),
+        ] { assert!(parse_amneziawg(&input).is_err()); }
+    }
+    #[test]
+    fn validates_amneziawg_junk_header_overlap_and_header_protection_dependencies() {
+        let bad_junk = AW.replace("Jc=4", "Jc=4\nJmin=20\nJmax=10");
+        assert!(parse_amneziawg(&bad_junk).is_err());
+        let overlap = AW.replace("H1=100-200", "H1=2-200");
+        assert!(parse_amneziawg(&overlap).is_err());
+        let protection = AW.replace("H1=100-200", "H1=1\nS2=12\nS3=12\nS4=11\nHeaderProtectionKey=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=");
+        assert!(parse_amneziawg(&protection).is_err());
+        let valid = AW.replace("H1=100-200", "H1=1\nH2=2\nH3=3\nH4=4\nS2=12\nS3=12\nS4=12\nHeaderProtectionKey=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=");
+        assert!(parse_amneziawg(&valid).is_ok());
     }
     #[test]
     fn awg_rejected_by_standard() {

@@ -93,3 +93,20 @@ The app listing confirms current broad capabilities: SSH (direct/TLS/custom payl
 5. **HC:** explicit legacy/modern envelope dispatch, version/schedule gates, password/HWID behavior, typed nested settings, and app-level fields preserved without implying runtime application.
 
 No importer change should claim runtime support. Every batch requires positive and negative regression tests, source/version provenance, and explicit unsupported-field diagnostics.
+
+
+## Commit-level source audit: WireGuard and AmneziaWG (2026-12-20)
+
+### Step 9 — WireGuard core and wg-quick fields
+
+- [wg(8), upstream wireguard-tools](https://github.com/WireGuard/wireguard-tools/blob/master/src/man/wg.8): the configuration is INI-like; a peer may have multiple AllowedIPs values; Endpoint is optional at protocol level; PersistentKeepalive is optional/off by default and active values are 1–65535 seconds; keys are base64-encoded 32-byte values.
+- [wg-quick(8), upstream wireguard-tools](https://github.com/WireGuard/wireguard-tools/blob/master/src/man/wg-quick.8): Address and DNS can be repeated; DNS entries may be IPs or search domains; Address values can include CIDR prefixes. wg-quick also applies routes/DNS and executes hooks, so importer parsing must never run those actions.
+- The implemented validation is intentionally stricter on endpoint hostname syntax and base64 canonical form than permissive text parsing; confirm with local regression tests and genuine user fixtures before treating as broad compatibility.
+
+### Step 10 — AmneziaWG generation-aware fields
+
+- [Official AmneziaWG docs](https://docs.amnezia.org/documentation/amnezia-wg/): 1.5 introduces I1-I5 CPS packets; 2.0 adds S3/S4 and ranged H1-H4; 3.1 adds Header Protection, content padding, timing ranges, RandomTrailers and DisableCookies.
+- [Official amneziawg-go UAPI](https://github.com/amnezia-vpn/amneziawg-go/blob/master/device/uapi.go): confirms the interface parameter names and serializes the 32-byte HeaderProtectionKey as a key field; implementation checks enforce non-overlapping H ranges, S1-S4 minimum 12 with Header Protection, and Jmin not greater than Jmax.
+- Official CPS tags are case-sensitive and include `<b hex>`, `<t>`, `<r N>`, `<rc N>`, and `<rd N>`. Random lengths are bounded to 1000; `t` is unique within one packet sequence. I1-I5 are independent optional packets and configured entries retain their order.
+- Numeric ranges use inclusive `a-b` or fixed `a` values. H1-H4 use uint32 ranges; Jc/Jmin/Jmax/S1-S4 use uint16; AWG 3.1 padding/timing values use uint16 ranges. The importer infers only the minimum feature generation indicated by present fields; no explicit generation marker is assumed.
+- HeaderProtectionKey is secret material and is redacted from profile archive fields. The source-specific node option remains preserved for conversion; no destination runtime support is implied.
