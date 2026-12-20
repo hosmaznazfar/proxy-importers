@@ -573,14 +573,14 @@ Corrected a validator placement defect: `x-padding-bytes`, `uplink-chunk-size`, 
 | 119 | Mekya nested KCP | Reuse the mKCP schema validator for nested `kcp`. |
 | 120 | Mekya source preservation and regressions | Preserve complete settings and cover malformed, unknown, mismatched, and cross-protocol cases. |
 
-**Evidence:** Mihomo transport docs and v1.19.34 API types were reviewed before implementation. Implementation and regression tests are committed; maintainer verification pending.
+**Evidence:** Mihomo transport docs and v1.19.34 API types were reviewed before implementation. Implementation and regression tests are committed; maintainer verification passed.
 
 
 **XHTTP receive-buffer boundary regression:** both root and nested per-stream receive-buffer values must remain within `0..=2147483647`; cover the maximum accepted value and reject `2147483648`.
 
 ## Step 7 — Structured outbound dial and socket schema audit (Steps 121–150, 2026-12-20)
 
-**Status:** implementation and regression coverage committed; maintainer verification pending. The batch is split across the sing-box v1.14.10 shared outbound DialerOptions schema and Xray v26.11.9 StreamSettings SocketConfig schema. It validates source types and selected builder enums while preserving the original typed objects. No destination-core activation or OS capability guarantee is implied.
+**Status:** implementation, regression coverage, formatting, focused tests, workspace tests and warning-denied Clippy verified by the maintainer. The batch is split across the sing-box v1.14.10 shared outbound DialerOptions schema and Xray v26.11.9 StreamSettings SocketConfig schema. It validates source types and selected builder enums while preserving the original typed objects. No destination-core activation or OS capability guarantee is implied.
 
 ### sing-box v1.14.10 shared dial fields
 
