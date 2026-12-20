@@ -363,3 +363,6 @@ Append one entry for each meaningful implementation commit. Record the repositor
 
 
 | 2026-12-20 | Step 39 | Validate Mihomo smux connection/stream counts as bounded unsigned values, enforce positive connection/minimum counts, and reject documented max-streams conflicts | `68e12034`, `6ead3036` | Based on the official common proxy fields reference and its documented conflicts; maintainer verification pending. |
+
+
+| 2026-12-20 | Step 39 | Validate Mihomo smux `brutal-opts` allowlist, enabled boolean and bounded positive numeric/non-empty string bandwidth values | `cd55779a`, `656fbfac` | Cross-checked against the official common-fields example and current Go outbound type; kernel support and full bandwidth-unit grammar are not validated. Maintainer verification pending. |
