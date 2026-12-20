@@ -355,10 +355,11 @@ fn valid_singbox_domain_resolver(value: Option<&Value>) -> bool {
     value.is_none_or(|value| match value {
         Value::String(_) => true,
         Value::Object(object) => {
-            let strategy_valid = object
-                .get("strategy")
-                .and_then(Value::as_str)
-                .is_none_or(|strategy| {
+            let strategy_valid = optional_string(object.get("strategy"))
+                && object
+                    .get("strategy")
+                    .and_then(Value::as_str)
+                    .is_none_or(|strategy| {
                     ["", "as_is", "prefer_ipv4", "prefer_ipv6", "ipv4_only", "ipv6_only"]
                         .contains(&strategy)
                 });
@@ -444,12 +445,14 @@ fn valid_singbox_dial_fields(value: &Value) -> bool {
             _ => false,
         })
         && valid_singbox_domain_resolver(value.get("domain_resolver"))
+        && optional_string(value.get("network_strategy"))
         && value
             .get("network_strategy")
             .and_then(Value::as_str)
             .is_none_or(|strategy| ["default", "fallback", "hybrid"].contains(&strategy))
         && valid_singbox_network_type(value.get("network_type"))
         && valid_singbox_network_type(value.get("fallback_network_type"))
+        && optional_string(value.get("domain_strategy"))
         && value
             .get("domain_strategy")
             .and_then(Value::as_str)
@@ -2217,7 +2220,10 @@ mod singbox_tls_schema_tests {
             ("network_type", serde_json::json!(["wifi", "satellite"])),
             ("fallback_network_type", serde_json::json!(true)),
             ("domain_strategy", serde_json::json!("ipv4")),
+            ("domain_strategy", serde_json::json!(7)),
+            ("network_strategy", serde_json::json!(true)),
             ("domain_resolver", serde_json::json!({"timeout": "1s"})),
+            ("domain_resolver", serde_json::json!({"server": "dns", "strategy": 7})),
             ("domain_resolver", serde_json::json!({"server": "dns", "strategy": "ipv4"})),
         ] {
             let mut invalid = valid.clone();
