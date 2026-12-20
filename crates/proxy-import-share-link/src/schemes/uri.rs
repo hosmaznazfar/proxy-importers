@@ -40,6 +40,23 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
     if protocol == Protocol::Hysteria2 {
         normalize_hysteria2_uri_options(&mut entries);
     }
+    if protocol == Protocol::Naive {
+        if source_scheme == "naive+quic" {
+            entries.push(OptionEntry {
+                key: "naive_quic".into(),
+                value: serde_json::Value::Bool(true),
+            });
+        }
+        if let Some(value) = last_vless_value(&entries, "insecure-concurrency")
+            .and_then(|value| value.parse::<u64>().ok())
+            .filter(|value| *value > 0)
+        {
+            entries.push(OptionEntry {
+                key: "insecure_concurrency".into(),
+                value: serde_json::Value::Number(value.into()),
+            });
+        }
+    }
     // Preserve non-root URI paths as source-native data. Several client-specific
     // schemes attach settings to the path rather than query parameters; dropping
     // those segments would make a successful generic import silently lossy.
@@ -72,7 +89,7 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
             }
         }
     }
-    if matches!(protocol, Protocol::Vless | Protocol::Trojan | Protocol::Tuic) {
+    if matches!(protocol, Protocol::Vless | Protocol::Trojan | Protocol::Tuic | Protocol::Naive) {
         normalize_basefmt_uri_options(&mut entries, protocol);
     }
     if protocol == Protocol::WireGuard {
@@ -261,8 +278,12 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
         | Protocol::MasterDns
         | Protocol::PingTunnel
         | Protocol::Chain => (non_empty_secret(username), password.map(SecretString::new)),
-        Protocol::Socks | Protocol::Http | Protocol::Naive => {
+        Protocol::Socks | Protocol::Http => {
             (non_empty_secret(username), password.map(SecretString::new))
+        }
+        Protocol::Naive => match password {
+            Some(password) => (non_empty_secret(username), non_empty_secret(password)),
+            None => (None, non_empty_secret(username)),
         }
         Protocol::WireGuard => {
             let public_key = entries
@@ -660,6 +681,40 @@ mod tests {
         assert_eq!(node.option("up_mbps"), Some(&serde_json::json!("50")));
         assert_eq!(node.option("down_mbps"), Some(&serde_json::json!("80")));
         assert!(node.option("insecure").is_none());
+    }
+
+    #[test]
+    fn parses_naive_https_and_quic_defaults_and_credentials() {
+        let https = parse(
+            "naive+https://what:happened@test.someone.cf?padding=false#Naive",
+            Protocol::Naive,
+        ).unwrap();
+        assert_eq!(https.port, 443);
+        assert_eq!(https.identity.as_ref().map(SecretString::expose), Some("what"));
+        assert_eq!(https.secret.as_ref().map(SecretString::expose), Some("happened"));
+        assert!(https.option("naive_quic").is_none());
+        assert_eq!(https.option("padding"), Some(&serde_json::json!("false")));
+
+        let quic = parse(
+            "naive+quic://manhole:114514@quic.test.me?insecure-concurrency=8",
+            Protocol::Naive,
+        ).unwrap();
+        assert_eq!(quic.port, 443);
+        assert_eq!(quic.identity.as_ref().map(SecretString::expose), Some("manhole"));
+        assert_eq!(quic.secret.as_ref().map(SecretString::expose), Some("114514"));
+        assert_eq!(quic.option("naive_quic"), Some(&serde_json::json!(true)));
+        assert_eq!(quic.option("insecure_concurrency"), Some(&serde_json::json!(8)));
+    }
+
+    #[test]
+    fn treats_single_component_naive_userinfo_as_password() {
+        let node = parse(
+            "naive+https://user%3Apassword@test.example",
+            Protocol::Naive,
+        ).unwrap();
+        assert_eq!(node.port, 443);
+        assert!(node.identity.is_none());
+        assert_eq!(node.secret.as_ref().map(SecretString::expose), Some("user:password"));
     }
 
     #[test]
