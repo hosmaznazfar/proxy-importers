@@ -369,3 +369,6 @@ Append one entry for each meaningful implementation commit. Record the repositor
 
 
 | 2026-12-20 | Step 40 | Validate common Mihomo `name-cert-verify` string and paired non-empty client `certificate`/`private-key` strings | `38abfa72`, `f6002234` | Based on the official TLS configuration reference; no path access, PEM parsing or key matching is performed. Maintainer verification pending. |
+
+
+| 2026-12-20 | Step 41 | Validate Mihomo `client-fingerprint` against the documented browser/platform enum and preserve its normalized `fp` value | `8641088b`, `ec2ef2c0` | Based on the official TLS configuration reference; focused enum regressions added. Maintainer verification pending. |
