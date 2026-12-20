@@ -10,8 +10,9 @@ use proxy_import_report::{
     ImportLocation, ImportWarning, WarningCategory, WarningSeverity, WarningSource,
     analyze_node_security,
 };
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, net::IpAddr};
 const MAX_BYTES: usize = 2 * 1024 * 1024;
 const MAX_PEERS: usize = 128;
 const AWG_KEYS: &[&str] = &[
@@ -74,7 +75,9 @@ fn sections(t: &str) -> Result<Vec<Section>, &'static str> {
             return Err("configuration contains a prohibited command/hook directive");
         }
         let section = cur.as_mut().ok_or("fields outside section")?;
-        if section.fields.iter().any(|(existing, _)| existing == &key) {
+        if section.fields.iter().any(|(existing, _)| existing == &key)
+            && !matches!((section.name.as_str(), key.as_str()), ("interface", "address" | "dns") | ("peer", "allowedips"))
+        {
             return Err("configuration contains a duplicate key in one section");
         }
         section.fields.push((key, v.trim().to_string()));
@@ -113,6 +116,114 @@ fn val(v: &str) -> Value {
         json!(v)
     }
 }
+fn valid_key(value: &str) -> bool {
+    let Ok(decoded) = STANDARD.decode(value) else {
+        return false;
+    };
+    decoded.len() == 32 && STANDARD.encode(decoded) == value
+}
+fn valid_host(value: &str) -> bool {
+    if value.parse::<IpAddr>().is_ok() {
+        return true;
+    }
+    let value = value.trim_end_matches('.');
+    if value.is_empty() || value.len() > 253 {
+        return false;
+    }
+    value.split('.').all(|label| {
+        !label.is_empty()
+            && label.len() <= 63
+            && label.as_bytes()[0].is_ascii_alphanumeric()
+            && label.as_bytes()[label.len() - 1].is_ascii_alphanumeric()
+            && label.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+    })
+}
+fn parse_endpoint(value: &str) -> Result<(String, u16), &'static str> {
+    let (host, port) = if let Some(rest) = value.strip_prefix('[') {
+        let (host, suffix) = rest.split_once(']').ok_or("invalid bracketed endpoint")?;
+        let port = suffix.strip_prefix(':').ok_or("Endpoint must include host and port")?;
+        if host.parse::<std::net::Ipv6Addr>().is_err() {
+            return Err("bracketed endpoint host must be an IPv6 address");
+        }
+        (host, port)
+    } else {
+        let (host, port) = value.split_once(':').ok_or("Endpoint must include host and port")?;
+        if port.contains(':') {
+            return Err("IPv6 endpoints must use brackets");
+        }
+        (host, port)
+    };
+    if !valid_host(host) {
+        return Err("invalid endpoint host");
+    }
+    let port = port.parse::<u16>().map_err(|_| "invalid endpoint port")?;
+    if port == 0 {
+        return Err("invalid endpoint port");
+    }
+    Ok((host.to_string(), port))
+}
+fn valid_ip_prefix(value: &str, allow_host: bool) -> bool {
+    let (ip, prefix) = match value.split_once('/') {
+        Some((ip, prefix)) => (ip, Some(prefix)),
+        None if allow_host => (value, None),
+        None => return false,
+    };
+    let Ok(address) = ip.parse::<IpAddr>() else {
+        return false;
+    };
+    let Some(prefix) = prefix else {
+        return true;
+    };
+    let Ok(prefix) = prefix.parse::<u8>() else {
+        return false;
+    };
+    prefix <= if address.is_ipv4() { 32 } else { 128 }
+}
+fn validate_interface_fields(section: &Section) -> Result<(), &'static str> {
+    let private = get(section, "privatekey").ok_or("Interface missing PrivateKey")?;
+    if !valid_key(private) {
+        return Err("Interface PrivateKey must be canonical base64 encoding of exactly 32 bytes");
+    }
+    for value in values(section, "address") {
+        for address in value.split(',').map(str::trim) {
+            if !valid_ip_prefix(address, true) {
+                return Err("Interface Address contains an invalid IP address or prefix");
+            }
+        }
+    }
+    for value in values(section, "dns") {
+        for server in value.split(',').map(str::trim) {
+            if server.is_empty() || !(server.parse::<IpAddr>().is_ok() || valid_host(server)) {
+                return Err("Interface DNS contains an invalid IP address or search domain");
+            }
+        }
+    }
+    Ok(())
+}
+fn validate_peer_fields(section: &Section) -> Result<(), &'static str> {
+    let public = get(section, "publickey").ok_or("Peer missing PublicKey")?;
+    if !valid_key(public) {
+        return Err("Peer PublicKey must be canonical base64 encoding of exactly 32 bytes");
+    }
+    if let Some(key) = get(section, "presharedkey") {
+        if !valid_key(key) {
+            return Err("Peer PresharedKey must be canonical base64 encoding of exactly 32 bytes");
+        }
+    }
+    for value in values(section, "allowedips") {
+        for network in value.split(',').map(str::trim) {
+            if !valid_ip_prefix(network, false) {
+                return Err("Peer AllowedIPs contains an invalid IP network or prefix");
+            }
+        }
+    }
+    if let Some(keepalive) = get(section, "persistentkeepalive") {
+        if keepalive != "off" && keepalive.parse::<u16>().is_err() {
+            return Err("PersistentKeepalive must be off or an integer from 0 to 65535");
+        }
+    }
+    Ok(())
+}
 fn parse(t: &str, want_awg: bool) -> Result<ImportDocument, &'static str> {
     if t.len() > MAX_BYTES {
         return Err("configuration exceeds 2 MiB limit");
@@ -134,6 +245,7 @@ fn parse(t: &str, want_awg: bool) -> Result<ImportDocument, &'static str> {
     if values(i, "address").is_empty() {
         return Err("Interface missing Address");
     }
+    validate_interface_fields(i)?;
     let is_awg = awg(i);
     if is_awg != want_awg {
         return Err(if is_awg {
@@ -155,18 +267,9 @@ fn parse(t: &str, want_awg: bool) -> Result<ImportDocument, &'static str> {
     }
     let mut nodes = Vec::new();
     for (idx, p) in ps.iter().enumerate() {
+        validate_peer_fields(p)?;
         let ep = get(p, "endpoint").ok_or("Peer missing Endpoint")?;
-        let (h, po) = ep
-            .rsplit_once(':')
-            .ok_or("Endpoint must include host and port")?;
-        let h = h.trim_matches(['[', ']']);
-        if h.is_empty() || h.chars().any(char::is_whitespace) {
-            return Err("invalid endpoint host");
-        }
-        let port = po.parse::<u16>().map_err(|_| "invalid endpoint port")?;
-        if port == 0 {
-            return Err("invalid endpoint port");
-        }
+        let (h, port) = parse_endpoint(ep)?;
         let pubkey = get(p, "publickey").ok_or("Peer missing PublicKey")?;
         let mut ent = Vec::new();
         for (k, v) in &i.fields {
@@ -305,18 +408,18 @@ impl Importer for AmneziaWgImporter {
 #[cfg(test)]
 mod tests {
     use super::*;
-    const WG: &str = "[Interface]\nPrivateKey=private-fixture\nAddress=10.8.0.2/32\nDNS=1.1.1.1\n[Peer]\nPublicKey=public-fixture\nEndpoint=example.invalid:51820\nPresharedKey=psk-fixture\nAllowedIPs=0.0.0.0/0, ::/0\n";
-    const AW: &str = "[Interface]\nPrivateKey=private-fixture\nAddress=10.8.0.2/32\nJc=4\nS1=86\nH1=100-200\nI1=<r 128>\n[Peer]\nPublicKey=public-fixture\nEndpoint=example.invalid:443\nAllowedIPs=0.0.0.0/0\n";
+    const KEY: &str = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+    const WG: &str = "[Interface]\nPrivateKey=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\nAddress=10.8.0.2/32\nDNS=1.1.1.1\n[Peer]\nPublicKey=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\nEndpoint=example.invalid:51820\nPresharedKey=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\nAllowedIPs=0.0.0.0/0, ::/0\n";
+    const AW: &str = "[Interface]\nPrivateKey=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\nAddress=10.8.0.2/32\nJc=4\nS1=86\nH1=100-200\nI1=<r 128>\n[Peer]\nPublicKey=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\nEndpoint=example.invalid:443\nAllowedIPs=0.0.0.0/0\n";
     #[test]
     fn wg() {
         let d = parse_wireguard(WG).unwrap();
         assert_eq!(d.nodes[0].port, 51820);
         assert_eq!(
             d.nodes[0].option("peer.presharedkey").unwrap(),
-            &json!("psk-fixture")
+            &json!(KEY)
         );
-        assert!(!format!("{:?}", d.nodes[0]).contains("psk-fixture"));
-        assert!(!format!("{:?}", d.nodes[0]).contains("private-fixture"));
+        assert!(!format!("{:?}", d.nodes[0]).contains(KEY));
         assert_eq!(d.profile.unwrap().format, "wireguard");
     }
     #[test]
@@ -334,8 +437,8 @@ mod tests {
         assert!(parse_wireguard(&unknown).is_err());
 
         let duplicate = WG.replace(
-            "PrivateKey=private-fixture\n",
-            "PrivateKey=private-fixture\nPrivateKey=other-key\n",
+            "PrivateKey=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n",
+            "PrivateKey=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\nPrivateKey=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n",
         );
         assert!(parse_wireguard(&duplicate).is_err());
 
@@ -355,8 +458,37 @@ mod tests {
     }
 
     #[test]
+    fn repeated_wg_quick_fields_and_allowed_ips_are_preserved() {
+        let input = WG.replace("Address=10.8.0.2/32\\n", "Address=10.8.0.2/32\\nAddress=fd00::2/128\\n")
+            .replace("DNS=1.1.1.1\\n", "DNS=1.1.1.1\\nDNS=example.org\\n")
+            .replace("AllowedIPs=0.0.0.0/0, ::/0\\n", "AllowedIPs=0.0.0.0/0\\nAllowedIPs=::/0\\n");
+        let d = parse_wireguard(&input).unwrap();
+        assert_eq!(d.nodes[0].option_entries.iter().filter(|e| e.key == "peer.allowedips").count(), 2);
+        let profile = d.profile.unwrap();
+        assert_eq!(profile.sections["interface"].fields["addresses"].as_array().unwrap().len(), 2);
+        assert_eq!(profile.sections["interface"].fields["dns"].as_array().unwrap().len(), 2);
+    }
+    #[test]
+    fn validates_wireguard_key_endpoint_network_and_keepalive_fields() {
+        for (from, to) in [
+            ("PublicKey=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", "PublicKey=not-base64"),
+            ("Endpoint=example.invalid:51820", "Endpoint=bad..host:51820"),
+            ("AllowedIPs=0.0.0.0/0, ::/0", "AllowedIPs=10.0.0.0/33"),
+        ] {
+            assert!(parse_wireguard(&WG.replace(from, to)).is_err());
+        }
+        let invalid_keepalive = WG.replace("AllowedIPs=0.0.0.0/0, ::/0\\n", "AllowedIPs=0.0.0.0/0\\nPersistentKeepalive=65536\\n");
+        assert!(parse_wireguard(&invalid_keepalive).is_err());
+    }
+    #[test]
+    fn parses_bracketed_ipv6_endpoint() {
+        let input = WG.replace("example.invalid:51820", "[2001:db8::1]:51820");
+        let d = parse_wireguard(&input).unwrap();
+        assert_eq!(d.nodes[0].server, "2001:db8::1");
+    }
+    #[test]
     fn reject_script_directives() {
-        assert!(parse_wireguard("[Interface]\nPrivateKey=x\nAddress=1.2.3.4\nPostUp=script\n[Peer]\nPublicKey=y\nEndpoint=host:123\n").is_err());
+        assert!(parse_wireguard("[Interface]\nPrivateKey=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\nAddress=1.2.3.4\nPostUp=script\n[Peer]\nPublicKey=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\nEndpoint=host:123\n").is_err());
     }
     #[test]
     fn awg_rejected_by_standard() {
@@ -365,10 +497,10 @@ mod tests {
     #[test]
     fn awg_detection_is_scoped_to_interface_section() {
         let ordinary = "[Interface]
-PrivateKey=x
+PrivateKey=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
 Address=10.0.0.1/32
 [Peer]
-PublicKey=y
+PublicKey=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
 Endpoint=host:123
 Jc=4
 ";
