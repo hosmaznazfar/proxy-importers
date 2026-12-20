@@ -645,3 +645,10 @@ The public Mihomo transport reference documents only `x-padding-placement` as co
 ## XHTTP root-option validation placement correction — 2026-12-20
 
 The Mihomo XHTTP range and session-capacity validators now run against the top-level `xhttp-opts` mapping, where `x-padding-bytes`, `uplink-chunk-size`, POST sizing/intervals, `session-table` and `session-length` are defined. They were previously called from the nested `download-settings` validator, which neither owns those keys nor allows them in its schema; consequently malformed top-level ranges bypassed checks. The validation rules themselves are unchanged: ranges must be ordered/non-negative (and positive where required), session-length must have a positive lower bound, and the selected alphabet's minimum-length space must exceed 2.1 billion. Evidence: https://wiki.metacubex.one/en/config/proxies/transport/.
+
+
+## Mihomo VMess mKCP and Mekya transport schemas — 2026-12-20
+
+The Mihomo transport reference documents mKCP and Mekya as VMess-only transports. mKCP accepts the typed `uint32` tuning fields (`mtu`, `tti`, uplink/downlink capacity, write/read buffers), a boolean congestion flag, string seed, and the documented packet-header enum (`none`, `srtp`, `utp`, `wechat-video`, `dtls`, `wireguard`; empty header remains accepted as the default). Mekya requires a URL and supports integer aggregation/request/polling/pool controls plus a nested KCP object using the same mKCP schema. Both complete option objects are retained as typed source options. The importer does not claim that Proxyctl's current adapter can activate these transports.
+
+Evidence: https://wiki.metacubex.one/en/config/proxies/transport/ and Mihomo v1.19.34 API types for `mkcp.Config` and `mekya.Config`.
