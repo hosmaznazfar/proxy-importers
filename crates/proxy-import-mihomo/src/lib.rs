@@ -2513,4 +2513,55 @@ mod tests {
         }
     }
 
+    #[test]
+    fn mihomo_sudoku_aead_padding_tables_and_httpmask_are_validated() {
+        let valid = r#"proxies:
+  - name: sudoku
+    type: sudoku
+    server: sudoku.fixture.invalid
+    port: 443
+    key: synthetic-client-key
+    aead-method: chacha20-poly1305
+    padding-min: 2
+    padding-max: 7
+    table-type: prefer_ascii
+    custom-table: xpxvvpvv
+    custom-tables: [xpxvvpvv, vxpvxvvp]
+    multiplex: auto
+    httpmask:
+      disable: false
+      mode: ws
+      tls: true
+      host: sudoku.fixture.invalid
+      path-root: /edge
+      multiplex: off
+    enable-pure-downlink: false
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(parsed.nodes[0].option("aead-method"), Some(&serde_json::json!("chacha20-poly1305")));
+        assert_eq!(parsed.nodes[0].option("custom-table"), Some(&serde_json::json!("xpxvvpvv")));
+
+        for fields in [
+            "aead-method: aes-256-gcm",
+            "padding-min: 101",
+            "padding-min: 8\\n    padding-max: 7",
+            "table-type: unknown",
+            "custom-table: xpxvv",
+            "custom-tables: [xpxvvpvv, invalid]",
+            "multiplex: sometimes",
+            "httpmask:\\n      mode: unknown",
+            "httpmask:\\n      tls: yes",
+            "enable-pure-downlink: yes",
+        ] {
+            let yaml = format!(
+                "proxies:\\n  - name: invalid-sudoku\\n    type: sudoku\\n    server: sudoku.fixture.invalid\\n    port: 443\\n    key: synthetic-client-key\\n    {fields}\\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+    }
+
 }
