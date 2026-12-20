@@ -1504,3 +1504,43 @@ The parser records path data without claiming that a particular protocol consume
 | 808 | Compatibility regression | Run existing generic URI aliases. |
 | 809 | Documentation | Record URI-spec boundary and non-execution. |
 | 810 | Regression and docs | Add default-port and explicit-port regressions. |
+
+
+## Step 29 — Hysteria 2 and Realm share-link semantics (Steps 811–840, 2026-12-20)
+
+**Status:** implementation and regression coverage committed; local maintainer verification pending.
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 811 | Hysteria2 URI source | Audit official Hysteria2 URI specification. |
+| 812 | Scheme aliases | Support hysteria2 and hy2 URI schemes. |
+| 813 | Default port | Apply port 443 when omitted. |
+| 814 | Explicit port | Preserve explicit port and reject explicit zero. |
+| 815 | Auth component | Preserve percent-decoded standard Hysteria2 auth. |
+| 816 | Query options | Preserve obfs, SNI, insecure, pinSHA256 and ECH fields. |
+| 817 | Multi-port boundary | Record official multi-port authority syntax as separate follow-up. |
+| 818 | Realm HTTPS scheme | Recognize hysteria2+realm. |
+| 819 | Realm HTTP scheme | Recognize hysteria2+realm+http. |
+| 820 | Realm default HTTPS port | Apply 443 when omitted. |
+| 821 | Realm default HTTP port | Apply 80 when omitted. |
+| 822 | Realm token | Preserve userinfo as realm_token, not Hysteria password. |
+| 823 | Realm auth | Read Hysteria password from auth query parameter. |
+| 824 | Realm auth required | Reject missing/empty auth. |
+| 825 | Realm token required | Reject missing/empty token. |
+| 826 | Realm name | Preserve path and reject missing name. |
+| 827 | Realm transport metadata | Preserve HTTPS versus HTTP realm variant. |
+| 828 | STUN overrides | Preserve repeated stun query parameters in order. |
+| 829 | Local port | Preserve lport source query value. |
+| 830 | Insecure | Preserve insecure source query value. |
+| 831 | Certificate pin | Preserve pinSHA256 source query value. |
+| 832 | ECH | Preserve ECH config list. |
+| 833 | Obfuscation | Preserve obfs and obfs-password values. |
+| 834 | Fragment | Preserve display name. |
+| 835 | Percent encoding | Decode token/auth safely. |
+| 836 | Realm credential separation | Ensure rendezvous token is not assigned as proxy secret. |
+| 837 | Malformed realm | Cover missing token/path/auth and conflicting userinfo. |
+| 838 | Original URL | Preserve complete source URI. |
+| 839 | Runtime boundary | Do not resolve Realm endpoint or create Hysteria tunnel. |
+| 840 | Regression and docs | Add default-port and Realm credential tests. |
+
+Multi-port authority parsing is explicitly not included in this batch and remains a separate follow-up because the normalized node currently requires one numeric port.
