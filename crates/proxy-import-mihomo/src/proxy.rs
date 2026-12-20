@@ -767,6 +767,47 @@ fn valid_hysteria_fields(v: &Value) -> Option<()> {
     Some(())
 }
 
+fn valid_vless_vmess_fields(v: &Value, protocol: Protocol) -> Option<()> {
+    if v.get("packet-encoding").is_some_and(|value| {
+        value.as_str().is_none_or(|encoding| {
+            !matches!(encoding, "" | "packetaddr" | "xudp")
+        })
+    }) {
+        return None;
+    }
+    if protocol == Protocol::Vless {
+        if v.get("flow").is_some_and(|value| {
+            value.as_str().is_none_or(|flow| flow != "xtls-rprx-vision")
+        }) || v.get("encryption").is_some_and(|value| !value.is_string())
+            || v.get("alterId").is_some()
+            || v.get("cipher").is_some()
+            || v.get("global-padding").is_some()
+            || v.get("authenticated-length").is_some()
+        {
+            return None;
+        }
+    } else {
+        if v.get("flow").is_some() || v.get("encryption").is_some() {
+            return None;
+        }
+        if v.get("cipher").is_some_and(|value| {
+            value.as_str().is_none_or(|cipher| {
+                !matches!(
+                    cipher,
+                    "auto" | "none" | "zero" | "aes-128-gcm" | "chacha20-poly1305"
+                )
+            })
+        }) || v.get("alterId").is_some_and(|value| {
+            value.as_u64().is_none_or(|alter_id| alter_id > u16::MAX as u64)
+        }) || v.get("global-padding").is_some_and(|value| !value.is_bool())
+            || v.get("authenticated-length").is_some_and(|value| !value.is_bool())
+        {
+            return None;
+        }
+    }
+    Some(())
+}
+
 fn valid_wireguard_fields(v: &Value) -> Option<()> {
     if v.get("private-key").is_some_and(|value| !value.is_string())
         || v.get("ip").is_some_and(|value| !value.is_string())
@@ -1195,6 +1236,9 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
         "http" => Protocol::Http,
         _ => return None,
     };
+    if matches!(p, Protocol::Vless | Protocol::Vmess) {
+        valid_vless_vmess_fields(v, p)?;
+    }
     if p == Protocol::WireGuard {
         valid_wireguard_fields(v)?;
     }
