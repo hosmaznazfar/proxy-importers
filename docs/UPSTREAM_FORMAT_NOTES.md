@@ -635,3 +635,9 @@ The public Mihomo transport reference documents only `x-padding-placement` as co
 
 - Root `experimental` is now retained in the sing-box profile archive alongside other profile-level sections. Its settings are preserved as data and are not activated as runtime behavior.
 - The advanced outbound TLS fixture now uses the documented PEM `ECH CONFIGS` envelope. A bare Base64 payload is not a valid sing-box ECH `config` line array; this corrects the fixture without relaxing validation.
+
+
+## Local verification follow-up — sing-box TLS engine and spoof defaults
+
+- The Apple/Windows engine fixture no longer includes `certificate_sha256`, which was added in sing-box 1.15.0 and is outside the importer’s 1.14.10 target. The fixture retains supported common TLS settings; the engine validator continues to reject unsupported active features.
+- An empty `spoof` disables SNI spoofing. A configured `spoof_method` does not independently activate spoofing or make an empty spoof hostname invalid; it is retained as a default/configuration value. Validation no longer imposes an undocumented dependency between these fields.
