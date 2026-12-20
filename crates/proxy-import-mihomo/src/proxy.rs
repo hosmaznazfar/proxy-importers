@@ -2079,7 +2079,7 @@ fn valid_xhttp_session_id_space(value: &Value) -> Option<()> {
         .get("session-table")
         .and_then(Value::as_str)
         .unwrap_or_default();
-    if table.is_empty() || table == "uuid" {
+    if table.is_empty() {
         return Some(());
     }
     let Some(length) = value.get("session-length").and_then(Value::as_str) else {
@@ -2087,6 +2087,9 @@ fn valid_xhttp_session_id_space(value: &Value) -> Option<()> {
     };
     if !valid_xhttp_range_start_positive(length) {
         return None;
+    }
+    if table == "uuid" {
+        return Some(());
     }
     let minimum = length
         .trim()
@@ -2364,11 +2367,7 @@ fn valid_xhttp_options(value: &Value) -> Option<()> {
         .get("x-padding-obfs-mode")
         .and_then(Value::as_bool)
         == Some(true);
-    if ["x-padding-placement", "x-padding-key", "x-padding-header", "x-padding-method"]
-        .into_iter()
-        .any(|key| value.get(key).is_some())
-        && !padding_obfuscation
-    {
+    if value.get("x-padding-placement").is_some() && !padding_obfuscation {
         return None;
     }
     if value.get("x-padding-header").is_some()
