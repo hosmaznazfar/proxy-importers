@@ -903,3 +903,15 @@ ACME provider fields include listable required domains, storage/default-server/e
 Tailscale certificate provider requires a non-empty endpoint tag referring to a Tailscale endpoint. Its constructor resolves that endpoint and its Start path obtains a local Tailscale client; importer only checks the strict provider envelope and archives it. It does not resolve endpoint dependencies or initialize Tailscale.
 
 Implementation checkpoint: ACME and Tailscale provider types now have dedicated strict validation in top-level `certificate_providers`, complementing Cloudflare Origin CA validation. ACME validates domain list shape, challenge and provider-specific option schemas, key type, external-account object, alternate ports, and HTTP-client compatibility. Tailscale requires a non-empty endpoint reference. All provider records remain profile-only.
+
+
+## sing-box v1.14.10 shared HTTP-client registry and versioned schema — Steps 541–570
+
+Pinned upstream sources:
+- `option/http.go` defines `HTTPClient` and `HTTPClientOptions`, including string references and inline objects.
+- `option/outbound.go` defines the embedded DialerOptions and domain-resolver representation.
+- `option/tls.go` defines outbound TLS options.
+- `option/options.go` enforces required and unique tags for top-level HTTP clients.
+- [HTTP Client documentation](https://sing-box.sagernet.org/configuration/shared/http-client/), [HTTP2 fields](https://sing-box.sagernet.org/configuration/shared/http2/), [QUIC fields](https://sing-box.sagernet.org/configuration/shared/quic/), and [Dial fields](https://sing-box.sagernet.org/configuration/shared/dial/).
+
+HTTP client version 0/2 uses HTTP/2 fields; version 1 accepts no HTTP/2 or QUIC fields; version 3 embeds HTTP/2 options and additionally supports QUIC initial packet size and path-MTU-discovery settings. The previous provider-local validator incorrectly rejected HTTP/2 fields for version 3; this was corrected. Apple engine does not support an explicit version, disable_version_fallback, HTTP2/QUIC fields, or TLS options outside the documented subset. Headers use listable string values. TLS now reuses the structured sing-box outbound TLS validator; dial fields reuse the common DialerOptions validator. Top-level `http_clients` entries require unique non-empty tags, and certificate-provider tags follow the upstream duplicate-tag/default-index behavior.
