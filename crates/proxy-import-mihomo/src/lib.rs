@@ -1674,6 +1674,8 @@ mod tests {
             "download-settings: { port: "443" }",
             "download-settings: { tls: "true" }",
             "download-settings: { headers: { X-Test: [one, two] } }",
+            "headers: { X-Test: \"bad\\r\\nvalue\" }",
+            "headers: { \"bad\\nname\": value }",
             "download-settings: { reuse-settings: { unknown: true } }",
             "unknown-xhttp-option: true",
             "x-padding-bytes: \"100-50\"",
