@@ -159,6 +159,7 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
         .map(|(scheme, _)| scheme.to_ascii_lowercase())
         .unwrap_or_default();
     let scheme_metadata = match source_scheme.as_str() {
+        "http" => Some(("tls", "false")),
         "https" => Some(("tls", "true")),
         "naive+https" => Some(("transport", "https")),
         "naive+quic" => Some(("transport", "quic")),
@@ -707,6 +708,28 @@ mod tests {
                 "{input}"
             );
         }
+    }
+
+    #[test]
+    fn parses_http_and_https_proxy_uri_defaults_and_tls_scheme() {
+        let http = parse("http://user:pass@proxy.example.com#plain", Protocol::Http).unwrap();
+        assert_eq!(http.port, 80);
+        assert_eq!(http.option("tls"), Some(&serde_json::json!("false")));
+        assert_eq!(http.identity.as_ref().map(SecretString::expose), Some("user"));
+        assert_eq!(http.secret.as_ref().map(SecretString::expose), Some("pass"));
+
+        let https = parse("https://user:pass@proxy.example.com#secure", Protocol::Http).unwrap();
+        assert_eq!(https.port, 443);
+        assert_eq!(https.option("tls"), Some(&serde_json::json!("true")));
+        assert_eq!(https.identity.as_ref().map(SecretString::expose), Some("user"));
+        assert_eq!(https.secret.as_ref().map(SecretString::expose), Some("pass"));
+
+        let override_tls = parse(
+            "https://proxy.example.com:8443?tls=false",
+            Protocol::Http,
+        ).unwrap();
+        assert_eq!(override_tls.port, 8443);
+        assert_eq!(override_tls.option("tls"), Some(&serde_json::json!("false")));
     }
 
     #[test]
