@@ -2035,6 +2035,16 @@ fn valid_xhttp_range(value: &str, require_positive: bool) -> bool {
     minimum >= 0 && maximum >= minimum && (!require_positive || maximum > 0)
 }
 
+fn valid_xhttp_range_start_positive(value: &str) -> bool {
+    valid_xhttp_range(value, true)
+        && value
+            .trim()
+            .split('-')
+            .next()
+            .and_then(|minimum| minimum.trim().parse::<i64>().ok())
+            .is_some_and(|minimum| minimum > 0)
+}
+
 fn valid_xhttp_reuse_settings(value: &Value) -> Option<()> {
     if value.is_null() {
         return Some(());
@@ -2126,13 +2136,18 @@ fn valid_xhttp_download_settings(value: &Value) -> Option<()> {
         ("uplink-chunk-size", false),
         ("sc-max-each-post-bytes", true),
         ("sc-min-posts-interval-ms", true),
-        ("session-length", true),
     ] {
         if value.get(key).is_some_and(|item| {
             item.as_str().is_none_or(|range| !valid_xhttp_range(range, positive))
         }) {
             return None;
         }
+    }
+    if value.get("session-length").is_some_and(|item| {
+        item.as_str()
+            .is_none_or(|range| !valid_xhttp_range_start_positive(range))
+    }) {
+        return None;
     }
     if value
         .get("max-receive-buffer-per-stream")
