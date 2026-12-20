@@ -706,7 +706,7 @@ Primary source: XTLS/Xray-core tag v26.11.9.
 - pinnedPeerCertSha256 is a comma-separated list of hexadecimal SHA-256 digests; colons are removed before decoding and each decoded digest must be 32 bytes. verifyPeerCertByName is a comma-separated string list.
 - echServerKeys uses standard Base64 and is decoded into a sequence of uint16-length-prefixed private-key and ECHConfig records by ConvertToGoECHKeys. The importer checks Base64 and record framing, not the cryptographic key material. echConfigList accepts standard Base64 directly or a DNS resolver URL form handled by ApplyECH (https://, h2c://, or udp://, optionally prefixed by name+).
 - ALPN is a StringList; the builder rejects multiple entries when one is fromMitm. Curve preferences are also a StringList. TLS version strings are switched only for 1.0, 1.1, 1.2, and 1.3; unknown strings are ignored by the builder, so the importer preserves unknown string values rather than asserting they are valid negotiated versions.
-- REALITY client password is the current alias for legacy publicKey; the builder copies password into publicKey when present. Its public key is raw URL-safe Base64 decoding to 32 bytes. shortId is hex decoded into an eight-byte destination and must be at most 16 hex characters. mldsa65Verify uses raw URL-safe Base64 and must decode to 1952 bytes. Empty SpiderX defaults to /; non-empty SpiderX must begin with /.
+- REALITY client password is the current alias for legacy publicKey; a non-empty password overwrites publicKey in the upstream builder, while an empty password is treated as absent. The importer accepts the empty-password fallback to publicKey; if both aliases are non-empty but differ, it rejects the ambiguity rather than silently selecting one. Its public key is raw URL-safe Base64 decoding to 32 bytes. shortId is hex decoded into an eight-byte destination and must be at most 16 hex characters. mldsa65Verify uses raw URL-safe Base64 and must decode to 1952 bytes. Empty SpiderX defaults to /; non-empty SpiderX must begin with /.
 
 Evidence:
 - https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/transport_security.go
@@ -714,3 +714,5 @@ Evidence:
 - https://github.com/XTLS/Xray-core/blob/v26.11.9/transport/internet/tls/config.go
 - https://github.com/XTLS/Xray-core/blob/v26.11.9/transport/internet/tls/ech.go
 
+
+Implementation follow-ups: Xray TLS/REALITY validation `0aac05d1`; empty password alias fallback `73a9cdfe` and `e2aefc72`.
