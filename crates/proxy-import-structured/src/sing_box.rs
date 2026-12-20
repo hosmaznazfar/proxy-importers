@@ -89,6 +89,7 @@ fn valid_go_duration_text(value: &str) -> bool {
             ("s", 1_000_000_000.0),
             ("m", 60_000_000_000.0),
             ("h", 3_600_000_000_000.0),
+            ("d", 86_400_000_000_000.0),
         ]
         .into_iter()
         .find(|(unit, _)| rest.starts_with(*unit))
@@ -1281,7 +1282,7 @@ mod singbox_tls_schema_tests {
 
     #[test]
     fn singbox_go_duration_fields_accept_compound_values_and_reject_malformed_values() {
-        for valid in ["0", "0s", "500ms", "1m30s", "1.5h", "250us", "2µs", "1ns"] {
+        for valid in ["0", "0s", "500ms", "1m30s", "1.5h", "250us", "2µs", "1ns", "2d"] {
             assert!(valid_go_duration_text(valid), "{valid}");
         }
         for invalid in ["", "15", "1", "s", "1x", "1ss", "1..2s", "1 s", "NaNs", "1e3s"] {
