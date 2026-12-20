@@ -981,7 +981,7 @@ Upstream evidence is pinned to option/tailscale.go, protocol/tailscale/endpoint.
 
 ## Step 16 — sing-box v1.14.10 OpenConnect client endpoint schema (Steps 421–450, 2026-12-20)
 
-**Status:** implementation and synthetic regression coverage committed; local maintainer verification pending. Endpoint data is archived and is never activated.
+**Status:** implementation, synthetic regression coverage, formatting, focused tests, workspace tests and warning-denied Clippy verified by the maintainer. Endpoint data is archived and is never activated.
 
 | Step | Scope | Acceptance focus |
 |---:|---|---|
@@ -1017,3 +1017,6 @@ Upstream evidence is pinned to option/tailscale.go, protocol/tailscale/endpoint.
 | 450 | Preservation and regression | Archive complete endpoint; cover full/minimal valid profiles and malformed nested, range, URL, version and conflict cases without runtime activation. |
 
 Upstream evidence is pinned to the v1.14.10 OpenConnect option model and endpoint constructor, plus the OpenConnect endpoint documentation. PEM contents, fingerprint correctness, token secret validity, server reachability, wrapper execution, VPN negotiation, and runtime tunnel behavior are intentionally outside this import-time validation boundary.
+
+
+**Maintainer verification:** the maintainer confirmed the focused OpenConnect endpoint regression, structured importer tests, formatting, full workspace all-target/all-feature tests and warning-denied Clippy passed. Steps 421–450 are verified. The endpoint remains archived; no VPN session, tunnel, wrapper, or host-network change is activated.
