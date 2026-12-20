@@ -289,3 +289,11 @@ Primary reference: [Mihomo common proxy fields](https://wiki.metacubex.one/en/co
 - The shared `ip-version` field accepts only `dual`, `ipv4`, `ipv6`, `ipv4-prefer`, or `ipv6-prefer`.
 - The importer preserves the original selected value as a common option. It does not resolve DNS or select an address family itself.
 - Positive coverage exercises every documented enum; invalid strings and non-string YAML scalars fail closed.
+
+
+## 18. Mihomo common outbound UDP flag
+
+Primary reference: [Mihomo common proxy fields](https://wiki.metacubex.one/en/config/proxies/).
+
+- The common `udp` option must be a YAML boolean. Both `true` and `false` are preserved as booleans; quoted strings and other scalar/container types are rejected.
+- The importer does not infer a protocol's default UDP capability or change runtime UDP behavior.
