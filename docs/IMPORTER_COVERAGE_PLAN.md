@@ -467,3 +467,8 @@ The next thirty increments are organized around concrete source-schema gaps, not
 | 80 | OpenVPN connection-scoped directive semantics | OpenVPN connection-block transport and port settings are tested for per-block isolation. |
 
 **Evidence baseline:** Mihomo common/TLS documentation and the official sing-box shared TLS documentation were reviewed on 2026-12-20. OpenVPN 2.6 manual and cipher-negotiation documentation were reviewed for cipher-list behavior. Each increment still requires source-version-specific checks before its implementation is accepted. Relevant references are recorded in [UPSTREAM_FORMAT_NOTES.md](UPSTREAM_FORMAT_NOTES.md).
+
+
+## Local verification fixes for Steps 51–80 — 2026-12-20
+
+The maintainer's first local verification found source-generation escaping and test-call issues before Rust compilation. Corrected Mihomo PEM control-character matching to use Rust newline/carriage-return/tab character literals, corrected sing-box HTTP header CR/LF/NUL character literals in both validation paths, borrowed the temporary replaced ShadowQUIC fixture strings when calling `parse_profile`, and applied rustfmt's required wrapping to the OpenVPN connection-block regression assertions. These are compile/format corrections only; they do not change accepted input semantics. OpenVPN's focused package tests passed locally (25/25) in the reported run. The Mihomo, sing-box, workspace, formatting and Clippy checks must be rerun before this cycle can be marked verified.
