@@ -535,3 +535,8 @@ SSR links now accept case-insensitive scheme spelling and reject empty, overlong
 ### URI userinfo compatibility update (2026-12-20)
 
 Trojan/Hysteria2/AnyTLS auth now preserves complete userinfo, including raw colon separators. AnyTLS defaults to port 443 and supports insecure=1 normalization. TUIC and HTTP/SOCKS retain separate username/password fields.
+
+
+### NaiveProxy URI update (2026-12-20)
+
+Naive HTTPS/QUIC links now default to port 443, preserve transport type and QUIC marker, and follow v2rayN's userinfo split-before-decode behavior. Single-component userinfo is treated as password-only.
