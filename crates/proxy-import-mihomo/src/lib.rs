@@ -1361,6 +1361,9 @@ mod tests {
         for fields in [
             "support-x25519mlkem768: yes",
             "support-x25519mlkem768: 1",
+            "short-id: xyz",
+            "short-id: 123",
+            "short-id: 0123456789abcdef0",
             "unknown: true",
         ] {
             let yaml = format!(
