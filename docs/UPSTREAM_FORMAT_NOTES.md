@@ -451,3 +451,8 @@ Primary reference: [Mihomo transport configuration](https://wiki.metacubex.one/e
 ## Maintainer verification checkpoint — 2026-12-20
 
 The maintainer reports that Mihomo increments 26–30 (VLESS XHTTP; REALITY ML-KEM/ECH; Shadowsocks Restls/JLS plugin schemas; multi-peer WireGuard; and VLESS/VMess protocol-specific fields) passed focused regressions, structured importer tests, formatting, full workspace all-target/all-feature tests, and warning-denied Clippy. The XHTTP malformed-YAML fixture correction also passed. Steps 31–50 add common outbound, smux, TLS/TLSMirror, HTTP, gRPC and WebSocket validation; those new commits remain pending local maintainer verification. This checkpoint does not imply full Mihomo schema parity or native-core validation.
+
+
+## Mihomo WebSocket header mapping integration correction — 2026-12-20
+
+The WebSocket header adapter now wraps the validated YAML mapping as `serde_yaml::Value::Mapping` before passing it to the shared option serializer. This preserves the complete structured header map while matching the serializer's `&Value` contract. The change is an integration/type correction; it does not broaden the accepted WebSocket header schema.
