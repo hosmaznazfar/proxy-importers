@@ -589,7 +589,7 @@ Corrected a validator placement defect: `x-padding-bytes`, `uplink-chunk-size`, 
 | 121 | Outbound detour reference | Validate \`detour\` as a string and preserve its tag reference. |
 | 122 | Interface and namespace binding strings | Type-check \`bind_interface\`, \`netns\`, and \`protect_path\`; preserve source values. |
 | 123 | Bind/reuse flags | Validate \`bind_address_no_port\` and \`reuse_addr\` booleans. |
-| 124 | Routing mark | Accept uint32 numeric marks or base-0 decimal/hex strings; reject negative, malformed and overflowing marks. |
+| 124 | Routing mark | Accept uint32 numeric marks or base-0 strings; reject negative, malformed and overflowing marks. |
 | 125 | Connect timeout | Validate Go duration syntax for \`connect_timeout\`. |
 | 126 | TCP Fast Open | Validate the boolean \`tcp_fast_open\` type. |
 | 127 | TCP multipath | Validate the boolean \`tcp_multi_path\` type. |
@@ -626,3 +626,8 @@ Corrected a validator placement defect: `x-padding-bytes`, `uplink-chunk-size`, 
 
 The full Xray \`sockopt\` object remains preserved as \`xraySockopt\`. These values can affect routing, interface binding, DNS strategy and privileged socket behavior; importer retention does not authorize or activate them.
 
+
+
+### Steps 121–150 source-review follow-ups
+
+A final source-semantics pass added explicit wrong-type regressions for sing-box resolver/network/domain strategy values and Xray domain/address-port strategy fields. Sing-box address-wrapper fields \`inet4_bind_address\` and \`inet6_bind_address\` are intentionally retained without a claimed schema check. Routing-mark strings follow Go base-0 prefixes. Xray TCP Fast Open follows the tagged builder's upper clamp to \`math.MaxInt32\`, while values below the signed int32 minimum are rejected. These are implementation precision corrections; maintainer verification remains pending.
