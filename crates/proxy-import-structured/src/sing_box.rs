@@ -1167,7 +1167,7 @@ mod singbox_tls_schema_tests {
             "",
             "   ",
             "proxy host.fixture.invalid",
-            "proxy\\n.fixture.invalid",
+            "proxy\n.fixture.invalid",
             &"x".repeat(1025),
         ] {
             let mut invalid = base.clone();
@@ -1176,7 +1176,7 @@ mod singbox_tls_schema_tests {
         }
         for tag in [
             serde_json::json!(42),
-            serde_json::json!("bad\\nname"),
+            serde_json::json!("bad\nname"),
             serde_json::json!("x".repeat(257)),
         ] {
             let mut invalid = base.clone();
