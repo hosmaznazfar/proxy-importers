@@ -2205,19 +2205,6 @@ fn valid_xhttp_download_settings(value: &Value) -> Option<()> {
             return None;
         }
     }
-    for (key, positive) in [
-        ("x-padding-bytes", false),
-        ("uplink-chunk-size", false),
-        ("sc-max-each-post-bytes", true),
-        ("sc-min-posts-interval-ms", true),
-    ] {
-        if value.get(key).is_some_and(|item| {
-            item.as_str().is_none_or(|range| !valid_xhttp_range(range, positive))
-        }) {
-            return None;
-        }
-    }
-    valid_xhttp_session_id_space(value)?;
     if value
         .get("max-receive-buffer-per-stream")
         .is_some_and(|item| item.as_u64().is_none_or(|number| number > i32::MAX as u64))
@@ -2313,6 +2300,19 @@ fn valid_xhttp_options(value: &Value) -> Option<()> {
             return None;
         }
     }
+    for (key, positive) in [
+        ("x-padding-bytes", false),
+        ("uplink-chunk-size", false),
+        ("sc-max-each-post-bytes", true),
+        ("sc-min-posts-interval-ms", true),
+    ] {
+        if value.get(key).is_some_and(|item| {
+            item.as_str().is_none_or(|range| !valid_xhttp_range(range, positive))
+        }) {
+            return None;
+        }
+    }
+    valid_xhttp_session_id_space(value)?;
     if value
         .get("max-receive-buffer-per-stream")
         .is_some_and(|item| item.as_u64().is_none_or(|number| number > i32::MAX as u64))
