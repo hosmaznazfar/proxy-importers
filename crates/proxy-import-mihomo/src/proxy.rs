@@ -1541,7 +1541,6 @@ fn valid_tuic_fields(v: &Value) -> Option<()> {
 
     for key in [
         "ip",
-        "alpn",
         "udp-relay-mode",
         "congestion-controller",
         "bbr-profile",
