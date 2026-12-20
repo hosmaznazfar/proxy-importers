@@ -566,3 +566,8 @@ AnyTLS URI parsing now maps the last non-empty `peer` query value to normalized 
 ## WireGuard URI query aliases — Steps 961–990 (2026-12-20)
 
 WireGuard share-link parsing now canonicalizes v2rayN query keys case-insensitively, including public/private/preshared keys, address/localAddress, keepalive/persistentKeepaliveInterval and fm. FinalMask JSON is parsed structurally; public/private keys are moved into secret-safe node fields, while other options remain ordered and preserved. No key cryptographic validation or WireGuard activation is claimed. Local maintainer verification pending. Implementation and regression: `7579c2b3`.
+
+
+## ShadowsocksR URI semantics — Steps 991–1020 (2026-12-20)
+
+SSR parsing now defaults empty protocol/obfs fields to origin/plain, strips exactly one trailing delimiter, and preserves Base64 passwords ending in slash. Query values are form-decoded once and Base64-decoded for standard SSR fields plus Over-TLS domain/path. Group metadata is decoded but not assigned to a node; additional UDP/UOT/Over-TLS flags remain preserved. Local maintainer verification pending. Implementation: `d973dd32`; trailing-delimiter correction: `bdcc5f3d`.
