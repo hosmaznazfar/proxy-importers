@@ -760,12 +760,12 @@ fn valid_snell_fields(v: &Value) -> Option<()> {
         }
     }
     if let Some(udp) = v.get("udp") {
-        if !udp.is_bool() || (version < 3 && udp.as_bool() == Some(true)) {
+        if !udp.is_bool() || version < 3 {
             return None;
         }
     }
     if let Some(reuse) = v.get("reuse") {
-        if !reuse.is_bool() || (version < 4 && reuse.as_bool() == Some(true)) {
+        if !reuse.is_bool() || version < 4 {
             return None;
         }
     }
