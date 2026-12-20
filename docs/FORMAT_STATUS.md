@@ -219,3 +219,8 @@ The common `dialer-proxy` value now requires a non-empty control-free string. Th
 ### Mihomo tunnel remote DNS options (Step 37)
 
 WireGuard, MASQUE and OpenVPN now accept typed `remote-dns-resolve` and `dns` fields only in their documented protocol contexts. The DNS list is preserved as structured data; resolver URLs, reachability and actual remote DNS behavior are not tested. Maintainer verification pending.
+
+
+### Mihomo sing-mux envelope (Step 38)
+
+The shared `smux` object now rejects unknown keys and validates its boolean switches and `smux`/`yamux`/`h2mux` protocol enum. Numeric stream/connection limits and TCP Brutal bandwidth validation remain separate follow-ups. Maintainer verification pending.
