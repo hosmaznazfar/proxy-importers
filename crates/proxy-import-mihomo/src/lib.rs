@@ -1593,8 +1593,8 @@ mod tests {
         let parsed = parse_profile_detailed(valid).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
-        assert_eq!(parsed.nodes[0].option("smux")["brutal-opts"]["up"], 50);
-        assert_eq!(parsed.nodes[0].option("smux")["brutal-opts"]["down"], "100 Mbps");
+        assert_eq!(parsed.nodes[0].option("smux").unwrap()["brutal-opts"]["up"], 50);
+        assert_eq!(parsed.nodes[0].option("smux").unwrap()["brutal-opts"]["down"], "100 Mbps");
 
         for fields in [
             "enabled: yes",
@@ -1668,7 +1668,7 @@ mod tests {
         let parsed = parse_profile_detailed(valid).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
-        assert_eq!(parsed.nodes[0].option("smux")["protocol"], "yamux");
+        assert_eq!(parsed.nodes[0].option("smux").unwrap()["protocol"], "yamux");
 
         for fields in [
             "protocol: unknown",
@@ -1851,7 +1851,7 @@ mod tests {
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
         assert_eq!(parsed.nodes[0].option("host").and_then(serde_json::Value::as_str), Some("ws.fixture.invalid"));
-        assert_eq!(parsed.nodes[0].option("ws_headers")["User-Agent"], "synthetic-agent");
+        assert_eq!(parsed.nodes[0].option("ws_headers").unwrap()["User-Agent"], "synthetic-agent");
         assert_eq!(parsed.nodes[0].option("v2ray-http-upgrade"), Some(&serde_json::Value::Bool(true)));
         assert_eq!(parsed.nodes[0].option("v2ray-http-upgrade-fast-open"), Some(&serde_json::Value::Bool(false)));
 
@@ -1889,8 +1889,8 @@ mod tests {
         let parsed = parse_profile_detailed(valid).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
-        assert_eq!(parsed.nodes[0].option("grpc_opts")["grpc-user-agent"], "synthetic-agent");
-        assert_eq!(parsed.nodes[0].option("grpc_opts")["ping-interval"], 0);
+        assert_eq!(parsed.nodes[0].option("grpc_opts").unwrap()["grpc-user-agent"], "synthetic-agent");
+        assert_eq!(parsed.nodes[0].option("grpc_opts").unwrap()["ping-interval"], 0);
 
         for fields in [
             "ping-interval: -1",
@@ -1939,8 +1939,8 @@ mod tests {
         let parsed = parse_profile_detailed(valid).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
-        assert_eq!(parsed.nodes[0].option("http_opts")["method"], "GET");
-        assert_eq!(parsed.nodes[0].option("http_opts")["path"], serde_json::json!(["/", "/video"]));
+        assert_eq!(parsed.nodes[0].option("http_opts").unwrap()["method"], "GET");
+        assert_eq!(parsed.nodes[0].option("http_opts").unwrap()["path"], serde_json::json!(["/", "/video"]));
 
         for fields in [
             "method: []",
