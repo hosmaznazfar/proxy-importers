@@ -1082,6 +1082,11 @@ mod singbox_tls_schema_tests {
         });
         let parsed = parse_singbox(&base).expect("valid current TLS schema");
         assert_eq!(parsed.option("fp"), Some(&Value::String("chrome".into())));
+        let mut string_pem = base.clone();
+        string_pem["tls"]["ech"]["config"] = Value::String(
+            "-----BEGIN ECH CONFIGS-----\\nAQIDBA==\\n-----END ECH CONFIGS-----".into()
+        );
+        assert!(parse_singbox(&string_pem).is_some(), "single-string PEM config");
         for key in [
             "tls_engine",
             "tls_min_version",
@@ -1107,6 +1112,9 @@ mod singbox_tls_schema_tests {
                 "ech",
                 serde_json::json!({"enabled": true, "config": ["-----BEGIN ECH CONFIGS-----", "not-base64!", "-----END ECH CONFIGS-----"]}),
             ),
+            ("ech", serde_json::json!({"enabled": true, "config": ["AQIDBA=="]})),
+            ("ech", serde_json::json!({"enabled": true, "config": ["-----BEGIN CERTIFICATE-----", "AQIDBA==", "-----END CERTIFICATE-----"]})),
+            ("ech", serde_json::json!({"enabled": true, "config": ["-----BEGIN ECH CONFIGS-----", "AQIDBA==", "-----END ECH CONFIGS-----", "trailing"]})),
             (
                 "ech",
                 serde_json::json!({"enabled": true, "config": ["-----BEGIN ECH CONFIGS-----", "AQ==", "-----END ECH CONFIGS-----"], "config_path": "/tmp/ech.json"}),
