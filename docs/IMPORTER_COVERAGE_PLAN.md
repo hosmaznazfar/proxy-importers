@@ -1188,3 +1188,43 @@ The ACME implementation intentionally validates structure rather than remote API
 | 570 | Regression and docs | Record exact v1.14.10 schema behavior and tests. |
 
 This schema work does not construct HTTP transports, resolve shared tags, perform network requests, or validate remote endpoints.
+
+
+## Step 21 — sing-box v1.14.10 root certificate, logging, NTP and namespace sections (Steps 571–600, 2026-12-20)
+
+**Status:** implementation and regression coverage committed; local maintainer verification pending.
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 571 | Root certificate | Validate strict certificate object keys. |
+| 572 | Certificate store | Validate system/mozilla/chrome/none enum and default. |
+| 573 | Inline certificates | Validate listable string/PEM-line values. |
+| 574 | Certificate paths | Validate listable certificate_path values. |
+| 575 | Certificate directories | Validate listable certificate_directory_path values. |
+| 576 | Log envelope | Validate strict log object. |
+| 577 | Log disabled | Validate disabled boolean. |
+| 578 | Log level | Validate upstream level enum. |
+| 579 | Log output | Validate output path/string type. |
+| 580 | Log timestamp | Validate timestamp boolean. |
+| 581 | NTP envelope | Validate strict NTP object. |
+| 582 | NTP server | Require a valid non-empty server address string. |
+| 583 | NTP port | Enforce uint16 server_port. |
+| 584 | NTP enablement | Validate enabled and write_to_system booleans. |
+| 585 | NTP interval | Validate Go duration string. |
+| 586 | NTP dial options | Reuse shared DialerOptions schema. |
+| 587 | Namespace registry | Validate network_namespaces array and resource bounds. |
+| 588 | Namespace discriminator | Support omitted/default and explicit default/unshare types. |
+| 589 | Namespace tag | Require non-empty tag. |
+| 590 | Namespace uniqueness | Reject duplicate tags. |
+| 591 | Existing namespace | Require path for default namespace. |
+| 592 | Unshare namespace | Accept optional pid_file only. |
+| 593 | Namespace strictness | Reject cross-variant and unknown fields. |
+| 594 | Profile preservation | Preserve complete root-section values. |
+| 595 | Invalid store fixture | Cover unknown certificate store. |
+| 596 | Invalid log fixture | Cover level and scalar type failures. |
+| 597 | Invalid NTP fixture | Cover server, port and duration failures. |
+| 598 | Invalid namespace fixture | Cover missing path, invalid type and duplicate tag. |
+| 599 | Side-effect boundary | Ensure import remains profile archival only. |
+| 600 | Regression and documentation | Record upstream schema evidence and tests. |
+
+No certificate store is loaded, NTP service is started, namespace is opened/created, or PID file is written during import.
