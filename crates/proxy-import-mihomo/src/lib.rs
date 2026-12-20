@@ -1243,6 +1243,66 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_reality_mlkem_and_ech_options_are_typed_and_preserved() {
+        let valid = r#"proxies:
+  - name: reality-mlkem
+    type: vless
+    server: reality.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    tls: true
+    reality-opts:
+      public-key: synthetic-public-key
+      short-id: a1b2
+      support-x25519mlkem768: true
+    ech-opts:
+      enable: true
+      config: AQIDBA==
+      query-server-name: ech.fixture.invalid
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(
+            parsed.nodes[0].option("support-x25519mlkem768").unwrap(),
+            true
+        );
+        let ech = parsed.nodes[0]
+            .option_entries
+            .iter()
+            .find(|entry| entry.key == "ech-opts")
+            .map(|entry| &entry.value);
+        assert!(ech.is_some());
+
+        for fields in [
+            "support-x25519mlkem768: yes",
+            "support-x25519mlkem768: 1",
+            "unknown: true",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-reality\n    type: vless\n    server: reality.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    reality-opts:\n      public-key: synthetic-public-key\n      {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+
+        for fields in [
+            "enable: yes",
+            "config: not-base64!",
+            "query-server-name: 123",
+            "unexpected: true",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-ech\n    type: vless\n    server: ech.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    ech-opts:\n      {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+    }
+
+    #[test]
     fn vless_xhttp_options_are_versioned_typed_and_preserved() {
         let valid = r#"proxies:
   - name: vless-xhttp
