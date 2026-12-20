@@ -801,7 +801,7 @@ pub(super) fn valid_singbox_openvpn_client_endpoint(value: &Value) -> bool {
             filters.iter().any(|filter| {
                 !has_only_keys(filter, &["action", "text"])
                     || !valid_singbox_tls_enum(filter.get("action"), &["accept", "ignore", "reject"])
-                    || filter.get("text").and_then(Value::as_str).is_none_or(str::is_empty)
+                    || filter.get("text").and_then(Value::as_str).is_none()
             })
         })
     }) {
@@ -810,10 +810,23 @@ pub(super) fn valid_singbox_openvpn_client_endpoint(value: &Value) -> bool {
     let mode = value.get("mode").and_then(Value::as_str).unwrap_or("tls");
     if mode == "tls" {
         if value.get("tls").is_none_or(|tls| !valid_singbox_openvpn_tls(tls))
-            || value.get("static_key").is_some()
-            || value.get("static_key_path").is_some()
-            || value.get("key_direction").is_some()
-            || value.get("cipher").is_some()
+            || value.get("static_key").is_some_and(|key| match key {
+                Value::String(value) => !value.is_empty(),
+                Value::Array(values) => !values.is_empty(),
+                _ => false,
+            })
+            || value
+                .get("static_key_path")
+                .and_then(Value::as_str)
+                .is_some_and(|path| !path.is_empty())
+            || value
+                .get("key_direction")
+                .and_then(Value::as_str)
+                .is_some_and(|direction| !direction.is_empty())
+            || value
+                .get("cipher")
+                .and_then(Value::as_str)
+                .is_some_and(|cipher| !cipher.is_empty())
         {
             return false;
         }
@@ -823,7 +836,12 @@ pub(super) fn valid_singbox_openvpn_client_endpoint(value: &Value) -> bool {
                 .get("static_key")
                 .is_none_or(|key| match key {
                     Value::String(value) => value.is_empty(),
-                    Value::Array(values) => values.is_empty() || values.iter().any(|value| !value.is_string()),
+                    Value::Array(values) => {
+                        values.is_empty()
+                            || values.iter().any(|value| {
+                                value.as_str().is_none_or(str::is_empty)
+                            })
+                    }
                     _ => true,
                 })
                 && value
