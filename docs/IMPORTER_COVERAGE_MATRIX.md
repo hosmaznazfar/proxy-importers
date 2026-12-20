@@ -540,3 +540,8 @@ Trojan/Hysteria2/AnyTLS auth now preserves complete userinfo, including raw colo
 ### NaiveProxy URI update (2026-12-20)
 
 Naive HTTPS/QUIC links now default to port 443, preserve transport type and QUIC marker, and follow v2rayN's userinfo split-before-decode behavior. Single-component userinfo is treated as password-only.
+
+
+### Juicity URI update (2026-12-20)
+
+Juicity links now validate UUID/password and port, default congestion to bbr, normalize insecure and peer/SNI aliases, and validate 32-byte Base64/hex certificate-chain pins. No QUIC connection or certificate verification is attempted.
