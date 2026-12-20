@@ -97,6 +97,26 @@ pub fn parse_profile_detailed(input: &str) -> Result<ParsedProfile, ProfileError
     #[cfg(feature = "sip008")]
     validate_sip008_root(&root)?;
     #[cfg(feature = "sing-box")]
+    if let Some(outbounds) = root.get("outbounds") {
+        let outbounds = outbounds
+            .as_array()
+            .ok_or(ProfileError::InvalidProfileSection)?;
+        if outbounds.len() > MAX_OUTBOUND_ENTRIES
+            || outbounds.iter().any(|outbound| {
+                let Some(outbound) = outbound.as_object() else {
+                    return true;
+                };
+                outbound
+                    .get("type")
+                    .and_then(Value::as_str)
+                    .is_none_or(str::is_empty)
+                    || outbound.get("tag").is_some_and(|value| !value.is_string())
+            })
+        {
+            return Err(ProfileError::InvalidProfileSection);
+        }
+    }
+    #[cfg(feature = "sing-box")]
     if let Some(endpoints) = root.get("endpoints") {
         let endpoints = endpoints
             .as_array()
@@ -1078,6 +1098,22 @@ mod tests {
             "services",
         ] {
             assert!(fields.contains_key(key), "missing {key}");
+        }
+    }
+
+    #[test]
+    fn singbox_outbounds_require_valid_root_entry_shapes() {
+        for input in [
+            r#"{"outbounds":"not-an-array"}"#,
+            r#"{"outbounds":[null]}"#,
+            r#"{"outbounds":[{"server":"missing-type.fixture.invalid"}]}"#,
+            r#"{"outbounds":[{"type":"vless","tag":42}]}"#,
+        ] {
+            assert_eq!(
+                parse_profile_detailed(input).unwrap_err(),
+                ProfileError::InvalidProfileSection,
+                "{input}"
+            );
         }
     }
 
