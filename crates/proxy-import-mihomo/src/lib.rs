@@ -2508,8 +2508,8 @@ mod tests {
         assert!(parsed.skipped.is_empty());
         assert_eq!(parsed.nodes[0].option("quic-versions"), Some(&serde_json::json!(["v1", "v2"])));
         assert_eq!(parsed.nodes[0].option("congestion-controller"), Some(&serde_json::json!("bbr")));
-        assert!(parse_profile(valid.replace("    username: synthetic-user\\n", "")).unwrap().is_empty());
-        assert!(parse_profile(valid.replace("    password: synthetic-password\\n", "")).unwrap().is_empty());
+        assert!(parse_profile(&valid.replace("    username: synthetic-user\n", "")).unwrap().is_empty());
+        assert!(parse_profile(&valid.replace("    password: synthetic-password\n", "")).unwrap().is_empty());
 
         for fields in [
             "quic-versions: [v3]",
