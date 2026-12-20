@@ -748,7 +748,9 @@ fn valid_snell_fields(v: &Value) -> Option<()> {
     if !(1..=6).contains(&version) {
         return None;
     }
-    if v.get("userkey").is_some() && version != 6 {
+    if v.get("userkey").is_some()
+        && (version != 6 || !v.get("userkey").is_some_and(Value::is_string))
+    {
         return None;
     }
     if v.get("mode").is_some() {
@@ -928,9 +930,10 @@ fn valid_openvpn_fields(v: &Value) -> Option<()> {
     if !has_username && !has_cert {
         return None;
     }
-    if v.get("proto")
-        .and_then(Value::as_str)
-        .is_some_and(|proto| !matches!(proto, "udp" | "tcp"))
+    if v.get("proto").is_some_and(|value| !value.is_string())
+        || v.get("proto")
+            .and_then(Value::as_str)
+            .is_some_and(|proto| !matches!(proto, "udp" | "tcp"))
     {
         return None;
     }
