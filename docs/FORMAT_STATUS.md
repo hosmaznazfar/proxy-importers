@@ -297,3 +297,8 @@ Mihomo steps 31–50 integration follow-ups: corrected structured-option test ac
 ### Mihomo steps 31–50 integration follow-up — 2026-12-20
 
 The maintainer's first local build exposed two integration errors: WebSocket headers were passed to the shared serializer as a bare YAML mapping instead of a YAML value, and the ShadowTLS regression assertion indexed an optional option value without unwrapping it. Both corrections are committed. Steps 31–50 remain pending maintainer verification until formatting, focused Mihomo tests, workspace tests, and warning-denied Clippy pass locally.
+
+
+### Steps 31–50 integration corrections — 2026-12-20
+
+The maintainer's first local test run found nine regressions and four Rust 1.100 Clippy findings. Follow-up fixes address the shared causes: scope TLS certificate/private-key pairing so it does not reinterpret WireGuard/SSH/MASQUE private keys; accept the numeric YAML representation of the documented fingerprint enum value `360`; permit documented Shadowsocks TLS-plugin fingerprints; preserve typed common `udp` and remote-DNS fields; and retain legacy WebSocket transport inference when `ws-opts` is present without `network`. The four nested conditional blocks were collapsed to satisfy warning-denied Clippy. These changes are committed, but Steps 31–50 remain pending maintainer verification until the focused and full checks pass.
