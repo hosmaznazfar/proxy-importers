@@ -2095,6 +2095,10 @@ fn parse_xray_stream_settings(
             {
                 return None;
             }
+            let reality_public_key = settings
+                .get("password")
+                .filter(|value| value.as_str().is_some_and(|encoded| !encoded.is_empty()))
+                .or_else(|| settings.get("publicKey"));
             if settings
                 .get("shortId")
                 .and_then(Value::as_str)
@@ -2107,9 +2111,7 @@ fn parse_xray_stream_settings(
                     .get("fingerprint")
                     .and_then(Value::as_str)
                     .is_some_and(str::is_empty)
-                || settings
-                    .get("password")
-                    .or_else(|| settings.get("publicKey"))
+                || reality_public_key
                     .and_then(Value::as_str)
                     .is_none_or(|encoded| {
                         URL_SAFE_NO_PAD
@@ -2135,9 +2137,7 @@ fn parse_xray_stream_settings(
             push_string_option(
                 &mut entries,
                 "pbk",
-                settings
-                    .get("publicKey")
-                    .or_else(|| settings.get("password")),
+                reality_public_key,
             );
             push_string_option(&mut entries, "sid", settings.get("shortId"));
             push_string_option(&mut entries, "sni", settings.get("serverName"));
@@ -3070,6 +3070,11 @@ mod finalmask_schema_tests {
         password_alias["streamSettings"]["realitySettings"]["password"] =
             serde_json::json!(reality_public_key);
         assert!(parse_xray(&password_alias).is_some());
+
+        let mut empty_password_alias = reality.clone();
+        empty_password_alias["streamSettings"]["realitySettings"]["password"] =
+            serde_json::json!("");
+        assert!(parse_xray(&empty_password_alias).is_some());
 
         let mut empty_spider = reality.clone();
         empty_spider["streamSettings"]["realitySettings"]["spiderX"] = serde_json::json!("");
