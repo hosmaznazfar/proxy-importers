@@ -681,3 +681,6 @@ TLS fingerprint validation distinguishes TLS's special `unsafe` allowance from n
 ### Steps 151–180 local verification follow-up — 2026-12-20
 
 The first maintainer run exposed legacy fixture strings that no longer represented valid Xray security material after the new source-schema checks. Corrected those fixtures to valid REALITY public-key/ML-DSA and TLS ECH encodings, corrected the multiple-pin separator fixture, and addressed Rust 1.100's `chunks_exact_to_as_chunks` Clippy lint. No validation was loosened. Re-run the focused Xray TLS/REALITY tests, structured package tests, workspace tests, formatting and warning-denied Clippy before marking this batch verified.
+
+
+Follow-up after the second local test run: corrected the ECH server-key fixture to encode a complete length-prefixed key/config pair and adjusted the test to assert the already-mapped `pcs` field rather than expecting it in `xrayTlsSettings`. No parser behavior or validation was relaxed. Re-run the same local verification suite; Steps 151–180 remain pending.
