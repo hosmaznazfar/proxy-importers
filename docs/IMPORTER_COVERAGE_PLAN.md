@@ -342,3 +342,6 @@ Append one entry for each meaningful implementation commit. Record the repositor
 | 2026-12-20 | Steps 21–25 follow-up | Wire TUIC, Snell, Mieru, SSH and OpenVPN field validators into Mihomo proxy parsing; correct Rust 1.100 collapsible-if Clippy findings | `56c7c56b` | Integration correction after maintainer-reported failing regressions and dead-code diagnostics. Upstream schemas remain those documented in steps 21–25; maintainer verification pending. |
 
 | 2026-12-20 | Steps 23 and 25 test-fixture follow-up | Remove duplicate YAML keys from Mieru and OpenVPN negative-case fixtures | `5ffd5945` | Prevent `InvalidYaml` from masking validator assertions; maintainer verification pending. |
+
+
+| 2026-12-20 | Step 31 | Validate Mihomo common outbound `ip-version` against the documented dual/IPv4/IPv6/prefer enum and preserve the selected value; add positive coverage for all values and negative type/enum cases | `7490e5f8`, `ab6ea38c`, `c2945ab4` | Based on the official common proxy fields reference. Test fixture newline correction is included; maintainer verification pending. |
