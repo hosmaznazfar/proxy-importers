@@ -2774,7 +2774,11 @@ mod finalmask_schema_tests {
 
         for invalid_sockopt in [
             serde_json::json!({"mark": 2147483648_i64}),
+            serde_json::json!({"tcpKeepAliveInterval": 2147483648_u64}),
             serde_json::json!({"tcpKeepAliveIdle": -2147483649_i64}),
+            serde_json::json!({"tcpWindowClamp": -2147483649_i64}),
+            serde_json::json!({"tcpMaxSeg": 2147483648_u64}),
+            serde_json::json!({"tcpUserTimeout": 2147483648_u64}),
             serde_json::json!({"tcpFastOpen": "enabled"}),
             serde_json::json!({"tcpFastOpen": -2147483649_i64}),
             serde_json::json!({"tproxy": 1}),
@@ -2785,6 +2789,8 @@ mod finalmask_schema_tests {
             serde_json::json!({"acceptProxyProtocol": "false"}),
             serde_json::json!({"tcpCongestion": []}),
             serde_json::json!({"tcpMptcp": "true"}),
+            serde_json::json!({"penetrate": 1}),
+            serde_json::json!({"v6only": "false"}),
             serde_json::json!({"addressPortStrategy": "SrvPortAndHost"}),
             serde_json::json!({"happyEyeballs": {"interleave": 4294967296_u64}}),
             serde_json::json!({"customSockopt": [{"system": "linux", "value": 7}]}),
