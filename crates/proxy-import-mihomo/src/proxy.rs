@@ -374,10 +374,29 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         push_string_option(&mut entries, "path", upgrade.get("path"));
     }
     if let Some(xhttp) = v.get("xhttp-opts") {
-        if !optional_string(xhttp.get("host"))
+        if protocol != Protocol::Vless
+            || !optional_string(xhttp.get("host"))
             || !optional_string(xhttp.get("path"))
             || !optional_string(xhttp.get("mode"))
-            || !has_only_keys(xhttp, &["host", "path", "mode", "extra"])
+            || xhttp.get("mode").and_then(Value::as_str).is_some_and(|mode| {
+                !matches!(mode, "auto" | "stream-one" | "stream-up" | "packet-up")
+            })
+            || xhttp
+                .get("max-receive-buffer-per-stream")
+                .is_some_and(|value| {
+                    value.as_u64().is_none_or(|number| number > i32::MAX as u64)
+                })
+            || xhttp.get("headers").is_some_and(|headers| {
+                headers.as_mapping().is_none_or(|mapping| {
+                    mapping.iter().any(|(key, value)| {
+                        key.as_str().is_none() || !value.is_string()
+                    })
+                })
+            })
+            || !has_only_keys(
+                xhttp,
+                &["host", "path", "mode", "extra", "max-receive-buffer-per-stream", "headers"],
+            )
         {
             return None;
         }
@@ -387,6 +406,12 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         push_string_option(&mut entries, "mode", xhttp.get("mode"));
         if let Some(extra) = xhttp.get("extra") {
             push_option(&mut entries, "extra", extra);
+        }
+        if let Some(buffer) = xhttp.get("max-receive-buffer-per-stream") {
+            push_option(&mut entries, "max-receive-buffer-per-stream", buffer);
+        }
+        if let Some(headers) = xhttp.get("headers") {
+            push_option(&mut entries, "headers", headers);
         }
     }
     Some(entries)
