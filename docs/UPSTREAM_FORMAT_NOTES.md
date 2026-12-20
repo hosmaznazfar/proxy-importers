@@ -760,3 +760,14 @@ Evidence:
 - https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/transport_internet.go
 - https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/transport_method.go
 - https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/common.go
+
+## Mihomo v1.19.34 Hysteria2 outbound QUIC options
+
+The tagged adapter/outbound/hysteria2.go defines cwnd, udp-mtu, and handshake-timeout as Go int fields, and the four stream/connection receive-window fields as uint64. The importer validates these source types and preserves their numeric values. It does not impose a uint32 ceiling on the signed integer fields or reject negative values solely on the basis of sign; the source adapter itself passes these values into congestion, MTU, and timeout setup.
+
+The exact quic-go dependency used by Mihomo v1.19.34 is github.com/metacubex/quic-go at 2548683b76f4. Its populateConfig replaces each zero receive-window value independently with the corresponding protocol default. Its validateConfig clamps only MaxStreamReceiveWindow and MaxConnectionReceiveWindow to the QUIC-varint maximum; it does not compare initial and maximum windows. The importer therefore accepts zero values and does not invent initial/max ordering checks. Values remain preserved as source options; no QUIC connection is constructed by the importer.
+
+Evidence:
+- https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/hysteria2.go
+- https://github.com/MetaCubeX/quic-go/blob/2548683b76f4/config.go
+- https://wiki.metacubex.one/en/config/proxies/hysteria2/
