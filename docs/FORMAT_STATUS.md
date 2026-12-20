@@ -453,3 +453,12 @@ Implementation commits: a8e127e5, ddb8750e, 9efea659.
 ## Maintainer verification checkpoint — Mihomo Hysteria2 Steps 241–270 (2026-12-20)
 
 The maintainer confirmed formatting, the focused Hysteria2 regression, Mihomo importer tests, full workspace all-target/all-feature tests, and warning-denied Clippy passed. The Hysteria2 QUIC schema correction is verified.
+
+
+## Maintainer verification checkpoint — sing-box OpenVPN client endpoint Steps 331–360 (2026-12-20)
+
+The maintainer confirmed the focused OpenVPN client endpoint regression, structured importer tests, formatting, full workspace all-target/all-feature tests and warning-denied Clippy passed. Steps 331–360 are verified. The endpoint remains archived profile data; it is not flattened or activated.
+
+## sing-box WireGuard endpoint schema — Steps 361–390 (2026-12-20)
+
+The importer now applies nested v1.14.10 WireGuard endpoint validation before archiving the endpoint section. The implementation validates required local address prefixes and private-key material, peer public/pre-shared key encodings, allowed-IP prefixes, peer port/keepalive/reserved-byte shapes, MTU/listen-port/worker/NAT numeric source types, UDP timeout and NAT enums, and the detour/listen-port conflict. Later gso and on_demand fields are rejected as outside the pinned version. The complete endpoint is retained without activating WireGuard or system networking. Local maintainer verification pending.
