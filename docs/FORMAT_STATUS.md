@@ -244,3 +244,8 @@ The shared TLS validator now type-checks `name-cert-verify` and requires client 
 ### Mihomo client TLS fingerprint (Step 41)
 
 The shared client fingerprint field now accepts only the documented browser/platform identifiers and preserves the selected value as `fp`. No fingerprint generation or TLS handshake behavior is performed. Maintainer verification pending.
+
+
+### Mihomo ShadowTLS option dependency (Step 42)
+
+ShadowTLS nested options now require enabled TLS and a supported version/password shape. The importer preserves source options but does not execute ShadowTLS or certify a target core. Maintainer verification pending.
