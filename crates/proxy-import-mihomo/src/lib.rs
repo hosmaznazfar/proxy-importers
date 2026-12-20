@@ -2177,7 +2177,10 @@ mod tests {
         let parsed = parse_profile_detailed(valid).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
-        assert_eq!(parsed.nodes[0].option("shadow_tls_opts")["version"], 3);
+        assert_eq!(
+            parsed.nodes[0].option("shadow_tls_opts").unwrap()["version"],
+            3
+        );
 
         for fields in [
             "tls: false\n    shadow-tls-opts:\n      password: synthetic",
