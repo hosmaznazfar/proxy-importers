@@ -416,7 +416,7 @@ fn parse_singbox_tls(value: Option<&Value>) -> Option<Vec<OptionEntry>> {
                 "TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256",
             ],
         )
-        || !optional_string(object.get("certificate"))
+        || !valid_singbox_tls_string_list(object.get("certificate"))
         || !optional_string(object.get("certificate_path"))
         || !valid_singbox_tls_string_list(object.get("client_certificate"))
         || !optional_string(object.get("client_certificate_path"))
@@ -1353,6 +1353,25 @@ mod singbox_tls_schema_tests {
         for outbound in invalid {
             assert!(parse_singbox(&outbound).is_none());
         }
+    }
+
+    #[test]
+    fn singbox_tls_ca_certificate_accepts_line_array_and_preserves_it() {
+        let outbound = serde_json::json!({
+            "type": "vless",
+            "server": "tls-ca-array.fixture.invalid",
+            "server_port": 443,
+            "uuid": "synthetic-tls-ca-array",
+            "tls": {
+                "enabled": true,
+                "certificate": ["-----BEGIN CERTIFICATE-----", "AQIDBA==", "-----END CERTIFICATE-----"]
+            }
+        });
+        let parsed = parse_singbox(&outbound).expect("listable CA certificate lines");
+        assert_eq!(
+            parsed.option("tls_certificate"),
+            Some(&serde_json::json!(["-----BEGIN CERTIFICATE-----", "AQIDBA==", "-----END CERTIFICATE-----"]))
+        );
     }
 
     #[test]
