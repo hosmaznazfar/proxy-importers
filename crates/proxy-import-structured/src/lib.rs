@@ -685,7 +685,8 @@ mod tests {
                 "server_port": 1194,
                 "username": "synthetic-user",
                 "password": "synthetic-password",
-                "tls": {}
+                "tls": {},
+                "pull_filters": [{"action": "accept", "text": "route"}]
             }, {
                 "type": "openvpn-client",
                 "tag": "vpn-static-key",
@@ -696,8 +697,9 @@ mod tests {
                 ],
                 "remote_random": true,
                 "network": "udp",
-                "address": ["10.0.0.2/24"],
+                "address": ["10.0.0.2/24", "2001:db8::2/64"],
                 "peer_address": "10.0.0.1",
+                "peer_address_ipv6": "2001:db8::1",
                 "topology": "p2p",
                 "static_key": ["synthetic-static-key"],
                 "key_direction": "client",
