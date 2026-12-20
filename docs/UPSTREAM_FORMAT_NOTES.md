@@ -446,3 +446,8 @@ Primary reference: [Mihomo transport configuration](https://wiki.metacubex.one/e
 - `ws-opts` is accepted only with `network: ws`; headers now preserve arbitrary non-empty string header names and control-free string values, with Host additionally normalized to `host`.
 - `max-early-data` is a bounded unsigned 32-bit value; early-data header name is a string; both V2Ray HTTP-upgrade switches are booleans.
 - The complete header mapping and upgrade flags are retained. The importer does not negotiate WebSocket or HTTP upgrade.
+
+
+## Maintainer verification checkpoint — 2026-12-20
+
+The maintainer reports that Mihomo increments 26–30 (VLESS XHTTP; REALITY ML-KEM/ECH; Shadowsocks Restls/JLS plugin schemas; multi-peer WireGuard; and VLESS/VMess protocol-specific fields) passed focused regressions, structured importer tests, formatting, full workspace all-target/all-feature tests, and warning-denied Clippy. The XHTTP malformed-YAML fixture correction also passed. Steps 31–50 add common outbound, smux, TLS/TLSMirror, HTTP, gRPC and WebSocket validation; those new commits remain pending local maintainer verification. This checkpoint does not imply full Mihomo schema parity or native-core validation.
