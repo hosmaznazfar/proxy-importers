@@ -114,7 +114,7 @@ fn mihomo_plugin_option(v: &Value) -> Option<OptionEntry> {
                     value.push_str(&format!(";{key}={item}"));
                 }
             }
-            Some(value)
+            value
         }
         "jls" => {
             if !options.keys().all(|key| {
@@ -136,7 +136,7 @@ fn mihomo_plugin_option(v: &Value) -> Option<OptionEntry> {
                 }
                 value.push_str(&format!(";alpn={}", protocols.join(",")));
             }
-            Some(value)
+            value
         }
         "v2ray-plugin" => {
             if !options.keys().all(|key| {
