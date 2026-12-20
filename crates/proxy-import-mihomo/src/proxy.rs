@@ -426,6 +426,25 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
                 })
             })
             || options.get("sequence-watermarking-enabled").is_some_and(|value| !value.is_bool())
+            || options.get("defer-instance-derived-write-time").is_some_and(|value| {
+                !has_only_keys(value, &["base-nanoseconds", "uniform-random-multiplier-nanoseconds"])
+                    || value.as_mapping().is_none()
+                    || ["base-nanoseconds", "uniform-random-multiplier-nanoseconds"].into_iter().any(|key| {
+                        value.get(key).is_some_and(|number| !number.is_u64())
+                    })
+            })
+            || options.get("transport-layer-padding").is_some_and(|value| {
+                !has_only_keys(value, &["enabled"])
+                    || value.as_mapping().is_none()
+                    || value.get("enabled").is_some_and(|enabled| !enabled.is_bool())
+            })
+            || options.get("connection-enrolment").is_some_and(|value| {
+                !has_only_keys(value, &["primary-ingress-outbound", "primary-egress-outbound"])
+                    || value.as_mapping().is_none()
+                    || ["primary-ingress-outbound", "primary-egress-outbound"].into_iter().any(|key| {
+                        value.get(key).is_some_and(|name| name.as_str().is_none())
+                    })
+            })
         {
             return None;
         }
