@@ -190,3 +190,44 @@ The modern HC decoder's 2,000-section guard is mapped by the cleartext integrati
 - The parser had mistakenly grouped `saveconfig` with executable hook directives and rejected it before interface validation. It is now accepted as inert profile metadata and validated by the existing boolean check. Import does not save, rewrite, or otherwise mutate a WireGuard configuration.
 - `PreUp`, `PostUp`, `PreDown`, and `PostDown` remain prohibited; no hook command is executed or imported as an action.
 - References: [upstream wg-quick(8)](https://github.com/WireGuard/wireguard-tools/blob/master/src/man/wg-quick.8) and [upstream Linux parser](https://github.com/WireGuard/wireguard-tools/blob/master/src/wg-quick/linux.bash).
+
+
+## 7. Mihomo TUIC authentication and option validation
+
+Primary reference: [Mihomo TUIC outbound](https://wiki.metacubex.one/en/config/proxies/tuic/).
+
+- TUIC v4 uses token; TUIC v5 uses both uuid and password. The authentication forms are mutually exclusive. The importer infers the form from the supplied fields and preserves the v4 token as identity metadata.
+- Validate positive integer heartbeat/request timeout and packet/stream limits; booleans for disable-sni, reduce-rtt, and fast-open; and documented enums for UDP relay mode, congestion controller, and BBR profile.
+- These checks validate source shape only. They do not prove destination-core support or alter QUIC/TLS behavior.
+
+## 8. Mihomo Snell generation-aware fields
+
+Primary reference: [Mihomo Snell outbound](https://wiki.metacubex.one/en/config/proxies/snell/).
+
+- Snell versions 1–6 are accepted as numeric version identifiers. userkey and mode are v6-only; udp is supported from v3 and reuse from v4.
+- The importer validates v6 mode values and the documented obfuscation option envelope, including string fields, ALPN string arrays, and supported obfuscation versions. HTTP/TLS obfuscation modes are rejected for v6.
+- Version-specific values remain source options; no server-side Snell capability or runtime activation is inferred.
+
+## 9. Mihomo Mieru port range and option validation
+
+Primary reference: [Mihomo Mieru outbound](https://wiki.metacubex.one/en/config/proxies/mieru/).
+
+- port and port-range are mutually exclusive. A range must contain an ascending inclusive pair of nonzero uint16 ports.
+- transport is TCP or UDP; multiplexing and handshake-mode use the documented enum values. traffic-pattern is a bounded Base64 string; the importer does not interpret its internal binary format.
+- This is schema validation and preservation, not Mieru traffic-pattern execution or transport support certification.
+
+## 10. Mihomo SSH authentication and host-key metadata
+
+Primary reference: [Mihomo SSH outbound](https://wiki.metacubex.one/en/config/proxies/ssh/).
+
+- Username/password and private-key authentication inputs are retained as source metadata. Private-key passphrases require a non-empty private-key field.
+- host-key and host-key-algorithms must be bounded sequences of strings; empty host-key lists remain valid and preserve the documented accept-all behavior.
+- Key material and host-key pins are sensitive profile data. The importer does not connect to servers, verify host keys, parse private keys, or claim runtime SSH support.
+
+## 11. Mihomo OpenVPN authentication and TLS material
+
+Primary reference: [Mihomo OpenVPN outbound](https://wiki.metacubex.one/en/config/proxies/openvpn/).
+
+- A non-empty CA certificate is required. Authentication must use exactly one complete mode: username/password or client certificate/private-key.
+- proto is limited to UDP/TCP; tls-auth, tls-crypt, and tls-crypt-v2 are mutually exclusive; key-direction accepts only 0/1 and requires tls-auth.
+- Timing fields, UDP flags, cipher/auth strings, and data-cipher string/list types are validated. Certificate/key contents remain sensitive source material and are not parsed or activated by the importer.
