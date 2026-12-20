@@ -2874,6 +2874,83 @@ mod tests {
 
     #[cfg(feature = "sing-box")]
     #[test]
+    fn singbox_shared_http_client_registry_is_validated_and_archived() {
+        let input = r#"{
+            "outbounds": [],
+            "http_clients": [
+                {
+                    "tag": "http2-client",
+                    "engine": "go",
+                    "version": 2,
+                    "idle_timeout": "30s",
+                    "keep_alive_period": "15s",
+                    "stream_receive_window": 65536,
+                    "connection_receive_window": 1048576,
+                    "max_concurrent_streams": 64,
+                    "headers": {"X-Client": ["one", "two"]},
+                    "tls": {
+                        "enabled": true,
+                        "server_name": "client.example.invalid",
+                        "min_version": "1.2",
+                        "certificate_public_key_sha256": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+                    },
+                    "connect_timeout": "10s",
+                    "domain_strategy": "prefer_ipv4"
+                },
+                {
+                    "tag": "http3-client",
+                    "version": 3,
+                    "idle_timeout": "20s",
+                    "max_concurrent_streams": 32,
+                    "initial_packet_size": 1200,
+                    "disable_path_mtu_discovery": true
+                },
+                {
+                    "tag": "http1-client",
+                    "version": 1,
+                    "headers": {"User-Agent": "proxyctl-fixture"}
+                },
+                {
+                    "tag": "apple-client",
+                    "engine": "apple",
+                    "headers": {"User-Agent": "proxyctl-fixture"},
+                    "tls": {
+                        "server_name": "client.example.invalid",
+                        "insecure": false,
+                        "min_version": "1.2"
+                    }
+                }
+            ]
+        }"#;
+        let importer = StructuredJsonImporter;
+        let input = ImportInput { name: Some("sing-box-http-clients.json"), bytes: input.as_bytes() };
+        let document = importer.import(&input, &ImportOptions::default()).expect("shared HTTP clients should be archived");
+        let profile = document.profile.expect("profile should be archived");
+        let clients = profile.sections["sing-box"].fields["http_clients"].as_array().unwrap();
+        assert_eq!(clients.len(), 4);
+        assert_eq!(clients[0]["max_concurrent_streams"], 64);
+        assert_eq!(clients[1]["max_concurrent_streams"], 32);
+        assert_eq!(clients[1]["initial_packet_size"], 1200);
+
+        for malformed in [
+            r#"{"outbounds":[],"http_clients":[{"version":2}]}"#,
+            r#"{"outbounds":[],"http_clients":[{"tag":"same"},{"tag":"same"}]}"#,
+            r#"{"outbounds":[],"http_clients":[{"tag":"http2","version":2,"initial_packet_size":1200}]}"#,
+            r#"{"outbounds":[],"http_clients":[{"tag":"http1","version":1,"idle_timeout":"1s"}]}"#,
+            r#"{"outbounds":[],"http_clients":[{"tag":"apple","engine":"apple","version":2}]}"#,
+            r#"{"outbounds":[],"http_clients":[{"tag":"apple","engine":"apple","idle_timeout":"1s"}]}"#,
+            r#"{"outbounds":[],"http_clients":[{"tag":"bad","headers":{"X-Test":[1]}}]}"#,
+            r#"{"outbounds":[],"http_clients":[{"tag":"bad","tls":{"engine":"invalid"}}]}"#,
+            r#"{"outbounds":[],"http_clients":[{"tag":"bad","unexpected":true}]}"#,
+            r#"{"outbounds":[],"certificate_providers":[{"type":"tailscale","tag":"same","endpoint":"ts"},{"type":"acme","tag":"same","domain":"example.invalid"}]}"#
+        ] {
+            let input = ImportInput { name: Some("invalid-sing-box-http-clients.json"), bytes: malformed.as_bytes() };
+            assert!(importer.import(&input, &ImportOptions::default()).is_err(), "unexpectedly accepted: {malformed}");
+        }
+    }
+
+    #[cfg(feature = "sing-box")]
+    #[test]
     fn singbox_acme_and_tailscale_certificate_providers_are_validated_and_archived() {
         let input = r#"{
             "outbounds": [],
