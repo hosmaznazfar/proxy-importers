@@ -631,3 +631,8 @@ SS parsing now accepts case-insensitive scheme spelling, validates non-empty bou
 ## ShadowsocksR URI validation — Steps 1351–1380 (2026-12-20)
 
 SSR parsing now accepts case-insensitive scheme spelling and enforces non-empty bounded method/password values without control characters. Existing Base64, delimiter, protocol/obfs default, and one-pass query handling remain intact. Local maintainer verification pending. Implementation and regression: `39c5fb9a`.
+
+
+## Userinfo credentials and AnyTLS defaults — Steps 1381–1410 (2026-12-20)
+
+Trojan, Hysteria2 and AnyTLS now preserve complete URI userinfo, including colon-separated credentials that URL parsing splits into username/password. AnyTLS defaults to port 443 and maps insecure=1 to boolean true. TUIC and HTTP/SOCKS retain their distinct username/password semantics. Local maintainer verification pending. Implementation and regression: `b7bb48ea`.
