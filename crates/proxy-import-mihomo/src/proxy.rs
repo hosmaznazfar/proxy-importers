@@ -1418,6 +1418,60 @@ fn valid_ssh_fields(v: &Value) -> Option<()> {
     Some(())
 }
 
+fn valid_masque_fields(v: &Value) -> Option<()> {
+    for key in ["private-key", "public-key"] {
+        let encoded = v.get(key).and_then(Value::as_str)?;
+        if encoded.trim().is_empty() || STANDARD.decode(encoded).is_err() {
+            return None;
+        }
+    }
+    if v.get("ip").is_some_and(|value| {
+        value.as_str().is_none_or(|address| !valid_ip_prefix(address, Some(false)))
+    }) || v.get("ipv6").is_some_and(|value| {
+        value.as_str().is_none_or(|address| !valid_ip_prefix(address, Some(true)))
+    }) {
+        return None;
+    }
+    if v.get("network").is_some_and(|value| {
+        value.as_str().is_none_or(|network| !matches!(network, "quic" | "h2" | "h3-l4proxy"))
+    }) || v.get("udp").is_some_and(|value| !value.is_bool())
+        || (v.get("network").and_then(Value::as_str) == Some("h3-l4proxy")
+            && v.get("udp").and_then(Value::as_bool) == Some(true))
+    {
+        return None;
+    }
+    if v.get("mtu").is_some_and(|value| {
+        value.as_u64().is_none_or(|mtu| !(576..=9000).contains(&mtu))
+    }) || v.get("handshake-timeout").is_some_and(|value| {
+        value.as_u64().is_none_or(|seconds| seconds > u32::MAX as u64)
+    }) {
+        return None;
+    }
+    if v.get("congestion-controller").is_some_and(|value| {
+        value.as_str().is_none_or(|controller| controller != "bbr")
+    }) || v.get("bbr-profile").is_some_and(|value| {
+        value.as_str().is_none_or(|profile| {
+            !matches!(profile, "standard" | "conservative" | "aggressive")
+        })
+    }) {
+        return None;
+    }
+    if let Some(stack) = v.get("ip-stack") {
+        if !has_only_keys(stack, &["mode", "congestion-controller"])
+            || stack.as_mapping().is_none()
+            || stack.get("mode").is_some_and(|value| {
+                value.as_str().is_none_or(|mode| !matches!(mode, "auto" | "gvisor" | "mips"))
+            })
+            || stack.get("congestion-controller").is_some_and(|value| {
+                value.as_str().is_none_or(|controller| !matches!(controller, "cubic" | "reno" | "bbr" | "bbr3"))
+            })
+        {
+            return None;
+        }
+    }
+    Some(())
+}
+
 fn valid_sudoku_table(value: &str) -> bool {
     value.len() == 8
         && value.chars().filter(|ch| *ch == 'x').count() == 2
@@ -1760,6 +1814,7 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
         Protocol::TrustTunnel => valid_trusttunnel_fields(v)?,
         Protocol::ShadowQuic => valid_shadowquic_fields(v)?,
         Protocol::Sudoku => valid_sudoku_fields(v)?,
+        Protocol::Masque => valid_masque_fields(v)?,
         _ => {}
     }
     if p == Protocol::OpenVpn
