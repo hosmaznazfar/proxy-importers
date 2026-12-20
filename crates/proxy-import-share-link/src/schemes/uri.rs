@@ -69,6 +69,9 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
             }
         }
     }
+    if protocol == Protocol::Vless {
+        normalize_vless_uri_options(&mut entries);
+    }
     if protocol == Protocol::WireGuard {
         for entry in &mut entries {
             let key = entry.key.to_ascii_lowercase();
@@ -337,6 +340,92 @@ fn parse_hysteria_port_list(value: &str) -> Result<u16, ParseError> {
     first_port.ok_or(ParseError::InvalidPort)
 }
 
+
+fn normalize_vless_uri_options(entries: &mut Vec<OptionEntry>) {
+    let get = |key: &str| {
+        entries.iter().rev()
+            .find(|entry| entry.key == key)
+            .and_then(|entry| entry.value.as_str())
+            .map(str::to_owned)
+    };
+    if get("encryption").is_none() {
+        entries.push(OptionEntry {
+            key: "encryption".into(),
+            value: serde_json::Value::String("none".into()),
+        });
+    }
+
+    let source_type = get("type").unwrap_or_else(|| "raw".into());
+    let network = match source_type.as_str() {
+        "tcp" | "raw" => "raw",
+        "xhttp" | "kcp" | "grpc" | "ws" | "httpupgrade" | "xdrive" => source_type.as_str(),
+        _ => {
+            if get("type").is_some() {
+                entries.push(OptionEntry {
+                    key: "source_type".into(),
+                    value: serde_json::Value::String(source_type),
+                });
+            }
+            "raw"
+        }
+    };
+    entries.push(OptionEntry {
+        key: "network".into(),
+        value: serde_json::Value::String(network.into()),
+    });
+
+    if matches!(network, "raw" | "kcp") && get("headerType").is_none() {
+        entries.push(OptionEntry {
+            key: "headerType".into(),
+            value: serde_json::Value::String("none".into()),
+        });
+    }
+    if matches!(network, "ws" | "httpupgrade" | "xhttp") && get("path").is_none() {
+        entries.push(OptionEntry {
+            key: "path".into(),
+            value: serde_json::Value::String("/".into()),
+        });
+    }
+    if network == "grpc" && get("mode").is_none() {
+        entries.push(OptionEntry {
+            key: "mode".into(),
+            value: serde_json::Value::String("gun".into()),
+        });
+    }
+    for (source, target) in [
+        ("headerType", "header_type"),
+        ("serviceName", "grpc_service_name"),
+        ("authority", "grpc_authority"),
+        ("seed", "kcp_seed"),
+        ("mtu", "kcp_mtu"),
+    ] {
+        if let Some(value) = get(source) {
+            entries.push(OptionEntry {
+                key: target.into(),
+                value: serde_json::Value::String(value),
+            });
+        }
+    }
+    if let Some(mode) = get("mode") {
+        let target = if network == "grpc" { "grpc_mode" } else if network == "xhttp" { "xhttp_mode" } else { "" };
+        if !target.is_empty() {
+            entries.push(OptionEntry {
+                key: target.into(),
+                value: serde_json::Value::String(mode),
+            });
+        }
+    }
+    if network == "xhttp"
+        && let Some(extra) = get("extra")
+        && let Ok(parsed) = serde_json::from_str(&extra)
+    {
+        entries.push(OptionEntry {
+            key: "xhttp_extra".into(),
+            value: parsed,
+        });
+    }
+}
+
 fn parse_query_entries(query: &str) -> Result<Vec<OptionEntry>, ParseError> {
     query
         .split('&')
@@ -453,6 +542,56 @@ mod tests {
                 "{input}"
             );
         }
+    }
+
+    #[test]
+    fn normalizes_vless_uri_encryption_tls_reality_and_transport_fields() {
+        let node = parse(
+            "vless://11111111-1111-4111-8111-111111111111@example.com:443?encryption=none&flow=xtls-rprx-vision&security=reality&sni=cdn.example.com&fp=chrome&pbk=public-key&sid=abcd&spx=%2Freality&pqv=verify&type=tcp&headerType=none#vless",
+            Protocol::Vless,
+        ).unwrap();
+        assert_eq!(node.option("encryption"), Some(&serde_json::json!("none")));
+        assert_eq!(node.option("network"), Some(&serde_json::json!("raw")));
+        assert_eq!(node.option("flow"), Some(&serde_json::json!("xtls-rprx-vision")));
+        assert_eq!(node.option("security"), Some(&serde_json::json!("reality")));
+        assert_eq!(node.option("pbk"), Some(&serde_json::json!("public-key")));
+        assert_eq!(node.option("sid"), Some(&serde_json::json!("abcd")));
+        assert_eq!(node.option("spx"), Some(&serde_json::json!("/reality")));
+        assert_eq!(node.option("pqv"), Some(&serde_json::json!("verify")));
+        assert_eq!(node.option("header_type"), Some(&serde_json::json!("none")));
+    }
+
+    #[test]
+    fn applies_vless_defaults_and_transport_aliases() {
+        let ws = parse("vless://uuid@example.com:443?type=ws", Protocol::Vless).unwrap();
+        assert_eq!(ws.option("encryption"), Some(&serde_json::json!("none")));
+        assert_eq!(ws.option("network"), Some(&serde_json::json!("ws")));
+        assert_eq!(ws.option("path"), Some(&serde_json::json!("/")));
+
+        let tcp = parse("vless://uuid@example.com:443?type=tcp", Protocol::Vless).unwrap();
+        assert_eq!(tcp.option("network"), Some(&serde_json::json!("raw")));
+
+        let unknown = parse("vless://uuid@example.com:443?type=unknown-transport", Protocol::Vless).unwrap();
+        assert_eq!(unknown.option("network"), Some(&serde_json::json!("raw")));
+        assert_eq!(unknown.option("source_type"), Some(&serde_json::json!("unknown-transport")));
+    }
+
+    #[test]
+    fn normalizes_vless_grpc_and_xhttp_transport_options() {
+        let grpc = parse(
+            "vless://uuid@example.com:443?type=grpc&authority=grpc.example.com&serviceName=proxy",
+            Protocol::Vless,
+        ).unwrap();
+        assert_eq!(grpc.option("grpc_authority"), Some(&serde_json::json!("grpc.example.com")));
+        assert_eq!(grpc.option("grpc_service_name"), Some(&serde_json::json!("proxy")));
+        assert_eq!(grpc.option("grpc_mode"), Some(&serde_json::json!("gun")));
+
+        let xhttp = parse(
+            "vless://uuid@example.com:443?type=xhttp&mode=packet-up&extra=%7B%22xPaddingBytes%22%3A%2250-100%22%7D",
+            Protocol::Vless,
+        ).unwrap();
+        assert_eq!(xhttp.option("xhttp_mode"), Some(&serde_json::json!("packet-up")));
+        assert_eq!(xhttp.option("xhttp_extra").unwrap()["xPaddingBytes"], "50-100");
     }
 
     #[test]
