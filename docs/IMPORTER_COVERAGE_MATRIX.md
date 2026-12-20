@@ -475,3 +475,8 @@ SSR URI parsing now honors origin/plain defaults for empty fields, preserves Bas
 ### Shadowsocks SIP003 plugin parsing update (2026-12-20)
 
 SS share links now preserve raw plugin query values and additionally parse plugin name and ordered key/value/bare-flag options using SIP003 escaping. Literal plus is preserved and query components are percent-decoded once. This does not imply the destination core has the plugin installed or can execute it.
+
+
+### SIP008 extension preservation update (2026-12-20)
+
+The SIP008 importer archives the complete root object, including custom fields and SIP008ext metadata. It converts standard Shadowsocks `servers`; non-empty additional `*_servers` arrays are preserved and reported as skipped until their registered protocol schemas are implemented. The importer does not fetch remote subscriptions.
