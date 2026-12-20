@@ -465,3 +465,8 @@ The generic AnyTLS URI parser maps `peer` to `sni` when explicit SNI is absent, 
 ### WireGuard URI alias update (2026-12-20)
 
 WireGuard URI query aliases now normalize case-insensitively, including publickey/privatekey, presharedkey, address/localAddress, keepalive and fm. Keys are moved to secret-safe identity/secret fields; non-secret settings remain ordered options. No cryptographic validation or interface activation is implied.
+
+
+### ShadowsocksR URI update (2026-12-20)
+
+SSR URI parsing now honors origin/plain defaults for empty fields, preserves Base64 passwords ending in slash, decodes standard query values once, and handles Over-TLS domain/path extensions. It retains UDP/UOT/Over-TLS options as data only; no SSR runtime or Over-TLS behavior is activated.
