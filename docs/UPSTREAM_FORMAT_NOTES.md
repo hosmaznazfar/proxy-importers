@@ -314,3 +314,11 @@ Primary reference: [Mihomo dialer-proxy](https://wiki.metacubex.one/en/config/pr
 
 - The optional `dialer-proxy` value must be a non-empty, control-free string naming a proxy or proxy group.
 - The importer preserves the reference as source metadata; it does not resolve group membership, validate the referenced profile graph, or construct a relay chain.
+
+
+## 21. Mihomo remote DNS options for tunnel outbounds
+
+Primary references: [Mihomo WireGuard](https://wiki.metacubex.one/en/config/proxies/wg/), [MASQUE](https://wiki.metacubex.one/en/config/proxies/masque/), and [OpenVPN](https://wiki.metacubex.one/en/config/proxies/openvpn/).
+
+- `remote-dns-resolve` is a boolean and `dns` is a non-empty sequence of non-empty strings when supplied.
+- These fields are admitted only for WireGuard, MASQUE and OpenVPN, where the upstream docs define them. DNS URI semantics and remote resolution are not executed or verified.
