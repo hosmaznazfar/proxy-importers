@@ -194,3 +194,8 @@ OpenVPN requires a non-empty CA and exactly one complete authentication mode: us
 | Mihomo TUIC, Snell, Mieru, SSH and OpenVPN | Protocol-specific validators are wired into `parse_proxy`; local maintainer verification pending | The validator implementations now run for matching proxy types before normalization. |
 
 | Mihomo Mieru and OpenVPN regression fixtures | Duplicate YAML mapping keys removed; maintainer verification pending | Test cases now isolate the intended invalid field combinations and reach protocol validation. |
+
+
+### Mihomo common outbound IP version (Step 31)
+
+The shared `ip-version` field is now restricted to `dual`, `ipv4`, `ipv6`, `ipv4-prefer`, and `ipv6-prefer`. The source value remains preserved unchanged. This validates the Mihomo field shape only; it does not perform DNS resolution or address-family selection. Regression coverage includes every documented value and rejects unknown/non-string values. Maintainer verification pending.
