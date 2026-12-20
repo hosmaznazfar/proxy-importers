@@ -1410,7 +1410,7 @@ fixture-password
             let input = format!(
                 "client\nproto {alias}\nremote vpn.example 1194\n<ca>\nca\n</ca>\n<auth-user-pass>\nuser\npass\n</auth-user-pass>\n"
             );
-            let (nodes, ignored) = parse_profile_detailed(&input).unwrap();
+            let (nodes, ignored) = parse_profile_detailed(input).unwrap();
             assert_eq!(
                 nodes[0].option("proto").and_then(Value::as_str),
                 Some(expected),
@@ -1434,7 +1434,7 @@ fixture-password
 
     #[test]
     fn validates_openvpn_directive_types_enums_and_numeric_ranges() {
-        let base = "client\nremote vpn.example 1194\n<ca>\nca\n</ca>\n<auth-user-pass>\nuser\npass\n</auth-user-pass>\n";
+        let base = "client\nremote vpn.example\n<ca>\nca\n</ca>\n<auth-user-pass>\nuser\npass\n</auth-user-pass>\n";
         for directive in [
             "cipher NOT-A-CIPHER",
             "data-ciphers AES-256-GCM:NOT-A-CIPHER",
