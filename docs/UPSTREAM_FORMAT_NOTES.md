@@ -925,3 +925,10 @@ Pinned sources: `option/certificate.go`, `option/options.go`, `option/ntp.go`, `
 - Root `log` supports disabled, level (trace/debug/info/warn/warning/error/fatal/panic), output and timestamp.
 - Root `ntp` requires a server string, supports uint16 server_port, enabled/write_to_system booleans, duration interval and common DialerOptions.
 - Root `network_namespaces` is a discriminated array. Default/omitted type requires tag and path; unshare requires tag and optionally pid_file. Tags must be unique. The importer validates and archives these options only; it does not open or create namespaces, write pid files, or change process network context.
+
+
+## sing-box v1.14.10 service registry envelope — Steps 601–630
+
+Pinned sources: `option/service.go`, `include/registry.go`, `include/tailscale.go`, `include/tailscale_stub.go`, `include/quic.go`, `include/oom_killer.go`, and `include/usbip.go`.
+
+The core service registry includes `api`, `resolved`, and `ssm-api`; build-tag-dependent registrations include `hysteria-realm` (QUIC), `derp` (Tailscale), and `usbip-server`/`usbip-client` (USB/IP); `oom-killer` is registered by the default include path. CCM and OCM are explicitly removed in v1.14.10 and their option decoding returns errors. The importer validates the service array and strict type/tag envelope, recognizes the upstream registered service type set, rejects removed/unknown types, and archives the complete option payload. Service-specific nested option schemas remain envelope-only and are not claimed as validated. Build-tag presence and runtime/platform support are not inferred.
