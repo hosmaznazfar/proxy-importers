@@ -1066,3 +1066,43 @@ Upstream evidence is pinned to option/openvpn.go, protocol/openvpn/server.go and
 
 
 Implementation commits: `db804b64`, `bcbc6fcc`, `4eea6fa0`, `459c2491`, `3b916a41`, `10550ae1`. Regression commits: `c44c180f`, `826d8a9b`, `5d04c304`. Documentation commits: `d9c352a0`, `ab886b21`, `ace043d2`, `725eaf73`, `907f06fe`.
+
+
+## Step 18 — sing-box v1.14.10 Cloudflare Origin CA certificate provider (Steps 481–510, 2026-12-20)
+
+**Status:** upstream audit, implementation, synthetic regression coverage, and documentation committed; local maintainer verification pending. Provider data remains profile-only; no credential lookup, HTTP request, key generation, certificate issuance, storage, or renewal is allowed.
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 481 | Provider classification | Validate top-level `certificate_providers` records without treating them as outbounds. |
+| 482 | Version boundary | Pin the option model and provider registry to sing-box v1.14.10. |
+| 483 | Provider discriminator | Recognize the registered ACME, Tailscale and Cloudflare Origin CA provider types. |
+| 484 | Common tag | Validate optional provider tag type. |
+| 485 | Cloudflare allowlist | Reject unknown Cloudflare Origin CA option keys. |
+| 486 | Domain ownership | Require the provider's listable domain field. |
+| 487 | Domain list shape | Accept a string or string array and reject non-string members. |
+| 488 | Empty domain | Reject an empty domain list and empty hostname values. |
+| 489 | Hostname normalization | Mirror case/whitespace/trailing-dot normalization for validation. |
+| 490 | IP hostnames | Reject IPv4 and IPv6 literal domain entries. |
+| 491 | Wildcard placement | Permit only one leading `*.` wildcard. |
+| 492 | Wildcard suffix | Require a multi-label wildcard suffix. |
+| 493 | Data directory | Validate optional data_directory as a string. |
+| 494 | API token | Validate optional API token source and whitespace-only absence. |
+| 495 | Origin CA key | Validate optional Origin CA key source and whitespace-only absence. |
+| 496 | Credential exclusivity | Require exactly one non-empty API token or Origin CA key. |
+| 497 | Request type | Validate origin-rsa/origin-ecc and upstream default behavior. |
+| 498 | Requested validity | Validate the uint16 validity enum including zero/default. |
+| 499 | HTTP-client reference | Accept a non-empty shared HTTP-client tag. |
+| 500 | Inline HTTP client | Validate strict inline object keys and scalar types. |
+| 501 | HTTP engine | Validate go/apple engine selection. |
+| 502 | HTTP version | Validate 0–3 and default HTTP/2 semantics. |
+| 503 | HTTP headers | Validate object shape and listable string values. |
+| 504 | HTTP/2 fields | Validate duration and receive-window representations. |
+| 505 | QUIC fields | Validate initial packet size and path-MTU toggle. |
+| 506 | Version ownership | Reject HTTP/2/QUIC fields that conflict with selected version. |
+| 507 | Apple engine restrictions | Reject version/fallback and HTTP2/QUIC options unsupported by Apple. |
+| 508 | Dial options | Reuse shared sing-box dial field validation. |
+| 509 | TLS options | Validate nested TLS envelope and typed fields without performing TLS. |
+| 510 | Preservation and regression | Archive complete provider data and cover valid, malformed, conflict and version-specific cases. |
+
+Upstream evidence is pinned to `option/origin_ca.go`, `service/origin_ca/service.go`, `option/certificate_provider.go`, `option/http.go`, `option/outbound.go`, `option/tls.go`, and the Cloudflare Origin CA / HTTP Client documentation at v1.14.10. Provider lifecycle and external side effects are not executed.
