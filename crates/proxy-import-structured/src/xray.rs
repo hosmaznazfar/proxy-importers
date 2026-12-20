@@ -1607,12 +1607,25 @@ fn parse_xray_stream_settings(
             let settings = object.get("httpupgradeSettings")?;
             if !optional_string(settings.get("host"))
                 || !optional_string(settings.get("path"))
-                || !has_only_keys(settings, &["host", "path"])
+                || !optional_bool(settings.get("acceptProxyProtocol"))
+                || !has_only_keys(
+                    settings,
+                    &["host", "path", "headers", "acceptProxyProtocol"],
+                )
             {
                 return None;
             }
+            if let Some(headers) = settings.get("headers") {
+                let headers = headers.as_object()?;
+                if headers.iter().any(|(key, value)| {
+                    key.eq_ignore_ascii_case("host") || !value.is_string()
+                }) {
+                    return None;
+                }
+            }
             push_string_option(&mut entries, "host", settings.get("host"));
             push_string_option(&mut entries, "path", settings.get("path"));
+            push_option(&mut entries, "xrayHttpUpgradeSettings", settings);
         }
         "xhttp" => {
             if [
@@ -3123,6 +3136,150 @@ mod finalmask_schema_tests {
         mismatched_alias["streamSettings"]["realitySettings"]["password"] =
             serde_json::json!(URL_SAFE_NO_PAD.encode([8_u8; 32]));
         assert!(parse_xray(&mismatched_alias).is_none());
+    }
+
+    #[test]
+    fn xray_websocket_httpupgrade_grpc_and_kcp_schemas_follow_v26_11_9() {
+        let base = serde_json::json!({
+            "protocol": "vless",
+            "settings": {
+                "vnext": [{
+                    "address": "transport.fixture.invalid",
+                    "port": 443,
+                    "users": [{
+                        "id": "00000000-0000-4000-8000-000000000001",
+                        "encryption": "none"
+                    }]
+                }]
+            },
+            "streamSettings": {"network": "tcp", "security": "none"}
+        });
+
+        let mut websocket = base.clone();
+        websocket["streamSettings"]["network"] = serde_json::json!("ws");
+        websocket["streamSettings"]["wsSettings"] = serde_json::json!({
+            "host": "",
+            "path": "/socket",
+            "headers": {"Host": "ws.fixture.invalid", "X-Test": "value"},
+            "acceptProxyProtocol": false,
+            "heartbeatPeriod": 30
+        });
+        let parsed = parse_xray(&websocket).expect("valid WebSocket settings");
+        assert_eq!(parsed.option("host"), Some(&serde_json::json!("ws.fixture.invalid")));
+        assert_eq!(parsed.option("path"), Some(&serde_json::json!("/socket")));
+        assert_eq!(
+            parsed.option("xrayWsSettings"),
+            Some(&websocket["streamSettings"]["wsSettings"])
+        );
+
+        for invalid_ws in [
+            serde_json::json!({"heartbeatPeriod": 4294967296_u64}),
+            serde_json::json!({"heartbeatPeriod": "30"}),
+            serde_json::json!({"acceptProxyProtocol": "false"}),
+            serde_json::json!({"headers": {"X-Test": 7}}),
+            serde_json::json!({"headers": []}),
+        ] {
+            let mut invalid = websocket.clone();
+            invalid["streamSettings"]["wsSettings"] = invalid_ws;
+            assert!(parse_xray(&invalid).is_none());
+        }
+
+        let mut direct_host_wins = websocket.clone();
+        direct_host_wins["streamSettings"]["wsSettings"]["host"] =
+            serde_json::json!("direct.fixture.invalid");
+        let parsed = parse_xray(&direct_host_wins).expect("direct WebSocket host takes precedence");
+        assert_eq!(
+            parsed.option("host"),
+            Some(&serde_json::json!("direct.fixture.invalid"))
+        );
+
+        let mut httpupgrade = base.clone();
+        httpupgrade["streamSettings"]["network"] = serde_json::json!("httpupgrade");
+        httpupgrade["streamSettings"]["httpupgradeSettings"] = serde_json::json!({
+            "host": "upgrade.fixture.invalid",
+            "path": "/upgrade?ed=2560",
+            "headers": {"X-Test": "value"},
+            "acceptProxyProtocol": false
+        });
+        let parsed = parse_xray(&httpupgrade).expect("valid HTTPUpgrade settings");
+        assert_eq!(
+            parsed.option("xrayHttpUpgradeSettings"),
+            Some(&httpupgrade["streamSettings"]["httpupgradeSettings"])
+        );
+        for invalid_upgrade in [
+            serde_json::json!({"headers": {"Host": "not-allowed"}}),
+            serde_json::json!({"headers": {"host": "not-allowed"}}),
+            serde_json::json!({"headers": {"X-Test": 1}}),
+            serde_json::json!({"acceptProxyProtocol": 1}),
+        ] {
+            let mut invalid = httpupgrade.clone();
+            invalid["streamSettings"]["httpupgradeSettings"] = invalid_upgrade;
+            assert!(parse_xray(&invalid).is_none());
+        }
+
+        let mut grpc = base.clone();
+        grpc["streamSettings"]["network"] = serde_json::json!("grpc");
+        grpc["streamSettings"]["grpcSettings"] = serde_json::json!({
+            "serviceName": "service",
+            "authority": "grpc.fixture.invalid",
+            "multiMode": true,
+            "idle_timeout": -1,
+            "health_check_timeout": 15,
+            "initial_windows_size": 65535,
+            "permit_without_stream": true,
+            "user_agent": "proxyctl-test"
+        });
+        let parsed = parse_xray(&grpc).expect("valid gRPC settings");
+        assert_eq!(
+            parsed.option("grpcUserAgent"),
+            Some(&serde_json::json!("proxyctl-test"))
+        );
+        assert_eq!(
+            parsed.option("xrayGrpcSettings"),
+            Some(&grpc["streamSettings"]["grpcSettings"])
+        );
+        for invalid_grpc in [
+            serde_json::json!({"user_agent": false}),
+            serde_json::json!({"idle_timeout": 2147483648_i64}),
+            serde_json::json!({"health_check_timeout": -2147483649_i64}),
+            serde_json::json!({"initial_windows_size": "65535"}),
+            serde_json::json!({"permit_without_stream": "true"}),
+        ] {
+            let mut invalid = grpc.clone();
+            invalid["streamSettings"]["grpcSettings"] = invalid_grpc;
+            assert!(parse_xray(&invalid).is_none());
+        }
+
+        let mut kcp = base.clone();
+        kcp["streamSettings"]["network"] = serde_json::json!("mkcp");
+        kcp["streamSettings"]["kcpSettings"] = serde_json::json!({
+            "mtu": 21,
+            "tti": 1000,
+            "uplinkCapacity": 5,
+            "downlinkCapacity": 20,
+            "cwndMultiplier": 1,
+            "maxSendingWindow": 21,
+            "seed": "seed-value",
+            "header": {"type": "none"}
+        });
+        let parsed = parse_xray(&kcp).expect("valid KCP boundary settings");
+        assert_eq!(
+            parsed.option("kcpSettings"),
+            Some(&kcp["streamSettings"]["kcpSettings"])
+        );
+        for invalid_kcp in [
+            serde_json::json!({"mtu": 20}),
+            serde_json::json!({"tti": 9}),
+            serde_json::json!({"tti": 1001}),
+            serde_json::json!({"cwndMultiplier": 0}),
+            serde_json::json!({"maxSendingWindow": 20, "mtu": 21}),
+            serde_json::json!({"mtu": 4294967296_u64}),
+            serde_json::json!({"seed": 7}),
+        ] {
+            let mut invalid = kcp.clone();
+            invalid["streamSettings"]["kcpSettings"] = invalid_kcp;
+            assert!(parse_xray(&invalid).is_none());
+        }
     }
 
 }
