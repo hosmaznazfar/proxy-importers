@@ -1578,6 +1578,114 @@ mod tests {
     }
 
     #[test]
+    fn vless_xhttp_extended_options_are_typed_and_preserved() {
+        let valid = r#"proxies:
+  - name: vless-xhttp-extended
+    type: vless
+    server: xhttp.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    network: xhttp
+    xhttp-opts:
+      path: /proxy
+      mode: stream-one
+      headers:
+        X-Trace: synthetic
+      no-grpc-header: true
+      x-padding-bytes: "100-1000"
+      x-padding-obfs-mode: true
+      x-padding-key: x_padding
+      x-padding-header: Referer
+      x-padding-placement: queryInHeader
+      x-padding-method: repeat-x
+      uplink-http-method: PATCH
+      session-placement: header
+      session-key: X-Session
+      session-table: Base62
+      session-length: "16-32"
+      seq-placement: cookie
+      seq-key: x_seq
+      uplink-data-placement: header
+      uplink-data-key: X-Data
+      uplink-chunk-size: "1024"
+      sc-max-each-post-bytes: "1000000"
+      sc-min-posts-interval-ms: "30"
+      reuse-settings:
+        max-concurrency: "16-32"
+        max-connections: "0"
+        c-max-reuse-times: "0"
+        h-max-request-times: "600-900"
+        h-max-reusable-secs: "1800-3000"
+        h-keep-alive-period: -1
+      download-settings:
+        path: /download
+        host: download.fixture.invalid
+        headers:
+          X-Download: synthetic
+        reuse-settings:
+          max-concurrency: "8-16"
+        server: download-proxy.fixture.invalid
+        port: 443
+        tls: true
+        alpn: [h2]
+        skip-cert-verify: false
+        name-cert-verify: download.fixture.invalid
+        fingerprint: chrome
+        certificate: synthetic-certificate
+        private-key: synthetic-private-key
+        servername: download.fixture.invalid
+        client-fingerprint: chrome
+        ech-opts:
+          enable: true
+          config: AQIDBA==
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        let options = parsed.nodes[0]
+            .option("xhttp_opts")
+            .expect("complete source XHTTP options");
+        assert_eq!(options["no-grpc-header"], true);
+        assert_eq!(options["x-padding-placement"], "queryInHeader");
+        assert_eq!(options["reuse-settings"]["h-keep-alive-period"], -1);
+        assert_eq!(
+            options["download-settings"]["host"],
+            "download.fixture.invalid"
+        );
+        assert_eq!(
+            parsed.nodes[0].option("type").and_then(serde_json::Value::as_str),
+            Some("xhttp")
+        );
+    }
+
+    #[test]
+    fn vless_xhttp_extended_options_reject_invalid_types_and_modes() {
+        for fields in [
+            "no-grpc-header: yes",
+            "x-padding-obfs-mode: yes",
+            "x-padding-placement: header",
+            "x-padding-method: unknown",
+            "session-placement: invalid",
+            "seq-placement: invalid",
+            "uplink-data-placement: invalid",
+            "reuse-settings: { unexpected: true }",
+            "reuse-settings: { h-keep-alive-period: "fast" }",
+            "download-settings: { port: "443" }",
+            "download-settings: { tls: "true" }",
+            "download-settings: { headers: { X-Test: [one, two] } }",
+            "download-settings: { reuse-settings: { unknown: true } }",
+            "unknown-xhttp-option: true",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-xhttp-extended\n    type: vless\n    server: xhttp.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    network: xhttp\n    xhttp-opts:\n      {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+    }
+
+    #[test]
     fn vless_vmess_protocol_fields_follow_mihomo_schema() {
         let valid = r#"proxies:
   - name: vless-vision
