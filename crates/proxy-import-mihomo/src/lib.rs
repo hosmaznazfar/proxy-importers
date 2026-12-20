@@ -2504,6 +2504,18 @@ mod tests {
             assert_eq!(parsed.skipped.len(), 1, "{fields}");
         }
 
+        let missing_mekya_options = r#"proxies:
+  - name: missing-mekya-options
+    type: vmess
+    server: mekya.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    network: mekya
+"#;
+        let parsed = parse_profile_detailed(missing_mekya_options).unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
+
         for (protocol, network, options) in [
             ("vless", "mkcp", "mkcp-opts:\n      mtu: 1350"),
             ("trojan", "mekya", "mekya-opts:\n      url: https://mekya.fixture.invalid"),
