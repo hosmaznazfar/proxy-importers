@@ -2817,4 +2817,162 @@ mod tests {
             assert!(parse_profile(invalid).unwrap().is_empty());
         }
     }
+
+    #[cfg(feature = "sing-box")]
+    #[test]
+    fn singbox_openvpn_server_endpoint_schema_is_validated_and_archived() {
+        let input = r#"{
+            "endpoints": [
+                {
+                    "type": "openvpn-server",
+                    "tag": "openvpn-server-tls",
+                    "listen": "127.0.0.1",
+                    "listen_port": 1194,
+                    "system": false,
+                    "name": "ovpn-fixture",
+                    "mtu": 1400,
+                    "mode": "tls",
+                    "network": "udp",
+                    "max_clients": 128,
+                    "address": ["10.8.0.1/24", "fd00:8::1/64"],
+                    "topology": "subnet",
+                    "users": [{"username": "synthetic-user", "password": "synthetic-password"}],
+                    "tls": {
+                        "certificate": ["synthetic-server-certificate"],
+                        "key": ["synthetic-server-private-key"],
+                        "verify_client_certificate": "none",
+                        "client_name": "synthetic-client",
+                        "client_name_type": "name",
+                        "peer_fingerprint": ["synthetic-client-fingerprint"],
+                        "certificate_profile": "preferred",
+                        "version_min": "1.2",
+                        "version_max": "1.3",
+                        "control_wrap": {
+                            "type": "tls_crypt_v2",
+                            "key": ["synthetic-control-key"],
+                            "force_cookie": true
+                        }
+                    },
+                    "data_ciphers": ["AES-256-GCM", "CHACHA20-POLY1305"],
+                    "data_ciphers_fallback": "AES-128-GCM",
+                    "auth": "SHA256",
+                    "mss_fix": 1300,
+                    "mss_fix_mode": "mtu",
+                    "replay_window": 64,
+                    "replay_window_time": "15s",
+                    "push": {
+                        "routes": ["10.9.0.0/16", "fd00:9::/64"],
+                        "dns": ["1.1.1.1", "2606:4700:4700::1111"],
+                        "dns_servers": [{
+                            "priority": 1,
+                            "addresses": ["1.1.1.1", "2606:4700:4700::1111:53", "[2001:4860:4860::8888]:53"],
+                            "resolve_domains": ["example.invalid"],
+                            "dnssec": "yes",
+                            "transport": "dot",
+                            "sni": "dns.fixture.invalid"
+                        }],
+                        "search_domains": ["example.invalid"],
+                        "dhcp_options": ["DOMAIN example.invalid"],
+                        "redirect_gateway": true,
+                        "redirect_gateway_flags": ["def1"],
+                        "block_outside_dns": false,
+                        "ping_interval": "10s",
+                        "ping_restart": "60s"
+                    },
+                    "ping_interval": "10s",
+                    "ping_restart": "60s",
+                    "renegotiate_interval": "1h",
+                    "renegotiate_bytes": 1073741824,
+                    "renegotiate_packets": 1000000,
+                    "handshake_window": "1m",
+                    "udp_mapping": "endpoint_independent",
+                    "udp_filtering": "address_dependent",
+                    "udp_nat_max": 4096,
+                    "udp_timeout": "5m"
+                },
+                {
+                    "type": "openvpn-server",
+                    "tag": "openvpn-server-static",
+                    "mode": "static_key",
+                    "network": "udp",
+                    "address": ["10.10.0.1/24"],
+                    "peer_address": "10.10.0.2",
+                    "static_key": ["synthetic-static-key"],
+                    "key_direction": "server",
+                    "remote": "peer.fixture.invalid",
+                    "remote_port": 1194,
+                    "max_clients": 1,
+                    "topology": "p2p",
+                    "cipher": "AES-256-CBC",
+                    "ping_interval": "20s"
+                }
+            ]
+        }"#;
+        let importer = StructuredJsonImporter;
+        let input = ImportInput {
+            name: Some("sing-box-openvpn-server-endpoints.json"),
+            bytes: input.as_bytes(),
+        };
+        let document = importer
+            .import(&input, &ImportOptions::default())
+            .expect("OpenVPN server endpoint profile should be retained");
+        assert!(document.nodes.is_empty());
+        let profile = document.profile.expect("profile should be archived");
+        let endpoints = profile.sections["sing-box"].fields["endpoints"]
+            .as_array()
+            .unwrap();
+        assert_eq!(endpoints.len(), 2);
+        assert_eq!(endpoints[0]["tls"]["control_wrap"]["type"], "tls_crypt_v2");
+        assert_eq!(endpoints[0]["push"]["dns_servers"][0]["transport"], "dot");
+        assert_eq!(endpoints[1]["mode"], "static_key");
+        assert_eq!(endpoints[1]["remote_port"], 1194);
+
+        for malformed in [
+            r#"{"endpoints":[{"type":"openvpn-server","mode":"tls","tls":{"certificate":["cert"],"key":["key"]}}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-server","address":[]}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-server","address":["10.0.0.1/24","10.0.1.1/24"]}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-server","address":["10.0.0.1/33"]}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-server","address":["10.0.0.1/24"],"mode":"invalid"}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-server","address":["10.0.0.1/24"],"network":"tcp6"}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-server","address":["10.0.0.1/24"],"mtu":4294967296}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-server","address":["10.0.0.1/24"],"listen_port":65536}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-server","address":["10.0.0.1/24"],"max_clients":16777216}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-server","address":["10.0.0.1/24"],"tls":{"certificate":["cert"],"key":["key"]}}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-server","address":["10.0.0.1/24"],"tls":{"certificate":["cert"]}}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-server","address":["10.0.0.1/24"],"tls":{"certificate":["cert"],"key":["key"],"verify_client_certificate":"require"}}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-server","address":["10.0.0.1/24"],"tls":{"certificate":["cert"],"key":["key"],"verify_client_certificate":"invalid"}}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-server","address":["10.0.0.1/24"],"tls":{"certificate":["cert"],"key":["key"],"remote_certificate_eku":"client","remote_certificate_tls":"client"}}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-server","address":["10.0.0.1/24"],"tls":{"certificate":["cert"],"key":["key"],"control_wrap":{"type":"tls_auth"}}}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-server","address":["10.0.0.1/24"],"tls":{"certificate":["cert"],"key":["key"],"control_wrap":{"type":"tls_auth","key":["key"],"force_cookie":true}}}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-server","mode":"static_key","address":["10.0.0.1/24"],"peer_address":"10.0.0.2","network":"udp","remote":"peer.invalid","remote_port":1194}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-server","mode":"static_key","address":["10.0.0.1/24"],"peer_address":"10.0.0.2","static_key":["key"],"network":"udp"}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-server","mode":"static_key","address":["10.0.0.1/24"],"static_key":["key"],"network":"udp","remote":"peer.invalid","remote_port":1194}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-server","mode":"static_key","address":["10.0.0.1/24"],"peer_address":"10.0.0.2","static_key":["key"],"network":"tcp","remote":"peer.invalid","remote_port":1194}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-server","mode":"static_key","address":["10.0.0.1/24"],"peer_address":"10.0.0.2","static_key":["key"],"max_clients":2}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-server","mode":"static_key","address":["10.0.0.1/24"],"peer_address":"10.0.0.2","static_key":["key"],"tls":{"certificate":["cert"],"key":["key"]}}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-server","mode":"static_key","address":["10.0.0.1/24"],"peer_address":"10.0.0.2","static_key":["key"],"users":[{"username":"u","password":"p"}]}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-server","mode":"static_key","address":["10.0.0.1/24"],"peer_address":"10.0.0.2","static_key":["key"],"push":{}}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-server","mode":"static_key","address":["10.0.0.1/24"],"peer_address":"10.0.0.2","static_key":["key"],"renegotiate_interval":"1h"}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-server","mode":"static_key","address":["10.0.0.1/24"],"peer_address":"10.0.0.2","static_key":["key"],"data_ciphers":["AES-256-GCM"]}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-server","mode":"static_key","address":["10.0.0.1/24"],"peer_address":"10.0.0.2","static_key":["key"],"peer_address_ipv6":"2001:db8::2"}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-server","mode":"tls","address":["10.0.0.1/24"],"tls":{"certificate":["cert"],"key":["key"]},"users":[{"username":"u"}]}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-server","mode":"tls","address":["10.0.0.1/24"],"tls":{"certificate":["cert"],"key":["key"]},"push":{"dns_servers":[{"addresses":["not-an-address"],"transport":"dot"}]}}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-server","mode":"tls","address":["10.0.0.1/24"],"tls":{"certificate":["cert"],"key":["key"]},"push":{"dns_servers":[{"addresses":["1.1.1.1"],"dnssec":"invalid"}]}}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-server","mode":"tls","address":["10.0.0.1/24"],"tls":{"certificate":["cert"],"key":["key"]},"push":{"unknown":true}}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-server","address":["10.0.0.1/24"],"mss_fix_mode":"mtu"}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-server","address":["10.0.0.1/24"],"udp_mapping":"invalid"}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-server","address":["10.0.0.1/24"],"proxy_protocol":"yes"}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-server","address":["10.0.0.1/24"],"unknown":true}]}"#,
+        ] {
+            let input = ImportInput {
+                name: Some("malformed-sing-box-openvpn-server-endpoint.json"),
+                bytes: malformed.as_bytes(),
+            };
+            assert!(
+                importer.import(&input, &ImportOptions::default()).is_err(),
+                "malformed OpenVPN server endpoint must be rejected: {malformed}"
+            );
+        }
+    }
+
 }
