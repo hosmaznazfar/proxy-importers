@@ -62,14 +62,37 @@ fn valid_singbox_tls_list(value: Option<&Value>, allowed: &[&str]) -> bool {
     })
 }
 
+fn valid_singbox_ech_pem(lines: &[&str]) -> bool {
+    if lines.is_empty() {
+        return true;
+    }
+    if lines.len() < 3
+        || lines.first() != Some(&"-----BEGIN ECH CONFIGS-----")
+        || lines.last() != Some(&"-----END ECH CONFIGS-----")
+    {
+        return false;
+    }
+    let body = lines[1..lines.len() - 1].join("");
+    !body.is_empty()
+        && !body.bytes().any(|byte| byte.is_ascii_whitespace())
+        && STANDARD.decode(body).is_ok_and(|bytes| !bytes.is_empty())
+}
+
 fn valid_singbox_ech_config(value: Option<&Value>) -> bool {
     value.is_none_or(|value| match value {
-        Value::String(config) => STANDARD.decode(config).is_ok_and(|bytes| !bytes.is_empty()),
-        Value::Array(configs) => configs.iter().all(|config| {
-            config
-                .as_str()
-                .is_some_and(|config| STANDARD.decode(config).is_ok_and(|bytes| !bytes.is_empty()))
-        }),
+        Value::String(config) => {
+            if config.is_empty() {
+                true
+            } else {
+                valid_singbox_ech_pem(&config.lines().collect::<Vec<_>>())
+            }
+        }
+        Value::Array(lines) => {
+            let Some(lines) = lines.iter().map(Value::as_str).collect::<Option<Vec<_>>>() else {
+                return false;
+            };
+            valid_singbox_ech_pem(&lines)
+        }
         _ => false,
     })
 }
@@ -1049,7 +1072,7 @@ mod singbox_tls_schema_tests {
                 "spoof_method": "wrong-sequence",
                 "ech": {
                     "enabled": true,
-                    "config": ["AQIDBA=="],
+                    "config": ["-----BEGIN ECH CONFIGS-----", "AQIDBA==", "-----END ECH CONFIGS-----"],
                     "query_server_name": "ech.fixture.invalid"
                 },
                 "certificate_public_key_sha256": ["AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="],
@@ -1082,11 +1105,11 @@ mod singbox_tls_schema_tests {
             ("ech", serde_json::json!({"enabled": true, "unknown": true})),
             (
                 "ech",
-                serde_json::json!({"enabled": true, "config": ["not-base64!"]}),
+                serde_json::json!({"enabled": true, "config": ["-----BEGIN ECH CONFIGS-----", "not-base64!", "-----END ECH CONFIGS-----"]}),
             ),
             (
                 "ech",
-                serde_json::json!({"enabled": true, "config": ["synthetic"], "config_path": "/tmp/ech.json"}),
+                serde_json::json!({"enabled": true, "config": ["-----BEGIN ECH CONFIGS-----", "AQ==", "-----END ECH CONFIGS-----"], "config_path": "/tmp/ech.json"}),
             ),
             (
                 "utls",
