@@ -560,6 +560,10 @@ mod tests {
     name-cert-verify: verify.fixture.invalid
     fingerprint: chrome
     alpn: [h3]
+    ech-opts:
+      enable: true
+      config: AQIDBA==
+      query-server-name: ech.fixture.invalid
     bbr-profile: conservative
     initial-stream-receive-window: 4096
     max-stream-receive-window: 8192
@@ -589,6 +593,10 @@ mod tests {
             "ports: 443-",
             "certificate: synthetic-cert",
             "private-key: [invalid]",
+            "ech-opts: []",
+            "ech-opts: { enable: \"true\" }",
+            "ech-opts: { config: not-base64! }",
+            "ech-opts: { unexpected: true }",
             "certificate: synthetic-cert",
             "private-key: ''",
             "obfs: unknown",
@@ -628,6 +636,10 @@ mod tests {
     name-cert-verify: verify.fixture.invalid
     fingerprint: chrome
     alpn: [h3]
+    ech-opts:
+      enable: true
+      config: AQIDBA==
+      query-server-name: ech.fixture.invalid
     recv-window-conn: 12582912
     recv-window: 52428800
     disable-mtu-discovery: true
@@ -677,6 +689,10 @@ mod tests {
             "ca: [invalid]",
             "certificate: synthetic-cert",
             "certificate: synthetic-cert\\n    private-key: ''",
+            "ech-opts: []",
+            "ech-opts: { enable: \"true\" }",
+            "ech-opts: { config: not-base64! }",
+            "ech-opts: { unexpected: true }",
             "private-key: synthetic-key",
             "auth-str: 123",
         ] {

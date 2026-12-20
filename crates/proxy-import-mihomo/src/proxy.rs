@@ -1,4 +1,5 @@
 //! Mihomo protocol, plugin, TLS, and transport conversion into normalized proxy nodes.
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 use proxy_import_model::{OptionEntry, Protocol, ProxyNode, SecretString};
 use serde_json::Value as JsonValue;
 use serde_yaml::Value;
@@ -439,8 +440,31 @@ fn valid_client_certificate_pair(v: &Value) -> Option<()> {
     (certificate_set == private_key_set).then_some(())
 }
 
+fn valid_ech_opts(v: &Value) -> Option<()> {
+    let ech = v.get("ech-opts")?;
+    if !has_only_keys(ech, &["enable", "config", "query-server-name"])
+        || ech.get("enable").is_some_and(|value| !value.is_bool())
+        || ech
+            .get("config")
+            .is_some_and(|value| !value.is_string())
+        || ech
+            .get("query-server-name")
+            .is_some_and(|value| !value.is_string())
+    {
+        return None;
+    }
+    if let Some(config) = ech.get("config").and_then(Value::as_str)
+        && !config.is_empty()
+        && STANDARD.decode(config).is_err()
+    {
+        return None;
+    }
+    Some(())
+}
+
 fn valid_hysteria2_fields(v: &Value) -> Option<()> {
     valid_client_certificate_pair(v)?;
+    valid_ech_opts(v)?;
     for key in [
         "ports",
         "up",
@@ -554,6 +578,7 @@ fn valid_hysteria2_fields(v: &Value) -> Option<()> {
 
 fn valid_hysteria_fields(v: &Value) -> Option<()> {
     valid_client_certificate_pair(v)?;
+    valid_ech_opts(v)?;
     if v.get("auth").is_some() && v.get("auth-str").is_some() {
         return None;
     }

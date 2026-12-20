@@ -313,3 +313,6 @@ Append one entry for each meaningful implementation commit. Record the repositor
 
 
 | 2026-12-20 | Step 18 | Enforce Mihomo Hysteria v1/v2 mutual-TLS certificate/private-key pairing and string types | Pending maintainer verification | Cross-checked against the official shared Mihomo TLS field reference, which states that client certificate and matching private key must both be provided. Empty/unconfigured pairs remain allowed; no certificate parsing or private-key cryptographic validation is claimed. |
+
+
+| 2026-12-20 | Step 19 | Validate Mihomo Hysteria v1/v2 ECH option structure, field types, allowed keys, and Base64-encoded configuration payloads | Pending maintainer verification | Cross-checked against the official shared TLS reference. Empty config remains valid for DNS-based ECH resolution; non-empty config must be valid standard Base64. The importer does not parse ECHConfigList internals or enable ECH at runtime. |

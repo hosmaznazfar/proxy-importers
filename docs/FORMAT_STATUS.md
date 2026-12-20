@@ -153,3 +153,8 @@ Hysteria v1 and Hysteria2 `ports` values now receive structural validation inste
 ### Mihomo Hysteria client certificate pairing (Step 18)
 
 Hysteria v1 and Hysteria2 now validate the shared mTLS `certificate` and `private-key` fields together: both must be strings and either both contain non-whitespace content or neither is configured. This prevents one-sided client-certificate configuration from being treated as valid. The importer does not parse PEM, open certificate paths, verify key correspondence, or expose key contents in diagnostics. Positive and negative regressions are committed; maintainer verification is pending.
+
+
+### Mihomo Hysteria ECH option validation (Step 19)
+
+Hysteria v1 and Hysteria2 now validate `ech-opts` as a mapping with only `enable`, `config`, and `query-server-name`. The enable field must be boolean; config and query-server-name must be strings; non-empty config must decode as standard Base64. Empty config remains valid for DNS-based ECH resolution. Nested ECHConfigList semantics and runtime activation are not validated. Positive and negative regressions are committed; maintainer verification is pending.

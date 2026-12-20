@@ -163,3 +163,9 @@ The modern HC decoder's 2,000-section guard is mapped by the cleartext integrati
 
 - The official [Mihomo TLS configuration reference](https://wiki.metacubex.one/en/config/proxies/tls/) specifies that `certificate` enables mTLS only when used with `private-key`, and `private-key` likewise requires the matching certificate.
 - The importer now enforces string types and paired non-empty configuration for Hysteria v1 and Hysteria2. It deliberately does not read path values, parse PEM, or assert that the certificate and key cryptographically match.
+
+
+### Step 19 — Mihomo Hysteria ECH options
+
+- The official [Mihomo TLS configuration reference](https://wiki.metacubex.one/en/config/proxies/tls/) documents `ech-opts.enable`, `ech-opts.config` (Base64-encoded ECH parameters, or empty for DNS resolution), and optional `ech-opts.query-server-name`.
+- Hysteria v1/v2 parsing now enforces the documented object allowlist and scalar types and checks Base64 decoding for a supplied non-empty config. This is structural validation only; the ECHConfigList itself is not decoded or semantically validated, and no runtime ECH behavior is implied.
