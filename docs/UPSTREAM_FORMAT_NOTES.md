@@ -1031,3 +1031,10 @@ The SSR payload is URL-safe Base64; its inner structure has six colon-separated 
 Pinned source: [SIP002 URI Scheme](https://github.com/shadowsocks/shadowsocks-org/wiki/SIP002-URI-Scheme). SIP002 specifies the plugin query parameter and uses the TOR_PT_SERVER_TRANSPORT_OPTIONS-style syntax; colons, semicolons, equals signs and backslashes inside plugin values are escaped with backslashes.
 
 The SS parser now percent-decodes URI query components once without converting literal plus to space. It retains the raw `plugin` entry and additionally records `plugin_name` plus ordered structured `plugin_options` entries. Escaped delimiters are unescaped; key/value options are represented as string values and bare flags as boolean true. Repeated plugin parameters remain separate entries. Malformed/dangling escapes and empty option keys are rejected. No plugin executable is loaded or invoked.
+
+
+## SIP008 custom fields and extension preservation — Steps 1051–1080
+
+Pinned source: [official SIP008 Online Configuration Delivery specification](https://shadowsocks.org/doc/sip008.html) and [SIP008ext proposal](https://github.com/shadowsocks/shadowsocks-org/issues/168).
+
+SIP008 requires version 1 and a servers array, with optional bytes_used/bytes_remaining; bytes_remaining is only valid when bytes_used is present. The specification explicitly permits custom fields at root and server level. The importer continues accepting legacy documents with an omitted version for compatibility, but rejects an explicitly unsupported version, malformed counters and bytes_remaining without bytes_used. Server IDs are valid UUIDs when present; duplicate IDs are rejected case-insensitively. The full SIP008 root object, including unknown root/server custom fields and SIP008ext protocol arrays, is archived as profile data. The importer converts only the standard Shadowsocks `servers` array; non-empty extension `*_servers` arrays are preserved and reported as skipped rather than silently discarded.
