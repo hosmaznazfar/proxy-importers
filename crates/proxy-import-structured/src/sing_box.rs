@@ -414,8 +414,6 @@ fn valid_singbox_dial_fields(value: &Value) -> bool {
         "bind_interface",
         "protect_path",
         "netns",
-        "inet4_bind_address",
-        "inet6_bind_address",
     ]
     .iter()
     .all(|key| optional_string(value.get(*key)))
