@@ -579,3 +579,9 @@ The maintainer's focused tests exposed three fixture expectation errors rather t
 
 - Updated the advanced TLS preservation test's expected ECH config from the prior invalid placeholder `fixture` to the valid Base64 fixture `AQ==`, matching the input fixture introduced for ECH validation.
 - Test-only correction; importer validation and option preservation behavior are unchanged.
+
+## sing-box TLS engine-specific fields and ECH PEM — 2026-12-20
+
+- Official shared TLS documentation distinguishes the Go engine from Apple and Windows engines. Apple/Windows support only the documented common subset; they do not support disable_sni, cipher_suites, curve_preferences, client certificate/key fields, fragment, kernel_tx, kernel_rx, ech, utls, or reality. The importer now rejects those Go-only fields when either non-Go engine is selected rather than retaining unusable settings.
+- ECH client config is a PEM line array with block type ECH CONFIGS, not a list of independent Base64 strings. The importer now checks the PEM envelope and Base64 body, allows an empty array/string for DNS discovery, and rejects raw Base64, malformed labels and malformed bodies. It does not decode or semantically validate the ECHConfigList internals.
+- Evidence: official sing-box shared TLS docs https://sing-box.sagernet.org/configuration/shared/tls/ and tagged upstream implementation behavior showing pem.Decode with block type ECH CONFIGS.
