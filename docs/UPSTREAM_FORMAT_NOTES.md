@@ -419,3 +419,12 @@ Primary reference: [Mihomo TLS configuration](https://wiki.metacubex.one/en/conf
 - `defer-instance-derived-write-time` accepts the two documented nanosecond fields as unsigned integers.
 - `transport-layer-padding` accepts its documented boolean `enabled` field.
 - `connection-enrolment` accepts the documented ingress/egress outbound tag strings. These are retained only; no graph resolution or connection enrollment occurs.
+
+
+## 33. Mihomo HTTP transport options
+
+Primary reference: [Mihomo transport configuration](https://wiki.metacubex.one/en/config/proxies/transport/).
+
+- `http-opts` is accepted only with `network: http`; it allows method, path and headers.
+- Method is a string; path may be a string or non-empty string list; headers are a mapping whose values are strings or non-empty string lists.
+- The full object is retained under `http_opts`; no HTTP transport is instantiated by the importer.
