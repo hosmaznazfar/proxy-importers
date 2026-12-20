@@ -493,3 +493,13 @@ These references are source-format evidence, not proof that the importer current
 ## Step 59 implementation — Mihomo WireGuard address validation (2026-12-20)
 
 The Mihomo WireGuard importer now validates top-level `ip` as an IPv4 address/prefix and `ipv6` as an IPv6 address/prefix. Each peer's `allowed-ips` item must parse as an IPv4 or IPv6 CIDR with a prefix length within the address family's bounds. This follows the documented distinction between local interface addresses and peer AllowedIPs. The complete peer array remains preserved; no cryptographic key validation was added because existing accepted fixtures and upstream client representations may use key material that requires separate decoding/compatibility decisions. Regression coverage includes wrong address families, malformed addresses, out-of-range prefixes, and invalid AllowedIPs. Commit sequence: `146b115f`, `74defec9`, `5e6f5a59`. Maintainer verification pending.
+
+
+## Steps 54, 59, 64 and 79 implementation notes — 2026-12-20
+
+- **Mihomo REALITY (Step 54):** short-id now accepts only even-length hexadecimal text up to 16 characters. The existing public-key and ML-KEM option preservation is unchanged. Regression cases cover non-hex text, odd-length text, and overlong values. This is structural validation, not a check that a key matches a particular server.
+- **Mihomo WireGuard (Step 59):** top-level ip/ipv6 fields are parsed as the corresponding address family with optional prefix lengths; peer AllowedIPs entries must be valid IPv4/IPv6 CIDRs with in-range prefixes. Full peer arrays remain preserved. Synthetic test keys are intentionally not cryptographically validated.
+- **Mihomo SSH (Step 64):** host-key and host-key-algorithms sequences remain bounded to 64 entries and each populated item must be non-empty, control-free and at most 8192 bytes. Empty list remains possible to represent the documented accept-all behavior; empty elements are rejected.
+- **OpenVPN (Step 79):** the 2.6 optional cipher marker is accepted only once at the beginning of a data-ciphers entry; it is retained in the normalized list. The cipher allowlist still validates the underlying cipher name. This does not reinterpret legacy cipher as an unconditional negotiated cipher.
+
+Commits: WireGuard `146b115f`, `74defec9`, `5e6f5a59`; SSH `a2c3c072`, `3cec4bea`; REALITY `54093e9c`, `7226c080`; OpenVPN `071334f1`, `4f5f9cb6`. A recovery commit (`6a5979d5`) restored the Mihomo test file after an erroneous duplicate-prefix edit and re-applied the SSH regression additions. Maintainer verification pending.
