@@ -213,6 +213,10 @@ fn has_parseable_share_link(text: &str) -> bool {
 }
 
 fn decode_base64_subscription(text: &str) -> Option<String> {
+    const MAX_BASE64_SUBSCRIPTION_BYTES: usize = 32 * 1024 * 1024;
+    if text.len() > MAX_BASE64_SUBSCRIPTION_BYTES {
+        return None;
+    }
     let compact = text.chars().filter(|character| !character.is_ascii_whitespace()).collect::<String>();
     if compact.is_empty() {
         return None;
@@ -256,6 +260,7 @@ impl Importer for ShareLinkImporter {
                 "shadowtls://".into(),
                 "snell://".into(),
                 "ssh://".into(),
+                "base64-encoded share-link subscription".into(),
             ],
         }
     }
