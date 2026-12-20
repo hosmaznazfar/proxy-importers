@@ -228,7 +228,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     }) || v.get("ca-str").is_some_and(|value| {
         value.as_str().is_none_or(|pem| {
             pem.len() > 256 * 1024
-                || pem.chars().any(|ch| ch.is_control() && !matches!(ch, '\\n' | '\\r' | '\\t'))
+                || pem.chars().any(|ch| ch.is_control() && !matches!(ch, '\n' | '\r' | '\t'))
         })
     }) {
         return None;
