@@ -500,3 +500,8 @@ Trojan URI parsing now normalizes v2rayN transport defaults and aliases and reco
 ### TUIC URI normalization update (2026-12-20)
 
 TUIC URI parsing now retains UUID/password separately and normalizes TLS/REALITY options plus `allow_insecure=1` to `insecure=true`. Congestion-control and original query values remain preserved; no TUIC runtime connection is activated.
+
+
+### Hysteria2 URI option update (2026-12-20)
+
+Hysteria2 share links now normalize insecure/pinSHA256/pcs precedence, obfs-password, mport and Gecko packet sizes. v2rayN's 512/1200 Gecko defaults and pinSHA256 insecure behavior are preserved; source query entries remain available.
