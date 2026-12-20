@@ -404,7 +404,7 @@ The parser now checks the official TLS cipher-suite enum, certificate/client-cer
 
 | Source section | Parser behavior | Evidence / limitation |
 |---|---|---|
-| `endpoints` | Bounded opaque archive under `ImportedProfile.sections["sing-box"].fields["endpoints"]`; endpoint-only JSON is accepted; malformed array/item/type/tag shapes are rejected | Synthetic regression committed; maintainer reports focused tests, formatting, full workspace all-target/all-feature tests and warning-denied Clippy passed. Endpoint schemas and nested secrets are not validated, and no endpoint is converted to a standalone node or activated. |
+| `endpoints` | Bounded archive under `ImportedProfile.sections["sing-box"].fields["endpoints"]`; endpoint-only JSON is accepted; known v1.14.10 schemas receive strict nested validation for OpenVPN client/server, WireGuard, Tailscale and OpenConnect | Each supported endpoint has focused synthetic positive/negative regression coverage; OpenConnect and preceding endpoint batches are maintainer-verified, while the OpenVPN server batch is awaiting local verification. Complete endpoint objects are preserved; no endpoint is converted to a standalone node or activated. |
 
 
 | `inbounds` | Bounded opaque archive under `ImportedProfile.sections["sing-box"]`; endpoint/inbound-only documents may produce a profile with zero nodes; malformed envelope/type/tag rejected | Synthetic tests committed; maintainer reports focused tests, formatting, full workspace all-target/all-feature tests and warning-denied Clippy passed. No listener or runtime activation. |
