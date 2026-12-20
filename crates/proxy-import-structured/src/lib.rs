@@ -141,6 +141,10 @@ pub fn parse_profile_detailed(input: &str) -> Result<ParsedProfile, ProfileError
                         && !sing_box::valid_singbox_wireguard_endpoint(&Value::Object(
                             endpoint.clone(),
                         )))
+                    || (endpoint.get("type").and_then(Value::as_str) == Some("tailscale")
+                        && !sing_box::valid_singbox_tailscale_endpoint(&Value::Object(
+                            endpoint.clone(),
+                        )))
             })
         {
             return Err(ProfileError::InvalidProfileSection);
