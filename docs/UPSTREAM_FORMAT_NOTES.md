@@ -235,3 +235,7 @@ Primary reference: [Mihomo OpenVPN outbound](https://wiki.metacubex.one/en/confi
 ## Mihomo protocol validator dispatch follow-up
 
 The TUIC, Snell, Mieru, SSH, and OpenVPN validators added in steps 21–25 are now invoked from `parse_proxy` for their matching protocol types. Previously they were defined but not connected to the dispatch path, so malformed fields were not rejected and Rust reported the functions as dead code. The dispatch now runs before node normalization. Clippy's Rust 1.100 `collapsible_if` findings in these validators were also corrected. This is an integration correction, not an expansion of the documented schemas.
+
+## Mihomo regression fixture correction
+
+The Mieru and OpenVPN validator regression tests now build each case without duplicate YAML mapping keys. Mieru cases that supply an invalid transport no longer inherit a second `transport` key; other cases retain a valid baseline transport. OpenVPN cases that explicitly exercise authentication fields no longer inherit duplicate username/password keys; unrelated TLS and option cases retain a valid baseline username/password pair. This ensures each negative case reaches the importer validation logic rather than failing YAML decoding first.
