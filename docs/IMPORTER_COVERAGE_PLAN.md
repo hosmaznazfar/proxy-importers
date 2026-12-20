@@ -536,3 +536,7 @@ The Apple/Windows TLS engine checks were refined against the tagged v1.14.10 Val
 ### Steps 81–110 follow-up corrections
 
 The tagged sing-box v1.14.10 TLS option struct confirms that enabled defaults to false and certificate is Listable[string]. The importer now keeps TLS inactive unless enabled is explicitly true, archives disabled TLS source objects, and skips system-engine activation checks when disabled. Apple/Windows validation now mirrors upstream's value-based unsupported-feature checks and certificate-public-key-pin conflict. Follow-up commits: `228c88e0`, `23b7de38`, `0bcb7757`, `1130187a`, `74ea7682`, `65cc698d`, `1e8a1eaf`, `a8b60a8f`.
+
+### XHTTP follow-up regression coverage
+
+Mihomo XHTTP padding validation now gates only placement on `x-padding-obfs-mode`; key and method remain independently configurable and enum-validated. Session length is checked when the table is a named alphabet or `uuid`, with UUID bypassing generated-alphabet capacity calculation but not the positive lower-bound requirement. Empty table keeps session-length inactive. Added/updated tests for these cases. Also fixed sing-box TLS option helper imports to restore package compilation.
