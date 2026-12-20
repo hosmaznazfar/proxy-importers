@@ -1056,3 +1056,10 @@ The parser now supports both legacy Base64 JSON `vmess://` links and standard `v
 Pinned evidence: [v2rayN BaseFmt](https://github.com/2dust/v2rayN/blob/master/v2rayN/ServiceLib/Handler/Fmt/BaseFmt.cs), [v2rayN Global transport/security constants](https://github.com/2dust/v2rayN/blob/master/v2rayN/ServiceLib/Global.cs), and the [Xray-core VMess/VLESS URI discussion](https://github.com/XTLS/Xray-core/discussions/716).
 
 The generic VLESS URI parser now defaults missing/empty encryption to `none`, maps `type=tcp` to normalized `network=raw`, recognizes v2rayN's raw/xhttp/kcp/grpc/ws/httpupgrade/xdrive transport names, and falls back unknown types to raw while retaining the original in `source_type`. It applies source-client defaults for raw/KCP header type, WS/HTTPUpgrade/XHTTP path, and gRPC mode. It adds canonical transport aliases for header type, gRPC service/authority, KCP seed/MTU and XHTTP mode/extra, while retaining every original query entry. This does not claim that every target adapter supports each transport.
+
+
+## Trojan URI TLS and transport options — Steps 1141–1170
+
+Pinned evidence: [v2rayN TrojanFmt](https://github.com/2dust/v2rayN/blob/master/v2rayN/ServiceLib/Handler/Fmt/TrojanFmt.cs) and shared [BaseFmt URI query handling](https://github.com/2dust/v2rayN/blob/master/v2rayN/ServiceLib/Handler/Fmt/BaseFmt.cs).
+
+Trojan share links now use the same source-client transport normalization as VLESS: default raw network, TCP-to-raw alias, supported transport allowlist with unknown fallback to raw/source_type, header/path/gRPC defaults, and canonical transport aliases. Trojan's `allowInsecure=1` and `insecure=1` aliases add normalized boolean `insecure=true`; original query values remain preserved. TLS/REALITY, SNI, ALPN, fingerprint, public-key, short-ID, ECH, certificate pin and FinalMask query fields remain retained. No TLS connection is attempted.
