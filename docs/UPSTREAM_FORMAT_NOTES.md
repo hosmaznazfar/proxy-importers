@@ -1024,3 +1024,10 @@ Pinned evidence:
 - [Potatso ShadowsocksR URI documentation](https://potatso.com/docs/protocols/shadowsocksr/)
 
 The SSR payload is URL-safe Base64; its inner structure has six colon-separated fields and optional `/?` query. The protocol defaults to `origin` and obfs defaults to `plain` when their fields are empty. Password is separately Base64-encoded. The parser now strips exactly one trailing slash delimiter so standard-Base64 passwords ending in `/` are not truncated. Query values are form-decoded once, then Base64-decoded for remarks, obfs/protocol parameters, group, and Over-TLS domain/path fields. A second percent-decoding pass was removed to prevent double decoding. Group remains subscription metadata and is not placed on the node. Newer Over-TLS flags/client ID and UDP/UOT options remain preserved as source-native strings.
+
+
+## Shadowsocks SIP003 plugin options — Steps 1021–1050
+
+Pinned source: [SIP002 URI Scheme](https://github.com/shadowsocks/shadowsocks-org/wiki/SIP002-URI-Scheme). SIP002 specifies the plugin query parameter and uses the TOR_PT_SERVER_TRANSPORT_OPTIONS-style syntax; colons, semicolons, equals signs and backslashes inside plugin values are escaped with backslashes.
+
+The SS parser now percent-decodes URI query components once without converting literal plus to space. It retains the raw `plugin` entry and additionally records `plugin_name` plus ordered structured `plugin_options` entries. Escaped delimiters are unescaped; key/value options are represented as string values and bare flags as boolean true. Repeated plugin parameters remain separate entries. Malformed/dangling escapes and empty option keys are rejected. No plugin executable is loaded or invoked.
