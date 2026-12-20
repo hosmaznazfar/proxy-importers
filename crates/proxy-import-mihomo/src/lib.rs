@@ -2625,4 +2625,21 @@ mod tests {
         }
     }
 
+    #[test]
+    fn mihomo_ca_path_and_inline_material_are_typed_and_bounded() {
+        for fields in [
+            "ca: 123",
+            "ca: [not, a, path]",
+            "ca-str: 123",
+            "ca-str: {pem: invalid}",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-ca\n    type: vless\n    server: ca.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+    }
+
 }
