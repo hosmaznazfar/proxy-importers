@@ -577,3 +577,52 @@ Corrected a validator placement defect: `x-padding-bytes`, `uplink-chunk-size`, 
 
 
 **XHTTP receive-buffer boundary regression:** both root and nested per-stream receive-buffer values must remain within `0..=2147483647`; cover the maximum accepted value and reject `2147483648`.
+
+## Step 7 — Structured outbound dial and socket schema audit (Steps 121–150, 2026-12-20)
+
+**Status:** implementation and regression coverage committed; maintainer verification pending. The batch is split across the sing-box v1.14.10 shared outbound DialerOptions schema and Xray v26.11.9 StreamSettings SocketConfig schema. It validates source types and selected builder enums while preserving the original typed objects. No destination-core activation or OS capability guarantee is implied.
+
+### sing-box v1.14.10 shared dial fields
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 121 | Outbound detour reference | Validate \`detour\` as a string and preserve its tag reference. |
+| 122 | Interface and namespace binding strings | Type-check \`bind_interface\`, \`netns\`, and \`protect_path\`; preserve source values. |
+| 123 | Bind/reuse flags | Validate \`bind_address_no_port\` and \`reuse_addr\` booleans. |
+| 124 | Routing mark | Accept uint32 numeric marks or base-0 decimal/hex strings; reject negative, malformed and overflowing marks. |
+| 125 | Connect timeout | Validate Go duration syntax for \`connect_timeout\`. |
+| 126 | TCP Fast Open | Validate the boolean \`tcp_fast_open\` type. |
+| 127 | TCP multipath | Validate the boolean \`tcp_multi_path\` type. |
+| 128 | TCP keepalive disable flag | Validate \`disable_tcp_keep_alive\` as boolean. |
+| 129 | TCP keepalive initial period | Validate \`tcp_keep_alive\` using Go duration syntax. |
+| 130 | TCP keepalive interval | Validate \`tcp_keep_alive_interval\` using Go duration syntax. |
+| 131 | UDP fragmentation | Validate the optional \`udp_fragment\` boolean. |
+| 132 | Domain resolver string form | Preserve and type-check the string server reference. |
+| 133 | Domain resolver object form | Validate server, timeout, strategy, cache flags, rewrite TTL and client subnet types. |
+| 134 | Network selection fields | Validate network strategy enum and listable interface-type values. |
+| 135 | Fallback and deprecated resolver strategy | Validate fallback delay and the v1.14.10 deprecated domain-strategy enum; reject documented network-strategy/bind conflicts. |
+
+\`inet4_bind_address\` and \`inet6_bind_address\` remain source-preserved fields; their address wrapper's complete parsing semantics are not claimed by this increment.
+
+### Xray v26.11.9 socket options
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 136 | Socket mark | Validate signed int32 \`mark\`. |
+| 137 | TCP Fast Open | Accept boolean or finite numeric source values within the int32 conversion range. |
+| 138 | Transparent proxy mode | Preserve string \`tproxy\` mode. |
+| 139 | Domain strategy | Validate the tagged case-insensitive domain-strategy enum. |
+| 140 | Dialer proxy | Validate string \`dialerProxy\`. |
+| 141 | Proxy protocol flag | Validate \`acceptProxyProtocol\` boolean. |
+| 142 | TCP keepalive interval | Validate signed int32 \`tcpKeepAliveInterval\`. |
+| 143 | TCP keepalive idle | Validate signed int32 \`tcpKeepAliveIdle\`. |
+| 144 | TCP congestion | Validate string \`tcpCongestion\`; kernel algorithm availability remains runtime-specific. |
+| 145 | TCP window clamp | Validate signed int32 \`tcpWindowClamp\`. |
+| 146 | TCP maximum segment | Validate signed int32 \`tcpMaxSeg\`. |
+| 147 | Penetration flag | Validate \`penetrate\` boolean. |
+| 148 | TCP user timeout | Validate signed int32 \`tcpUserTimeout\`. |
+| 149 | Interface and IPv6/MPTCP flags | Validate \`interface\` string, \`v6only\` and \`tcpMptcp\` booleans. |
+| 150 | Nested socket controls | Validate Happy Eyeballs uint/bool fields, customSockopt string members, trusted X-Forwarded-For string arrays and address/port strategy enum. |
+
+The full Xray \`sockopt\` object remains preserved as \`xraySockopt\`. These values can affect routing, interface binding, DNS strategy and privileged socket behavior; importer retention does not authorize or activate them.
+
