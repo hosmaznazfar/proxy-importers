@@ -2182,6 +2182,7 @@ mod singbox_tls_schema_tests {
             "server_port": 443,
             "uuid": "11111111-1111-4111-8111-111111111111",
             "detour": "proxy-upstream",
+            "protect_path": "/run/protect.sock",
             "netns": "default",
             "bind_address_no_port": true,
             "routing_mark": "0x1234",
