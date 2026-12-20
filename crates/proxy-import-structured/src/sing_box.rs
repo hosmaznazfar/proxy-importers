@@ -625,6 +625,19 @@ fn valid_singbox_openvpn_tls(value: &Value) -> bool {
         return false;
     }
     value.get("control_wrap").is_none_or(|control| {
+        let has_options = ["type", "key", "key_path", "direction"]
+            .iter()
+            .any(|key| control.get(*key).is_some());
+        let kind = control.get("type").and_then(Value::as_str).unwrap_or("");
+        let key_set = control.get("key").is_some_and(|key| match key {
+            Value::String(value) => !value.is_empty(),
+            Value::Array(values) => !values.is_empty() && values.iter().all(Value::is_string),
+            _ => false,
+        });
+        let path_set = control
+            .get("key_path")
+            .and_then(Value::as_str)
+            .is_some_and(|path| !path.is_empty());
         has_only_keys(control, &["type", "key", "key_path", "direction"])
             && optional_string(control.get("type"))
             && optional_string(control.get("key_path"))
@@ -634,23 +647,10 @@ fn valid_singbox_openvpn_tls(value: &Value) -> bool {
                 &["", "tls_auth", "tls_crypt", "tls_crypt_v2"],
             )
             && valid_singbox_tls_enum(control.get("direction"), &["", "server", "client"])
-            && (control
-                .get("type")
-                .and_then(Value::as_str)
-                .is_none_or(str::is_empty)
-                || control
-                    .get("key")
-                    .is_some_and(|key| match key {
-                        Value::String(value) => !value.is_empty(),
-                        Value::Array(values) => !values.is_empty(),
-                        _ => false,
-                    })
-                || control
-                    .get("key_path")
-                    .and_then(Value::as_str)
-                    .is_some_and(|path| !path.is_empty()))
+            && (!has_options || !kind.is_empty())
+            && (kind.is_empty() || key_set || path_set)
             && (control.get("direction").and_then(Value::as_str).is_none_or(str::is_empty)
-                || control.get("type").and_then(Value::as_str) == Some("tls_auth"))
+                || kind == "tls_auth")
     })
 }
 
@@ -744,6 +744,10 @@ pub(super) fn valid_singbox_openvpn_client_endpoint(value: &Value) -> bool {
         || !valid_go_duration(value.get("renegotiate_interval"))
         || !valid_go_duration(value.get("tls_timeout"))
         || !valid_go_duration(value.get("handshake_window"))
+        || value.get("udp_timeout").is_some_and(|timeout| {
+            timeout.as_u64().is_none_or(|seconds| seconds > u32::MAX as u64)
+                && !timeout.as_str().is_some_and(valid_go_duration_text)
+        })
         || !valid_singbox_tls_enum(value.get("mode"), &["", "tls", "static_key"])
         || !valid_singbox_tls_enum(
             value.get("network"),
