@@ -438,17 +438,17 @@ The next thirty increments are organized around concrete source-schema gaps, not
 | 51 | Mihomo TLS root-level CA fields | Type-check and preserve CA path/inline aliases without confusing them with client certificate material |
 | 52 | Mihomo TLS verification-name aliases | Reject conflicts and preserve the DNS verification target separately from SNI |
 | 53 | Mihomo TLS ALPN/fingerprint alias interactions | Preserve precedence and reject conflicting root/nested values |
-| 54 | Mihomo REALITY ML-KEM/short-ID edge cases | Validate exact documented types, bounds, and empty/default semantics |
+| 54 | Mihomo REALITY ML-KEM/short-ID edge cases | Validate exact documented types, bounds, and empty/default semantics; short IDs now require even-length hexadecimal text of at most 16 characters |
 | 55 | Mihomo ECH enable/config coupling | Preserve enabled/config/query-server-name with bounded base64 and typed checks |
 | 56 | Mihomo Hysteria v1 protocol/obfs combinations | Validate protocol-specific auth/obfs and preserve native field types |
 | 57 | Mihomo Hysteria2 CA and certificate fields | Validate CA source exclusivity and preserve strings/lists as documented |
 | 58 | Mihomo Hysteria2 port hopping and interval | Validate range grammar, interval units and boundary values |
-| 59 | Mihomo WireGuard peer identity and local address requirements | Validate peer keys, local IP fields and DNS option shapes without flattening peer arrays; local IPv4/IPv6 address families and AllowedIPs CIDR syntax/prefix lengths are now checked |
+| 59 | Mihomo WireGuard peer identity and local address requirements | Validate peer keys, local IP fields and DNS option shapes without flattening peer arrays; local IPv4/IPv6 address families and AllowedIPs CIDR syntax/prefix lengths are implemented, pending maintainer verification |
 | 60 | Mihomo WireGuard reserved/MTU fields | Validate reserved bytes and numeric MTU boundaries |
 | 61 | Mihomo OpenVPN credentials and certificate options | Validate auth/certificate/CA aliases and required-field relationships |
 | 62 | Mihomo OpenVPN remote and transport fields | Validate remote host/port/proto forms and protocol-specific transport settings |
 | 63 | Mihomo SSH authentication combinations | Enforce password/private-key requirements and preserve host-key metadata |
-| 64 | Mihomo SSH algorithm preferences | Validate list cardinality, non-empty values and control characters |
+| 64 | Mihomo SSH algorithm preferences | Validate list cardinality, non-empty values and control characters; empty host-key and algorithm entries are now rejected, pending maintainer verification |
 | 65 | Mihomo Mieru transport modes | Validate documented transport enum and required mode-specific fields |
 | 66 | Mihomo Mieru multiplex/handshake settings | Validate typed limits and supported enum values |
 | 67 | Mihomo TrustTunnel required fields | Validate endpoint, token and TLS-related field relationships |
@@ -463,7 +463,7 @@ The next thirty increments are organized around concrete source-schema gaps, not
 | 76 | sing-box transport WebSocket headers | Preserve arbitrary documented headers and reject invalid header names/values |
 | 77 | sing-box transport gRPC options | Validate service name and any supported source-version fields |
 | 78 | sing-box transport HTTP/HTTPUpgrade options | Validate host/path forms and aliases against 1.14.10 schema |
-| 79 | OpenVPN cipher negotiation directives | Validate optional cipher prefixes, list separators, fallback and legacy cipher interactions |
+| 79 | OpenVPN cipher negotiation directives | OpenVPN 2.6 optional ? prefix is accepted once per data-ciphers item and preserved; fallback/legacy cipher interactions remain open, pending maintainer verification |
 | 80 | OpenVPN connection-scoped directive semantics | Preserve remote-specific proto/port/TLS settings and diagnose conflicting profile/global settings |
 
 **Evidence baseline:** Mihomo common/TLS documentation and the official sing-box shared TLS documentation were reviewed on 2026-12-20. OpenVPN 2.6 manual and cipher-negotiation documentation were reviewed for cipher-list behavior. Each increment still requires source-version-specific checks before its implementation is accepted. Relevant references are recorded in [UPSTREAM_FORMAT_NOTES.md](UPSTREAM_FORMAT_NOTES.md).
