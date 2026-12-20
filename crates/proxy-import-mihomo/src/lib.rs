@@ -1580,7 +1580,7 @@ mod tests {
     fn mihomo_common_ip_version_values_are_validated_and_preserved() {
         for version in ["dual", "ipv4", "ipv6", "ipv4-prefer", "ipv6-prefer"] {
             let yaml = format!(
-                "proxies:\\n  - name: ip-version\\n    type: vless\\n    server: ip-version.fixture.invalid\\n    port: 443\\n    uuid: synthetic-id\\n    ip-version: {version}\\n"
+                "proxies:\n  - name: ip-version\n    type: vless\n    server: ip-version.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    ip-version: {version}\n"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert_eq!(parsed.nodes.len(), 1, "{version}");
@@ -1589,7 +1589,7 @@ mod tests {
         }
         for value in ["unknown", "true", "123"] {
             let yaml = format!(
-                "proxies:\\n  - name: invalid-ip-version\\n    type: vless\\n    server: ip-version.fixture.invalid\\n    port: 443\\n    uuid: synthetic-id\\n    ip-version: {value}\\n"
+                "proxies:\n  - name: invalid-ip-version\n    type: vless\n    server: ip-version.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    ip-version: {value}\n"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert!(parsed.nodes.is_empty(), "{value}");
