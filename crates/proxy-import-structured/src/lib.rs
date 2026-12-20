@@ -704,7 +704,9 @@ mod tests {
                 "static_key": ["synthetic-static-key"],
                 "key_direction": "client",
                 "cipher": "AES-256-CBC",
-                "mtu": 1400
+                "mtu": 1400,
+                "udp_timeout": 30,
+                "tls_timeout": "0s"
             }, {
                 "type": "openvpn-client",
                 "tag": "vpn-tls-control-wrap",
@@ -787,6 +789,8 @@ mod tests {
             r#"{"endpoints":[{"type":"openvpn-client","tag":"static-mode-tls","mode":"static_key","server":"vpn.fixture.invalid","server_port":1194,"tls":{},"address":["10.0.0.2/24"],"peer_address":"10.0.0.1","static_key":["key"]}]}"#,
             r#"{"endpoints":[{"type":"openvpn-client","tag":"static-mode-auth","mode":"static_key","server":"vpn.fixture.invalid","server_port":1194,"username":"user","address":["10.0.0.2/24"],"peer_address":"10.0.0.1","static_key":["key"]}]}"#,
             r#"{"endpoints":[{"type":"openvpn-client","tag":"static-mode-ciphers","mode":"static_key","server":"vpn.fixture.invalid","server_port":1194,"data_ciphers":["AES-256-GCM"],"address":["10.0.0.2/24"],"peer_address":"10.0.0.1","static_key":["key"]}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-client","tag":"static-mode-timing","mode":"static_key","server":"vpn.fixture.invalid","server_port":1194,"tls_timeout":"1s","address":["10.0.0.2/24"],"peer_address":"10.0.0.1","static_key":["key"]}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-client","tag":"udp-timeout-overflow","server":"vpn.fixture.invalid","server_port":1194,"tls":{},"udp_timeout":4294967296}]}"#,
             r#"{"endpoints":[{"type":"openvpn-client","tag":"bad-tls-enum","server":"vpn.fixture.invalid","server_port":1194,"tls":{"server_name_type":"wildcard"}}]}"#,
             r#"{"endpoints":[{"type":"openvpn-client","tag":"bad-tls-field","server":"vpn.fixture.invalid","server_port":1194,"tls":{"unknown":true}}]}"#,
             r#"{"endpoints":[{"type":"openvpn-client","tag":"eku-conflict","server":"vpn.fixture.invalid","server_port":1194,"tls":{"remote_certificate_eku":"serverAuth","remote_certificate_tls":"server"}}]}"#,
