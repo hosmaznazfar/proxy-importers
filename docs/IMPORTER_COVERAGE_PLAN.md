@@ -2126,3 +2126,41 @@ This adds source URI compatibility only; it does not certify the destination cor
 | 1288 | SOCKS version | Mark legacy v2rayN SOCKS links as SOCKS5. |
 | 1289 | No protocol inference | Do not infer SOCKS4/4a from legacy format. |
 | 1290 | Regression and docs | Cover direct aliases and Base64 legacy format. |
+
+
+## Step 45 — HTTP/HTTPS proxy URI defaults (Steps 1291–1320, 2026-12-20)
+
+**Status:** implementation and regression coverage committed; local maintainer verification pending.
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 1291 | HTTP URI | Recognize http:// as HTTP proxy. |
+| 1292 | HTTPS URI | Recognize https:// as HTTP proxy over TLS. |
+| 1293 | HTTP port | Apply default port 80 when omitted. |
+| 1294 | HTTPS port | Apply default port 443 when omitted. |
+| 1295 | HTTP TLS | Add tls=false source metadata. |
+| 1296 | HTTPS TLS | Add tls=true source metadata. |
+| 1297 | Explicit TLS | Allow explicit tls query to override scheme default. |
+| 1298 | Username | Preserve percent-decoded username. |
+| 1299 | Password | Preserve percent-decoded password as SecretString. |
+| 1300 | No credentials | Permit unauthenticated HTTP proxy URLs. |
+| 1301 | Explicit port | Preserve user-supplied port. |
+| 1302 | Port zero | Reject explicit zero port. |
+| 1303 | IPv4 | Preserve IPv4 endpoint. |
+| 1304 | Hostname | Preserve hostname endpoint. |
+| 1305 | IPv6 | Preserve bracketed IPv6 endpoint. |
+| 1306 | Fragment | Preserve display name. |
+| 1307 | Query | Preserve additional proxy query parameters. |
+| 1308 | Query decoding | Percent-decode once and preserve literal plus. |
+| 1309 | TLS precedence | Keep explicit tls value when present. |
+| 1310 | Scheme case | Keep case-insensitive scheme handling. |
+| 1311 | URL validation | Keep malformed authority/port errors. |
+| 1312 | HTTP fixture | Cover port 80 and tls false. |
+| 1313 | HTTPS fixture | Cover port 443 and tls true. |
+| 1314 | Override fixture | Cover explicit tls=false on HTTPS. |
+| 1315 | Credential fixture | Cover username/password. |
+| 1316 | Runtime boundary | Do not connect to HTTP proxy. |
+| 1317 | Privacy | Keep credentials in SecretString. |
+| 1318 | Original URL | Preserve full source URI. |
+| 1319 | Matrix | Update HTTP/HTTPS scheme coverage. |
+| 1320 | Regression and docs | Add default-port and TLS tests. |
