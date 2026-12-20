@@ -781,6 +781,8 @@ mod tests {
             "username: user\n    password: pass\n    host-key: invalid",
             "username: user\n    password: pass\n    host-key: [123]",
             "username: user\n    password: pass\n    host-key-algorithms: rsa",
+            "username: user\n    password: pass\n    host-key: ['']",
+            "username: user\n    password: pass\n    host-key-algorithms: ['']",
             "username: user\n    password: pass\n    host-key-algorithms: [rsa, 123]",
         ] {
             let yaml = format!(
