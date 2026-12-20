@@ -420,3 +420,8 @@ The parser now checks the official TLS cipher-suite enum, certificate/client-cer
 
 
 
+
+
+### Share-link URI path preservation update (2026-12-20)
+
+Generic URI parser now retains non-root path segments in a source-native `uri_path` option entry. This closes silent loss of path data at the generic URI envelope layer; it does not upgrade generic protocol rows from G to D and does not imply the destination runtime interprets the path.
