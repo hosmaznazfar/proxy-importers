@@ -2175,6 +2175,8 @@ fn valid_xhttp_download_settings(value: &Value) -> Option<()> {
     {
         return None;
     }
+    valid_ech_opts(value)?;
+    valid_client_certificate_pair(value)?;
     if let Some(reuse) = value.get("reuse-settings") {
         valid_xhttp_reuse_settings(reuse)?;
     }
