@@ -289,3 +289,6 @@ The gRPC parser now validates the documented user-agent and numeric tuning field
 ### Mihomo WebSocket transport options (Step 50)
 
 WebSocket options now require `network: ws`, preserve arbitrary typed header mappings, normalize Host, validate early-data settings, and retain the two documented HTTP-upgrade flags. No WebSocket/upgrade runtime behavior is implied. Maintainer verification pending.
+
+
+Mihomo steps 31–50 integration follow-ups: corrected structured-option test access, restricted client-fingerprint to VLESS/VMess/Trojan/AnyTLS, and corrected the YAML unsigned-integer accessor. Commits: `b73e25ce`, `c0c65f71`, `c2928fcc`. All 20 steps remain pending maintainer local verification.
