@@ -412,3 +412,6 @@ Append one entry for each meaningful implementation commit. Record the repositor
 The maintainer reports that the Mihomo VLESS XHTTP, REALITY ML-KEM/ECH, Shadowsocks Restls/JLS plugin, WireGuard multi-peer, and VLESS/VMess protocol-field increments (Steps 26–30) passed the focused importer tests, full workspace tests, formatting and warning-denied Clippy. Their test-fixture correction is also reported passing. This closes maintainer verification for those five batches; it does not claim complete Mihomo schema coverage or native-core validation.
 
 Steps 31–50 are the next 20-batch implementation cycle. Their source and regression-test commits are in place, but maintainer verification remains pending until the local test suite is run against the current branch.
+
+
+Step 31–50 integration follow-ups: corrected structured-option test assertions to unwrap the model's optional values (`b73e25ce`); scoped `client-fingerprint` to the four upstream-supported protocols and simplified TLSMirror key validation (`c0c65f71`); and replaced a non-existent YAML Value integer predicate with `as_u64()` (`c2928fcc`). These are included in the pending local verification checkpoint; no test pass is claimed for Steps 31–50 yet.
