@@ -435,3 +435,8 @@ The generic URI parser now records explicit `socks_version=5` for `socks5://` an
 ### NaiveProxy URI update (2026-12-20)
 
 The generic share-link parser applies default port 443 for both `naive+https` and `naive+quic` when omitted, based on the NaiveProxy URI specification. Query options such as padding and extra-headers remain source-native values; no Naive runtime behavior is implied.
+
+
+### Hysteria2 URI update (2026-12-20)
+
+Share-link parsing now applies the documented port-443 default for `hysteria2://` and `hy2://`, and preserves Realm token/auth/path semantics for `hysteria2+realm` and `hysteria2+realm+http`. Realm userinfo is no longer misclassified as the Hysteria password. Multi-port authority syntax remains an explicit gap.
