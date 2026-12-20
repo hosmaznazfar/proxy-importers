@@ -392,12 +392,29 @@ fn parse_singbox_tls(value: Option<&Value>) -> Option<Vec<OptionEntry>> {
         return None;
     }
     if object.get("enabled").and_then(Value::as_bool) == Some(false) {
-        return Some(Vec::new());
+        let mut disabled_entries = Vec::new();
+        for key in ["enabled", "insecure", "disable_sni"] {
+            if let Some(value) = object.get(key) {
+                disabled_entries.push(OptionEntry {
+                    key: format!("tls_{key}"),
+                    value: value.clone(),
+                });
+            }
+        }
+        return Some(disabled_entries);
     }
     let mut entries = vec![OptionEntry {
         key: "security".into(),
         value: Value::String("tls".into()),
     }];
+    for key in ["enabled", "insecure", "disable_sni"] {
+        if let Some(value) = object.get(key) {
+            entries.push(OptionEntry {
+                key: format!("tls_{key}"),
+                value: value.clone(),
+            });
+        }
+    }
     push_string_option(&mut entries, "sni", object.get("server_name"));
     push_string_option(&mut entries, "alpn", object.get("alpn"));
     push_string_option(&mut entries, "insecure", object.get("insecure"));
@@ -470,6 +487,7 @@ fn parse_singbox_tls(value: Option<&Value>) -> Option<Vec<OptionEntry>> {
         {
             return None;
         }
+        push_option(&mut entries, "tls_utls", object.get("utls")?);
         if utls.get("enabled").and_then(Value::as_bool) == Some(true) {
             push_string_option(&mut entries, "fp", utls.get("fingerprint"));
         }
@@ -499,6 +517,7 @@ fn parse_singbox_tls(value: Option<&Value>) -> Option<Vec<OptionEntry>> {
         {
             return None;
         }
+        push_option(&mut entries, "tls_reality", object.get("reality")?);
         if reality.get("enabled").and_then(Value::as_bool) == Some(true) {
             entries.retain(|entry| entry.key != "security");
             entries.push(OptionEntry {
@@ -1211,6 +1230,11 @@ mod singbox_tls_schema_tests {
         );
         assert!(parse_singbox(&string_pem).is_some(), "single-string PEM config");
         for key in [
+            "tls_enabled",
+            "tls_insecure",
+            "tls_disable_sni",
+            "tls_utls",
+            "tls_reality",
             "tls_engine",
             "tls_min_version",
             "tls_max_version",
