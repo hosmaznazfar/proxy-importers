@@ -362,3 +362,7 @@ Corrected two over-restrictive assumptions: `x-padding-key` and `x-padding-metho
 
 - The Apple/Windows engine fixture no longer includes `certificate_sha256`, which was added in sing-box 1.15.0 and is outside the importer’s 1.14.10 target. The fixture retains supported common TLS settings; the engine validator continues to reject unsupported active features.
 - For the Go engine, an empty `spoof` disables SNI spoofing; `spoof_method` alone does not activate it and remains a valid inert setting. Apple/Windows reject any non-empty `spoof` or `spoof_method`, as required by the tagged system-engine validator.
+
+### Mihomo XHTTP root-option validation placement correction — 2026-12-20
+
+Moved numeric range and session-ID-space checks to the top-level `xhttp-opts` validator. Previously they were mistakenly nested under `download-settings`, so malformed root `x-padding-bytes` ranges and insufficient root session tables were accepted. Existing negative fixtures now exercise the correct validation path; no constraints were relaxed. Maintainer verification pending.
