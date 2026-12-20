@@ -177,7 +177,7 @@ TUIC v4 token authentication and TUIC v5 UUID/password authentication are now di
 
 ### Mihomo Snell v1.19.34 schema audit — Steps 301–330
 
-The validator now follows the tagged v1.19.34 `SnellOption` schema: versions 1–6 with the transport's v1 default; required non-empty `psk`; no `userkey` or password alias (those are not fields in this version's outbound option type); and v6 PSK length of 12–255 bytes. UDP and reuse are rejected only when enabled below their supported versions, while explicit false remains valid. v6 mode values and mode-specific HTTP/TLS/ShadowTLS/Restls/JLS obfuscation fields are checked, including ALPN values. Source options are normalized/preserved only; no Snell client or server compatibility is claimed. Local maintainer verification is pending.
+The validator now follows the tagged v1.19.34 `SnellOption` schema: versions 1–6 with the transport's v1 default; required non-empty `psk`; no `userkey` or password alias (those are not fields in this version's outbound option type); and v6 PSK length of 12–255 bytes. UDP and reuse are rejected only when enabled below their supported versions, while explicit false remains valid. v6 mode values and mode-specific HTTP/TLS/ShadowTLS/Restls/JLS obfuscation fields are checked, including ALPN values. Source options are normalized/preserved only; no Snell client or server compatibility is claimed. The maintainer confirms the focused Snell regression, Mihomo importer tests, formatting, full workspace all-target/all-feature tests and warning-denied Clippy passed. Steps 301–330 are maintainer-verified.
 
 ### Mihomo Mieru validation
 
