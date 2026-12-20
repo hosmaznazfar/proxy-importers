@@ -214,3 +214,8 @@ The shared outbound parser now checks `interface-name`, `routing-mark`, `tfo`, a
 ### Mihomo common dialer-proxy reference (Step 36)
 
 The common `dialer-proxy` value now requires a non-empty control-free string. The importer preserves the reference but does not resolve the referenced proxy/group or execute a chain. Maintainer verification pending.
+
+
+### Mihomo tunnel remote DNS options (Step 37)
+
+WireGuard, MASQUE and OpenVPN now accept typed `remote-dns-resolve` and `dns` fields only in their documented protocol contexts. The DNS list is preserved as structured data; resolver URLs, reachability and actual remote DNS behavior are not tested. Maintainer verification pending.
