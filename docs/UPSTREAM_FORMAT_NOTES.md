@@ -322,3 +322,12 @@ Primary references: [Mihomo WireGuard](https://wiki.metacubex.one/en/config/prox
 
 - `remote-dns-resolve` is a boolean and `dns` is a non-empty sequence of non-empty strings when supplied.
 - These fields are admitted only for WireGuard, MASQUE and OpenVPN, where the upstream docs define them. DNS URI semantics and remote resolution are not executed or verified.
+
+
+## 22. Mihomo sing-mux option envelope
+
+Primary reference: [Mihomo common proxy fields](https://wiki.metacubex.one/en/config/proxies/).
+
+- The optional `smux` mapping accepts only the documented enabled/protocol/limits/statistic/only-tcp/padding/brutal-opts keys.
+- `enabled`, `statistic`, `only-tcp`, and `padding` are booleans; protocol is limited to `smux`, `yamux`, or `h2mux`.
+- This increment validates the outer envelope and basic types; numeric limits and brutal bandwidth settings are tracked separately.
