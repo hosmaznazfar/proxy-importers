@@ -137,6 +137,10 @@ pub fn parse_profile_detailed(input: &str) -> Result<ParsedProfile, ProfileError
                         && !sing_box::valid_singbox_openvpn_client_endpoint(&Value::Object(
                             endpoint.clone(),
                         )))
+                    || (endpoint.get("type").and_then(Value::as_str) == Some("wireguard")
+                        && !sing_box::valid_singbox_wireguard_endpoint(&Value::Object(
+                            endpoint.clone(),
+                        )))
             })
         {
             return Err(ProfileError::InvalidProfileSection);
