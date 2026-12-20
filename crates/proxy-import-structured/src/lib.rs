@@ -241,6 +241,35 @@ pub fn parse_profile_detailed(input: &str) -> Result<ParsedProfile, ProfileError
         }
     }
     #[cfg(feature = "sing-box")]
+    if root.get("certificate").is_some_and(|value| {
+        value.as_object().is_none_or(|value| !sing_box::valid_singbox_certificate_options(&Value::Object(value.clone())))
+    }) {
+        return Err(ProfileError::InvalidProfileSection);
+    }
+    #[cfg(feature = "sing-box")]
+    if root.get("log").is_some_and(|value| {
+        value.as_object().is_none_or(|value| !sing_box::valid_singbox_log_options(&Value::Object(value.clone())))
+    }) {
+        return Err(ProfileError::InvalidProfileSection);
+    }
+    #[cfg(feature = "sing-box")]
+    if root.get("ntp").is_some_and(|value| {
+        value.as_object().is_none_or(|value| !sing_box::valid_singbox_ntp_options(&Value::Object(value.clone())))
+    }) {
+        return Err(ProfileError::InvalidProfileSection);
+    }
+    #[cfg(feature = "sing-box")]
+    if let Some(namespaces) = root.get("network_namespaces") {
+        let namespaces = namespaces.as_array().ok_or(ProfileError::InvalidProfileSection)?;
+        let mut tags = std::collections::BTreeSet::new();
+        if namespaces.iter().any(|namespace| {
+            let Some(tag) = namespace.get("tag").and_then(Value::as_str) else { return true; };
+            !tags.insert(tag.to_owned()) || !sing_box::valid_singbox_network_namespace(namespace)
+        }) {
+            return Err(ProfileError::InvalidProfileSection);
+        }
+    }
+    #[cfg(feature = "sing-box")]
     if root.get("dns").is_some_and(|dns| !dns.is_object()) {
         return Err(ProfileError::InvalidProfileSection);
     }
@@ -2869,6 +2898,61 @@ mod tests {
             r#"{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"bad.invalid","port":443,"users":[{"id":"fixture"}]}]},"streamSettings":{"sockopt":"mark"}}]}"#,
         ] {
             assert!(parse_profile(invalid).unwrap().is_empty());
+        }
+    }
+
+    #[cfg(feature = "sing-box")]
+    #[test]
+    fn singbox_root_certificate_log_ntp_and_namespace_sections_are_validated() {
+        let valid = r#"{
+            "outbounds": [],
+            "certificate": {
+                "store": "mozilla",
+                "certificate": ["-----BEGIN CERTIFICATE-----\\nfixture\\n-----END CERTIFICATE-----"],
+                "certificate_path": ["/etc/ssl/custom.pem"],
+                "certificate_directory_path": "/etc/ssl/custom"
+            },
+            "log": {"disabled": false, "level": "warning", "output": "/tmp/sing-box.log", "timestamp": true},
+            "ntp": {
+                "enabled": true,
+                "server": "time.example.invalid",
+                "server_port": 123,
+                "interval": "30m",
+                "write_to_system": false,
+                "connect_timeout": "5s",
+                "detour": "proxy-out"
+            },
+            "network_namespaces": [
+                {"tag": "existing-netns", "path": "/run/netns/example"},
+                {"type": "unshare", "tag": "private-netns", "pid_file": "/tmp/netns.pid"}
+            ]
+        }"#;
+        let importer = StructuredJsonImporter;
+        let input = ImportInput { name: Some("sing-box-root-sections.json"), bytes: valid.as_bytes() };
+        let document = importer.import(&input, &ImportOptions::default()).expect("root sections should be archived");
+        let profile = document.profile.expect("profile should be archived");
+        let fields = &profile.sections["sing-box"].fields;
+        assert_eq!(fields["certificate"]["store"], "mozilla");
+        assert_eq!(fields["log"]["level"], "warning");
+        assert_eq!(fields["ntp"]["server"], "time.example.invalid");
+        assert_eq!(fields["network_namespaces"].as_array().unwrap().len(), 2);
+
+        for malformed in [
+            r#"{"outbounds":[],"certificate":{"store":"invalid"}}"#,
+            r#"{"outbounds":[],"certificate":{"certificate":[1]}}"#,
+            r#"{"outbounds":[],"certificate":{"unknown":true}}"#,
+            r#"{"outbounds":[],"log":{"level":"verbose"}}"#,
+            r#"{"outbounds":[],"log":{"timestamp":"yes"}}"#,
+            r#"{"outbounds":[],"ntp":{"server":"time.example.invalid","server_port":65536}}"#,
+            r#"{"outbounds":[],"ntp":{"server":"bad host"}}"#,
+            r#"{"outbounds":[],"ntp":{"server":"time.example.invalid","interval":"forever"}}"#,
+            r#"{"outbounds":[],"network_namespaces":[{"tag":"ns"}]}"#,
+            r#"{"outbounds":[],"network_namespaces":[{"tag":"ns","path":"/run/netns/a"},{"tag":"ns","path":"/run/netns/b"}]}"#,
+            r#"{"outbounds":[],"network_namespaces":[{"type":"unknown","tag":"ns"}]}"#,
+            r#"{"outbounds":[],"network_namespaces":[{"type":"unshare","tag":"ns","path":"/run/netns/a"}]}"#
+        ] {
+            let input = ImportInput { name: Some("invalid-sing-box-root-sections.json"), bytes: malformed.as_bytes() };
+            assert!(importer.import(&input, &ImportOptions::default()).is_err(), "unexpectedly accepted: {malformed}");
         }
     }
 
