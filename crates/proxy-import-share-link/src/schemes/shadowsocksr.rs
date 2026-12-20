@@ -35,11 +35,8 @@ pub fn parse(input: &str) -> Result<ProxyNode, ParseError> {
         .ok_or(ParseError::InvalidCredentials)?;
     let obfs = fields.next().ok_or(ParseError::InvalidCredentials)?;
     let obfs = if obfs.is_empty() { "plain" } else { obfs };
-    let password_encoded = fields
-        .next()
-        .ok_or(ParseError::InvalidCredentials)?
-        .strip_suffix('/')
-        .unwrap_or_else(|| fields.as_str());
+    let password_field = fields.next().ok_or(ParseError::InvalidCredentials)?;
+    let password_encoded = password_field.strip_suffix('/').unwrap_or(password_field);
     if server.is_empty() || server.chars().any(|character| character.is_whitespace() || character.is_control()) {
         return Err(ParseError::MissingServerOrPort);
     }
