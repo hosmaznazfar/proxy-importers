@@ -1574,6 +1574,9 @@ fn valid_tuic_fields(v: &Value) -> Option<()> {
             return None;
         }
     }
+    // YAML positive integers may be represented as u64 even when they
+    // fit Mihomo's signed Go int fields. Accept either representation while
+    // rejecting values outside the source int64 range.
     for key in [
         "heartbeat-interval",
         "request-timeout",
@@ -1585,12 +1588,15 @@ fn valid_tuic_fields(v: &Value) -> Option<()> {
         "max-datagram-frame-size",
         "udp-over-stream-version",
     ] {
-        if v.get(key).is_some_and(|value| value.as_i64().is_none()) {
+        if v.get(key).is_some_and(|value| {
+            value.as_i64().is_none()
+                && value.as_u64().is_none_or(|number| number > i64::MAX as u64)
+        }) {
             return None;
         }
     }
     if v.get("udp-over-stream-version")
-        .and_then(Value::as_i64)
+        .and_then(|value| value.as_i64().or_else(|| value.as_u64().map(|n| n as i64)))
         .is_some_and(|version| !matches!(version, 0..=2))
     {
         return None;
