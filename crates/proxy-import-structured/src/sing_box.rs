@@ -961,12 +961,12 @@ fn valid_singbox_wireguard_peer(value: &Value) -> bool {
     let Some(allowed_ips) = value.get("allowed_ips") else {
         return false;
     };
-    let allowed_count = match allowed_ips {
-        Value::String(prefix) => usize::from(!prefix.is_empty()),
-        Value::Array(prefixes) => prefixes.len(),
+    let allowed_nonempty = match allowed_ips {
+        Value::String(prefix) => !prefix.is_empty(),
+        Value::Array(prefixes) => !prefixes.is_empty(),
         _ => return false,
     };
-    if allowed_count == 0 || !valid_singbox_listable_prefixes(Some(allowed_ips)) {
+    if !allowed_nonempty || !valid_singbox_listable_prefixes(Some(allowed_ips)) {
         return false;
     }
     value.get("reserved").is_none_or(|reserved| match reserved {
@@ -1024,12 +1024,12 @@ pub(super) fn valid_singbox_wireguard_endpoint(value: &Value) -> bool {
     let Some(addresses) = value.get("address") else {
         return false;
     };
-    let address_count = match addresses {
-        Value::String(prefix) => usize::from(!prefix.is_empty()),
-        Value::Array(prefixes) => prefixes.len(),
+    let address_nonempty = match addresses {
+        Value::String(prefix) => !prefix.is_empty(),
+        Value::Array(prefixes) => !prefixes.is_empty(),
         _ => return false,
     };
-    if address_count == 0 || !valid_singbox_listable_prefixes(Some(addresses)) {
+    if !address_nonempty || !valid_singbox_listable_prefixes(Some(addresses)) {
         return false;
     }
     if value.get("peers").is_some_and(|peers| {
