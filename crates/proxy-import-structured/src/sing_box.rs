@@ -625,13 +625,17 @@ fn valid_singbox_openvpn_tls(value: &Value) -> bool {
         return false;
     }
     value.get("control_wrap").is_none_or(|control| {
-        let has_options = ["type", "key", "key_path", "direction"]
-            .iter()
-            .any(|key| control.get(*key).is_some());
+        let direction = control.get("direction").and_then(Value::as_str).unwrap_or("");
+        let has_options = !kind.is_empty() || key_set || path_set || !direction.is_empty();
         let kind = control.get("type").and_then(Value::as_str).unwrap_or("");
         let key_set = control.get("key").is_some_and(|key| match key {
             Value::String(value) => !value.is_empty(),
-            Value::Array(values) => !values.is_empty() && values.iter().all(Value::is_string),
+            Value::Array(values) => {
+                !values.is_empty()
+                    && values.iter().all(|value| {
+                        value.as_str().is_some_and(|value| !value.is_empty())
+                    })
+            },
             _ => false,
         });
         let path_set = control
