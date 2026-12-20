@@ -1415,7 +1415,7 @@ fixture-password
             let input = format!(
                 "client\nproto {alias}\nremote vpn.example 1194\n<ca>\nca\n</ca>\n<auth-user-pass>\nuser\npass\n</auth-user-pass>\n"
             );
-            let (nodes, ignored) = parse_profile_detailed(input).unwrap();
+            let (nodes, ignored) = parse_profile_detailed(&input).unwrap();
             assert_eq!(
                 nodes[0].option("proto").and_then(Value::as_str),
                 Some(expected),
