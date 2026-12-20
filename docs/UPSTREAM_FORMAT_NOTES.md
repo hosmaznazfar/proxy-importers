@@ -157,3 +157,9 @@ The modern HC decoder's 2,000-section guard is mapped by the cleartext integrati
 - Official [Mihomo Hysteria](https://wiki.metacubex.one/en/config/proxies/hysteria/) and [Hysteria2](https://wiki.metacubex.one/en/config/proxies/hysteria2/) references document the `ports` field as enabling port hopping.
 - The official [Mihomo Port Ranges grammar](https://wiki.metacubex.one/en/handbook/syntax/) defines `-` for ranges and `/` or `,` for separating multiple ports/ranges.
 - The importer now validates single ports and inclusive ascending ranges in the 1–65535 range for both protocol variants. The source string remains intact; no remote reachability or core runtime compatibility is inferred.
+
+
+### Step 18 — Mihomo Hysteria mutual-TLS pairing
+
+- The official [Mihomo TLS configuration reference](https://wiki.metacubex.one/en/config/proxies/tls/) specifies that `certificate` enables mTLS only when used with `private-key`, and `private-key` likewise requires the matching certificate.
+- The importer now enforces string types and paired non-empty configuration for Hysteria v1 and Hysteria2. It deliberately does not read path values, parse PEM, or assert that the certificate and key cryptographically match.

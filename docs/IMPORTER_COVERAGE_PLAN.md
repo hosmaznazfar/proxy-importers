@@ -310,3 +310,6 @@ Append one entry for each meaningful implementation commit. Record the repositor
 
 
 | 2026-12-20 | Step 17 | Validate Mihomo Hysteria v1/v2 port-jump lists using the documented single-port and inclusive-range grammar with comma or slash separators | Pending maintainer verification | Cross-checked against the official Mihomo Hysteria/Hysteria2 references and shared Port Ranges grammar. The importer validates 1–65535 bounds, ascending ranges, and non-empty list elements; it does not attempt to validate remote server availability. |
+
+
+| 2026-12-20 | Step 18 | Enforce Mihomo Hysteria v1/v2 mutual-TLS certificate/private-key pairing and string types | Pending maintainer verification | Cross-checked against the official shared Mihomo TLS field reference, which states that client certificate and matching private key must both be provided. Empty/unconfigured pairs remain allowed; no certificate parsing or private-key cryptographic validation is claimed. |

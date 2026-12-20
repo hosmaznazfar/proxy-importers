@@ -587,6 +587,10 @@ mod tests {
             "ports: 8443-443",
             "ports: 65536",
             "ports: 443-",
+            "certificate: synthetic-cert",
+            "private-key: [invalid]",
+            "certificate: synthetic-cert",
+            "private-key: ''",
             "obfs: unknown",
             "obfs: gecko",
             "bbr-profile: turbo",
@@ -671,6 +675,9 @@ mod tests {
             "recv-window-conn: -1",
             "recv-window: invalid",
             "ca: [invalid]",
+            "certificate: synthetic-cert",
+            "certificate: synthetic-cert\\n    private-key: ''",
+            "private-key: synthetic-key",
             "auth-str: 123",
         ] {
             let yaml = format!(

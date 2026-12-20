@@ -148,3 +148,8 @@ The importer now validates optional interface ListenPort as uint16, FwMark as `o
 ### Mihomo Hysteria port-jump grammar (Step 17)
 
 Hysteria v1 and Hysteria2 `ports` values now receive structural validation instead of string-type checking alone. The parser accepts individual ports and ascending inclusive ranges, with comma or slash separators, and rejects empty items, malformed values, zero/out-of-range ports, and descending ranges. Original text remains preserved. Positive and negative regressions are committed; maintainer verification is pending.
+
+
+### Mihomo Hysteria client certificate pairing (Step 18)
+
+Hysteria v1 and Hysteria2 now validate the shared mTLS `certificate` and `private-key` fields together: both must be strings and either both contain non-whitespace content or neither is configured. This prevents one-sided client-certificate configuration from being treated as valid. The importer does not parse PEM, open certificate paths, verify key correspondence, or expose key contents in diagnostics. Positive and negative regressions are committed; maintainer verification is pending.

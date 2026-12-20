@@ -426,7 +426,21 @@ fn valid_port_ranges(value: &str) -> bool {
         })
 }
 
+fn valid_client_certificate_pair(v: &Value) -> Option<()> {
+    for key in ["certificate", "private-key"] {
+        if v.get(key).is_some_and(|value| !value.is_string()) {
+            return None;
+        }
+    }
+    let certificate = v.get("certificate").and_then(Value::as_str);
+    let private_key = v.get("private-key").and_then(Value::as_str);
+    let certificate_set = certificate.is_some_and(|value| !value.trim().is_empty());
+    let private_key_set = private_key.is_some_and(|value| !value.trim().is_empty());
+    (certificate_set == private_key_set).then_some(())
+}
+
 fn valid_hysteria2_fields(v: &Value) -> Option<()> {
+    valid_client_certificate_pair(v)?;
     for key in [
         "ports",
         "up",
@@ -539,6 +553,7 @@ fn valid_hysteria2_fields(v: &Value) -> Option<()> {
 }
 
 fn valid_hysteria_fields(v: &Value) -> Option<()> {
+    valid_client_certificate_pair(v)?;
     if v.get("auth").is_some() && v.get("auth-str").is_some() {
         return None;
     }
