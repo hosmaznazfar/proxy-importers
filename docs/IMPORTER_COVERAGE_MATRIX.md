@@ -440,3 +440,8 @@ The generic share-link parser applies default port 443 for both `naive+https` an
 ### Hysteria2 URI update (2026-12-20)
 
 Share-link parsing now applies the documented port-443 default for `hysteria2://` and `hy2://`, and preserves Realm token/auth/path semantics for `hysteria2+realm` and `hysteria2+realm+http`. Realm userinfo is no longer misclassified as the Hysteria password. Multi-port authority syntax remains an explicit gap.
+
+
+### Hysteria2 port-hopping URI update (2026-12-20)
+
+Hysteria2 share links now parse comma-separated ports and ranges, retaining the complete value in `uri_server_ports` and using the first port as the model's numeric port. An explicit compatibility warning states that destination adapters must consume this source-native value to provide port hopping. Realm multi-port remains unsupported as specified upstream.
