@@ -2737,7 +2737,7 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
             .and_then(|peers| peers.first())
             .and_then(|peer| peer.get("public-key"))
             .or_else(|| v.get("public-key")),
-        Protocol::Snell => v.get("userkey"),
+        Protocol::Snell => None,
         Protocol::Ssh | Protocol::Mieru | Protocol::TrustTunnel => v.get("username"),
         Protocol::Masque => v.get("public-key"),
         Protocol::ShadowQuic => v.get("username"),
