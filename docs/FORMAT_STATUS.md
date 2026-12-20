@@ -531,3 +531,8 @@ Generic share-link parsing now preserves non-root URI path segments as a source-
 ## Share-link SOCKS URI semantics — Steps 751–780 (2026-12-20)
 
 SOCKS URI aliases now preserve explicit SOCKS5 version for `socks5://` and `socks5h://`; SOCKS5h additionally records remote DNS. Existing SOCKS4 and SOCKS4a version distinctions remain intact. Semantics were checked against curl's official proxy URI documentation. Local maintainer verification pending. Implementation and regression: `400439e9`.
+
+
+## NaiveProxy share-link defaults — Steps 781–810 (2026-12-20)
+
+The generic URI parser now applies the documented default port 443 for `naive+https://` and `naive+quic://` when omitted, preserving explicit ports. Query options and fragments remain preserved; protocol-specific padding/header interpretation and chain execution are not claimed. Local maintainer verification pending. Implementation and regression: `15fb7199`.
