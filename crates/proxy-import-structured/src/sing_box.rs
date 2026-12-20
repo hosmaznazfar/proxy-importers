@@ -588,6 +588,7 @@ fn parse_singbox_transport(value: Option<&Value>, protocol: Protocol) -> Option<
             "ping_timeout",
         ][..],
         "httpupgrade" => &["type", "host", "path", "headers"][..],
+        "quic" => &["type"][..],
         _ => return None,
     };
     if !has_only_keys(transport, allowed) {
@@ -710,6 +711,7 @@ fn parse_singbox_transport(value: Option<&Value>, protocol: Protocol) -> Option<
                 });
             }
         }
+        "quic" => {}
         "httpupgrade" => {
             if !optional_string(object.get("host"))
                 || !optional_string(object.get("path"))
@@ -1585,6 +1587,23 @@ mod singbox_tls_schema_tests {
             assert!(parse_singbox(&outbound).is_none());
         }
     }
+    #[test]
+    fn singbox_quic_transport_accepts_only_its_empty_option_schema() {
+        for protocol in ["vless", "vmess"] {
+            let valid = serde_json::json!({
+                "type": protocol,
+                "server": "quic-transport.fixture.invalid",
+                "server_port": 443,
+                "uuid": "synthetic-quic-transport",
+                "transport": {"type": "quic"}
+            });
+            assert!(parse_singbox(&valid).is_some(), "{protocol}");
+            let mut invalid = valid;
+            invalid["transport"]["path"] = Value::String("/extra".into());
+            assert!(parse_singbox(&invalid).is_none(), "{protocol} extra QUIC field");
+        }
+    }
+
     #[test]
     fn singbox_websocket_headers_preserve_custom_fields_and_reject_invalid_values() {
         let valid = serde_json::json!({
