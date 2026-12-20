@@ -1036,6 +1036,16 @@ mod singbox_tls_schema_tests {
             outbound["tls"][key] = invalid;
             assert!(parse_singbox(&outbound).is_none(), "accepted invalid {key}");
         }
+
+        let mut missing_key = base.clone();
+        missing_key["tls"].as_object_mut().unwrap().remove("client_key");
+        missing_key["tls"].as_object_mut().unwrap().remove("client_key_path");
+        assert!(parse_singbox(&missing_key).is_none());
+
+        let mut missing_certificate = base.clone();
+        missing_certificate["tls"].as_object_mut().unwrap().remove("client_certificate");
+        missing_certificate["tls"].as_object_mut().unwrap().remove("client_certificate_path");
+        assert!(parse_singbox(&missing_certificate).is_none());
     }
 
     #[test]
