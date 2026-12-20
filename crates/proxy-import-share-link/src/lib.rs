@@ -103,7 +103,6 @@ pub fn parse_proxy_url_with_warnings(
         | Protocol::Hysteria
         | Protocol::Tuic
         | Protocol::AnyTls
-        | Protocol::Socks
         | Protocol::Http
         | Protocol::Naive
         | Protocol::WireGuard
@@ -123,6 +122,12 @@ pub fn parse_proxy_url_with_warnings(
         | Protocol::MasterDns
         | Protocol::PingTunnel
         | Protocol::Chain => schemes::uri::parse(input, protocol).map(|node| (node, None)),
+        Protocol::Socks => match schemes::uri::parse(input, protocol) {
+            Ok(node) => Ok((node, None)),
+            Err(uri_error) => parse_v2rayn_legacy_socks(input)
+                .map(|node| (node, None))
+                .map_err(|_| uri_error),
+        },
         Protocol::ShadowsocksR => schemes::shadowsocksr::parse(input).map(|node| (node, None)),
     }
 }
@@ -225,6 +230,57 @@ fn report_nodes(nodes: &[ProxyNode], report: &mut proxy_import_report::ImportRep
 }
 
 
+
+
+fn parse_v2rayn_legacy_socks(input: &str) -> Result<ProxyNode, ParseError> {
+    let (scheme, payload) = input.split_once("://").ok_or(ParseError::MalformedUrl)?;
+    if !scheme.eq_ignore_ascii_case("socks") {
+        return Err(ParseError::MalformedUrl);
+    }
+    let (payload, fragment) = payload.split_once('#').map_or((payload, None), |parts| parts);
+    if payload.contains('?') || payload.is_empty() {
+        return Err(ParseError::MalformedUrl);
+    }
+    let decoded = base64::engine::general_purpose::URL_SAFE
+        .decode(payload)
+        .or_else(|_| base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(payload))
+        .or_else(|_| base64::engine::general_purpose::STANDARD.decode(payload))
+        .or_else(|_| base64::engine::general_purpose::STANDARD_NO_PAD.decode(payload))
+        .map_err(|_| ParseError::InvalidCredentials)?;
+    let decoded = String::from_utf8(decoded).map_err(|_| ParseError::InvalidCredentials)?;
+    let (userinfo, endpoint) = decoded.split_once('@').ok_or(ParseError::InvalidCredentials)?;
+    if endpoint.contains('@') {
+        return Err(ParseError::InvalidCredentials);
+    }
+    let (username, password) = userinfo.split_once(':').ok_or(ParseError::InvalidCredentials)?;
+    if username.contains(':') || password.contains(':') {
+        return Err(ParseError::InvalidCredentials);
+    }
+    let (server, port) = endpoint.rsplit_once(':').ok_or(ParseError::MissingServerOrPort)?;
+    if server.is_empty() || server.chars().any(|character| character.is_whitespace() || character.is_control()) {
+        return Err(ParseError::MissingServerOrPort);
+    }
+    let port = port.parse::<u16>().ok().filter(|port| *port != 0).ok_or(ParseError::InvalidPort)?;
+    let name = fragment
+        .and_then(|fragment| percent_encoding::percent_decode_str(fragment).decode_utf8().ok())
+        .map(|fragment| fragment.into_owned())
+        .filter(|name| !name.is_empty());
+    let mut options = std::collections::BTreeMap::new();
+    options.insert("socks_version".into(), "5".into());
+    Ok(ProxyNode::new(
+        Protocol::Socks,
+        server.to_ascii_lowercase(),
+        port,
+        name,
+        (!username.is_empty()).then(|| SecretString::new(username.to_owned())),
+        (!password.is_empty()).then(|| SecretString::new(password.to_owned())),
+        options,
+        SecretString::new(input),
+    ).with_option_entries(vec![OptionEntry {
+        key: "socks_version".into(),
+        value: Value::String("5".into()),
+    }]))
+}
 
 fn parse_v2rayn_internal_url(input: &str) -> Result<(ProxyNode, Option<&'static str>), ParseError> {
     let (_, payload) = input.split_once("://").ok_or(ParseError::MalformedUrl)?;
@@ -690,6 +746,37 @@ impl Importer for ShareLinkImporter {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn imports_v2rayn_legacy_base64_socks_uri() {
+        let payload = "username:password@socks.example.invalid:1080";
+        let encoded = base64::engine::general_purpose::URL_SAFE.encode(payload);
+        let uri = format!("socks://{encoded}#legacy%20socks");
+        let (node, warning) = parse_proxy_url_with_warnings(&uri).unwrap();
+        assert_eq!(node.protocol, Protocol::Socks);
+        assert_eq!(node.server, "socks.example.invalid");
+        assert_eq!(node.port, 1080);
+        assert_eq!(node.name.as_deref(), Some("legacy socks"));
+        assert_eq!(node.identity.as_ref().map(SecretString::expose), Some("username"));
+        assert_eq!(node.secret.as_ref().map(SecretString::expose), Some("password"));
+        assert_eq!(node.option("socks_version"), Some(&serde_json::json!("5")));
+        assert!(warning.is_none());
+    }
+
+    #[test]
+    fn rejects_malformed_v2rayn_legacy_socks_payloads() {
+        for payload in [
+            "missing-at",
+            "username:password@socks.example.invalid",
+            "username:password@socks.example.invalid:0",
+            "username:password@host:1080@extra",
+            "username:password:extra@host:1080",
+        ] {
+            let encoded = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(payload);
+            let uri = format!("socks://{encoded}");
+            assert!(parse_v2rayn_legacy_socks(&uri).is_err(), "{payload}");
+        }
+    }
 
     #[test]
     fn imports_v2rayn_internal_http_profile() {
