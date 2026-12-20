@@ -767,6 +767,98 @@ fn valid_hysteria_fields(v: &Value) -> Option<()> {
     Some(())
 }
 
+fn valid_wireguard_fields(v: &Value) -> Option<()> {
+    if v.get("private-key").is_some_and(|value| !value.is_string())
+        || v.get("ip").is_some_and(|value| !value.is_string())
+        || v.get("ipv6").is_some_and(|value| !value.is_string())
+        || v.get("udp").is_some_and(|value| !value.is_bool())
+        || v.get("mtu").is_some_and(|value| {
+            value.as_u64().is_none_or(|mtu| !(576..=9000).contains(&mtu))
+        })
+    {
+        return None;
+    }
+    let Some(peers) = v.get("peers") else {
+        for key in ["server", "public-key", "allowed-ips"] {
+            if v.get(key).is_some_and(|value| !value.is_string() && !value.is_sequence()) {
+                return None;
+            }
+        }
+        return Some(());
+    };
+    let peers = peers.as_sequence()?;
+    if peers.is_empty() || peers.len() > 64 {
+        return None;
+    }
+    let mut allowed_ip_sets = std::collections::BTreeSet::new();
+    for peer in peers {
+        if !has_only_keys(
+            peer,
+            &["server", "port", "public-key", "allowed-ips", "pre-shared-key", "reserved"],
+        ) {
+            return None;
+        }
+        let server = peer.get("server")?.as_str()?;
+        let public_key = peer.get("public-key")?.as_str()?;
+        let port = peer.get("port")?.as_u64()?;
+        if server.trim().is_empty()
+            || public_key.trim().is_empty()
+            || !(1..=65535).contains(&port)
+        {
+            return None;
+        }
+        let allowed = peer.get("allowed-ips")?.as_sequence()?;
+        if allowed.is_empty()
+            || allowed.iter().any(|item| item.as_str().is_none_or(str::is_empty))
+        {
+            return None;
+        }
+        let canonical = serde_json::to_string(allowed).ok()?;
+        if !allowed_ip_sets.insert(canonical) {
+            return None;
+        }
+        if peer.get("pre-shared-key").is_some_and(|value| {
+            value.as_str().is_none_or(str::is_empty)
+        }) {
+            return None;
+        }
+        if let Some(reserved) = peer.get("reserved") {
+            match reserved {
+                Value::String(value) if !value.is_empty() => {}
+                Value::Sequence(items)
+                    if items.len() == 3
+                        && items.iter().all(|item| {
+                            item.as_u64().is_some_and(|number| number <= 255)
+                        }) => {}
+                _ => return None,
+            }
+        }
+    }
+    Some(())
+}
+
+fn wireguard_endpoint(v: &Value) -> Option<(String, u16)> {
+    if let Some(peers) = v.get("peers") {
+        let first = peers.as_sequence()?.first()?;
+        let server = first.get("server")?.as_str()?.to_owned();
+        let port = parse_port(first.get("port")?)?;
+        Some((server, port))
+    } else {
+        let server = v.get("server")?.as_str()?.to_owned();
+        let port = parse_port(v.get("port")?)?;
+        Some((server, port))
+    }
+}
+
+fn wireguard_public_key(v: &Value) -> Option<&str> {
+    v.get("peers")
+        .and_then(Value::as_sequence)
+        .and_then(|peers| peers.first())
+        .and_then(|peer| peer.get("public-key"))
+        .or_else(|| v.get("public-key"))
+        .and_then(Value::as_str)
+}
+
 fn valid_tuic_fields(v: &Value) -> Option<()> {
     let token = v.get("token");
     let uuid = v.get("uuid");
@@ -1103,26 +1195,34 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
         "http" => Protocol::Http,
         _ => return None,
     };
-    let server = v.get("server")?.as_str()?.to_owned();
+    if p == Protocol::WireGuard {
+        valid_wireguard_fields(v)?;
+    }
+    let (server, port): (String, u16) = if p == Protocol::WireGuard {
+        wireguard_endpoint(v)?
+    } else {
+        let server = v.get("server")?.as_str()?.to_owned();
+        let port = if let Some(value) = v.get("port") {
+            parse_port(value)?
+        } else if p == Protocol::OpenVpn {
+            1194
+        } else if p == Protocol::Mieru {
+            let range = v.get("port-range")?.as_str()?;
+            let (start, end) = range.split_once("-")?;
+            let start: u16 = start.parse().ok()?;
+            let end: u16 = end.parse().ok()?;
+            if start == 0 || end < start {
+                return None;
+            }
+            start
+        } else {
+            return None;
+        };
+        (server, port)
+    };
     if p == Protocol::Mieru && v.get("port").is_some() && v.get("port-range").is_some() {
         return None;
     }
-    let port: u16 = if let Some(value) = v.get("port") {
-        parse_port(value)?
-    } else if p == Protocol::OpenVpn {
-        1194
-    } else if p == Protocol::Mieru {
-        let range = v.get("port-range")?.as_str()?;
-        let (start, end) = range.split_once("-")?;
-        let start: u16 = start.parse().ok()?;
-        let end: u16 = end.parse().ok()?;
-        if start == 0 || end < start {
-            return None;
-        }
-        start
-    } else {
-        return None;
-    };
     if server.trim().is_empty() || port == 0 {
         return None;
     }
@@ -1171,7 +1271,7 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
         Protocol::Vless | Protocol::Vmess | Protocol::Juicity => v.get("uuid"),
         Protocol::Tuic => v.get("token").or_else(|| v.get("uuid")),
         Protocol::ShadowsocksR => v.get("cipher"),
-        Protocol::WireGuard => v.get("public-key"),
+        Protocol::WireGuard => v.get("peers").and_then(Value::as_sequence).and_then(|peers| peers.first()).and_then(|peer| peer.get("public-key")).or_else(|| v.get("public-key")),
         Protocol::Snell => v.get("userkey"),
         Protocol::Ssh | Protocol::Mieru | Protocol::TrustTunnel => v.get("username"),
         Protocol::Masque => v.get("public-key"),
