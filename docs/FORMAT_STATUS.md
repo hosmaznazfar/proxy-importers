@@ -606,3 +606,8 @@ TUIC share links now preserve UUID/password credentials separately, normalize co
 ## Hysteria2 URI option aliases — Steps 1201–1230 (2026-12-20)
 
 Hysteria2 URI parsing now normalizes insecure, pinSHA256/pcs precedence, obfs-password, mport and Gecko packet-size aliases. Gecko defaults are 512/1200; pinSHA256 fallback follows v2rayN's insecure behavior while explicit pcs takes precedence. Original query entries remain preserved. Local maintainer verification pending. Implementation and regression: `f8f1c688`.
+
+
+## Hysteria v1 URI normalization — Steps 1231–1260 (2026-12-20)
+
+Hysteria v1 URI parsing now defaults protocol to udp, normalizes peer/SNI, up/down bandwidth aliases, obfsParam and insecure=1. Import reports warnings for missing/non-positive required bandwidth or undocumented protocol/obfs values. Auth remains in SecretString and Hysteria v1 remains distinct from Hysteria2. Local maintainer verification pending. Parser: `d4faf8e9`; report warning: `7303436a`.
