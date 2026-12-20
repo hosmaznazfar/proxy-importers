@@ -724,3 +724,5 @@ Updated legacy structured-importer fixtures to use source-valid encodings now re
 
 
 Xray fixture follow-up: the advanced TLS fixture's ECH server-key payload now contains a complete uint16-length-prefixed key/config pair (not a truncated record). The REALITY/TLS test checks `pinnedPeerCertSha256` through the established `pcs` mapped option; it is intentionally not duplicated in the namespaced advanced-TLS object. This preserves existing adapter-facing option mapping.
+
+Xray ECH fixture byte-level correction: the minimal framed record `[0,1,1,0,1,2]` is Base64 `AAEBAAEC` (one-byte private key followed by a one-byte ECH config). The previous fixture literal did not encode the complete framing accepted by `valid_xray_ech_server_keys`; both the input and preservation expectation now use `AAEBAAEC`.
