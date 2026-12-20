@@ -75,7 +75,7 @@ fn sections(t: &str) -> Result<Vec<Section>, &'static str> {
         let key = k.trim().to_ascii_lowercase();
         if matches!(
             key.as_str(),
-            "postup" | "postdown" | "preup" | "predown" | "saveconfig"
+            "postup" | "postdown" | "preup" | "predown"
         ) {
             return Err("configuration contains a prohibited command/hook directive");
         }
