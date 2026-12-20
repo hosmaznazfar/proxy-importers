@@ -1577,6 +1577,43 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_smux_envelope_and_boolean_fields_are_validated() {
+        let valid = r#"proxies:
+  - name: smux-valid
+    type: vless
+    server: smux.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    smux:
+      enabled: true
+      protocol: yamux
+      statistic: false
+      only-tcp: true
+      padding: true
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(parsed.nodes[0].option("smux")["protocol"], "yamux");
+
+        for fields in [
+            "protocol: unknown",
+            "enabled: yes",
+            "statistic: 1",
+            "only-tcp: 'true'",
+            "padding: []",
+            "unexpected: true",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-smux\n    type: vless\n    server: smux.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    smux:\n      {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+    }
+
+    #[test]
     fn mihomo_remote_dns_options_are_scoped_and_typed() {
         let valid = r#"proxies:
   - name: wg-remote-dns
