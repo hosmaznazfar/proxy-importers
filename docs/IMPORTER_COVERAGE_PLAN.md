@@ -805,3 +805,42 @@ Xray's tagged `TCPConfig.header` is raw JSON decoded by a discriminator loader w
 | 270 | Cross-field regressions | Cover defaults, signed scalar types, window relationships, and preservation together. |
 
 The quic-go source independently substitutes defaults for each zero receive-window field and clamps only the maximum receive-window fields to its QUIC-varint maximum. Its config validation does not compare initial and maximum receive-window values. The importer therefore validates source integer types and preserves the supplied values rather than imposing a stricter relationship. Signed Hysteria2 controls are type-checked against the source Go int representation; negative values are retained as source data, not endorsed as valid runtime tuning. Evidence is recorded in UPSTREAM_FORMAT_NOTES.md.
+
+## Step 12 — Mihomo TUIC authentication and QUIC option schema (Steps 271–300, 2026-12-20)
+
+**Status:** implementation and regression coverage committed; maintainer verification pending. The audit is pinned to Mihomo v1.19.34 `adapter/outbound/tuic.go` and its tagged configuration example. It aligns TUIC v4/v5 credential ownership, validates optional client fields by their source Go types, and accepts documented zero values that select upstream defaults.
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 271 | TUIC option inventory | Compare the importer against the tagged TuicOption struct. |
+| 272 | TUIC v4 token ownership | Accept a non-empty token without UUID/password. |
+| 273 | TUIC v4 conflict rejection | Reject token combined with either v5 credential. |
+| 274 | TUIC v5 credential ownership | Require non-empty UUID and password when token is absent. |
+| 275 | Server IP override | Validate ip as a string and preserve it. |
+| 276 | ALPN list | Validate ALPN as a string sequence. |
+| 277 | TLS identity strings | Validate SNI, fingerprint and name-cert-verify types. |
+| 278 | Client certificate pair | Reuse the shared certificate/private-key pair validator. |
+| 279 | ECH options | Reuse the shared ECH options validator. |
+| 280 | TLS boolean options | Validate disable-sni and skip-cert-verify booleans. |
+| 281 | QUIC behavior booleans | Validate reduce-rtt, fast-open and disable-mtu-discovery. |
+| 282 | UDP-over-stream boolean | Validate the private extension as boolean. |
+| 283 | Heartbeat integer | Validate heartbeat-interval using the source Go int representation. |
+| 284 | Heartbeat zero default | Accept zero and non-positive values; upstream substitutes its default for values <= 0. |
+| 285 | Request timeout integer | Validate request-timeout using the source Go int representation. |
+| 286 | Request timeout zero default | Accept zero; upstream substitutes its default. |
+| 287 | UDP packet-size integer | Validate max-udp-relay-packet-size as source Go int. |
+| 288 | UDP packet-size zero default | Accept zero; upstream substitutes its default. |
+| 289 | Open-stream integer | Validate max-open-streams as source Go int. |
+| 290 | Open-stream zero default | Accept zero; upstream substitutes its default. |
+| 291 | Congestion window integer | Validate cwnd as source Go int and preserve zero default. |
+| 292 | Receive-window integers | Validate recv-window and recv-window-conn as source Go int. |
+| 293 | Receive-window zero defaults | Accept zero and preserve the source value; upstream applies protocol-specific defaults. |
+| 294 | Datagram frame size | Validate max-datagram-frame-size as source Go int and preserve zero default. |
+| 295 | UDP-over-stream version | Accept source values 0, 1 and 2; reject unsupported versions. |
+| 296 | Relay mode enum | Retain native/quic validation. |
+| 297 | Congestion enum | Retain cubic/new_reno/bbr validation. |
+| 298 | BBR profile enum | Retain standard/conservative/aggressive validation. |
+| 299 | Full source option preservation | Keep the typed TUIC source options available without activating a QUIC client. |
+| 300 | Cross-field regressions | Cover auth modes, zero defaults, scalar types, TLS fields and UDP-over-stream version boundaries. |
+
+The tagged constructor applies defaults for zero request timeout, heartbeat, UDP packet size, maximum streams, congestion window and datagram frame size. It also derives receive-window defaults when the source values are zero. UDP-over-stream version zero selects the legacy version; only the current and legacy versions are accepted. These are source-schema and normalization observations, not live QUIC behavior. Evidence is recorded in UPSTREAM_FORMAT_NOTES.md.
