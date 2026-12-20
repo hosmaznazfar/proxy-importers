@@ -763,6 +763,30 @@ mod tests {
     }
 
     #[test]
+    fn base64_subscription_can_mix_standard_and_v2rayn_internal_links() {
+        let payload = serde_json::json!({
+            "ConfigType": 10,
+            "ConfigVersion": 4,
+            "Address": "127.0.0.1",
+            "Port": 8080,
+            "Remarks": "internal"
+        });
+        let internal = format!(
+            "v2rayn://http/{}",
+            base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(payload.to_string())
+        );
+        let links = format!(
+            "vless://uuid@example.invalid:443#standard\n{internal}"
+        );
+        let encoded = base64::engine::general_purpose::STANDARD.encode(links);
+        let input = ImportInput { name: Some("mixed-subscription.txt"), bytes: encoded.as_bytes() };
+        let document = ShareLinkImporter.import(&input, &ImportOptions::default()).unwrap();
+        assert_eq!(document.nodes.len(), 2);
+        assert_eq!(document.nodes[0].protocol, Protocol::Vless);
+        assert_eq!(document.nodes[1].protocol, Protocol::Http);
+    }
+
+    #[test]
     fn accepts_url_safe_unpadded_base64_subscription_payloads() {
         let links = "vless://uuid@example.invalid:443#one\ntrojan://password@example.invalid:443#two";
         let encoded = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(links);
