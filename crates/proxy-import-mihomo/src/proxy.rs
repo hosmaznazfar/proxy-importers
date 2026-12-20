@@ -892,14 +892,6 @@ fn wireguard_endpoint(v: &Value) -> Option<(String, u16)> {
     }
 }
 
-fn wireguard_public_key(v: &Value) -> Option<&str> {
-    v.get("peers")
-        .and_then(Value::as_sequence)
-        .and_then(|peers| peers.first())
-        .and_then(|peer| peer.get("public-key"))
-        .or_else(|| v.get("public-key"))
-        .and_then(Value::as_str)
-}
 
 fn valid_tuic_fields(v: &Value) -> Option<()> {
     let token = v.get("token");
