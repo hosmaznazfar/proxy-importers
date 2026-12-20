@@ -177,6 +177,28 @@ fn report_nodes(nodes: &[ProxyNode], report: &mut proxy_import_report::ImportRep
                 importer_id: Some(id.to_owned()),
             });
         }
+        if node.protocol == Protocol::Hysteria {
+            let incomplete_bandwidth = ["up_mbps", "down_mbps"].iter().any(|key| {
+                node.options.get(*key)
+                    .and_then(|value| value.parse::<u32>().ok())
+                    .is_none_or(|value| value == 0)
+            });
+            let unsupported_protocol = node.options.get("protocol")
+                .is_some_and(|value| !matches!(value.as_str(), "udp" | "wechat-video" | "faketcp"));
+            let unsupported_obfs = node.options.get("obfs")
+                .is_some_and(|value| !value.is_empty() && value != "xplus");
+            if incomplete_bandwidth || unsupported_protocol || unsupported_obfs {
+                report.push_warning(proxy_import_report::ImportWarning {
+                    source: proxy_import_report::WarningSource::Conversion,
+                    category: proxy_import_report::WarningCategory::UnsupportedSettings,
+                    severity: proxy_import_report::WarningSeverity::Warning,
+                    message: "Hysteria v1 URI has incomplete or unrecognized protocol options".into(),
+                    developer_detail: Some("The Hysteria v1 URI specification requires positive upmbps/downmbps and defines udp, wechat-video or faketcp protocols plus optional xplus obfuscation. Values are preserved, but the importer does not certify target-core support.".into()),
+                    location: Some(ImportLocation { entry: Some(index + 1), path: None, label: Some(format!("line/node {}", index + 1)) }),
+                    importer_id: Some(id.to_owned()),
+                });
+            }
+        }
         let omitted_standard_http_port = url::Url::parse(node.original_url.expose())
             .is_ok_and(|url| url.port().is_none() && matches!(url.scheme(), "http" | "https"));
         if node.protocol == Protocol::Http && omitted_standard_http_port {
