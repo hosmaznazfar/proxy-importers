@@ -60,6 +60,7 @@ fn validate_sip008_root(root: &Value) -> Result<(), ProfileError> {
     };
     let servers = servers
         .as_array()
+        .filter(|servers| servers.len() <= MAX_OUTBOUND_ENTRIES)
         .ok_or(ProfileError::InvalidProfileSection)?;
     if object
         .get("version")
@@ -69,6 +70,7 @@ fn validate_sip008_root(root: &Value) -> Result<(), ProfileError> {
                 .get(*key)
                 .is_some_and(|value| value.as_u64().is_none())
         })
+        || (object.contains_key("bytes_remaining") && !object.contains_key("bytes_used"))
     {
         return Err(ProfileError::InvalidProfileSection);
     }
@@ -80,7 +82,7 @@ fn validate_sip008_root(root: &Value) -> Result<(), ProfileError> {
         };
         if let Some(id) = server.get("id").and_then(Value::as_str)
             && valid_sip008_uuid(id)
-            && !ids.insert(id)
+            && !ids.insert(id.to_ascii_lowercase())
         {
             return Err(ProfileError::InvalidProfileSection);
         }
@@ -619,13 +621,9 @@ fn sip008_profile_metadata(input: &str) -> Option<proxy_import_model::ImportedPr
     let root: Value = serde_json::from_str(input).ok()?;
     let object = root.as_object()?;
     let servers = object.get("servers")?.as_array()?;
-    let mut fields = BTreeMap::new();
-
-    for key in ["version", "bytes_used", "bytes_remaining"] {
-        if let Some(value) = object.get(key) {
-            fields.insert(key.to_owned(), value.clone());
-        }
-    }
+    let mut fields = object.iter()
+        .map(|(key, value)| (key.clone(), value.clone()))
+        .collect::<BTreeMap<_, _>>();
 
     let server_ids = servers
         .iter()
@@ -779,6 +777,18 @@ impl Importer for StructuredJsonImporter {
             if let Some(source) = doc.source.as_mut() {
                 source.format = "sip008".into();
                 source.format_version = profile.format_version.clone();
+            }
+            if let Some(fields) = profile.sections.get("sip008").map(|section| &section.fields) {
+                for (key, value) in fields {
+                    if key.ends_with("_servers") && key != "servers"
+                        && value.as_array().is_some_and(|servers| !servers.is_empty())
+                    {
+                        doc.report.skipped.push(SkippedEntry {
+                            location: Some(ImportLocation { entry: None, path: Some(key.clone()), label: None }),
+                            reason: "SIP008 extension server family is preserved as profile data but is not converted into standalone nodes".into(),
+                        });
+                    }
+                }
             }
             doc.profile = Some(profile);
         }
