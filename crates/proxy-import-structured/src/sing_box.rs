@@ -2182,7 +2182,6 @@ mod singbox_tls_schema_tests {
             "server_port": 443,
             "uuid": "11111111-1111-4111-8111-111111111111",
             "detour": "proxy-upstream",
-            "bind_interface": "eth0",
             "netns": "default",
             "bind_address_no_port": true,
             "routing_mark": "0x1234",
@@ -2245,6 +2244,12 @@ mod singbox_tls_schema_tests {
             invalid[key] = invalid_value;
             assert!(parse_singbox(&invalid).is_none(), "{key}: {}", invalid[key]);
         }
+
+        let mut bound = valid.clone();
+        bound.as_object_mut().expect("outbound object").remove("network_strategy");
+        bound["bind_interface"] = serde_json::json!("eth0");
+        let bound = parse_singbox(&bound).expect("interface binding without network strategy");
+        assert_eq!(bound.option("bind_interface"), Some(&serde_json::json!("eth0")));
 
         let mut conflict = valid.clone();
         conflict["bind_interface"] = serde_json::json!("eth0");
