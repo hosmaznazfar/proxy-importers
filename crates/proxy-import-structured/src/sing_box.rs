@@ -437,9 +437,9 @@ fn parse_singbox_tls(value: Option<&Value>) -> Option<Vec<OptionEntry>> {
                 .get("spoof_method")
                 .and_then(Value::as_str)
                 .is_some_and(|method| !method.is_empty()))
-        || !valid_singbox_tls_enum(object.get("engine"), &["go", "apple", "windows"])
-        || !valid_singbox_tls_enum(object.get("min_version"), &["1.0", "1.1", "1.2", "1.3"])
-        || !valid_singbox_tls_enum(object.get("max_version"), &["1.0", "1.1", "1.2", "1.3"])
+        || !valid_singbox_tls_enum(object.get("engine"), &["", "go", "apple", "windows"])
+        || !valid_singbox_tls_enum(object.get("min_version"), &["", "1.0", "1.1", "1.2", "1.3"])
+        || !valid_singbox_tls_enum(object.get("max_version"), &["", "1.0", "1.1", "1.2", "1.3"])
         || !valid_singbox_tls_list(
             object.get("curve_preferences"),
             &["P256", "P384", "P521", "X25519", "X25519MLKEM768"],
@@ -447,6 +447,7 @@ fn parse_singbox_tls(value: Option<&Value>) -> Option<Vec<OptionEntry>> {
         || !valid_singbox_tls_enum(
             object.get("spoof_method"),
             &[
+                "",
                 "wrong-sequence",
                 "wrong-checksum",
                 "wrong-ack",
@@ -1352,6 +1353,25 @@ mod singbox_tls_schema_tests {
         for outbound in invalid {
             assert!(parse_singbox(&outbound).is_none());
         }
+    }
+
+    #[test]
+    fn singbox_tls_empty_default_enums_remain_valid() {
+        let outbound = serde_json::json!({
+            "type": "vless",
+            "server": "tls-empty-defaults.fixture.invalid",
+            "server_port": 443,
+            "uuid": "synthetic-tls-empty-defaults",
+            "tls": {
+                "enabled": true,
+                "engine": "",
+                "min_version": "",
+                "max_version": "",
+                "spoof": "",
+                "spoof_method": ""
+            }
+        });
+        assert!(parse_singbox(&outbound).is_some());
     }
 
     #[test]
