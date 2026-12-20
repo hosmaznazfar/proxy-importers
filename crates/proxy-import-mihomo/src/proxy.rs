@@ -402,6 +402,17 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         || v.get("tls").is_some_and(|tls| {
             tls.as_mapping().is_some() && tls.get("enabled").and_then(Value::as_bool) != Some(false)
         });
+    if let Some(options) = v.get("jls-opts") {
+        if !matches!(protocol, Protocol::Vless | Protocol::Vmess | Protocol::Trojan)
+            || !tls_enabled
+            || !has_only_keys(options, &["username", "password"])
+            || options.as_mapping().is_none()
+            || options.get("username").and_then(Value::as_str).is_none_or(|username| username.trim().is_empty())
+            || options.get("password").and_then(Value::as_str).is_none_or(|password| password.trim().is_empty())
+        {
+            return None;
+        }
+    }
     if let Some(options) = v.get("restls-opts") {
         if !matches!(protocol, Protocol::Vless | Protocol::Vmess | Protocol::Trojan)
             || !tls_enabled
