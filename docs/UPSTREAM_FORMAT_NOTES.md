@@ -1127,3 +1127,10 @@ Pinned evidence:
 - [v2rayN Naive userinfo tests](https://github.com/2dust/v2rayN/blob/master/v2rayN/ServiceLib.Tests/Fmt/NaiveFmtUserInfoTests.cs)
 
 The parser applies port 443 when omitted for both `naive+https` and `naive+quic`, preserves the transport distinction, and marks QUIC with `naive_quic=true`. Userinfo is split before percent decoding: `username:password` populates both fields, while a single userinfo component is the password with no username. Positive `insecure-concurrency` is preserved as a numeric canonical option. Query/fragment values remain retained; no Naive connection is attempted.
+
+
+## Juicity URI credentials and QUIC/TLS options — Steps 1441–1470
+
+Pinned sources: [official Juicity README/link format](https://github.com/juicity/juicity/blob/main/README.md) and [official client configuration](https://github.com/juicity/juicity/blob/main/cmd/client/README.md).
+
+The parser validates UUID userinfo plus non-empty password, requires an explicit nonzero port, defaults congestion control to `bbr`, and accepts `bbr`, `cubic` or `new_reno`. `allow_insecure` accepts 0/1 and normalizes to boolean `insecure`; `peer` is accepted as an SNI alias when explicit SNI is absent. `pinned_certchain_sha256` accepts a 32-byte Base64/URL-safe Base64 or 64-hex digest. Original query entries remain preserved. The importer does not establish a QUIC connection or verify the remote certificate chain.
