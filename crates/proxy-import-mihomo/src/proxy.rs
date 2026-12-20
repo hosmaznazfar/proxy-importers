@@ -398,6 +398,25 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     if let Some(value) = v.get("skip-cert-verify") {
         push_string_option(&mut entries, "insecure", Some(value));
     }
+    let tls_enabled = matches!(v.get("tls"), Some(Value::Bool(true)))
+        || v.get("tls").is_some_and(|tls| {
+            tls.as_mapping().is_some() && tls.get("enabled").and_then(Value::as_bool) != Some(false)
+        });
+    if let Some(options) = v.get("shadow-tls-opts") {
+        let version_valid = options.get("version").is_none_or(|value| {
+            matches!(value.as_u64(), Some(1..=3))
+                || value.as_str().is_some_and(|version| matches!(version, "v1" | "v2" | "v3"))
+        });
+        if !matches!(protocol, Protocol::Vless | Protocol::Vmess | Protocol::Trojan)
+            || !tls_enabled
+            || !has_only_keys(options, &["version", "password"])
+            || options.as_mapping().is_none()
+            || !version_valid
+            || options.get("password").and_then(Value::as_str).is_none_or(|password| password.trim().is_empty())
+        {
+            return None;
+        }
+    }
     for (source, target, allowed) in [
         (
             "shadow-tls-opts",
