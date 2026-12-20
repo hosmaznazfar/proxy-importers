@@ -204,3 +204,8 @@ The shared `ip-version` field is now restricted to `dual`, `ipv4`, `ipv6`, `ipv4
 ### Mihomo common outbound UDP flag (Step 32)
 
 The shared `udp` field now requires a YAML boolean and preserves its boolean type. Quoted strings, numbers, null and containers are rejected. No UDP default or runtime capability is inferred. Maintainer verification pending.
+
+
+### Mihomo common interface, routing and TCP fields (Steps 33–35)
+
+The shared outbound parser now checks `interface-name`, `routing-mark`, `tfo`, and `mptcp` types and basic bounds. Values remain source-native metadata; no interface binding, routing mark, TCP Fast Open, or multipath socket behavior is applied by the importer. Maintainer verification pending.
