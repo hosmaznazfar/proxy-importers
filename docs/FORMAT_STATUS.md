@@ -636,3 +636,8 @@ SSR parsing now accepts case-insensitive scheme spelling and enforces non-empty 
 ## Userinfo credentials and AnyTLS defaults — Steps 1381–1410 (2026-12-20)
 
 Trojan, Hysteria2 and AnyTLS now preserve complete URI userinfo, including colon-separated credentials that URL parsing splits into username/password. AnyTLS defaults to port 443 and maps insecure=1 to boolean true. TUIC and HTTP/SOCKS retain their distinct username/password semantics. Local maintainer verification pending. Implementation and regression: `b7bb48ea`.
+
+
+## NaiveProxy URI normalization — Steps 1411–1440 (2026-12-20)
+
+Naive HTTPS/QUIC links now default to port 443, preserve transport distinction and QUIC flag, and parse userinfo per v2rayN semantics: split before percent decoding, with a single component treated as password-only. Positive insecure-concurrency is retained numerically. Local maintainer verification pending. Implementation: `e63bc8a4`; ordering fix: `34b838a8`.
