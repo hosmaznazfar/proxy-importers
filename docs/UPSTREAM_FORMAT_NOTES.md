@@ -428,3 +428,12 @@ Primary reference: [Mihomo transport configuration](https://wiki.metacubex.one/e
 - `http-opts` is accepted only with `network: http`; it allows method, path and headers.
 - Method is a string; path may be a string or non-empty string list; headers are a mapping whose values are strings or non-empty string lists.
 - The full object is retained under `http_opts`; no HTTP transport is instantiated by the importer.
+
+
+## 34. Mihomo extended gRPC transport options
+
+Primary reference: [Mihomo transport configuration](https://wiki.metacubex.one/en/config/proxies/transport/).
+
+- `grpc-opts` is accepted only with `network: grpc`; it validates service name/mode/user-agent strings and unsigned 32-bit ping/connection/stream counts.
+- The documented `max-streams` conflict with `max-connections`/`min-streams` is enforced. Zero is retained where upstream examples use zero defaults.
+- The complete nested object is preserved as `grpc_opts`; no gRPC connection or multiplexing is started.
