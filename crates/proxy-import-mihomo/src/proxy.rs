@@ -288,6 +288,13 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     }) {
         return None;
     }
+    if v.get("client-fingerprint").is_some_and(|value| {
+        value.as_str().is_none_or(|fingerprint| {
+            !matches!(fingerprint, "chrome" | "firefox" | "safari" | "iOS" | "android" | "edge" | "360" | "qq" | "random")
+        })
+    }) {
+        return None;
+    }
     if v.get("name-cert-verify").is_some_and(|value| !value.is_string())
         || v.get("certificate").is_some_and(|value| !value.is_string())
         || v.get("private-key").is_some_and(|value| !value.is_string())
