@@ -387,3 +387,13 @@ Implementation commits: sing-box `5ff24437`; Xray `bb70b0cf`. Focused regression
 
 
 The follow-up review tightened wrong-type enum handling, aligned sing-box routing-mark strings with Go base-0 parsing, left incompletely audited sing-box address wrappers preservation-only, and matched Xray TCP Fast Open's positive numeric clamp. Follow-up commits: sing-box `2a77ff29`, `b3ba0ad0`, `2552a949`; Xray `e86a78c3`, `b9d2e1c0`. Maintainer verification remains pending.
+
+## Xray TLS and REALITY security material — Steps 151–180 (2026-12-20)
+
+The Xray v26.11.9 structured importer now validates TLS fingerprint names against the tagged uTLS registry (including Xray's special TLS unsafe handling), SHA-256 pin syntax, ECH Base64 inputs and the server-key length-prefixed envelope, supported ECH DNS resolver forms, ECH socket options, ALPN's fromMitm constraint, and TLS certificate field types. It rejects the removed allowInsecure=true behavior. Existing TLS settings remain preserved in xrayTlsSettings.
+
+REALITY client settings now validate the tagged fingerprint lookup rules, raw URL-safe Base64 public key length (32 bytes), publicKey/password alias agreement, short-ID hexadecimal shape, ML-DSA-65 verification material length (1952 decoded bytes), and SpiderX's absolute-path requirement. Empty SpiderX continues to use Xray's / default. Source settings remain preserved in normalized options.
+
+This is structural validation only: certificate files are not read, PEM/X.509 chains are not parsed, certificate/private-key correspondence is not checked, ECH DNS is not queried, and no TLS/REALITY connection is performed. The accepted fingerprint registry is pinned to the reviewed Xray v26.11.9 tag. Maintainer formatting, focused tests, workspace tests and warning-denied Clippy remain pending.
+
+Implementation commits: 340797bc, 6e121ae3, aead88be, 95fbce30.
