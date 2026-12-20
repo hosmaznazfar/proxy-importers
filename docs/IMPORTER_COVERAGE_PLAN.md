@@ -1,7 +1,7 @@
 # Importer coverage completion plan
 
 **Status:** Audit and coverage planning in progress  
-**Last reviewed:** 2026-12-19  
+**Last reviewed:** 2026-12-20  
 **Scope:** `proxy-importers` format parsing, core-neutral normalization, diagnostics, fixtures, and published crate releases. Proxyctl owns runtime-core compatibility, native configuration, validation, activation, and lifecycle.
 
 This document is the working plan for completing and accurately documenting importer coverage across the source formats and runtime ecosystems relevant to Proxyctl. It supplements the existing importer implementation/status documents; it does not replace their history or declare every listed protocol universally supported.
@@ -399,3 +399,10 @@ Append one entry for each meaningful implementation commit. Record the repositor
 
 
 | 2026-12-20 | Step 50 | Expand Mihomo WebSocket schema: preserve arbitrary typed headers, normalize Host, validate early-data bounds and header name, and retain both HTTP-upgrade booleans | `19b4022b`, `537f7b6f` | Based on official transport configuration docs; transport negotiation is not tested. Maintainer verification pending. |
+
+
+### Maintainer verification checkpoint — 2026-12-20
+
+The maintainer reports that the Mihomo VLESS XHTTP, REALITY ML-KEM/ECH, Shadowsocks Restls/JLS plugin, WireGuard multi-peer, and VLESS/VMess protocol-field increments (Steps 26–30) passed the focused importer tests, full workspace tests, formatting and warning-denied Clippy. Their test-fixture correction is also reported passing. This closes maintainer verification for those five batches; it does not claim complete Mihomo schema coverage or native-core validation.
+
+Steps 31–50 are the next 20-batch implementation cycle. Their source and regression-test commits are in place, but maintainer verification remains pending until the local test suite is run against the current branch.
