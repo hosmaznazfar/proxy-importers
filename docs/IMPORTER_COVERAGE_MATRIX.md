@@ -425,3 +425,8 @@ The parser now checks the official TLS cipher-suite enum, certificate/client-cer
 ### Share-link URI path preservation update (2026-12-20)
 
 Generic URI parser now retains non-root path segments in a source-native `uri_path` option entry. This closes silent loss of path data at the generic URI envelope layer; it does not upgrade generic protocol rows from G to D and does not imply the destination runtime interprets the path.
+
+
+### SOCKS share-link alias update (2026-12-20)
+
+The generic URI parser now records explicit `socks_version=5` for `socks5://` and `socks5h://`, plus `remote_dns=true` for SOCKS5h. SOCKS4 and SOCKS4a remain distinct. This is source URI semantic preservation, not a destination-core support claim.
