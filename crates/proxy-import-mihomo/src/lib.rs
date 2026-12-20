@@ -759,6 +759,68 @@ mod tests {
         }
     }
 
+    #[test]
+    fn openvpn_authentication_and_tls_material_combinations_are_validated() {
+        let valid = r#"proxies:
+  - name: openvpn-password
+    type: openvpn
+    server: openvpn.fixture.invalid
+    port: 1194
+    proto: udp
+    username: synthetic-user
+    password: synthetic-password
+    ca: synthetic-ca
+    tls-auth: synthetic-tls-auth
+    key-direction: "1"
+    cipher: AES-128-GCM
+    data-ciphers: [AES-256-GCM, AES-128-GCM]
+    auth: SHA256
+    handshake-timeout: 30
+  - name: openvpn-cert
+    type: openvpn
+    server: openvpn-cert.fixture.invalid
+    port: 1194
+    cert: synthetic-cert
+    key: synthetic-key
+    ca: synthetic-ca
+    tls-crypt: synthetic-tls-crypt
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 2);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(parsed.nodes[0].option("proto").unwrap(), "udp");
+        assert_eq!(parsed.nodes[0].option("data-ciphers").unwrap(), serde_json::json!(["AES-256-GCM", "AES-128-GCM"]));
+        assert_eq!(parsed.nodes[1].option("tls-crypt").unwrap(), "synthetic-tls-crypt");
+
+        for fields in [
+            "username: user",
+            "password: pass",
+            "cert: certificate",
+            "key: [invalid]",
+            "username: user\n    password: pass\n    cert: certificate\n    key: private-key",
+            "cert: certificate",
+            "key: private-key",
+            "proto: tcp4",
+            "proto: 17",
+            "tls-auth: auth-key\n    tls-crypt: crypt-key",
+            "tls-crypt: crypt-key\n    tls-crypt-v2: crypt-v2-key",
+            "key-direction: '2'\n    tls-auth: auth-key",
+            "key-direction: '1'",
+            "handshake-timeout: 0",
+            "ping: -1",
+            "udp: 'true'",
+            "cipher: [AES-128-GCM]",
+            "data-ciphers: [AES-128-GCM, 123]",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-openvpn\n    type: openvpn\n    server: openvpn.fixture.invalid\n    port: 1194\n    ca: synthetic-ca\n    username: user\n    password: pass\n    {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+    }
+
     fn hysteria2_validates_and_preserves_advanced_client_options() {
         let valid = r#"proxies:
   - name: hysteria2
