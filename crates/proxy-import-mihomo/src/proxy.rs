@@ -822,6 +822,30 @@ fn valid_mieru_fields(v: &Value) -> Option<()> {
     Some(())
 }
 
+fn valid_ssh_fields(v: &Value) -> Option<()> {
+    for key in ["username", "password", "private-key", "private-key-passphrase"] {
+        if v.get(key).is_some_and(|value| !value.is_string()) {
+            return None;
+        }
+    }
+    if v.get("private-key-passphrase").is_some()
+        && !v.get("private-key").and_then(Value::as_str).is_some_and(|key| !key.is_empty())
+    {
+        return None;
+    }
+    for key in ["host-key", "host-key-algorithms"] {
+        if let Some(value) = v.get(key) {
+            let items = value.as_sequence()?;
+            if items.len() > 64 || items.iter().any(|item| {
+                item.as_str().is_none_or(|text| text.len() > 8192 || text.chars().any(char::is_control))
+            }) {
+                return None;
+            }
+        }
+    }
+    Some(())
+}
+
 pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
     if v.get("network")
         .and_then(Value::as_str)
