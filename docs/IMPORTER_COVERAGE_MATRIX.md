@@ -460,3 +460,8 @@ Added v2rayN URL-safe Base64 JSON internal links for ConfigVersion 4 and support
 ### AnyTLS peer query compatibility (2026-12-20)
 
 The generic AnyTLS URI parser maps `peer` to `sni` when explicit SNI is absent, retaining both source query values and giving explicit SNI precedence. This alias is based on v2rayN compatibility evidence, not an official AnyTLS URI standard.
+
+
+### WireGuard URI alias update (2026-12-20)
+
+WireGuard URI query aliases now normalize case-insensitively, including publickey/privatekey, presharedkey, address/localAddress, keepalive and fm. Keys are moved to secret-safe identity/secret fields; non-secret settings remain ordered options. No cryptographic validation or interface activation is implied.
