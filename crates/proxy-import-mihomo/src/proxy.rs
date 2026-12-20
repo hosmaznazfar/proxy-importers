@@ -2125,6 +2125,35 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
         })
         .unwrap_or_default();
     entries.extend(normalized_options(v, p)?);
+    // These protocol-specific fields are deliberately excluded from generic
+    // option collection above. Re-add them here as typed JSON values so
+    // validation does not silently discard settings needed by downstream adapters.
+    let preserved_fields: &[&str] = match p {
+        Protocol::TrustTunnel => &[
+            "sni", "quic", "skip-cert-verify", "alpn", "congestion-controller",
+        ],
+        Protocol::ShadowQuic => &[
+            "sni", "alpn", "quic-versions", "udp-over-stream", "zero-rtt",
+            "keep-alive-interval", "congestion-controller", "up", "down", "cwnd",
+            "bbr-profile", "max-datagram-frame-size", "max-open-streams",
+            "recv-window-conn", "recv-window", "disable-mtu-discovery",
+        ],
+        Protocol::Sudoku => &[
+            "key", "aead-method", "padding-min", "padding-max", "table-type",
+            "custom-table", "custom-tables", "multiplex", "httpmask",
+            "enable-pure-downlink",
+        ],
+        Protocol::Masque => &[
+            "ip", "ipv6", "mtu", "network", "congestion-controller", "cwnd",
+            "handshake-timeout",
+        ],
+        _ => &[],
+    };
+    for key in preserved_fields {
+        if let Some(value) = v.get(*key) {
+            push_option(&mut entries, key, value);
+        }
+    }
     if p == Protocol::Tuic {
         for (source, target) in [
             ("congestion-controller", "congestion_control"),
