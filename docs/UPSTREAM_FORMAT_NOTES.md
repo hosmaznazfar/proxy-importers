@@ -331,3 +331,12 @@ Primary reference: [Mihomo common proxy fields](https://wiki.metacubex.one/en/co
 - The optional `smux` mapping accepts only the documented enabled/protocol/limits/statistic/only-tcp/padding/brutal-opts keys.
 - `enabled`, `statistic`, `only-tcp`, and `padding` are booleans; protocol is limited to `smux`, `yamux`, or `h2mux`.
 - This increment validates the outer envelope and basic types; numeric limits and brutal bandwidth settings are tracked separately.
+
+
+## 23. Mihomo sing-mux numeric limits
+
+Primary reference: [Mihomo common proxy fields](https://wiki.metacubex.one/en/config/proxies/).
+
+- `max-connections`, `min-streams`, and `max-streams` are bounded unsigned 32-bit integers.
+- `max-connections` and `min-streams` must be positive when supplied; `max-streams` may be zero as shown by upstream's example.
+- `max-streams` conflicts with either `max-connections` or `min-streams`, matching the documented schema.
