@@ -381,3 +381,6 @@ Append one entry for each meaningful implementation commit. Record the repositor
 
 
 | 2026-12-20 | Step 44 | Require enabled TLS for Mihomo `jls-opts`; validate its exact username/password fields and reject empty credentials/unknown keys | `4dd7462a`, `25aab06d` | Based on the official TLS configuration reference; no JLS runtime behavior is implied. Maintainer verification pending. |
+
+
+| 2026-12-20 | Step 45 | Admit Mihomo `tlsmirror-opts` only for VMess with TLS enabled; require a Base64 32-byte primary key and allowlist documented top-level fields | `8ff918d7`, `3c399638` | Based on official TLSMirror docs; nested timing/padding/enrolment/traffic-generator semantics remain pending. Maintainer verification pending. |
