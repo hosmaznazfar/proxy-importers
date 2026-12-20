@@ -751,7 +751,7 @@ mod tests {
             "SaveConfig=true",
             "SaveConfig=FALSE",
         ] {
-            let input = WG.replace("Address=10.8.0.2/32", &format!("Address=10.8.0.2/32\\n{valid}"));
+            let input = WG.replace("Address=10.8.0.2/32", &format!("Address=10.8.0.2/32\n{valid}"));
             assert!(parse_wireguard(&input).is_ok(), "expected valid field: {valid}");
         }
         for invalid in [
@@ -766,7 +766,7 @@ mod tests {
             "Table=default",
             "SaveConfig=yes",
         ] {
-            let input = WG.replace("Address=10.8.0.2/32", &format!("Address=10.8.0.2/32\\n{invalid}"));
+            let input = WG.replace("Address=10.8.0.2/32", &format!("Address=10.8.0.2/32\n{invalid}"));
             assert!(parse_wireguard(&input).is_err(), "expected invalid field: {invalid}");
         }
     }
