@@ -2923,7 +2923,7 @@ mod tests {
             r#"{"type":"acme","domain":"example.invalid","http_client":{"version":1,"idle_timeout":"1s"}}"#,
             r#"{"type":"acme","domain":"example.invalid","http_client":{"engine":"apple","version":2}}"#,
             r#"{"type":"acme","domain":"example.invalid","http_client":{"engine":"apple","idle_timeout":"1s"}}"#,
-            r#"{"type":"acme","domain":"example.invalid","http_client":{"tls":{"engine":"go"}}}"#,
+            r#"{"type":"acme","domain":"example.invalid","http_client":{"tls":{"engine":"invalid"}}}"#,
             r#"{"type":"tailscale","tag":"ts-cert"}"#,
             r#"{"type":"tailscale","endpoint":""}"#,
             r#"{"type":"tailscale","endpoint":"ts-ep","unexpected":true}"#,
