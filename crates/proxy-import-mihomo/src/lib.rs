@@ -1577,6 +1577,45 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_smux_numeric_limits_and_mutual_exclusion_are_validated() {
+        let valid = r#"proxies:
+  - name: smux-limits
+    type: vless
+    server: smux.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    smux:
+      max-connections: 4
+      min-streams: 2
+  - name: smux-max-streams
+    type: vless
+    server: smux.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    smux:
+      max-streams: 128
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 2);
+        assert!(parsed.skipped.is_empty());
+
+        for fields in [
+            "max-connections: 0",
+            "min-streams: -1",
+            "max-streams: 4294967296",
+            "max-streams: 128\n      max-connections: 4",
+            "max-streams: 128\n      min-streams: 2",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-smux-limits\n    type: vless\n    server: smux.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    smux:\n      {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+    }
+
+    #[test]
     fn mihomo_smux_envelope_and_boolean_fields_are_validated() {
         let valid = r#"proxies:
   - name: smux-valid
