@@ -2207,6 +2207,12 @@ mod singbox_tls_schema_tests {
             "domain_strategy": "as_is"
         });
         let parsed = parse_singbox(&valid).expect("valid dial fields");
+        let mut resolver_string = valid.clone();
+        resolver_string["domain_resolver"] = serde_json::json!("local-dns");
+        assert!(parse_singbox(&resolver_string).is_some());
+        let mut numeric_mark = valid.clone();
+        numeric_mark["routing_mark"] = serde_json::json!(1234);
+        assert!(parse_singbox(&numeric_mark).is_some());
         for mark in ["1234", "0o2322", "0b10011010010", "012322"] {
             let mut marked = valid.clone();
             marked["routing_mark"] = serde_json::json!(mark);
@@ -2228,6 +2234,10 @@ mod singbox_tls_schema_tests {
             ("routing_mark", serde_json::json!("0x100000000")),
             ("routing_mark", serde_json::json!(-1)),
             ("connect_timeout", serde_json::json!("forever")),
+            ("tcp_keep_alive", serde_json::json!(5)),
+            ("fallback_delay", serde_json::json!("soon")),
+            ("bind_address_no_port", serde_json::json!(1)),
+            ("reuse_addr", serde_json::json!("yes")),
             ("tcp_fast_open", serde_json::json!("yes")),
             ("udp_fragment", serde_json::json!(1)),
             ("network_strategy", serde_json::json!("parallel")),
