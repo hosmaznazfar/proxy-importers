@@ -759,15 +759,15 @@ fn valid_snell_fields(v: &Value) -> Option<()> {
             return None;
         }
     }
-    if let Some(udp) = v.get("udp") {
-        if !udp.is_bool() || version < 3 {
-            return None;
-        }
+    if let Some(udp) = v.get("udp")
+        && (!udp.is_bool() || version < 3)
+    {
+        return None;
     }
-    if let Some(reuse) = v.get("reuse") {
-        if !reuse.is_bool() || version < 4 {
-            return None;
-        }
+    if let Some(reuse) = v.get("reuse")
+        && (!reuse.is_bool() || version < 4)
+    {
+        return None;
     }
     if let Some(options) = v.get("obfs-opts") {
         let object = options.as_mapping()?;
@@ -803,18 +803,17 @@ fn valid_snell_fields(v: &Value) -> Option<()> {
                 return None;
             }
         }
-        if let Some(alpn) = object.get(Value::String("alpn".into())) {
-            if !alpn
+        if let Some(alpn) = object.get(Value::String("alpn".into()))
+            && !alpn
                 .as_sequence()
                 .is_some_and(|items| items.iter().all(Value::is_string))
-            {
-                return None;
-            }
+        {
+            return None;
         }
-        if let Some(obfs_version) = object.get(Value::String("version".into())) {
-            if !matches!(obfs_version.as_u64(), Some(1..=3)) {
-                return None;
-            }
+        if let Some(obfs_version) = object.get(Value::String("version".into()))
+            && !matches!(obfs_version.as_u64(), Some(1..=3))
+        {
+            return None;
         }
     }
     Some(())
@@ -855,10 +854,10 @@ fn valid_mieru_fields(v: &Value) -> Option<()> {
             return None;
         }
     }
-    if let Some(pattern) = v.get("traffic-pattern").and_then(Value::as_str) {
-        if pattern.len() > 4096 || (!pattern.is_empty() && STANDARD.decode(pattern).is_err()) {
-            return None;
-        }
+    if let Some(pattern) = v.get("traffic-pattern").and_then(Value::as_str)
+        && (pattern.len() > 4096 || (!pattern.is_empty() && STANDARD.decode(pattern).is_err()))
+    {
+        return None;
     }
     Some(())
 }
@@ -948,10 +947,10 @@ fn valid_openvpn_fields(v: &Value) -> Option<()> {
     if tls_key_count > 1 {
         return None;
     }
-    if let Some(direction) = v.get("key-direction") {
-        if !matches!(direction.as_str(), Some("0" | "1")) || v.get("tls-auth").is_none() {
-            return None;
-        }
+    if let Some(direction) = v.get("key-direction")
+        && (!matches!(direction.as_str(), Some("0" | "1")) || v.get("tls-auth").is_none())
+    {
+        return None;
     }
     for key in ["ping", "ping-restart", "tran-window", "handshake-timeout"] {
         if v.get(key)
@@ -1050,6 +1049,14 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
     }
     if p == Protocol::Hysteria2 {
         valid_hysteria2_fields(v)?;
+    }
+    match p {
+        Protocol::Tuic => valid_tuic_fields(v)?,
+        Protocol::Snell => valid_snell_fields(v)?,
+        Protocol::Mieru => valid_mieru_fields(v)?,
+        Protocol::Ssh => valid_ssh_fields(v)?,
+        Protocol::OpenVpn => valid_openvpn_fields(v)?,
+        _ => {}
     }
     if p == Protocol::OpenVpn
         && !v
