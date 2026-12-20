@@ -162,6 +162,31 @@ fn parse_singbox_tls(value: Option<&Value>) -> Option<Vec<OptionEntry>> {
     {
         return None;
     }
+    // The Apple and Windows TLS engines intentionally expose a smaller client
+    // schema than Go. Reject Go-only fields instead of preserving a profile
+    // that the selected engine cannot consume.
+    let engine = object.get("engine").and_then(Value::as_str).unwrap_or("go");
+    if engine != "go"
+        && [
+            "disable_sni",
+            "cipher_suites",
+            "curve_preferences",
+            "client_certificate",
+            "client_certificate_path",
+            "client_key",
+            "client_key_path",
+            "fragment",
+            "kernel_tx",
+            "kernel_rx",
+            "ech",
+            "utls",
+            "reality",
+        ]
+        .iter()
+        .any(|key| object.contains_key(*key))
+    {
+        return None;
+    }
     if !valid_singbox_sha256_pins(object.get("certificate_sha256"))
         || !valid_singbox_sha256_pins(object.get("certificate_public_key_sha256"))
         || !valid_singbox_tls_list(
@@ -1083,6 +1108,56 @@ mod singbox_tls_schema_tests {
         }
         for outbound in invalid {
             assert!(parse_singbox(&outbound).is_none());
+        }
+    }
+
+    #[test]
+    fn singbox_tls_engine_specific_supported_fields_are_enforced() {
+        for engine in ["apple", "windows"] {
+            let valid = serde_json::json!({
+                "type": "vless",
+                "server": "tls-engine.fixture.invalid",
+                "server_port": 443,
+                "uuid": "synthetic-tls-engine",
+                "tls": {
+                    "enabled": true,
+                    "engine": engine,
+                    "server_name": "tls-engine.fixture.invalid",
+                    "insecure": false,
+                    "alpn": ["h2"],
+                    "min_version": "1.2",
+                    "max_version": "1.3",
+                    "certificate": "synthetic-ca",
+                    "certificate_path": "/tmp/synthetic-ca.pem",
+                    "certificate_sha256": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+                    "certificate_public_key_sha256": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+                    "handshake_timeout": "10s"
+                }
+            });
+            assert!(parse_singbox(&valid).is_some(), "{engine} supported fields");
+
+            for (key, value) in [
+                ("disable_sni", serde_json::json!(true)),
+                ("cipher_suites", serde_json::json!(["TLS_AES_128_GCM_SHA256"])),
+                ("curve_preferences", serde_json::json!(["X25519"])),
+                ("client_certificate", serde_json::json!("synthetic-client-cert")),
+                ("client_certificate_path", serde_json::json!("/tmp/client.pem")),
+                ("client_key", serde_json::json!("synthetic-client-key")),
+                ("client_key_path", serde_json::json!("/tmp/client.key")),
+                ("fragment", serde_json::json!(true)),
+                ("kernel_tx", serde_json::json!(true)),
+                ("kernel_rx", serde_json::json!(true)),
+                ("ech", serde_json::json!({"enabled": true})),
+                ("utls", serde_json::json!({"enabled": true, "fingerprint": "chrome"})),
+                ("reality", serde_json::json!({"enabled": true, "public_key": "synthetic"})),
+            ] {
+                let mut invalid = valid.clone();
+                invalid["tls"][key] = value;
+                assert!(
+                    parse_singbox(&invalid).is_none(),
+                    "{engine} must reject unsupported {key}"
+                );
+            }
         }
     }
 
