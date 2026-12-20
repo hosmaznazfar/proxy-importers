@@ -491,3 +491,8 @@ The importer now applies strict v1.14.10 validation to Cloudflare Origin CA entr
 ## sing-box ACME and Tailscale certificate providers — Steps 511–540 (2026-12-20)
 
 Dedicated validation now covers the full v1.14.10 certificate-provider registry: ACME, Tailscale and Cloudflare Origin CA. ACME validation covers domains, account/provider strings, challenge flags and ports, external account binding, DNS-01 common and provider-discriminated options, key type and shared/inline HTTP client compatibility. Tailscale validation requires a non-empty endpoint reference and rejects unknown provider fields. All records remain archived profile data; no ACME challenge, API request, certificate issuance, filesystem mutation, renewal, or Tailscale endpoint initialization occurs. Local maintainer verification pending. Implementation commit: `10d15a06`; dispatch/regression commit: `8cecac10`.
+
+
+## sing-box shared HTTP-client registry — Steps 541–570 (2026-12-20)
+
+The top-level `http_clients` registry now receives strict v1.14.10 validation, including required/unique tags, HTTP version-specific option ownership, HTTP/3 inherited HTTP/2 fields, Apple-engine restrictions, headers, full nested TLS validation, and common dial options. Certificate-provider references share the corrected validator. The previous version-3 false rejection of HTTP/2 inherited fields is corrected. Complete source objects remain archived. No HTTP transport is constructed and no network request is performed. Local maintainer verification pending. Implementation commits: `9ced4fe7`, `330e1cf7`, `fc05f06f`; tests: `0dc840dd`, `de6312e8`, `098b34f0`.
