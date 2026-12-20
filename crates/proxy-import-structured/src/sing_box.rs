@@ -1207,6 +1207,8 @@ mod singbox_tls_schema_tests {
             "uuid": "synthetic-tls-schema",
             "tls": {
                 "enabled": true,
+                "insecure": false,
+                "disable_sni": false,
                 "engine": "go",
                 "min_version": "1.2",
                 "max_version": "1.3",
@@ -1369,6 +1371,26 @@ mod singbox_tls_schema_tests {
             outbound["tls"][key] = Value::String(value.into());
             assert!(parse_singbox(&outbound).is_none(), "{key}");
         }
+    }
+
+    #[test]
+    fn singbox_disabled_tls_preserves_typed_source_flags_without_enabling_tls() {
+        let outbound = serde_json::json!({
+            "type": "vless",
+            "server": "tls-disabled.fixture.invalid",
+            "server_port": 443,
+            "uuid": "synthetic-tls-disabled",
+            "tls": {
+                "enabled": false,
+                "insecure": true,
+                "disable_sni": true
+            }
+        });
+        let parsed = parse_singbox(&outbound).expect("disabled TLS remains a valid source shape");
+        assert!(parsed.option("security").is_none());
+        assert_eq!(parsed.option("tls_enabled"), Some(&Value::Bool(false)));
+        assert_eq!(parsed.option("tls_insecure"), Some(&Value::Bool(true)));
+        assert_eq!(parsed.option("tls_disable_sni"), Some(&Value::Bool(true)));
     }
 
     #[test]
