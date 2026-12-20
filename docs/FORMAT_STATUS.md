@@ -346,3 +346,7 @@ Refined Apple/Windows TLS engine validation to match tagged upstream value-based
 ### sing-box TLS default semantics — 2026-12-20
 
 The importer now follows the v1.14.10 OutboundTLSOptions.Enabled default: a TLS object without enabled:true is inactive, and its complete source object is archived rather than activating TLS. Apple/Windows unsupported-feature checks run only for enabled TLS and mirror upstream's active-value conditions. Empty/false defaults remain valid; outbound certificate accepts a string or line array. Maintainer verification pending.
+
+### Mihomo XHTTP follow-up — maintainer test fixes
+
+Corrected two over-restrictive assumptions: `x-padding-key` and `x-padding-method` may be present without enabling padding obfuscation; only `x-padding-placement` is gated by `x-padding-obfs-mode`. UUID session mode validates a positive session-length lower bound but skips alphabet-capacity calculation. The empty session-table mode leaves session-length inactive. Sing-box import cleanup also fixed the missing `push_option` import and removed an unused `optional_number` import. Maintainer verification pending.
