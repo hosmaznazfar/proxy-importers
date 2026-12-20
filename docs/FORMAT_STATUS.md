@@ -239,3 +239,8 @@ The nested `brutal-opts` object now rejects unknown keys, validates its boolean 
 ### Mihomo common TLS certificate fields (Step 40)
 
 The shared TLS validator now type-checks `name-cert-verify` and requires client certificate/private-key values to be supplied together and non-empty. Values may be PEM text or paths; no filesystem access, PEM parsing, key matching or TLS activation occurs. Maintainer verification pending.
+
+
+### Mihomo client TLS fingerprint (Step 41)
+
+The shared client fingerprint field now accepts only the documented browser/platform identifiers and preserves the selected value as `fp`. No fingerprint generation or TLS handshake behavior is performed. Maintainer verification pending.
