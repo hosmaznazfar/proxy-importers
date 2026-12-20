@@ -1828,6 +1828,55 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_http_transport_options_are_typed_and_preserved() {
+        let valid = r#"proxies:
+  - name: http-transport
+    type: vmess
+    server: http.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    network: http
+    http-opts:
+      method: GET
+      path: ["/", "/video"]
+      headers:
+        Connection: [keep-alive, upgrade]
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(parsed.nodes[0].option("http_opts")["method"], "GET");
+        assert_eq!(parsed.nodes[0].option("http_opts")["path"], serde_json::json!(["/", "/video"]));
+
+        for fields in [
+            "method: []",
+            "path: [/, 123]",
+            "headers: { Connection: [keep-alive, 123] }",
+            "unexpected: true",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-http-transport\n    type: vmess\n    server: http.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    network: http\n    http-opts:\n      {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+        let wrong_transport = r#"proxies:
+  - name: wrong-http-transport
+    type: vmess
+    server: http.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    network: ws
+    http-opts:
+      method: GET
+"#;
+        let parsed = parse_profile_detailed(wrong_transport).unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
+    }
+
+    #[test]
     fn mihomo_tlsmirror_timing_padding_and_enrolment_are_typed() {
         let valid = r#"proxies:
   - name: vmess-tlsmirror-nested
