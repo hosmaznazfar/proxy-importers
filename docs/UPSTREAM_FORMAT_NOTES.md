@@ -696,3 +696,21 @@ Evidence:
 - Xray enum fields now reject non-string JSON values rather than accidentally treating failed string extraction as an absent/default value.
 - Xray `tcpFastOpen` numeric behavior follows the tagged builder's positive-value clamp to `math.MaxInt32`; values below the int32 minimum are rejected. A regression covers the clamp boundary.
 - Additional follow-up commits: sing-box `2a77ff29`, `b3ba0ad0`, `2552a949`; Xray `e86a78c3`, `b9d2e1c0`.
+
+## Xray v26.11.9 TLS and REALITY client security schema — 2026-12-20
+
+Primary source: XTLS/Xray-core tag v26.11.9.
+
+- infra/conf/transport_security.go defines TLSConfig, TLSCertConfig, and outbound REALITY client/server fields. TLS allowInsecure=true now triggers a removed-feature error. Certificate inline data and keys are []string; file paths and usage are strings; OCSP stapling is uint64; one-time loading and chain building are booleans. Unknown certificate usage strings fall back to encipherment, so the importer validates the type but does not reject unknown usage labels.
+- TLS fingerprint names are resolved through transport/internet/tls.GetFingerprint. TLS permits the special unsafe value, while nil-returning random presets are not accepted by the TLS builder. REALITY requires a non-nil fingerprint lookup, so unsafe and nil-returning random presets are invalid there. The importer pins the reviewed registry names and preserves the exact source spelling while applying case-insensitive validation.
+- pinnedPeerCertSha256 is a comma-separated list of hexadecimal SHA-256 digests; colons are removed before decoding and each decoded digest must be 32 bytes. verifyPeerCertByName is a comma-separated string list.
+- echServerKeys uses standard Base64 and is decoded into a sequence of uint16-length-prefixed private-key and ECHConfig records by ConvertToGoECHKeys. The importer checks Base64 and record framing, not the cryptographic key material. echConfigList accepts standard Base64 directly or a DNS resolver URL form handled by ApplyECH (https://, h2c://, or udp://, optionally prefixed by name+).
+- ALPN is a StringList; the builder rejects multiple entries when one is fromMitm. Curve preferences are also a StringList. TLS version strings are switched only for 1.0, 1.1, 1.2, and 1.3; unknown strings are ignored by the builder, so the importer preserves unknown string values rather than asserting they are valid negotiated versions.
+- REALITY client password is the current alias for legacy publicKey; the builder copies password into publicKey when present. Its public key is raw URL-safe Base64 decoding to 32 bytes. shortId is hex decoded into an eight-byte destination and must be at most 16 hex characters. mldsa65Verify uses raw URL-safe Base64 and must decode to 1952 bytes. Empty SpiderX defaults to /; non-empty SpiderX must begin with /.
+
+Evidence:
+- https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/transport_security.go
+- https://github.com/XTLS/Xray-core/blob/v26.11.9/transport/internet/tls/tls.go
+- https://github.com/XTLS/Xray-core/blob/v26.11.9/transport/internet/tls/config.go
+- https://github.com/XTLS/Xray-core/blob/v26.11.9/transport/internet/tls/ech.go
+
