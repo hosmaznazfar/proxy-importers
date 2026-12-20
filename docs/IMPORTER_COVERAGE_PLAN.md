@@ -1063,3 +1063,6 @@ Upstream evidence is pinned to option/openvpn.go, protocol/openvpn/server.go and
 
 
 **Implementation checkpoint:** OpenVPN server endpoint validation and archival are implemented. The focused regression covers TLS and static-key profiles, nested TLS control-wrap, pushed DNS/routes, mode conflicts, listener ranges and malformed nested fields. Local formatting, focused tests, workspace tests and warning-denied Clippy remain for maintainer verification.
+
+
+Implementation commits: `db804b64`, `bcbc6fcc`, `4eea6fa0`, `459c2491`, `3b916a41`, `10550ae1`. Regression commits: `c44c180f`, `826d8a9b`. Documentation commits: `d9c352a0`, `ab886b21`, `ace043d2`, `725eaf73`, `907f06fe`.
