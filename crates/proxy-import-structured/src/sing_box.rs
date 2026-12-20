@@ -3389,6 +3389,28 @@ fn valid_singbox_origin_ca_http_tls(value: Option<&Value>) -> bool {
 
 
 
+
+fn valid_singbox_fwmark(value: Option<&Value>) -> bool {
+    value.is_none_or(|mark| match mark {
+        Value::Number(number) => number.as_u64().is_some_and(|number| number <= u32::MAX as u64),
+        Value::String(text) => {
+            let (radix, digits) = if let Some(digits) = text.strip_prefix("0x").or_else(|| text.strip_prefix("0X")) {
+                (16, digits)
+            } else if let Some(digits) = text.strip_prefix("0b").or_else(|| text.strip_prefix("0B")) {
+                (2, digits)
+            } else if let Some(digits) = text.strip_prefix("0o").or_else(|| text.strip_prefix("0O")) {
+                (8, digits)
+            } else if text.len() > 1 && text.starts_with('0') {
+                (8, &text[1..])
+            } else {
+                (10, text.as_str())
+            };
+            !digits.is_empty() && u32::from_str_radix(digits, radix).is_ok()
+        }
+        _ => false,
+    })
+}
+
 pub(super) fn valid_singbox_route_options(value: &Value) -> bool {
     let allowed = [
         "geoip", "geosite", "rules", "rule_set", "final", "find_process", "find_neighbor",
@@ -3398,11 +3420,12 @@ pub(super) fn valid_singbox_route_options(value: &Value) -> bool {
         "default_http_client",
     ];
     if !has_only_keys(value, &allowed)
+        || (value.get("default_network_strategy").is_some() && value.get("default_interface").is_some())
         || ["final", "default_interface", "default_http_client"].iter().any(|key| !optional_string(value.get(*key)))
         || ["find_process", "find_neighbor", "auto_detect_interface", "override_android_vpn"]
             .iter().any(|key| !optional_bool(value.get(*key)))
         || !valid_singbox_listable_strings(value.get("dhcp_lease_files"))
-        || value.get("default_mark").is_some_and(|mark| !mark.is_string() && mark.as_u64().is_none())
+        || !valid_singbox_fwmark(value.get("default_mark"))
         || value.get("default_domain_resolver").is_some_and(|resolver| !valid_singbox_domain_resolver(Some(resolver)))
         || !valid_singbox_tls_enum(value.get("default_network_strategy"), &["", "default", "fallback", "hybrid"])
         || !valid_singbox_network_type(value.get("default_network_type"))
