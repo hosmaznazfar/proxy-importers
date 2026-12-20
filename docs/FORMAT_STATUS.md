@@ -130,3 +130,6 @@ EHI recognition now requires a non-empty length-framed encrypted payload instead
 ### HTTP Custom profile/resource and manual-key hardening (Step 14)
 
 Modern HC section count is now bounded to 2,000 before per-section decryption and profile-view construction; excess input maps to a resource-limit error rather than a generic parse error. The manual-key legacy path now treats an empty supplied key as missing input and requests a key instead of attempting SHA-1/AES with an empty string. Legacy slot semantics, SSH/custom payload behavior and app-level routing remain explicitly partial. Regression tests are committed; maintainer verification is pending.
+
+
+Step 14 integration follow-up: the cleartext importer now maps the modern decoder's early profile-count rejection to ResourceLimitExceeded and rejects empty manual keys before decryption. This keeps the resource boundary effective before section work and ensures the empty-key regression expects PasswordRequired.

@@ -30,7 +30,9 @@ pub(super) fn import(
 
     if proxy_import_mobile_decryptors::hc_legacy_manual::looks_like_legacy_manual_file(input.bytes)
     {
-        let password = password.ok_or(ImportError::PasswordRequired)?;
+        let password = password
+            .filter(|value| !value.is_empty())
+            .ok_or(ImportError::PasswordRequired)?;
         let decoded = proxy_import_mobile_decryptors::hc_legacy_manual::decrypt_legacy_manual(
             input.bytes,
             password,
@@ -40,7 +42,14 @@ pub(super) fn import(
     }
 
     let decoded = proxy_import_mobile_decryptors::hc::decrypt_hc_file(input.bytes)
-        .map_err(|error| ImportError::InvalidInput(error.to_string()))?;
+        .map_err(|error| match error {
+            proxy_import_mobile_decryptors::hc::HcError::TooManyProfiles => {
+                ImportError::ResourceLimitExceeded(
+                    "HTTP Custom modern container exceeds 2000 profiles".into(),
+                )
+            }
+            error => ImportError::InvalidInput(error.to_string()),
+        })?;
     let mut nodes = Vec::new();
     let mut is_legacy = false;
 

@@ -298,3 +298,6 @@ Append one entry for each meaningful implementation commit. Record the repositor
 
 
 | 2026-12-20 | Step 14 | HTTP Custom profile/resource and manual-key input hardening: enforce the 2,000-profile cap before modern section decryption/allocation and reject an empty caller-supplied key for the manual legacy CJK-XOR/AES-ECB path | Pending maintainer verification | Cross-checked against the MIT decoder's pinned HC generation matrix and the official HTTP Custom listing; no new legacy slot meanings or unsupported protocol mappings are inferred. |
+
+
+| 2026-12-20 | Step 14 follow-up | Wire the modern HC decoder's pre-decryption 2,000-profile limit to ImportError::ResourceLimitExceeded and ensure the manual-key integration rejects an empty supplied key before invoking SHA-1/AES | Pending maintainer verification | Rechecked the pinned HC build matrix and current official app capability listing; this follow-up corrects the integration layer so the decoder's existing guard and UI-facing error contract are both honored. |

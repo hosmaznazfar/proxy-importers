@@ -138,3 +138,8 @@ No importer change should claim runtime support. Every batch requires positive a
 - [Official HTTP Custom Google Play listing](https://play.google.com/store/apps/details?id=xyz.easypro.httpcustom): current product features include SSH, V2Ray transports, OpenVPN, UDP Custom, Psiphon/SlowDNS, custom payload, SNI/DNS, per-app VPN, routing, MTU and IPv6. These capabilities are app-level and do not imply importer or Proxyctl runtime support.
 - [MIT multi-vpn-decryptor-rs compatibility matrix](https://github.com/kralonur/multi-vpn-decryptor-rs): documents specific HC targets only (legacy build 810; modern builds 899/n11, 934/n15, 942/n19). Later versions require fresh schema evidence and fixtures.
 - The importer now enforces the 2,000 modern profile cap before decrypting/decoding each section and refuses an empty user-supplied key for the separate manual legacy generation. It does not infer unknown slot semantics or bypass password/HWID/expiry/provider/device restrictions.
+
+
+### Step 14 integration follow-up
+
+The modern HC decoder's 2,000-section guard is mapped by the cleartext integration to ResourceLimitExceeded (rather than a generic invalid-input error). The separate manual-key legacy path rejects an empty key before decryption. The versioned compatibility boundary remains the pinned build 810 / 899 / 934 / 942 matrix; newer app builds, including later 8.1.x releases, require new format evidence and fixtures before being added.
