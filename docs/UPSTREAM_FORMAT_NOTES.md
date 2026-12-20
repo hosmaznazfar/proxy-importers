@@ -306,3 +306,11 @@ Primary reference: [Mihomo common proxy fields](https://wiki.metacubex.one/en/co
 - `interface-name` is a non-empty control-free string; `routing-mark` is an unsigned 32-bit integer.
 - `tfo` and `mptcp` are booleans. Their transport applicability is determined by Mihomo, not by the importer.
 - All values remain source-native options. The importer does not bind interfaces, set socket marks, or enable TCP features.
+
+
+## 20. Mihomo common dialer-proxy reference
+
+Primary reference: [Mihomo dialer-proxy](https://wiki.metacubex.one/en/config/proxies/dialer-proxy/).
+
+- The optional `dialer-proxy` value must be a non-empty, control-free string naming a proxy or proxy group.
+- The importer preserves the reference as source metadata; it does not resolve group membership, validate the referenced profile graph, or construct a relay chain.
