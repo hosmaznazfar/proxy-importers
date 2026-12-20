@@ -37,6 +37,9 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
         .map(parse_query_entries)
         .transpose()?
         .unwrap_or_default();
+    if protocol == Protocol::Hysteria2 {
+        normalize_hysteria2_uri_options(&mut entries);
+    }
     // Preserve non-root URI paths as source-native data. Several client-specific
     // schemes attach settings to the path rather than query parameters; dropping
     // those segments would make a successful generic import silently lossy.
@@ -341,6 +344,64 @@ fn parse_hysteria_port_list(value: &str) -> Result<u16, ParseError> {
 }
 
 
+
+fn normalize_hysteria2_uri_options(entries: &mut Vec<OptionEntry>) {
+    let insecure = last_vless_value(entries, "insecure").is_some_and(|value| value == "1");
+    let existing_pin = last_vless_value(entries, "pcs").filter(|value| !value.is_empty());
+    let pin = existing_pin.or_else(|| last_vless_value(entries, "pinSHA256").filter(|value| !value.is_empty()));
+    if let Some(pin) = pin {
+        entries.push(OptionEntry {
+            key: "cert_sha256".into(),
+            value: serde_json::Value::String(pin),
+        });
+    }
+    let pin_requires_insecure = last_vless_value(entries, "pcs").is_none_or(|value| value.is_empty())
+        && last_vless_value(entries, "pinSHA256").is_some_and(|value| !value.is_empty());
+    if insecure || pin_requires_insecure {
+        entries.push(OptionEntry {
+            key: "insecure".into(),
+            value: serde_json::Value::Bool(true),
+        });
+    }
+    if let Some(password) = last_vless_value(entries, "obfs-password") {
+        entries.push(OptionEntry {
+            key: "obfs_password".into(),
+            value: serde_json::Value::String(password),
+        });
+    }
+    if let Some(ports) = last_vless_value(entries, "mport") {
+        entries.push(OptionEntry {
+            key: "uri_hop_ports".into(),
+            value: serde_json::Value::String(ports.replace(':', "-")),
+        });
+    }
+    for (source, target) in [
+        ("minPacketSize", "gecko_min_packet_size"),
+        ("maxPacketSize", "gecko_max_packet_size"),
+    ] {
+        if let Some(value) = last_vless_value(entries, source) {
+            entries.push(OptionEntry {
+                key: target.into(),
+                value: serde_json::Value::String(value),
+            });
+        }
+    }
+    if last_vless_value(entries, "obfs").as_deref() == Some("gecko") {
+        if last_vless_value(entries, "minPacketSize").is_none_or(|value| value.is_empty()) {
+            entries.push(OptionEntry {
+                key: "gecko_min_packet_size".into(),
+                value: serde_json::Value::String("512".into()),
+            });
+        }
+        if last_vless_value(entries, "maxPacketSize").is_none_or(|value| value.is_empty()) {
+            entries.push(OptionEntry {
+                key: "gecko_max_packet_size".into(),
+                value: serde_json::Value::String("1200".into()),
+            });
+        }
+    }
+}
+
 fn last_vless_value(entries: &[OptionEntry], key: &str) -> Option<String> {
     entries.iter().rev()
         .find(|entry| entry.key == key)
@@ -526,6 +587,31 @@ mod tests {
             parse("hysteria2://password@example.com:0", Protocol::Hysteria2),
             Err(ParseError::InvalidPort)
         );
+    }
+
+    #[test]
+    fn normalizes_hysteria2_uri_insecure_pin_obfs_and_port_hopping_options() {
+        let node = parse(
+            "hysteria2://password@example.com:443?insecure=1&pinSHA256=sha256-pin&ech=ech-config&obfs=gecko&obfs-password=secret&mport=1234%3A5678&minPacketSize=600",
+            Protocol::Hysteria2,
+        ).unwrap();
+        assert_eq!(node.option("insecure"), Some(&serde_json::json!(true)));
+        assert_eq!(node.option("cert_sha256"), Some(&serde_json::json!("sha256-pin")));
+        assert_eq!(node.option("obfs_password"), Some(&serde_json::json!("secret")));
+        assert_eq!(node.option("uri_hop_ports"), Some(&serde_json::json!("1234-5678")));
+        assert_eq!(node.option("gecko_min_packet_size"), Some(&serde_json::json!("600")));
+        assert_eq!(node.option("gecko_max_packet_size"), Some(&serde_json::json!("1200")));
+        assert_eq!(node.option("ech"), Some(&serde_json::json!("ech-config")));
+    }
+
+    #[test]
+    fn hysteria2_explicit_pcs_pin_takes_precedence_over_pinsha256() {
+        let node = parse(
+            "hysteria2://password@example.com:443?pcs=primary-pin&pinSHA256=secondary-pin",
+            Protocol::Hysteria2,
+        ).unwrap();
+        assert_eq!(node.option("cert_sha256"), Some(&serde_json::json!("primary-pin")));
+        assert!(node.option("insecure").is_none());
     }
 
     #[test]
