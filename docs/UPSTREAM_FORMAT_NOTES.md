@@ -374,3 +374,12 @@ Primary reference: [Mihomo TLS configuration](https://wiki.metacubex.one/en/conf
 - `shadow-tls-opts` is accepted only on the documented VLESS/VMess/Trojan paths and requires TLS to be enabled.
 - The object accepts only version and password; version is constrained to 1–3 (numeric or documented v1/v2/v3 spelling) and password must be non-empty.
 - The complete nested object remains preserved. No ShadowTLS handshake or destination-core support is implied.
+
+
+## 28. Mihomo Restls TLS options
+
+Primary reference: [Mihomo TLS configuration](https://wiki.metacubex.one/en/config/proxies/tls/).
+
+- `restls-opts` requires enabled TLS and is limited to VLESS/VMess/Trojan in the current importer path.
+- Password is required and non-empty; version-hint is limited to `tls12`/`tls13`; optional restls-script is a bounded control-free string.
+- This preserves configuration metadata only; the script is not interpreted or executed.
