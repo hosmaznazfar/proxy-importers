@@ -808,7 +808,7 @@ The quic-go source independently substitutes defaults for each zero receive-wind
 
 ## Step 12 — Mihomo TUIC authentication and QUIC option schema (Steps 271–300, 2026-12-20)
 
-**Status:** implementation and regression coverage committed; maintainer verification pending. The audit is pinned to Mihomo v1.19.34 `adapter/outbound/tuic.go` and its tagged configuration example. It aligns TUIC v4/v5 credential ownership, validates optional client fields by their source Go types, and accepts documented zero values that select upstream defaults.
+**Status:** implementation, regression coverage, formatting, focused tests, workspace tests and warning-denied Clippy verified by the maintainer. The audit is pinned to Mihomo v1.19.34 `adapter/outbound/tuic.go` and its tagged configuration example. It aligns TUIC v4/v5 credential ownership, validates optional client fields by their source Go types, and accepts documented zero values that select upstream defaults.
 
 | Step | Scope | Acceptance focus |
 |---:|---|---|
@@ -844,3 +844,6 @@ The quic-go source independently substitutes defaults for each zero receive-wind
 | 300 | Cross-field regressions | Cover auth modes, zero defaults, scalar types, TLS fields and UDP-over-stream version boundaries. |
 
 The tagged constructor applies defaults for zero request timeout, heartbeat, UDP packet size, maximum streams, congestion window and datagram frame size. It also derives receive-window defaults when the source values are zero. UDP-over-stream version zero selects the legacy version; only the current and legacy versions are accepted. These are source-schema and normalization observations, not live QUIC behavior. Evidence is recorded in UPSTREAM_FORMAT_NOTES.md.
+
+
+**Maintainer verification:** the maintainer confirmed the focused TUIC regression, Mihomo importer tests, full workspace all-target/all-feature tests, formatting and warning-denied Clippy passed. The follow-up correction removed an erroneous string-only ALPN type check while retaining the upstream string-sequence validator. Steps 271–300 are verified; source options remain archival and no TUIC/QUIC client is instantiated.
