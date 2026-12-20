@@ -435,3 +435,8 @@ The Mihomo v1.19.34 Hysteria2 importer now validates and preserves cwnd, udp-mtu
 This is source-schema validation and preservation only. Negative signed values are retained as source data, not certified as useful runtime tuning. The importer does not construct a QUIC client or validate live network behavior. Maintainer verification pending.
 
 Implementation commits: 69c74771, 97415152, 7ee27d1e.
+
+
+## Maintainer verification checkpoint — Xray RAW/TCP Steps 211–240 (2026-12-20)
+
+The maintainer confirmed the Xray v26.11.9 RAW/TCP header-authenticator batch passed local verification after the Clippy correction. The focused RAW/TCP regression, structured importer tests, formatting, full workspace all-target/all-feature tests and warning-denied Clippy are verified. No TCP camouflage or listener-side proxy-protocol behavior is activated.
