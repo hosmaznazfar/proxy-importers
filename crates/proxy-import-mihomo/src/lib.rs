@@ -2384,4 +2384,32 @@ mod tests {
             ProfileError::MissingProxies
         );
     }
+    #[test]
+    fn wireguard_interface_and_allowed_ip_prefixes_require_valid_address_families() {
+        for fields in [
+            "ip: not-an-ip",
+            "ip: 2001:db8::1/64",
+            "ip: 10.0.0.2/33",
+            "ipv6: 10.0.0.2/32",
+            "ipv6: fd00::2/129",
+            "ipv6: fd00::2/not-a-prefix",
+        ] {
+            let yaml = format!(
+                "proxies:\\n  - name: invalid-wg-address\\n    type: wireguard\\n    ip: 10.0.0.2/32\\n    private-key: synthetic-private-key\\n    peers:\\n      - server: peer.fixture.invalid\\n        port: 51820\\n        public-key: synthetic-peer\\n        allowed-ips: [0.0.0.0/0]\\n    {fields}\\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+
+        for allowed in ["not-a-cidr", "10.0.0.0/33", "2001:db8::/129", "10.0.0.0/x"] {
+            let yaml = format!(
+                "proxies:\\n  - name: invalid-wg-route\\n    type: wireguard\\n    ip: 10.0.0.2/32\\n    private-key: synthetic-private-key\\n    peers:\\n      - server: peer.fixture.invalid\\n        port: 51820\\n        public-key: synthetic-peer\\n        allowed-ips: [{allowed}]\\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{allowed}");
+            assert_eq!(parsed.skipped.len(), 1, "{allowed}");
+        }
+    }
+
 }
