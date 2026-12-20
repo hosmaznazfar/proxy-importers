@@ -401,3 +401,12 @@ Primary reference: [Mihomo TLS configuration](https://wiki.metacubex.one/en/conf
 - `tlsmirror-opts` is supported only for VMess and requires `tls: true`.
 - The required `primary-key` must be standard Base64 decoding to exactly 32 bytes. The known top-level TLSMirror keys are allowlisted; nested sub-schemas remain a separate audit.
 - The importer preserves the complete TLSMirror object but does not execute carrier traffic, watermarking, or connection enrolment.
+
+
+## 31. Mihomo TLSMirror cipher-suite and watermark fields
+
+Primary reference: [Mihomo TLS configuration](https://wiki.metacubex.one/en/config/proxies/tls/).
+
+- `explicit-nonce-ciphersuites` must be a sequence of unsigned 16-bit cipher-suite identifiers (bounded to 256 entries).
+- `sequence-watermarking-enabled` must be a boolean.
+- Both values remain preserved as source options; cipher negotiation and watermark behavior are not performed by the importer.
