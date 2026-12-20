@@ -292,3 +292,8 @@ WebSocket options now require `network: ws`, preserve arbitrary typed header map
 
 
 Mihomo steps 31–50 integration follow-ups: corrected structured-option test access, restricted client-fingerprint to VLESS/VMess/Trojan/AnyTLS, and corrected the YAML unsigned-integer accessor. Commits: `b73e25ce`, `c0c65f71`, `c2928fcc`. All 20 steps remain pending maintainer local verification.
+
+
+### Mihomo steps 31–50 integration follow-up — 2026-12-20
+
+The maintainer's first local build exposed two integration errors: WebSocket headers were passed to the shared serializer as a bare YAML mapping instead of a YAML value, and the ShadowTLS regression assertion indexed an optional option value without unwrapping it. Both corrections are committed. Steps 31–50 remain pending maintainer verification until formatting, focused Mihomo tests, workspace tests, and warning-denied Clippy pass locally.
