@@ -20,6 +20,20 @@ fn valid_singbox_sha256_pins(value: Option<&Value>) -> bool {
     })
 }
 
+fn valid_singbox_headers(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| {
+        value.as_object().is_some_and(|headers| {
+            headers.iter().all(|(name, value)| {
+                !name.is_empty()
+                    && !name.chars().any(char::is_control)
+                    && value.as_str().is_some_and(|text| {
+                        !text.chars().any(|ch| ch == '\\r' || ch == '\\n' || ch == '\\0')
+                    })
+            })
+        })
+    })
+}
+
 fn valid_singbox_tls_enum(value: Option<&Value>, allowed: &[&str]) -> bool {
     value.is_none_or(|value| {
         value
@@ -362,8 +376,8 @@ fn parse_singbox_transport(value: Option<&Value>, protocol: Protocol) -> Option<
             "early_data_header_name",
         ][..],
         "grpc" => &["type", "service_name"][..],
-        "http" | "h2" => &["type", "path", "host"][..],
-        "httpupgrade" => &["type", "host", "path"][..],
+        "http" | "h2" => &["type", "path", "host", "method", "headers", "idle_timeout", "ping_timeout"][..],
+        "httpupgrade" => &["type", "host", "path", "headers"][..],
         _ => return None,
     };
     if !has_only_keys(transport, allowed) {
@@ -416,11 +430,25 @@ fn parse_singbox_transport(value: Option<&Value>, protocol: Protocol) -> Option<
             push_string_option(&mut entries, "serviceName", object.get("service_name"));
         }
         "http" | "h2" => {
-            if !optional_string(object.get("path")) || !optional_string_or_array(object.get("host"))
+            if !optional_string(object.get("path"))
+                || !optional_string_or_array(object.get("host"))
+                || !optional_string(object.get("method"))
+                || !optional_string(object.get("idle_timeout"))
+                || !optional_string(object.get("ping_timeout"))
+                || !valid_singbox_headers(object.get("headers"))
             {
                 return None;
             }
             push_string_option(&mut entries, "path", object.get("path"));
+            push_string_option(&mut entries, "http_method", object.get("method"));
+            push_string_option(&mut entries, "http_idle_timeout", object.get("idle_timeout"));
+            push_string_option(&mut entries, "http_ping_timeout", object.get("ping_timeout"));
+            if let Some(headers) = object.get("headers") {
+                entries.push(OptionEntry {
+                    key: "http_headers".into(),
+                    value: headers.clone(),
+                });
+            }
             if let Some(host) = object.get("host") {
                 let host = match host {
                     Value::Array(values) => values
@@ -438,11 +466,20 @@ fn parse_singbox_transport(value: Option<&Value>, protocol: Protocol) -> Option<
             }
         }
         "httpupgrade" => {
-            if !optional_string(object.get("host")) || !optional_string(object.get("path")) {
+            if !optional_string(object.get("host"))
+                || !optional_string(object.get("path"))
+                || !valid_singbox_headers(object.get("headers"))
+            {
                 return None;
             }
             push_string_option(&mut entries, "host", object.get("host"));
             push_string_option(&mut entries, "path", object.get("path"));
+            if let Some(headers) = object.get("headers") {
+                entries.push(OptionEntry {
+                    key: "httpupgrade_headers".into(),
+                    value: headers.clone(),
+                });
+            }
         }
         _ => return None,
     }
