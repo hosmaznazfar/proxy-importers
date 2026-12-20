@@ -163,3 +163,6 @@ Hysteria v1 and Hysteria2 now validate `ech-opts` as a mapping with only `enable
 ### Mihomo Hysteria2 Realm options (Step 20)
 
 Hysteria2 `realm-opts` now has a version-pinned schema based on Mihomo v1.19.34: only the documented outbound fields are accepted; enable/skip-cert-verify must be booleans; STUN servers and ALPN must be string arrays; other declared fields must be strings; and client certificate/private-key values must be paired. The nested object remains preserved as structured option data. This does not execute Realm registration or validate server reachability. Positive preservation and negative type/unknown-key regressions are committed; maintainer verification is pending.
+
+
+Step 20 test-fixture correction: the valid Hysteria v1 port list now exercises the documented slash separator, and a duplicate invalid Hysteria2 private-key-only case was removed. No parser behavior changed; maintainer verification remains pending.

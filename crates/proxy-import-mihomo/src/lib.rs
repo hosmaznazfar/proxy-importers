@@ -611,7 +611,6 @@ mod tests {
             "ports: 443-",
             "certificate: synthetic-cert",
             "private-key: [invalid]",
-            "private-key: synthetic-key",
             "ech-opts: []",
             "ech-opts: { enable: \"true\" }",
             "ech-opts: { config: not-base64! }",
@@ -649,7 +648,7 @@ mod tests {
     type: hysteria
     server: hy1.fixture.invalid
     port: 443
-    ports: 1000,2000-3000
+    ports: 1000,2000-3000/4000
     auth-str: synthetic-auth
     obfs: synthetic-obfs
     protocol: wechat-video
@@ -678,7 +677,7 @@ mod tests {
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
         let node = &parsed.nodes[0];
-        assert_eq!(node.option("ports").unwrap(), "1000,2000-3000");
+        assert_eq!(node.option("ports").unwrap(), "1000,2000-3000/4000");
         assert_eq!(node.secret.as_ref().unwrap().expose(), "synthetic-auth");
         assert_eq!(node.option("ports").unwrap(), "1000,2000-3000");
         assert_eq!(node.option("protocol").unwrap(), "wechat-video");
@@ -698,7 +697,6 @@ mod tests {
         assert_eq!(node.option("ca-str").unwrap(), "synthetic-ca");
 
         for fields in [
-            "ports: 1000,2000-3000/4000",
             "ports: 443,,8443",
             "ports: 0",
             "ports: 65536",

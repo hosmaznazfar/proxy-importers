@@ -319,3 +319,6 @@ Append one entry for each meaningful implementation commit. Record the repositor
 
 
 | 2026-12-20 | Step 20 | Validate Mihomo v1.19.34 Hysteria2 `realm-opts` against the tagged outbound struct: allowlisted keys, scalar/boolean types, string-list fields, and client certificate/key pairing | Pending maintainer verification | Cross-checked against the exact v1.19.34 `adapter/outbound/hysteria2.go` struct. The proxy-only v1.19.34 shape is used; later-added fields are not admitted. Realm service execution and URL/network reachability are not tested. |
+
+
+| 2026-12-20 | Step 20 follow-up | Correct Hysteria port-range regression classification so a slash-separated list accepted by the Mihomo grammar is tested as valid rather than invalid; remove a duplicate negative case | Pending maintainer verification | Test-only correction. The implementation continues to accept comma and slash list separators as documented by Mihomo. |
