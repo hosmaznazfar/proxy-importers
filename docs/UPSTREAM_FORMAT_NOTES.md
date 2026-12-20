@@ -625,3 +625,7 @@ The tagged v1.14.10 common/tls/system_client.go checks effective option values, 
 ### sing-box TLS default and engine semantics — 2026-12-20
 
 The tagged OutboundTLSOptions.Enabled field is a bool with false as its zero value. A present tls object without enabled:true is therefore inactive; the importer now archives the complete TLS object under tls_config rather than activating TLS implicitly. System TLS engine validation is skipped for disabled TLS. When enabled, Apple/Windows checks are value-based: false/empty unsupported fields are accepted; active unsupported features are rejected. The outbound certificate field is Listable[string], and certificate_public_key_sha256 conflicts with custom certificate material on system engines. Evidence: tagged option/tls.go and common/tls/system_client.go at sing-box v1.14.10.
+
+### Mihomo XHTTP validation correction — 2026-12-20
+
+The public Mihomo transport reference documents only `x-padding-placement` as conditional on `x-padding-obfs-mode`; padding key and method are not gated by that flag, so the importer now accepts them independently while continuing to validate their enum/type and header-placement relationships. `session-length` requires a positive lower bound when `session-table` is non-empty or `uuid`; an empty table leaves the length inactive. UUID mode does not need a generated alphabet-capacity calculation, but still rejects a zero starting length. Reference: https://wiki.metacubex.one/en/config/proxies/transport/ and the MetaCubeX Mihomo XHTTP documentation.
