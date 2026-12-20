@@ -2003,7 +2003,7 @@ mod tests {
                         "enableSessionResumption": true,
                         "curvePreferences": ["X25519", "CurveP256"],
                         "masterKeyLog": "/synthetic/master-key.log",
-                        "echServerKeys": "AAEBAQI=",
+                        "echServerKeys": "AAEBAAEC",
                         "echConfigList": "AQ==",
                         "echSockopt": {"mark": 1}
                     }
@@ -2043,7 +2043,7 @@ mod tests {
                 "enableSessionResumption": true,
                 "curvePreferences": ["X25519", "CurveP256"],
                 "masterKeyLog": "/synthetic/master-key.log",
-                "echServerKeys": "AAEAAQ==",
+                "echServerKeys": "AAEBAAEC",
                 "echConfigList": "AQ==",
                 "echSockopt": {"mark": 1}
             }))
