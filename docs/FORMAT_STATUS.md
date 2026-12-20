@@ -274,3 +274,8 @@ TLSMirror explicit-nonce cipher suites now require a bounded array of uint16 val
 ### Mihomo TLSMirror timing and connection options (Step 47)
 
 TLSMirror's two nanosecond fields, transport-layer-padding enabled flag, and connection-enrolment outbound tag strings now receive structural validation. Values are preserved but not executed or graph-resolved. Maintainer verification pending.
+
+
+### Mihomo HTTP transport options (Step 48)
+
+The importer now validates HTTP transport method, path and multi-value header structures, requires `network: http`, and preserves the full nested object. This is not transport execution or adapter support. Maintainer verification pending.
