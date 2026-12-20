@@ -71,14 +71,22 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
     }
     if protocol == Protocol::WireGuard {
         for entry in &mut entries {
-            entry.key = match entry.key.as_str() {
+            let key = entry.key.to_ascii_lowercase();
+            entry.key = match key.as_str() {
                 "publickey" => "public_key".into(),
                 "privatekey" => "private_key".into(),
-                "address" | "localAddress" => "local_address".into(),
+                "address" | "localaddress" => "local_address".into(),
                 "presharedkey" => "pre_shared_key".into(),
-                "keepalive" => "persistent_keepalive_interval".into(),
-                other => other.to_owned(),
+                "keepalive" | "persistentkeepaliveinterval" => "persistent_keepalive_interval".into(),
+                "fm" => "finalmask".into(),
+                _ => entry.key.to_ascii_lowercase(),
             };
+            if entry.key == "finalmask"
+                && let Some(raw) = entry.value.as_str()
+                && let Ok(parsed) = serde_json::from_str(raw)
+            {
+                entry.value = parsed;
+            }
         }
     }
     if protocol == Protocol::Hysteria {
@@ -445,6 +453,26 @@ mod tests {
                 "{input}"
             );
         }
+    }
+
+    #[test]
+    fn normalizes_wireguard_query_aliases_case_insensitively() {
+        let node = parse(
+            "wireguard://private-key@example.com:51820?PublicKey=public-key&PreSharedKey=psk&Address=10.0.0.2%2F32&LocalAddress=10.0.0.3%2F32&DNS=1.1.1.1&MTU=1280&Reserved=1%2C2%2C3&KeepAlive=25&fm=%7B%22enabled%22%3Atrue%7D",
+            Protocol::WireGuard,
+        ).unwrap();
+
+        assert_eq!(node.identity.as_ref().map(SecretString::expose), Some("public-key"));
+        assert_eq!(node.secret.as_ref().map(SecretString::expose), Some("private-key"));
+        assert_eq!(node.option("pre_shared_key"), Some(&serde_json::json!("psk")));
+        assert_eq!(node.option("local_address"), Some(&serde_json::json!("10.0.0.3/32")));
+        assert_eq!(node.option("dns"), Some(&serde_json::json!("1.1.1.1")));
+        assert_eq!(node.option("mtu"), Some(&serde_json::json!("1280")));
+        assert_eq!(node.option("reserved"), Some(&serde_json::json!("1,2,3")));
+        assert_eq!(node.option("persistent_keepalive_interval"), Some(&serde_json::json!("25")));
+        assert_eq!(node.option("finalmask"), Some(&serde_json::json!({"enabled": true})));
+        assert!(node.option("public_key").is_none());
+        assert!(node.option("private_key").is_none());
     }
 
     #[test]
