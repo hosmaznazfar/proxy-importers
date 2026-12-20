@@ -854,7 +854,7 @@ The tagged constructor applies defaults for zero request timeout, heartbeat, UDP
 
 ## Step 13 — sing-box v1.14.10 OpenVPN client endpoint schema (Steps 331–360, 2026-12-20)
 
-**Status:** implementation and synthetic regression coverage committed; local maintainer verification pending. The endpoint remains profile data and is never flattened into a ProxyNode or activated.
+**Status:** implementation, synthetic regression coverage, formatting, focused tests, workspace tests and warning-denied Clippy verified by the maintainer. The endpoint remains profile data and is never flattened into a ProxyNode or activated.
 
 | Step | Scope | Acceptance focus |
 |---:|---|---|
@@ -890,3 +890,6 @@ The tagged constructor applies defaults for zero request timeout, heartbeat, UDP
 | 360 | Preservation and regression | Preserve the complete endpoint object; cover valid TLS/static-key profiles and malformed cross-field/version cases without runtime activation. |
 
 Source evidence is pinned to `option/openvpn.go` and `protocol/openvpn/client.go` at sing-box v1.14.10. The common `inet4_bind_address` and `inet6_bind_address` wrapper semantics remain preservation-only; this batch does not claim complete endpoint semantic parity. Implementation commits: `a654e2a0`, `bee6fa5d`, `d70d8db7`, `9559260c`, `75c83e6a`, `653bf5cd`, `190c06fd`, `9da74b8d`, `d58c6bd1`. Regression commits: `7d349f61`, `0b658685`, `88157088`, `6a2478bd`, `dccd0e18`, `9af04f3f`. Documentation commits: `c3a5e3d2`, `8ddbf934`, `08f25635`.
+
+
+**Maintainer verification:** the maintainer confirmed the focused OpenVPN client endpoint regression, structured importer tests, formatting, full workspace all-target/all-feature tests and warning-denied Clippy passed. Steps 331–360 are verified. The endpoint remains archived profile data; it is not flattened or activated.
