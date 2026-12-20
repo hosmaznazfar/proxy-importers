@@ -621,3 +621,8 @@ Generic `socks://` now records SOCKS5 by default, while explicit SOCKS4/4a/5/5h 
 ## HTTP/HTTPS proxy URI defaults — Steps 1291–1320 (2026-12-20)
 
 HTTP proxy links now default to port 80 with tls=false; HTTPS proxy links default to port 443 with tls=true. An explicit tls query parameter takes precedence. User/password credentials remain in secret-safe fields. Local maintainer verification pending. Implementation and regression: `3ce55cc9`.
+
+
+## Shadowsocks URI edge cases — Steps 1321–1350 (2026-12-20)
+
+SS parsing now accepts case-insensitive scheme spelling, validates non-empty bounded method/password and rejects control characters. Existing standard/URL-safe Base64, percent encoding, whole-payload form, bracketed IPv6, colon-containing passwords, query plus semantics and SIP003 plugin parsing remain supported. Local maintainer verification pending. Implementation and regression: `539525bf`.
