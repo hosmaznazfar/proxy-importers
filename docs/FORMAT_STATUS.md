@@ -397,3 +397,8 @@ REALITY client settings now validate the tagged fingerprint lookup rules, raw UR
 This is structural validation only: certificate files are not read, PEM/X.509 chains are not parsed, certificate/private-key correspondence is not checked, ECH DNS is not queried, and no TLS/REALITY connection is performed. The accepted fingerprint registry is pinned to the reviewed Xray v26.11.9 tag. Maintainer formatting, focused tests, workspace tests and warning-denied Clippy remain pending.
 
 Implementation commits: 340797bc, 6e121ae3, aead88be, 95fbce30, 0aac05d1, 73a9cdfe, e2aefc72.
+
+
+## Xray TLS/REALITY fixture and Clippy follow-up — 2026-12-20
+
+Corrected pre-existing Xray regression fixtures that became invalid under the newly audited binary-encoding checks. REALITY fixtures now use valid 32-byte public keys and 1952-byte ML-DSA-65 material; TLS fixtures use valid ECH server-key framing and ECHConfigList Base64; multiple SHA-256 pins use the documented comma-separated form. Also replaced the fixed two-byte `chunks_exact` loop with `as_chunks::<2>()` for warning-denied Clippy. Maintainer verification pending.
