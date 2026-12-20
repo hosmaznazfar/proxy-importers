@@ -3388,6 +3388,48 @@ fn valid_singbox_origin_ca_http_tls(value: Option<&Value>) -> bool {
 
 
 
+
+pub(super) fn valid_singbox_route_options(value: &Value) -> bool {
+    let allowed = [
+        "geoip", "geosite", "rules", "rule_set", "final", "find_process", "find_neighbor",
+        "dhcp_lease_files", "auto_detect_interface", "override_android_vpn", "default_interface",
+        "default_mark", "default_domain_resolver", "default_network_strategy",
+        "default_network_type", "default_fallback_network_type", "default_fallback_delay",
+        "default_http_client",
+    ];
+    if !has_only_keys(value, &allowed)
+        || ["final", "default_interface", "default_http_client"].iter().any(|key| !optional_string(value.get(*key)))
+        || ["find_process", "find_neighbor", "auto_detect_interface", "override_android_vpn"]
+            .iter().any(|key| !optional_bool(value.get(*key)))
+        || !valid_singbox_listable_strings(value.get("dhcp_lease_files"))
+        || value.get("default_mark").is_some_and(|mark| !mark.is_string() && mark.as_u64().is_none())
+        || value.get("default_domain_resolver").is_some_and(|resolver| !valid_singbox_domain_resolver(Some(resolver)))
+        || !valid_singbox_tls_enum(value.get("default_network_strategy"), &["", "default", "fallback", "hybrid"])
+        || !valid_singbox_network_type(value.get("default_network_type"))
+        || !valid_singbox_network_type(value.get("default_fallback_network_type"))
+        || !valid_go_duration(value.get("default_fallback_delay"))
+    {
+        return false;
+    }
+    for key in ["geoip", "geosite"] {
+        if let Some(data) = value.get(key) {
+            if !has_only_keys(data, &["path", "download_url", "download_detour"])
+                || ["path", "download_url", "download_detour"].iter().any(|field| !optional_string(data.get(*field)))
+            {
+                return false;
+            }
+        }
+    }
+    for key in ["rules", "rule_set"] {
+        if value.get(key).is_some_and(|items| {
+            items.as_array().is_none_or(|items| items.iter().any(|item| !item.is_object()))
+        }) {
+            return false;
+        }
+    }
+    true
+}
+
 pub(super) fn valid_singbox_dns_options(value: &Value) -> bool {
     let allowed = [
         "servers", "rules", "final", "reverse_mapping", "strategy", "timeout",
