@@ -175,9 +175,9 @@ Step 19 correction: ECH options are optional; Hysteria v1/v2 configurations with
 
 TUIC v4 token authentication and TUIC v5 UUID/password authentication are now distinguished and mutually exclusive. Positive integer timing/packet/stream limits, boolean flags, UDP relay mode, congestion-controller, and BBR profile values are validated. The v4 token is retained as identity metadata. This is source validation only; QUIC/TLS runtime behavior is not activated or certified.
 
-### Mihomo Snell generation-aware validation
+### Mihomo Snell v1.19.34 schema audit — Steps 301–330
 
-Snell version values are constrained to 1–6. The importer enforces v6-only userkey/mode fields, UDP support from v3, reuse from v4, v6 mode enums, and typed obfuscation metadata including ALPN arrays and obfuscation version. HTTP/TLS obfuscation is rejected for v6. No Snell server or runtime compatibility is inferred.
+The validator now follows the tagged v1.19.34 `SnellOption` schema: versions 1–6 with the transport's v1 default; required non-empty `psk`; no `userkey` or password alias (those are not fields in this version's outbound option type); and v6 PSK length of 12–255 bytes. UDP and reuse are rejected only when enabled below their supported versions, while explicit false remains valid. v6 mode values and mode-specific HTTP/TLS/ShadowTLS/Restls/JLS obfuscation fields are checked, including ALPN values. Source options are normalized/preserved only; no Snell client or server compatibility is claimed. Local maintainer verification is pending.
 
 ### Mihomo Mieru validation
 
