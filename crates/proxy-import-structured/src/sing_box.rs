@@ -49,11 +49,11 @@ fn valid_singbox_server(value: &str) -> bool {
 fn valid_singbox_spoof_name(value: Option<&Value>) -> bool {
     value.is_none_or(|value| {
         value.as_str().is_some_and(|name| {
-            !name.is_empty()
-                && name.len() <= 253
+            name.is_empty()
+                || (name.len() <= 253
                 && !name.chars().any(char::is_whitespace)
                 && !name.chars().any(char::is_control)
-                && name.parse::<std::net::IpAddr>().is_err()
+                && name.parse::<std::net::IpAddr>().is_err())
         })
     })
 }
@@ -399,6 +399,14 @@ fn parse_singbox_tls(value: Option<&Value>) -> Option<Vec<OptionEntry>> {
         || !optional_bool(object.get("kernel_rx"))
         || !valid_go_duration(object.get("handshake_timeout"))
         || !valid_singbox_spoof_name(object.get("spoof"))
+        || (object
+            .get("spoof")
+            .and_then(Value::as_str)
+            .is_none_or(str::is_empty)
+            && object
+                .get("spoof_method")
+                .and_then(Value::as_str)
+                .is_some_and(|method| !method.is_empty()))
         || !valid_singbox_tls_enum(object.get("engine"), &["go", "apple", "windows"])
         || !valid_singbox_tls_enum(object.get("min_version"), &["1.0", "1.1", "1.2", "1.3"])
         || !valid_singbox_tls_enum(object.get("max_version"), &["1.0", "1.1", "1.2", "1.3"])
@@ -1236,6 +1244,12 @@ mod singbox_tls_schema_tests {
                 "reality": {"enabled": true, "public_key": "synthetic-reality-public-key", "short_id": "a1b2"}
             }
         });
+        let mut no_spoof = base.clone();
+        no_spoof["tls"]["spoof"] = Value::String(String::new());
+        assert!(parse_singbox(&no_spoof).is_some(), "empty spoof disables spoofing");
+        no_spoof["tls"]["spoof_method"] = Value::String("wrong-checksum".into());
+        assert!(parse_singbox(&no_spoof).is_none(), "spoof_method requires spoof");
+
         let parsed = parse_singbox(&base).expect("valid current TLS schema");
         assert_eq!(parsed.option("fp"), Some(&Value::String("chrome".into())));
         let mut string_pem = base.clone();
@@ -1293,7 +1307,6 @@ mod singbox_tls_schema_tests {
                 serde_json::json!({"enabled": true, "short_id": "a1b2"}),
             ),
             ("certificate_public_key_sha256", serde_json::json!([true])),
-            ("spoof", serde_json::json!("")),
             ("spoof", serde_json::json!("192.0.2.1")),
             ("spoof", serde_json::json!("2001:db8::1")),
             ("spoof", serde_json::json!("bad name.fixture.invalid")),
