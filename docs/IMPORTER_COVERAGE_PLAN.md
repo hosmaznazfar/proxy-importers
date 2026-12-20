@@ -2278,3 +2278,41 @@ This adds source URI compatibility only; it does not certify the destination cor
 | 1408 | Compatibility | Follow current v2rayN full-UserInfo behavior. |
 | 1409 | Runtime boundary | Do not attempt protocol authentication. |
 | 1410 | Documentation | Record credential semantics and defaults. |
+
+
+## Step 49 — NaiveProxy HTTPS/QUIC URI semantics (Steps 1411–1440, 2026-12-20)
+
+**Status:** implementation and regression coverage committed; local maintainer verification pending.
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 1411 | Upstream source | Audit NaiveFmt and its URI/userinfo tests. |
+| 1412 | HTTPS scheme | Recognize naive+https. |
+| 1413 | QUIC scheme | Recognize naive+quic. |
+| 1414 | Default port | Apply 443 when omitted. |
+| 1415 | Explicit port | Preserve explicit port. |
+| 1416 | Transport metadata | Distinguish HTTPS and QUIC schemes. |
+| 1417 | QUIC flag | Add naive_quic=true for naive+quic. |
+| 1418 | Userinfo split | Split raw userinfo before percent decoding. |
+| 1419 | Username | Preserve username when colon separator exists. |
+| 1420 | Password | Preserve password in SecretString. |
+| 1421 | Single userinfo | Treat one component as password, not username. |
+| 1422 | Encoded colon | Keep percent-encoded colon inside a single component. |
+| 1423 | Password colon | Preserve colon-containing password after first separator. |
+| 1424 | Padding | Preserve padding query option. |
+| 1425 | Insecure concurrency | Parse positive insecure-concurrency as numeric option. |
+| 1426 | Invalid concurrency | Preserve raw invalid/zero value without enabling feature. |
+| 1427 | Fragment | Preserve display name. |
+| 1428 | Query | Preserve other URI query parameters. |
+| 1429 | Percent encoding | Decode values once and preserve literal plus. |
+| 1430 | Scheme casing | Keep case-insensitive scheme handling. |
+| 1431 | Host | Preserve hostname/IPv6. |
+| 1432 | Port zero | Reject explicit zero. |
+| 1433 | Credentials | Preserve empty/malformed auth according to parser boundaries. |
+| 1434 | HTTPS fixture | Cover user/pass and port default. |
+| 1435 | QUIC fixture | Cover user/pass, QUIC flag and concurrency. |
+| 1436 | Single component fixture | Cover password-only userinfo. |
+| 1437 | Encoded colon fixture | Cover encoded separator. |
+| 1438 | Adapter boundary | Do not claim destination Naive engine support. |
+| 1439 | Runtime boundary | Do not connect or test endpoint. |
+| 1440 | Documentation | Record URI and userinfo behavior. |
