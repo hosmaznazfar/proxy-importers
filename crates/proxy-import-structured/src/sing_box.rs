@@ -1062,6 +1062,252 @@ fn valid_singbox_tailscale_ssh_server(value: &Value) -> bool {
     }
 }
 
+
+fn valid_singbox_openconnect_token(value: &Value) -> bool {
+    let Some(options) = value.as_object() else {
+        return false;
+    };
+    if !has_only_keys(
+        value,
+        &["mode", "secret", "secret_path", "pin", "password", "device_id", "counter"],
+    ) || ["mode", "secret", "secret_path", "pin", "password", "device_id"]
+        .iter()
+        .any(|key| options.get(*key).is_some_and(|field| !field.is_string()))
+    {
+        return false;
+    }
+    let mode = options.get("mode").and_then(Value::as_str).unwrap_or("");
+    let secret = options.get("secret").and_then(Value::as_str).unwrap_or("");
+    let secret_path = options
+        .get("secret_path")
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    !mode.is_empty()
+        && ["totp", "hotp", "stoken", "oidc"].contains(&mode)
+        && (!secret.is_empty() ^ !secret_path.is_empty())
+        && options
+            .get("counter")
+            .is_none_or(|counter| counter.as_u64().is_some())
+}
+
+fn valid_singbox_openconnect_mobile(value: &Value) -> bool {
+    let Some(options) = value.as_object() else {
+        return false;
+    };
+    has_only_keys(
+        value,
+        &["platform_version", "device_type", "device_unique_id"],
+    ) && ["platform_version", "device_type", "device_unique_id"]
+        .iter()
+        .all(|key| options.get(*key).and_then(Value::as_str).is_some_and(|item| !item.is_empty()))
+}
+
+fn valid_singbox_openconnect_tls(value: &Value) -> bool {
+    let Some(options) = value.as_object() else {
+        return false;
+    };
+    let allowed = [
+        "insecure", "server_name", "peer_fingerprint", "system_trust_disabled",
+        "certificate_authority", "certificate_authority_path", "client_certificate",
+        "client_certificate_path", "client_key", "client_key_path", "client_key_password",
+        "mca_certificate", "mca_certificate_path", "mca_key", "mca_key_path",
+        "mca_key_password",
+    ];
+    if !has_only_keys(value, &allowed)
+        || ["insecure", "system_trust_disabled"]
+            .iter()
+            .any(|key| !optional_bool(options.get(*key)))
+        || [
+            "server_name", "certificate_authority_path", "client_certificate_path",
+            "client_key_path", "client_key_password", "mca_certificate_path",
+            "mca_key_path", "mca_key_password",
+        ]
+        .iter()
+        .any(|key| !optional_string(options.get(*key)))
+        || ["peer_fingerprint", "certificate_authority", "client_certificate",
+            "client_key", "mca_certificate", "mca_key"]
+            .iter()
+            .any(|key| !valid_singbox_listable_strings(options.get(*key)))
+    {
+        return false;
+    }
+    let has_material = |inline: &str, path: &str| {
+        let inline_set = options.get(inline).is_some_and(|value| match value {
+            Value::String(value) => !value.is_empty(),
+            Value::Array(values) => !values.is_empty(),
+            _ => false,
+        });
+        let path_set = options
+            .get(path)
+            .and_then(Value::as_str)
+            .is_some_and(|path| !path.is_empty());
+        !(inline_set && path_set)
+    };
+    let has_client_certificate = options.get("client_certificate").is_some()
+        || options.get("client_certificate_path").is_some();
+    let has_client_key = options.get("client_key").is_some()
+        || options.get("client_key_path").is_some();
+    let has_mca_certificate = options.get("mca_certificate").is_some()
+        || options.get("mca_certificate_path").is_some();
+    let has_mca_key = options.get("mca_key").is_some()
+        || options.get("mca_key_path").is_some();
+    has_material("certificate_authority", "certificate_authority_path")
+        && has_material("client_certificate", "client_certificate_path")
+        && has_material("client_key", "client_key_path")
+        && has_material("mca_certificate", "mca_certificate_path")
+        && has_material("mca_key", "mca_key_path")
+        && (has_client_certificate == has_client_key)
+        && (has_mca_certificate == has_mca_key)
+}
+
+fn valid_singbox_openconnect_form_entry(value: &Value) -> bool {
+    let Some(options) = value.as_object() else {
+        return false;
+    };
+    if !has_only_keys(value, &["form_id", "submission_key", "name", "value", "promote"])
+        || ["form_id", "submission_key", "name", "value"]
+            .iter()
+            .any(|key| !optional_string(options.get(*key)))
+        || !optional_bool(options.get("promote"))
+    {
+        return false;
+    }
+    let submission_key = options
+        .get("submission_key")
+        .and_then(Value::as_str)
+        .is_some_and(|value| !value.is_empty());
+    let named_field = options
+        .get("form_id")
+        .and_then(Value::as_str)
+        .is_some_and(|value| !value.is_empty())
+        && options
+            .get("name")
+            .and_then(Value::as_str)
+            .is_some_and(|value| !value.is_empty());
+    let promotes = options
+        .get("promote")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let supplies_value = options
+        .get("value")
+        .and_then(Value::as_str)
+        .is_some_and(|value| !value.is_empty());
+    (submission_key || named_field) && !(promotes && supplies_value)
+}
+
+pub(super) fn valid_singbox_openconnect_endpoint(value: &Value) -> bool {
+    let allowed = [
+        "type", "tag", "system", "name", "udp_timeout", "udp_mapping", "udp_filtering",
+        "udp_nat_max", "server", "flavor", "username", "password", "auth_group", "cookie",
+        "token", "reported_os", "user_agent", "version", "local_hostname", "mobile", "csd",
+        "hip", "tncc", "fortinet_host_check", "no_udp", "dtls_local_port",
+        "compression_disabled", "compression_mode", "ipv6_disabled", "http_keepalive_disabled",
+        "xml_post_disabled", "external_auth_disabled", "password_authentication_disabled",
+        "tcp_keep_alive_enabled", "pfs", "mtu", "base_mtu", "dpd_interval",
+        "reconnect_timeout", "trojan_interval", "queue_length", "allow_insecure_crypto",
+        "tls", "form_entries", "detour", "bind_interface", "inet4_bind_address",
+        "inet6_bind_address", "bind_address_no_port", "protect_path", "routing_mark",
+        "reuse_addr", "netns", "connect_timeout", "tcp_fast_open", "tcp_multi_path",
+        "disable_tcp_keep_alive", "tcp_keep_alive", "tcp_keep_alive_interval",
+        "udp_fragment", "domain_resolver", "network_strategy", "network_type",
+        "fallback_network_type", "fallback_delay", "domain_strategy",
+    ];
+    if !has_only_keys(value, &allowed)
+        || value.get("type").and_then(Value::as_str) != Some("openconnect")
+        || value.get("tag").is_some_and(|tag| !tag.is_string())
+        || !valid_singbox_dial_fields(value)
+        || ["name", "server", "username", "password", "auth_group", "cookie",
+            "reported_os", "user_agent", "version", "local_hostname"]
+            .iter()
+            .any(|key| value.get(*key).is_some_and(|field| !field.is_string()))
+        || ["system", "no_udp", "compression_disabled", "ipv6_disabled",
+            "http_keepalive_disabled", "xml_post_disabled", "external_auth_disabled",
+            "password_authentication_disabled", "tcp_keep_alive_enabled", "pfs",
+            "allow_insecure_crypto"]
+            .iter()
+            .any(|key| !optional_bool(value.get(*key)))
+        || !valid_singbox_tls_enum(
+            value.get("flavor"),
+            &["", "anyconnect", "gp", "fortinet", "f5", "pulse", "nc"],
+        )
+        || !valid_singbox_tls_enum(value.get("compression_mode"), &["", "stateless", "all"])
+        || !valid_singbox_tls_enum(
+            value.get("udp_mapping"),
+            &["", "endpoint_independent", "address_dependent", "address_and_port_dependent"],
+        )
+        || !valid_singbox_tls_enum(
+            value.get("udp_filtering"),
+            &["", "endpoint_independent", "address_dependent", "address_and_port_dependent"],
+        )
+        || ["dtls_local_port"]
+            .iter()
+            .any(|key| value.get(*key).is_some_and(|port| port.as_u64().is_none_or(|port| port > u16::MAX as u64)))
+        || ["udp_nat_max", "mtu", "base_mtu", "queue_length"]
+            .iter()
+            .any(|key| value.get(*key).is_some_and(|number| number.as_u64().is_none_or(|number| number > u32::MAX as u64)))
+        || ["udp_timeout", "dpd_interval", "reconnect_timeout", "trojan_interval"]
+            .iter()
+            .any(|key| !valid_go_duration(value.get(*key)))
+        || value.get("server").and_then(Value::as_str).is_none_or(|server| {
+            if server.is_empty() || server.chars().any(char::is_control) {
+                return true;
+            }
+            let normalized = if server.contains("://") {
+                server.to_owned()
+            } else {
+                format!("https://{server}")
+            };
+            url::Url::parse(&normalized).is_err_and(|_| true)
+                || url::Url::parse(&normalized).is_ok_and(|url| {
+                    url.scheme() != "https"
+                        || url.host_str().is_none_or(str::is_empty)
+                        || !url.username().is_empty()
+                        || url.password().is_some()
+                        || url.query().is_some()
+                        || url.fragment().is_some()
+                })
+        })
+        || value.get("token").is_some_and(|token| !valid_singbox_openconnect_token(token))
+        || value.get("mobile").is_some_and(|mobile| !valid_singbox_openconnect_mobile(mobile))
+        || ["csd", "hip"].iter().any(|key| {
+            value.get(*key).is_some_and(|nested| {
+                !has_only_keys(nested, &["wrapper_path"])
+                    || nested.get("wrapper_path").is_none_or(|path| !path.is_string())
+            })
+        })
+        || value.get("tncc").is_some_and(|tncc| {
+            !has_only_keys(tncc, &["wrapper_path", "device_id", "user_agent",
+                "machine_identification_enabled", "certificates"])
+                || ["wrapper_path", "device_id", "user_agent"]
+                    .iter()
+                    .any(|key| !optional_string(tncc.get(*key)))
+                || !optional_bool(tncc.get("machine_identification_enabled"))
+                || tncc.get("certificates").is_some_and(|certificates| {
+                    certificates.as_array().is_none_or(|certificates| certificates.iter().any(|certificate| {
+                        !has_only_keys(certificate, &["certificate", "certificate_path"])
+                            || !valid_singbox_listable_strings(certificate.get("certificate"))
+                            || !optional_string(certificate.get("certificate_path"))
+                    }))
+                })
+        })
+        || value.get("fortinet_host_check").is_some_and(|check| {
+            !has_only_keys(check, &["hostcheck", "check_virtual_desktop"])
+                || ["hostcheck", "check_virtual_desktop"]
+                    .iter()
+                    .any(|key| !optional_string(check.get(*key)))
+        })
+        || value.get("tls").is_some_and(|tls| !valid_singbox_openconnect_tls(tls))
+        || value.get("form_entries").is_some_and(|entries| {
+            entries.as_array().is_none_or(|entries| entries.iter().any(|entry| !valid_singbox_openconnect_form_entry(entry)))
+        })
+        || (value.get("tcp_keep_alive_enabled").and_then(Value::as_bool) == Some(true)
+            && value.get("disable_tcp_keep_alive").and_then(Value::as_bool) == Some(true))
+    {
+        return false;
+    }
+    true
+}
+
 pub(super) fn valid_singbox_tailscale_endpoint(value: &Value) -> bool {
     let allowed = [
         "type", "tag", "state_directory", "auth_key", "control_url", "ephemeral",
