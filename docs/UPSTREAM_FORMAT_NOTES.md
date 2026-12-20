@@ -988,3 +988,10 @@ The standard `hysteria2://` and `hy2://` schemes default to port 443 when omitte
 ## Hysteria 2 URI multi-port authority support — Steps 841–870
 
 The official Hysteria 2 URI scheme permits the authority port component to contain comma-separated individual ports and ranges (for example `1234,5000-6000,7044,8000-9000)); Realm mode explicitly does not support this syntax. The parser now parses/validates individual ports and ascending ranges, uses the first range's starting port for the required normalized numeric `ProxyNode.port`, and preserves the complete authority value in `uri_server_ports`. IPv6 authorities are supported. Invalid empty members, zero/out-of-range ports, malformed ranges and Realm multi-port authorities are rejected. The importer emits a compatibility warning because a target adapter must explicitly consume `uri_server_ports` to implement port hopping; otherwise only the first port is usable.
+
+
+## Base64-encoded share-link subscriptions — Steps 871–900
+
+Evidence: [v2rayN subscription documentation](https://github.com/2dust/v2rayN/wiki/Description-of-subscription) documents protocol-standard share links in subscription content; [v2rayN SubscriptionHandler](https://github.com/2dust/v2rayN/blob/master/v2rayN/ServiceLib/Handler/SubscriptionHandler.cs) explicitly detects and Base64-decodes the downloaded main subscription before combining additional subscription content.
+
+The share-link importer now detects and imports Base64-encoded newline-delimited proxy links, supporting standard and URL-safe Base64 with or without padding and line-wrapped whitespace. Decoding is attempted only when the original text contains no recognized proxy scheme, and decoded text must contain at least one recognized scheme. The resulting document format is recorded as `share-link-base64-subscription`; direct plain-text links remain `share-link-list`. Input limits are checked before decoding and decoding is capped at 32 MiB. This is local-file/text decoding only: no subscription URL is fetched, no gzip decompression is attempted, and no refresh/merge lifecycle is provided.
