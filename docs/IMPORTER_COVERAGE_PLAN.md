@@ -730,7 +730,7 @@ The KCP header is typed as `json.RawMessage` in the tagged config; this importer
 
 ## Step 10 — Xray RAW/TCP header authenticator schema (Steps 211–240, 2026-12-20)
 
-**Status:** implementation and regression coverage committed; maintainer verification pending. The audit is pinned to Xray-core v26.11.9 `infra/conf/transport_internet.go`, `infra/conf/transport_method.go`, and `infra/conf/common.go`. It validates the outbound RAW/TCP header-authenticator structure, preserves the complete source object, and rejects removed HTTP/2 transport aliases. It does not execute TCP header camouflage or activate listener-side proxy-protocol behavior.
+**Status:** implementation, regression coverage, formatting, focused tests, workspace tests and warning-denied Clippy verified by the maintainer. The audit is pinned to Xray-core v26.11.9 `infra/conf/transport_internet.go`, `infra/conf/transport_method.go`, and `infra/conf/common.go`. It validates the outbound RAW/TCP header-authenticator structure, preserves the complete source object, and rejects removed HTTP/2 transport aliases. It does not execute TCP header camouflage or activate listener-side proxy-protocol behavior.
 
 | Step | Scope | Acceptance focus |
 |---:|---|---|
