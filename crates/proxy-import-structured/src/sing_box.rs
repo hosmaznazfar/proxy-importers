@@ -1148,7 +1148,7 @@ mod singbox_tls_schema_tests {
             ("spoof", serde_json::json!("192.0.2.1")),
             ("spoof", serde_json::json!("2001:db8::1")),
             ("spoof", serde_json::json!("bad name.fixture.invalid")),
-            ("spoof", serde_json::json!("bad\\nname.fixture.invalid")),
+            ("spoof", serde_json::json!("bad\nname.fixture.invalid")),
             ("spoof", serde_json::json!("x".repeat(254))),
         ] {
             let mut outbound = base.clone();
