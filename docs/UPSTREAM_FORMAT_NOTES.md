@@ -410,3 +410,12 @@ Primary reference: [Mihomo TLS configuration](https://wiki.metacubex.one/en/conf
 - `explicit-nonce-ciphersuites` must be a sequence of unsigned 16-bit cipher-suite identifiers (bounded to 256 entries).
 - `sequence-watermarking-enabled` must be a boolean.
 - Both values remain preserved as source options; cipher negotiation and watermark behavior are not performed by the importer.
+
+
+## 32. Mihomo TLSMirror timing, padding and connection enrolment
+
+Primary reference: [Mihomo TLS configuration](https://wiki.metacubex.one/en/config/proxies/tls/).
+
+- `defer-instance-derived-write-time` accepts the two documented nanosecond fields as unsigned integers.
+- `transport-layer-padding` accepts its documented boolean `enabled` field.
+- `connection-enrolment` accepts the documented ingress/egress outbound tag strings. These are retained only; no graph resolution or connection enrollment occurs.
