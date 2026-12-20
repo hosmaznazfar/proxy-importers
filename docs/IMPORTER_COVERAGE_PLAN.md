@@ -354,3 +354,6 @@ Append one entry for each meaningful implementation commit. Record the repositor
 
 
 | 2026-12-20 | Step 36 | Validate Mihomo common `dialer-proxy` as a non-empty control-free string and preserve the referenced proxy/group name | `5d4618be`, `0d2e5e1e` | Based on the official dialer-proxy documentation. Graph resolution and relay execution remain outside importer scope; maintainer verification pending. |
+
+
+| 2026-12-20 | Step 37 | Validate Mihomo tunnel `remote-dns-resolve` boolean and non-empty `dns` string sequence for WireGuard/MASQUE/OpenVPN only | `4ce1559b`, `1ae7ef8c` | Based on official WireGuard, MASQUE and OpenVPN outbound references. DNS server reachability and runtime resolution are not tested; maintainer verification pending. |
