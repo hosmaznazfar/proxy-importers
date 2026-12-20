@@ -771,3 +771,15 @@ Evidence:
 - https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/hysteria2.go
 - https://github.com/MetaCubeX/quic-go/blob/2548683b76f4/config.go
 - https://wiki.metacubex.one/en/config/proxies/hysteria2/
+
+## Mihomo v1.19.34 TUIC outbound options
+
+The tagged adapter/outbound/tuic.go defines TuicOption fields including token/uuid/password, ip, heartbeat-interval, ALPN, reduce-rtt, request-timeout, udp-relay-mode, congestion-controller, disable-sni, max-udp-relay-packet-size, fast-open, max-open-streams, cwnd, bbr-profile, certificate/private-key, receive windows, disable-mtu-discovery, max-datagram-frame-size, SNI, ECH options, and the UDP-over-stream extension.
+
+The constructor chooses TUIC v4 when token is non-empty; otherwise it creates v5 from UUID/password. It defaults request-timeout when zero, heartbeat when <= 0, max UDP relay packet size when zero, max-open-streams when zero, cwnd when zero, and max-datagram-frame-size when zero. Receive windows are assigned to quic-go and replaced with TUIC-specific defaults when zero. UDP-over-stream version zero is normalized to the legacy version; only the current and legacy versions are accepted.
+
+The importer validates credential ownership, scalar source types, ALPN string arrays, TLS certificate pairing and ECH structure. Numeric options are checked against the Go int representation rather than imposing positivity constraints that conflict with source defaults. This does not certify runtime usefulness of unusual negative values and does not instantiate a TUIC/QUIC client.
+
+Evidence:
+- https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/tuic.go
+- https://github.com/MetaCubeX/mihomo/blob/v1.19.34/docs/config.yaml
