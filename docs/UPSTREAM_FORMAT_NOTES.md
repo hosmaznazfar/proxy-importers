@@ -822,3 +822,17 @@ Pinned upstream sources:
 - The endpoint constructor rejects a non-empty detour together with a nonzero listen port. MTU zero is a source default (1408); worker count remains a source Go int, and zero is preserved for the runtime's default behavior.
 - UDP NAT mapping/filtering use the endpoint-independent, address-dependent, and address-and-port-dependent enum values. The v1.14.10 schema does not contain later gso or on_demand fields; the strict allowlist rejects them.
 - This is source-schema validation and archival only. The importer does not read or activate a system interface, create a WireGuard device, install routes, resolve peer domains, or establish a tunnel. Common custom dialer address wrappers remain preservation-only, as in the earlier endpoint audit.
+
+
+## sing-box v1.14.10 Tailscale endpoint schema — Steps 391–420
+
+Pinned upstream sources:
+- [option/tailscale.go at v1.14.10](https://github.com/SagerNet/sing-box/blob/v1.14.10/option/tailscale.go)
+- [protocol/tailscale/endpoint.go at v1.14.10](https://github.com/SagerNet/sing-box/blob/v1.14.10/protocol/tailscale/endpoint.go)
+- [option/inbound.go at v1.14.10 — UDPTimeoutCompat](https://github.com/SagerNet/sing-box/blob/v1.14.10/option/inbound.go)
+
+- Tailscale endpoint options embed DialerOptions and include state directory, auth key, control URL, ephemeral mode, hostname, route acceptance, exit-node settings, advertised routes/tags, listener and DERP relay ports/endpoints, system-interface settings, UDP timeout, SSH server settings, and Taildrop directory.
+- Advertised routes are arrays of netip.Prefix values. The endpoint constructor rejects default routes (0.0.0.0/0 and ::/0); advertise_exit_node cannot be combined with a non-empty exit_node.
+- Advertise tags are listable strings. Relay static endpoints are arrays of netip.AddrPort values. SSH server accepts either a boolean or a strict object containing enabled, disable_pty, disable_sftp, and disable_forwarding.
+- UDPTimeoutCompat accepts an unsigned 32-bit integer interpreted as seconds or the common duration string representation. Ports are uint16 and system_interface_mtu is uint32.
+- This is strict source-schema validation and archival only. The importer does not authenticate to a tailnet, start a Tailscale daemon, create interfaces, advertise routes, accept routes, enable SSH, or create Taildrop state. Runtime platform/security-feature availability is not certified.
