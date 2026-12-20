@@ -215,6 +215,13 @@ fn optional_string_or_sequence(value: Option<&Value>) -> bool {
 }
 
 fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>> {
+    if v.get("ip-version").is_some_and(|value| {
+        value.as_str().is_none_or(|version| {
+            !matches!(version, "dual" | "ipv4" | "ipv6" | "ipv4-prefer" | "ipv6-prefer")
+        })
+    }) {
+        return None;
+    }
     // These fields have concrete scalar/container types in Mihomo's schema.
     // Do not let a YAML number, boolean, or mapping be silently coerced into a
     // string option (or dropped and interpreted as a default transport).
