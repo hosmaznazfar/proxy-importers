@@ -574,3 +574,6 @@ Corrected a validator placement defect: `x-padding-bytes`, `uplink-chunk-size`, 
 | 120 | Mekya source preservation and regressions | Preserve complete settings and cover malformed, unknown, mismatched, and cross-protocol cases. |
 
 **Evidence:** Mihomo transport docs and v1.19.34 API types were reviewed before implementation. Implementation and regression tests are committed; maintainer verification pending.
+
+
+**XHTTP receive-buffer boundary regression:** both root and nested per-stream receive-buffer values must remain within `0..=2147483647`; cover the maximum accepted value and reject `2147483648`.
