@@ -405,3 +405,12 @@ Corrected pre-existing Xray regression fixtures that became invalid under the ne
 
 
 Xray follow-up correction: fixed the advanced TLS fixture's ECH server-key record framing and corrected the certificate-pin assertion to inspect the established `pcs` option mapping. Maintainer formatting, focused tests, workspace tests and warning-denied Clippy passed.
+
+
+## Xray outbound transport schema completion — Steps 181–210 (2026-12-20)
+
+Implementation and regression coverage are committed. The v26.11.9 audit extends outbound WebSocket, HTTPUpgrade and gRPC typed validation/preservation, and aligns mKCP field types and builder constraints with upstream. WebSocket and HTTPUpgrade custom headers are validated as string maps with their respective Host handling; gRPC now covers user_agent and signed int32 values; mKCP now covers seed/header and exact MTU, TTI, congestion multiplier and sending-window rules. Existing overly restrictive mKCP fixture expectations were corrected to match the tagged builder.
+
+This remains source-schema validation and preservation only. The KCP header is raw JSON and is not interpreted; none of these transport settings are activated by this importer.
+
+Implementation commits: `2944b6fc`, `827c5d93`, `05ae3b68`. Maintainer formatting, focused tests, workspace tests and warning-denied Clippy are pending.
