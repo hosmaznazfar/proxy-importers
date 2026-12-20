@@ -626,3 +626,8 @@ HTTP proxy links now default to port 80 with tls=false; HTTPS proxy links defaul
 ## Shadowsocks URI edge cases — Steps 1321–1350 (2026-12-20)
 
 SS parsing now accepts case-insensitive scheme spelling, validates non-empty bounded method/password and rejects control characters. Existing standard/URL-safe Base64, percent encoding, whole-payload form, bracketed IPv6, colon-containing passwords, query plus semantics and SIP003 plugin parsing remain supported. Local maintainer verification pending. Implementation and regression: `539525bf`.
+
+
+## ShadowsocksR URI validation — Steps 1351–1380 (2026-12-20)
+
+SSR parsing now accepts case-insensitive scheme spelling and enforces non-empty bounded method/password values without control characters. Existing Base64, delimiter, protocol/obfs default, and one-pass query handling remain intact. Local maintainer verification pending. Implementation and regression: `39c5fb9a`.
