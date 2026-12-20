@@ -783,3 +783,6 @@ The importer validates credential ownership, scalar source types, ALPN string ar
 Evidence:
 - https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/tuic.go
 - https://github.com/MetaCubeX/mihomo/blob/v1.19.34/docs/config.yaml
+
+
+TUIC integer decoding regression: YAML positive integers can be represented by serde_yaml as unsigned values even when they fit the tagged Go `int` fields. The importer accepts either signed or unsigned YAML integer representation up to `i64::MAX`, while rejecting floats, strings, and out-of-range values. The UDP-over-stream version enum is normalized through the same safe integer conversion before checking its accepted values. This is a YAML representation detail, not a change to Mihomo's source schema.
