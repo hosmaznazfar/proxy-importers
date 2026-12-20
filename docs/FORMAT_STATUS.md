@@ -366,3 +366,8 @@ Corrected two over-restrictive assumptions: `x-padding-key` and `x-padding-metho
 ### Mihomo XHTTP root-option validation placement correction — 2026-12-20
 
 Moved numeric range and session-ID-space checks to the top-level `xhttp-opts` validator. Previously they were mistakenly nested under `download-settings`, so malformed root `x-padding-bytes` ranges and insufficient root session tables were accepted. Existing negative fixtures now exercise the correct validation path; no constraints were relaxed. Maintainer verification pending.
+
+
+### Mihomo VMess mKCP and Mekya transport validation
+
+The VMess-only `mkcp` and `mekya` network values now validate their matching option objects and preserve them as `mkcp_opts` / `mekya_opts` typed JSON. mKCP numeric fields follow the upstream uint32 types; congestion is boolean; seed is a control-free string; header uses the documented enum. Mekya validates its HTTP(S) URL shape, non-negative bounded integer controls, and nested KCP options. Cross-protocol use, mismatched option/network pairs, unknown fields, and malformed scalar types are rejected. This is source-schema validation and preservation only, not runtime activation or full transport parity.
