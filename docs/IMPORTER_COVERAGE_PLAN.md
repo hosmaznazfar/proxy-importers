@@ -334,3 +334,5 @@ Append one entry for each meaningful implementation commit. Record the repositor
 | 2026-12-20 | Step 25 | Mihomo OpenVPN validation: require CA and exactly one complete auth mode; constrain proto, mutually exclusive tls-auth/tls-crypt/tls-crypt-v2, key-direction dependency, timing, UDP and cipher types | 01be0920, 29480f9c, 292d5eb2, eadec892 | Grounded in the official Mihomo OpenVPN outbound reference. Sensitive key material is preserved inertly; no tunnel activation or certificate parsing is claimed. |
 
 | 2026-12-20 | Steps 21–25 follow-up | Wire TUIC, Snell, Mieru, SSH and OpenVPN field validators into Mihomo proxy parsing; correct Rust 1.100 collapsible-if Clippy findings | `56c7c56b` | Integration correction after maintainer-reported failing regressions and dead-code diagnostics. Upstream schemas remain those documented in steps 21–25; maintainer verification pending. |
+
+| 2026-12-20 | Steps 23 and 25 test-fixture follow-up | Remove duplicate YAML keys from Mieru and OpenVPN negative-case fixtures | `5ffd5945` | Prevent `InvalidYaml` from masking validator assertions; maintainer verification pending. |
