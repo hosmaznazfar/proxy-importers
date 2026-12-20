@@ -60,8 +60,10 @@ fn validate_sip008_root(root: &Value) -> Result<(), ProfileError> {
     };
     let servers = servers
         .as_array()
-        .filter(|servers| servers.len() <= MAX_OUTBOUND_ENTRIES)
         .ok_or(ProfileError::InvalidProfileSection)?;
+    if servers.len() > MAX_OUTBOUND_ENTRIES {
+        return Err(ProfileError::ResourceLimitExceeded);
+    }
     if object
         .get("version")
         .is_some_and(|version| version.as_u64() != Some(1))
