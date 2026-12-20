@@ -1395,7 +1395,9 @@ mod singbox_tls_schema_tests {
             "tls": {
                 "enabled": false,
                 "insecure": true,
-                "disable_sni": true
+                "disable_sni": true,
+                "utls": {"enabled": false, "fingerprint": "chrome"},
+                "reality": {"enabled": false, "public_key": "synthetic-public-key", "short_id": "a1b2"}
             }
         });
         let parsed = parse_singbox(&outbound).expect("disabled TLS remains a valid source shape");
@@ -1403,6 +1405,23 @@ mod singbox_tls_schema_tests {
         assert_eq!(parsed.option("tls_enabled"), Some(&Value::Bool(false)));
         assert_eq!(parsed.option("tls_insecure"), Some(&Value::Bool(true)));
         assert_eq!(parsed.option("tls_disable_sni"), Some(&Value::Bool(true)));
+        assert_eq!(
+            parsed.option("tls_utls"),
+            Some(&serde_json::json!({"enabled": false, "fingerprint": "chrome"}))
+        );
+        assert_eq!(
+            parsed.option("tls_reality"),
+            Some(&serde_json::json!({"enabled": false, "public_key": "synthetic-public-key", "short_id": "a1b2"}))
+        );
+
+        for invalid_tls in [
+            serde_json::json!({"enabled": false, "utls": "invalid"}),
+            serde_json::json!({"enabled": false, "reality": {"enabled": true}}),
+        ] {
+            let mut invalid = outbound.clone();
+            invalid["tls"] = invalid_tls;
+            assert!(parse_singbox(&invalid).is_none());
+        }
     }
 
     #[test]
