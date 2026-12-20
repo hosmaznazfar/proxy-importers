@@ -1226,7 +1226,7 @@ mod singbox_tls_schema_tests {
         let mut invalid = http.clone();
         invalid["transport"]["headers"] = serde_json::json!({"X-Trace": 123});
         assert!(parse_singbox(&invalid).is_none());
-        invalid["transport"]["headers"] = serde_json::json!({"X-Trace": "bad\\r\\nvalue"});
+        invalid["transport"]["headers"] = serde_json::json!({"X-Trace": "bad\r\nvalue"});
         assert!(parse_singbox(&invalid).is_none());
     }
 
