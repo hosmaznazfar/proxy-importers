@@ -321,3 +321,7 @@ Three focused regressions were corrected without weakening validation: pin-prese
 ### Verification follow-up
 
 - Corrected the sing-box advanced TLS/ECH preservation assertion to expect the valid Base64 config fixture `AQ==` used by the test input. This resolves a stale expected value; no importer behavior changed.
+
+## sing-box TLS engine and ECH validation follow-up — 2026-12-20
+
+The structured importer now enforces the documented field subset for the Apple and Windows TLS engines, rejecting Go-only TLS options while retaining supported common settings. ECH client configuration is validated as a PEM ECH CONFIGS block (or empty for DNS lookup), rather than treating each config line as an independent Base64 value. Both changes have focused positive/negative regression coverage. Maintainer verification pending. No TLS engine is executed by the importer.
