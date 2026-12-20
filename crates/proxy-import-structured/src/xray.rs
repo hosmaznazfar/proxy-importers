@@ -1378,6 +1378,10 @@ fn parse_xray_stream_settings(
             let settings = object.get("wsSettings")?;
             if !optional_string(settings.get("path"))
                 || !optional_string(settings.get("host"))
+                || !optional_bool(settings.get("acceptProxyProtocol"))
+                || settings.get("heartbeatPeriod").is_some_and(|value| {
+                    value.as_u64().is_none_or(|number| number > u32::MAX as u64)
+                })
                 || !optional_number(settings.get("maxEarlyData"))
                 || !optional_string(settings.get("earlyDataHeaderName"))
                 || !has_only_keys(
@@ -1386,6 +1390,8 @@ fn parse_xray_stream_settings(
                         "path",
                         "host",
                         "headers",
+                        "acceptProxyProtocol",
+                        "heartbeatPeriod",
                         "maxEarlyData",
                         "earlyDataHeaderName",
                     ],
@@ -1393,28 +1399,35 @@ fn parse_xray_stream_settings(
             {
                 return None;
             }
-            if settings
-                .get("headers")
-                .is_some_and(|headers| !has_only_keys(headers, &["Host", "host"]))
-            {
+            let headers = settings.get("headers");
+            if headers.is_some_and(|headers| {
+                headers.as_object().is_none_or(|map| {
+                    map.values().any(|value| !value.is_string())
+                })
+            }) {
                 return None;
             }
-            let header_host = settings
-                .get("headers")
-                .and_then(|value| value.get("Host"))
-                .or_else(|| settings.get("headers").and_then(|value| value.get("host")));
-            if header_host.is_some_and(|value| !value.is_string())
-                || settings
-                    .get("host")
-                    .zip(header_host)
-                    .is_some_and(|(direct, header)| direct != header)
-            {
-                return None;
-            }
+            let header_host = headers.and_then(Value::as_object).and_then(|map| {
+                map.iter()
+                    .find(|(key, _)| key.eq_ignore_ascii_case("host"))
+                    .map(|(_, value)| value)
+            });
+            let direct_host = settings.get("host").and_then(Value::as_str).unwrap_or("");
+            let effective_host = if direct_host.is_empty() {
+                header_host.and_then(Value::as_str)
+            } else {
+                Some(direct_host)
+            };
             push_string_option(&mut entries, "path", settings.get("path"));
             push_string_option(&mut entries, "ed", settings.get("maxEarlyData"));
             push_string_option(&mut entries, "eh", settings.get("earlyDataHeaderName"));
-            push_string_option(&mut entries, "host", settings.get("host").or(header_host));
+            if let Some(host) = effective_host {
+                entries.push(OptionEntry {
+                    key: "host".into(),
+                    value: Value::String(host.to_owned()),
+                });
+            }
+            push_option(&mut entries, "xrayWsSettings", settings);
         }
         "mkcp" => {
             if [
@@ -1442,6 +1455,8 @@ fn parse_xray_stream_settings(
                         "downlinkCapacity",
                         "cwndMultiplier",
                         "maxSendingWindow",
+                        "header",
+                        "seed",
                     ],
                 ) || [
                     "mtu",
@@ -1455,20 +1470,20 @@ fn parse_xray_stream_settings(
                 .any(|key| {
                     settings
                         .get(*key)
-                        .is_some_and(|value| value.as_u64().is_none())
-                }) {
+                        .is_some_and(|value| value.as_u64().is_none_or(|number| number > u32::MAX as u64))
+                })
+                    || !optional_string(settings.get("seed"))
+                {
                     return None;
                 }
-                let mtu = settings.get("mtu").and_then(Value::as_u64);
-                let tti = settings.get("tti").and_then(Value::as_u64);
-                let cwnd = settings.get("cwndMultiplier").and_then(Value::as_u64);
-                let max_window = settings.get("maxSendingWindow").and_then(Value::as_u64);
-                let effective_mtu = mtu.unwrap_or(1350);
-                let effective_max_window = max_window.unwrap_or(2_097_152);
-                if mtu.is_some_and(|value| !(576..=1460).contains(&value))
-                    || tti.is_some_and(|value| !(10..=100).contains(&value))
-                    || cwnd.is_some_and(|value| value < 1)
-                    || effective_max_window < effective_mtu
+                let mtu = settings.get("mtu").and_then(Value::as_u64).unwrap_or(1350);
+                let tti = settings.get("tti").and_then(Value::as_u64).unwrap_or(50);
+                let cwnd = settings.get("cwndMultiplier").and_then(Value::as_u64).unwrap_or(1);
+                let max_window = settings.get("maxSendingWindow").and_then(Value::as_u64).unwrap_or(2_097_152);
+                if mtu < 21
+                    || !(10..=1000).contains(&tti)
+                    || cwnd < 1
+                    || max_window / mtu == 0
                 {
                     return None;
                 }
@@ -1490,13 +1505,17 @@ fn parse_xray_stream_settings(
                 return None;
             }
             let settings = object.get("grpcSettings")?;
+            let int32_fields = ["idle_timeout", "health_check_timeout", "initial_windows_size"];
             if !optional_string(settings.get("serviceName"))
                 || !optional_string(settings.get("authority"))
+                || !optional_string(settings.get("user_agent"))
                 || !optional_bool(settings.get("multiMode"))
-                || !optional_number(settings.get("idle_timeout"))
-                || !optional_number(settings.get("health_check_timeout"))
-                || !optional_number(settings.get("initial_windows_size"))
                 || !optional_bool(settings.get("permit_without_stream"))
+                || int32_fields.iter().any(|key| {
+                    settings.get(*key).is_some_and(|value| {
+                        value.as_i64().is_none_or(|number| i32::try_from(number).is_err())
+                    })
+                })
                 || !has_only_keys(
                     settings,
                     &[
@@ -1507,6 +1526,7 @@ fn parse_xray_stream_settings(
                         "health_check_timeout",
                         "initial_windows_size",
                         "permit_without_stream",
+                        "user_agent",
                     ],
                 )
             {
@@ -1514,6 +1534,7 @@ fn parse_xray_stream_settings(
             }
             push_string_option(&mut entries, "serviceName", settings.get("serviceName"));
             push_string_option(&mut entries, "authority", settings.get("authority"));
+            push_string_option(&mut entries, "grpcUserAgent", settings.get("user_agent"));
             for (source, target) in [
                 ("idle_timeout", "grpcIdleTimeout"),
                 ("health_check_timeout", "grpcHealthCheckTimeout"),
@@ -1533,6 +1554,7 @@ fn parse_xray_stream_settings(
                     value: Value::String("multi".into()),
                 });
             }
+            push_option(&mut entries, "xrayGrpcSettings", settings);
         }
         "h2" | "http" => {
             if [
