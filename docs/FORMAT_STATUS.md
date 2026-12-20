@@ -414,3 +414,16 @@ Implementation and regression coverage are committed. The v26.11.9 audit extends
 This remains source-schema validation and preservation only. The KCP header is raw JSON and is not interpreted; none of these transport settings are activated by this importer.
 
 Implementation commits: `2944b6fc`, `827c5d93`, `05ae3b68`. Maintainer formatting, focused tests, workspace tests and warning-denied Clippy are pending.
+
+
+## Maintainer verification checkpoint — Xray transport Steps 181–210 (2026-12-20)
+
+The maintainer confirmed all checks passed for the Xray v26.11.9 WebSocket, HTTPUpgrade, gRPC and mKCP schema batch. The implementation and fixture-correction commits are verified. The importer validates and preserves source data only; it does not activate these transports. KCP header content remains raw JSON and is not interpreted.
+
+Implementation commits: `2944b6fc`, `827c5d93`, `05ae3b68`, `daa22597`.
+
+## Xray RAW/TCP header authenticator — Steps 211–240 (2026-12-20)
+
+The Xray v26.11.9 structured importer now validates `tcpSettings` and legacy `rawSettings` using the tagged TCPConfig and HTTP header-authenticator schemas. It validates the `none`/`http` header discriminator, request/response fields, StringList scalar/array representations and header maps; preserves the complete settings object as `xrayTcpSettings`; and retains existing normalized path/host/header options. Simultaneous TCP aliases and outbound `acceptProxyProtocol: true` are rejected.
+
+The parser also rejects legacy `h2`/`http` transport aliases: Xray v26.11.9 explicitly returns a removed-feature error for HTTP/2 and HTTP transport selection. No TCP camouflage or proxy-protocol listener behavior is executed. Maintainer verification pending.
