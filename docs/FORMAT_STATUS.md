@@ -192,3 +192,5 @@ SSH username/password and private-key fields are type-checked; a private-key pas
 OpenVPN requires a non-empty CA and exactly one complete authentication mode: username/password or client certificate/private-key. Protocol, TLS static-key exclusivity, key-direction dependency, timing fields, UDP flag, cipher/auth types, and data-cipher list types are checked. Sensitive certificate/key data remains inert source configuration; no tunnel is started.
 
 | Mihomo TUIC, Snell, Mieru, SSH and OpenVPN | Protocol-specific validators are wired into `parse_proxy`; local maintainer verification pending | The validator implementations now run for matching proxy types before normalization. |
+
+| Mihomo Mieru and OpenVPN regression fixtures | Duplicate YAML mapping keys removed; maintainer verification pending | Test cases now isolate the intended invalid field combinations and reach protocol validation. |
