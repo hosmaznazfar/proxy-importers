@@ -1070,3 +1070,10 @@ Trojan share links now use the same source-client transport normalization as VLE
 Pinned evidence: [v2rayN TuicFmt](https://github.com/2dust/v2rayN/blob/master/v2rayN/ServiceLib/Handler/Fmt/TuicFmt.cs) and shared [BaseFmt URI query handling](https://github.com/2dust/v2rayN/blob/master/v2rayN/ServiceLib/Handler/Fmt/BaseFmt.cs).
 
 TUIC URI userinfo is split once into UUID/username and password, retained in identity/secret fields. The parser applies shared TLS/REALITY, SNI, ALPN, fingerprint, public-key, short-ID, ECH, certificate-pin and FinalMask query normalization, and maps `allow_insecure=1` to boolean `insecure=true`. `congestion_control` remains a source-native option. The original query values remain preserved; no QUIC/TUIC connection is attempted.
+
+
+## Hysteria 2 URI option aliases — Steps 1201–1230
+
+Pinned evidence: [v2rayN Hysteria2Fmt](https://github.com/2dust/v2rayN/blob/master/v2rayN/ServiceLib/Handler/Fmt/Hysteria2Fmt.cs).
+
+The parser now maps `insecure=1` to boolean `insecure=true`; maps `pinSHA256` to `cert_sha256` when `pcs` is absent; and follows v2rayN behavior by enabling insecure when that fallback pin is used. Explicit `pcs` takes precedence over `pinSHA256` and does not itself imply insecure. `obfs-password`, `mport`, and Gecko packet-size options receive canonical aliases; colon separators in mport are normalized to hyphens. When `obfs=gecko`, absent minimum/maximum packet sizes default to 512/1200. Original URI query entries remain preserved. No certificate pin is verified and no Hysteria connection is made.
