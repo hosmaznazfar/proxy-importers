@@ -1916,7 +1916,9 @@ fn parse_xray_stream_settings(
                     if let Some(request) = header.get("request") {
                         if let Some(path) = request.get("path") {
                             let path = match path {
-                                Value::String(path) => path.split(',').collect::<Vec<_>>().join(","),
+                                Value::String(path) => {
+                                    path.split(',').collect::<Vec<_>>().join(",")
+                                }
                                 Value::Array(paths) => paths
                                     .iter()
                                     .map(Value::as_str)
