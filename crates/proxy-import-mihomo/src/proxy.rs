@@ -614,7 +614,8 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
             }).map(|(_, value)| value) {
                 push_string_option(&mut entries, "host", Some(host));
             }
-            push_option(&mut entries, "ws_headers", headers);
+            let headers = Value::Mapping(headers.clone());
+            push_option(&mut entries, "ws_headers", &headers);
         }
         push_string_option(&mut entries, "ed", ws.get("max-early-data"));
         push_string_option(&mut entries, "eh", ws.get("early-data-header-name"));
