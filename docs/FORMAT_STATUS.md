@@ -386,7 +386,7 @@ The Xray v26.11.9 stream `sockopt` object now receives typed validation for sign
 Implementation commits: sing-box `5ff24437`; Xray `bb70b0cf`. Focused regressions are committed. Maintainer formatting, focused tests, workspace tests and warning-denied Clippy passed.
 
 
-The follow-up review tightened wrong-type enum handling, aligned sing-box routing-mark strings with Go base-0 parsing, left incompletely audited sing-box address wrappers preservation-only, and matched Xray TCP Fast Open's positive numeric clamp. Follow-up commits: sing-box `2a77ff29`, `b3ba0ad0`, `2552a949`; Xray `e86a78c3`, `b9d2e1c0`. Maintainer verification remains pending.
+The follow-up review tightened wrong-type enum handling, aligned sing-box routing-mark strings with Go base-0 parsing, left incompletely audited sing-box address wrappers preservation-only, and matched Xray TCP Fast Open's positive numeric clamp. Follow-up commits: sing-box `2a77ff29`, `b3ba0ad0`, `2552a949`; Xray `e86a78c3`, `b9d2e1c0`. Maintainer verification passed.
 
 ## Xray TLS and REALITY security material — Steps 151–180 (2026-12-20)
 
@@ -396,4 +396,4 @@ REALITY client settings now validate the tagged fingerprint lookup rules, raw UR
 
 This is structural validation only: certificate files are not read, PEM/X.509 chains are not parsed, certificate/private-key correspondence is not checked, ECH DNS is not queried, and no TLS/REALITY connection is performed. The accepted fingerprint registry is pinned to the reviewed Xray v26.11.9 tag. Maintainer formatting, focused tests, workspace tests and warning-denied Clippy remain pending.
 
-Implementation commits: 340797bc, 6e121ae3, aead88be, 95fbce30.
+Implementation commits: 340797bc, 6e121ae3, aead88be, 95fbce30, 0aac05d1, 73a9cdfe, e2aefc72.
