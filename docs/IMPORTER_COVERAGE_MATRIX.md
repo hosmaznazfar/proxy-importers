@@ -480,3 +480,8 @@ SS share links now preserve raw plugin query values and additionally parse plugi
 ### SIP008 extension preservation update (2026-12-20)
 
 The SIP008 importer archives the complete root object, including custom fields and SIP008ext metadata. It converts standard Shadowsocks `servers`; non-empty additional `*_servers` arrays are preserved and reported as skipped until their registered protocol schemas are implemented. The importer does not fetch remote subscriptions.
+
+
+### Standard VMess URI update (2026-12-20)
+
+The share-link importer now accepts both Base64 JSON VMess links and standard userinfo URI links, preserving query and fragment fields. It distinguishes VMess cipher `encryption` from transport `security`, and applies v2rayN's `auto` fallback for unknown encryption values.
