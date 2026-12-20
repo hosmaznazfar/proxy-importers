@@ -520,3 +520,40 @@ The following source-backed schema increments are committed and await maintainer
 - **OpenVPN (Step 79):** optional `?` is accepted once at the beginning of each data-ciphers entry and retained in the output list. The underlying cipher remains checked against the supported set.
 
 Implementation/test commits: TrustTunnel `f448f28b`, `fcb95e90`, `6c26f508`; ShadowQUIC `92a7f601`, `3ab4d83f`; Sudoku `bfd6ad21`, `4af8059b`, `7f0473c1`; MASQUE `f1cc1fb3`, `9a1f30b3`, `ba1fbc05`; sing-box uTLS `6f5372f3`, `86006c3e`; REALITY `9a13f20d`, `2cb5e2b3`; ECH `3bbb9ff5`, `9bdf7098`; WebSocket `b246a2bb`, `0db3f57e`; OpenVPN `071334f1`, `4f5f9cb6`. Verification remains pending; no Rust checks have been run in the user's local environment for these commits.
+
+
+## Steps 51–80 implementation and audit completion — 2026-12-20
+
+The thirty-step schema cycle now has implementation or explicit existing-coverage regression increments across all planned areas. This is a maintainer-verification-pending checkpoint, not a claim that the Rust suite passes.
+
+### Mihomo
+
+- CA fields are type-checked and bounded: ca paths are limited to 4096 bytes and reject controls; ca-str inline material is limited to 256 KiB and permits PEM line breaks/tabs while rejecting other controls. Both fields remain separately preserved.
+- SNI/server-name and name-cert-verify values reject whitespace/control injection and names longer than 253 bytes. Root and nested TLS aliases for server name, ALPN and client fingerprint are checked for conflicts.
+- Hysteria v1 up/down values must be non-empty bounded strings; hop interval and receive windows are bounded. Hysteria2 bandwidth and handshake-timeout fields are typed/bounded; hopping interval tests cover positive single values/ranges and malformed/comma-separated forms.
+- WireGuard local addresses and AllowedIPs are checked as IP/CIDR values with correct family and prefix bounds. Existing MTU and reserved-field validation remains; no cryptographic key validation is claimed.
+- SSH requires a password or private key, passphrases require a private key, and host-key lists are bounded and reject empty/control-bearing items.
+- TrustTunnel, MASQUE, ShadowQUIC and Sudoku gained protocol-specific typed/bounded validation as described in the coverage plan. TrustTunnel's documented client fingerprint field is included in the fingerprint allowlist.
+- Mieru transport/multiplex/handshake enums and traffic-pattern base64 behavior have positive and negative regression coverage.
+
+### sing-box
+
+- TLS uTLS fingerprint values follow the documented list; empty uses the upstream Chrome default.
+- Enabled REALITY requires a non-empty public key and validates short-ID hexadecimal shape.
+- ECH inline config values are base64-decoded and non-empty; non-empty inline config conflicts with config_path.
+- TLS SHA-256 pin fields validate base64 and decoded 32-byte length. This includes certificate_sha256 even though the official docs mark that field as introduced in 1.15.0; consumers targeting 1.14.10 should not infer that this particular field is available there.
+- Outbound client certificate/key material must be supplied as a pair.
+- WebSocket custom headers, HTTP/HTTPUpgrade headers, HTTP method/timeouts, and gRPC keepalive/permit_without_stream fields are validated and retained in structured options.
+
+### OpenVPN
+
+- OpenVPN 2.6 optional data-cipher marker is validated and preserved.
+- The existing connection-block expander was audited and now has a regression test demonstrating per-block remote port/protocol isolation. The attempted change to the flat parser was reverted because the actual connection-aware parser already expands blocks independently.
+
+### Main commits in this cycle
+
+Mihomo: `146b115f`, `54093e9c`, `f448f28b`, `92a7f601`, `bfd6ad21`, `f1cc1fb3`, `2fef2831`, `a7796b15`, `460dc87c`, `6572cd9c`.
+Structured sing-box: `dcd62d48`, `82797fd7`, `6f5372f3`, `9a13f20d`, `3bbb9ff5`, `aea3727f`, `7eb80f97`, `b246a2bb`, `cc13c3fb`, `c9ec3583`.
+OpenVPN: `4f5f9cb6` (optional cipher support), `79db01a3` (connection-block regression coverage). Additional test, recovery and documentation commits are listed in Git history.
+
+All Steps 51–80 remain pending maintainer local verification. Do not mark the cycle verified until focused package tests, workspace tests, formatting and Clippy all pass.
