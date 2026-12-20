@@ -2003,7 +2003,13 @@ fn valid_xhttp_headers(value: Option<&Value>) -> bool {
     value.is_none_or(|value| {
         value.as_mapping().is_some_and(|headers| {
             headers.iter().all(|(key, value)| {
-                key.as_str().is_some() && value.as_str().is_some()
+                key.as_str().is_some_and(|name| {
+                    !name.is_empty() && !name.chars().any(char::is_control)
+                }) && value.as_str().is_some_and(|text| {
+                    !text
+                        .chars()
+                        .any(|character| character == '\r' || character == '\n' || character == '\0')
+                })
             })
         })
     })
