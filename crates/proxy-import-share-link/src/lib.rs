@@ -159,6 +159,17 @@ fn report_nodes(nodes: &[ProxyNode], report: &mut proxy_import_report::ImportRep
                 importer_id: Some(id.to_owned()),
             });
         }
+        if node.protocol == Protocol::Hysteria2 && node.options.contains_key("uri_server_ports") {
+            report.push_warning(proxy_import_report::ImportWarning {
+                source: proxy_import_report::WarningSource::Conversion,
+                category: proxy_import_report::WarningCategory::UnsupportedSettings,
+                severity: proxy_import_report::WarningSeverity::Warning,
+                message: "Hysteria2 multi-port range was preserved as source-native data".into(),
+                developer_detail: Some("The first port is used for the normalized ProxyNode port field, while the complete port list/range is retained in uri_server_ports. Target adapters must explicitly consume uri_server_ports to preserve Hysteria2 port hopping; otherwise only the first port is usable.".into()),
+                location: Some(ImportLocation { entry: Some(index + 1), path: None, label: Some(format!("line/node {}", index + 1)) }),
+                importer_id: Some(id.to_owned()),
+            });
+        }
         let omitted_standard_http_port = url::Url::parse(node.original_url.expose())
             .is_ok_and(|url| url.port().is_none() && matches!(url.scheme(), "http" | "https"));
         if node.protocol == Protocol::Http && omitted_standard_http_port {
