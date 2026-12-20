@@ -59,6 +59,9 @@ fn parse_profile_flat(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), &'st
     let mut block_content = String::new();
     let mut is_client = false;
     let mut in_connection = false;
+    let mut connection_remote_start = 0usize;
+    let mut connection_proto: Option<String> = None;
+    let mut connection_port: Option<u16> = None;
     let mut external_auth_user_pass = false;
     let mut ignored_directives = std::collections::BTreeSet::<String>::new();
 
@@ -94,6 +97,20 @@ fn parse_profile_flat(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), &'st
             if !in_connection {
                 return Err("OpenVPN profile contains an unmatched </connection> block");
             }
+            if let Some(port) = connection_port.take() {
+                for (_, remote_port, _) in &mut remotes[connection_remote_start..] {
+                    if remote_port.is_none() {
+                        *remote_port = Some(port);
+                    }
+                }
+            }
+            if let Some(proto) = connection_proto.take() {
+                for (_, _, remote_proto) in &mut remotes[connection_remote_start..] {
+                    if remote_proto.is_none() {
+                        *remote_proto = Some(proto.clone());
+                    }
+                }
+            }
             in_connection = false;
             continue;
         }
@@ -102,6 +119,9 @@ fn parse_profile_flat(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), &'st
                 return Err("OpenVPN profile contains nested <connection> blocks");
             }
             in_connection = true;
+            connection_remote_start = remotes.len();
+            connection_proto = None;
+            connection_port = None;
             continue;
         }
         if trimmed.is_empty() || trimmed.starts_with('#') || trimmed.starts_with(';') {
@@ -196,7 +216,16 @@ fn parse_profile_flat(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), &'st
                         "comp-lzo" | "dev" => value.to_ascii_lowercase(),
                         _ => value.to_owned(),
                     };
-                    directives.insert(key, value);
+                    if in_connection && key == "proto" {
+                        normalize_transport(&value)?;
+                        connection_proto = Some(value);
+                    } else if in_connection && key == "port" {
+                        let port = value.parse::<u16>().ok().filter(|port| *port > 0)
+                            .ok_or("OpenVPN connection port is invalid")?;
+                        connection_port = Some(port);
+                    } else {
+                        directives.insert(key, value);
+                    }
                 }
             }
             "http-proxy" | "socks-proxy" | "http-proxy-option" => {
