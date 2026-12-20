@@ -233,6 +233,13 @@ fn parse_singbox_tls(value: Option<&Value>) -> Option<Vec<OptionEntry>> {
         let utls = utls.as_object()?;
         if !optional_bool(utls.get("enabled"))
             || !optional_string(utls.get("fingerprint"))
+            || utls.get("fingerprint").and_then(Value::as_str).is_some_and(|fingerprint| {
+                !matches!(
+                    fingerprint,
+                    "" | "chrome" | "firefox" | "edge" | "safari" | "360" | "qq"
+                        | "ios" | "android" | "random" | "randomized"
+                )
+            })
             || !utls
                 .keys()
                 .all(|key| ["enabled", "fingerprint"].contains(&key.as_str()))
