@@ -8,11 +8,7 @@ use proxy_import_model::{OptionEntry, Protocol, ProxyNode, SecretString};
 use super::super::ParseError;
 
 pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
-    let url = Url::parse(input).map_err(|error| match error {
-        url::ParseError::InvalidPort => ParseError::InvalidPort,
-        url::ParseError::EmptyHost => ParseError::MissingServerOrPort,
-        _ => ParseError::MalformedUrl,
-    })?;
+    let (url, uri_server_ports) = parse_url_with_hysteria_ports(input, protocol)?;
     let server = url
         .host_str()
         .filter(|host| !host.is_empty())
@@ -48,6 +44,12 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
         entries.push(OptionEntry {
             key: "uri_path".into(),
             value: serde_json::Value::String(url.path().to_owned()),
+        });
+    }
+    if let Some(server_ports) = uri_server_ports {
+        entries.push(OptionEntry {
+            key: "uri_server_ports".into(),
+            value: serde_json::Value::String(server_ports),
         });
     }
     // Xray share links commonly use the short `fm` query alias for
@@ -236,6 +238,81 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
     .with_option_entries(entries))
 }
 
+
+fn parse_url_with_hysteria_ports(
+    input: &str,
+    protocol: Protocol,
+) -> Result<(Url, Option<String>), ParseError> {
+    let parse = |value: &str| {
+        Url::parse(value).map_err(|error| match error {
+            url::ParseError::InvalidPort => ParseError::InvalidPort,
+            url::ParseError::EmptyHost => ParseError::MissingServerOrPort,
+            _ => ParseError::MalformedUrl,
+        })
+    };
+    if protocol != Protocol::Hysteria2 {
+        return parse(input).map(|url| (url, None));
+    }
+    let Some((scheme, remainder)) = input.split_once("://") else {
+        return Err(ParseError::MalformedUrl);
+    };
+    if !matches!(scheme.to_ascii_lowercase().as_str(), "hysteria2" | "hy2") {
+        return parse(input).map(|url| (url, None));
+    }
+    let authority_end = remainder.find(['/', '?', '#']).unwrap_or(remainder.len());
+    let authority = &remainder[..authority_end];
+    let suffix = &remainder[authority_end..];
+    let (userinfo, host_port) = authority
+        .rsplit_once('@')
+        .map_or(("", authority), |(userinfo, host)| (userinfo, host));
+    let (host, port_text) = if host_port.starts_with('[') {
+        let closing = host_port.find(']').ok_or(ParseError::MalformedUrl)?;
+        let host = &host_port[..=closing];
+        let tail = &host_port[closing + 1..];
+        if tail.is_empty() {
+            (host, None)
+        } else {
+            (host, Some(tail.strip_prefix(':').ok_or(ParseError::InvalidPort)?))
+        }
+    } else if let Some((host, port)) = host_port.rsplit_once(':') {
+        (host, Some(port))
+    } else {
+        (host_port, None)
+    };
+    let Some(port_text) = port_text.filter(|port| port.contains(',') || port.contains('-')) else {
+        return parse(input).map(|url| (url, None));
+    };
+    let first_port = parse_hysteria_port_list(port_text)?;
+    let rewritten_authority = if userinfo.is_empty() {
+        format!("{host}:{first_port}")
+    } else {
+        format!("{userinfo}@{host}:{first_port}")
+    };
+    let rewritten = format!("{scheme}://{rewritten_authority}{suffix}");
+    parse(&rewritten).map(|url| (url, Some(port_text.to_owned())))
+}
+
+fn parse_hysteria_port_list(value: &str) -> Result<u16, ParseError> {
+    let mut first_port = None;
+    for item in value.split(',') {
+        if item.is_empty() || item.trim() != item {
+            return Err(ParseError::InvalidPort);
+        }
+        let (start, end) = match item.split_once('-') {
+            Some((start, end)) if !end.contains('-') => (start, end),
+            Some(_) => return Err(ParseError::InvalidPort),
+            None => (item, item),
+        };
+        let start = start.parse::<u16>().map_err(|_| ParseError::InvalidPort)?;
+        let end = end.parse::<u16>().map_err(|_| ParseError::InvalidPort)?;
+        if start == 0 || end == 0 || start > end {
+            return Err(ParseError::InvalidPort);
+        }
+        first_port.get_or_insert(start);
+    }
+    first_port.ok_or(ParseError::InvalidPort)
+}
+
 fn parse_query_entries(query: &str) -> Result<Vec<OptionEntry>, ParseError> {
     query
         .split('&')
@@ -264,6 +341,37 @@ fn non_empty_secret(value: String) -> Option<SecretString> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parses_hysteria2_multi_port_authorities_and_preserves_full_range() {
+        for (input, first_port, expected) in [
+            ("hysteria2://password@example.com:1234,5678,9012", 1234, "1234,5678,9012"),
+            ("hy2://password@example.com:20000-50000", 20000, "20000-50000"),
+            ("hysteria2://password@example.com:1234,5000-6000,7044,8000-9000", 1234, "1234,5000-6000,7044,8000-9000"),
+            ("hysteria2://password@[2001:db8::1]:1234,5000-6000", 1234, "1234,5000-6000"),
+        ] {
+            let node = parse(input, Protocol::Hysteria2).unwrap();
+            assert_eq!(node.port, first_port, "{input}");
+            assert_eq!(node.option("uri_server_ports"), Some(&serde_json::json!(expected)));
+        }
+    }
+
+    #[test]
+    fn rejects_invalid_hysteria2_multi_port_authorities() {
+        for input in [
+            "hysteria2://password@example.com:0,80",
+            "hysteria2://password@example.com:80,",
+            "hysteria2://password@example.com:,80",
+            "hysteria2://password@example.com:9000-8000",
+            "hysteria2://password@example.com:80-",
+            "hysteria2://password@example.com:-80",
+            "hysteria2://password@example.com:80-65536",
+            "hysteria2://password@example.com:65536,80",
+            "hysteria2+realm://token@realm.example.com:123,456/realm?auth=password",
+        ] {
+            assert_eq!(parse(input, Protocol::Hysteria2), Err(ParseError::InvalidPort), "{input}");
+        }
+    }
 
     #[test]
     fn applies_hysteria2_default_port_and_preserves_explicit_port() {
