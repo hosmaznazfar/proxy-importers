@@ -896,6 +896,7 @@ mod singbox_tls_schema_tests {
             ("spoof_method", serde_json::json!("unknown")),
             ("ech", serde_json::json!({"enabled": "yes"})),
             ("ech", serde_json::json!({"enabled": true, "unknown": true})),
+            ("ech", serde_json::json!({"enabled": true, "config": ["synthetic"], "config_path": "/tmp/ech.json"})),
             ("utls", serde_json::json!({"enabled": true, "fingerprint": "unknown"})),
             ("certificate_public_key_sha256", serde_json::json!([true])),
         ] {
