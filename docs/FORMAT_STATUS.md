@@ -224,3 +224,8 @@ WireGuard, MASQUE and OpenVPN now accept typed `remote-dns-resolve` and `dns` fi
 ### Mihomo sing-mux envelope (Step 38)
 
 The shared `smux` object now rejects unknown keys and validates its boolean switches and `smux`/`yamux`/`h2mux` protocol enum. Numeric stream/connection limits and TCP Brutal bandwidth validation remain separate follow-ups. Maintainer verification pending.
+
+
+### Mihomo sing-mux numeric limits (Step 39)
+
+The smux connection/stream counts now receive unsigned 32-bit validation. Zero is accepted for `max-streams` (upstream example), while supplied `max-connections` and `min-streams` must be positive. The documented `max-streams` conflicts are enforced. Maintainer verification pending.
