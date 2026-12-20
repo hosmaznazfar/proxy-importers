@@ -521,3 +521,8 @@ Added strict validation for DNS root keys, server/rule array envelopes, transpor
 ## sing-box route root schema — Steps 691–720 (2026-12-20)
 
 Added strict validation for route root fields, GeoIP/Geosite object envelopes, rule/rule-set array envelopes, final/default interface/HTTP-client strings, booleans, DHCP paths, uint32/base-prefixed default mark, domain resolver, network strategy/types and fallback delay. The documented default_interface/default_network_strategy conflict is rejected. Individual rule, action and rule-set semantics remain pending. No route/interface behavior is activated. Local maintainer verification pending. Implementation: `ac97b09e`, correction `07bd42d7`; dispatch/tests: `e3c197e5`, `59ff7097`.
+
+
+## Share-link URI path preservation — Steps 721–750 (2026-12-20)
+
+Generic share-link parsing now preserves non-root URI path segments as a source-native `uri_path` option entry, including percent-encoded path text, instead of silently discarding them. Query parameters, repeated-entry order, fragment/name, userinfo and original URL behavior remain unchanged. Protocol-specific interpretation is not implied. Local maintainer verification pending. Implementation and regression: `605cf9c4`.
