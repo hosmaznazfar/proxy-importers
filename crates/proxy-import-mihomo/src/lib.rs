@@ -1509,6 +1509,66 @@ mod tests {
     }
 
     #[test]
+    fn vless_vmess_protocol_fields_follow_mihomo_schema() {
+        let valid = r#"proxies:
+  - name: vless-vision
+    type: vless
+    server: vless.fixture.invalid
+    port: 443
+    uuid: synthetic-vless-id
+    flow: xtls-rprx-vision
+    packet-encoding: xudp
+    encryption: ""
+  - name: vmess-legacy
+    type: vmess
+    server: vmess.fixture.invalid
+    port: 443
+    uuid: synthetic-vmess-id
+    alterId: 16
+    cipher: chacha20-poly1305
+    packet-encoding: packetaddr
+    global-padding: true
+    authenticated-length: false
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 2);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(parsed.nodes[0].option("flow").unwrap(), "xtls-rprx-vision");
+        assert_eq!(parsed.nodes[0].option("encryption").unwrap(), "");
+        assert_eq!(parsed.nodes[1].option("alterId").unwrap(), 16);
+        assert_eq!(parsed.nodes[1].option("global-padding").unwrap(), true);
+        assert_eq!(parsed.nodes[1].option("authenticated-length").unwrap(), false);
+
+        for fields in [
+            "flow: xtls-rprx-vision",
+            "encryption: []",
+            "packet-encoding: invalid",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-vmess\n    type: vmess\n    server: vmess.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+        for fields in [
+            "flow: xtls-rprx-direct",
+            "packet-encoding: invalid",
+            "cipher: unknown",
+            "alterId: -1",
+            "global-padding: yes",
+            "authenticated-length: 1",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-vless\n    type: vless\n    server: vless.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+    }
+
+    #[test]
     fn mihomo_yaml_flow_style_and_quoted_scalars_are_handled_consistently() {
         let yaml = r#"proxies: [{name: flow, type: vless, server: flow.fixture.invalid, port: 443, uuid: synthetic, tls: true, skip-cert-verify: false}]"#;
         let parsed = parse_profile(yaml).unwrap();
