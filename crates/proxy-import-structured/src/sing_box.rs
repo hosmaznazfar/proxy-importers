@@ -645,8 +645,8 @@ fn parse_singbox_transport(value: Option<&Value>, protocol: Protocol) -> Option<
                     value: headers.clone(),
                 });
             }
-            if let Some(host) = object.get("host") {
-                let host = match host {
+            if let Some(host_value) = object.get("host") {
+                let host = match host_value {
                     Value::Array(values) => values
                         .iter()
                         .map(Value::as_str)
@@ -658,6 +658,10 @@ fn parse_singbox_transport(value: Option<&Value>, protocol: Protocol) -> Option<
                 entries.push(OptionEntry {
                     key: "host".into(),
                     value: Value::String(host),
+                });
+                entries.push(OptionEntry {
+                    key: "http_hosts".into(),
+                    value: host_value.clone(),
                 });
             }
         }
@@ -1654,6 +1658,10 @@ mod singbox_tls_schema_tests {
         assert_eq!(
             parsed.option("http_idle_timeout"),
             Some(&Value::String("15s".into()))
+        );
+        assert_eq!(
+            parsed.option("http_hosts"),
+            Some(&serde_json::json!(["front.fixture.invalid", "backup.fixture.invalid"]))
         );
 
         let upgrade = serde_json::json!({
