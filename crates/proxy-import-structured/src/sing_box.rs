@@ -1143,14 +1143,17 @@ fn valid_singbox_openconnect_tls(value: &Value) -> bool {
             .is_some_and(|path| !path.is_empty());
         !(inline_set && path_set)
     };
-    let has_client_certificate = options.get("client_certificate").is_some()
-        || options.get("client_certificate_path").is_some();
-    let has_client_key = options.get("client_key").is_some()
-        || options.get("client_key_path").is_some();
-    let has_mca_certificate = options.get("mca_certificate").is_some()
-        || options.get("mca_certificate_path").is_some();
-    let has_mca_key = options.get("mca_key").is_some()
-        || options.get("mca_key_path").is_some();
+    let material_present = |inline: &str, path: &str| {
+        options.get(inline).is_some_and(|value| match value {
+            Value::String(value) => !value.is_empty(),
+            Value::Array(values) => values.iter().any(|item| item.as_str().is_some_and(|item| !item.is_empty())),
+            _ => false,
+        }) || options.get(path).and_then(Value::as_str).is_some_and(|path| !path.is_empty())
+    };
+    let has_client_certificate = material_present("client_certificate", "client_certificate_path");
+    let has_client_key = material_present("client_key", "client_key_path");
+    let has_mca_certificate = material_present("mca_certificate", "mca_certificate_path");
+    let has_mca_key = material_present("mca_key", "mca_key_path");
     has_material("certificate_authority", "certificate_authority_path")
         && has_material("client_certificate", "client_certificate_path")
         && has_material("client_key", "client_key_path")
@@ -1248,6 +1251,9 @@ pub(super) fn valid_singbox_openconnect_endpoint(value: &Value) -> bool {
         || ["udp_timeout", "dpd_interval", "reconnect_timeout", "trojan_interval"]
             .iter()
             .any(|key| !valid_go_duration(value.get(*key)))
+        || ["dpd_interval", "reconnect_timeout", "trojan_interval"]
+            .iter()
+            .any(|key| value.get(*key).and_then(Value::as_str).is_some_and(|duration| duration.starts_with('-')))
         || value.get("server").and_then(Value::as_str).is_none_or(|server| {
             if server.is_empty() || server.chars().any(char::is_control) {
                 return true;
@@ -1257,8 +1263,7 @@ pub(super) fn valid_singbox_openconnect_endpoint(value: &Value) -> bool {
             } else {
                 format!("https://{server}")
             };
-            url::Url::parse(&normalized).is_err_and(|_| true)
-                || url::Url::parse(&normalized).is_ok_and(|url| {
+            url::Url::parse(&normalized).map_or(true, |url| {
                     url.scheme() != "https"
                         || url.host_str().is_none_or(str::is_empty)
                         || !url.username().is_empty()
@@ -1272,7 +1277,7 @@ pub(super) fn valid_singbox_openconnect_endpoint(value: &Value) -> bool {
         || ["csd", "hip"].iter().any(|key| {
             value.get(*key).is_some_and(|nested| {
                 !has_only_keys(nested, &["wrapper_path"])
-                    || nested.get("wrapper_path").is_none_or(|path| !path.is_string())
+                    || !optional_string(nested.get("wrapper_path"))
             })
         })
         || value.get("tncc").is_some_and(|tncc| {
