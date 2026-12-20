@@ -958,3 +958,8 @@ The DNS root schema includes servers, rules, final server, reverse_mapping and D
 Pinned sources: `option/route.go`, `option/outbound.go`, and the v1.14.10 Route / Route Rule / Rule Action documentation.
 
 The root route schema now validates strict top-level keys, GeoIP/Geosite legacy object shapes, rule and rule-set arrays as object envelopes, final/default interface/default HTTP-client strings, process/neighbor/interface flags, listable DHCP lease paths, firewall mark numeric/base-prefixed forms, default domain resolver, default network strategy/type/fallback type and fallback delay. It rejects default_network_strategy combined with default_interface, matching the documented conflict. Individual route-rule, rule-set, and action semantics remain preserved as nested profile data and are not claimed as fully validated.
+
+
+## Share-link URI path preservation — Steps 721–750
+
+The generic URI parser previously retained authority, userinfo, query parameters and fragment/name, but silently dropped non-root path segments. It now stores a non-root parsed path in the source-native `uri_path` option entry, preserving percent-encoded path text. Query entries remain ordered and repeated; a same-named query option remains a separate ordered entry. This does not claim that a particular protocol's path is semantically understood or executable.
