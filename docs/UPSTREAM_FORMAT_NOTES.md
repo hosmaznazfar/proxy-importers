@@ -836,3 +836,22 @@ Pinned upstream sources:
 - Advertise tags are listable strings. Relay static endpoints are arrays of netip.AddrPort values. SSH server accepts either a boolean or a strict object containing enabled, disable_pty, disable_sftp, and disable_forwarding.
 - UDPTimeoutCompat accepts an unsigned 32-bit integer interpreted as seconds or the common duration string representation. Ports are uint16 and system_interface_mtu is uint32.
 - This is strict source-schema validation and archival only. The importer does not authenticate to a tailnet, start a Tailscale daemon, create interfaces, advertise routes, accept routes, enable SSH, or create Taildrop state. Runtime platform/security-feature availability is not certified.
+
+
+## sing-box v1.14.10 OpenConnect client endpoint schema — Steps 421–450
+
+Pinned upstream evidence:
+- [OpenConnect option types, sing-box v1.14.10](https://pkg.go.dev/github.com/sagernet/sing-box/option@v1.14.10)
+- [option/openconnect.go at v1.14.10](https://github.com/SagerNet/sing-box/blob/v1.14.10/option/openconnect.go)
+- [protocol/openconnect/endpoint.go at v1.14.10](https://github.com/SagerNet/sing-box/blob/v1.14.10/protocol/openconnect/endpoint.go)
+- [OpenConnect endpoint documentation](https://sing-box.sagernet.org/configuration/endpoint/openconnect/)
+
+The v1.14.10 option model embeds DialerOptions and defines a required server URL; flavor enum; username/password/auth-group/cookie; token, mobile, CSD, HIP, TNCC and Fortinet host-check nested objects; DTLS, compression, IPv6, keepalive, PFS, MTU, DPD/reconnect/TNCC timing, queue and insecure-crypto settings; TLS trust/client/MCA material; and authentication form-entry overrides. The tagged type uses uint16 for dtls_local_port, uint32 for MTU/base MTU/queue length/UDP NAT maximum, uint64 for token counter, and duration wrappers for UDP timeout and timing fields.
+
+- The server URL defaults to https when no scheme is supplied; user information, query and fragment are unsupported. The documented flavor values are anyconnect, gp, fortinet, f5, pulse and nc.
+- A configured token requires a recognized mode and exactly one of secret or secret_path. The token counter is an unsigned 64-bit value. Mobile identity requires platform_version, device_type and device_unique_id together.
+- CSD/HIP expose wrapper paths. TNCC has typed wrapper/device/user-agent/machine-identification fields and certificate records. Fortinet host-check contains two strings.
+- TLS supports listable peer fingerprints and CA material plus path alternatives; client certificate/key and MCA certificate/key must each be configured as pairs. Inline material conflicts with its corresponding path.
+- Form entries match by submission_key or by form_id plus name; promote conflicts with value. OpenConnect docs also specify compression_disabled conflicts with compression_mode=all, tcp_keep_alive_enabled conflicts with disable_tcp_keep_alive, and non-negative DPD/reconnect/TNCC durations. MTU and base_mtu are bounded at 65535.
+- on_demand is documented as added in sing-box 1.15.0 and is not part of the v1.14.10 option struct; the strict allowlist rejects it.
+- This importer validates the source structure and selected documented cross-field constraints, then archives the complete endpoint. It does not authenticate, launch OpenConnect, invoke CSD/HIP/TNCC wrappers, create a tunnel interface, or change host routes/DNS. It does not verify PEM material, certificate fingerprints, token secrets, or server reachability.
