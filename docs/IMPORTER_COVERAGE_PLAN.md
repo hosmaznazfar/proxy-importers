@@ -384,3 +384,6 @@ Append one entry for each meaningful implementation commit. Record the repositor
 
 
 | 2026-12-20 | Step 45 | Admit Mihomo `tlsmirror-opts` only for VMess with TLS enabled; require a Base64 32-byte primary key and allowlist documented top-level fields | `8ff918d7`, `3c399638` | Based on official TLSMirror docs; nested timing/padding/enrolment/traffic-generator semantics remain pending. Maintainer verification pending. |
+
+
+| 2026-12-20 | Step 46 | Validate TLSMirror explicit-nonce-ciphersuites as a bounded uint16 sequence and sequence-watermarking-enabled as boolean | `d6d1dde6`, `68850c42` | Based on the official TLSMirror field reference; no TLS carrier or watermark runtime behavior implied. Maintainer verification pending. |
