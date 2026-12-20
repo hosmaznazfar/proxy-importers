@@ -935,3 +935,43 @@ Source evidence is pinned to `option/openvpn.go` and `protocol/openvpn/client.go
 Upstream evidence is pinned to option/wireguard.go, protocol/wireguard/endpoint.go, and transport/wireguard/endpoint.go at sing-box v1.14.10. The importer validates source structure and key encodings only; it does not instantiate WireGuard or alter host networking. Custom dialer address-wrapper semantics remain preservation-only.
 
 Implementation commits: d1b9d9a6, 1f7fb225, 36b9f2a5. Regression test commit: 685055af.
+
+
+## Step 15 — sing-box v1.14.10 Tailscale endpoint schema (Steps 391–420, 2026-12-20)
+
+**Status:** implementation and synthetic regression coverage committed; local maintainer verification pending. Endpoint data is archived and is never activated.
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 391 | Endpoint classification | Apply the validator only to the tailscale endpoint type. |
+| 392 | Version boundary | Pin the option model to sing-box v1.14.10. |
+| 393 | Root allowlist | Validate Tailscale fields and embedded shared DialerOptions; reject unknown keys. |
+| 394 | State directory | Validate state_directory as a string. |
+| 395 | Authentication and control | Validate auth_key and control_url as strings without authenticating or contacting a control server. |
+| 396 | Ephemeral mode | Validate ephemeral as boolean. |
+| 397 | Hostname | Validate hostname as a string. |
+| 398 | Route acceptance | Validate accept_routes and exit_node_allow_lan_access booleans. |
+| 399 | Exit node | Validate exit_node string and preserve its value. |
+| 400 | Advertised routes | Require an array of valid IPv4/IPv6 prefixes. |
+| 401 | Default-route safety | Reject advertised 0.0.0.0/0 and ::/0 prefixes per upstream constructor. |
+| 402 | Exit-node advertisement | Validate advertise_exit_node boolean. |
+| 403 | Exit-node conflict | Reject advertise_exit_node together with a non-empty exit_node. |
+| 404 | Advertise tags | Accept listable string tags and reject non-string entries. |
+| 405 | Listener port | Validate listen_port as uint16. |
+| 406 | DERP relay port | Validate nullable relay_server_port as uint16. |
+| 407 | DERP static endpoints | Validate relay_server_static_endpoints as socket-address array. |
+| 408 | System interface | Validate system_interface boolean. |
+| 409 | System interface name | Validate system_interface_name string. |
+| 410 | System interface MTU | Validate system_interface_mtu as uint32. |
+| 411 | UDP timeout | Validate UDPTimeoutCompat unsigned-32-bit seconds and duration-string forms. |
+| 412 | SSH server union | Accept the upstream boolean or object representation. |
+| 413 | SSH server enabled | Validate enabled boolean. |
+| 414 | SSH server PTY | Validate disable_pty boolean. |
+| 415 | SSH server SFTP | Validate disable_sftp boolean. |
+| 416 | SSH server forwarding | Validate disable_forwarding boolean. |
+| 417 | SSH nested strictness | Reject unknown SSH-server object keys. |
+| 418 | Taildrop directory | Validate taildrop_directory string. |
+| 419 | Regression fixtures | Cover full/minimal valid endpoint forms and malformed types, prefixes, ports, enums, and conflicts. |
+| 420 | Preservation boundary | Archive the complete endpoint without starting Tailscale or changing host networking. |
+
+Upstream evidence is pinned to option/tailscale.go, protocol/tailscale/endpoint.go and option/inbound.go at v1.14.10. This work does not authenticate, launch Tailscale, create interfaces, advertise routes, enable SSH, or create Taildrop state.
