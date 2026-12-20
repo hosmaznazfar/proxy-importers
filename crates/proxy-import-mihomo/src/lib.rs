@@ -1828,6 +1828,49 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_websocket_headers_and_upgrade_flags_are_preserved() {
+        let valid = r#"proxies:
+  - name: ws-extended
+    type: vmess
+    server: ws.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    network: ws
+    ws-opts:
+      path: /socket
+      headers:
+        Host: ws.fixture.invalid
+        User-Agent: synthetic-agent
+        X-Custom: value
+      max-early-data: 2048
+      early-data-header-name: Sec-WebSocket-Protocol
+      v2ray-http-upgrade: true
+      v2ray-http-upgrade-fast-open: false
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(parsed.nodes[0].option("host").and_then(serde_json::Value::as_str), Some("ws.fixture.invalid"));
+        assert_eq!(parsed.nodes[0].option("ws_headers")["User-Agent"], "synthetic-agent");
+        assert_eq!(parsed.nodes[0].option("v2ray-http-upgrade"), Some(&serde_json::Value::Bool(true)));
+        assert_eq!(parsed.nodes[0].option("v2ray-http-upgrade-fast-open"), Some(&serde_json::Value::Bool(false)));
+
+        for fields in [
+            "headers: { Host: 123 }",
+            "max-early-data: -1",
+            "v2ray-http-upgrade: 'true'",
+            "unexpected: true",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-ws\n    type: vmess\n    server: ws.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    network: ws\n    ws-opts:\n      {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+    }
+
+    #[test]
     fn mihomo_grpc_extended_options_are_typed_and_preserved() {
         let valid = r#"proxies:
   - name: grpc-extended
