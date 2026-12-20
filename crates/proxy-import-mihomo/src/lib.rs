@@ -1577,6 +1577,27 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_common_ip_version_values_are_validated_and_preserved() {
+        for version in ["dual", "ipv4", "ipv6", "ipv4-prefer", "ipv6-prefer"] {
+            let yaml = format!(
+                "proxies:\\n  - name: ip-version\\n    type: vless\\n    server: ip-version.fixture.invalid\\n    port: 443\\n    uuid: synthetic-id\\n    ip-version: {version}\\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert_eq!(parsed.nodes.len(), 1, "{version}");
+            assert!(parsed.skipped.is_empty(), "{version}");
+            assert_eq!(parsed.nodes[0].option("ip-version").and_then(serde_json::Value::as_str), Some(version));
+        }
+        for value in ["unknown", "true", "123"] {
+            let yaml = format!(
+                "proxies:\\n  - name: invalid-ip-version\\n    type: vless\\n    server: ip-version.fixture.invalid\\n    port: 443\\n    uuid: synthetic-id\\n    ip-version: {value}\\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{value}");
+            assert_eq!(parsed.skipped.len(), 1, "{value}");
+        }
+    }
+
+    #[test]
     fn mihomo_yaml_flow_style_and_quoted_scalars_are_handled_consistently() {
         let yaml = r#"proxies: [{name: flow, type: vless, server: flow.fixture.invalid, port: 443, uuid: synthetic, tls: true, skip-cert-verify: false}]"#;
         let parsed = parse_profile(yaml).unwrap();
