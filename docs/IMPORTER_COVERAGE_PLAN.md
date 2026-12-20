@@ -1,6 +1,6 @@
 # Importer coverage completion plan
 
-**Status:** Audit and coverage planning in progress  
+**Status:** Audit and coverage implementation in progress  
 **Last reviewed:** 2026-12-20  
 **Scope:** `proxy-importers` format parsing, core-neutral normalization, diagnostics, fixtures, and published crate releases. Proxyctl owns runtime-core compatibility, native configuration, validation, activation, and lifecycle.
 
@@ -688,7 +688,7 @@ Follow-up after the second local test run: corrected the ECH server-key fixture 
 
 ## Step 9 — Xray transport option schema completion (Steps 181–210, 2026-12-20)
 
-**Status:** implementation and regression coverage committed; maintainer verification pending. The audit is pinned to Xray-core v26.11.9 `infra/conf/transport_method.go`. It completes selected outbound WebSocket, HTTPUpgrade, gRPC and mKCP fields while preserving source-native objects. It does not activate transports or claim adapter/runtime parity.
+**Status:** implementation, regression coverage, and maintainer verification passed. The audit is pinned to Xray-core v26.11.9 `infra/conf/transport_method.go` and `transport/internet/kcp/config.go`. It completes selected outbound WebSocket, HTTPUpgrade, gRPC and mKCP fields while preserving source-native objects. It does not activate transports or claim adapter/runtime parity.
 
 | Step | Scope | Acceptance focus |
 |---:|---|---|
@@ -724,3 +724,45 @@ Follow-up after the second local test run: corrected the ECH server-key fixture 
 | 210 | Cross-field regressions | Cover wrong scalar types, unknown fields, transport mismatch and sending-window boundary behavior. |
 
 The KCP header is typed as `json.RawMessage` in the tagged config; this importer preserves it as raw JSON and does not claim that its contents are interpreted by the current builder. All source objects remain archival unless a destination adapter explicitly supports them.
+
+**Maintainer verification:** the maintainer reports focused Xray WebSocket/HTTPUpgrade/gRPC/mKCP tests, structured importer tests, formatting, full workspace tests and warning-denied Clippy passed.
+
+
+## Step 10 — Xray RAW/TCP header authenticator schema (Steps 211–240, 2026-12-20)
+
+**Status:** implementation and regression coverage committed; maintainer verification pending. The audit is pinned to Xray-core v26.11.9 `infra/conf/transport_internet.go`, `infra/conf/transport_method.go`, and `infra/conf/common.go`. It validates the outbound RAW/TCP header-authenticator structure, preserves the complete source object, and rejects removed HTTP/2 transport aliases. It does not execute TCP header camouflage or activate listener-side proxy-protocol behavior.
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 211 | RAW/TCP settings ownership | Validate the tagged TCPConfig shape for outbound RAW transport. |
+| 212 | tcpSettings alias | Accept the current tcpSettings spelling. |
+| 213 | rawSettings alias | Retain compatibility with the legacy rawSettings spelling. |
+| 214 | Alias ambiguity | Reject simultaneous tcpSettings and rawSettings objects rather than silently selecting one. |
+| 215 | acceptProxyProtocol type | Require a boolean when present. |
+| 216 | Outbound proxy-protocol boundary | Reject true because it is listener-side behavior, not an outbound node option. |
+| 217 | Header raw JSON envelope | Require a header object with a string type discriminator. |
+| 218 | No-op header variant | Accept type none with no authenticator-specific fields. |
+| 219 | HTTP header variant | Accept type http with request and/or response sections. |
+| 220 | Header discriminator enum | Reject unknown and non-string header types. |
+| 221 | Request field ownership | Allow only version, method, path and headers. |
+| 222 | Request scalar fields | Validate version and method as strings. |
+| 223 | Request path StringList | Accept a comma-delimited string or string array, matching Xray StringList decoding. |
+| 224 | Request header map | Accept string-valued or string-array values. |
+| 225 | Response field ownership | Allow only version, status, reason and headers. |
+| 226 | Response scalar fields | Validate version, status and reason as strings. |
+| 227 | Response header map | Accept string-valued or string-array values. |
+| 228 | Authenticator envelope | Reject unknown request/response fields and invalid nested shapes. |
+| 229 | Full TCP archival | Preserve the complete tcpSettings/rawSettings object as xrayTcpSettings. |
+| 230 | Header type normalization | Preserve the existing headerType convenience option. |
+| 231 | Request path normalization | Preserve the established comma-joined path option for arrays and StringList strings. |
+| 232 | Host normalization | Extract Host case-insensitively from request headers, including scalar and list forms. |
+| 233 | Other request headers | Preserve non-Host request headers under tcpHeaders. |
+| 234 | Response preservation | Retain response-only settings in the complete source archive. |
+| 235 | Empty TCP defaults | Accept an empty settings object as the tagged zero-value TCPConfig. |
+| 236 | Header omission | Accept omitted header settings without inventing an authenticator. |
+| 237 | Transport ownership | Reject RAW/TCP settings when another transport method is selected. |
+| 238 | Removed HTTP transport | Reject h2/http because v26.11.9 returns a removed-feature error for the legacy HTTP transport. |
+| 239 | Legacy HTTP settings | Reject httpSettings as a transport config instead of treating it as active supported HTTP/2. |
+| 240 | Cross-field regressions | Cover alias conflicts, invalid field types, unknown fields, and removed transport cases. |
+
+Xray's tagged `TCPConfig.header` is raw JSON decoded by a discriminator loader with `none` and `http` variants. HTTP request/response path and header values use the custom `StringList` type, which accepts either a comma-separated string or a string array. The importer validates these decoded shapes and preserves the entire original settings object. The v26.11.9 `TransportProtocol.Build()` explicitly returns a removed-feature error for `h2`, `h3`, and `http`; those aliases must not be reported as successfully imported active transports. Evidence is recorded in `UPSTREAM_FORMAT_NOTES.md`.
