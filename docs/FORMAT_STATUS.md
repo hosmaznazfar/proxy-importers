@@ -32,6 +32,8 @@ For remaining encrypted proprietary mobile formats (NPVTSUB1, NPV Tunnel `.npv4`
 
 See [MOBILE_FORMAT_RESEARCH.md](MOBILE_FORMAT_RESEARCH.md) for generation distinctions, licensing constraints, evidence and fixture requirements.
 
+**Implementation status:** Steps 421–450 add sing-box v1.14.10 OpenConnect client endpoint validation and archival, including nested token/mobile/TNCC/TLS/form-entry schemas, URL constraints, numeric limits and documented conflicts. Regression coverage is committed; local maintainer verification is pending. No VPN connection or host networking change is performed.
+
 **Maintainer verification:** Steps 391–420 (sing-box v1.14.10 Tailscale endpoint) passed the maintainer's focused regression, structured importer tests, formatting, full workspace all-target/all-feature tests, and warning-denied Clippy. The complete endpoint remains archived; Tailscale is not started and host networking is not changed.
 
 ## Detection audit note
