@@ -350,3 +350,9 @@ The importer now follows the v1.14.10 OutboundTLSOptions.Enabled default: a TLS 
 ### Mihomo XHTTP follow-up — maintainer test fixes
 
 Corrected two over-restrictive assumptions: `x-padding-key` and `x-padding-method` may be present without enabling padding obfuscation; only `x-padding-placement` is gated by `x-padding-obfs-mode`. UUID session mode validates a positive session-length lower bound but skips alphabet-capacity calculation. The empty session-table mode leaves session-length inactive. Sing-box import cleanup also fixed the missing `push_option` import and removed an unused `optional_number` import. Maintainer verification pending.
+
+
+## Local verification follow-up — sing-box profile metadata and ECH fixture
+
+- Root `experimental` is now retained in the sing-box profile archive alongside other profile-level sections. Its settings are preserved as data and are not activated as runtime behavior.
+- The advanced outbound TLS fixture now uses the documented PEM `ECH CONFIGS` envelope. A bare Base64 payload is not a valid sing-box ECH `config` line array; this corrects the fixture without relaxing validation.
