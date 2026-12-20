@@ -530,3 +530,8 @@ SS URI parsing now validates non-empty bounded method/password credentials, acce
 ### ShadowsocksR validation update (2026-12-20)
 
 SSR links now accept case-insensitive scheme spelling and reject empty, overlong or control-bearing method/password values while preserving prior format defaults and query decoding.
+
+
+### URI userinfo compatibility update (2026-12-20)
+
+Trojan/Hysteria2/AnyTLS auth now preserves complete userinfo, including raw colon separators. AnyTLS defaults to port 443 and supports insecure=1 normalization. TUIC and HTTP/SOCKS retain separate username/password fields.
