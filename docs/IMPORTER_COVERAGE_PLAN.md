@@ -634,7 +634,7 @@ A final source-semantics pass added explicit wrong-type regressions for sing-box
 
 ## Step 8 — Xray TLS and REALITY security material audit (Steps 151–180, 2026-12-20)
 
-**Status:** implementation and regression coverage committed; maintainer verification pending. The implementation is pinned to Xray-core v26.11.9. It validates source-level types, selected builder enums, binary encodings and field relationships, while preserving original TLS/REALITY source settings. It does not read certificate files, parse/verify actual X.509 chains, contact ECH DNS servers, or activate TLS.
+**Status:** implementation and regression coverage committed; maintainer verification passed. The implementation is pinned to Xray-core v26.11.9. It validates source-level types, selected builder enums, binary encodings and field relationships, while preserving original TLS/REALITY source settings. It does not read certificate files, parse/verify actual X.509 chains, contact ECH DNS servers, or activate TLS.
 
 | Step | Scope | Acceptance focus |
 |---:|---|---|
@@ -684,3 +684,43 @@ The first maintainer run exposed legacy fixture strings that no longer represent
 
 
 Follow-up after the second local test run: corrected the ECH server-key fixture to encode a complete length-prefixed key/config pair and adjusted the test to assert the already-mapped `pcs` field rather than expecting it in `xrayTlsSettings`. No parser behavior or validation was relaxed. Re-run the same local verification suite; Steps 151–180 remain pending.
+
+
+## Step 9 — Xray transport option schema completion (Steps 181–210, 2026-12-20)
+
+**Status:** implementation and regression coverage committed; maintainer verification pending. The audit is pinned to Xray-core v26.11.9 `infra/conf/transport_method.go`. It completes selected outbound WebSocket, HTTPUpgrade, gRPC and mKCP fields while preserving source-native objects. It does not activate transports or claim adapter/runtime parity.
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 181 | WebSocket field set | Match tagged host/path/headers/acceptProxyProtocol/heartbeatPeriod fields while retaining existing early-data compatibility fields. |
+| 182 | WebSocket header map | Validate headers as string-valued map; preserve all entries. |
+| 183 | WebSocket Host header alias | Match upstream case-insensitive Host extraction when the independent host is empty; explicit host takes precedence. |
+| 184 | WebSocket proxy protocol | Validate acceptProxyProtocol boolean. |
+| 185 | WebSocket heartbeat | Validate heartbeatPeriod as uint32. |
+| 186 | WebSocket normalized options | Preserve normalized path, early-data compatibility options and effective host. |
+| 187 | WebSocket archival object | Preserve the complete wsSettings source object as xrayWsSettings. |
+| 188 | HTTPUpgrade field set | Match host/path/headers/acceptProxyProtocol. |
+| 189 | HTTPUpgrade header map | Require string-valued header entries. |
+| 190 | HTTPUpgrade Host restriction | Reject Host header keys case-insensitively, as the tagged builder does. |
+| 191 | HTTPUpgrade proxy protocol | Validate acceptProxyProtocol boolean. |
+| 192 | HTTPUpgrade archival object | Preserve complete settings as xrayHttpUpgradeSettings. |
+| 193 | gRPC user agent | Validate and preserve user_agent. |
+| 194 | gRPC signed integer fields | Validate idle_timeout, health_check_timeout and initial_windows_size as signed int32. |
+| 195 | gRPC negative/default behavior | Preserve valid signed values; Xray normalizes non-positive timeouts and negative initial windows to defaults. |
+| 196 | gRPC booleans | Validate multiMode and permit_without_stream. |
+| 197 | gRPC archival object | Preserve the complete grpcSettings object. |
+| 198 | mKCP seed | Validate seed as a string. |
+| 199 | mKCP header source field | Accept and preserve the raw JSON header field defined by the tagged config struct. |
+| 200 | mKCP uint32 controls | Validate mtu, tti, capacities, cwndMultiplier and maxSendingWindow as uint32. |
+| 201 | mKCP MTU lower bound | Match builder minimum 21; do not impose an undocumented maximum. |
+| 202 | mKCP TTI range | Match builder range 10 through 1000 inclusive. |
+| 203 | mKCP congestion window | Match minimum cwndMultiplier of 1, including the default. |
+| 204 | mKCP sending window | Match GetSendingBufferSize behavior: maxSendingWindow / mtu must be nonzero. |
+| 205 | mKCP defaults | Apply tagged defaults for omitted MTU, TTI, congestion multiplier and sending window during validation. |
+| 206 | mKCP preservation | Retain the complete kcpSettings object including seed and header. |
+| 207 | Legacy MTU fixture correction | Stop rejecting 575 solely due to the prior unsupported upper/lower bounds; reject values below 21. |
+| 208 | Legacy TTI fixture correction | Stop rejecting 101; reject values outside 10–1000. |
+| 209 | Header fixture correction | A raw header JSON object is accepted by the tagged config shape rather than incorrectly rejected as an unknown field. |
+| 210 | Cross-field regressions | Cover wrong scalar types, unknown fields, transport mismatch and sending-window boundary behavior. |
+
+The KCP header is typed as `json.RawMessage` in the tagged config; this importer preserves it as raw JSON and does not claim that its contents are interpreted by the current builder. All source objects remain archival unless a destination adapter explicitly supports them.
