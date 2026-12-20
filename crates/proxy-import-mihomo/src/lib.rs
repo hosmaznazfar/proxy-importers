@@ -674,7 +674,7 @@ mod tests {
     port: 443
     psk: synthetic-psk
     version: 6
-     mode: unsafe-raw
+    mode: unsafe-raw
     obfs-opts:
       mode: shadow-tls
       host: snell6.fixture.invalid
