@@ -194,6 +194,9 @@ fn valid_singbox_reality(value: Option<&Value>) -> bool {
 }
 
 fn valid_singbox_tls_system_engine_fields(object: &serde_json::Map<String, Value>) -> bool {
+    if object.get("enabled").and_then(Value::as_bool) == Some(false) {
+        return true;
+    }
     let engine = object.get("engine").and_then(Value::as_str).unwrap_or("go");
     if engine.is_empty() || engine == "go" {
         return true;
@@ -502,6 +505,14 @@ fn parse_singbox_tls(value: Option<&Value>) -> Option<Vec<OptionEntry>> {
             if let Some(value) = object.get(key) {
                 disabled_entries.push(OptionEntry {
                     key: format!("tls_{key}"),
+                    value: value.clone(),
+                });
+            }
+        }
+        for (source_key, option_key) in [("utls", "tls_utls"), ("reality", "tls_reality")] {
+            if let Some(value) = object.get(source_key) {
+                disabled_entries.push(OptionEntry {
+                    key: option_key.into(),
                     value: value.clone(),
                 });
             }
