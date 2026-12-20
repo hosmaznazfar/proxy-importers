@@ -450,3 +450,8 @@ Hysteria2 share links now parse comma-separated ports and ranges, retaining the 
 ### Base64 subscription update (2026-12-20)
 
 Share-link importer accepts downloaded Base64-encoded newline-delimited proxy lists (standard/URL-safe, padded/unpadded) and distinguishes their source format from plain lists. It does not fetch remote subscriptions, decompress HTTP responses, parse response metadata, or refresh/merge subscriptions.
+
+
+### v2rayN internal share-link update (2026-12-20)
+
+Added v2rayN URL-safe Base64 JSON internal links for ConfigVersion 4 and supported standalone proxy types. Opaque protocol/transport extra objects are preserved. Policy groups, proxy chains, custom profiles and file-backed outbound configs remain unsupported because the normalized node model cannot safely represent graph/file semantics.
