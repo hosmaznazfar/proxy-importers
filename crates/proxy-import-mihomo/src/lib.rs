@@ -2597,12 +2597,12 @@ mod tests {
             "ipv6: 10.0.0.2/32",
             "mtu: 0",
             "network: unknown",
-            "network: h3-l4proxy\\n    udp: true",
-            "ip-stack:\\n      mode: unknown",
+            "network: h3-l4proxy\n    udp: true",
+            "ip-stack:\n      mode: unknown",
             "handshake-timeout: -1",
         ] {
             let yaml = format!(
-                "proxies:\\n  - name: invalid-masque\\n    type: masque\\n    server: masque.fixture.invalid\\n    port: 443\\n    private-key: c3ludGhldGljLXByaXZhdGU=\\n    public-key: c3ludGhldGljLXB1YmxpYw==\\n    ip: 10.0.0.2/32\\n    {fields}\\n"
+                "proxies:\n  - name: invalid-masque\n    type: masque\n    server: masque.fixture.invalid\n    port: 443\n    private-key: c3ludGhldGljLXByaXZhdGU=\n    public-key: c3ludGhldGljLXB1YmxpYw==\n    ip: 10.0.0.2/32\n    {fields}\n"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert!(parsed.nodes.is_empty(), "{fields}");
