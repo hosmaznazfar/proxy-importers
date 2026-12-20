@@ -860,6 +860,8 @@ pub(super) fn valid_singbox_openvpn_client_endpoint(value: &Value) -> bool {
         .get("route_metric")
         .is_some_and(|number| number.as_i64().is_none())
         || !valid_go_duration(value.get("replay_window_time"))
+        || (value.get("mss_fix_mode").and_then(Value::as_str).is_some_and(|mode| !mode.is_empty())
+            && value.get("mss_fix").and_then(Value::as_u64).unwrap_or(0) == 0)
         || !valid_go_duration(value.get("ping_interval"))
         || !valid_go_duration(value.get("ping_restart"))
         || !valid_go_duration(value.get("renegotiate_interval"))
@@ -1218,7 +1220,10 @@ pub(super) fn valid_singbox_wireguard_endpoint(value: &Value) -> bool {
         || value
             .get("udp_nat_max")
             .is_some_and(|limit| limit.as_u64().is_none_or(|limit| limit > u32::MAX as u64))
-        || !valid_go_duration(value.get("udp_timeout"))
+        || !value.get("udp_timeout").is_none_or(|timeout| {
+            timeout.as_u64().is_some_and(|timeout| timeout <= u32::MAX as u64)
+                || valid_go_duration(Some(timeout))
+        })
         || !valid_singbox_tls_enum(
             value.get("udp_mapping"),
             &[
@@ -1608,6 +1613,8 @@ fn valid_singbox_openvpn_server_tls(value: &Value) -> bool {
     };
     if !material_exclusive("certificate", "certificate_path")
         || !material_exclusive("key", "key_path")
+        || (material_present("client_certificate", "client_certificate_path")
+            && !(material_present("client_certificate", "") ^ material_present("", "client_certificate_path")))
     {
         return false;
     }
@@ -1801,8 +1808,6 @@ pub(super) fn valid_singbox_openvpn_server_endpoint(value: &Value) -> bool {
         || value.get("users").is_some_and(|users| {
             users.as_array().is_none_or(|users| {
                 users.iter().any(|user| !valid_singbox_openvpn_server_user(user))
-                    || users.iter().filter_map(|user| user.get("username").and_then(Value::as_str))
-                        .collect::<std::collections::HashSet<_>>().len() != users.len()
             })
         })
         || !valid_singbox_listable_strings(value.get("static_key"))
