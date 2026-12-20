@@ -788,6 +788,9 @@ mod tests {
             r#"{"endpoints":[{"type":"openvpn-client","tag":"static-mode-auth","mode":"static_key","server":"vpn.fixture.invalid","server_port":1194,"username":"user","address":["10.0.0.2/24"],"peer_address":"10.0.0.1","static_key":["key"]}]}"#,
             r#"{"endpoints":[{"type":"openvpn-client","tag":"static-mode-ciphers","mode":"static_key","server":"vpn.fixture.invalid","server_port":1194,"data_ciphers":["AES-256-GCM"],"address":["10.0.0.2/24"],"peer_address":"10.0.0.1","static_key":["key"]}]}"#,
             r#"{"endpoints":[{"type":"openvpn-client","tag":"bad-tls-enum","server":"vpn.fixture.invalid","server_port":1194,"tls":{"server_name_type":"wildcard"}}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-client","tag":"bad-tls-field","server":"vpn.fixture.invalid","server_port":1194,"tls":{"unknown":true}}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-client","tag":"eku-conflict","server":"vpn.fixture.invalid","server_port":1194,"tls":{"remote_certificate_eku":"serverAuth","remote_certificate_tls":"server"}}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-client","tag":"wrap-direction","server":"vpn.fixture.invalid","server_port":1194,"tls":{"control_wrap":{"type":"tls_crypt","key":["key"],"direction":"client"}}}]}"#,
             r#"{"endpoints":[{"type":"openvpn-client","tag":"bad-control-wrap","server":"vpn.fixture.invalid","server_port":1194,"tls":{"control_wrap":{"type":"tls_auth","direction":"server"}}}]}"#,
             r#"{"endpoints":[{"type":"openvpn-client","tag":"bad-udp-nat","server":"vpn.fixture.invalid","server_port":1194,"tls":{},"udp_mapping":"symmetric"}]}"#,
         ] {
