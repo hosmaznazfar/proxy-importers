@@ -1470,7 +1470,11 @@ fn parse_xray_stream_settings(
                 .any(|key| {
                     settings
                         .get(*key)
-                        .is_some_and(|value| value.as_u64().is_none_or(|number| number > u32::MAX as u64))
+                        .is_some_and(|value| {
+                            value
+                                .as_u64()
+                                .is_none_or(|number| number > u32::MAX as u64)
+                        })
                 })
                     || !optional_string(settings.get("seed"))
                 {
@@ -1478,8 +1482,14 @@ fn parse_xray_stream_settings(
                 }
                 let mtu = settings.get("mtu").and_then(Value::as_u64).unwrap_or(1350);
                 let tti = settings.get("tti").and_then(Value::as_u64).unwrap_or(50);
-                let cwnd = settings.get("cwndMultiplier").and_then(Value::as_u64).unwrap_or(1);
-                let max_window = settings.get("maxSendingWindow").and_then(Value::as_u64).unwrap_or(2_097_152);
+                let cwnd = settings
+                    .get("cwndMultiplier")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(1);
+                let max_window = settings
+                    .get("maxSendingWindow")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(2_097_152);
                 if mtu < 21
                     || !(10..=1000).contains(&tti)
                     || cwnd < 1
@@ -3165,7 +3175,10 @@ mod finalmask_schema_tests {
             "heartbeatPeriod": 30
         });
         let parsed = parse_xray(&websocket).expect("valid WebSocket settings");
-        assert_eq!(parsed.option("host"), Some(&serde_json::json!("ws.fixture.invalid")));
+        assert_eq!(
+            parsed.option("host"),
+            Some(&serde_json::json!("ws.fixture.invalid"))
+        );
         assert_eq!(parsed.option("path"), Some(&serde_json::json!("/socket")));
         assert_eq!(
             parsed.option("xrayWsSettings"),
@@ -3187,7 +3200,8 @@ mod finalmask_schema_tests {
         let mut direct_host_wins = websocket.clone();
         direct_host_wins["streamSettings"]["wsSettings"]["host"] =
             serde_json::json!("direct.fixture.invalid");
-        let parsed = parse_xray(&direct_host_wins).expect("direct WebSocket host takes precedence");
+        let parsed = parse_xray(&direct_host_wins)
+            .expect("direct WebSocket host takes precedence");
         assert_eq!(
             parsed.option("host"),
             Some(&serde_json::json!("direct.fixture.invalid"))
