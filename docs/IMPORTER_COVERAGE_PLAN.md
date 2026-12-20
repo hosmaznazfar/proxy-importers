@@ -1936,3 +1936,41 @@ This adds source URI compatibility only; it does not certify the destination cor
 | 1138 | Query retention | Preserve original query entries and unknown fields. |
 | 1139 | Regression | Cover raw/TCP, WS, gRPC, XHTTP, REALITY and fallback. |
 | 1140 | Documentation | Record source-client defaults and adapter boundary. |
+
+
+## Step 40 — Trojan URI TLS and transport normalization (Steps 1141–1170, 2026-12-20)
+
+**Status:** implementation and regression coverage committed; local maintainer verification pending.
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 1141 | Trojan source | Audit v2rayN TrojanFmt and BaseFmt. |
+| 1142 | Password | Preserve Trojan URI userinfo password as secret. |
+| 1143 | Security | Preserve security query as TLS/REALITY mode. |
+| 1144 | SNI | Preserve SNI query. |
+| 1145 | ALPN | Percent-decode ALPN and preserve list string. |
+| 1146 | Fingerprint | Preserve fp. |
+| 1147 | Public key | Preserve pbk. |
+| 1148 | Short ID | Preserve sid. |
+| 1149 | SpiderX | Preserve spx. |
+| 1150 | ML-DSA verify | Preserve pqv. |
+| 1151 | ECH | Preserve ech. |
+| 1152 | Verify peer name | Preserve vcn. |
+| 1153 | Certificate pins | Preserve pcs. |
+| 1154 | FinalMask | Preserve fm as structured JSON where valid. |
+| 1155 | Insecure alias | Recognize allowInsecure=1. |
+| 1156 | Insecure alias | Recognize insecure=1. |
+| 1157 | Normalized flag | Add boolean insecure=true for either alias. |
+| 1158 | False/default | Do not enable insecure for other values. |
+| 1159 | Network default | Default type to raw. |
+| 1160 | TCP alias | Normalize tcp to raw. |
+| 1161 | Transport registry | Recognize v2rayN-supported network names. |
+| 1162 | Unknown transport | Fall back to raw while retaining source_type. |
+| 1163 | Raw/KCP header | Default headerType to none. |
+| 1164 | WS/HTTPUpgrade/XHTTP path | Default path to /. |
+| 1165 | gRPC mode | Default mode to gun. |
+| 1166 | Canonical aliases | Add network/header_type/grpc/KCP/XHTTP canonical fields. |
+| 1167 | Original query | Preserve all original query entries and repeats. |
+| 1168 | Credentials | Keep password in SecretString. |
+| 1169 | Runtime boundary | Do not establish TLS/Trojan connection. |
+| 1170 | Regression and docs | Cover insecure aliases and transport defaults. |
