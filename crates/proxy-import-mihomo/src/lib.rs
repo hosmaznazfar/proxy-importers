@@ -1171,6 +1171,84 @@ mod tests {
     }
 
     #[test]
+    fn wireguard_full_peer_syntax_is_validated_and_preserved() {
+        let valid = r#"proxies:
+  - name: wg-multi
+    type: wireguard
+    ip: 10.0.0.2/32
+    ipv6: fd00::2/128
+    private-key: synthetic-private-key
+    peers:
+      - server: peer-one.fixture.invalid
+        port: 51820
+        public-key: synthetic-peer-one
+        allowed-ips: [0.0.0.0/1, 128.0.0.0/1]
+        pre-shared-key: synthetic-psk-one
+        reserved: [1, 2, 3]
+      - server: peer-two.fixture.invalid
+        port: 51821
+        public-key: synthetic-peer-two
+        allowed-ips: [2000::/3]
+        reserved: AQID
+    udp: true
+    mtu: 1408
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(parsed.nodes[0].server, "peer-one.fixture.invalid");
+        assert_eq!(parsed.nodes[0].port, 51820);
+        assert_eq!(
+            parsed.nodes[0].identity.as_ref().unwrap().expose(),
+            "synthetic-peer-one"
+        );
+        let peers = parsed.nodes[0]
+            .option_entries
+            .iter()
+            .find(|entry| entry.key == "peers")
+            .map(|entry| &entry.value)
+            .unwrap();
+        assert_eq!(peers.as_array().unwrap().len(), 2);
+
+        for peer_fields in [
+            "port: 0",
+            "port: 65536",
+            "public-key: ''",
+            "allowed-ips: []",
+            "allowed-ips: [0.0.0.0/0]",
+            "reserved: [1, 2]",
+            "reserved: [1, 2, 256]",
+            "unexpected: true",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-wg\n    type: wireguard\n    ip: 10.0.0.2/32\n    private-key: synthetic-private-key\n    peers:\n      - server: peer.fixture.invalid\n        port: 51820\n        public-key: synthetic-peer\n        allowed-ips: [0.0.0.0/0]\n        {peer_fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{peer_fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{peer_fields}");
+        }
+
+        let duplicate = r#"proxies:
+  - name: duplicate-wg-routes
+    type: wireguard
+    ip: 10.0.0.2/32
+    private-key: synthetic-private-key
+    peers:
+      - server: peer-one.fixture.invalid
+        port: 51820
+        public-key: synthetic-peer-one
+        allowed-ips: [0.0.0.0/0]
+      - server: peer-two.fixture.invalid
+        port: 51821
+        public-key: synthetic-peer-two
+        allowed-ips: [0.0.0.0/0]
+"#;
+        let parsed = parse_profile_detailed(duplicate).unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
+    }
+
+    #[test]
     fn imports_mieru_trusttunnel_and_masque_without_losing_native_fields() {
         let yaml = r#"proxies:
   - name: mieru-range
