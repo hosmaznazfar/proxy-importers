@@ -191,7 +191,8 @@ pub fn parse_profile_detailed(input: &str) -> Result<ParsedProfile, ProfileError
         let providers = providers
             .as_array()
             .ok_or(ProfileError::InvalidProfileSection)?;
-        if providers.iter().any(|provider| {
+        let mut provider_tags = std::collections::BTreeSet::new();
+        if providers.iter().enumerate().any(|(index, provider)| {
             let Some(provider) = provider.as_object() else {
                 return true;
             };
@@ -199,6 +200,12 @@ pub fn parse_profile_detailed(input: &str) -> Result<ParsedProfile, ProfileError
                 return true;
             };
             if provider.get("tag").is_some_and(|tag| !tag.is_string()) {
+                return true;
+            }
+            let tag = provider.get("tag").and_then(Value::as_str)
+                .filter(|tag| !tag.is_empty()).map(str::to_owned)
+                .unwrap_or_else(|| index.to_string());
+            if !provider_tags.insert(tag) {
                 return true;
             }
             match provider_type {
@@ -213,6 +220,22 @@ pub fn parse_profile_detailed(input: &str) -> Result<ParsedProfile, ProfileError
                 }
                 _ => true,
             }
+        }) {
+            return Err(ProfileError::InvalidProfileSection);
+        }
+    }
+    #[cfg(feature = "sing-box")]
+    if let Some(clients) = root.get("http_clients") {
+        let clients = clients.as_array().ok_or(ProfileError::InvalidProfileSection)?;
+        let mut client_tags = std::collections::BTreeSet::new();
+        if clients.iter().any(|client| {
+            let Some(tag) = client.get("tag").and_then(Value::as_str) else {
+                return true;
+            };
+            if tag.trim().is_empty() || !client_tags.insert(tag.to_owned()) {
+                return true;
+            }
+            !sing_box::valid_singbox_http_client_definition(client)
         }) {
             return Err(ProfileError::InvalidProfileSection);
         }
