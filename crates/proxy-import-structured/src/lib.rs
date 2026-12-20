@@ -1017,7 +1017,7 @@ mod tests {
     }
     #[test]
     fn singbox_tls_advanced_options_are_preserved_verbatim() {
-        let input = r#"{"outbounds":[{"type":"vless","server":"tls.fixture.invalid","server_port":443,"uuid":"synthetic","tls":{"enabled":true,"server_name":"sni.fixture.invalid","min_version":"1.2","max_version":"1.3","cipher_suites":["TLS_AES_128_GCM_SHA256"],"fragment":true,"fragment_fallback_delay":"500ms","record_fragment":true,"kernel_tx":true,"handshake_timeout":"15s","ech":{"enabled":true,"config":["fixture"]}}}]}"#;
+        let input = r#"{"outbounds":[{"type":"vless","server":"tls.fixture.invalid","server_port":443,"uuid":"synthetic","tls":{"enabled":true,"server_name":"sni.fixture.invalid","min_version":"1.2","max_version":"1.3","cipher_suites":["TLS_AES_128_GCM_SHA256"],"fragment":true,"fragment_fallback_delay":"500ms","record_fragment":true,"kernel_tx":true,"handshake_timeout":"15s","ech":{"enabled":true,"config":["AQ=="]}}}]}"#;
         let parsed = parse_profile(input).unwrap();
         assert_eq!(parsed.len(), 1);
         assert_eq!(parsed[0].option("tls_min_version").unwrap(), "1.2");
