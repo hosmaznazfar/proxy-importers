@@ -342,3 +342,7 @@ The maintainer confirmed the integration follow-ups and all checks passed. Steps
 ## sing-box TLS schema precision follow-up — 2026-12-20
 
 Refined Apple/Windows TLS engine validation to match tagged upstream value-based checks: false/empty defaults are accepted, active unsupported features are rejected, and certificate_public_key_sha256 conflicts with custom certificate material. Outbound certificate now accepts its upstream Listable[string] representation. Empty spoof is allowed when spoof_method is empty; spoof_method requires a non-empty spoof name. Maintainer verification pending.
+
+### sing-box TLS default semantics — 2026-12-20
+
+The importer now follows the v1.14.10 OutboundTLSOptions.Enabled default: a TLS object without enabled:true is inactive, and its complete source object is archived rather than activating TLS. Apple/Windows unsupported-feature checks run only for enabled TLS and mirror upstream's active-value conditions. Empty/false defaults remain valid; outbound certificate accepts a string or line array. Maintainer verification pending.
