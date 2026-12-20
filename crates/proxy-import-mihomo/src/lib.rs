@@ -583,10 +583,10 @@ mod tests {
 
         for fields in [
             "token: ''",
-            "token: legacy\\n    uuid: 00000000-0000-4000-8000-000000000001\\n    password: secret",
+            "token: legacy\n    uuid: 00000000-0000-4000-8000-000000000001\n    password: secret",
             "uuid: 00000000-0000-4000-8000-000000000001",
             "password: secret",
-            "uuid: ''\\n    password: secret",
+            "uuid: ''\n    password: secret",
             "udp-relay-mode: invalid",
             "congestion-controller: reno",
             "bbr-profile: turbo",
@@ -599,7 +599,7 @@ mod tests {
             "fast-open: yes",
         ] {
             let yaml = format!(
-                "proxies:\\n  - name: invalid-tuic\\n    type: tuic\\n    server: tuic.fixture.invalid\\n    port: 443\\n    {fields}\\n"
+                "proxies:\n  - name: invalid-tuic\n    type: tuic\n    server: tuic.fixture.invalid\n    port: 443\n    {fields}\n"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert!(parsed.nodes.is_empty(), "{fields}");
