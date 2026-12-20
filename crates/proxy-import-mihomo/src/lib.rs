@@ -2449,12 +2449,12 @@ mod tests {
             "quic: 'true'",
             "congestion-controller: unknown",
             "bbr-profile: extreme",
-            "max-connections: 8\\n    max-streams: 4",
+            "max-connections: 8\n    max-streams: 4",
             "min-streams: 0",
             "max-streams: 4294967296",
         ] {
             let yaml = format!(
-                "proxies:\\n  - name: invalid-trusttunnel\\n    type: trusttunnel\\n    server: trust.fixture.invalid\\n    port: 443\\n    username: synthetic-user\\n    password: synthetic-password\\n    {fields}\\n"
+                "proxies:\n  - name: invalid-trusttunnel\n    type: trusttunnel\n    server: trust.fixture.invalid\n    port: 443\n    username: synthetic-user\n    password: synthetic-password\n    {fields}\n"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert!(parsed.nodes.is_empty(), "{fields}");
