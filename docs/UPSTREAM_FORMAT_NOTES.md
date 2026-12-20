@@ -297,3 +297,12 @@ Primary reference: [Mihomo common proxy fields](https://wiki.metacubex.one/en/co
 
 - The common `udp` option must be a YAML boolean. Both `true` and `false` are preserved as booleans; quoted strings and other scalar/container types are rejected.
 - The importer does not infer a protocol's default UDP capability or change runtime UDP behavior.
+
+
+## 19. Mihomo common interface, routing-mark, and TCP flags
+
+Primary reference: [Mihomo common proxy fields](https://wiki.metacubex.one/en/config/proxies/).
+
+- `interface-name` is a non-empty control-free string; `routing-mark` is an unsigned 32-bit integer.
+- `tfo` and `mptcp` are booleans. Their transport applicability is determined by Mihomo, not by the importer.
+- All values remain source-native options. The importer does not bind interfaces, set socket marks, or enable TCP features.
