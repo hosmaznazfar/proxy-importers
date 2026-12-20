@@ -920,6 +920,7 @@ mod tests {
     #[test]
     fn accepts_client_scheme_aliases_without_losing_protocol_identity() {
         for (scheme, expected) in [
+            ("socks", Protocol::Socks),
             ("socks4", Protocol::Socks),
             ("socks4a", Protocol::Socks),
             ("socks5", Protocol::Socks),
@@ -936,6 +937,10 @@ mod tests {
             assert_eq!(node.protocol, expected, "{scheme}");
             assert_eq!(node.option("mode").unwrap(), "fixture", "{scheme}");
             match scheme {
+                "socks" => assert_eq!(
+                    node.options.get("socks_version").map(String::as_str),
+                    Some("5")
+                ),
                 "socks4" => assert_eq!(
                     node.options.get("socks_version").map(String::as_str),
                     Some("4")
