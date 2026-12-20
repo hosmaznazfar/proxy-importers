@@ -2,6 +2,7 @@
 
 mod schemes;
 
+use base64::Engine as _;
 use thiserror::Error;
 
 use proxy_import_model::{Protocol, ProxyNode};
@@ -195,6 +196,37 @@ fn report_nodes(nodes: &[ProxyNode], report: &mut proxy_import_report::ImportRep
     }
 }
 
+
+fn has_supported_scheme(text: &str) -> bool {
+    text.lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+        .filter_map(|line| line.split_once("://").map(|(scheme, _)| scheme))
+        .any(|scheme| Protocol::from_scheme(scheme).is_some())
+}
+
+fn has_parseable_share_link(text: &str) -> bool {
+    text.lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+        .any(|line| parse_proxy_url(line).is_ok())
+}
+
+fn decode_base64_subscription(text: &str) -> Option<String> {
+    let compact = text.chars().filter(|character| !character.is_ascii_whitespace()).collect::<String>();
+    if compact.is_empty() {
+        return None;
+    }
+    let decoded = base64::engine::general_purpose::STANDARD
+        .decode(&compact)
+        .or_else(|_| base64::engine::general_purpose::STANDARD_NO_PAD.decode(&compact))
+        .or_else(|_| base64::engine::general_purpose::URL_SAFE.decode(&compact))
+        .or_else(|_| base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(&compact))
+        .ok()?;
+    let decoded = String::from_utf8(decoded).ok()?;
+    has_supported_scheme(&decoded).then_some(decoded)
+}
+
 pub struct ShareLinkImporter;
 impl Importer for ShareLinkImporter {
     fn metadata(&self) -> ImporterMetadata {
@@ -232,30 +264,20 @@ impl Importer for ShareLinkImporter {
             return DetectionResult::none();
         };
         let text = text.strip_prefix('\u{feff}').unwrap_or(text);
-        let mut has_supported_scheme = false;
-        // Scan the entire bounded input: subscriptions commonly contain more
-        // than 100 comment/invalid lines before the first usable node. Avoid
-        // expensive URL parsing unless the scheme is one we recognize.
-        for line in text
-            .lines()
-            .map(str::trim)
-            .filter(|line| !line.is_empty() && !line.starts_with('#'))
-        {
-            let Some((scheme, _)) = line.split_once("://") else {
-                continue;
+        if has_supported_scheme(text) {
+            return if has_parseable_share_link(text) {
+                DetectionResult::certain("share-link-list")
+            } else {
+                DetectionResult::probable("share-link-list")
             };
-            if Protocol::from_scheme(scheme).is_none() {
-                continue;
-            }
-            has_supported_scheme = true;
-            if parse_proxy_url(line).is_ok() {
-                return DetectionResult::certain("share-link-list");
-            }
         }
-        if has_supported_scheme {
-            DetectionResult::probable("share-link-list")
+        let Some(decoded) = decode_base64_subscription(text) else {
+            return DetectionResult::none();
+        };
+        if has_parseable_share_link(&decoded) {
+            DetectionResult::certain("share-link-base64-subscription")
         } else {
-            DetectionResult::none()
+            DetectionResult::probable("share-link-base64-subscription")
         }
     }
     fn import(
@@ -273,10 +295,20 @@ impl Importer for ShareLinkImporter {
                 "input exceeds the configured size limit".into(),
             ));
         }
+        let decoded;
+        let (text, format) = if has_supported_scheme(text) {
+            (text, "share-link-list")
+        } else if let Some(value) = decode_base64_subscription(text) {
+            decoded = value;
+            (decoded.as_str(), "share-link-base64-subscription")
+        } else {
+            (text, "share-link-list")
+        };
+        let text = text.strip_prefix('\u{feff}').unwrap_or(text);
         let mut doc = ImportDocument {
             source: Some(proxy_import_model::ImportSource {
                 importer_id: "share-link".into(),
-                format: "share-link-list".into(),
+                format: format.into(),
                 format_version: None,
                 display_name: input.name.map(str::to_owned),
             }),
@@ -346,6 +378,50 @@ impl Importer for ShareLinkImporter {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn detects_and_imports_base64_subscription_payloads() {
+        let links = concat!(
+            "# exported subscription\n",
+            "vless://11111111-1111-4111-8111-111111111111@example.invalid:443?security=tls#vless\n",
+            "trojan://password@example.invalid:8443#trojan\n"
+        );
+        let encoded = base64::engine::general_purpose::STANDARD.encode(links);
+        let input = ImportInput { name: Some("subscription.txt"), bytes: encoded.as_bytes() };
+
+        assert_eq!(ShareLinkImporter.detect(&input).format.as_deref(), Some("share-link-base64-subscription"));
+        let document = ShareLinkImporter.import(&input, &ImportOptions::default()).unwrap();
+        assert_eq!(document.nodes.len(), 2);
+        assert_eq!(document.source.as_ref().unwrap().format, "share-link-base64-subscription");
+        assert_eq!(document.nodes[0].protocol, Protocol::Vless);
+        assert_eq!(document.nodes[1].protocol, Protocol::Trojan);
+    }
+
+    #[test]
+    fn accepts_url_safe_unpadded_base64_subscription_payloads() {
+        let links = "vless://uuid@example.invalid:443#one\ntrojan://password@example.invalid:443#two";
+        let encoded = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(links);
+        let input = ImportInput { name: Some("subscription.list"), bytes: encoded.as_bytes() };
+        let document = ShareLinkImporter.import(&input, &ImportOptions::default()).unwrap();
+        assert_eq!(document.nodes.len(), 2);
+        assert_eq!(document.source.as_ref().unwrap().format, "share-link-base64-subscription");
+    }
+
+    #[test]
+    fn keeps_plain_share_link_lists_on_the_direct_path() {
+        let links = "vless://uuid@example.invalid:443#one\ntrojan://password@example.invalid:443#two";
+        let input = ImportInput { name: Some("links.txt"), bytes: links.as_bytes() };
+        let document = ShareLinkImporter.import(&input, &ImportOptions::default()).unwrap();
+        assert_eq!(document.nodes.len(), 2);
+        assert_eq!(document.source.as_ref().unwrap().format, "share-link-list");
+    }
+
+    #[test]
+    fn does_not_treat_arbitrary_base64_text_as_a_subscription() {
+        let encoded = base64::engine::general_purpose::STANDARD.encode("ordinary text without links");
+        let input = ImportInput { name: Some("text.txt"), bytes: encoded.as_bytes() };
+        assert_eq!(ShareLinkImporter.detect(&input).certainty, proxy_import_api::DetectionCertainty::None);
+    }
 
     #[test]
     fn reports_hysteria2_port_hopping_as_source_native_compatibility_data() {
