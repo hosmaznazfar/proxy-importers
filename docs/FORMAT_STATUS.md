@@ -526,3 +526,8 @@ Added strict validation for route root fields, GeoIP/Geosite object envelopes, r
 ## Share-link URI path preservation — Steps 721–750 (2026-12-20)
 
 Generic share-link parsing now preserves non-root URI path segments as a source-native `uri_path` option entry, including percent-encoded path text, instead of silently discarding them. Query parameters, repeated-entry order, fragment/name, userinfo and original URL behavior remain unchanged. Protocol-specific interpretation is not implied. Local maintainer verification pending. Implementation and regression: `605cf9c4`.
+
+
+## Share-link SOCKS URI semantics — Steps 751–780 (2026-12-20)
+
+SOCKS URI aliases now preserve explicit SOCKS5 version for `socks5://` and `socks5h://`; SOCKS5h additionally records remote DNS. Existing SOCKS4 and SOCKS4a version distinctions remain intact. Semantics were checked against curl's official proxy URI documentation. Local maintainer verification pending. Implementation and regression: `400439e9`.
