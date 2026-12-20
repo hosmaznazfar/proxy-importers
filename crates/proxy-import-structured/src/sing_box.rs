@@ -35,6 +35,20 @@ fn valid_singbox_headers(value: Option<&Value>) -> bool {
     })
 }
 
+fn valid_singbox_server(value: &str) -> bool {
+    !value.trim().is_empty()
+        && value.len() <= 1024
+        && !value.chars().any(|character| character.is_whitespace() || character.is_control())
+}
+
+fn valid_singbox_tag(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| {
+        value.as_str().is_some_and(|tag| {
+            tag.len() <= 256 && !tag.chars().any(char::is_control)
+        })
+    })
+}
+
 fn valid_singbox_spoof_name(value: Option<&Value>) -> bool {
     value.is_none_or(|value| {
         value.as_str().is_some_and(|name| {
@@ -799,6 +813,9 @@ pub(super) fn parse_singbox(v: &Value) -> Option<ProxyNode> {
         return None;
     }
     let server = v.get("server")?.as_str()?.to_owned();
+    if !valid_singbox_server(&server) || !valid_singbox_tag(v.get("tag")) {
+        return None;
+    }
     let port: u16 = if ssh && v.get("server_port").is_none() {
         22
     } else {
@@ -1137,6 +1154,36 @@ pub(super) fn parse_singbox(v: &Value) -> Option<ProxyNode> {
 #[cfg(test)]
 mod singbox_tls_schema_tests {
     use super::*;
+
+    #[test]
+    fn singbox_server_and_tag_fields_reject_controls_and_invalid_shapes() {
+        let base = serde_json::json!({
+            "type": "socks",
+            "server": "proxy.fixture.invalid",
+            "server_port": 1080
+        });
+        assert!(parse_singbox(&base).is_some());
+        for server in [
+            "",
+            "   ",
+            "proxy host.fixture.invalid",
+            "proxy\\n.fixture.invalid",
+            &"x".repeat(1025),
+        ] {
+            let mut invalid = base.clone();
+            invalid["server"] = Value::String(server.to_owned());
+            assert!(parse_singbox(&invalid).is_none(), "{server:?}");
+        }
+        for tag in [
+            serde_json::json!(42),
+            serde_json::json!("bad\\nname"),
+            serde_json::json!("x".repeat(257)),
+        ] {
+            let mut invalid = base.clone();
+            invalid["tag"] = tag;
+            assert!(parse_singbox(&invalid).is_none());
+        }
+    }
 
     #[test]
     fn singbox_tls_version_engine_curve_spoof_and_ech_schemas_are_validated() {
