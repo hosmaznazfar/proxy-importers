@@ -1388,3 +1388,43 @@ No DNS transport is instantiated, no DNS request is sent, and no resolver/cache 
 | 720 | Regression and docs | Record exact v1.14.10 root schema. |
 
 No route is applied, no interface binding is changed, and no outbound selection is performed during import.
+
+
+## Step 26 — Share-link URI path preservation (Steps 721–750, 2026-12-20)
+
+**Status:** implementation and regression coverage committed; local maintainer verification pending.
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 721 | Generic URI audit | Confirm the URL parser's authority/userinfo/query/fragment handling. |
+| 722 | Path loss finding | Identify non-root path segments previously discarded. |
+| 723 | Path representation | Preserve non-root path in source-native uri_path. |
+| 724 | Percent-encoded path | Preserve percent-encoded path text. |
+| 725 | Root path | Avoid synthetic uri_path for ordinary authority-only links. |
+| 726 | Query coexistence | Preserve query options alongside URI path. |
+| 727 | Repeated query | Keep repeated query entries ordered. |
+| 728 | Plus handling | Keep literal plus distinct from percent-encoded plus. |
+| 729 | Fragment | Keep decoded fragment as node display name. |
+| 730 | IPv6 authority | Preserve bracketed IPv6 endpoint semantics. |
+| 731 | Userinfo | Keep percent-decoded username/password behavior. |
+| 732 | Port behavior | Retain invalid/missing port diagnostics. |
+| 733 | Source-native boundary | Do not interpret unknown path as a protocol field. |
+| 734 | Generic protocol safety | Keep generic warning for protocols without dedicated schema. |
+| 735 | Option entries | Preserve path and query in ordered OptionEntry representation. |
+| 736 | Convenience map | Keep existing last-value string map behavior. |
+| 737 | URI path test | Add encoded non-root path regression. |
+| 738 | Root path test | Verify no path entry for authority-only URI. |
+| 739 | Query test | Verify query still survives path preservation. |
+| 740 | Existing aliases | Keep socks/naive/hysteria2 aliases intact. |
+| 741 | VLESS FinalMask | Keep fm normalization and JSON payload parsing. |
+| 742 | WireGuard aliases | Keep key/address alias normalization. |
+| 743 | Hysteria aliases | Keep peer/bandwidth/obfs aliases. |
+| 744 | Original URL | Preserve complete original URL string. |
+| 745 | Error behavior | Do not weaken invalid percent-encoding failures. |
+| 746 | Malformed path | Preserve parser-owned path text without guessing semantics. |
+| 747 | Resource bounds | Keep existing import input limits. |
+| 748 | Fixture compatibility | Ensure existing URI fixtures remain unchanged apart from additive path data. |
+| 749 | Documentation | Record generic path preservation boundary. |
+| 750 | Regression and docs | Add focused path tests and update status. |
+
+The parser records path data without claiming that a particular protocol consumes it.
