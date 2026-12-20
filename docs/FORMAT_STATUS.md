@@ -646,3 +646,8 @@ Naive HTTPS/QUIC links now default to port 443, preserve transport distinction a
 ## Juicity URI normalization — Steps 1441–1470 (2026-12-20)
 
 Juicity links now validate UUID/password and explicit port, default congestion control to bbr, accept bbr/cubic/new_reno, normalize allow_insecure and peer/SNI, and validate Base64/hex certificate-chain pins. Original query values remain preserved; no QUIC or certificate verification occurs. Local maintainer verification pending. Implementation and regression: `bad1f1fe`.
+
+
+## Share-link list robustness — Steps 1471–1500 (2026-12-20)
+
+BOM handling now applies per line and inside decoded Base64 subscriptions. CRLF/LF, blank lines, comments, standard/URL-safe padded/unpadded Base64 and ASCII whitespace are covered. Original line numbers and source format metadata remain intact. Local maintainer verification pending. Implementation and regression: `6431f009`.
