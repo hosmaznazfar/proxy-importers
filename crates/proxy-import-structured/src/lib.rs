@@ -101,19 +101,20 @@ pub fn parse_profile_detailed(input: &str) -> Result<ParsedProfile, ProfileError
         let outbounds = outbounds
             .as_array()
             .ok_or(ProfileError::InvalidProfileSection)?;
-        if outbounds.len() > MAX_OUTBOUND_ENTRIES
-            || outbounds.iter().any(|outbound| {
-                let Some(outbound) = outbound.as_object() else {
-                    return true;
-                };
-                outbound
-                    .get("type")
-                    .or_else(|| outbound.get("protocol"))
-                    .and_then(Value::as_str)
-                    .is_none_or(str::is_empty)
-                    || outbound.get("tag").is_some_and(|value| !value.is_string())
-            })
-        {
+        if outbounds.len() > MAX_OUTBOUND_ENTRIES {
+            return Err(ProfileError::ResourceLimitExceeded);
+        }
+        if outbounds.iter().any(|outbound| {
+            let Some(outbound) = outbound.as_object() else {
+                return true;
+            };
+            outbound
+                .get("type")
+                .or_else(|| outbound.get("protocol"))
+                .and_then(Value::as_str)
+                .is_none_or(str::is_empty)
+                || outbound.get("tag").is_some_and(|value| !value.is_string())
+        }) {
             return Err(ProfileError::InvalidProfileSection);
         }
     }
