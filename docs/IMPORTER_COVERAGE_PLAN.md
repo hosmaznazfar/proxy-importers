@@ -1664,3 +1664,41 @@ This batch imports an already-downloaded Base64 text payload; remote subscriptio
 | 930 | Regression and docs | Cover standard, extras, detection, unsupported types and credential validation. |
 
 IndexId and child references are intentionally not imported; preserving them as trusted graph edges could create cross-subscription references or collisions. Group and chain support requires a separate graph-aware model.
+
+
+## Step 33 — AnyTLS peer-to-SNI URI compatibility (Steps 931–960, 2026-12-20)
+
+**Status:** implementation and regression coverage committed; local maintainer verification pending.
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 931 | Compatibility evidence | Audit v2rayN AnyTLS peer query compatibility report. |
+| 932 | AnyTLS URI | Keep anytls:// recognized by generic parser. |
+| 933 | Peer alias | Recognize peer as a compatibility alias for TLS server name. |
+| 934 | SNI target | Add normalized sni from peer when no explicit SNI exists. |
+| 935 | Source preservation | Retain original peer query entry. |
+| 936 | Explicit SNI | Give non-empty explicit sni precedence over peer. |
+| 937 | Conflict preservation | Retain both peer and sni when they differ. |
+| 938 | Repeated peer | Use last non-empty peer for normalized alias while retaining repeats. |
+| 939 | Empty peer | Do not create empty SNI. |
+| 940 | Credentials | Preserve AnyTLS password from URI userinfo. |
+| 941 | Query order | Keep original repeated query entries ordered. |
+| 942 | Fragment | Preserve display name. |
+| 943 | Path | Preserve non-root URI path data. |
+| 944 | TLS semantics | Do not infer TLS enablement beyond AnyTLS protocol semantics. |
+| 945 | Scheme casing | Keep case-insensitive scheme handling. |
+| 946 | URL encoding | Decode peer/SNI percent escapes without plus-to-space conversion. |
+| 947 | Original URL | Preserve complete source URI. |
+| 948 | Generic options | Keep unrelated query options intact. |
+| 949 | v2rayN compatibility | Support peer alias found in current v2rayN subscription examples. |
+| 950 | Explicit SNI fixture | Cover peer plus explicit sni precedence. |
+| 951 | Peer-only fixture | Cover peer-to-sni normalization. |
+| 952 | Repeated query fixture | Cover repeated peer values. |
+| 953 | Malformed URL | Keep invalid host/port errors. |
+| 954 | Empty value fixture | Cover empty peer handling. |
+| 955 | Secret handling | Keep passwords redacted in Debug/reporting. |
+| 956 | Adapter boundary | Do not claim every core adapter maps normalized sni. |
+| 957 | No network | Do not resolve/test the SNI host. |
+| 958 | Documentation | Mark peer as compatibility alias, not official URI standard. |
+| 959 | Matrix | Update AnyTLS compatibility coverage. |
+| 960 | Regression and docs | Add peer alias and precedence tests. |
