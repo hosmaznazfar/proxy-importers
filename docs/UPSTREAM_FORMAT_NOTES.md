@@ -383,3 +383,12 @@ Primary reference: [Mihomo TLS configuration](https://wiki.metacubex.one/en/conf
 - `restls-opts` requires enabled TLS and is limited to VLESS/VMess/Trojan in the current importer path.
 - Password is required and non-empty; version-hint is limited to `tls12`/`tls13`; optional restls-script is a bounded control-free string.
 - This preserves configuration metadata only; the script is not interpreted or executed.
+
+
+## 29. Mihomo JLS TLS options
+
+Primary reference: [Mihomo TLS configuration](https://wiki.metacubex.one/en/config/proxies/tls/).
+
+- `jls-opts` requires enabled TLS and is limited to the current VLESS/VMess/Trojan importer path.
+- Both username and password are required, non-empty strings; unknown nested fields are rejected.
+- Credentials remain source metadata and are not used to establish a JLS connection.
