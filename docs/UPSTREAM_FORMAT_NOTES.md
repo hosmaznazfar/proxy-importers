@@ -1015,3 +1015,12 @@ Compatibility evidence: [v2rayN issue #9803](https://github.com/2dust/v2rayN/iss
 ## WireGuard share-link query aliases — Steps 961–990
 
 Pinned evidence: [v2rayN WireguardFmt](https://github.com/2dust/v2rayN/blob/master/v2rayN/ServiceLib/Handler/Fmt/WireguardFmt.cs) reads publickey, presharedkey, reserved, address, mtu, dns and fm query fields; it places the private key in URI userinfo. The generic importer now canonicalizes publickey/privatekey, address/localAddress, presharedkey, keepalive/persistentKeepaliveInterval and fm aliases case-insensitively. FinalMask JSON is parsed into structured data. Public/private keys are moved into SecretString-backed identity/secret fields and removed from option entries; preshared key, address, DNS, MTU, reserved bytes and keepalive remain preserved as options. Repeated query entries remain ordered. This does not activate a WireGuard device or validate cryptographic keys.
+
+
+## ShadowsocksR URI decoding and defaults — Steps 991–1020
+
+Pinned evidence:
+- [SSR QR-code scheme](https://github.com/shadowsocksrr/shadowsocks-rss/wiki/SSR-QRcode-scheme)
+- [Potatso ShadowsocksR URI documentation](https://potatso.com/docs/protocols/shadowsocksr/)
+
+The SSR payload is URL-safe Base64; its inner structure has six colon-separated fields and optional `/?` query. The protocol defaults to `origin` and obfs defaults to `plain` when their fields are empty. Password is separately Base64-encoded. The parser now strips exactly one trailing slash delimiter so standard-Base64 passwords ending in `/` are not truncated. Query values are form-decoded once, then Base64-decoded for remarks, obfs/protocol parameters, group, and Over-TLS domain/path fields. A second percent-decoding pass was removed to prevent double decoding. Group remains subscription metadata and is not placed on the node. Newer Over-TLS flags/client ID and UDP/UOT options remain preserved as source-native strings.
