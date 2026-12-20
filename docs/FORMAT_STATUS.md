@@ -427,3 +427,11 @@ Implementation commits: `2944b6fc`, `827c5d93`, `05ae3b68`, `daa22597`.
 The Xray v26.11.9 structured importer now validates `tcpSettings` and legacy `rawSettings` using the tagged TCPConfig and HTTP header-authenticator schemas. It validates the `none`/`http` header discriminator, request/response fields, StringList scalar/array representations and header maps; preserves the complete settings object as `xrayTcpSettings`; and retains existing normalized path/host/header options. Simultaneous TCP aliases and outbound `acceptProxyProtocol: true` are rejected.
 
 The parser also rejects legacy `h2`/`http` transport aliases: Xray v26.11.9 explicitly returns a removed-feature error for HTTP/2 and HTTP transport selection. No TCP camouflage or proxy-protocol listener behavior is executed. Maintainer verification pending.
+
+## Mihomo Hysteria2 QUIC option precision — Steps 241–270 (2026-12-20)
+
+The Mihomo v1.19.34 Hysteria2 importer now validates and preserves cwnd, udp-mtu, and handshake-timeout as signed source int values. The four QUIC receive-window options are validated as unsigned 64-bit values, with zero accepted as the upstream per-field default. Importer-only initial/max ordering checks were removed because the tagged quic-go config does not perform those comparisons. The focused regression also covers integer type failures and source-value preservation.
+
+This is source-schema validation and preservation only. Negative signed values are retained as source data, not certified as useful runtime tuning. The importer does not construct a QUIC client or validate live network behavior. Maintainer verification pending.
+
+Implementation commits: 69c74771, 97415152.
