@@ -631,3 +631,43 @@ The full Xray `sockopt` object remains preserved as `xraySockopt`. These values 
 ### Steps 121–150 source-review follow-ups
 
 A final source-semantics pass added explicit wrong-type regressions for sing-box resolver/network/domain strategy values and Xray domain/address-port strategy fields. Sing-box address-wrapper fields `inet4_bind_address` and `inet6_bind_address` are intentionally retained without a claimed schema check. Routing-mark strings follow Go base-0 prefixes. Xray TCP Fast Open follows the tagged builder's upper clamp to `math.MaxInt32`, while values below the signed int32 minimum are rejected. These are implementation precision corrections; maintainer verification remains pending.
+
+## Step 8 — Xray TLS and REALITY security material audit (Steps 151–180, 2026-12-20)
+
+**Status:** implementation and regression coverage committed; maintainer verification pending. The implementation is pinned to Xray-core v26.11.9. It validates source-level types, selected builder enums, binary encodings and field relationships, while preserving original TLS/REALITY source settings. It does not read certificate files, parse/verify actual X.509 chains, contact ECH DNS servers, or activate TLS.
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 151 | TLS fingerprint names | Match the tagged Xray uTLS fingerprint registry; allow the special TLS `unsafe` value. |
+| 152 | TLS fingerprint case handling | Match Xray's lowercase normalization without rewriting preserved source text. |
+| 153 | Removed insecure verification flag | Reject `allowInsecure: true`; retain false/default values. |
+| 154 | SHA-256 pin syntax | Validate hexadecimal digest length and reject malformed characters. |
+| 155 | Multiple SHA-256 pins | Validate comma-separated pins and OpenSSL-style colon separators. |
+| 156 | Peer-name verification | Preserve the string-valued comma-separated `verifyPeerCertByName` setting. |
+| 157 | ECH server-key encoding | Validate standard Base64 and the length-prefixed key/config sequence envelope. |
+| 158 | ECH client config encoding | Validate standard Base64 for direct ECHConfigList input. |
+| 159 | ECH DNS resolver form | Accept supported `https://`, `h2c://`, and `udp://` resolver forms, including `name+resolver` syntax. |
+| 160 | ECH socket settings | Reuse the Xray socket-option field validator for `echSockopt`. |
+| 161 | ALPN representation | Validate the Xray StringList scalar/list representation. |
+| 162 | ALPN fromMitm rule | Reject `fromMitm` when combined with other ALPN entries. |
+| 163 | Curve preference representation | Validate string or string-array values. |
+| 164 | Certificate collection | Require an array of non-null certificate objects. |
+| 165 | Certificate file source | Validate `certificateFile` as a string. |
+| 166 | Inline certificate source | Validate `certificate` as a string array. |
+| 167 | Private-key file source | Validate `keyFile` as a string. |
+| 168 | Inline private-key source | Validate `key` as a string array. |
+| 169 | Certificate usage | Validate the source field type; Xray defaults unknown string values to encipherment. |
+| 170 | OCSP stapling | Validate the unsigned 64-bit integer representation. |
+| 171 | One-time loading | Validate `oneTimeLoading` boolean. |
+| 172 | Certificate chain building | Validate `buildChain` boolean. |
+| 173 | TLS boolean controls | Validate session resumption, system-root, unknown-SNI and system-CA flags. |
+| 174 | TLS string controls | Validate server name, version labels, cipher-suite string and key-log path types; preserve builder-specific ignored/unknown values rather than inventing stricter semantics. |
+| 175 | REALITY fingerprint registry | Validate against the tagged Xray fingerprint names. |
+| 176 | REALITY fingerprint constraints | Require a non-empty fingerprint and reject registry entries whose lookup is nil, including unsafe/random modes. |
+| 177 | REALITY public key | Validate raw URL-safe Base64 decoding to exactly 32 bytes. |
+| 178 | REALITY password alias | Accept the `password` alias and reject disagreement with legacy `publicKey`. |
+| 179 | REALITY short ID | Validate even-length hexadecimal text bounded to eight bytes; empty remains source-valid. |
+| 180 | REALITY ML-DSA and SpiderX | Validate raw URL-safe Base64 ML-DSA-65 verify material (1952 bytes) and SpiderX's leading slash rule; empty SpiderX retains Xray's `/` default. |
+
+ECH server-key validation checks the Base64 and length-prefixed envelope, not cryptographic key validity. Certificate material remains unparsed; file existence and key/certificate matching are outside this importer-level check. REALITY server-only configuration fields are not imported as outbound client fields.
+
