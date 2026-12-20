@@ -201,6 +201,14 @@ fn mihomo_plugin_option(v: &Value) -> Option<OptionEntry> {
     })
 }
 
+fn valid_tls_name(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| {
+        value.as_str().is_some_and(|name| {
+            name.len() <= 253 && !name.chars().any(|ch| ch.is_control() || ch.is_whitespace())
+        })
+    })
+}
+
 fn optional_string(value: Option<&Value>) -> bool {
     value.is_none_or(Value::is_string)
 }
@@ -301,7 +309,8 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     }) {
         return None;
     }
-    if v.get("name-cert-verify").is_some_and(|value| !value.is_string())
+    if !valid_tls_name(v.get("name-cert-verify"))
+        || !valid_tls_name(v.get("servername"))
         || (!matches!(protocol, Protocol::WireGuard | Protocol::Ssh | Protocol::Masque)
             && (v.get("certificate").is_some_and(|value| !value.is_string())
                 || v.get("private-key").is_some_and(|value| !value.is_string())
@@ -351,8 +360,8 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
             }),
             Value::Bool(false) => {}
             Value::Mapping(_) => {
-                if !optional_string(tls.get("servername"))
-                    || !optional_string(tls.get("server-name"))
+                if !valid_tls_name(tls.get("servername"))
+                    || !valid_tls_name(tls.get("server-name"))
                     || !optional_string_or_sequence(tls.get("alpn"))
                     || !optional_string(tls.get("client-fingerprint"))
                     || tls.get("enabled").is_some_and(|enabled| !enabled.is_bool())
