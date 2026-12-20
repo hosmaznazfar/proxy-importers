@@ -407,6 +407,25 @@ fn parse_port(value: &Value) -> Option<u16> {
     (port != 0).then_some(port)
 }
 
+fn valid_port_ranges(value: &str) -> bool {
+    let ranges = value.split([',', '/']).collect::<Vec<_>>();
+    !ranges.is_empty()
+        && ranges.into_iter().all(|range| {
+            let range = range.trim();
+            if range.is_empty() {
+                return false;
+            }
+            let (start, end) = match range.split_once('-') {
+                Some((start, end)) => (start.parse::<u16>().ok(), end.parse::<u16>().ok()),
+                None => {
+                    let port = range.parse::<u16>().ok();
+                    (port, port)
+                }
+            };
+            matches!((start, end), (Some(start), Some(end)) if (1..=65535).contains(&start) && (1..=65535).contains(&end) && start <= end)
+        })
+}
+
 fn valid_hysteria2_fields(v: &Value) -> Option<()> {
     for key in [
         "ports",
@@ -424,6 +443,12 @@ fn valid_hysteria2_fields(v: &Value) -> Option<()> {
         if v.get(key).is_some_and(|value| !value.is_string()) {
             return None;
         }
+    }
+    if v.get("ports")
+        .and_then(Value::as_str)
+        .is_some_and(|ports| !valid_port_ranges(ports))
+    {
+        return None;
     }
     if v.get("obfs")
         .and_then(Value::as_str)
@@ -536,6 +561,12 @@ fn valid_hysteria_fields(v: &Value) -> Option<()> {
         if v.get(key).is_some_and(|value| !value.is_string()) {
             return None;
         }
+    }
+    if v.get("ports")
+        .and_then(Value::as_str)
+        .is_some_and(|ports| !valid_port_ranges(ports))
+    {
+        return None;
     }
     if v.get("protocol")
         .and_then(Value::as_str)

@@ -307,3 +307,6 @@ Append one entry for each meaningful implementation commit. Record the repositor
 
 
 | 2026-12-20 | Step 16 | Validate WireGuard interface ListenPort/FwMark and wg-quick MTU/Table/SaveConfig fields while retaining their source values | Pending maintainer verification | Cross-checked against upstream wg(8) and wg-quick(8). Validation is bounded to documented scalar forms; this does not execute routes, apply MTU/DNS, or run SaveConfig actions. |
+
+
+| 2026-12-20 | Step 17 | Validate Mihomo Hysteria v1/v2 port-jump lists using the documented single-port and inclusive-range grammar with comma or slash separators | Pending maintainer verification | Cross-checked against the official Mihomo Hysteria/Hysteria2 references and shared Port Ranges grammar. The importer validates 1–65535 bounds, ascending ranges, and non-empty list elements; it does not attempt to validate remote server availability. |

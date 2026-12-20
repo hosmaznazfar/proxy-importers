@@ -581,6 +581,12 @@ mod tests {
         assert_eq!(node.option("max-connection-receive-window").unwrap(), 16384);
 
         for fields in [
+            "ports: 443,,8443",
+            "ports: 0",
+            "ports: 443-0",
+            "ports: 8443-443",
+            "ports: 65536",
+            "ports: 443-",
             "obfs: unknown",
             "obfs: gecko",
             "bbr-profile: turbo",
@@ -630,6 +636,7 @@ mod tests {
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
         let node = &parsed.nodes[0];
+        assert_eq!(node.option("ports").unwrap(), "1000,2000-3000");
         assert_eq!(node.secret.as_ref().unwrap().expose(), "synthetic-auth");
         assert_eq!(node.option("ports").unwrap(), "1000,2000-3000");
         assert_eq!(node.option("protocol").unwrap(), "wechat-video");
@@ -649,6 +656,12 @@ mod tests {
         assert_eq!(node.option("ca-str").unwrap(), "synthetic-ca");
 
         for fields in [
+            "ports: 1000,2000-3000/4000",
+            "ports: 443,,8443",
+            "ports: 0",
+            "ports: 65536",
+            "ports: 3000-2000",
+            "ports: 443-",
             "protocol: tcp",
             "protocol: 1",
             "ports: [1000, 2000]",

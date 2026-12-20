@@ -150,3 +150,10 @@ The modern HC decoder's 2,000-section guard is mapped by the cleartext integrati
 - [wg(8), upstream wireguard-tools](https://github.com/WireGuard/wireguard-tools/blob/master/src/man/wg.8): Interface ListenPort is optional and uses a 16-bit port; FwMark is optional, disabled by `0`/`off`, and otherwise a 32-bit mark that may be hexadecimal.
 - [wg-quick(8), upstream wireguard-tools](https://github.com/WireGuard/wireguard-tools/blob/master/src/man/wg-quick.8): MTU is an optional manual override; Table accepts `auto` or `off` special values and numeric table selection; SaveConfig is a boolean toggle. These values are parsed and preserved only. Import never applies routing, changes MTU/DNS, executes hooks, or writes configuration back.
 - Synthetic positive/negative regressions cover numeric boundaries, hexadecimal FwMark, table modes, and boolean spelling. This is importer validation, not native WireGuard runtime validation.
+
+
+### Step 17 — Mihomo Hysteria port-jump validation
+
+- Official [Mihomo Hysteria](https://wiki.metacubex.one/en/config/proxies/hysteria/) and [Hysteria2](https://wiki.metacubex.one/en/config/proxies/hysteria2/) references document the `ports` field as enabling port hopping.
+- The official [Mihomo Port Ranges grammar](https://wiki.metacubex.one/en/handbook/syntax/) defines `-` for ranges and `/` or `,` for separating multiple ports/ranges.
+- The importer now validates single ports and inclusive ascending ranges in the 1–65535 range for both protocol variants. The source string remains intact; no remote reachability or core runtime compatibility is inferred.

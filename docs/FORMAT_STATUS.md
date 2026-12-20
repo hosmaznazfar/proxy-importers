@@ -143,3 +143,8 @@ The WireGuard repeated-field and invalid-keepalive tests now replace actual newl
 ### WireGuard interface and wg-quick scalar validation (Step 16)
 
 The importer now validates optional interface ListenPort as uint16, FwMark as `off`/zero or uint32 decimal/hex, wg-quick MTU as a nonzero uint32, Table as `auto`, `off`, or a uint32 ID, and SaveConfig as a boolean string. Values remain preserved in the existing namespaced options and profile archive. No routes, MTU changes, DNS changes, scripts, or save operations are executed. Positive and negative boundary regressions are committed. The initial test insertion used an over-escaped newline in its replacement fixture; the follow-up commit corrects it before maintainer verification.
+
+
+### Mihomo Hysteria port-jump grammar (Step 17)
+
+Hysteria v1 and Hysteria2 `ports` values now receive structural validation instead of string-type checking alone. The parser accepts individual ports and ascending inclusive ranges, with comma or slash separators, and rejects empty items, malformed values, zero/out-of-range ports, and descending ranges. Original text remains preserved. Positive and negative regressions are committed; maintainer verification is pending.
