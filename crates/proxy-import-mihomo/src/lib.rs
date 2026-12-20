@@ -1828,6 +1828,40 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_shadow_tls_options_require_tls_and_valid_version_password() {
+        let valid = r#"proxies:
+  - name: shadow-tls
+    type: vless
+    server: shadow-tls.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    tls: true
+    shadow-tls-opts:
+      version: 3
+      password: synthetic-password
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(parsed.nodes[0].option("shadow_tls_opts")["version"], 3);
+
+        for fields in [
+            "tls: false\n    shadow-tls-opts:\n      password: synthetic",
+            "tls: true\n    shadow-tls-opts:\n      version: 4\n      password: synthetic",
+            "tls: true\n    shadow-tls-opts:\n      version: v4\n      password: synthetic",
+            "tls: true\n    shadow-tls-opts:\n      version: 2",
+            "tls: true\n    shadow-tls-opts:\n      version: 2\n      password: synthetic\n      unknown: true",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-shadow-tls\n    type: vless\n    server: shadow-tls.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+    }
+
+    #[test]
     fn mihomo_client_tls_fingerprint_values_follow_documented_enum() {
         for fingerprint in ["chrome", "firefox", "safari", "iOS", "android", "edge", "360", "qq", "random"] {
             let yaml = format!(
