@@ -616,3 +616,8 @@ Hysteria v1 URI parsing now defaults protocol to udp, normalizes peer/SNI, up/do
 ## SOCKS URI compatibility — Steps 1261–1290 (2026-12-20)
 
 Generic `socks://` now records SOCKS5 by default, while explicit SOCKS4/4a/5/5h aliases remain distinct. The importer also supports v2rayN's legacy Base64 SOCKS payload format, preserving username/password, endpoint and fragment; malformed payloads are rejected. Local maintainer verification pending. Legacy parser/tests: `dcff2bcc`; default alias test: `461ab44b`; generic SOCKS5 default: `b5952047`.
+
+
+## HTTP/HTTPS proxy URI defaults — Steps 1291–1320 (2026-12-20)
+
+HTTP proxy links now default to port 80 with tls=false; HTTPS proxy links default to port 443 with tls=true. An explicit tls query parameter takes precedence. User/password credentials remain in secret-safe fields. Local maintainer verification pending. Implementation and regression: `3ce55cc9`.
