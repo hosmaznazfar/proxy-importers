@@ -510,3 +510,8 @@ Hysteria2 share links now normalize insecure/pinSHA256/pcs precedence, obfs-pass
 ### Hysteria v1 URI update (2026-12-20)
 
 Hysteria v1 links now normalize protocol default, auth, bandwidth, peer/SNI, insecure and obfs aliases. The importer warns when required bandwidth or documented protocol/obfs values are missing/unsupported. This is separate from Hysteria2.
+
+
+### SOCKS share-link update (2026-12-20)
+
+The share-link importer now defaults generic socks:// to SOCKS5 and supports v2rayN's legacy Base64 user:password@host:port form. Explicit SOCKS4/4a/5/5h variants remain distinct. Legacy v2rayN links do not encode a SOCKS4 variant.
