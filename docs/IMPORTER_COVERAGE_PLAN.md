@@ -978,3 +978,42 @@ Upstream evidence is pinned to option/tailscale.go, protocol/tailscale/endpoint.
 
 
 **Maintainer verification:** the maintainer confirmed the focused Tailscale endpoint regression, structured importer tests, formatting, full workspace all-target/all-feature tests and warning-denied Clippy passed. Steps 391–420 are verified; no Tailscale daemon, interface, route advertisement, SSH server or Taildrop state is activated.
+
+## Step 16 — sing-box v1.14.10 OpenConnect client endpoint schema (Steps 421–450, 2026-12-20)
+
+**Status:** implementation and synthetic regression coverage committed; local maintainer verification pending. Endpoint data is archived and is never activated.
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 421 | Endpoint classification | Apply nested validation only to the OpenConnect endpoint type. |
+| 422 | Version boundary | Pin to the v1.14.10 option model; reject later on_demand. |
+| 423 | Root allowlist | Validate the endpoint and embedded DialerOptions fields; reject unknown keys. |
+| 424 | Required server | Require a non-empty server URL. |
+| 425 | Server URL semantics | Add HTTPS when scheme is omitted; reject invalid URLs, user information, query and fragment. |
+| 426 | Flavor enum | Validate anyconnect, gp, fortinet, f5, pulse and nc. |
+| 427 | Authentication strings | Type-check username, password, auth_group and cookie without exposing or authenticating credentials. |
+| 428 | Token object | Strictly validate token keys and optional field types. |
+| 429 | Token mode | Require totp, hotp, stoken or oidc when token is configured. |
+| 430 | Token secret ownership | Require exactly one of secret or secret_path. |
+| 431 | Token counter | Validate counter as uint64. |
+| 432 | Mobile identity | Require all three non-empty mobile identity strings together. |
+| 433 | CSD and HIP | Validate strict wrapper-path objects. |
+| 434 | TNCC options | Validate wrapper/device/user-agent strings and machine-identification boolean. |
+| 435 | TNCC certificates | Validate certificate records and inline/path exclusivity. |
+| 436 | Fortinet host check | Validate strict hostcheck/check_virtual_desktop string fields. |
+| 437 | Authentication form entries | Validate array records and their string/boolean field types. |
+| 438 | Form matching | Require submission_key or the form_id/name pair. |
+| 439 | Form promotion | Reject promote combined with value, including an empty value. |
+| 440 | Endpoint booleans | Validate system, no_udp, compression, IPv6, HTTP/XML, external/password auth, keepalive, PFS and insecure-crypto flags. |
+| 441 | DTLS local port | Validate dtls_local_port as uint16. |
+| 442 | Compression mode | Validate stateless/all and reject compression_disabled with all. |
+| 443 | MTU bounds | Validate mtu and base_mtu as uint32 source fields with the documented 65535 maximum. |
+| 444 | Queue and NAT bounds | Validate queue_length and udp_nat_max as uint32. |
+| 445 | Duration fields | Validate UDP timeout, DPD, reconnect and TNCC intervals; reject documented negative intervals. |
+| 446 | TLS envelope | Strictly validate OpenConnect TLS field names and scalar/listable types. |
+| 447 | TLS trust material | Validate CA inline/path exclusivity and preserve peer-fingerprint strings without claiming fingerprint verification. |
+| 448 | Client/MCA credentials | Require client certificate/key and MCA certificate/key pairs; validate inline/path exclusivity. |
+| 449 | Shared transport conflicts | Validate UDP NAT enums and reject TCP keepalive activation with disable_tcp_keep_alive. |
+| 450 | Preservation and regression | Archive complete endpoint; cover full/minimal valid profiles and malformed nested, range, URL, version and conflict cases without runtime activation. |
+
+Upstream evidence is pinned to the v1.14.10 OpenConnect option model and endpoint constructor, plus the OpenConnect endpoint documentation. PEM contents, fingerprint correctness, token secret validity, server reachability, wrapper execution, VPN negotiation, and runtime tunnel behavior are intentionally outside this import-time validation boundary.
