@@ -41,9 +41,19 @@ fn valid_singbox_ech(value: Option<&Value>) -> bool {
     let Some(object) = ech.as_object() else {
         return false;
     };
+    let has_inline_config = object.get("config").is_some_and(|config| match config {
+        Value::String(value) => !value.is_empty(),
+        Value::Array(values) => !values.is_empty(),
+        _ => false,
+    });
+    let has_config_path = object
+        .get("config_path")
+        .and_then(Value::as_str)
+        .is_some_and(|path| !path.is_empty());
     optional_bool(object.get("enabled"))
         && optional_string_or_array(object.get("config"))
         && optional_string(object.get("config_path"))
+        && !(has_inline_config && has_config_path)
         && optional_string(object.get("query_server_name"))
         && object.keys().all(|key| {
             [
