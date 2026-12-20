@@ -585,3 +585,12 @@ The maintainer's focused tests exposed three fixture expectation errors rather t
 - Official shared TLS documentation distinguishes the Go engine from Apple and Windows engines. Apple/Windows support only the documented common subset; they do not support disable_sni, cipher_suites, curve_preferences, client certificate/key fields, fragment, kernel_tx, kernel_rx, ech, utls, or reality. The importer now rejects those Go-only fields when either non-Go engine is selected rather than retaining unusable settings.
 - ECH client config is a PEM line array with block type ECH CONFIGS, not a list of independent Base64 strings. The importer now checks the PEM envelope and Base64 body, allows an empty array/string for DNS discovery, and rejects raw Base64, malformed labels and malformed bodies. It does not decode or semantically validate the ECHConfigList internals.
 - Evidence: official sing-box shared TLS docs https://sing-box.sagernet.org/configuration/shared/tls/ and tagged upstream implementation behavior showing pem.Decode with block type ECH CONFIGS.
+
+## sing-box TLS/transport field follow-ups — Steps 81–87 (2026-12-20)
+
+- Step 81: the sing-box v1.14.10 shared TLS schema explicitly limits Apple/Windows engines to common TLS fields; Go-only options are now rejected when a non-Go engine is selected.
+- Step 82: outbound ECH config is a PEM line array/string containing one ECH CONFIGS block. The upstream implementation uses PEM decoding and checks the block type. The importer validates the envelope and Base64 payload, not the inner ECHConfigList.
+- Step 83: outbound TLS spoof is a whitelisted SNI; the importer rejects empty values, IP literals, whitespace/control characters and overlong names. It does not check privileges or platform availability.
+- Steps 84–85: TLS and HTTP/gRPC transport duration fields now use the upstream duration syntax (compound units, fractions, sign, microsecond spellings and the upstream day extension) rather than accepting arbitrary strings.
+- Step 86: WebSocket max_early_data is bounded to uint32, matching the v1.14.10 Go option type.
+- Evidence: https://sing-box.sagernet.org/configuration/shared/tls/ ; https://sing-box.sagernet.org/configuration/shared/v2ray-transport/ ; tagged v1.14.10 option/tls.go and option/v2ray_transport.go.
