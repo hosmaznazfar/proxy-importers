@@ -286,3 +286,6 @@ Append one entry for each meaningful implementation commit. Record the repositor
 
 
 | 2026-12-20 | Step 9 | WireGuard field correctness: validate canonical 32-byte base64 interface/peer keys, endpoint DNS/IP syntax and bracketed IPv6, AllowedIPs CIDR ranges, and keepalive bounds; honor repeated wg-quick Address/DNS and WireGuard AllowedIPs entries without collapsing them | Pending maintainer verification | Source-checked against [wg(8)](https://github.com/WireGuard/wireguard-tools/blob/master/src/man/wg.8) and [wg-quick(8)](https://github.com/WireGuard/wireguard-tools/blob/master/src/man/wg-quick.8). Hooks remain rejected; this batch does not yet resolve endpoint-less peer conversion or complete wg-quick profile semantics. |
+
+
+| 2026-12-20 | Step 11 | NPVT1 chunk decoding alignment: strip embedded whitespace before encoding detection and match the maintained MIT reference's hex discriminator (even-length hexadecimal tokens of at least 32 characters); shorter hex-alphabet strings are decoded as Base64 to avoid misclassifying valid Base64 | Pending maintainer verification | Verified against the maintained converter's `decodeOneNPVTToken`, `isHex`, and `stripWs` implementation. NPVT1 remains unauthenticated legacy counter-mode encryption; no authenticity claim is added. |

@@ -110,3 +110,8 @@ The WireGuard importer now validates canonical base64 32-byte interface private 
 ### AmneziaWG generation-aware validation (Step 10)
 
 AmneziaWG imports now infer a minimum feature generation from the highest-version fields present (1.x, 1.5, 2.0, or 3.1), without claiming an exact application build. Validation covers Jc/Jmin/Jmax/S1-S4 uint16 values, H1-H4 uint32 scalar/ranges and non-overlap (including defaults), Jmin/Jmax ordering, official CPS tags `b`, `t`, `r`, `rc`, and `rd` with a 1,000-byte random-length ceiling and one timestamp tag per packet, AWG 3.1 timing/padding ranges, on/off flags, and HeaderProtectionKey's 32-byte key plus S1-S4 minimum 12-byte requirement. The profile archive redacts HeaderProtectionKey. Positive/negative synthetic regressions are committed; maintainer verification is pending. This does not claim matching server-side parameters or destination runtime support.
+
+
+### NapsternetV NPVT1 chunk encoding compatibility (Step 11)
+
+The NPVT1 chunk decoder now removes embedded ASCII whitespace before encoding detection and aligns with the maintained MIT reference's hex-vs-Base64 discriminator (hex requires an even-length token of at least 32 characters). Short all-hex-alphabet strings are treated as Base64, preventing ambiguous short tokens from being misdecoded. Positive and negative regression tests are committed; maintainer verification is pending. NPVT1 remains unauthenticated and NPVTSUB1 remains unsupported.

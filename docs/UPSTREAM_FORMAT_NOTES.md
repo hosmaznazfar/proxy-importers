@@ -110,3 +110,10 @@ No importer change should claim runtime support. Every batch requires positive a
 - Official CPS tags are case-sensitive and include `<b hex>`, `<t>`, `<r N>`, `<rc N>`, and `<rd N>`. Random lengths are bounded to 1000; `t` is unique within one packet sequence. I1-I5 are independent optional packets and configured entries retain their order.
 - Numeric ranges use inclusive `a-b` or fixed `a` values. H1-H4 use uint32 ranges; Jc/Jmin/Jmax/S1-S4 use uint16; AWG 3.1 padding/timing values use uint16 ranges. The importer infers only the minimum feature generation indicated by present fields; no explicit generation marker is assumed.
 - HeaderProtectionKey is secret material and is redacted from profile archive fields. The source-specific node option remains preserved for conversion; no destination runtime support is implied.
+
+
+### Step 11 — NPVT1 chunk encoding ambiguity
+
+- The maintained MIT converter's `decodeOneNPVTToken` first removes whitespace, then treats a token as hex only when it has an even length of at least 32 characters and contains only hexadecimal characters; otherwise it tries Base64 (including URL-safe and unpadded forms).
+- The importer now matches this discriminator and whitespace behavior. This matters because a short Base64 token can consist solely of hexadecimal characters and must not be reinterpreted as half as many bytes of hex.
+- Reference: [NPVT Terminal Converter source](https://github.com/TheLouisMahdi/npvt-terminal-converter/blob/main/Index.html), functions `decodeOneNPVTToken`, `stripWs`, and `isHex`. License is MIT; this is behavior alignment, not copying the application/UI.

@@ -67,3 +67,8 @@ For each app, maintain synthetic tests plus user-authorized, sanitized real expo
 - Pantegnos multi-format decoder (AGPL-3.0; do not copy into this MIT workspace without approval): https://github.com/FrontierTM/Pantegnos
 - ZIVPN official export/import guide: https://zivpn.com/howto/import-export-reset.html
 - ZIVPN official sample config page: https://zivpn.com/config_for_zivpn.html (official catalog; the published `.ziv` sample is linked from this page)
+
+
+### NPVT1 chunk encoding compatibility
+
+NPVT1 chunk decoding now strips internal ASCII whitespace before choosing an encoding and follows the maintained MIT reference's discriminator: only even-length hexadecimal tokens of at least 32 characters are treated as hex; shorter tokens use Base64 decoding. This avoids misclassifying short Base64 strings made entirely of hexadecimal characters. Synthetic regressions cover whitespace-separated hex and the ambiguous short-token case. This does not change the legacy cipher, add authentication, or expand NPVTSUB1 support.

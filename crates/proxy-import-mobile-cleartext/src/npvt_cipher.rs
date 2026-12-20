@@ -3284,17 +3284,19 @@ fn transform(block: &[u8; 16]) -> [u8; 16] {
 }
 pub(super) fn decrypt_chunk(encoded: &str) -> Result<Vec<u8>, &'static str> {
     use base64::Engine as _;
-    let token = encoded.trim();
-    if token.is_empty() || token.len() > 4 * 1024 * 1024 {
+    let compact: String = encoded.chars().filter(|c| !c.is_ascii_whitespace()).collect();
+    if compact.is_empty() || compact.len() > 4 * 1024 * 1024 {
         return Err("invalid NPVT1 chunk size");
     }
-    let bytes = if token.len().is_multiple_of(2) && token.bytes().all(|b| b.is_ascii_hexdigit()) {
-        (0..token.len())
+    let bytes = if compact.len() >= 32
+        && compact.len().is_multiple_of(2)
+        && compact.bytes().all(|b| b.is_ascii_hexdigit())
+    {
+        (0..compact.len())
             .step_by(2)
-            .map(|i| u8::from_str_radix(&token[i..i + 2], 16).map_err(|_| "invalid hex chunk"))
+            .map(|i| u8::from_str_radix(&compact[i..i + 2], 16).map_err(|_| "invalid hex chunk"))
             .collect::<Result<Vec<_>, _>>()?
     } else {
-        let compact: String = token.chars().filter(|c| !c.is_ascii_whitespace()).collect();
         base64::engine::general_purpose::STANDARD
             .decode(&compact)
             .or_else(|_| base64::engine::general_purpose::STANDARD_NO_PAD.decode(&compact))
@@ -3341,6 +3343,22 @@ mod tests {
             .map(|byte| format!("{byte:02x}"))
             .collect::<String>();
         assert_eq!(decrypt_chunk(&hex).unwrap(), b"1");
+    }
+
+    #[test]
+    fn strips_internal_whitespace_before_hex_or_base64_detection() {
+        let fixture = include_str!("../tests/fixtures/npvt1-three-chunk.npvt");
+        let first_chunk = fixture.lines().nth(1).unwrap().split(',').next().unwrap();
+        let encrypted = base64::engine::general_purpose::STANDARD.decode(first_chunk).unwrap();
+        let spaced_hex = encrypted.iter().map(|byte| format!("{byte:02x} ")).collect::<String>();
+        assert_eq!(decrypt_chunk(&spaced_hex).unwrap(), b"1");
+    }
+
+    #[test]
+    fn short_hex_alphabet_tokens_are_treated_as_base64_like_the_reference() {
+        // This token consists only of hexadecimal characters, but is a valid
+        // Base64 payload shorter than the reference's 32-character hex threshold.
+        assert_eq!(decrypt_chunk("deadbeefdeadbeefdeadbeef").unwrap().len(), 2);
     }
 
     #[test]
