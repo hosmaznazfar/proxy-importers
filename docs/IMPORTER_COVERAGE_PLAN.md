@@ -996,7 +996,7 @@ Upstream evidence is pinned to option/tailscale.go, protocol/tailscale/endpoint.
 | 429 | Token mode | Require totp, hotp, stoken or oidc when token is configured. |
 | 430 | Token secret ownership | Require exactly one of secret or secret_path. |
 | 431 | Token counter | Validate counter as uint64. |
-| 432 | Mobile identity | Require all three non-empty mobile identity strings together. |
+| 432 | Mobile identity | Require all three mobile identity string fields together. |
 | 433 | CSD and HIP | Validate strict wrapper-path objects. |
 | 434 | TNCC options | Validate wrapper/device/user-agent strings and machine-identification boolean. |
 | 435 | TNCC certificates | Validate certificate records and inline/path exclusivity. |
