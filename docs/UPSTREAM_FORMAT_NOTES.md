@@ -1084,3 +1084,8 @@ The parser now maps `insecure=1` to boolean `insecure=true`; maps `pinSHA256` to
 Pinned source: [official Hysteria v1 URI Scheme](https://v1.hysteria.network/docs/uri-scheme/).
 
 The Hysteria v1 URI scheme uses query `auth`, optional `protocol` defaulting to `udp`, required positive `upmbps`/`downmbps`, optional `peer` (TLS SNI), `insecure=1`, ALPN, and optional `obfs=xplus` with `obfsParam`. The parser now applies the udp default, normalizes `peer` to SNI, bandwidth and obfs aliases, and maps insecure=1 to boolean true. It also accepts common `up`/`down` aliases. The importer warns when required bandwidth is missing/non-positive or protocol/obfs values are outside the documented set; source values remain preserved. Hysteria v1 is distinct from Hysteria2, and no QUIC connection is attempted.
+
+
+## SOCKS URI aliases and v2rayN legacy Base64 links — Steps 1261–1290
+
+Pinned evidence: [v2rayN SocksFmt](https://github.com/2dust/v2rayN/blob/master/v2rayN/ServiceLib/Handler/Fmt/SocksFmt.cs) supports both a direct URI userinfo form and a legacy `socks://<Base64(username:password@host:port)>` form. The importer now defaults generic `socks://` to SOCKS5, retains explicit socks4/socks4a/socks5/socks5h distinctions, and imports the legacy Base64 payload with URL-safe or standard Base64. Legacy credentials are stored in identity/secret fields, server/port and fragment are retained, and malformed payloads are rejected. The importer does not infer a SOCKS4 variant from the legacy v2rayN format.
