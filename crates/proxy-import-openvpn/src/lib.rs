@@ -571,6 +571,11 @@ fn valid_cipher(value: &str) -> bool {
     )
 }
 
+fn valid_data_cipher(value: &str) -> bool {
+    let cipher = value.strip_prefix('?').unwrap_or(value);
+    !cipher.is_empty() && !cipher.starts_with('?') && valid_cipher(cipher)
+}
+
 fn validate_directive_options(
     directives: &std::collections::BTreeMap<String, String>,
 ) -> Result<(), &'static str> {
@@ -587,7 +592,7 @@ fn validate_directive_options(
             || ciphers.len() > 32
             || ciphers
                 .iter()
-                .any(|cipher| cipher.is_empty() || !valid_cipher(cipher))
+                .any(|cipher| cipher.is_empty() || !valid_data_cipher(cipher))
         {
             return Err("OpenVPN data-ciphers must contain 1 to 32 supported cipher names");
         }
