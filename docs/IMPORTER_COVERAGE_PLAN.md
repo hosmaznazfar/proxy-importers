@@ -1020,3 +1020,43 @@ Upstream evidence is pinned to the v1.14.10 OpenConnect option model and endpoin
 
 
 **Maintainer verification:** the maintainer confirmed the focused OpenConnect endpoint regression, structured importer tests, formatting, full workspace all-target/all-feature tests and warning-denied Clippy passed. Steps 421–450 are verified. The endpoint remains archived; no VPN session, tunnel, wrapper, or host-network change is activated.
+
+
+## Step 17 — sing-box v1.14.10 OpenVPN server endpoint schema (Steps 451–480, 2026-12-20)
+
+**Status:** upstream audit completed; implementation and regression coverage in progress. Endpoint data is profile-only and must never be activated.
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 451 | Endpoint classification | Apply nested validation only to `openvpn-server`. |
+| 452 | Version boundary | Pin to the v1.14.10 server option model. |
+| 453 | Root allowlist | Validate server-specific, shared listener and common OpenVPN fields; reject unknown keys. |
+| 454 | Listen options | Validate listener address, port, interface, socket and namespace field types. |
+| 455 | Shared interface options | Validate system/name and UDP NAT/timeout fields. |
+| 456 | MTU | Validate uint32 source type and preserve zero default. |
+| 457 | Mode | Validate TLS/static_key and source default. |
+| 458 | Network | Validate TCP/UDP and default UDP. |
+| 459 | Address pools | Require a non-empty list of valid IPv4/IPv6 prefixes. |
+| 460 | Address-family cardinality | Reject more than one IPv4 or more than one IPv6 pool. |
+| 461 | Topology | Validate subnet/p2p/net30 and mode-specific default. |
+| 462 | TLS/static-key ownership | Enforce mode-specific field conflicts and requirements. |
+| 463 | Static-key material | Require exactly one inline/path source and validate source types. |
+| 464 | Key direction | Validate server/client direction. |
+| 465 | Static-key remote | Require remote and nonzero remote_port for UDP; reject them for TCP. |
+| 466 | Static-key peer addresses | Validate family-specific peer addresses and local-address pairing. |
+| 467 | Client users | Validate user records, required username/password strings and duplicate identities. |
+| 468 | TLS certificate/key | Require server certificate and private key, each inline or path. |
+| 469 | Client certificate policy | Validate require/optional/none and required CA/fingerprint material. |
+| 470 | TLS certificate constraints | Validate names, fingerprints, KU/EKU, TLS role, profile, version and cipher/group types/enums. |
+| 471 | TLS control wrap | Validate strict object, key source, wrap enum, direction and force-cookie constraints. |
+| 472 | Data-channel ciphers | Validate TLS data_ciphers/fallback versus static-key cipher ownership. |
+| 473 | MSS controls | Validate MSS fix uint32, disabled flag and mode dependency. |
+| 474 | Replay window | Validate uint32 replay size and duration representation. |
+| 475 | Keepalive timing | Validate ping interval/restart duration values. |
+| 476 | TLS renegotiation | Validate interval/disabled/byte/packet and handshake-window fields and static-key exclusions. |
+| 477 | Push envelope | Validate strict push object and all scalar/listable field types. |
+| 478 | Push routes and DNS | Validate IP prefixes, IP addresses, search domains and DHCP option strings. |
+| 479 | Push DNS servers | Validate address/IP:port forms, resolve domains, DNSSEC/transport enums and SNI. |
+| 480 | Preservation and regression | Archive complete endpoint; cover TLS/static-key valid forms, mode conflicts, nested failures and numeric boundaries without runtime activation. |
+
+Upstream evidence is pinned to option/openvpn.go, protocol/openvpn/server.go and protocol/openvpn/endpoint.go at v1.14.10, plus the OpenVPN Server endpoint documentation. The constructor creates a listener, tunnel device and OpenVPN server only at runtime; none of those operations are performed by the importer.
