@@ -2074,6 +2074,46 @@ fn xhttp_range_max(value: Option<&Value>) -> Option<i64> {
     }
 }
 
+fn valid_xhttp_session_id_space(value: &Value) -> Option<()> {
+    let table = value
+        .get("session-table")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    if table.is_empty() || table == "uuid" {
+        return Some(());
+    }
+    let Some(length) = value.get("session-length").and_then(Value::as_str) else {
+        return Some(());
+    };
+    if !valid_xhttp_range_start_positive(length) {
+        return None;
+    }
+    let minimum = length
+        .trim()
+        .split('-')
+        .next()?
+        .trim()
+        .parse::<u32>()
+        .ok()?;
+    let alphabet_size = match table {
+        "ALPHABET" | "alphabet" => 26_u128,
+        "Alphabet" => 52,
+        "BASE36" | "base36" => 36,
+        "Base62" => 62,
+        "HEX" | "hex" => 16,
+        "number" => 10,
+        _ => return None,
+    };
+    let mut combinations = 1_u128;
+    for _ in 0..minimum.min(128) {
+        combinations = combinations.saturating_mul(alphabet_size);
+        if combinations > 2_147_483_647 {
+            break;
+        }
+    }
+    (combinations > 2_147_483_647).then_some(())
+}
+
 fn valid_xhttp_reuse_settings(value: &Value) -> Option<()> {
     if value.is_null() {
         return Some(());
@@ -2174,12 +2214,7 @@ fn valid_xhttp_download_settings(value: &Value) -> Option<()> {
             return None;
         }
     }
-    if value.get("session-length").is_some_and(|item| {
-        item.as_str()
-            .is_none_or(|range| !valid_xhttp_range_start_positive(range))
-    }) {
-        return None;
-    }
+    valid_xhttp_session_id_space(value)?;
     if value
         .get("max-receive-buffer-per-stream")
         .is_some_and(|item| item.as_u64().is_none_or(|number| number > i32::MAX as u64))
