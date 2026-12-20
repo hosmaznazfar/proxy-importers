@@ -670,6 +670,51 @@ mod tests {
         }
     }
 
+    #[test]
+    fn mieru_port_range_enums_and_traffic_pattern_are_validated() {
+        let valid = r#"proxies:
+  - name: mieru-range
+    type: mieru
+    server: mieru.fixture.invalid
+    port-range: 2000-2099
+    username: synthetic-user
+    password: synthetic-password
+    transport: UDP
+    multiplexing: MULTIPLEXING_HIGH
+    handshake-mode: HANDSHAKE_NO_WAIT
+    traffic-pattern: AQIDBA==
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(parsed.nodes[0].option("port_range").unwrap(), "2000-2099");
+        assert_eq!(parsed.nodes[0].option("transport").unwrap(), "UDP");
+        assert_eq!(parsed.nodes[0].option("multiplexing").unwrap(), "MULTIPLEXING_HIGH");
+        assert_eq!(parsed.nodes[0].option("handshake_mode").unwrap(), "HANDSHAKE_NO_WAIT");
+
+        for fields in [
+            "port-range: 0-10",
+            "port-range: 2000-0",
+            "port-range: 2100-2000",
+            "port-range: 2000-65536",
+            "port-range: 2000-",
+            "port: 443\n    port-range: 2000-2099",
+            "transport: tcp",
+            "transport: QUIC",
+            "multiplexing: HIGH",
+            "handshake-mode: NO_WAIT",
+            "traffic-pattern: not-base64!",
+            "traffic-pattern: 123",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-mieru\n    type: mieru\n    server: mieru.fixture.invalid\n    port: 443\n    username: synthetic-user\n    password: synthetic-password\n    transport: TCP\n    {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+    }
+
     fn hysteria2_validates_and_preserves_advanced_client_options() {
         let valid = r#"proxies:
   - name: hysteria2
