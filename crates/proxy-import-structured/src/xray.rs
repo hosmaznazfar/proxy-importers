@@ -1906,57 +1906,55 @@ fn parse_xray_stream_settings(
         if network != "raw" || !valid_xray_tcp_settings(settings) {
             return None;
         }
-        if let Some(header) = settings.get("header") {
-            if let Some(header_type) = header.get("type").and_then(Value::as_str) {
-                entries.push(OptionEntry {
-                    key: "headerType".into(),
-                    value: Value::String(header_type.to_owned()),
-                });
-                if header_type == "http" {
-                    if let Some(request) = header.get("request") {
-                        if let Some(path) = request.get("path") {
-                            let path = match path {
-                                Value::String(path) => {
-                                    path.split(',').collect::<Vec<_>>().join(",")
-                                }
-                                Value::Array(paths) => paths
-                                    .iter()
-                                    .map(Value::as_str)
-                                    .collect::<Option<Vec<_>>>()?
-                                    .join(","),
-                                _ => return None,
-                            };
-                            entries.push(OptionEntry {
-                                key: "path".into(),
-                                value: Value::String(path),
-                            });
-                        }
-                        if let Some(headers) = request.get("headers").and_then(Value::as_object) {
-                            if let Some((_, host)) = headers
+        if let Some(header) = settings.get("header")
+            && let Some(header_type) = header.get("type").and_then(Value::as_str)
+        {
+            entries.push(OptionEntry {
+                key: "headerType".into(),
+                value: Value::String(header_type.to_owned()),
+            });
+            if header_type == "http"
+                && let Some(request) = header.get("request")
+            {
+                if let Some(path) = request.get("path") {
+                    let path = match path {
+                        Value::String(path) => path.split(',').collect::<Vec<_>>().join(","),
+                        Value::Array(paths) => paths
+                            .iter()
+                            .map(Value::as_str)
+                            .collect::<Option<Vec<_>>>()?
+                            .join(","),
+                        _ => return None,
+                    };
+                    entries.push(OptionEntry {
+                        key: "path".into(),
+                        value: Value::String(path),
+                    });
+                }
+                if let Some(headers) = request.get("headers").and_then(Value::as_object) {
+                    if let Some((_, host)) = headers
+                        .iter()
+                        .find(|(key, _)| key.eq_ignore_ascii_case("host"))
+                    {
+                        let host = match host {
+                            Value::String(host) => host.clone(),
+                            Value::Array(values) => values
                                 .iter()
-                                .find(|(key, _)| key.eq_ignore_ascii_case("host"))
-                            {
-                                let host = match host {
-                                    Value::String(host) => host.clone(),
-                                    Value::Array(values) => values
-                                        .iter()
-                                        .map(Value::as_str)
-                                        .collect::<Option<Vec<_>>>()?
-                                        .join(","),
-                                    _ => return None,
-                                };
-                                entries.push(OptionEntry {
-                                    key: "host".into(),
-                                    value: Value::String(host),
-                                });
-                            }
-                            if headers.keys().any(|key| !key.eq_ignore_ascii_case("host")) {
-                                entries.push(OptionEntry {
-                                    key: "tcpHeaders".into(),
-                                    value: Value::Object(headers.clone()),
-                                });
-                            }
-                        }
+                                .map(Value::as_str)
+                                .collect::<Option<Vec<_>>>()?
+                                .join(","),
+                            _ => return None,
+                        };
+                        entries.push(OptionEntry {
+                            key: "host".into(),
+                            value: Value::String(host),
+                        });
+                    }
+                    if headers.keys().any(|key| !key.eq_ignore_ascii_case("host")) {
+                        entries.push(OptionEntry {
+                            key: "tcpHeaders".into(),
+                            value: Value::Object(headers.clone()),
+                        });
                     }
                 }
             }
