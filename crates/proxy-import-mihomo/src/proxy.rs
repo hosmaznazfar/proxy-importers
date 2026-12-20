@@ -418,6 +418,14 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
             || options.as_mapping().is_none()
             || primary_key.is_none_or(|key| STANDARD.decode(key).is_err_and(|_| true)
                 || STANDARD.decode(key).is_ok_and(|decoded| decoded.len() != 32))
+            || options.get("explicit-nonce-ciphersuites").is_some_and(|value| {
+                value.as_sequence().is_none_or(|items| {
+                    items.len() > 256 || items.iter().any(|item| {
+                        item.as_u64().is_none_or(|suite| suite > u16::MAX as u64)
+                    })
+                })
+            })
+            || options.get("sequence-watermarking-enabled").is_some_and(|value| !value.is_bool())
         {
             return None;
         }
