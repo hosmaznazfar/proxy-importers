@@ -3365,6 +3365,93 @@ fn valid_singbox_origin_ca_http_tls(value: Option<&Value>) -> bool {
         && value.get("reality").is_none_or(Value::is_object)
 }
 
+
+pub(super) fn valid_singbox_acme_certificate_provider(value: &Value) -> bool {
+    let allowed = [
+        "type", "tag", "domain", "data_directory", "default_server_name", "email",
+        "provider", "account_key", "disable_http_challenge", "disable_tls_alpn_challenge",
+        "alternative_http_port", "alternative_tls_port", "external_account",
+        "dns01_challenge", "key_type", "profile", "http_client",
+    ];
+    if !has_only_keys(value, &allowed)
+        || value.get("type").and_then(Value::as_str) != Some("acme")
+        || value.get("tag").is_some_and(|tag| !optional_string(Some(tag)))
+        || !valid_singbox_acme_domains(value.get("domain"))
+        || ["data_directory", "default_server_name", "email", "provider", "account_key", "profile"]
+            .iter().any(|key| !optional_string(value.get(*key)))
+        || ["disable_http_challenge", "disable_tls_alpn_challenge"]
+            .iter().any(|key| !optional_bool(value.get(*key)))
+        || ["alternative_http_port", "alternative_tls_port"].iter().any(|key| {
+            value.get(*key).is_some_and(|port| port.as_u64().is_none_or(|port| port > u16::MAX as u64))
+        })
+        || !valid_singbox_acme_external_account(value.get("external_account"))
+        || !valid_singbox_acme_dns01(value.get("dns01_challenge"))
+        || !valid_singbox_tls_enum(value.get("key_type"), &["", "ed25519", "p256", "p384", "rsa2048", "rsa4096"])
+        || !valid_singbox_origin_ca_http_client(value.get("http_client"))
+    {
+        return false;
+    }
+    true
+}
+
+fn valid_singbox_acme_domains(value: Option<&Value>) -> bool {
+    let Some(value) = value else { return false; };
+    let domains: Vec<&str> = match value {
+        Value::String(domain) => vec![domain],
+        Value::Array(domains) => match domains.iter().map(Value::as_str).collect::<Option<Vec<_>>>() {
+            Some(domains) => domains,
+            None => return false,
+        },
+        _ => return false,
+    };
+    !domains.is_empty() && domains.iter().all(|domain| {
+        !domain.trim().is_empty()
+            && !domain.chars().any(|ch| ch.is_whitespace() || ch.is_control())
+    })
+}
+
+fn valid_singbox_acme_external_account(value: Option<&Value>) -> bool {
+    let Some(value) = value else { return true; };
+    has_only_keys(value, &["key_id", "mac_key"])
+        && optional_string(value.get("key_id"))
+        && optional_string(value.get("mac_key"))
+}
+
+fn valid_singbox_acme_dns01(value: Option<&Value>) -> bool {
+    let Some(value) = value else { return true; };
+    let provider = value.get("provider").and_then(Value::as_str);
+    let common = ["provider", "ttl", "propagation_delay", "propagation_timeout", "resolvers", "override_domain"];
+    let common_valid = ["ttl", "propagation_delay", "propagation_timeout"]
+        .iter().all(|key| valid_go_duration(value.get(*key)))
+        && valid_singbox_listable_strings(value.get("resolvers"))
+        && optional_string(value.get("override_domain"));
+    if !common_valid { return false; }
+    match provider {
+        Some("alidns") => has_only_keys(value, &[
+            "provider", "ttl", "propagation_delay", "propagation_timeout", "resolvers", "override_domain",
+            "access_key_id", "access_key_secret", "region_id", "security_token",
+        ]) && ["access_key_id", "access_key_secret", "region_id", "security_token"]
+            .iter().all(|key| optional_string(value.get(*key))),
+        Some("cloudflare") => has_only_keys(value, &[
+            "provider", "ttl", "propagation_delay", "propagation_timeout", "resolvers", "override_domain",
+            "api_token", "zone_token",
+        ]) && ["api_token", "zone_token"].iter().all(|key| optional_string(value.get(*key))),
+        Some("acmedns") => has_only_keys(value, &[
+            "provider", "ttl", "propagation_delay", "propagation_timeout", "resolvers", "override_domain",
+            "username", "password", "subdomain", "server_url",
+        ]) && ["username", "password", "subdomain", "server_url"]
+            .iter().all(|key| optional_string(value.get(*key))),
+        _ => false,
+    }
+}
+
+pub(super) fn valid_singbox_tailscale_certificate_provider(value: &Value) -> bool {
+    has_only_keys(value, &["type", "tag", "endpoint"])
+        && value.get("type").and_then(Value::as_str) == Some("tailscale")
+        && value.get("tag").is_some_and(|tag| !optional_string(Some(tag))) == false
+        && value.get("endpoint").and_then(Value::as_str).is_some_and(|endpoint| !endpoint.trim().is_empty())
+}
+
 #[cfg(test)]
 mod singbox_tls_schema_tests {
     use super::*;
