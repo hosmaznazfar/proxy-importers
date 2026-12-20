@@ -601,3 +601,8 @@ Trojan share links now use v2rayN BaseFmt transport defaults and canonical trans
 ## TUIC URI normalization — Steps 1171–1200 (2026-12-20)
 
 TUIC share links now preserve UUID/password credentials separately, normalize common TLS/REALITY and BaseFmt fields, and map `allow_insecure=1` to boolean `insecure=true`. Congestion control remains preserved as a source-native option. Local maintainer verification pending. Implementation and regression: `22a6a50c`.
+
+
+## Hysteria2 URI option aliases — Steps 1201–1230 (2026-12-20)
+
+Hysteria2 URI parsing now normalizes insecure, pinSHA256/pcs precedence, obfs-password, mport and Gecko packet-size aliases. Gecko defaults are 512/1200; pinSHA256 fallback follows v2rayN's insecure behavior while explicit pcs takes precedence. Original query entries remain preserved. Local maintainer verification pending. Implementation and regression: `f8f1c688`.
