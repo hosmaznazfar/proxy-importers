@@ -158,3 +158,8 @@ Hysteria v1 and Hysteria2 now validate the shared mTLS `certificate` and `privat
 ### Mihomo Hysteria ECH option validation (Step 19)
 
 Hysteria v1 and Hysteria2 now validate `ech-opts` as a mapping with only `enable`, `config`, and `query-server-name`. The enable field must be boolean; config and query-server-name must be strings; non-empty config must decode as standard Base64. Empty config remains valid for DNS-based ECH resolution. Nested ECHConfigList semantics and runtime activation are not validated. Positive and negative regressions are committed; maintainer verification is pending.
+
+
+### Mihomo Hysteria2 Realm options (Step 20)
+
+Hysteria2 `realm-opts` now has a version-pinned schema based on Mihomo v1.19.34: only the documented outbound fields are accepted; enable/skip-cert-verify must be booleans; STUN servers and ALPN must be string arrays; other declared fields must be strings; and client certificate/private-key values must be paired. The nested object remains preserved as structured option data. This does not execute Realm registration or validate server reachability. Positive preservation and negative type/unknown-key regressions are committed; maintainer verification is pending.

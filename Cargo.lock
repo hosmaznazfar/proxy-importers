@@ -618,6 +618,7 @@ dependencies = [
 name = "proxy-import-mihomo"
 version = "1.0.0"
 dependencies = [
+ "base64",
  "proxy-import-api",
  "proxy-import-model",
  "proxy-import-report",

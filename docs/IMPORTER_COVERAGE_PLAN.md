@@ -316,3 +316,6 @@ Append one entry for each meaningful implementation commit. Record the repositor
 
 
 | 2026-12-20 | Step 19 | Validate Mihomo Hysteria v1/v2 ECH option structure, field types, allowed keys, and Base64-encoded configuration payloads | Pending maintainer verification | Cross-checked against the official shared TLS reference. Empty config remains valid for DNS-based ECH resolution; non-empty config must be valid standard Base64. The importer does not parse ECHConfigList internals or enable ECH at runtime. |
+
+
+| 2026-12-20 | Step 20 | Validate Mihomo v1.19.34 Hysteria2 `realm-opts` against the tagged outbound struct: allowlisted keys, scalar/boolean types, string-list fields, and client certificate/key pairing | Pending maintainer verification | Cross-checked against the exact v1.19.34 `adapter/outbound/hysteria2.go` struct. The proxy-only v1.19.34 shape is used; later-added fields are not admitted. Realm service execution and URL/network reachability are not tested. |

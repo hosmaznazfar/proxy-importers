@@ -169,3 +169,9 @@ The modern HC decoder's 2,000-section guard is mapped by the cleartext integrati
 
 - The official [Mihomo TLS configuration reference](https://wiki.metacubex.one/en/config/proxies/tls/) documents `ech-opts.enable`, `ech-opts.config` (Base64-encoded ECH parameters, or empty for DNS resolution), and optional `ech-opts.query-server-name`.
 - Hysteria v1/v2 parsing now enforces the documented object allowlist and scalar types and checks Base64 decoding for a supplied non-empty config. This is structural validation only; the ECHConfigList itself is not decoded or semantically validated, and no runtime ECH behavior is implied.
+
+
+### Step 20 — Mihomo v1.19.34 Hysteria2 Realm options
+
+- Exact tagged source: [Mihomo v1.19.34 `adapter/outbound/hysteria2.go`](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/hysteria2.go). Its `Hysteria2RealmOption` fields are `enable`, `server-url`, `token`, `realm-id`, `stun-servers`, `sni`, `skip-cert-verify`, `name-cert-verify`, `fingerprint`, `certificate`, `private-key`, and `alpn`. The later `proxy` member seen in newer docs is intentionally not accepted for the v1.19.34 baseline.
+- The importer now validates exact field membership and scalar/array types, checks the client mTLS certificate/key pair, and retains the complete nested object. It does not activate Realm, resolve the server URL, or connect to STUN services.

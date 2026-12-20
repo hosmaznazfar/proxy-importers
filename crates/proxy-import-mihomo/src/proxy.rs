@@ -462,9 +462,68 @@ fn valid_ech_opts(v: &Value) -> Option<()> {
     Some(())
 }
 
+fn valid_hysteria2_realm_opts(v: &Value) -> Option<()> {
+    let Some(realm) = v.get("realm-opts") else {
+        return Some(());
+    };
+    if !has_only_keys(
+        realm,
+        &[
+            "enable",
+            "server-url",
+            "token",
+            "realm-id",
+            "stun-servers",
+            "sni",
+            "skip-cert-verify",
+            "name-cert-verify",
+            "fingerprint",
+            "certificate",
+            "private-key",
+            "alpn",
+        ],
+    ) {
+        return None;
+    }
+    for key in [
+        "server-url",
+        "token",
+        "realm-id",
+        "sni",
+        "name-cert-verify",
+        "fingerprint",
+        "certificate",
+        "private-key",
+    ] {
+        if realm.get(key).is_some_and(|value| !value.is_string()) {
+            return None;
+        }
+    }
+    if realm.get("enable").is_some_and(|value| !value.is_bool())
+        || realm
+            .get("skip-cert-verify")
+            .is_some_and(|value| !value.is_bool())
+        || realm.get("stun-servers").is_some_and(|value| {
+            !value
+                .as_sequence()
+                .is_some_and(|items| items.iter().all(Value::is_string))
+        })
+        || realm.get("alpn").is_some_and(|value| {
+            !value
+                .as_sequence()
+                .is_some_and(|items| items.iter().all(Value::is_string))
+        })
+    {
+        return None;
+    }
+    valid_client_certificate_pair(realm)?;
+    Some(())
+}
+
 fn valid_hysteria2_fields(v: &Value) -> Option<()> {
     valid_client_certificate_pair(v)?;
     valid_ech_opts(v)?;
+    valid_hysteria2_realm_opts(v)?;
     for key in [
         "ports",
         "up",

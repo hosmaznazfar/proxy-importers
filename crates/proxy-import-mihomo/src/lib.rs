@@ -564,6 +564,21 @@ mod tests {
       enable: true
       config: AQIDBA==
       query-server-name: ech.fixture.invalid
+    certificate: synthetic-cert
+    private-key: synthetic-key
+    realm-opts:
+      enable: true
+      server-url: https://realm.fixture.invalid
+      token: synthetic-token
+      realm-id: fixture-realm
+      stun-servers: [stun.fixture.invalid:3478]
+      sni: realm.fixture.invalid
+      skip-cert-verify: false
+      name-cert-verify: realm.fixture.invalid
+      fingerprint: synthetic-fingerprint
+      certificate: synthetic-realm-cert
+      private-key: synthetic-realm-key
+      alpn: [h2]
     bbr-profile: conservative
     initial-stream-receive-window: 4096
     max-stream-receive-window: 8192
@@ -583,6 +598,9 @@ mod tests {
         assert_eq!(node.option("obfs-max-packet-size").unwrap(), 1200);
         assert_eq!(node.option("bbr-profile").unwrap(), "conservative");
         assert_eq!(node.option("max-connection-receive-window").unwrap(), 16384);
+        let realm = node.option_entries.iter().find(|entry| entry.key == "realm-opts").unwrap();
+        assert_eq!(realm.value["server-url"], "https://realm.fixture.invalid");
+        assert_eq!(realm.value["stun-servers"][0], "stun.fixture.invalid:3478");
 
         for fields in [
             "ports: 443,,8443",
@@ -593,12 +611,18 @@ mod tests {
             "ports: 443-",
             "certificate: synthetic-cert",
             "private-key: [invalid]",
+            "private-key: synthetic-key",
             "ech-opts: []",
             "ech-opts: { enable: \"true\" }",
             "ech-opts: { config: not-base64! }",
             "ech-opts: { unexpected: true }",
-            "certificate: synthetic-cert",
-            "private-key: ''",
+            "private-key: synthetic-key",
+            "realm-opts: []",
+            "realm-opts: { enable: \"true\" }",
+            "realm-opts: { stun-servers: [123] }",
+            "realm-opts: { alpn: h2 }",
+            "realm-opts: { certificate: synthetic-cert }",
+            "realm-opts: { unexpected: true }",
             "obfs: unknown",
             "obfs: gecko",
             "bbr-profile: turbo",
@@ -640,6 +664,8 @@ mod tests {
       enable: true
       config: AQIDBA==
       query-server-name: ech.fixture.invalid
+    certificate: synthetic-cert
+    private-key: synthetic-key
     recv-window-conn: 12582912
     recv-window: 52428800
     disable-mtu-discovery: true
@@ -688,7 +714,7 @@ mod tests {
             "recv-window: invalid",
             "ca: [invalid]",
             "certificate: synthetic-cert",
-            "certificate: synthetic-cert\\n    private-key: ''",
+            "private-key: synthetic-key",
             "ech-opts: []",
             "ech-opts: { enable: \"true\" }",
             "ech-opts: { config: not-base64! }",
