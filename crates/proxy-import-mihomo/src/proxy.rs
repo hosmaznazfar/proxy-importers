@@ -2051,6 +2051,21 @@ fn valid_xhttp_range_start_positive(value: &str) -> bool {
             .is_some_and(|minimum| minimum > 0)
 }
 
+fn xhttp_range_max(value: Option<&Value>) -> Option<i64> {
+    let Some(value) = value.and_then(Value::as_str) else {
+        return Some(0);
+    };
+    if value.trim().is_empty() {
+        return Some(0);
+    }
+    let parts = value.split('-').collect::<Vec<_>>();
+    match parts.as_slice() {
+        [single] => single.trim().parse::<i64>().ok(),
+        [_, maximum] => maximum.trim().parse::<i64>().ok(),
+        _ => None,
+    }
+}
+
 fn valid_xhttp_reuse_settings(value: &Value) -> Option<()> {
     if value.is_null() {
         return Some(());
@@ -2084,6 +2099,8 @@ fn valid_xhttp_reuse_settings(value: &Value) -> Option<()> {
     if value
         .get("h-keep-alive-period")
         .is_some_and(|item| item.as_i64().is_none())
+        || (xhttp_range_max(value.get("max-concurrency"))? > 0
+            && xhttp_range_max(value.get("max-connections"))? > 0)
     {
         return None;
     }
