@@ -205,7 +205,12 @@ pub fn parse_profile_detailed(input: &str) -> Result<ParsedProfile, ProfileError
                 "cloudflare-origin-ca" => {
                     !sing_box::valid_singbox_cloudflare_origin_ca_provider(&Value::Object(provider.clone()))
                 }
-                "acme" | "tailscale" => false,
+                "acme" => {
+                    !sing_box::valid_singbox_acme_certificate_provider(&Value::Object(provider.clone()))
+                }
+                "tailscale" => {
+                    !sing_box::valid_singbox_tailscale_certificate_provider(&Value::Object(provider.clone()))
+                }
                 _ => true,
             }
         }) {
@@ -2841,6 +2846,83 @@ mod tests {
             r#"{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"bad.invalid","port":443,"users":[{"id":"fixture"}]}]},"streamSettings":{"sockopt":"mark"}}]}"#,
         ] {
             assert!(parse_profile(invalid).unwrap().is_empty());
+        }
+    }
+
+    #[cfg(feature = "sing-box")]
+    #[test]
+    fn singbox_acme_and_tailscale_certificate_providers_are_validated_and_archived() {
+        let input = r#"{
+            "outbounds": [],
+            "certificate_providers": [
+                {
+                    "type": "acme",
+                    "tag": "acme-prod",
+                    "domain": ["example.invalid", "*.edge.example.invalid"],
+                    "provider": "zerossl",
+                    "email": "admin@example.invalid",
+                    "key_type": "p256",
+                    "alternative_http_port": 8080,
+                    "external_account": {"key_id": "synthetic-kid", "mac_key": "synthetic-mac"},
+                    "dns01_challenge": {
+                        "provider": "cloudflare",
+                        "ttl": "60s",
+                        "propagation_delay": "5s",
+                        "propagation_timeout": "-1",
+                        "resolvers": ["1.1.1.1", "8.8.8.8"],
+                        "override_domain": "_acme.example.invalid",
+                        "api_token": "synthetic-token",
+                        "zone_token": "synthetic-zone-token"
+                    },
+                    "http_client": {
+                        "version": 3,
+                        "initial_packet_size": 1200,
+                        "disable_path_mtu_discovery": true,
+                        "tls": {"enabled": true, "server_name": "acme.example.invalid"}
+                    }
+                },
+                {
+                    "type": "tailscale",
+                    "tag": "tailscale-cert",
+                    "endpoint": "tailscale-endpoint"
+                },
+                {
+                    "type": "cloudflare-origin-ca",
+                    "tag": "origin-ca",
+                    "domain": ["example.invalid"],
+                    "api_token": "synthetic-token"
+                }
+            ]
+        }"#;
+        let importer = StructuredJsonImporter;
+        let input = ImportInput { name: Some("sing-box-certificate-providers.json"), bytes: input.as_bytes() };
+        let document = importer.import(&input, &ImportOptions::default()).expect("certificate providers should be archived");
+        assert!(document.nodes.is_empty());
+        let profile = document.profile.expect("profile should be archived");
+        let providers = profile.sections["sing-box"].fields["certificate_providers"].as_array().unwrap();
+        assert_eq!(providers.len(), 3);
+        assert_eq!(providers[0]["dns01_challenge"]["provider"], "cloudflare");
+        assert_eq!(providers[0]["http_client"]["initial_packet_size"], 1200);
+        assert_eq!(providers[1]["endpoint"], "tailscale-endpoint");
+        assert_eq!(providers[2]["type"], "cloudflare-origin-ca");
+
+        for malformed in [
+            r#"{"type":"acme","domain":[]}"#,
+            r#"{"type":"acme","domain":"example.invalid","key_type":"rsa8192"}"#,
+            r#"{"type":"acme","domain":"example.invalid","alternative_http_port":65536}"#,
+            r#"{"type":"acme","domain":"example.invalid","external_account":{"key_id":1}}"#,
+            r#"{"type":"acme","domain":"example.invalid","dns01_challenge":{"provider":"unknown"}}"#,
+            r#"{"type":"acme","domain":"example.invalid","dns01_challenge":{"provider":"cloudflare","api_token":true}}"#,
+            r#"{"type":"acme","domain":"example.invalid","dns01_challenge":{"provider":"alidns","api_token":"wrong-provider-field"}}"#,
+            r#"{"type":"acme","domain":"example.invalid","http_client":{"version":3,"max_concurrent_streams":2}}"#,
+            r#"{"type":"tailscale","tag":"ts-cert"}"#,
+            r#"{"type":"tailscale","endpoint":""}"#,
+            r#"{"type":"tailscale","endpoint":"ts-ep","unexpected":true}"#,
+            r#"{"type":"unknown-provider"}"#
+        ] {
+            let invalid = format!(r#"{{"outbounds":[],"certificate_providers":[{malformed}]}}"#);
+            let input = ImportInput { name: Some("invalid-certificate-provider.json"), bytes: invalid.as_bytes() };
+            assert!(importer.import(&input, &ImportOptions::default()).is_err(), "unexpectedly accepted: {malformed}");
         }
     }
 
