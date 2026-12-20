@@ -455,3 +455,8 @@ Share-link importer accepts downloaded Base64-encoded newline-delimited proxy li
 ### v2rayN internal share-link update (2026-12-20)
 
 Added v2rayN URL-safe Base64 JSON internal links for ConfigVersion 4 and supported standalone proxy types. Opaque protocol/transport extra objects are preserved. Policy groups, proxy chains, custom profiles and file-backed outbound configs remain unsupported because the normalized node model cannot safely represent graph/file semantics.
+
+
+### AnyTLS peer query compatibility (2026-12-20)
+
+The generic AnyTLS URI parser maps `peer` to `sni` when explicit SNI is absent, retaining both source query values and giving explicit SNI precedence. This alias is based on v2rayN compatibility evidence, not an official AnyTLS URI standard.
