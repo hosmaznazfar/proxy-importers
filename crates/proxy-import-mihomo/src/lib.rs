@@ -1828,6 +1828,40 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_common_tls_name_and_client_certificate_pair_are_validated() {
+        let valid = r#"proxies:
+  - name: tls-client-cert
+    type: vless
+    server: tls.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    tls: true
+    name-cert-verify: verify.fixture.invalid
+    certificate: "-----BEGIN CERTIFICATE-----\nsynthetic\n-----END CERTIFICATE-----"
+    private-key: /tmp/synthetic-client.key
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(parsed.nodes[0].option("name-cert-verify").and_then(serde_json::Value::as_str), Some("verify.fixture.invalid"));
+
+        for fields in [
+            "certificate: /tmp/client.crt",
+            "private-key: /tmp/client.key",
+            "certificate: 123\n    private-key: /tmp/client.key",
+            "certificate: /tmp/client.crt\n    private-key: ''",
+            "name-cert-verify: []",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-tls-material\n    type: vless\n    server: tls.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    tls: true\n    {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+    }
+
+    #[test]
     fn mihomo_common_ip_version_values_are_validated_and_preserved() {
         for version in ["dual", "ipv4", "ipv6", "ipv4-prefer", "ipv6-prefer"] {
             let yaml = format!(
