@@ -376,3 +376,11 @@ The VMess-only `mkcp` and `mekya` network values now validate their matching opt
 ### Mihomo XHTTP receive-buffer boundary correction — 2026-12-20
 
 Aligned root and nested `download-settings.max-receive-buffer-per-stream` validation with the documented `0..=2147483647` range. The regression case `2147483648` must be rejected; this corrects an overly permissive signed-64-bit check. Maintainer verification pending.
+
+## Structured outbound dial and socket schema audit — Steps 121–150 (2026-12-20)
+
+The sing-box v1.14.10 outbound importer now validates shared DialerOptions fields: detour/interface/namespace strings, bind and reuse booleans, uint32 routing marks (decimal or hexadecimal), Go duration fields, TCP/UDP flags, string/object domain resolver forms, resolver strategy and interface-network enums, and documented network-strategy/bind conflicts. The original source values remain in typed options. The address-wrapper semantics of \`inet4_bind_address\` and \`inet6_bind_address\` remain outside this validation claim.
+
+The Xray v26.11.9 stream \`sockopt\` object now receives typed validation for signed int32 socket values, boolean/string fields, TCP Fast Open's boolean/numeric representation, domain and address/port strategy enums, Happy Eyeballs limits, custom socket option string members, and trusted X-Forwarded-For arrays. The complete object remains preserved as \`xraySockopt\`. Kernel algorithm availability, platform support, privileges and runtime effects are not tested or activated.
+
+Implementation commits: sing-box \`5ff24437\`; Xray \`bb70b0cf\`. Focused regressions are committed. Maintainer formatting, focused tests, workspace tests and warning-denied Clippy remain pending.
