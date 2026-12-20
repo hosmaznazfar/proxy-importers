@@ -1038,3 +1038,14 @@ The SS parser now percent-decodes URI query components once without converting l
 Pinned source: [official SIP008 Online Configuration Delivery specification](https://shadowsocks.org/doc/sip008.html) and [SIP008ext proposal](https://github.com/shadowsocks/shadowsocks-org/issues/168).
 
 SIP008 requires version 1 and a servers array, with optional bytes_used/bytes_remaining; bytes_remaining is only valid when bytes_used is present. The specification explicitly permits custom fields at root and server level. The importer continues accepting legacy documents with an omitted version for compatibility, but rejects an explicitly unsupported version, malformed counters and bytes_remaining without bytes_used. Server IDs are valid UUIDs when present; duplicate IDs are rejected case-insensitively. The full SIP008 root object, including unknown root/server custom fields and SIP008ext protocol arrays, is archived as profile data. The importer converts only the standard Shadowsocks `servers` array; non-empty extension `*_servers` arrays are preserved and reported as skipped rather than silently discarded.
+
+
+## Standard VMess URI links — Steps 1081–1110
+
+Pinned evidence:
+- [Xray-core VMess share-link discussion](https://github.com/XTLS/Xray-core/discussions/716)
+- [v2rayN VmessFmt](https://github.com/2dust/v2rayN/blob/master/v2rayN/ServiceLib/Handler/Fmt/VmessFmt.cs)
+- [v2rayN VMess URI tests](https://github.com/2dust/v2rayN/blob/master/v2rayN/ServiceLib.Tests/Fmt/VmessFmtTests.cs)
+- [v2rayN VMess security list](https://github.com/2dust/v2rayN/blob/master/v2rayN/ServiceLib/Global.cs)
+
+The parser now supports both legacy Base64 JSON `vmess://` links and standard `vmess://uuid@host:port?...#name` links. Standard URI query values are percent-decoded once with literal plus preserved. The `encryption` parameter is VMess cipher security, distinct from `security` transport TLS/REALITY; the v2rayN supported values are aes-128-gcm, chacha20-poly1305, auto, none and zero. Missing/unknown encryption follows v2rayN behavior and normalizes to auto, retaining an unknown source value separately. SNI, ALPN, fingerprint, transport host/path and other query values remain source-native options.
