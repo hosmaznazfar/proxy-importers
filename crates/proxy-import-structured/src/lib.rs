@@ -259,6 +259,12 @@ pub fn parse_profile_detailed(input: &str) -> Result<ParsedProfile, ProfileError
         return Err(ProfileError::InvalidProfileSection);
     }
     #[cfg(feature = "sing-box")]
+    if root.get("experimental").is_some_and(|value| {
+        value.as_object().is_none_or(|value| !sing_box::valid_singbox_experimental_options(&Value::Object(value.clone())))
+    }) {
+        return Err(ProfileError::InvalidProfileSection);
+    }
+    #[cfg(feature = "sing-box")]
     if let Some(namespaces) = root.get("network_namespaces") {
         let namespaces = namespaces.as_array().ok_or(ProfileError::InvalidProfileSection)?;
         let mut tags = std::collections::BTreeSet::new();
@@ -2917,6 +2923,80 @@ mod tests {
             r#"{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"bad.invalid","port":443,"users":[{"id":"fixture"}]}]},"streamSettings":{"sockopt":"mark"}}]}"#,
         ] {
             assert!(parse_profile(invalid).unwrap().is_empty());
+        }
+    }
+
+    #[cfg(feature = "sing-box")]
+    #[test]
+    fn singbox_experimental_options_are_validated_and_archived() {
+        let valid = r#"{
+            "outbounds": [],
+            "experimental": {
+                "cache_file": {
+                    "enabled": true,
+                    "path": "/tmp/sing-box-cache.db",
+                    "cache_id": "fixture",
+                    "store_fakeip": true,
+                    "rdrc_timeout": "7d",
+                    "store_dns": true
+                },
+                "clash_api": {
+                    "external_controller": "127.0.0.1:9090",
+                    "external_ui": "dashboard",
+                    "external_ui_download_url": "https://example.invalid/ui.zip",
+                    "external_ui_download_detour": "direct",
+                    "secret": "synthetic-secret",
+                    "default_mode": "Rule",
+                    "access_control_allow_origin": ["http://127.0.0.1", "https://dashboard.example.invalid"],
+                    "access_control_allow_private_network": true,
+                    "store_selected": true
+                },
+                "v2ray_api": {
+                    "listen": "127.0.0.1:8080",
+                    "stats": {
+                        "enabled": true,
+                        "inbounds": ["socks-in"],
+                        "outbounds": ["proxy-out"],
+                        "users": ["fixture-user"]
+                    }
+                },
+                "debug": {
+                    "listen": "127.0.0.1:6060",
+                    "gc_percent": 100,
+                    "max_stack": 10000000,
+                    "max_threads": 1000,
+                    "panic_on_fault": false,
+                    "trace_back": "all",
+                    "memory_limit": 1073741824,
+                    "oom_killer": false
+                }
+            }
+        }"#;
+        let importer = StructuredJsonImporter;
+        let input = ImportInput { name: Some("sing-box-experimental.json"), bytes: valid.as_bytes() };
+        let document = importer.import(&input, &ImportOptions::default()).expect("experimental sections should be archived");
+        let profile = document.profile.expect("profile should be archived");
+        let experimental = &profile.sections["sing-box"].fields["experimental"];
+        assert_eq!(experimental["cache_file"]["store_dns"], true);
+        assert_eq!(experimental["clash_api"]["default_mode"], "Rule");
+        assert_eq!(experimental["v2ray_api"]["stats"]["outbounds"][0], "proxy-out");
+        assert_eq!(experimental["debug"]["max_threads"], 1000);
+
+        for malformed in [
+            r#"{"outbounds":[],"experimental":[]}"#,
+            r#"{"outbounds":[],"experimental":{"cache_file":{"enabled":"yes"}}}"#,
+            r#"{"outbounds":[],"experimental":{"cache_file":{"rdrc_timeout":"forever"}}}"#,
+            r#"{"outbounds":[],"experimental":{"cache_file":{"unexpected":true}}}"#,
+            r#"{"outbounds":[],"experimental":{"clash_api":{"access_control_allow_origin":[1]}}}"#,
+            r#"{"outbounds":[],"experimental":{"clash_api":{"access_control_allow_private_network":"yes"}}}"#,
+            r#"{"outbounds":[],"experimental":{"v2ray_api":{"stats":{"enabled":"yes"}}}}"#,
+            r#"{"outbounds":[],"experimental":{"v2ray_api":{"stats":{"users":[1]}}}}"#,
+            r#"{"outbounds":[],"experimental":{"debug":{"max_threads":"many"}}}"#,
+            r#"{"outbounds":[],"experimental":{"debug":{"memory_limit":-1}}}"#,
+            r#"{"outbounds":[],"experimental":{"unknown":true}}"#
+        ] {
+            let input = ImportInput { name: Some("invalid-sing-box-experimental.json"), bytes: malformed.as_bytes() };
+            assert!(importer.import(&input, &ImportOptions::default()).is_err(), "unexpectedly accepted: {malformed}");
         }
     }
 
