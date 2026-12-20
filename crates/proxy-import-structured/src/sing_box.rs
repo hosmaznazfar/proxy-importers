@@ -1528,8 +1528,11 @@ mod singbox_tls_schema_tests {
             "uuid": "synthetic-tls-disabled",
             "tls": {
                 "enabled": false,
+                "engine": "apple",
                 "insecure": true,
                 "disable_sni": true,
+                "fragment": true,
+                "ech": {"enabled": true},
                 "utls": {"enabled": false, "fingerprint": "chrome"},
                 "reality": {"enabled": false, "public_key": "synthetic-public-key", "short_id": "a1b2"}
             }
