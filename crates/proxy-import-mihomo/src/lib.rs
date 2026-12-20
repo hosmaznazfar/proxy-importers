@@ -2439,7 +2439,7 @@ mod tests {
     mekya-opts:
       url: https://mekya.fixture.invalid:443/path
       max-write-delay: 80
-      max-request-size: 96000
+      max-request-size: 4294967296
       polling-interval-initial: 200
       h2-pool-size: 8
       kcp:
@@ -2463,6 +2463,10 @@ mod tests {
         assert_eq!(
             parsed.nodes[0].option("mekya_opts").unwrap()["h2-pool-size"],
             8
+        );
+        assert_eq!(
+            parsed.nodes[0].option("mekya_opts").unwrap()["max-request-size"],
+            4294967296_u64
         );
 
         for fields in [
