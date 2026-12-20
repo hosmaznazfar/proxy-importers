@@ -1046,6 +1046,106 @@ pub(super) fn valid_singbox_wireguard_endpoint(value: &Value) -> bool {
     !(detour_active && listen_port_active)
 }
 
+
+fn valid_singbox_tailscale_ssh_server(value: &Value) -> bool {
+    match value {
+        Value::Bool(_) => true,
+        Value::Object(options) => {
+            has_only_keys(
+                value,
+                &["enabled", "disable_pty", "disable_sftp", "disable_forwarding"],
+            ) && ["enabled", "disable_pty", "disable_sftp", "disable_forwarding"]
+                .iter()
+                .all(|key| optional_bool(options.get(*key)))
+        }
+        _ => false,
+    }
+}
+
+pub(super) fn valid_singbox_tailscale_endpoint(value: &Value) -> bool {
+    let allowed = [
+        "type", "tag", "state_directory", "auth_key", "control_url", "ephemeral",
+        "hostname", "accept_routes", "exit_node", "exit_node_allow_lan_access",
+        "advertise_routes", "advertise_exit_node", "advertise_tags", "listen_port",
+        "relay_server_port", "relay_server_static_endpoints", "system_interface",
+        "system_interface_name", "system_interface_mtu", "udp_timeout", "ssh_server",
+        "taildrop_directory", "detour", "bind_interface", "inet4_bind_address",
+        "inet6_bind_address", "bind_address_no_port", "protect_path", "routing_mark",
+        "reuse_addr", "netns", "connect_timeout", "tcp_fast_open", "tcp_multi_path",
+        "disable_tcp_keep_alive", "tcp_keep_alive", "tcp_keep_alive_interval",
+        "udp_fragment", "domain_resolver", "network_strategy", "network_type",
+        "fallback_network_type", "fallback_delay", "domain_strategy",
+    ];
+    if !has_only_keys(value, &allowed)
+        || value.get("type").and_then(Value::as_str) != Some("tailscale")
+        || value.get("tag").is_some_and(|tag| !tag.is_string())
+        || !valid_singbox_dial_fields(value)
+        || [
+            "state_directory", "auth_key", "control_url", "hostname", "exit_node",
+            "system_interface_name", "taildrop_directory",
+        ]
+        .iter()
+        .any(|key| !optional_string(value.get(*key)))
+        || [
+            "ephemeral", "accept_routes", "exit_node_allow_lan_access",
+            "advertise_exit_node", "system_interface",
+        ]
+        .iter()
+        .any(|key| !optional_bool(value.get(*key)))
+        || value.get("advertise_routes").is_some_and(|routes| {
+            routes.as_array().is_none_or(|routes| {
+                routes.iter().any(|route| !valid_singbox_prefix(route))
+            })
+        })
+        || !valid_singbox_listable_strings(value.get("advertise_tags"))
+        || value.get("listen_port").is_some_and(|port| {
+            port.as_u64().is_none_or(|port| port > u16::MAX as u64)
+        })
+        || value.get("relay_server_port").is_some_and(|port| {
+            !port.is_null() && port.as_u64().is_none_or(|port| port > u16::MAX as u64)
+        })
+        || value.get("relay_server_static_endpoints").is_some_and(|items| {
+            items.as_array().is_none_or(|items| {
+                items.iter().any(|item| {
+                    item.as_str().is_none_or(|item| item.parse::<std::net::SocketAddr>().is_err())
+                })
+            })
+        })
+        || value.get("system_interface_mtu").is_some_and(|mtu| {
+            mtu.as_u64().is_none_or(|mtu| mtu > u32::MAX as u64)
+        })
+        || value.get("udp_timeout").is_some_and(|timeout| {
+            !(timeout.as_u64().is_some_and(|timeout| timeout <= u32::MAX as u64)
+                || timeout.as_str().is_some_and(valid_go_duration_text))
+        })
+        || value.get("ssh_server").is_some_and(|ssh| {
+            !valid_singbox_tailscale_ssh_server(ssh)
+        })
+    {
+        return false;
+    }
+    let advertises_default_route = value
+        .get("advertise_routes")
+        .and_then(Value::as_array)
+        .is_some_and(|routes| {
+            routes.iter().any(|route| {
+                matches!(
+                    route.as_str(),
+                    Some("0.0.0.0/0" | "::/0")
+                )
+            })
+        });
+    let advertises_exit_node = value
+        .get("advertise_exit_node")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let uses_exit_node = value
+        .get("exit_node")
+        .and_then(Value::as_str)
+        .is_some_and(|exit_node| !exit_node.is_empty());
+    !advertises_default_route && !(advertises_exit_node && uses_exit_node)
+}
+
 fn parse_singbox_tls(value: Option<&Value>) -> Option<Vec<OptionEntry>> {
     let Some(tls) = value else {
         return Some(Vec::new());
