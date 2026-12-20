@@ -1219,8 +1219,11 @@ mod tests {
             "reserved: [1, 2, 256]",
             "unexpected: true",
         ] {
+            let port = if peer_fields.starts_with("port:") { "" } else { "        port: 51820\n" };
+            let public_key = if peer_fields.starts_with("public-key:") { "" } else { "        public-key: synthetic-peer\n" };
+            let allowed_ips = if peer_fields.starts_with("allowed-ips:") { "" } else { "        allowed-ips: [0.0.0.0/0]\n" };
             let yaml = format!(
-                "proxies:\n  - name: invalid-wg\n    type: wireguard\n    ip: 10.0.0.2/32\n    private-key: synthetic-private-key\n    peers:\n      - server: peer.fixture.invalid\n        port: 51820\n        public-key: synthetic-peer\n        allowed-ips: [0.0.0.0/0]\n        {peer_fields}\n"
+                "proxies:\n  - name: invalid-wg\n    type: wireguard\n    ip: 10.0.0.2/32\n    private-key: synthetic-private-key\n    peers:\n      - server: peer.fixture.invalid\n{port}{public_key}{allowed_ips}        {peer_fields}\n"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert!(parsed.nodes.is_empty(), "{peer_fields}");
@@ -1535,7 +1538,7 @@ mod tests {
         assert!(parsed.skipped.is_empty());
         assert_eq!(parsed.nodes[0].option("flow").unwrap(), "xtls-rprx-vision");
         assert_eq!(parsed.nodes[0].option("encryption").unwrap(), "");
-        assert_eq!(parsed.nodes[1].option("alterId").unwrap(), 16);
+        assert_eq!(parsed.nodes[1].option("aid").unwrap(), 16);
         assert_eq!(parsed.nodes[1].option("global-padding").unwrap(), true);
         assert_eq!(parsed.nodes[1].option("authenticated-length").unwrap(), false);
 
