@@ -569,7 +569,7 @@ Corrected a validator placement defect: `x-padding-bytes`, `uplink-chunk-size`, 
 | 115 | mKCP source preservation | Retain complete validated settings as typed `mkcp_opts`. |
 | 116 | Mihomo VMess Mekya transport ownership | Reject Mekya on non-VMess protocols and require `network: mekya` for `mekya-opts`. |
 | 117 | Mekya URL | Require a non-empty HTTP(S) URL-shaped string without whitespace/control injection. |
-| 118 | Mekya scalar controls | Validate non-negative bounded integer write-delay, request-size, polling-interval, and H2-pool settings. |
+| 118 | Mekya scalar controls | Validate non-negative signed-64-bit integer write-delay, request-size, polling-interval, and H2-pool settings. |
 | 119 | Mekya nested KCP | Reuse the mKCP schema validator for nested `kcp`. |
 | 120 | Mekya source preservation and regressions | Preserve complete settings and cover malformed, unknown, mismatched, and cross-protocol cases. |
 
