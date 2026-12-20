@@ -3245,7 +3245,7 @@ pub(super) fn valid_singbox_cloudflare_origin_ca_provider(value: &Value) -> bool
         || value.get("requested_validity").is_some_and(|validity| {
             !matches!(validity.as_u64(), Some(0 | 7 | 30 | 90 | 365 | 730 | 1095 | 5475))
         })
-        || !valid_singbox_origin_ca_http_client(value.get("http_client"))
+        || !valid_singbox_http_client_options(value.get("http_client"))
     {
         return false;
     }
@@ -3271,12 +3271,12 @@ fn valid_singbox_cloudflare_origin_ca_domain(domain: &str) -> bool {
     true
 }
 
-fn valid_singbox_origin_ca_http_client(value: Option<&Value>) -> bool {
+fn valid_singbox_http_client_options(value: Option<&Value>) -> bool {
     let Some(value) = value else {
         return true;
     };
     if let Some(tag) = value.as_str() {
-        return !tag.is_empty();
+        return !tag.trim().is_empty();
     }
     let allowed = [
         "tag", "engine", "version", "disable_version_fallback", "headers",
@@ -3294,43 +3294,62 @@ fn valid_singbox_origin_ca_http_client(value: Option<&Value>) -> bool {
         || !valid_singbox_tls_enum(value.get("engine"), &["", "go", "apple"])
         || value.get("version").is_some_and(|version| !matches!(version.as_i64(), Some(0..=3)))
         || !optional_bool(value.get("disable_version_fallback"))
-        || value.get("headers").is_some_and(|headers| {
-            headers.as_object().is_none_or(|headers| headers.values().any(|header| match header {
-                Value::String(_) => false,
-                Value::Array(items) => items.iter().any(|item| !item.is_string()),
-                _ => true,
-            }))
-        })
+        || !valid_singbox_headers(value.get("headers"))
         || !valid_go_duration(value.get("idle_timeout"))
         || !valid_go_duration(value.get("keep_alive_period"))
         || ["stream_receive_window", "connection_receive_window"].iter().any(|key| {
-            value.get(*key).is_some_and(|window| {
-                !window.is_string() && window.as_u64().is_none()
-            })
+            value.get(*key).is_some_and(|window| !window.is_string() && window.as_u64().is_none())
         })
         || ["max_concurrent_streams", "initial_packet_size"].iter().any(|key| {
             value.get(*key).is_some_and(|number| number.as_i64().is_none())
         })
         || !optional_bool(value.get("disable_path_mtu_discovery"))
+        || ["inet4_bind_address", "inet6_bind_address"].iter().any(|key| {
+            value.get(*key).is_some_and(|address| !optional_string(Some(address)))
+        })
         || !valid_singbox_dial_fields(value)
-        || !valid_singbox_origin_ca_http_tls(value.get("tls"))
+        || !valid_singbox_http_client_tls(value.get("engine").and_then(Value::as_str), value.get("tls"))
     {
         return false;
     }
+
     let version = value.get("version").and_then(Value::as_i64).unwrap_or(2);
-    if value.get("engine").and_then(Value::as_str) == Some("apple") {
-        let has_v2 = ["idle_timeout", "keep_alive_period", "stream_receive_window", "connection_receive_window", "max_concurrent_streams", "initial_packet_size", "disable_path_mtu_discovery"].iter().any(|key| value.get(*key).is_some());
-        if version != 2 || value.get("disable_version_fallback").is_some() || has_v2 {
-            return false;
-        }
-    }
-    if version == 1 {
-        !["idle_timeout", "keep_alive_period", "stream_receive_window", "connection_receive_window", "max_concurrent_streams", "initial_packet_size", "disable_path_mtu_discovery"].iter().any(|key| value.get(*key).is_some())
-    } else if version == 3 {
-        !["idle_timeout", "keep_alive_period", "stream_receive_window", "connection_receive_window", "max_concurrent_streams"].iter().any(|key| value.get(*key).is_some())
+    let has_http2_fields = [
+        "idle_timeout", "keep_alive_period", "stream_receive_window",
+        "connection_receive_window", "max_concurrent_streams",
+    ].iter().any(|key| value.get(*key).is_some());
+    let has_quic_fields = ["initial_packet_size", "disable_path_mtu_discovery"]
+        .iter().any(|key| value.get(*key).is_some());
+
+    match version {
+        1 => !has_http2_fields && !has_quic_fields,
+        2 => !has_quic_fields,
+        3 => true,
+        _ => false,
+    } && if value.get("engine").and_then(Value::as_str) == Some("apple") {
+        value.get("version").is_none()
+            && value.get("disable_version_fallback").is_none()
+            && !has_http2_fields
+            && !has_quic_fields
     } else {
-        !["initial_packet_size", "disable_path_mtu_discovery"].iter().any(|key| value.get(*key).is_some())
+        true
     }
+}
+
+fn valid_singbox_http_client_tls(engine: Option<&str>, value: Option<&Value>) -> bool {
+    if parse_singbox_tls(value).is_none() {
+        return false;
+    }
+    if engine != Some("apple") {
+        return true;
+    }
+    let Some(value) = value else {
+        return true;
+    };
+    has_only_keys(value, &[
+        "enabled", "server_name", "insecure", "min_version", "max_version",
+        "certificate", "certificate_path", "certificate_public_key_sha256",
+    ])
 }
 
 fn valid_singbox_origin_ca_http_tls(value: Option<&Value>) -> bool {
@@ -3387,7 +3406,7 @@ pub(super) fn valid_singbox_acme_certificate_provider(value: &Value) -> bool {
         || !valid_singbox_acme_external_account(value.get("external_account"))
         || !valid_singbox_acme_dns01(value.get("dns01_challenge"))
         || !valid_singbox_tls_enum(value.get("key_type"), &["", "ed25519", "p256", "p384", "rsa2048", "rsa4096"])
-        || !valid_singbox_origin_ca_http_client(value.get("http_client"))
+        || !valid_singbox_http_client_options(value.get("http_client"))
     {
         return false;
     }
