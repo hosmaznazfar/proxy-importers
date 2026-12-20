@@ -1828,6 +1828,38 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_jls_options_require_tls_and_credentials() {
+        let valid = r#"proxies:
+  - name: jls
+    type: vless
+    server: jls.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    tls: true
+    jls-opts:
+      username: synthetic-user
+      password: synthetic-password
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
+        for fields in [
+            "tls: false\n    jls-opts:\n      username: synthetic\n      password: synthetic",
+            "tls: true\n    jls-opts:\n      username: synthetic",
+            "tls: true\n    jls-opts:\n      username: ''\n      password: synthetic",
+            "tls: true\n    jls-opts:\n      username: synthetic\n      password: synthetic\n      extra: true",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-jls\n    type: vless\n    server: jls.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+    }
+
+    #[test]
     fn mihomo_restls_options_require_tls_and_validate_fields() {
         let valid = r#"proxies:
   - name: restls
