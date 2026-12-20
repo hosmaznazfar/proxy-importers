@@ -1077,3 +1077,10 @@ TUIC URI userinfo is split once into UUID/username and password, retained in ide
 Pinned evidence: [v2rayN Hysteria2Fmt](https://github.com/2dust/v2rayN/blob/master/v2rayN/ServiceLib/Handler/Fmt/Hysteria2Fmt.cs).
 
 The parser now maps `insecure=1` to boolean `insecure=true`; maps `pinSHA256` to `cert_sha256` when `pcs` is absent; and follows v2rayN behavior by enabling insecure when that fallback pin is used. Explicit `pcs` takes precedence over `pinSHA256` and does not itself imply insecure. `obfs-password`, `mport`, and Gecko packet-size options receive canonical aliases; colon separators in mport are normalized to hyphens. When `obfs=gecko`, absent minimum/maximum packet sizes default to 512/1200. Original URI query entries remain preserved. No certificate pin is verified and no Hysteria connection is made.
+
+
+## Hysteria v1 URI defaults and compatibility — Steps 1231–1260
+
+Pinned source: [official Hysteria v1 URI Scheme](https://v1.hysteria.network/docs/uri-scheme/).
+
+The Hysteria v1 URI scheme uses query `auth`, optional `protocol` defaulting to `udp`, required positive `upmbps`/`downmbps`, optional `peer` (TLS SNI), `insecure=1`, ALPN, and optional `obfs=xplus` with `obfsParam`. The parser now applies the udp default, normalizes `peer` to SNI, bandwidth and obfs aliases, and maps insecure=1 to boolean true. It also accepts common `up`/`down` aliases. The importer warns when required bandwidth is missing/non-positive or protocol/obfs values are outside the documented set; source values remain preserved. Hysteria v1 is distinct from Hysteria2, and no QUIC connection is attempted.
