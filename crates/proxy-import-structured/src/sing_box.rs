@@ -375,7 +375,7 @@ fn parse_singbox_transport(value: Option<&Value>, protocol: Protocol) -> Option<
             "max_early_data",
             "early_data_header_name",
         ][..],
-        "grpc" => &["type", "service_name"][..],
+        "grpc" => &["type", "service_name", "idle_timeout", "ping_timeout", "permit_without_stream"][..],
         "http" | "h2" => &["type", "path", "host", "method", "headers", "idle_timeout", "ping_timeout"][..],
         "httpupgrade" => &["type", "host", "path", "headers"][..],
         _ => return None,
@@ -424,10 +424,22 @@ fn parse_singbox_transport(value: Option<&Value>, protocol: Protocol) -> Option<
             push_string_option(&mut entries, "eh", object.get("early_data_header_name"));
         }
         "grpc" => {
-            if !optional_string(object.get("service_name")) {
+            if !optional_string(object.get("service_name"))
+                || !optional_string(object.get("idle_timeout"))
+                || !optional_string(object.get("ping_timeout"))
+                || !optional_bool(object.get("permit_without_stream"))
+            {
                 return None;
             }
             push_string_option(&mut entries, "serviceName", object.get("service_name"));
+            push_string_option(&mut entries, "grpc_idle_timeout", object.get("idle_timeout"));
+            push_string_option(&mut entries, "grpc_ping_timeout", object.get("ping_timeout"));
+            if let Some(value) = object.get("permit_without_stream") {
+                entries.push(OptionEntry {
+                    key: "grpc_permit_without_stream".into(),
+                    value: value.clone(),
+                });
+            }
         }
         "http" | "h2" => {
             if !optional_string(object.get("path"))
