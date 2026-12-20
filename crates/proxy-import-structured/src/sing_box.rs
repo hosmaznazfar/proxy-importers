@@ -433,12 +433,24 @@ fn valid_singbox_dial_fields(value: &Value) -> bool {
         && value.get("routing_mark").is_none_or(|mark| match mark {
             Value::Number(number) => number.as_u64().is_some_and(|number| number <= u32::MAX as u64),
             Value::String(text) => {
-                let digits = text.strip_prefix("0x").or_else(|| text.strip_prefix("0X"));
-                if let Some(digits) = digits {
-                    !digits.is_empty() && u32::from_str_radix(digits, 16).is_ok()
+                let (radix, digits) = if let Some(digits) =
+                    text.strip_prefix("0x").or_else(|| text.strip_prefix("0X"))
+                {
+                    (16, digits)
+                } else if let Some(digits) =
+                    text.strip_prefix("0b").or_else(|| text.strip_prefix("0B"))
+                {
+                    (2, digits)
+                } else if let Some(digits) =
+                    text.strip_prefix("0o").or_else(|| text.strip_prefix("0O"))
+                {
+                    (8, digits)
+                } else if text.len() > 1 && text.starts_with('0') {
+                    (8, &text[1..])
                 } else {
-                    text.parse::<u32>().is_ok()
-                }
+                    (10, text.as_str())
+                };
+                !digits.is_empty() && u32::from_str_radix(digits, radix).is_ok()
             }
             _ => false,
         })
@@ -2196,6 +2208,11 @@ mod singbox_tls_schema_tests {
             "domain_strategy": "as_is"
         });
         let parsed = parse_singbox(&valid).expect("valid dial fields");
+        for mark in ["1234", "0o2322", "0b10011010010", "012322"] {
+            let mut marked = valid.clone();
+            marked["routing_mark"] = serde_json::json!(mark);
+            assert!(parse_singbox(&marked).is_some(), "{mark}");
+        }
         for (key, expected) in [
             ("detour", serde_json::json!("proxy-upstream")),
             ("routing_mark", serde_json::json!("0x1234")),
