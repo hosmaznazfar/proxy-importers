@@ -891,7 +891,7 @@ mod singbox_tls_schema_tests {
                     "config": ["synthetic-ech-config"],
                     "query_server_name": "ech.fixture.invalid"
                 },
-                "certificate_public_key_sha256": ["c3ludGhldGljLXBpbg=="],
+                "certificate_public_key_sha256": ["AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="],
                 "utls": {"enabled": true, "fingerprint": "chrome"},
                 "reality": {"enabled": true, "public_key": "synthetic-reality-public-key", "short_id": "a1b2"}
             }
@@ -1023,8 +1023,8 @@ mod singbox_tls_schema_tests {
             "tls": {
                 "enabled": true,
                 "certificate_sha256": [
-                    "synthetic-certificate-sha256-a",
-                    "synthetic-certificate-sha256-b"
+                    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+                    "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
                 ]
             }
         });
@@ -1038,14 +1038,16 @@ mod singbox_tls_schema_tests {
         );
 
         let mut scalar = base.clone();
-        scalar["tls"]["certificate_sha256"] = Value::String("synthetic-certificate-sha256".into());
+        scalar["tls"]["certificate_sha256"] = Value::String("AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=".into());
         let parsed = parse_singbox(&scalar).expect("listable scalar certificate pin");
         assert_eq!(
             parsed.option("tls_certificate_sha256"),
-            Some(&Value::String("synthetic-certificate-sha256".into()))
+            Some(&Value::String("AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=".into()))
         );
 
         for invalid in [
+            Value::String("YWJj".into()),
+            serde_json::json!(["AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", "short"]),
             Value::Bool(true),
             serde_json::json!(["valid", 7]),
             serde_json::json!({"pin": "invalid-shape"}),
