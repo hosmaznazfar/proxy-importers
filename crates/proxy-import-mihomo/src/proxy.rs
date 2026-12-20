@@ -617,15 +617,29 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         push_string_option(&mut entries, "eh", ws.get("early-data-header-name"));
     }
     if let Some(grpc) = v.get("grpc-opts") {
-        if !optional_string(grpc.get("grpc-service-name"))
+        if v.get("network").and_then(Value::as_str) != Some("grpc")
+            || !optional_string(grpc.get("grpc-service-name"))
             || !optional_string(grpc.get("grpc-mode"))
-            || !has_only_keys(grpc, &["grpc-service-name", "grpc-mode"])
+            || !optional_string(grpc.get("grpc-user-agent"))
+            || !has_only_keys(
+                grpc,
+                &[
+                    "grpc-service-name", "grpc-mode", "grpc-user-agent", "ping-interval",
+                    "max-connections", "min-streams", "max-streams",
+                ],
+            )
+            || ["ping-interval", "max-connections", "min-streams", "max-streams"].into_iter().any(|key| {
+                grpc.get(key).is_some_and(|value| value.as_u64().is_none_or(|number| number > u32::MAX as u64))
+            })
+            || (grpc.get("max-streams").is_some()
+                && (grpc.get("max-connections").is_some() || grpc.get("min-streams").is_some()))
         {
             return None;
         }
         set_transport_type(&mut entries, protocol, "grpc")?;
         push_string_option(&mut entries, "serviceName", grpc.get("grpc-service-name"));
         push_string_option(&mut entries, "mode", grpc.get("grpc-mode"));
+        push_option(&mut entries, "grpc_opts", grpc);
     }
     if let Some(h2) = v.get("h2-opts") {
         if !optional_string(h2.get("path"))
