@@ -506,3 +506,8 @@ Added strict validation for the root certificate store and listable certificate 
 ## sing-box service registry envelope — Steps 601–630 (2026-12-20)
 
 The top-level service array now validates the strict service discriminator/tag envelope against the v1.14.10 registry: API, resolved, SSM API, Hysteria Realm, DERP, OOM killer, and USB/IP server/client. Removed CCM/OCM and unknown types are rejected. Complete nested options remain archived but service-specific schemas are not yet audited. Optional build-tag availability is not inferred. No service is started. Local maintainer verification pending. Implementation: `7d746d82`; Clippy style correction: `cb94ae31`.
+
+
+## sing-box experimental root schemas — Steps 631–660 (2026-12-20)
+
+Added strict validation for the v1.14.10 experimental root object and cache-file, Clash API, V2Ray API statistics, and debug subsections. Deprecated fields accepted by the tagged option structs remain type-checked and preserved. Import does not start API listeners, create cache files or alter runtime debug settings. Local maintainer verification pending. Implementation: `567325a7`; dispatch/regression: `b76781ba`.
