@@ -1676,6 +1676,14 @@ mod tests {
             "download-settings: { headers: { X-Test: [one, two] } }",
             "download-settings: { reuse-settings: { unknown: true } }",
             "unknown-xhttp-option: true",
+            "x-padding-bytes: \"100-50\"",
+            "sc-max-each-post-bytes: \"0\"",
+            "sc-min-posts-interval-ms: \"bad\"",
+            "uplink-chunk-size: \"10-5\"",
+            "session-length: \"0-32\"",
+            "session-table: unknown",
+            "reuse-settings: { max-concurrency: \"32-16\" }",
+            "download-settings: { reuse-settings: { h-max-request-times: \"bad\" } }",
         ] {
             let yaml = format!(
                 "proxies:\n  - name: invalid-xhttp-extended\n    type: vless\n    server: xhttp.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    network: xhttp\n    xhttp-opts:\n      {fields}\n"
