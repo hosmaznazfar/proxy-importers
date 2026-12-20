@@ -124,6 +124,22 @@ pub fn parse_profile_detailed(input: &str) -> Result<ParsedProfile, ProfileError
         return Err(ProfileError::InvalidProfileSection);
     }
     #[cfg(feature = "sing-box")]
+    if ["log", "ntp", "certificate"]
+        .into_iter()
+        .any(|key| root.get(key).is_some_and(|value| !value.is_object()))
+        || ["certificate_providers", "http_clients", "network_namespaces", "services"]
+            .into_iter()
+            .any(|key| {
+                root.get(key).is_some_and(|value| {
+                    value
+                        .as_array()
+                        .is_none_or(|items| items.len() > MAX_OUTBOUND_ENTRIES)
+                })
+            })
+    {
+        return Err(ProfileError::InvalidProfileSection);
+    }
+    #[cfg(feature = "sing-box")]
     if root.get("dns").is_some_and(|dns| !dns.is_object()) {
         return Err(ProfileError::InvalidProfileSection);
     }
@@ -168,11 +184,22 @@ pub fn parse_profile_detailed(input: &str) -> Result<ParsedProfile, ProfileError
                 outbounds.extend(items.iter());
             } else if let Some(items) = object.get("servers").and_then(Value::as_array) {
                 outbounds.extend(items.iter());
-            } else if object.contains_key("endpoints")
-                || object.contains_key("inbounds")
-                || object.contains_key("route")
-                || object.contains_key("dns")
-                || object.contains_key("experimental")
+            } else if [
+                "endpoints",
+                "inbounds",
+                "route",
+                "dns",
+                "experimental",
+                "log",
+                "ntp",
+                "certificate",
+                "certificate_providers",
+                "http_clients",
+                "network_namespaces",
+                "services",
+            ]
+            .into_iter()
+            .any(|key| object.contains_key(key))
             {
                 // These root sections have profile-level semantics and are archived
                 // rather than flattened into standalone ProxyNode records.
@@ -397,8 +424,18 @@ fn singbox_profile_metadata(input: &str) -> Option<proxy_import_model::ImportedP
     if let Some(dns) = object.get("dns") {
         fields.insert("dns".into(), dns.clone());
     }
-    if let Some(experimental) = object.get("experimental") {
-        fields.insert("experimental".into(), experimental.clone());
+    for key in [
+        "log",
+        "ntp",
+        "certificate",
+        "certificate_providers",
+        "http_clients",
+        "network_namespaces",
+        "services",
+    ] {
+        if let Some(value) = object.get(key) {
+            fields.insert(key.into(), value.clone());
+        }
     }
     if fields.is_empty() {
         return None;
@@ -1003,6 +1040,64 @@ mod tests {
             r#"{"outbounds":[{"type":"ssh","server":"bad.invalid","dialer_proxy":"other"}]}"#,
         ] {
             assert!(parse_profile(invalid).unwrap().is_empty());
+        }
+    }
+
+    #[test]
+    fn singbox_non_outbound_root_sections_are_archived_without_flattening() {
+        let input = r#"{
+            "log": {"level": "warn"},
+            "ntp": {"enabled": true, "server": "time.fixture.invalid"},
+            "certificate": {"store": "mozilla"},
+            "certificate_providers": [{"type": "acme", "tag": "provider"}],
+            "http_clients": [{"engine": "go", "headers": {"X-Trace": "synthetic"}}],
+            "network_namespaces": [{"name": "isolated"}],
+            "services": [{"type": "derp", "tag": "service"}]
+        }"#;
+        let parsed = parse_profile_detailed(input).unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert!(parsed.skipped.is_empty());
+        let bytes = input.as_bytes();
+        let document = StructuredJsonImporter
+            .import(
+                &ImportInput {
+                    name: Some("profile.json"),
+                    bytes,
+                },
+                &ImportOptions::default(),
+            )
+            .unwrap();
+        let fields = &document.profile.unwrap().sections["sing-box"].fields;
+        for key in [
+            "log",
+            "ntp",
+            "certificate",
+            "certificate_providers",
+            "http_clients",
+            "network_namespaces",
+            "services",
+        ] {
+            assert!(fields.contains_key(key), "missing {key}");
+        }
+    }
+
+    #[test]
+    fn singbox_non_outbound_root_sections_require_documented_container_types() {
+        for (key, value) in [
+            ("log", serde_json::json!([])),
+            ("ntp", serde_json::json!("enabled")),
+            ("certificate", serde_json::json!([])),
+            ("certificate_providers", serde_json::json!({})),
+            ("http_clients", serde_json::json!({})),
+            ("network_namespaces", serde_json::json!({})),
+            ("services", serde_json::json!({})),
+        ] {
+            let input = serde_json::json!({key: value});
+            assert_eq!(
+                parse_profile_detailed(&input.to_string()).unwrap_err(),
+                ProfileError::InvalidProfileSection,
+                "{key}"
+            );
         }
     }
 
