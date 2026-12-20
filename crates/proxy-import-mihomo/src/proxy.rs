@@ -1033,8 +1033,25 @@ fn valid_hysteria_fields(v: &Value) -> Option<()> {
             return None;
         }
     }
-    for key in ["hop-interval", "recv-window-conn", "recv-window"] {
-        if v.get(key).is_some_and(|value| value.as_u64().is_none()) {
+    if ["up", "down", "auth", "auth-str", "obfs"].into_iter().any(|key| {
+        v.get(key).is_some_and(|value| {
+            value.as_str().is_none_or(|text| {
+                text.len() > 4096 || text.chars().any(char::is_control)
+                    || (matches!(key, "up" | "down") && text.trim().is_empty())
+            })
+        })
+    }) {
+        return None;
+    }
+    if v.get("hop-interval").is_some_and(|value| {
+        value.as_u64().is_none_or(|seconds| seconds == 0 || seconds > 86_400)
+    }) {
+        return None;
+    }
+    for key in ["recv-window-conn", "recv-window"] {
+        if v.get(key).is_some_and(|value| {
+            value.as_u64().is_none_or(|bytes| bytes > u32::MAX as u64)
+        }) {
             return None;
         }
     }
