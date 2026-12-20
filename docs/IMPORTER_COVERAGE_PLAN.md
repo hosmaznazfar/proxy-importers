@@ -1070,7 +1070,7 @@ Implementation commits: `db804b64`, `bcbc6fcc`, `4eea6fa0`, `459c2491`, `3b916a4
 
 ## Step 18 — sing-box v1.14.10 Cloudflare Origin CA certificate provider (Steps 481–510, 2026-12-20)
 
-**Status:** upstream audit, implementation, synthetic regression coverage, and documentation committed; local maintainer verification pending. Provider data remains profile-only; no credential lookup, HTTP request, key generation, certificate issuance, storage, or renewal is allowed.
+**Status:** upstream audit, implementation, synthetic regression coverage, documentation, formatting, focused regression, structured importer tests, full workspace tests and warning-denied Clippy verified by the maintainer. Provider data remains profile-only; no credential lookup, HTTP request, key generation, certificate issuance, storage, or renewal is allowed.
 
 | Step | Scope | Acceptance focus |
 |---:|---|---|
@@ -1106,3 +1106,5 @@ Implementation commits: `db804b64`, `bcbc6fcc`, `4eea6fa0`, `459c2491`, `3b916a4
 | 510 | Preservation and regression | Archive complete provider data and cover valid, malformed, conflict and version-specific cases. |
 
 Upstream evidence is pinned to `option/origin_ca.go`, `service/origin_ca/service.go`, `option/certificate_provider.go`, `option/http.go`, `option/outbound.go`, `option/tls.go`, and the Cloudflare Origin CA / HTTP Client documentation at v1.14.10. Provider lifecycle and external side effects are not executed.
+
+**Maintainer verification:** the maintainer confirmed formatting, the focused Cloudflare Origin CA provider regression, structured importer tests, full workspace all-target/all-feature tests and warning-denied Clippy passed. Steps 481–510 are verified.
