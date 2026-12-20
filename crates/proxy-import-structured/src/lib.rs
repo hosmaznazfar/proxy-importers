@@ -678,6 +678,91 @@ impl Importer for StructuredJsonImporter {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(feature = "sing-box")]
+    #[test]
+    fn singbox_wireguard_endpoint_schema_is_validated_and_archived() {
+        let input = r#"{
+            "endpoints": [{
+                "type": "wireguard",
+                "tag": "wg-client",
+                "system": false,
+                "name": "wg-fixture",
+                "mtu": 1408,
+                "address": ["10.0.0.2/32", "2001:db8::2/128"],
+                "private_key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+                "listen_port": 51820,
+                "peers": [{
+                    "address": "wg.fixture.invalid",
+                    "port": 51820,
+                    "public_key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+                    "pre_shared_key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+                    "allowed_ips": ["0.0.0.0/0", "::/0"],
+                    "persistent_keepalive_interval": 25,
+                    "reserved": [0, 0, 0]
+                }],
+                "udp_timeout": "30s",
+                "udp_mapping": "endpoint_independent",
+                "udp_filtering": "address_dependent",
+                "udp_nat_max": 4096,
+                "workers": 2
+            }, {
+                "type": "wireguard",
+                "tag": "wg-minimal",
+                "address": "192.0.2.2/32",
+                "private_key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+                "peers": [{
+                    "public_key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+                    "allowed_ips": "192.0.2.0/24"
+                }]
+            }]
+        }"#;
+        let importer = StructuredJsonImporter;
+        let input = ImportInput {
+            name: Some("sing-box-wireguard-endpoints.json"),
+            bytes: input.as_bytes(),
+        };
+        let document = importer
+            .import(&input, &ImportOptions::default())
+            .expect("WireGuard endpoint profile should be retained");
+        assert!(document.nodes.is_empty());
+        let profile = document.profile.expect("profile should be archived");
+        let endpoints = profile.sections["sing-box"].fields["endpoints"]
+            .as_array()
+            .unwrap();
+        assert_eq!(endpoints.len(), 2);
+        assert_eq!(endpoints[0]["type"], "wireguard");
+        assert_eq!(endpoints[0]["peers"][0]["reserved"], serde_json::json!([0, 0, 0]));
+        assert_eq!(endpoints[1]["address"], "192.0.2.2/32");
+
+        for malformed in [
+            r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"]}]}"#,
+            r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/33"],"private_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}]}"#,
+            r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"not-base64"}]}"#,
+            r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","mtu":4294967296}]}"#,
+            r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","listen_port":65536}]}"#,
+            r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","workers":1.5}]}"#,
+            r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","udp_mapping":"symmetric"}]}"#,
+            r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","udp_timeout":"not-a-duration"}]}"#,
+            r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","on_demand":true}]}"#,
+            r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","gso":true}]}"#,
+            r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","detour":"proxy","listen_port":51820}]}"#,
+            r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","peers":[{"public_key":"bad","allowed_ips":["0.0.0.0/0"]}]}]}"#,
+            r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","peers":[{"public_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}] }]}"#,
+            r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","peers":[{"public_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","allowed_ips":["0.0.0.0/0"],"reserved":[1,2]}]}]}"#,
+            r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","peers":[{"public_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","allowed_ips":["0.0.0.0/0"],"persistent_keepalive_interval":65536}]}]}"#,
+        ] {
+            let input = ImportInput {
+                name: Some("malformed-sing-box-wireguard-endpoint.json"),
+                bytes: malformed.as_bytes(),
+            };
+            assert!(
+                importer.import(&input, &ImportOptions::default()).is_err(),
+                "malformed WireGuard endpoint should be rejected: {malformed}"
+            );
+        }
+    }
+
     #[cfg(feature = "sing-box")]
     #[test]
     fn singbox_endpoint_only_profiles_are_archived_without_flattening() {
