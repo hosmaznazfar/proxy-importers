@@ -671,3 +671,8 @@ A final source-semantics pass added explicit wrong-type regressions for sing-box
 
 ECH server-key validation checks the Base64 and length-prefixed envelope, not cryptographic key validity. Certificate material remains unparsed; file existence and key/certificate matching are outside this importer-level check. REALITY server-only configuration fields are not imported as outbound client fields.
 
+
+
+### Steps 151–180 source-review follow-ups
+
+TLS fingerprint validation distinguishes TLS's special `unsafe` allowance from nil-returning random presets; REALITY rejects both. ECH server keys are checked for the tagged length-prefixed record framing after Base64 decoding. An empty REALITY `password` alias is treated as absent and falls back to `publicKey`; conflicting non-empty aliases remain rejected as an importer ambiguity safeguard. The TLS `show` boolean remains accepted for compatibility with the pre-existing parser shape although it is not a field in the tagged TLSConfig struct.
