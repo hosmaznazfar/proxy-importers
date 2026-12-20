@@ -77,3 +77,8 @@ NPVT1 chunk decoding now strips internal ASCII whitespace before choosing an enc
 ### HA Tunnel Plus lock-field boundary
 
 The official app description confirms that .hat is an encrypted text export and that the exporter can lock method settings from inspection/editing. It does not publish a stable JSON schema or exact lock-field names. The importer therefore applies conservative recursive lock detection to known lock/device/expiry key families (including plural device ID and allowed-device lists), rejects non-empty restrictions, and does not claim exhaustive lock-schema coverage. Empty passphrases are treated as missing input. This is a safety gate, not a lock-bypass/decryption expansion.
+
+
+### HTTP Injector EHI framing and lock boundaries
+
+The official HTTP Injector listing documents provider-mode encryption and lock options for device, mobile carrier and expiry. The pinned MIT decoder reference documents the analyzed v6.5.0 length framing and the APK-derived fields configHwid, configLockMobileOperatorId, configExpiryTimestamp, lockModes and lockModesHash. The importer accepts only the unlocked path, now rejects zero-length payload containers at detection, and keeps locked-profile decryption disabled. The official listing confirms product capabilities, not the exact binary schema.

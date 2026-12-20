@@ -292,3 +292,6 @@ Append one entry for each meaningful implementation commit. Record the repositor
 
 
 | 2026-12-20 | Step 12 | HA Tunnel Plus lock/passphrase hardening: treat plural device-ID lists and allowed-device lists as active export restrictions, preserve empty-list compatibility, and require a non-empty user-supplied import passphrase before deriving the AES key | Pending maintainer verification | Official app listing confirms encrypted .hat exports and optional exporter locking; exact lock-field schema remains reverse-engineered and is not claimed complete. |
+
+
+| 2026-12-20 | Step 13 | HTTP Injector EHI framing and lock-field regressions: reject empty payload containers at detection time, test truncation/size boundaries, and verify all APK-derived access-lock fields distinguish empty defaults from active values | Pending maintainer verification | Cross-checked with HTTP Injector v6.5.0 official feature listing and the pinned MIT decoder's APK-derived field inventory. No new locked-profile decryption path is enabled. |

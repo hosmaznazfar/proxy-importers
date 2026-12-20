@@ -204,7 +204,8 @@ pub enum EhiError {
 
 /// Check the bounded EHI length-prefixed framing without decrypting the payload.
 pub fn looks_like_ehi_file(file_bytes: &[u8]) -> bool {
-    file_bytes.len() <= 4 * 1024 * 1024 && parse_file_payload(file_bytes).is_some()
+    file_bytes.len() <= 4 * 1024 * 1024
+        && parse_file_payload(file_bytes).is_some_and(|payload| !payload.is_empty())
 }
 
 /// Decrypt an HTTP Injector `.ehi` profile into its configuration object.
@@ -765,11 +766,33 @@ mod import_safety_tests {
     }
 
     #[test]
+    fn rejects_empty_or_truncated_length_framed_ehi_payloads() {
+        fn framed(payload: &[u8]) -> Vec<u8> {
+            let mut bytes = Vec::new();
+            bytes.extend(0u16.to_be_bytes());
+            bytes.extend([0u8; 8]);
+            bytes.extend(0u16.to_be_bytes());
+            bytes.extend([0u8; 8]);
+            bytes.extend((payload.len() as u32).to_be_bytes());
+            bytes.extend([0u8; 8]);
+            bytes.extend(payload);
+            bytes
+        }
+        let valid_shape = framed(b"payload");
+        assert!(super::looks_like_ehi_file(&valid_shape));
+        assert!(!super::looks_like_ehi_file(&framed(b"")));
+        assert!(!super::looks_like_ehi_file(&valid_shape[..valid_shape.len() - 1]));
+        assert!(!super::looks_like_ehi_file(&vec![0u8; 4 * 1024 * 1024 + 1]));
+    }
+
+    #[test]
     fn accepts_empty_default_lock_fields_but_rejects_locked_mode_error() {
         let config = Map::from_iter([
             ("configHwid".to_owned(), json!("")),
             ("configExpiryTimestamp".to_owned(), json!(0)),
+            ("configLockMobileOperatorId".to_owned(), json!(0)),
             ("lockModes".to_owned(), json!([])),
+            ("lockModesHash".to_owned(), json!({})),
         ]);
         assert!(!has_access_lock_material(&config));
         assert!(

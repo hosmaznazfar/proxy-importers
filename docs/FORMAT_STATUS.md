@@ -120,3 +120,8 @@ The NPVT1 chunk decoder now removes embedded ASCII whitespace before encoding de
 ### HA Tunnel Plus lock and passphrase hardening (Step 12)
 
 The HAT importer now refuses empty passphrases as well as absent ones. Recursive lock detection also recognizes plural device-ID and allowed-device lists, while empty lists remain inactive. This closes a gap where device restrictions could be missed by checking only a singular deviceId field. The official app description confirms that exported .hat files are encrypted and can be locked by their creator; it does not publish the exact serialized field names. Regression coverage is committed; maintainer verification is pending.
+
+
+### HTTP Injector EHI framing and lock metadata (Step 13)
+
+EHI recognition now requires a non-empty length-framed encrypted payload instead of accepting a structurally framed zero-length container. Regression coverage exercises empty payloads, truncation, and the 4 MiB limit. The APK-derived lock-field tests now cover all five lock fields and their falsey defaults, including carrier ID and lock hash. The importer continues to reject locked/device/carrier/expiry-bound exports and does not attempt the locked XChaCha/Argon2 path. Maintainer verification is pending.
