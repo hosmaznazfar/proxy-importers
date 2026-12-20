@@ -1191,11 +1191,7 @@ fn valid_singbox_openconnect_form_entry(value: &Value) -> bool {
         .get("promote")
         .and_then(Value::as_bool)
         .unwrap_or(false);
-    let supplies_value = options
-        .get("value")
-        .and_then(Value::as_str)
-        .is_some_and(|value| !value.is_empty());
-    (submission_key || named_field) && !(promotes && supplies_value)
+    (submission_key || named_field) && !(promotes && options.contains_key("value"))
 }
 
 pub(super) fn valid_singbox_openconnect_endpoint(value: &Value) -> bool {
@@ -1245,9 +1241,12 @@ pub(super) fn valid_singbox_openconnect_endpoint(value: &Value) -> bool {
         || ["dtls_local_port"]
             .iter()
             .any(|key| value.get(*key).is_some_and(|port| port.as_u64().is_none_or(|port| port > u16::MAX as u64)))
-        || ["udp_nat_max", "mtu", "base_mtu", "queue_length"]
+        || ["udp_nat_max", "queue_length"]
             .iter()
             .any(|key| value.get(*key).is_some_and(|number| number.as_u64().is_none_or(|number| number > u32::MAX as u64)))
+        || ["mtu", "base_mtu"]
+            .iter()
+            .any(|key| value.get(*key).is_some_and(|number| number.as_u64().is_none_or(|number| number > 65_535)))
         || ["udp_timeout", "dpd_interval", "reconnect_timeout", "trojan_interval"]
             .iter()
             .any(|key| !valid_go_duration(value.get(*key)))
@@ -1292,6 +1291,11 @@ pub(super) fn valid_singbox_openconnect_endpoint(value: &Value) -> bool {
                         !has_only_keys(certificate, &["certificate", "certificate_path"])
                             || !valid_singbox_listable_strings(certificate.get("certificate"))
                             || !optional_string(certificate.get("certificate_path"))
+                            || (certificate.get("certificate").is_some_and(|material| match material {
+                                Value::String(material) => !material.is_empty(),
+                                Value::Array(material) => !material.is_empty(),
+                                _ => false,
+                            }) && certificate.get("certificate_path").and_then(Value::as_str).is_some_and(|path| !path.is_empty()))
                     }))
                 })
         })
@@ -1305,8 +1309,13 @@ pub(super) fn valid_singbox_openconnect_endpoint(value: &Value) -> bool {
         || value.get("form_entries").is_some_and(|entries| {
             entries.as_array().is_none_or(|entries| entries.iter().any(|entry| !valid_singbox_openconnect_form_entry(entry)))
         })
-        || (value.get("tcp_keep_alive_enabled").and_then(Value::as_bool) == Some(true)
-            && value.get("disable_tcp_keep_alive").and_then(Value::as_bool) == Some(true))
+        || (value.get("disable_tcp_keep_alive").and_then(Value::as_bool) == Some(true)
+            && (value.get("tcp_keep_alive_enabled").and_then(Value::as_bool) == Some(true)
+                || ["tcp_keep_alive", "tcp_keep_alive_interval"]
+                    .iter()
+                    .any(|key| value.get(*key).and_then(Value::as_str).is_some_and(|duration| !matches!(duration, "0" | "0s" | "0ns" | "0us" | "0µs" | "0μs" | "0ms" | "0m" | "0h" | "0d")))))
+        || (value.get("compression_disabled").and_then(Value::as_bool) == Some(true)
+            && value.get("compression_mode").and_then(Value::as_str) == Some("all"))
     {
         return false;
     }
