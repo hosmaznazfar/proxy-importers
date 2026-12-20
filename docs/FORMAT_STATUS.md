@@ -209,3 +209,8 @@ The shared `udp` field now requires a YAML boolean and preserves its boolean typ
 ### Mihomo common interface, routing and TCP fields (Steps 33–35)
 
 The shared outbound parser now checks `interface-name`, `routing-mark`, `tfo`, and `mptcp` types and basic bounds. Values remain source-native metadata; no interface binding, routing mark, TCP Fast Open, or multipath socket behavior is applied by the importer. Maintainer verification pending.
+
+
+### Mihomo common dialer-proxy reference (Step 36)
+
+The common `dialer-proxy` value now requires a non-empty control-free string. The importer preserves the reference but does not resolve the referenced proxy/group or execute a chain. Maintainer verification pending.
