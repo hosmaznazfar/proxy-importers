@@ -1219,7 +1219,7 @@ dev-type tun
     fn converts_openvpn_data_ciphers_to_the_mihomo_list_shape() {
         let input = r#"client
 remote vpn-ciphers.example 443 tcp-client
-data-ciphers AES-256-GCM:AES-128-GCM:CHACHA20-POLY1305
+data-ciphers AES-256-GCM:AES-128-GCM:?CHACHA20-POLY1305
 data-ciphers-fallback AES-256-CBC
 <ca>
 ca
@@ -1236,7 +1236,7 @@ fixture-password
             &Value::Array(vec![
                 Value::String("AES-256-GCM".into()),
                 Value::String("AES-128-GCM".into()),
-                Value::String("CHACHA20-POLY1305".into()),
+                Value::String("?CHACHA20-POLY1305".into()),
             ])
         );
         assert_eq!(
@@ -1245,6 +1245,32 @@ fixture-password
                 .and_then(Value::as_str),
             Some("AES-256-CBC")
         );
+    }
+
+    #[test]
+    fn openvpn_optional_data_cipher_prefix_is_supported_only_once() {
+        let base = r#"client
+remote vpn-optional-cipher.example 443 tcp-client
+data-ciphers ?CHACHA20-POLY1305:AES-256-GCM
+<ca>
+ca
+</ca>
+<auth-user-pass>
+fixture-user
+fixture-password
+</auth-user-pass>
+"#;
+        let nodes = parse_profile(base).unwrap();
+        assert_eq!(
+            nodes[0].option("data-ciphers").unwrap(),
+            &Value::Array(vec![
+                Value::String("?CHACHA20-POLY1305".into()),
+                Value::String("AES-256-GCM".into()),
+            ])
+        );
+
+        let invalid = base.replace("?CHACHA20-POLY1305", "??CHACHA20-POLY1305");
+        assert!(parse_profile(&invalid).is_err());
     }
 
     #[test]
