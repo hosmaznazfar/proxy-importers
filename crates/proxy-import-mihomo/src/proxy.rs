@@ -1520,6 +1520,9 @@ fn wireguard_endpoint(v: &Value) -> Option<(String, u16)> {
 }
 
 fn valid_tuic_fields(v: &Value) -> Option<()> {
+    valid_client_certificate_pair(v)?;
+    valid_ech_opts(v)?;
+
     let token = v.get("token");
     let uuid = v.get("uuid");
     let password = v.get("password");
@@ -1537,21 +1540,60 @@ fn valid_tuic_fields(v: &Value) -> Option<()> {
     }
 
     for key in [
+        "ip",
+        "alpn",
+        "udp-relay-mode",
+        "congestion-controller",
+        "bbr-profile",
+        "name-cert-verify",
+        "fingerprint",
+        "certificate",
+        "private-key",
+        "sni",
+    ] {
+        if v.get(key).is_some_and(|value| !value.is_string()) {
+            return None;
+        }
+    }
+    if v.get("alpn").is_some_and(|value| {
+        !value
+            .as_sequence()
+            .is_some_and(|items| items.iter().all(Value::is_string))
+    }) {
+        return None;
+    }
+    for key in [
+        "disable-sni",
+        "reduce-rtt",
+        "fast-open",
+        "skip-cert-verify",
+        "disable-mtu-discovery",
+        "udp-over-stream",
+    ] {
+        if v.get(key).is_some_and(|value| !value.is_bool()) {
+            return None;
+        }
+    }
+    for key in [
         "heartbeat-interval",
         "request-timeout",
         "max-udp-relay-packet-size",
         "max-open-streams",
+        "cwnd",
+        "recv-window-conn",
+        "recv-window",
+        "max-datagram-frame-size",
+        "udp-over-stream-version",
     ] {
-        if v.get(key)
-            .is_some_and(|value| value.as_u64().is_none_or(|number| number == 0))
-        {
+        if v.get(key).is_some_and(|value| value.as_i64().is_none()) {
             return None;
         }
     }
-    for key in ["disable-sni", "reduce-rtt", "fast-open"] {
-        if v.get(key).is_some_and(|value| !value.is_bool()) {
-            return None;
-        }
+    if v.get("udp-over-stream-version")
+        .and_then(Value::as_i64)
+        .is_some_and(|version| !matches!(version, 0..=2))
+    {
+        return None;
     }
     if v.get("udp-relay-mode")
         .and_then(Value::as_str)
@@ -1564,11 +1606,6 @@ fn valid_tuic_fields(v: &Value) -> Option<()> {
             .is_some_and(|profile| !matches!(profile, "standard" | "conservative" | "aggressive"))
     {
         return None;
-    }
-    for key in ["udp-relay-mode", "congestion-controller", "bbr-profile"] {
-        if v.get(key).is_some_and(|value| !value.is_string()) {
-            return None;
-        }
     }
     Some(())
 }
