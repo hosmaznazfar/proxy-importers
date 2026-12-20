@@ -1348,3 +1348,43 @@ No listeners, API servers, cache files or process debug settings are activated b
 | 690 | Regression and docs | Record version-specific registry evidence. |
 
 No DNS transport is instantiated, no DNS request is sent, and no resolver/cache is activated by import.
+
+
+## Step 25 — sing-box v1.14.10 route root schema (Steps 691–720, 2026-12-20)
+
+**Status:** implementation and regression coverage committed; local maintainer verification pending. Individual route-rule, rule-set and action schemas remain a separate audit.
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 691 | Route root | Validate strict root route keys. |
+| 692 | GeoIP/Geosite | Validate legacy object envelopes and scalar fields. |
+| 693 | Rules | Validate route rules array/object envelope. |
+| 694 | Rule sets | Validate rule_set array/object envelope. |
+| 695 | Final outbound | Validate final tag string. |
+| 696 | Process/neighbor | Validate find_process and find_neighbor booleans. |
+| 697 | Interface flags | Validate auto_detect_interface and override_android_vpn booleans. |
+| 698 | Default interface | Validate default_interface string. |
+| 699 | Default mark | Validate uint32 numeric and supported base-prefixed string forms. |
+| 700 | Domain resolver | Validate shared string/object domain resolver schema. |
+| 701 | Network strategy | Validate default/fallback/hybrid enum. |
+| 702 | Strategy conflict | Reject default_interface with default_network_strategy. |
+| 703 | Network type | Validate listable supported interface types. |
+| 704 | Fallback network type | Validate listable supported interface types. |
+| 705 | Fallback delay | Validate duration. |
+| 706 | DHCP leases | Validate listable path strings. |
+| 707 | Default HTTP client | Validate shared client tag string. |
+| 708 | GeoIP path | Validate path/download URL/detour strings. |
+| 709 | Geosite path | Validate path/download URL/detour strings. |
+| 710 | Strictness | Reject unknown route root keys. |
+| 711 | Profile preservation | Preserve complete route object. |
+| 712 | Positive route fixture | Cover all route root fields. |
+| 713 | Positive rule fixture | Preserve standard route rule. |
+| 714 | Positive logical fixture | Preserve logical nested rule. |
+| 715 | Positive rule-set fixture | Preserve remote rule-set envelope. |
+| 716 | Invalid mark | Reject malformed routing mark. |
+| 717 | Invalid strategy | Reject unsupported network strategy and conflicts. |
+| 718 | Invalid nested arrays | Reject malformed rules/rule_set arrays. |
+| 719 | Nested semantics boundary | Keep rule/action/rule-set detailed validation pending. |
+| 720 | Regression and docs | Record exact v1.14.10 root schema. |
+
+No route is applied, no interface binding is changed, and no outbound selection is performed during import.
