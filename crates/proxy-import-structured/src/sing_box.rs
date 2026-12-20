@@ -1,5 +1,5 @@
 //! sing-box outbound and nested TLS/transport conversion.
-use base64::{engine::general_purpose::STANDARD, Engine as _};
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 use proxy_import_model::{OptionEntry, Protocol, ProxyNode};
 use serde_json::Value;
 
@@ -12,9 +12,8 @@ fn valid_singbox_sha256_pins(value: Option<&Value>) -> bool {
     value.is_none_or(|value| match value {
         Value::String(pin) => STANDARD.decode(pin).is_ok_and(|bytes| bytes.len() == 32),
         Value::Array(pins) => pins.iter().all(|pin| {
-            pin.as_str().is_some_and(|pin| {
-                STANDARD.decode(pin).is_ok_and(|bytes| bytes.len() == 32)
-            })
+            pin.as_str()
+                .is_some_and(|pin| STANDARD.decode(pin).is_ok_and(|bytes| bytes.len() == 32))
         }),
         _ => false,
     })
@@ -27,7 +26,9 @@ fn valid_singbox_headers(value: Option<&Value>) -> bool {
                 !name.is_empty()
                     && !name.chars().any(char::is_control)
                     && value.as_str().is_some_and(|text| {
-                        !text.chars().any(|ch| ch == '\r' || ch == '\n' || ch == '\0')
+                        !text
+                            .chars()
+                            .any(|ch| ch == '\r' || ch == '\n' || ch == '\0')
                     })
             })
         })
@@ -65,9 +66,9 @@ fn valid_singbox_ech_config(value: Option<&Value>) -> bool {
     value.is_none_or(|value| match value {
         Value::String(config) => STANDARD.decode(config).is_ok_and(|bytes| !bytes.is_empty()),
         Value::Array(configs) => configs.iter().all(|config| {
-            config.as_str().is_some_and(|config| {
-                STANDARD.decode(config).is_ok_and(|bytes| !bytes.is_empty())
-            })
+            config
+                .as_str()
+                .is_some_and(|config| STANDARD.decode(config).is_ok_and(|bytes| !bytes.is_empty()))
         }),
         _ => false,
     })
@@ -219,28 +220,26 @@ fn parse_singbox_tls(value: Option<&Value>) -> Option<Vec<OptionEntry>> {
     {
         return None;
     }
-    let has_client_certificate = object
-        .get("client_certificate")
-        .is_some_and(|value| match value {
-            Value::String(text) => !text.is_empty(),
-            Value::Array(items) => !items.is_empty(),
-            _ => false,
-        })
-        || object
-            .get("client_certificate_path")
-            .and_then(Value::as_str)
-            .is_some_and(|path| !path.is_empty());
-    let has_client_key = object
-        .get("client_key")
-        .is_some_and(|value| match value {
-            Value::String(text) => !text.is_empty(),
-            Value::Array(items) => !items.is_empty(),
-            _ => false,
-        })
-        || object
-            .get("client_key_path")
-            .and_then(Value::as_str)
-            .is_some_and(|path| !path.is_empty());
+    let has_client_certificate =
+        object
+            .get("client_certificate")
+            .is_some_and(|value| match value {
+                Value::String(text) => !text.is_empty(),
+                Value::Array(items) => !items.is_empty(),
+                _ => false,
+            })
+            || object
+                .get("client_certificate_path")
+                .and_then(Value::as_str)
+                .is_some_and(|path| !path.is_empty());
+    let has_client_key = object.get("client_key").is_some_and(|value| match value {
+        Value::String(text) => !text.is_empty(),
+        Value::Array(items) => !items.is_empty(),
+        _ => false,
+    }) || object
+        .get("client_key_path")
+        .and_then(Value::as_str)
+        .is_some_and(|path| !path.is_empty());
     if has_client_certificate != has_client_key {
         return None;
     }
@@ -308,13 +307,24 @@ fn parse_singbox_tls(value: Option<&Value>) -> Option<Vec<OptionEntry>> {
         let utls = utls.as_object()?;
         if !optional_bool(utls.get("enabled"))
             || !optional_string(utls.get("fingerprint"))
-            || utls.get("fingerprint").and_then(Value::as_str).is_some_and(|fingerprint| {
-                !matches!(
-                    fingerprint,
-                    "" | "chrome" | "firefox" | "edge" | "safari" | "360" | "qq"
-                        | "ios" | "android" | "random" | "randomized"
-                )
-            })
+            || utls
+                .get("fingerprint")
+                .and_then(Value::as_str)
+                .is_some_and(|fingerprint| {
+                    !matches!(
+                        fingerprint,
+                        "" | "chrome"
+                            | "firefox"
+                            | "edge"
+                            | "safari"
+                            | "360"
+                            | "qq"
+                            | "ios"
+                            | "android"
+                            | "random"
+                            | "randomized"
+                    )
+                })
             || !utls
                 .keys()
                 .all(|key| ["enabled", "fingerprint"].contains(&key.as_str()))
@@ -330,12 +340,20 @@ fn parse_singbox_tls(value: Option<&Value>) -> Option<Vec<OptionEntry>> {
         if !optional_bool(reality.get("enabled"))
             || !optional_string(reality.get("public_key"))
             || !optional_string(reality.get("short_id"))
-            || reality.get("short_id").and_then(Value::as_str).is_some_and(|id| {
-                id.len() > 16 || id.len() % 2 != 0 || !id.bytes().all(|byte| byte.is_ascii_hexdigit())
-            })
+            || reality
+                .get("short_id")
+                .and_then(Value::as_str)
+                .is_some_and(|id| {
+                    id.len() > 16
+                        || id.len() % 2 != 0
+                        || !id.bytes().all(|byte| byte.is_ascii_hexdigit())
+                })
             || !optional_string(reality.get("server_name"))
             || (reality.get("enabled").and_then(Value::as_bool) == Some(true)
-                && reality.get("public_key").and_then(Value::as_str).is_none_or(str::is_empty))
+                && reality
+                    .get("public_key")
+                    .and_then(Value::as_str)
+                    .is_none_or(str::is_empty))
             || !reality.keys().all(|key| {
                 ["enabled", "public_key", "short_id", "server_name"].contains(&key.as_str())
             })
@@ -375,8 +393,22 @@ fn parse_singbox_transport(value: Option<&Value>, protocol: Protocol) -> Option<
             "max_early_data",
             "early_data_header_name",
         ][..],
-        "grpc" => &["type", "service_name", "idle_timeout", "ping_timeout", "permit_without_stream"][..],
-        "http" | "h2" => &["type", "path", "host", "method", "headers", "idle_timeout", "ping_timeout"][..],
+        "grpc" => &[
+            "type",
+            "service_name",
+            "idle_timeout",
+            "ping_timeout",
+            "permit_without_stream",
+        ][..],
+        "http" | "h2" => &[
+            "type",
+            "path",
+            "host",
+            "method",
+            "headers",
+            "idle_timeout",
+            "ping_timeout",
+        ][..],
         "httpupgrade" => &["type", "host", "path", "headers"][..],
         _ => return None,
     };
@@ -407,7 +439,8 @@ fn parse_singbox_transport(value: Option<&Value>, protocol: Protocol) -> Option<
                     name.is_empty()
                         || name.chars().any(|ch| ch.is_control())
                         || value.as_str().is_none_or(|text| {
-                            text.chars().any(|ch| ch == '\r' || ch == '\n' || ch == '\0')
+                            text.chars()
+                                .any(|ch| ch == '\r' || ch == '\n' || ch == '\0')
                         })
                 }) {
                     return None;
@@ -432,8 +465,16 @@ fn parse_singbox_transport(value: Option<&Value>, protocol: Protocol) -> Option<
                 return None;
             }
             push_string_option(&mut entries, "serviceName", object.get("service_name"));
-            push_string_option(&mut entries, "grpc_idle_timeout", object.get("idle_timeout"));
-            push_string_option(&mut entries, "grpc_ping_timeout", object.get("ping_timeout"));
+            push_string_option(
+                &mut entries,
+                "grpc_idle_timeout",
+                object.get("idle_timeout"),
+            );
+            push_string_option(
+                &mut entries,
+                "grpc_ping_timeout",
+                object.get("ping_timeout"),
+            );
             if let Some(value) = object.get("permit_without_stream") {
                 entries.push(OptionEntry {
                     key: "grpc_permit_without_stream".into(),
@@ -453,8 +494,16 @@ fn parse_singbox_transport(value: Option<&Value>, protocol: Protocol) -> Option<
             }
             push_string_option(&mut entries, "path", object.get("path"));
             push_string_option(&mut entries, "http_method", object.get("method"));
-            push_string_option(&mut entries, "http_idle_timeout", object.get("idle_timeout"));
-            push_string_option(&mut entries, "http_ping_timeout", object.get("ping_timeout"));
+            push_string_option(
+                &mut entries,
+                "http_idle_timeout",
+                object.get("idle_timeout"),
+            );
+            push_string_option(
+                &mut entries,
+                "http_ping_timeout",
+                object.get("ping_timeout"),
+            );
             if let Some(headers) = object.get("headers") {
                 entries.push(OptionEntry {
                     key: "http_headers".into(),
@@ -1006,11 +1055,26 @@ mod singbox_tls_schema_tests {
             ("spoof_method", serde_json::json!("unknown")),
             ("ech", serde_json::json!({"enabled": "yes"})),
             ("ech", serde_json::json!({"enabled": true, "unknown": true})),
-            ("ech", serde_json::json!({"enabled": true, "config": ["not-base64!"]})),
-            ("ech", serde_json::json!({"enabled": true, "config": ["synthetic"], "config_path": "/tmp/ech.json"})),
-            ("utls", serde_json::json!({"enabled": true, "fingerprint": "unknown"})),
-            ("reality", serde_json::json!({"enabled": true, "public_key": "key", "short_id": "xyz"})),
-            ("reality", serde_json::json!({"enabled": true, "short_id": "a1b2"})),
+            (
+                "ech",
+                serde_json::json!({"enabled": true, "config": ["not-base64!"]}),
+            ),
+            (
+                "ech",
+                serde_json::json!({"enabled": true, "config": ["synthetic"], "config_path": "/tmp/ech.json"}),
+            ),
+            (
+                "utls",
+                serde_json::json!({"enabled": true, "fingerprint": "unknown"}),
+            ),
+            (
+                "reality",
+                serde_json::json!({"enabled": true, "public_key": "key", "short_id": "xyz"}),
+            ),
+            (
+                "reality",
+                serde_json::json!({"enabled": true, "short_id": "a1b2"}),
+            ),
             ("certificate_public_key_sha256", serde_json::json!([true])),
         ] {
             let mut outbound = base.clone();
@@ -1101,13 +1165,25 @@ mod singbox_tls_schema_tests {
         }
 
         let mut missing_key = base.clone();
-        missing_key["tls"].as_object_mut().unwrap().remove("client_key");
-        missing_key["tls"].as_object_mut().unwrap().remove("client_key_path");
+        missing_key["tls"]
+            .as_object_mut()
+            .unwrap()
+            .remove("client_key");
+        missing_key["tls"]
+            .as_object_mut()
+            .unwrap()
+            .remove("client_key_path");
         assert!(parse_singbox(&missing_key).is_none());
 
         let mut missing_certificate = base.clone();
-        missing_certificate["tls"].as_object_mut().unwrap().remove("client_certificate");
-        missing_certificate["tls"].as_object_mut().unwrap().remove("client_certificate_path");
+        missing_certificate["tls"]
+            .as_object_mut()
+            .unwrap()
+            .remove("client_certificate");
+        missing_certificate["tls"]
+            .as_object_mut()
+            .unwrap()
+            .remove("client_certificate_path");
         assert!(parse_singbox(&missing_certificate).is_none());
     }
 
@@ -1136,11 +1212,14 @@ mod singbox_tls_schema_tests {
         );
 
         let mut scalar = base.clone();
-        scalar["tls"]["certificate_sha256"] = Value::String("AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=".into());
+        scalar["tls"]["certificate_sha256"] =
+            Value::String("AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=".into());
         let parsed = parse_singbox(&scalar).expect("listable scalar certificate pin");
         assert_eq!(
             parsed.option("tls_certificate_sha256"),
-            Some(&Value::String("AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=".into()))
+            Some(&Value::String(
+                "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=".into()
+            ))
         );
 
         for invalid in [
@@ -1179,7 +1258,10 @@ mod singbox_tls_schema_tests {
                 "X-Trace-Id": "synthetic-trace"
             }))
         );
-        assert_eq!(parsed.option("host"), Some(&Value::String("ws.fixture.invalid".into())));
+        assert_eq!(
+            parsed.option("host"),
+            Some(&Value::String("ws.fixture.invalid".into()))
+        );
 
         for headers in [
             serde_json::json!({"X-Trace-Id": 123}),
@@ -1210,12 +1292,18 @@ mod singbox_tls_schema_tests {
             }
         });
         let parsed = parse_singbox(&http).expect("valid HTTP transport");
-        assert_eq!(parsed.option("http_method"), Some(&Value::String("GET".into())));
+        assert_eq!(
+            parsed.option("http_method"),
+            Some(&Value::String("GET".into()))
+        );
         assert_eq!(
             parsed.option("http_headers"),
             Some(&serde_json::json!({"Host": "front.fixture.invalid", "X-Trace": "trace"}))
         );
-        assert_eq!(parsed.option("http_idle_timeout"), Some(&Value::String("15s".into())));
+        assert_eq!(
+            parsed.option("http_idle_timeout"),
+            Some(&Value::String("15s".into()))
+        );
 
         let upgrade = serde_json::json!({
             "type": "vless",
@@ -1258,13 +1346,21 @@ mod singbox_tls_schema_tests {
             }
         });
         let parsed = parse_singbox(&valid).expect("valid gRPC transport");
-        assert_eq!(parsed.option("serviceName"), Some(&Value::String("proxy-service".into())));
-        assert_eq!(parsed.option("grpc_idle_timeout"), Some(&Value::String("15s".into())));
-        assert_eq!(parsed.option("grpc_permit_without_stream"), Some(&Value::Bool(true)));
+        assert_eq!(
+            parsed.option("serviceName"),
+            Some(&Value::String("proxy-service".into()))
+        );
+        assert_eq!(
+            parsed.option("grpc_idle_timeout"),
+            Some(&Value::String("15s".into()))
+        );
+        assert_eq!(
+            parsed.option("grpc_permit_without_stream"),
+            Some(&Value::Bool(true))
+        );
 
         let mut invalid = valid.clone();
         invalid["transport"]["permit_without_stream"] = serde_json::json!("true");
         assert!(parse_singbox(&invalid).is_none());
     }
-
 }

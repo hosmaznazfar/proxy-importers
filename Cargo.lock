@@ -712,6 +712,7 @@ dependencies = [
 name = "proxy-import-structured"
 version = "1.0.0"
 dependencies = [
+ "base64",
  "proxy-import-api",
  "proxy-import-model",
  "proxy-import-report",

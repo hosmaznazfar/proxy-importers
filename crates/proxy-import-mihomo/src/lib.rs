@@ -1238,9 +1238,21 @@ mod tests {
             "reserved: [1, 2, 256]",
             "unexpected: true",
         ] {
-            let port = if peer_fields.starts_with("port:") { "" } else { "        port: 51820\n" };
-            let public_key = if peer_fields.starts_with("public-key:") { "" } else { "        public-key: synthetic-peer\n" };
-            let allowed_ips = if peer_fields.starts_with("allowed-ips:") { "" } else { "        allowed-ips: [0.0.0.0/0]\n" };
+            let port = if peer_fields.starts_with("port:") {
+                ""
+            } else {
+                "        port: 51820\n"
+            };
+            let public_key = if peer_fields.starts_with("public-key:") {
+                ""
+            } else {
+                "        public-key: synthetic-peer\n"
+            };
+            let allowed_ips = if peer_fields.starts_with("allowed-ips:") {
+                ""
+            } else {
+                "        allowed-ips: [0.0.0.0/0]\n"
+            };
             let yaml = format!(
                 "proxies:\n  - name: invalid-wg\n    type: wireguard\n    ip: 10.0.0.2/32\n    private-key: synthetic-private-key\n    peers:\n      - server: peer.fixture.invalid\n{port}{public_key}{allowed_ips}        {peer_fields}\n"
             );
@@ -1427,7 +1439,10 @@ mod tests {
         let node = &parsed.nodes[0];
         assert_eq!(node.option("type").unwrap(), "xhttp");
         assert_eq!(node.option("mode").unwrap(), "stream-up");
-        assert_eq!(node.option("max-receive-buffer-per-stream").unwrap(), 1048576);
+        assert_eq!(
+            node.option("max-receive-buffer-per-stream").unwrap(),
+            1048576
+        );
         assert_eq!(
             node.option("headers").unwrap()["X-Forwarded-For"],
             "192.0.2.10"
@@ -1502,10 +1517,34 @@ mod tests {
         let parsed = parse_profile_detailed(valid).unwrap();
         assert_eq!(parsed.nodes.len(), 2);
         assert!(parsed.skipped.is_empty());
-        assert!(parsed.nodes[0].option("plugin").and_then(serde_json::Value::as_str).unwrap().contains("restls;"));
-        assert!(parsed.nodes[0].option("plugin").and_then(serde_json::Value::as_str).unwrap().contains("version-hint=tls13"));
-        assert!(parsed.nodes[1].option("plugin").and_then(serde_json::Value::as_str).unwrap().contains("jls;"));
-        assert!(parsed.nodes[1].option("plugin").and_then(serde_json::Value::as_str).unwrap().contains("alpn=h2,http/1.1"));
+        assert!(
+            parsed.nodes[0]
+                .option("plugin")
+                .and_then(serde_json::Value::as_str)
+                .unwrap()
+                .contains("restls;")
+        );
+        assert!(
+            parsed.nodes[0]
+                .option("plugin")
+                .and_then(serde_json::Value::as_str)
+                .unwrap()
+                .contains("version-hint=tls13")
+        );
+        assert!(
+            parsed.nodes[1]
+                .option("plugin")
+                .and_then(serde_json::Value::as_str)
+                .unwrap()
+                .contains("jls;")
+        );
+        assert!(
+            parsed.nodes[1]
+                .option("plugin")
+                .and_then(serde_json::Value::as_str)
+                .unwrap()
+                .contains("alpn=h2,http/1.1")
+        );
 
         for fields in [
             "host: tls.fixture.invalid\n      password: synthetic\n      unexpected: true",
@@ -1567,7 +1606,10 @@ mod tests {
         assert_eq!(parsed.nodes[0].option("encryption").unwrap(), "");
         assert_eq!(parsed.nodes[1].option("aid").unwrap(), "16");
         assert_eq!(parsed.nodes[1].option("global-padding").unwrap(), true);
-        assert_eq!(parsed.nodes[1].option("authenticated-length").unwrap(), false);
+        assert_eq!(
+            parsed.nodes[1].option("authenticated-length").unwrap(),
+            false
+        );
 
         for fields in [
             "flow: xtls-rprx-vision",
@@ -1615,8 +1657,14 @@ mod tests {
         let parsed = parse_profile_detailed(valid).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
-        assert_eq!(parsed.nodes[0].option("smux").unwrap()["brutal-opts"]["up"], 50);
-        assert_eq!(parsed.nodes[0].option("smux").unwrap()["brutal-opts"]["down"], "100 Mbps");
+        assert_eq!(
+            parsed.nodes[0].option("smux").unwrap()["brutal-opts"]["up"],
+            50
+        );
+        assert_eq!(
+            parsed.nodes[0].option("smux").unwrap()["brutal-opts"]["down"],
+            "100 Mbps"
+        );
 
         for fields in [
             "enabled: yes",
@@ -1725,8 +1773,14 @@ mod tests {
         let parsed = parse_profile_detailed(valid).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
-        assert_eq!(parsed.nodes[0].option("remote-dns-resolve"), Some(&serde_json::Value::Bool(true)));
-        assert_eq!(parsed.nodes[0].option("dns"), Some(&serde_json::json!(["1.1.1.1", "tls://1.0.0.1"])));
+        assert_eq!(
+            parsed.nodes[0].option("remote-dns-resolve"),
+            Some(&serde_json::Value::Bool(true))
+        );
+        assert_eq!(
+            parsed.nodes[0].option("dns"),
+            Some(&serde_json::json!(["1.1.1.1", "tls://1.0.0.1"]))
+        );
 
         for fields in [
             "remote-dns-resolve: yes",
@@ -1767,7 +1821,12 @@ mod tests {
         let parsed = parse_profile_detailed(valid).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
-        assert_eq!(parsed.nodes[0].option("dialer-proxy").and_then(serde_json::Value::as_str), Some("relay-group"));
+        assert_eq!(
+            parsed.nodes[0]
+                .option("dialer-proxy")
+                .and_then(serde_json::Value::as_str),
+            Some("relay-group")
+        );
 
         for value in ["''", "[]", "true", "null"] {
             let yaml = format!(
@@ -1795,10 +1854,24 @@ mod tests {
         let parsed = parse_profile_detailed(valid).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
-        assert_eq!(parsed.nodes[0].option("interface-name").and_then(serde_json::Value::as_str), Some("eth0"));
-        assert_eq!(parsed.nodes[0].option("routing-mark"), Some(&serde_json::json!(1234)));
-        assert_eq!(parsed.nodes[0].option("tfo"), Some(&serde_json::Value::Bool(true)));
-        assert_eq!(parsed.nodes[0].option("mptcp"), Some(&serde_json::Value::Bool(false)));
+        assert_eq!(
+            parsed.nodes[0]
+                .option("interface-name")
+                .and_then(serde_json::Value::as_str),
+            Some("eth0")
+        );
+        assert_eq!(
+            parsed.nodes[0].option("routing-mark"),
+            Some(&serde_json::json!(1234))
+        );
+        assert_eq!(
+            parsed.nodes[0].option("tfo"),
+            Some(&serde_json::Value::Bool(true))
+        );
+        assert_eq!(
+            parsed.nodes[0].option("mptcp"),
+            Some(&serde_json::Value::Bool(false))
+        );
 
         for fields in [
             "interface-name: 123",
@@ -1836,8 +1909,14 @@ mod tests {
         let parsed = parse_profile_detailed(valid).unwrap();
         assert_eq!(parsed.nodes.len(), 2);
         assert!(parsed.skipped.is_empty());
-        assert_eq!(parsed.nodes[0].option("udp"), Some(&serde_json::Value::Bool(true)));
-        assert_eq!(parsed.nodes[1].option("udp"), Some(&serde_json::Value::Bool(false)));
+        assert_eq!(
+            parsed.nodes[0].option("udp"),
+            Some(&serde_json::Value::Bool(true))
+        );
+        assert_eq!(
+            parsed.nodes[1].option("udp"),
+            Some(&serde_json::Value::Bool(false))
+        );
 
         for value in ["'true'", "1", "null", "[]"] {
             let yaml = format!(
@@ -1872,10 +1951,24 @@ mod tests {
         let parsed = parse_profile_detailed(valid).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
-        assert_eq!(parsed.nodes[0].option("host").and_then(serde_json::Value::as_str), Some("ws.fixture.invalid"));
-        assert_eq!(parsed.nodes[0].option("ws_headers").unwrap()["User-Agent"], "synthetic-agent");
-        assert_eq!(parsed.nodes[0].option("v2ray-http-upgrade"), Some(&serde_json::Value::Bool(true)));
-        assert_eq!(parsed.nodes[0].option("v2ray-http-upgrade-fast-open"), Some(&serde_json::Value::Bool(false)));
+        assert_eq!(
+            parsed.nodes[0]
+                .option("host")
+                .and_then(serde_json::Value::as_str),
+            Some("ws.fixture.invalid")
+        );
+        assert_eq!(
+            parsed.nodes[0].option("ws_headers").unwrap()["User-Agent"],
+            "synthetic-agent"
+        );
+        assert_eq!(
+            parsed.nodes[0].option("v2ray-http-upgrade"),
+            Some(&serde_json::Value::Bool(true))
+        );
+        assert_eq!(
+            parsed.nodes[0].option("v2ray-http-upgrade-fast-open"),
+            Some(&serde_json::Value::Bool(false))
+        );
 
         for fields in [
             "headers: { Host: 123 }",
@@ -1911,8 +2004,14 @@ mod tests {
         let parsed = parse_profile_detailed(valid).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
-        assert_eq!(parsed.nodes[0].option("grpc_opts").unwrap()["grpc-user-agent"], "synthetic-agent");
-        assert_eq!(parsed.nodes[0].option("grpc_opts").unwrap()["ping-interval"], 0);
+        assert_eq!(
+            parsed.nodes[0].option("grpc_opts").unwrap()["grpc-user-agent"],
+            "synthetic-agent"
+        );
+        assert_eq!(
+            parsed.nodes[0].option("grpc_opts").unwrap()["ping-interval"],
+            0
+        );
 
         for fields in [
             "ping-interval: -1",
@@ -1961,8 +2060,14 @@ mod tests {
         let parsed = parse_profile_detailed(valid).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
-        assert_eq!(parsed.nodes[0].option("http_opts").unwrap()["method"], "GET");
-        assert_eq!(parsed.nodes[0].option("http_opts").unwrap()["path"], serde_json::json!(["/", "/video"]));
+        assert_eq!(
+            parsed.nodes[0].option("http_opts").unwrap()["method"],
+            "GET"
+        );
+        assert_eq!(
+            parsed.nodes[0].option("http_opts").unwrap()["path"],
+            serde_json::json!(["/", "/video"])
+        );
 
         for fields in [
             "method: []",
@@ -2222,14 +2327,21 @@ mod tests {
 
     #[test]
     fn mihomo_client_tls_fingerprint_values_follow_documented_enum() {
-        for fingerprint in ["chrome", "firefox", "safari", "iOS", "android", "edge", "360", "qq", "random"] {
+        for fingerprint in [
+            "chrome", "firefox", "safari", "iOS", "android", "edge", "360", "qq", "random",
+        ] {
             let yaml = format!(
                 "proxies:\n  - name: fingerprint\n    type: vless\n    server: tls.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    client-fingerprint: {fingerprint}\n"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert_eq!(parsed.nodes.len(), 1, "{fingerprint}");
             assert!(parsed.skipped.is_empty(), "{fingerprint}");
-            assert_eq!(parsed.nodes[0].option("fp").and_then(serde_json::Value::as_str), Some(fingerprint));
+            assert_eq!(
+                parsed.nodes[0]
+                    .option("fp")
+                    .and_then(serde_json::Value::as_str),
+                Some(fingerprint)
+            );
         }
         for fingerprint in ["unknown", "Chrome", "randomized"] {
             let yaml = format!(
@@ -2257,7 +2369,12 @@ mod tests {
         let parsed = parse_profile_detailed(valid).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
-        assert_eq!(parsed.nodes[0].option("name-cert-verify").and_then(serde_json::Value::as_str), Some("verify.fixture.invalid"));
+        assert_eq!(
+            parsed.nodes[0]
+                .option("name-cert-verify")
+                .and_then(serde_json::Value::as_str),
+            Some("verify.fixture.invalid")
+        );
 
         for fields in [
             "certificate: /tmp/client.crt",
@@ -2286,7 +2403,12 @@ mod tests {
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert_eq!(parsed.nodes.len(), 1, "{version}");
             assert!(parsed.skipped.is_empty(), "{version}");
-            assert_eq!(parsed.nodes[0].option("ip-version").and_then(serde_json::Value::as_str), Some(version));
+            assert_eq!(
+                parsed.nodes[0]
+                    .option("ip-version")
+                    .and_then(serde_json::Value::as_str),
+                Some(version)
+            );
         }
         for value in ["unknown", "true", "123"] {
             let yaml = format!(
@@ -2458,9 +2580,18 @@ mod tests {
         let parsed = parse_profile_detailed(valid).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
-        assert_eq!(parsed.nodes[0].option("quic"), Some(&serde_json::json!(true)));
-        assert_eq!(parsed.nodes[0].option("congestion-controller"), Some(&serde_json::json!("bbr")));
-        assert_eq!(parsed.nodes[0].option("max-streams"), Some(&serde_json::json!(0)));
+        assert_eq!(
+            parsed.nodes[0].option("quic"),
+            Some(&serde_json::json!(true))
+        );
+        assert_eq!(
+            parsed.nodes[0].option("congestion-controller"),
+            Some(&serde_json::json!("bbr"))
+        );
+        assert_eq!(
+            parsed.nodes[0].option("max-streams"),
+            Some(&serde_json::json!(0))
+        );
 
         for fields in [
             "quic: 'true'",
@@ -2506,10 +2637,24 @@ mod tests {
         let parsed = parse_profile_detailed(valid).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
-        assert_eq!(parsed.nodes[0].option("quic-versions"), Some(&serde_json::json!(["v1", "v2"])));
-        assert_eq!(parsed.nodes[0].option("congestion-controller"), Some(&serde_json::json!("bbr")));
-        assert!(parse_profile(&valid.replace("    username: synthetic-user\n", "")).unwrap().is_empty());
-        assert!(parse_profile(&valid.replace("    password: synthetic-password\n", "")).unwrap().is_empty());
+        assert_eq!(
+            parsed.nodes[0].option("quic-versions"),
+            Some(&serde_json::json!(["v1", "v2"]))
+        );
+        assert_eq!(
+            parsed.nodes[0].option("congestion-controller"),
+            Some(&serde_json::json!("bbr"))
+        );
+        assert!(
+            parse_profile(&valid.replace("    username: synthetic-user\n", ""))
+                .unwrap()
+                .is_empty()
+        );
+        assert!(
+            parse_profile(&valid.replace("    password: synthetic-password\n", ""))
+                .unwrap()
+                .is_empty()
+        );
 
         for fields in [
             "quic-versions: [v3]",
@@ -2559,8 +2704,14 @@ mod tests {
         let parsed = parse_profile_detailed(valid).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
-        assert_eq!(parsed.nodes[0].option("aead-method"), Some(&serde_json::json!("chacha20-poly1305")));
-        assert_eq!(parsed.nodes[0].option("custom-table"), Some(&serde_json::json!("xpxvvpvv")));
+        assert_eq!(
+            parsed.nodes[0].option("aead-method"),
+            Some(&serde_json::json!("chacha20-poly1305"))
+        );
+        assert_eq!(
+            parsed.nodes[0].option("custom-table"),
+            Some(&serde_json::json!("xpxvvpvv"))
+        );
 
         for fields in [
             "aead-method: aes-256-gcm",
@@ -2607,11 +2758,20 @@ mod tests {
         let parsed = parse_profile_detailed(valid).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
-        assert_eq!(parsed.nodes[0].option("network"), Some(&serde_json::json!("quic")));
-        assert_eq!(parsed.nodes[0].option("mtu"), Some(&serde_json::json!(1280)));
+        assert_eq!(
+            parsed.nodes[0].option("network"),
+            Some(&serde_json::json!("quic"))
+        );
+        assert_eq!(
+            parsed.nodes[0].option("mtu"),
+            Some(&serde_json::json!(1280))
+        );
 
         for (needle, replacement) in [
-            ("private-key: c3ludGhldGljLXByaXZhdGU=", "private-key: not-base64!"),
+            (
+                "private-key: c3ludGhldGljLXByaXZhdGU=",
+                "private-key: not-base64!",
+            ),
             ("ip: 10.0.0.2/32", "ip: 2001:db8::1/64"),
             ("ipv6: fd00::2/128", "ipv6: 10.0.0.2/32"),
             ("mtu: 1280", "mtu: 0"),
@@ -2723,5 +2883,4 @@ mod tests {
             assert_eq!(parsed.skipped.len(), 1, "{fields}");
         }
     }
-
 }

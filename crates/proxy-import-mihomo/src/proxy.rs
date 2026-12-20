@@ -102,16 +102,22 @@ fn mihomo_plugin_option(v: &Value) -> Option<OptionEntry> {
             let host = options.get(Value::String("host".into()))?.as_str()?;
             let password = options.get(Value::String("password".into()))?.as_str()?;
             let unsafe_atom = |value: &str| {
-                value.chars().any(|ch| ch.is_control() || ch == ';' || ch == '\\')
+                value
+                    .chars()
+                    .any(|ch| ch.is_control() || ch == ';' || ch == '\\')
             };
-            if host.is_empty() || password.is_empty() || unsafe_atom(host) || unsafe_atom(password) {
+            if host.is_empty() || password.is_empty() || unsafe_atom(host) || unsafe_atom(password)
+            {
                 return None;
             }
             let mut value = format!("restls;host={host};password={password}");
             for key in ["version-hint", "restls-script"] {
                 if let Some(item) = options.get(Value::String(key.into())) {
                     let item = item.as_str()?;
-                    if item.chars().any(|ch| ch.is_control() || ch == ';' || ch == '\\') {
+                    if item
+                        .chars()
+                        .any(|ch| ch.is_control() || ch == ';' || ch == '\\')
+                    {
                         return None;
                     }
                     value.push_str(&format!(";{key}={item}"));
@@ -121,7 +127,8 @@ fn mihomo_plugin_option(v: &Value) -> Option<OptionEntry> {
         }
         "jls" => {
             if !options.keys().all(|key| {
-                key.as_str().is_some_and(|key| ["host", "username", "password", "alpn"].contains(&key))
+                key.as_str()
+                    .is_some_and(|key| ["host", "username", "password", "alpn"].contains(&key))
             }) {
                 return None;
             }
@@ -129,7 +136,9 @@ fn mihomo_plugin_option(v: &Value) -> Option<OptionEntry> {
             let username = options.get(Value::String("username".into()))?.as_str()?;
             let password = options.get(Value::String("password".into()))?.as_str()?;
             let unsafe_atom = |value: &str| {
-                value.chars().any(|ch| ch.is_control() || ch == ';' || ch == '\\')
+                value
+                    .chars()
+                    .any(|ch| ch.is_control() || ch == ';' || ch == '\\')
             };
             if host.is_empty()
                 || username.is_empty()
@@ -142,12 +151,18 @@ fn mihomo_plugin_option(v: &Value) -> Option<OptionEntry> {
             }
             let mut value = format!("jls;host={host};username={username};password={password}");
             if let Some(alpn) = options.get(Value::String("alpn".into())) {
-                let protocols = alpn.as_sequence()?.iter().map(Value::as_str).collect::<Option<Vec<_>>>()?;
+                let protocols = alpn
+                    .as_sequence()?
+                    .iter()
+                    .map(Value::as_str)
+                    .collect::<Option<Vec<_>>>()?;
                 if protocols.is_empty()
                     || protocols.iter().any(|item| {
                         item.is_empty()
                             || item.contains(',')
-                            || item.chars().any(|ch| ch.is_control() || ch == ';' || ch == '\\')
+                            || item
+                                .chars()
+                                .any(|ch| ch.is_control() || ch == ';' || ch == '\\')
                     })
                 {
                     return None;
@@ -224,11 +239,15 @@ fn optional_string_or_sequence(value: Option<&Value>) -> bool {
 
 fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>> {
     if v.get("ca").is_some_and(|value| {
-        value.as_str().is_none_or(|path| path.len() > 4096 || path.chars().any(char::is_control))
+        value
+            .as_str()
+            .is_none_or(|path| path.len() > 4096 || path.chars().any(char::is_control))
     }) || v.get("ca-str").is_some_and(|value| {
         value.as_str().is_none_or(|pem| {
             pem.len() > 256 * 1024
-                || pem.chars().any(|ch| ch.is_control() && !matches!(ch, '\n' | '\r' | '\t'))
+                || pem
+                    .chars()
+                    .any(|ch| ch.is_control() && !matches!(ch, '\n' | '\r' | '\t'))
         })
     }) {
         return None;
@@ -237,7 +256,9 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         return None;
     }
     if v.get("dialer-proxy").is_some_and(|value| {
-        value.as_str().is_none_or(|name| name.trim().is_empty() || name.chars().any(char::is_control))
+        value
+            .as_str()
+            .is_none_or(|name| name.trim().is_empty() || name.chars().any(char::is_control))
     }) {
         return None;
     }
@@ -245,17 +266,26 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         && (!has_only_keys(
             smux,
             &[
-                "enabled", "protocol", "max-connections", "min-streams", "max-streams",
-                "statistic", "only-tcp", "padding", "brutal-opts",
+                "enabled",
+                "protocol",
+                "max-connections",
+                "min-streams",
+                "max-streams",
+                "statistic",
+                "only-tcp",
+                "padding",
+                "brutal-opts",
             ],
         ) || smux.as_mapping().is_none()
             || smux.get("enabled").is_some_and(|value| !value.is_bool())
             || smux.get("protocol").is_some_and(|value| {
-                value.as_str().is_none_or(|protocol| !matches!(protocol, "smux" | "yamux" | "h2mux"))
+                value
+                    .as_str()
+                    .is_none_or(|protocol| !matches!(protocol, "smux" | "yamux" | "h2mux"))
             })
-            || ["statistic", "only-tcp", "padding"].into_iter().any(|key| {
-                smux.get(key).is_some_and(|value| !value.is_bool())
-            })
+            || ["statistic", "only-tcp", "padding"]
+                .into_iter()
+                .any(|key| smux.get(key).is_some_and(|value| !value.is_bool()))
             || smux.get("brutal-opts").is_some_and(|brutal| {
                 !has_only_keys(brutal, &["enabled", "up", "down"])
                     || brutal.as_mapping().is_none()
@@ -271,68 +301,108 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
                         })
                     })
             })
-            || ["max-connections", "min-streams", "max-streams"].into_iter().any(|key| {
-                smux.get(key).is_some_and(|value| value.as_u64().is_none_or(|number| number > u32::MAX as u64))
-            })
-            || ["max-connections", "min-streams"].into_iter().any(|key| {
-                smux.get(key).is_some_and(|value| value.as_u64() == Some(0))
-            })
+            || ["max-connections", "min-streams", "max-streams"]
+                .into_iter()
+                .any(|key| {
+                    smux.get(key).is_some_and(|value| {
+                        value.as_u64().is_none_or(|number| number > u32::MAX as u64)
+                    })
+                })
+            || ["max-connections", "min-streams"]
+                .into_iter()
+                .any(|key| smux.get(key).is_some_and(|value| value.as_u64() == Some(0)))
             || (smux.get("max-streams").is_some()
                 && (smux.get("max-connections").is_some() || smux.get("min-streams").is_some())))
     {
         return None;
     }
     if (v.get("remote-dns-resolve").is_some() || v.get("dns").is_some())
-        && (!matches!(protocol, Protocol::WireGuard | Protocol::Masque | Protocol::OpenVpn)
-            || v.get("remote-dns-resolve").is_some_and(|value| !value.is_bool())
+        && (!matches!(
+            protocol,
+            Protocol::WireGuard | Protocol::Masque | Protocol::OpenVpn
+        ) || v
+            .get("remote-dns-resolve")
+            .is_some_and(|value| !value.is_bool())
             || v.get("dns").is_some_and(|value| {
                 value.as_sequence().is_none_or(|servers| {
-                    servers.is_empty() || servers.iter().any(|server| {
-                        server.as_str().is_none_or(|text| text.trim().is_empty() || text.chars().any(char::is_control))
-                    })
+                    servers.is_empty()
+                        || servers.iter().any(|server| {
+                            server.as_str().is_none_or(|text| {
+                                text.trim().is_empty() || text.chars().any(char::is_control)
+                            })
+                        })
                 })
             }))
     {
         return None;
     }
     if v.get("interface-name").is_some_and(|value| {
-        value.as_str().is_none_or(|name| name.trim().is_empty() || name.chars().any(char::is_control))
-    }) || v.get("routing-mark").is_some_and(|value| {
-        value.as_u64().is_none_or(|mark| mark > u32::MAX as u64)
-    }) || ["tfo", "mptcp"].into_iter().any(|key| {
-        v.get(key).is_some_and(|value| !value.is_bool())
-    }) {
+        value
+            .as_str()
+            .is_none_or(|name| name.trim().is_empty() || name.chars().any(char::is_control))
+    }) || v
+        .get("routing-mark")
+        .is_some_and(|value| value.as_u64().is_none_or(|mark| mark > u32::MAX as u64))
+        || ["tfo", "mptcp"]
+            .into_iter()
+            .any(|key| v.get(key).is_some_and(|value| !value.is_bool()))
+    {
         return None;
     }
     if v.get("client-fingerprint").is_some_and(|value| {
         let supported_protocol = matches!(
             protocol,
-            Protocol::Vless | Protocol::Vmess | Protocol::Trojan | Protocol::AnyTls | Protocol::Snell | Protocol::TrustTunnel
+            Protocol::Vless
+                | Protocol::Vmess
+                | Protocol::Trojan
+                | Protocol::AnyTls
+                | Protocol::Snell
+                | Protocol::TrustTunnel
         ) || (protocol == Protocol::Shadowsocks
-            && v.get("plugin").and_then(Value::as_str).is_some_and(|plugin| {
-                matches!(plugin, "shadow-tls" | "restls" | "jls")
-            }));
+            && v.get("plugin")
+                .and_then(Value::as_str)
+                .is_some_and(|plugin| matches!(plugin, "shadow-tls" | "restls" | "jls")));
         !supported_protocol
             || !(value.as_str().is_some_and(|fingerprint| {
-                matches!(fingerprint, "chrome" | "firefox" | "safari" | "iOS" | "android" | "edge" | "360" | "qq" | "random")
+                matches!(
+                    fingerprint,
+                    "chrome"
+                        | "firefox"
+                        | "safari"
+                        | "iOS"
+                        | "android"
+                        | "edge"
+                        | "360"
+                        | "qq"
+                        | "random"
+                )
             }) || value.as_u64() == Some(360))
     }) {
         return None;
     }
     if !valid_tls_name(v.get("name-cert-verify"))
         || !valid_tls_name(v.get("servername"))
-        || (!matches!(protocol, Protocol::WireGuard | Protocol::Ssh | Protocol::Masque)
-            && (v.get("certificate").is_some_and(|value| !value.is_string())
-                || v.get("private-key").is_some_and(|value| !value.is_string())
-                || v.get("certificate").is_some() != v.get("private-key").is_some()
-                || v.get("certificate").and_then(Value::as_str).is_some_and(|value| value.trim().is_empty())
-                || v.get("private-key").and_then(Value::as_str).is_some_and(|value| value.trim().is_empty())))
+        || (!matches!(
+            protocol,
+            Protocol::WireGuard | Protocol::Ssh | Protocol::Masque
+        ) && (v.get("certificate").is_some_and(|value| !value.is_string())
+            || v.get("private-key").is_some_and(|value| !value.is_string())
+            || v.get("certificate").is_some() != v.get("private-key").is_some()
+            || v.get("certificate")
+                .and_then(Value::as_str)
+                .is_some_and(|value| value.trim().is_empty())
+            || v.get("private-key")
+                .and_then(Value::as_str)
+                .is_some_and(|value| value.trim().is_empty())))
     {
         return None;
     }
     if v.get("ip-version").is_some_and(|value| {
         value.as_str().is_none_or(|version| {
-            !matches!(version, "dual" | "ipv4" | "ipv6" | "ipv4-prefer" | "ipv6-prefer")
+            !matches!(
+                version,
+                "dual" | "ipv4" | "ipv6" | "ipv4-prefer" | "ipv6-prefer"
+            )
         })
     }) {
         return None;
@@ -340,13 +410,12 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     // These fields have concrete scalar/container types in Mihomo's schema.
     // Do not let a YAML number, boolean, or mapping be silently coerced into a
     // string option (or dropped and interpreted as a default transport).
-    if (protocol != Protocol::Vless
-        && v.get("network").and_then(Value::as_str) == Some("xhttp"))
+    if (protocol != Protocol::Vless && v.get("network").and_then(Value::as_str) == Some("xhttp"))
         || !optional_string(v.get("network"))
         || !optional_string(v.get("servername"))
-        || !v.get("client-fingerprint").is_none_or(|value| {
-            value.is_string() || value.as_u64() == Some(360)
-        })
+        || !v
+            .get("client-fingerprint")
+            .is_none_or(|value| value.is_string() || value.as_u64() == Some(360))
         || !optional_string_or_sequence(v.get("alpn"))
         || v.get("skip-cert-verify")
             .is_some_and(|value| !value.is_bool())
@@ -446,66 +515,103 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
             || !has_only_keys(
                 options,
                 &[
-                    "primary-key", "explicit-nonce-ciphersuites",
-                    "defer-instance-derived-write-time", "transport-layer-padding",
-                    "connection-enrolment", "sequence-watermarking-enabled",
+                    "primary-key",
+                    "explicit-nonce-ciphersuites",
+                    "defer-instance-derived-write-time",
+                    "transport-layer-padding",
+                    "connection-enrolment",
+                    "sequence-watermarking-enabled",
                     "embedded-traffic-generator",
                 ],
             )
             || options.as_mapping().is_none()
             || !primary_key_valid
-            || options.get("explicit-nonce-ciphersuites").is_some_and(|value| {
-                value.as_sequence().is_none_or(|items| {
-                    items.len() > 256 || items.iter().any(|item| {
-                        item.as_u64().is_none_or(|suite| suite > u16::MAX as u64)
+            || options
+                .get("explicit-nonce-ciphersuites")
+                .is_some_and(|value| {
+                    value.as_sequence().is_none_or(|items| {
+                        items.len() > 256
+                            || items.iter().any(|item| {
+                                item.as_u64().is_none_or(|suite| suite > u16::MAX as u64)
+                            })
                     })
                 })
-            })
-            || options.get("sequence-watermarking-enabled").is_some_and(|value| !value.is_bool())
-            || options.get("defer-instance-derived-write-time").is_some_and(|value| {
-                !has_only_keys(value, &["base-nanoseconds", "uniform-random-multiplier-nanoseconds"])
-                    || value.as_mapping().is_none()
-                    || ["base-nanoseconds", "uniform-random-multiplier-nanoseconds"].into_iter().any(|key| {
-                        value.get(key).is_some_and(|number| number.as_u64().is_none())
-                    })
-            })
+            || options
+                .get("sequence-watermarking-enabled")
+                .is_some_and(|value| !value.is_bool())
+            || options
+                .get("defer-instance-derived-write-time")
+                .is_some_and(|value| {
+                    !has_only_keys(
+                        value,
+                        &["base-nanoseconds", "uniform-random-multiplier-nanoseconds"],
+                    ) || value.as_mapping().is_none()
+                        || ["base-nanoseconds", "uniform-random-multiplier-nanoseconds"]
+                            .into_iter()
+                            .any(|key| {
+                                value
+                                    .get(key)
+                                    .is_some_and(|number| number.as_u64().is_none())
+                            })
+                })
             || options.get("transport-layer-padding").is_some_and(|value| {
                 !has_only_keys(value, &["enabled"])
                     || value.as_mapping().is_none()
-                    || value.get("enabled").is_some_and(|enabled| !enabled.is_bool())
+                    || value
+                        .get("enabled")
+                        .is_some_and(|enabled| !enabled.is_bool())
             })
             || options.get("connection-enrolment").is_some_and(|value| {
-                !has_only_keys(value, &["primary-ingress-outbound", "primary-egress-outbound"])
-                    || value.as_mapping().is_none()
-                    || ["primary-ingress-outbound", "primary-egress-outbound"].into_iter().any(|key| {
-                        value.get(key).is_some_and(|name| name.as_str().is_none())
-                    })
+                !has_only_keys(
+                    value,
+                    &["primary-ingress-outbound", "primary-egress-outbound"],
+                ) || value.as_mapping().is_none()
+                    || ["primary-ingress-outbound", "primary-egress-outbound"]
+                        .into_iter()
+                        .any(|key| value.get(key).is_some_and(|name| name.as_str().is_none()))
             })
         {
             return None;
         }
     }
     if let Some(options) = v.get("jls-opts")
-        && (!matches!(protocol, Protocol::Vless | Protocol::Vmess | Protocol::Trojan)
-            || !tls_enabled
+        && (!matches!(
+            protocol,
+            Protocol::Vless | Protocol::Vmess | Protocol::Trojan
+        ) || !tls_enabled
             || !has_only_keys(options, &["username", "password"])
             || options.as_mapping().is_none()
-            || options.get("username").and_then(Value::as_str).is_none_or(|username| username.trim().is_empty())
-            || options.get("password").and_then(Value::as_str).is_none_or(|password| password.trim().is_empty()))
+            || options
+                .get("username")
+                .and_then(Value::as_str)
+                .is_none_or(|username| username.trim().is_empty())
+            || options
+                .get("password")
+                .and_then(Value::as_str)
+                .is_none_or(|password| password.trim().is_empty()))
     {
         return None;
     }
     if let Some(options) = v.get("restls-opts")
-        && (!matches!(protocol, Protocol::Vless | Protocol::Vmess | Protocol::Trojan)
-            || !tls_enabled
+        && (!matches!(
+            protocol,
+            Protocol::Vless | Protocol::Vmess | Protocol::Trojan
+        ) || !tls_enabled
             || !has_only_keys(options, &["password", "version-hint", "restls-script"])
             || options.as_mapping().is_none()
-            || options.get("password").and_then(Value::as_str).is_none_or(|password| password.trim().is_empty())
+            || options
+                .get("password")
+                .and_then(Value::as_str)
+                .is_none_or(|password| password.trim().is_empty())
             || options.get("version-hint").is_some_and(|value| {
-                value.as_str().is_none_or(|hint| !matches!(hint, "tls12" | "tls13"))
+                value
+                    .as_str()
+                    .is_none_or(|hint| !matches!(hint, "tls12" | "tls13"))
             })
             || options.get("restls-script").is_some_and(|value| {
-                value.as_str().is_none_or(|script| script.len() > 4096 || script.chars().any(char::is_control))
+                value.as_str().is_none_or(|script| {
+                    script.len() > 4096 || script.chars().any(char::is_control)
+                })
             }))
     {
         return None;
@@ -513,14 +619,21 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     if let Some(options) = v.get("shadow-tls-opts") {
         let version_valid = options.get("version").is_none_or(|value| {
             matches!(value.as_u64(), Some(1..=3))
-                || value.as_str().is_some_and(|version| matches!(version, "v1" | "v2" | "v3"))
+                || value
+                    .as_str()
+                    .is_some_and(|version| matches!(version, "v1" | "v2" | "v3"))
         });
-        if !matches!(protocol, Protocol::Vless | Protocol::Vmess | Protocol::Trojan)
-            || !tls_enabled
+        if !matches!(
+            protocol,
+            Protocol::Vless | Protocol::Vmess | Protocol::Trojan
+        ) || !tls_enabled
             || !has_only_keys(options, &["version", "password"])
             || options.as_mapping().is_none()
             || !version_valid
-            || options.get("password").and_then(Value::as_str).is_none_or(|password| password.trim().is_empty())
+            || options
+                .get("password")
+                .and_then(Value::as_str)
+                .is_none_or(|password| password.trim().is_empty())
         {
             return None;
         }
@@ -560,16 +673,26 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     if let Some(reality) = v.get("reality-opts") {
         if !optional_string(reality.get("public-key"))
             || !optional_string(reality.get("short-id"))
-            || reality.get("short-id").and_then(Value::as_str).is_some_and(|id| {
-                id.len() > 16 || id.len() % 2 != 0 || !id.bytes().all(|byte| byte.is_ascii_hexdigit())
-            })
+            || reality
+                .get("short-id")
+                .and_then(Value::as_str)
+                .is_some_and(|id| {
+                    id.len() > 16
+                        || id.len() % 2 != 0
+                        || !id.bytes().all(|byte| byte.is_ascii_hexdigit())
+                })
             || !optional_string(reality.get("servername"))
             || reality
                 .get("support-x25519mlkem768")
                 .is_some_and(|value| !value.is_bool())
             || !has_only_keys(
                 reality,
-                &["public-key", "short-id", "servername", "support-x25519mlkem768"],
+                &[
+                    "public-key",
+                    "short-id",
+                    "servername",
+                    "support-x25519mlkem768",
+                ],
             )
         {
             return None;
@@ -592,20 +715,30 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
             || !has_only_keys(http, &["method", "path", "headers"])
             || http.as_mapping().is_none()
             || http.get("method").is_some_and(|value| {
-                value.as_str().is_none_or(|method| method.is_empty() || method.chars().any(char::is_control))
+                value
+                    .as_str()
+                    .is_none_or(|method| method.is_empty() || method.chars().any(char::is_control))
             })
             || http.get("path").is_some_and(|value| {
-                !(value.is_string() || value.as_sequence().is_some_and(|items| {
-                    !items.is_empty() && items.iter().all(|item| item.as_str().is_some_and(|text| !text.is_empty()))
-                }))
+                !(value.is_string()
+                    || value.as_sequence().is_some_and(|items| {
+                        !items.is_empty()
+                            && items
+                                .iter()
+                                .all(|item| item.as_str().is_some_and(|text| !text.is_empty()))
+                    }))
             })
             || http.get("headers").is_some_and(|value| {
-                value.as_mapping().is_none_or(|headers| headers.iter().any(|(key, item)| {
-                    key.as_str().is_none_or(|name| name.is_empty() || name.chars().any(char::is_control))
-                        || !(item.is_string() || item.as_sequence().is_some_and(|items| {
-                            !items.is_empty() && items.iter().all(Value::is_string)
-                        }))
-                }))
+                value.as_mapping().is_none_or(|headers| {
+                    headers.iter().any(|(key, item)| {
+                        key.as_str().is_none_or(|name| {
+                            name.is_empty() || name.chars().any(char::is_control)
+                        }) || !(item.is_string()
+                            || item.as_sequence().is_some_and(|items| {
+                                !items.is_empty() && items.iter().all(Value::is_string)
+                            }))
+                    })
+                })
             })
         {
             return None;
@@ -613,20 +746,26 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         push_option(&mut entries, "http_opts", http);
     }
     if let Some(ws) = v.get("ws-opts") {
-        if v.get("network").and_then(Value::as_str).is_some_and(|network| network != "ws")
+        if v.get("network")
+            .and_then(Value::as_str)
+            .is_some_and(|network| network != "ws")
             || !optional_string(ws.get("path"))
             || !optional_string(ws.get("early-data-header-name"))
-            || ws.get("max-early-data").is_some_and(|value| {
-                value.as_u64().is_none_or(|number| number > u32::MAX as u64)
-            })
-            || ["v2ray-http-upgrade", "v2ray-http-upgrade-fast-open"].into_iter().any(|key| {
-                ws.get(key).is_some_and(|value| !value.is_bool())
-            })
+            || ws
+                .get("max-early-data")
+                .is_some_and(|value| value.as_u64().is_none_or(|number| number > u32::MAX as u64))
+            || ["v2ray-http-upgrade", "v2ray-http-upgrade-fast-open"]
+                .into_iter()
+                .any(|key| ws.get(key).is_some_and(|value| !value.is_bool()))
             || !has_only_keys(
                 ws,
                 &[
-                    "path", "headers", "max-early-data", "early-data-header-name",
-                    "v2ray-http-upgrade", "v2ray-http-upgrade-fast-open",
+                    "path",
+                    "headers",
+                    "max-early-data",
+                    "early-data-header-name",
+                    "v2ray-http-upgrade",
+                    "v2ray-http-upgrade-fast-open",
                 ],
             )
         {
@@ -637,14 +776,22 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         if let Some(headers) = ws.get("headers") {
             let headers = headers.as_mapping()?;
             if headers.iter().any(|(key, value)| {
-                key.as_str().is_none_or(|name| name.is_empty() || name.chars().any(char::is_control))
-                    || value.as_str().is_none_or(|text| text.chars().any(char::is_control))
+                key.as_str()
+                    .is_none_or(|name| name.is_empty() || name.chars().any(char::is_control))
+                    || value
+                        .as_str()
+                        .is_none_or(|text| text.chars().any(char::is_control))
             }) {
                 return None;
             }
-            if let Some(host) = headers.iter().find(|(key, _)| {
-                key.as_str().is_some_and(|name| name.eq_ignore_ascii_case("host"))
-            }).map(|(_, value)| value) {
+            if let Some(host) = headers
+                .iter()
+                .find(|(key, _)| {
+                    key.as_str()
+                        .is_some_and(|name| name.eq_ignore_ascii_case("host"))
+                })
+                .map(|(_, value)| value)
+            {
                 push_string_option(&mut entries, "host", Some(host));
             }
             let headers = Value::Mapping(headers.clone());
@@ -654,7 +801,10 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         push_string_option(&mut entries, "eh", ws.get("early-data-header-name"));
         for (source, target) in [
             ("v2ray-http-upgrade", "v2ray-http-upgrade"),
-            ("v2ray-http-upgrade-fast-open", "v2ray-http-upgrade-fast-open"),
+            (
+                "v2ray-http-upgrade-fast-open",
+                "v2ray-http-upgrade-fast-open",
+            ),
         ] {
             if let Some(value) = ws.get(source) {
                 push_option(&mut entries, target, value);
@@ -669,12 +819,26 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
             || !has_only_keys(
                 grpc,
                 &[
-                    "grpc-service-name", "grpc-mode", "grpc-user-agent", "ping-interval",
-                    "max-connections", "min-streams", "max-streams",
+                    "grpc-service-name",
+                    "grpc-mode",
+                    "grpc-user-agent",
+                    "ping-interval",
+                    "max-connections",
+                    "min-streams",
+                    "max-streams",
                 ],
             )
-            || ["ping-interval", "max-connections", "min-streams", "max-streams"].into_iter().any(|key| {
-                grpc.get(key).is_some_and(|value| value.as_u64().is_none_or(|number| number > u32::MAX as u64))
+            || [
+                "ping-interval",
+                "max-connections",
+                "min-streams",
+                "max-streams",
+            ]
+            .into_iter()
+            .any(|key| {
+                grpc.get(key).is_some_and(|value| {
+                    value.as_u64().is_none_or(|number| number > u32::MAX as u64)
+                })
             })
             || (grpc.get("max-streams").is_some()
                 && (grpc.get("max-connections").is_some() || grpc.get("min-streams").is_some()))
@@ -727,24 +891,32 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
             || !optional_string(xhttp.get("host"))
             || !optional_string(xhttp.get("path"))
             || !optional_string(xhttp.get("mode"))
-            || xhttp.get("mode").and_then(Value::as_str).is_some_and(|mode| {
-                !matches!(mode, "auto" | "stream-one" | "stream-up" | "packet-up")
-            })
+            || xhttp
+                .get("mode")
+                .and_then(Value::as_str)
+                .is_some_and(|mode| {
+                    !matches!(mode, "auto" | "stream-one" | "stream-up" | "packet-up")
+                })
             || xhttp
                 .get("max-receive-buffer-per-stream")
-                .is_some_and(|value| {
-                    value.as_u64().is_none_or(|number| number > i32::MAX as u64)
-                })
+                .is_some_and(|value| value.as_u64().is_none_or(|number| number > i32::MAX as u64))
             || xhttp.get("headers").is_some_and(|headers| {
                 headers.as_mapping().is_none_or(|mapping| {
-                    mapping.iter().any(|(key, value)| {
-                        key.as_str().is_none() || !value.is_string()
-                    })
+                    mapping
+                        .iter()
+                        .any(|(key, value)| key.as_str().is_none() || !value.is_string())
                 })
             })
             || !has_only_keys(
                 xhttp,
-                &["host", "path", "mode", "extra", "max-receive-buffer-per-stream", "headers"],
+                &[
+                    "host",
+                    "path",
+                    "mode",
+                    "extra",
+                    "max-receive-buffer-per-stream",
+                    "headers",
+                ],
             )
         {
             return None;
@@ -928,7 +1100,9 @@ fn valid_hysteria2_fields(v: &Value) -> Option<()> {
             })
         })
     }) || v.get("handshake-timeout").is_some_and(|value| {
-        value.as_u64().is_none_or(|seconds| seconds > u32::MAX as u64)
+        value
+            .as_u64()
+            .is_none_or(|seconds| seconds > u32::MAX as u64)
     }) {
         return None;
     }
@@ -1063,25 +1237,31 @@ fn valid_hysteria_fields(v: &Value) -> Option<()> {
             return None;
         }
     }
-    if ["up", "down", "auth", "auth-str", "obfs"].into_iter().any(|key| {
-        v.get(key).is_some_and(|value| {
-            value.as_str().is_none_or(|text| {
-                text.len() > 4096 || text.chars().any(char::is_control)
-                    || (matches!(key, "up" | "down") && text.trim().is_empty())
+    if ["up", "down", "auth", "auth-str", "obfs"]
+        .into_iter()
+        .any(|key| {
+            v.get(key).is_some_and(|value| {
+                value.as_str().is_none_or(|text| {
+                    text.len() > 4096
+                        || text.chars().any(char::is_control)
+                        || (matches!(key, "up" | "down") && text.trim().is_empty())
+                })
             })
         })
-    }) {
+    {
         return None;
     }
     if v.get("hop-interval").is_some_and(|value| {
-        value.as_u64().is_none_or(|seconds| seconds == 0 || seconds > 86_400)
+        value
+            .as_u64()
+            .is_none_or(|seconds| seconds == 0 || seconds > 86_400)
     }) {
         return None;
     }
     for key in ["recv-window-conn", "recv-window"] {
-        if v.get(key).is_some_and(|value| {
-            value.as_u64().is_none_or(|bytes| bytes > u32::MAX as u64)
-        }) {
+        if v.get(key)
+            .is_some_and(|value| value.as_u64().is_none_or(|bytes| bytes > u32::MAX as u64))
+        {
             return None;
         }
     }
@@ -1091,16 +1271,16 @@ fn valid_hysteria_fields(v: &Value) -> Option<()> {
 fn valid_vless_vmess_fields(v: &Value, protocol: Protocol) -> Option<()> {
     valid_ech_opts(v)?;
     if v.get("packet-encoding").is_some_and(|value| {
-        value.as_str().is_none_or(|encoding| {
-            !matches!(encoding, "" | "packetaddr" | "xudp")
-        })
+        value
+            .as_str()
+            .is_none_or(|encoding| !matches!(encoding, "" | "packetaddr" | "xudp"))
     }) {
         return None;
     }
     if protocol == Protocol::Vless {
-        if v.get("flow").is_some_and(|value| {
-            value.as_str().is_none_or(|flow| flow != "xtls-rprx-vision")
-        }) || v.get("encryption").is_some_and(|value| !value.is_string())
+        if v.get("flow")
+            .is_some_and(|value| value.as_str().is_none_or(|flow| flow != "xtls-rprx-vision"))
+            || v.get("encryption").is_some_and(|value| !value.is_string())
             || v.get("alterId").is_some()
             || v.get("cipher").is_some()
             || v.get("global-padding").is_some()
@@ -1120,9 +1300,14 @@ fn valid_vless_vmess_fields(v: &Value, protocol: Protocol) -> Option<()> {
                 )
             })
         }) || v.get("alterId").is_some_and(|value| {
-            value.as_u64().is_none_or(|alter_id| alter_id > u16::MAX as u64)
-        }) || v.get("global-padding").is_some_and(|value| !value.is_bool())
-            || v.get("authenticated-length").is_some_and(|value| !value.is_bool())
+            value
+                .as_u64()
+                .is_none_or(|alter_id| alter_id > u16::MAX as u64)
+        }) || v
+            .get("global-padding")
+            .is_some_and(|value| !value.is_bool())
+            || v.get("authenticated-length")
+                .is_some_and(|value| !value.is_bool())
         {
             return None;
         }
@@ -1149,27 +1334,34 @@ fn valid_ip_prefix(value: &str, expected_v6: Option<bool>) -> bool {
 }
 
 fn valid_allowed_ip(value: &Value) -> bool {
-    value.as_str().is_some_and(|value| valid_ip_prefix(value, None))
+    value
+        .as_str()
+        .is_some_and(|value| valid_ip_prefix(value, None))
 }
 
 fn valid_wireguard_fields(v: &Value) -> Option<()> {
     if v.get("private-key").is_some_and(|value| !value.is_string())
         || v.get("ip").is_some_and(|value| {
-            value.as_str().is_none_or(|address| !valid_ip_prefix(address, Some(false)))
+            value
+                .as_str()
+                .is_none_or(|address| !valid_ip_prefix(address, Some(false)))
         })
         || v.get("ipv6").is_some_and(|value| {
-            value.as_str().is_none_or(|address| !valid_ip_prefix(address, Some(true)))
+            value
+                .as_str()
+                .is_none_or(|address| !valid_ip_prefix(address, Some(true)))
         })
         || v.get("udp").is_some_and(|value| !value.is_bool())
-        || v.get("mtu").is_some_and(|value| {
-            value.as_u64().is_none_or(|mtu| !(1..=65535).contains(&mtu))
-        })
+        || v.get("mtu")
+            .is_some_and(|value| value.as_u64().is_none_or(|mtu| !(1..=65535).contains(&mtu)))
     {
         return None;
     }
     let Some(peers) = v.get("peers") else {
         for key in ["server", "public-key", "allowed-ips"] {
-            if v.get(key).is_some_and(|value| !value.is_string() && !value.is_sequence()) {
+            if v.get(key)
+                .is_some_and(|value| !value.is_string() && !value.is_sequence())
+            {
                 return None;
             }
         }
@@ -1183,16 +1375,21 @@ fn valid_wireguard_fields(v: &Value) -> Option<()> {
     for peer in peers {
         if !has_only_keys(
             peer,
-            &["server", "port", "public-key", "allowed-ips", "pre-shared-key", "reserved"],
+            &[
+                "server",
+                "port",
+                "public-key",
+                "allowed-ips",
+                "pre-shared-key",
+                "reserved",
+            ],
         ) {
             return None;
         }
         let server = peer.get("server")?.as_str()?;
         let public_key = peer.get("public-key")?.as_str()?;
         let port = peer.get("port")?.as_u64()?;
-        if server.trim().is_empty()
-            || public_key.trim().is_empty()
-            || !(1..=65535).contains(&port)
+        if server.trim().is_empty() || public_key.trim().is_empty() || !(1..=65535).contains(&port)
         {
             return None;
         }
@@ -1204,9 +1401,10 @@ fn valid_wireguard_fields(v: &Value) -> Option<()> {
         if !allowed_ip_sets.insert(canonical) {
             return None;
         }
-        if peer.get("pre-shared-key").is_some_and(|value| {
-            value.as_str().is_none_or(str::is_empty)
-        }) {
+        if peer
+            .get("pre-shared-key")
+            .is_some_and(|value| value.as_str().is_none_or(str::is_empty))
+        {
             return None;
         }
         if let Some(reserved) = peer.get("reserved") {
@@ -1214,9 +1412,9 @@ fn valid_wireguard_fields(v: &Value) -> Option<()> {
                 Value::String(value) if !value.is_empty() => {}
                 Value::Sequence(items)
                     if items.len() == 3
-                        && items.iter().all(|item| {
-                            item.as_u64().is_some_and(|number| number <= 255)
-                        }) => {}
+                        && items
+                            .iter()
+                            .all(|item| item.as_u64().is_some_and(|number| number <= 255)) => {}
                 _ => return None,
             }
         }
@@ -1236,7 +1434,6 @@ fn wireguard_endpoint(v: &Value) -> Option<(String, u16)> {
         Some((server, port))
     }
 }
-
 
 fn valid_tuic_fields(v: &Value) -> Option<()> {
     let token = v.get("token");
@@ -1446,12 +1643,21 @@ fn valid_ssh_fields(v: &Value) -> Option<()> {
     {
         return None;
     }
-    let has_password = v.get("password").and_then(Value::as_str).is_some_and(|value| !value.trim().is_empty());
-    let has_private_key = v.get("private-key").and_then(Value::as_str).is_some_and(|value| !value.trim().is_empty());
+    let has_password = v
+        .get("password")
+        .and_then(Value::as_str)
+        .is_some_and(|value| !value.trim().is_empty());
+    let has_private_key = v
+        .get("private-key")
+        .and_then(Value::as_str)
+        .is_some_and(|value| !value.trim().is_empty());
     if !has_password && !has_private_key {
         return None;
     }
-    if v.get("username").and_then(Value::as_str).is_some_and(|value| value.trim().is_empty()) {
+    if v.get("username")
+        .and_then(Value::as_str)
+        .is_some_and(|value| value.trim().is_empty())
+    {
         return None;
     }
     for key in ["host-key", "host-key-algorithms"] {
@@ -1481,14 +1687,20 @@ fn valid_masque_fields(v: &Value) -> Option<()> {
         }
     }
     if v.get("ip").is_some_and(|value| {
-        value.as_str().is_none_or(|address| !valid_ip_prefix(address, Some(false)))
+        value
+            .as_str()
+            .is_none_or(|address| !valid_ip_prefix(address, Some(false)))
     }) || v.get("ipv6").is_some_and(|value| {
-        value.as_str().is_none_or(|address| !valid_ip_prefix(address, Some(true)))
+        value
+            .as_str()
+            .is_none_or(|address| !valid_ip_prefix(address, Some(true)))
     }) {
         return None;
     }
     if v.get("network").is_some_and(|value| {
-        value.as_str().is_none_or(|network| !matches!(network, "quic" | "h2" | "h3-l4proxy"))
+        value
+            .as_str()
+            .is_none_or(|network| !matches!(network, "quic" | "h2" | "h3-l4proxy"))
     }) || v.get("udp").is_some_and(|value| !value.is_bool())
         || (v.get("network").and_then(Value::as_str) == Some("h3-l4proxy")
             && v.get("udp").and_then(Value::as_bool) == Some(true))
@@ -1496,29 +1708,38 @@ fn valid_masque_fields(v: &Value) -> Option<()> {
         return None;
     }
     if v.get("mtu").is_some_and(|value| {
-        value.as_u64().is_none_or(|mtu| !(576..=9000).contains(&mtu))
+        value
+            .as_u64()
+            .is_none_or(|mtu| !(576..=9000).contains(&mtu))
     }) || v.get("handshake-timeout").is_some_and(|value| {
-        value.as_u64().is_none_or(|seconds| seconds > u32::MAX as u64)
+        value
+            .as_u64()
+            .is_none_or(|seconds| seconds > u32::MAX as u64)
     }) {
         return None;
     }
-    if v.get("congestion-controller").is_some_and(|value| {
-        value.as_str().is_none_or(|controller| controller != "bbr")
-    }) || v.get("bbr-profile").is_some_and(|value| {
-        value.as_str().is_none_or(|profile| {
-            !matches!(profile, "standard" | "conservative" | "aggressive")
+    if v.get("congestion-controller")
+        .is_some_and(|value| value.as_str().is_none_or(|controller| controller != "bbr"))
+        || v.get("bbr-profile").is_some_and(|value| {
+            value.as_str().is_none_or(|profile| {
+                !matches!(profile, "standard" | "conservative" | "aggressive")
+            })
         })
-    }) {
+    {
         return None;
     }
     if let Some(stack) = v.get("ip-stack")
         && (!has_only_keys(stack, &["mode", "congestion-controller"])
             || stack.as_mapping().is_none()
             || stack.get("mode").is_some_and(|value| {
-                value.as_str().is_none_or(|mode| !matches!(mode, "auto" | "gvisor" | "mips"))
+                value
+                    .as_str()
+                    .is_none_or(|mode| !matches!(mode, "auto" | "gvisor" | "mips"))
             })
             || stack.get("congestion-controller").is_some_and(|value| {
-                value.as_str().is_none_or(|controller| !matches!(controller, "cubic" | "reno" | "bbr" | "bbr3"))
+                value.as_str().is_none_or(|controller| {
+                    !matches!(controller, "cubic" | "reno" | "bbr" | "bbr3")
+                })
             }))
     {
         return None;
@@ -1535,7 +1756,9 @@ fn valid_sudoku_table(value: &str) -> bool {
 }
 
 fn valid_sudoku_fields(v: &Value) -> Option<()> {
-    if v.get("key").and_then(Value::as_str).is_none_or(|key| key.trim().is_empty())
+    if v.get("key")
+        .and_then(Value::as_str)
+        .is_none_or(|key| key.trim().is_empty())
         || v.get("aead-method").is_some_and(|value| {
             value.as_str().is_none_or(|method| {
                 !matches!(method, "chacha20-poly1305" | "aes-128-gcm" | "none")
@@ -1543,53 +1766,77 @@ fn valid_sudoku_fields(v: &Value) -> Option<()> {
         })
         || v.get("table-type").is_some_and(|value| {
             value.as_str().is_none_or(|kind| {
-                !matches!(kind, "prefer_ascii" | "prefer_entropy" | "up_ascii_down_entropy" | "up_entropy_down_ascii")
+                !matches!(
+                    kind,
+                    "prefer_ascii"
+                        | "prefer_entropy"
+                        | "up_ascii_down_entropy"
+                        | "up_entropy_down_ascii"
+                )
             })
         })
         || v.get("multiplex").is_some_and(|value| {
-            value.as_str().is_none_or(|mode| !matches!(mode, "off" | "auto" | "on"))
+            value
+                .as_str()
+                .is_none_or(|mode| !matches!(mode, "off" | "auto" | "on"))
         })
-        || v.get("enable-pure-downlink").is_some_and(|value| !value.is_bool())
+        || v.get("enable-pure-downlink")
+            .is_some_and(|value| !value.is_bool())
     {
         return None;
     }
     for key in ["padding-min", "padding-max"] {
-        if v.get(key).is_some_and(|value| {
-            value.as_u64().is_none_or(|number| number > 100)
-        }) {
+        if v.get(key)
+            .is_some_and(|value| value.as_u64().is_none_or(|number| number > 100))
+        {
             return None;
         }
     }
-    if v.get("padding-min").and_then(Value::as_u64).zip(v.get("padding-max").and_then(Value::as_u64))
+    if v.get("padding-min")
+        .and_then(Value::as_u64)
+        .zip(v.get("padding-max").and_then(Value::as_u64))
         .is_some_and(|(minimum, maximum)| minimum > maximum)
     {
         return None;
     }
     if v.get("custom-table").is_some_and(|value| {
-        value.as_str().is_none_or(|table| !valid_sudoku_table(table))
+        value
+            .as_str()
+            .is_none_or(|table| !valid_sudoku_table(table))
     }) || v.get("custom-tables").is_some_and(|value| {
         value.as_sequence().is_none_or(|tables| {
-            tables.len() > 64 || tables.iter().any(|item| {
-                item.as_str().is_none_or(|table| !valid_sudoku_table(table))
-            })
+            tables.len() > 64
+                || tables
+                    .iter()
+                    .any(|item| item.as_str().is_none_or(|table| !valid_sudoku_table(table)))
         })
     }) {
         return None;
     }
     if let Some(httpmask) = v.get("httpmask")
-        && (!has_only_keys(httpmask, &["disable", "mode", "tls", "host", "path-root", "multiplex"])
-            || httpmask.as_mapping().is_none()
-            || httpmask.get("disable").is_some_and(|value| !value.is_bool())
+        && (!has_only_keys(
+            httpmask,
+            &["disable", "mode", "tls", "host", "path-root", "multiplex"],
+        ) || httpmask.as_mapping().is_none()
+            || httpmask
+                .get("disable")
+                .is_some_and(|value| !value.is_bool())
             || httpmask.get("tls").is_some_and(|value| !value.is_bool())
             || httpmask.get("mode").is_some_and(|value| {
-                value.as_str().is_none_or(|mode| !matches!(mode, "legacy" | "stream" | "poll" | "auto" | "ws"))
+                value.as_str().is_none_or(|mode| {
+                    !matches!(mode, "legacy" | "stream" | "poll" | "auto" | "ws")
+                })
             })
             || httpmask.get("multiplex").is_some_and(|value| {
-                value.as_str().is_none_or(|mode| !matches!(mode, "off" | "auto" | "on"))
+                value
+                    .as_str()
+                    .is_none_or(|mode| !matches!(mode, "off" | "auto" | "on"))
             })
             || ["host", "path-root"].into_iter().any(|key| {
                 httpmask.get(key).is_some_and(|value| {
-                    value.as_str().is_none_or(|text| text.chars().any(char::is_control))
+                    value
+                        .as_str()
+                        .is_none_or(|text| text.chars().any(char::is_control))
                 })
             }))
     {
@@ -1600,7 +1847,10 @@ fn valid_sudoku_fields(v: &Value) -> Option<()> {
 
 fn valid_shadowquic_fields(v: &Value) -> Option<()> {
     for key in ["username", "password"] {
-        if v.get(key).and_then(Value::as_str).is_none_or(|value| value.trim().is_empty()) {
+        if v.get(key)
+            .and_then(Value::as_str)
+            .is_none_or(|value| value.trim().is_empty())
+        {
             return None;
         }
     }
@@ -1608,7 +1858,9 @@ fn valid_shadowquic_fields(v: &Value) -> Option<()> {
         value.as_sequence().is_none_or(|versions| {
             versions.is_empty()
                 || versions.iter().any(|version| {
-                    version.as_str().is_none_or(|version| !matches!(version, "v1" | "v2"))
+                    version
+                        .as_str()
+                        .is_none_or(|version| !matches!(version, "v1" | "v2"))
                 })
         })
     }) {
@@ -1620,13 +1872,13 @@ fn valid_shadowquic_fields(v: &Value) -> Option<()> {
         }
     }
     if v.get("congestion-controller").is_some_and(|value| {
-        value.as_str().is_none_or(|controller| {
-            !matches!(controller, "cubic" | "new_reno" | "bbr")
-        })
+        value
+            .as_str()
+            .is_none_or(|controller| !matches!(controller, "cubic" | "new_reno" | "bbr"))
     }) || v.get("bbr-profile").is_some_and(|value| {
-        value.as_str().is_none_or(|profile| {
-            !matches!(profile, "standard" | "conservative" | "aggressive")
-        })
+        value
+            .as_str()
+            .is_none_or(|profile| !matches!(profile, "standard" | "conservative" | "aggressive"))
     }) {
         return None;
     }
@@ -1662,9 +1914,9 @@ fn valid_shadowquic_fields(v: &Value) -> Option<()> {
 fn valid_trusttunnel_fields(v: &Value) -> Option<()> {
     if v.get("quic").is_some_and(|value| !value.is_bool())
         || v.get("congestion-controller").is_some_and(|value| {
-            value.as_str().is_none_or(|controller| {
-                !matches!(controller, "cubic" | "new_reno" | "bbr")
-            })
+            value
+                .as_str()
+                .is_none_or(|controller| !matches!(controller, "cubic" | "new_reno" | "bbr"))
         })
         || v.get("bbr-profile").is_some_and(|value| {
             value.as_str().is_none_or(|profile| {
@@ -1675,9 +1927,9 @@ fn valid_trusttunnel_fields(v: &Value) -> Option<()> {
         return None;
     }
     for key in ["max-connections", "min-streams", "max-streams"] {
-        if v.get(key).is_some_and(|value| {
-            value.as_u64().is_none_or(|number| number > u32::MAX as u64)
-        }) {
+        if v.get(key)
+            .is_some_and(|value| value.as_u64().is_none_or(|number| number > u32::MAX as u64))
+        {
             return None;
         }
     }
@@ -1889,7 +2141,12 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
         Protocol::Vless | Protocol::Vmess | Protocol::Juicity => v.get("uuid"),
         Protocol::Tuic => v.get("token").or_else(|| v.get("uuid")),
         Protocol::ShadowsocksR => v.get("cipher"),
-        Protocol::WireGuard => v.get("peers").and_then(Value::as_sequence).and_then(|peers| peers.first()).and_then(|peer| peer.get("public-key")).or_else(|| v.get("public-key")),
+        Protocol::WireGuard => v
+            .get("peers")
+            .and_then(Value::as_sequence)
+            .and_then(|peers| peers.first())
+            .and_then(|peer| peer.get("public-key"))
+            .or_else(|| v.get("public-key")),
         Protocol::Snell => v.get("userkey"),
         Protocol::Ssh | Protocol::Mieru | Protocol::TrustTunnel => v.get("username"),
         Protocol::Masque => v.get("public-key"),
@@ -2130,21 +2387,49 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
     // validation does not silently discard settings needed by downstream adapters.
     let preserved_fields: &[&str] = match p {
         Protocol::TrustTunnel => &[
-            "sni", "quic", "skip-cert-verify", "alpn", "congestion-controller",
+            "sni",
+            "quic",
+            "skip-cert-verify",
+            "alpn",
+            "congestion-controller",
         ],
         Protocol::ShadowQuic => &[
-            "sni", "alpn", "quic-versions", "udp-over-stream", "zero-rtt",
-            "keep-alive-interval", "congestion-controller", "up", "down", "cwnd",
-            "bbr-profile", "max-datagram-frame-size", "max-open-streams",
-            "recv-window-conn", "recv-window", "disable-mtu-discovery",
+            "sni",
+            "alpn",
+            "quic-versions",
+            "udp-over-stream",
+            "zero-rtt",
+            "keep-alive-interval",
+            "congestion-controller",
+            "up",
+            "down",
+            "cwnd",
+            "bbr-profile",
+            "max-datagram-frame-size",
+            "max-open-streams",
+            "recv-window-conn",
+            "recv-window",
+            "disable-mtu-discovery",
         ],
         Protocol::Sudoku => &[
-            "key", "aead-method", "padding-min", "padding-max", "table-type",
-            "custom-table", "custom-tables", "multiplex", "httpmask",
+            "key",
+            "aead-method",
+            "padding-min",
+            "padding-max",
+            "table-type",
+            "custom-table",
+            "custom-tables",
+            "multiplex",
+            "httpmask",
             "enable-pure-downlink",
         ],
         Protocol::Masque => &[
-            "ip", "ipv6", "mtu", "network", "congestion-controller", "cwnd",
+            "ip",
+            "ipv6",
+            "mtu",
+            "network",
+            "congestion-controller",
+            "cwnd",
             "handshake-timeout",
         ],
         _ => &[],
