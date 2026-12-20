@@ -1024,7 +1024,7 @@ Upstream evidence is pinned to the v1.14.10 OpenConnect option model and endpoin
 
 ## Step 17 — sing-box v1.14.10 OpenVPN server endpoint schema (Steps 451–480, 2026-12-20)
 
-**Status:** upstream audit, implementation, synthetic regression coverage, and documentation committed; local maintainer verification pending. Endpoint data is profile-only and must never be activated.
+**Status:** upstream audit, implementation, synthetic regression coverage, documentation, and local maintainer verification passed. Endpoint data is profile-only and must never be activated.
 
 | Step | Scope | Acceptance focus |
 |---:|---|---|
@@ -1062,7 +1062,7 @@ Upstream evidence is pinned to the v1.14.10 OpenConnect option model and endpoin
 Upstream evidence is pinned to option/openvpn.go, protocol/openvpn/server.go and protocol/openvpn/endpoint.go at v1.14.10, plus the OpenVPN Server endpoint documentation. The constructor creates a listener, tunnel device and OpenVPN server only at runtime; none of those operations are performed by the importer.
 
 
-**Implementation checkpoint:** OpenVPN server endpoint validation and archival are implemented. The focused regression covers TLS and static-key profiles, nested TLS control-wrap, pushed DNS/routes, mode conflicts, listener ranges and malformed nested fields. Local formatting, focused tests, workspace tests and warning-denied Clippy remain for maintainer verification.
+**Maintainer verification:** the maintainer confirmed formatting, the focused OpenVPN server endpoint regression, structured importer tests, full workspace all-target/all-feature tests and warning-denied Clippy passed. Steps 451–480 are verified.
 
 
 Implementation commits: `db804b64`, `bcbc6fcc`, `4eea6fa0`, `459c2491`, `3b916a41`, `10550ae1`. Regression commits: `c44c180f`, `826d8a9b`, `5d04c304`. Documentation commits: `d9c352a0`, `ab886b21`, `ace043d2`, `725eaf73`, `907f06fe`.
