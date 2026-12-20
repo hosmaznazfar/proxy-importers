@@ -1818,3 +1818,43 @@ No SSR protocol/obfuscation plugin or Over-TLS transport is executed by the impo
 | 1048 | No execution | Never load or execute plugin binaries. |
 | 1049 | Regression | Cover escaped options, literal plus and malformed escapes. |
 | 1050 | Documentation | Record SIP002/SIP003 parser boundary. |
+
+
+## Step 37 — SIP008 custom fields and extension preservation (Steps 1051–1080, 2026-12-20)
+
+**Status:** implementation and regression coverage committed; local maintainer verification pending.
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 1051 | SIP008 source | Audit official SIP008 and SIP008ext documents. |
+| 1052 | Root version | Keep version 1 validation when version is present. |
+| 1053 | Legacy compatibility | Continue accepting legacy roots with omitted version. |
+| 1054 | Server list | Require servers array when SIP008 profile is identified. |
+| 1055 | Server limit | Enforce MAX_OUTBOUND_ENTRIES as resource limit. |
+| 1056 | Bytes used | Validate optional uint64 bytes_used. |
+| 1057 | Bytes remaining | Validate optional uint64 bytes_remaining. |
+| 1058 | Counter dependency | Reject bytes_remaining without bytes_used. |
+| 1059 | Server IDs | Validate UUID shape when present. |
+| 1060 | ID uniqueness | Reject duplicate IDs case-insensitively. |
+| 1061 | Root custom fields | Preserve unknown root fields per SIP008 custom-field allowance. |
+| 1062 | Server custom fields | Preserve unknown server fields in archived source profile. |
+| 1063 | Full root archival | Archive complete SIP008 root object without flattening custom fields. |
+| 1064 | Protocol registry | Preserve SIP008ext protocols metadata. |
+| 1065 | Extension arrays | Preserve non-standard *_servers arrays. |
+| 1066 | Unsupported extension | Report non-empty extension server arrays as skipped. |
+| 1067 | SS node conversion | Continue converting standard servers array only. |
+| 1068 | Plugin fields | Keep plugin/plugin_opts pairing validation. |
+| 1069 | ID metadata | Preserve valid server ID-to-index mapping. |
+| 1070 | Invalid ID | Skip malformed server ID entry rather than trust it. |
+| 1071 | Duplicate case fixture | Cover upper/lower UUID duplicate. |
+| 1072 | Counter fixture | Cover bytes_remaining dependency. |
+| 1073 | Custom root fixture | Cover protocols and arbitrary provider metadata. |
+| 1074 | Custom server fixture | Cover arbitrary server extension object. |
+| 1075 | Extension fixture | Cover vmess_servers preservation and skip diagnostic. |
+| 1076 | Unknown fields | Do not reject SIP008 custom fields allowed by spec. |
+| 1077 | Profile format | Retain source format/version metadata. |
+| 1078 | No remote fetch | Do not implement subscription HTTP client here. |
+| 1079 | Documentation | Record custom-field and extension boundary. |
+| 1080 | Regression and docs | Add custom field and SIP008ext tests. |
+
+SIP008ext non-Shadowsocks protocol arrays are retained but not converted to nodes until their individual registered schemas are implemented.
