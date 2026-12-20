@@ -1130,8 +1130,8 @@ mod singbox_tls_schema_tests {
         assert_eq!(
             parsed.option("tls_certificate_sha256"),
             Some(&serde_json::json!([
-                "synthetic-certificate-sha256-a",
-                "synthetic-certificate-sha256-b"
+                "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+                "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
             ]))
         );
 
@@ -1183,7 +1183,7 @@ mod singbox_tls_schema_tests {
 
         for headers in [
             serde_json::json!({"X-Trace-Id": 123}),
-            serde_json::json!({"X-Trace-Id": "bad\\r\\nvalue"}),
+            serde_json::json!({"X-Trace-Id": "bad\r\nvalue"}),
             serde_json::json!({"": "empty-name"}),
         ] {
             let mut outbound = valid.clone();
