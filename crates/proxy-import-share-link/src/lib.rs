@@ -420,7 +420,7 @@ mod tests {
     fn does_not_treat_arbitrary_base64_text_as_a_subscription() {
         let encoded = base64::engine::general_purpose::STANDARD.encode("ordinary text without links");
         let input = ImportInput { name: Some("text.txt"), bytes: encoded.as_bytes() };
-        assert_eq!(ShareLinkImporter.detect(&input).certainty, proxy_import_api::DetectionCertainty::None);
+        assert_eq!(ShareLinkImporter.detect(&input).certainty, proxy_import_api::DetectionConfidence::None);
     }
 
     #[test]
