@@ -897,7 +897,7 @@ Source evidence is pinned to `option/openvpn.go` and `protocol/openvpn/client.go
 
 ## Step 14 — sing-box v1.14.10 WireGuard endpoint schema (Steps 361–390, 2026-12-20)
 
-**Status:** implementation and synthetic regression coverage committed; local maintainer verification pending. Endpoint data is archived and is never activated.
+**Status:** implementation, synthetic regression coverage, formatting, focused tests, workspace tests and warning-denied Clippy verified by the maintainer. Endpoint data is archived and is never activated.
 
 | Step | Scope | Acceptance focus |
 |---:|---|---|
