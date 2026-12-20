@@ -47,6 +47,70 @@ fn valid_singbox_spoof_name(value: Option<&Value>) -> bool {
     })
 }
 
+fn valid_go_duration_text(value: &str) -> bool {
+    if value == "0" {
+        return true;
+    }
+    let value = value.strip_prefix(['+', '-']).unwrap_or(value);
+    if value.is_empty() {
+        return false;
+    }
+    let mut rest = value;
+    let mut total_nanos = 0.0_f64;
+    let mut saw_component = false;
+    while !rest.is_empty() {
+        let number_end = rest
+            .char_indices()
+            .find_map(|(index, ch)| (!ch.is_ascii_digit() && ch != '.').then_some(index))
+            .unwrap_or(rest.len());
+        if number_end == 0 {
+            return false;
+        }
+        let number = &rest[..number_end];
+        if number.matches('.').count() > 1 {
+            return false;
+        }
+        let Ok(amount) = number.parse::<f64>() else {
+            return false;
+        };
+        if !amount.is_finite() || amount < 0.0 {
+            return false;
+        }
+        rest = &rest[number_end..];
+        let (unit, multiplier) = [
+            ("ns", 1.0),
+            ("us", 1_000.0),
+            ("µs", 1_000.0),
+            ("μs", 1_000.0),
+            ("ms", 1_000_000.0),
+            ("s", 1_000_000_000.0),
+            ("m", 60_000_000_000.0),
+            ("h", 3_600_000_000_000.0),
+        ]
+        .into_iter()
+        .find(|(unit, _)| rest.starts_with(unit))
+        .unwrap_or(("", 0.0));
+        if unit.is_empty() {
+            return false;
+        }
+        total_nanos += amount * multiplier;
+        if !total_nanos.is_finite() || total_nanos > i64::MAX as f64 {
+            return false;
+        }
+        rest = &rest[unit.len()..];
+        saw_component = true;
+    }
+    saw_component
+}
+
+fn valid_go_duration(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| {
+        value
+            .as_str()
+            .is_some_and(valid_go_duration_text)
+    })
+}
+
 fn valid_singbox_tls_enum(value: Option<&Value>, allowed: &[&str]) -> bool {
     value.is_none_or(|value| {
         value
@@ -253,11 +317,11 @@ fn parse_singbox_tls(value: Option<&Value>) -> Option<Vec<OptionEntry>> {
         || !valid_singbox_tls_string_list(object.get("client_key"))
         || !optional_string(object.get("client_key_path"))
         || !optional_bool(object.get("fragment"))
-        || !optional_string(object.get("fragment_fallback_delay"))
+        || !valid_go_duration(object.get("fragment_fallback_delay"))
         || !optional_bool(object.get("record_fragment"))
         || !optional_bool(object.get("kernel_tx"))
         || !optional_bool(object.get("kernel_rx"))
-        || !optional_string(object.get("handshake_timeout"))
+        || !valid_go_duration(object.get("handshake_timeout"))
         || !valid_singbox_spoof_name(object.get("spoof"))
         || !valid_singbox_tls_enum(object.get("engine"), &["go", "apple", "windows"])
         || !valid_singbox_tls_enum(object.get("min_version"), &["1.0", "1.1", "1.2", "1.3"])
@@ -518,8 +582,8 @@ fn parse_singbox_transport(value: Option<&Value>, protocol: Protocol) -> Option<
         }
         "grpc" => {
             if !optional_string(object.get("service_name"))
-                || !optional_string(object.get("idle_timeout"))
-                || !optional_string(object.get("ping_timeout"))
+                || !valid_go_duration(object.get("idle_timeout"))
+                || !valid_go_duration(object.get("ping_timeout"))
                 || !optional_bool(object.get("permit_without_stream"))
             {
                 return None;
@@ -546,8 +610,8 @@ fn parse_singbox_transport(value: Option<&Value>, protocol: Protocol) -> Option<
             if !optional_string(object.get("path"))
                 || !optional_string_or_array(object.get("host"))
                 || !optional_string(object.get("method"))
-                || !optional_string(object.get("idle_timeout"))
-                || !optional_string(object.get("ping_timeout"))
+                || !valid_go_duration(object.get("idle_timeout"))
+                || !valid_go_duration(object.get("ping_timeout"))
                 || !valid_singbox_headers(object.get("headers"))
             {
                 return None;
@@ -1207,6 +1271,32 @@ mod singbox_tls_schema_tests {
                     "{engine} must reject unsupported {key}"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn singbox_go_duration_fields_accept_compound_values_and_reject_malformed_values() {
+        for valid in ["0", "0s", "500ms", "1m30s", "1.5h", "250us", "2µs", "1ns"] {
+            assert!(valid_go_duration_text(valid), "{valid}");
+        }
+        for invalid in ["", "15", "1", "s", "1x", "1ss", "1..2s", "1 s", "NaNs", "1e3s"] {
+            assert!(!valid_go_duration_text(invalid), "{invalid}");
+        }
+
+        let mut outbound = serde_json::json!({
+            "type": "vless",
+            "server": "duration.fixture.invalid",
+            "server_port": 443,
+            "uuid": "synthetic-duration",
+            "tls": {"enabled": true, "handshake_timeout": "1m30s", "fragment_fallback_delay": "500ms"}
+        });
+        assert!(parse_singbox(&outbound).is_some());
+        for (key, value) in [
+            ("handshake_timeout", "15"),
+            ("fragment_fallback_delay", "soon"),
+        ] {
+            outbound["tls"][key] = Value::String(value.into());
+            assert!(parse_singbox(&outbound).is_none(), "{key}");
         }
     }
 
