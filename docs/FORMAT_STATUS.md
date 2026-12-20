@@ -556,3 +556,8 @@ The share-link importer now detects and imports Base64-encoded newline-delimited
 ## v2rayN internal share links — Steps 901–930 (2026-12-20)
 
 Added parsing for v2rayN's URL-safe Base64 JSON internal link format, pinned to ConfigVersion 4. Path and numeric ConfigType must agree; Xray/sing-box CoreType only. Common protocol fields, TLS/REALITY, transport values and flattened/object ProtoExtra/TransportExtra are normalized/preserved. Credentials and required VMess/VLESS/SS/Reality fields are checked. Custom, file-backed outbound, policy-group and proxy-chain types are rejected; IndexId graph references are not trusted or imported and no external files are written. Local maintainer verification pending. Parser: `3121aa95`; ownership/nullability fixes: `de3331b4`, `bf52ea44`, `e31d25f6`, `4d3c1fd3`, `aff9d50c`; tests: `4410d2e3`, `467b0302`, `8ee5b5dd`.
+
+
+## AnyTLS peer-to-SNI alias — Steps 931–960 (2026-12-20)
+
+AnyTLS URI parsing now maps the last non-empty `peer` query value to normalized `sni` only when no non-empty explicit `sni` exists. The original peer entry is retained, and explicit SNI wins without dropping either source option. This is a v2rayN compatibility alias, not an official AnyTLS URI standard. Local maintainer verification pending. Implementation and regression: `21d084c8`.
