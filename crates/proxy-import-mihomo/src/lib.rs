@@ -540,6 +540,73 @@ mod tests {
     }
 
     #[test]
+    #[test]
+    fn tuic_v4_v5_authentication_and_options_are_validated() {
+        let v4 = r#"proxies:
+  - name: tuic-v4
+    type: tuic
+    server: tuic.fixture.invalid
+    port: 443
+    token: synthetic-v4-token
+    udp-relay-mode: native
+    congestion-controller: bbr
+    heartbeat-interval: 10000
+    request-timeout: 8000
+    disable-sni: false
+    reduce-rtt: true
+    fast-open: false
+    max-udp-relay-packet-size: 1500
+    max-open-streams: 20
+    bbr-profile: conservative
+"#;
+        let parsed = parse_profile_detailed(v4).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(parsed.nodes[0].identity.as_ref().unwrap().expose(), "synthetic-v4-token");
+        assert_eq!(parsed.nodes[0].option("udp_relay_mode").unwrap(), "native");
+        assert_eq!(parsed.nodes[0].option("congestion_control").unwrap(), "bbr");
+        assert_eq!(parsed.nodes[0].option("heartbeat").unwrap(), "10000");
+        assert_eq!(parsed.nodes[0].option("reduce_rtt").unwrap(), "true");
+
+        let v5 = r#"proxies:
+  - name: tuic-v5
+    type: tuic
+    server: tuic.fixture.invalid
+    port: 443
+    uuid: 00000000-0000-4000-8000-000000000001
+    password: synthetic-v5-password
+"#;
+        let parsed = parse_profile_detailed(v5).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert_eq!(parsed.nodes[0].identity.as_ref().unwrap().expose(), "00000000-0000-4000-8000-000000000001");
+        assert_eq!(parsed.nodes[0].secret.as_ref().unwrap().expose(), "synthetic-v5-password");
+
+        for fields in [
+            "token: ''",
+            "token: legacy\\n    uuid: 00000000-0000-4000-8000-000000000001\\n    password: secret",
+            "uuid: 00000000-0000-4000-8000-000000000001",
+            "password: secret",
+            "uuid: ''\\n    password: secret",
+            "udp-relay-mode: invalid",
+            "congestion-controller: reno",
+            "bbr-profile: turbo",
+            "heartbeat-interval: 0",
+            "request-timeout: -1",
+            "max-udp-relay-packet-size: 0",
+            "max-open-streams: 0",
+            "disable-sni: 'false'",
+            "reduce-rtt: 1",
+            "fast-open: yes",
+        ] {
+            let yaml = format!(
+                "proxies:\\n  - name: invalid-tuic\\n    type: tuic\\n    server: tuic.fixture.invalid\\n    port: 443\\n    {fields}\\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+    }
+
     fn hysteria2_validates_and_preserves_advanced_client_options() {
         let valid = r#"proxies:
   - name: hysteria2
