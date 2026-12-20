@@ -490,3 +490,8 @@ The share-link importer now accepts both Base64 JSON VMess links and standard us
 ### VLESS URI normalization update (2026-12-20)
 
 VLESS share links now normalize encryption/network defaults and common transport aliases, while retaining original query entries. Unknown transport values fall back to raw with the original retained. Adapter support for each transport remains separately tracked.
+
+
+### Trojan URI normalization update (2026-12-20)
+
+Trojan URI parsing now normalizes v2rayN transport defaults and aliases and recognizes both allowInsecure=1 and insecure=1 as normalized insecure=true. Original query entries remain preserved; no TLS runtime behavior is activated.
