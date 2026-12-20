@@ -1239,6 +1239,75 @@ fn valid_xray_finalmask(value: &Value) -> bool {
     matches!(profile, "" | "conservative" | "standard" | "aggressive")
 }
 
+fn valid_xray_string_list(value: &Value) -> bool {
+    value.is_string()
+        || value
+            .as_array()
+            .is_some_and(|items| items.iter().all(Value::is_string))
+}
+
+fn valid_xray_http_header_map(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| {
+        value.as_object().is_some_and(|headers| {
+            headers.values().all(valid_xray_string_list)
+        })
+    })
+}
+
+fn valid_xray_http_auth_section(value: &Value, response: bool) -> bool {
+    let allowed = if response {
+        &["version", "status", "reason", "headers"][..]
+    } else {
+        &["version", "method", "path", "headers"][..]
+    };
+    has_only_keys(value, allowed)
+        && ["version", "method", "status", "reason"]
+            .iter()
+            .all(|key| optional_string(value.get(*key)))
+        && value
+            .get("path")
+            .is_none_or(valid_xray_string_list)
+        && valid_xray_http_header_map(value.get("headers"))
+}
+
+fn valid_xray_http_authenticator(value: &Value) -> bool {
+    has_only_keys(value, &["request", "response"])
+        && value
+            .get("request")
+            .is_none_or(|request| valid_xray_http_auth_section(request, false))
+        && value
+            .get("response")
+            .is_none_or(|response| valid_xray_http_auth_section(response, true))
+}
+
+fn valid_xray_tcp_settings(value: &Value) -> bool {
+    if !has_only_keys(value, &["header", "acceptProxyProtocol"])
+        || !optional_bool(value.get("acceptProxyProtocol"))
+        // acceptProxyProtocol is a listener-side option for imported outbounds.
+        || value.get("acceptProxyProtocol").and_then(Value::as_bool) == Some(true)
+    {
+        return false;
+    }
+    value.get("header").is_none_or(|header| {
+        let Some(kind) = header.get("type").and_then(Value::as_str) else {
+            return false;
+        };
+        match kind {
+            "none" => has_only_keys(header, &["type"]),
+            "http" => {
+                has_only_keys(header, &["type", "request", "response"])
+                    && header.get("request").is_none_or(|request| {
+                        valid_xray_http_auth_section(request, false)
+                    })
+                    && header.get("response").is_none_or(|response| {
+                        valid_xray_http_auth_section(response, true)
+                    })
+            }
+            _ => false,
+        }
+    })
+}
+
 /// Convert the Xray streamSettings subset understood by the shared adapters into
 /// the core-independent option vocabulary. Source-specific objects that cannot be
 /// represented safely are retained under namespaced keys so adapters can reject them
@@ -1309,7 +1378,6 @@ fn parse_xray_stream_settings(
             "tcp" | "raw" => Some("raw"),
             "ws" | "websocket" => Some("ws"),
             "kcp" | "mkcp" => Some("mkcp"),
-            "h2" | "http" => Some("http"),
             "grpc" => Some("grpc"),
             "httpupgrade" => Some("httpupgrade"),
             "xhttp" => Some("xhttp"),
@@ -1565,42 +1633,6 @@ fn parse_xray_stream_settings(
                 });
             }
             push_option(&mut entries, "xrayGrpcSettings", settings);
-        }
-        "h2" | "http" => {
-            if [
-                "wsSettings",
-                "grpcSettings",
-                "httpupgradeSettings",
-                "xhttpSettings",
-            ]
-            .iter()
-            .any(|key| object.contains_key(*key))
-            {
-                return None;
-            }
-            let settings = object.get("httpSettings")?;
-            if !optional_string(settings.get("path"))
-                || !optional_string_or_array(settings.get("host"))
-                || !has_only_keys(settings, &["path", "host"])
-            {
-                return None;
-            }
-            push_string_option(&mut entries, "path", settings.get("path"));
-            if let Some(hosts) = settings.get("host") {
-                let host = match hosts {
-                    Value::Array(values) => values
-                        .iter()
-                        .map(Value::as_str)
-                        .collect::<Option<Vec<_>>>()?
-                        .join(","),
-                    Value::String(value) => value.clone(),
-                    _ => return None,
-                };
-                entries.push(OptionEntry {
-                    key: "host".into(),
-                    value: Value::String(host),
-                });
-            }
         }
         "httpupgrade" => {
             if [
@@ -1883,97 +1915,66 @@ fn parse_xray_stream_settings(
         .get("rawSettings")
         .or_else(|| object.get("tcpSettings"))
     {
-        if network != "raw"
-            || !has_only_keys(settings, &["header", "acceptProxyProtocol"])
-            || !optional_bool(settings.get("acceptProxyProtocol"))
-            // acceptProxyProtocol is inbound-only; this importer parses outbounds.
-            || settings.get("acceptProxyProtocol").and_then(Value::as_bool) == Some(true)
-        {
+        if network != "raw" || !valid_xray_tcp_settings(settings) {
             return None;
         }
         if let Some(header) = settings.get("header") {
-            if !has_only_keys(header, &["type", "request"]) {
-                return None;
-            }
-            let header_type = header.get("type")?.as_str()?;
-            if !matches!(header_type, "none" | "http") {
-                return None;
-            }
-            entries.push(OptionEntry {
-                key: "headerType".into(),
-                value: Value::String(header_type.into()),
-            });
-            if header_type == "http"
-                && let Some(request) = header.get("request")
-            {
-                if !has_only_keys(request, &["path", "headers", "version", "method"]) {
-                    return None;
-                }
-                if request
-                    .get("version")
-                    .is_some_and(|v| v.as_str() != Some("1.1"))
-                    || request
-                        .get("method")
-                        .is_some_and(|v| v.as_str() != Some("GET"))
-                {
-                    return None;
-                }
-                if let Some(path) = request.get("path") {
-                    let paths = path.as_array()?;
-                    if paths.iter().any(|value| value.as_str().is_none()) {
-                        return None;
-                    }
-                    entries.push(OptionEntry {
-                        key: "path".into(),
-                        value: Value::String(
-                            paths
+            if let Some(header_type) = header.get("type").and_then(Value::as_str) {
+                entries.push(OptionEntry {
+                    key: "headerType".into(),
+                    value: Value::String(header_type.to_owned()),
+                });
+                if header_type == "http" {
+                    if let Some(request) = header.get("request") {
+                        if let Some(path) = request.get("path") {
+                            let path = match path {
+                                Value::String(path) => path.split(',').collect::<Vec<_>>().join(","),
+                                Value::Array(paths) => paths
+                                    .iter()
+                                    .map(Value::as_str)
+                                    .collect::<Option<Vec<_>>>()?
+                                    .join(","),
+                                _ => return None,
+                            };
+                            entries.push(OptionEntry {
+                                key: "path".into(),
+                                value: Value::String(path),
+                            });
+                        }
+                        if let Some(headers) = request.get("headers").and_then(Value::as_object) {
+                            if let Some((_, host)) = headers
                                 .iter()
-                                .filter_map(Value::as_str)
-                                .collect::<Vec<_>>()
-                                .join(","),
-                        ),
-                    });
-                }
-                if let Some(headers_value) = request.get("headers") {
-                    let headers = headers_value.as_object()?;
-                    if headers.values().any(|value| {
-                        value.as_str().is_none()
-                            && !value.as_array().is_some_and(|items| {
-                                items.iter().all(|item| item.as_str().is_some())
-                            })
-                    }) {
-                        return None;
-                    }
-                    if let Some(host) = headers.get("Host").or_else(|| headers.get("host")) {
-                        let host = match host {
-                            Value::Array(values) => values
-                                .iter()
-                                .map(Value::as_str)
-                                .collect::<Option<Vec<_>>>()?
-                                .join(","),
-                            Value::String(value) => value.clone(),
-                            _ => return None,
-                        };
-                        entries.push(OptionEntry {
-                            key: "host".into(),
-                            value: Value::String(host),
-                        });
-                    }
-                    if headers.keys().any(|key| !key.eq_ignore_ascii_case("host")) {
-                        // Preserve the complete header set for future Xray adapter
-                        // support; the normalized host/path remain directly usable.
-                        entries.push(OptionEntry {
-                            key: "tcpHeaders".into(),
-                            value: headers_value.clone(),
-                        });
+                                .find(|(key, _)| key.eq_ignore_ascii_case("host"))
+                            {
+                                let host = match host {
+                                    Value::String(host) => host.clone(),
+                                    Value::Array(values) => values
+                                        .iter()
+                                        .map(Value::as_str)
+                                        .collect::<Option<Vec<_>>>()?
+                                        .join(","),
+                                    _ => return None,
+                                };
+                                entries.push(OptionEntry {
+                                    key: "host".into(),
+                                    value: Value::String(host),
+                                });
+                            }
+                            if headers.keys().any(|key| !key.eq_ignore_ascii_case("host")) {
+                                entries.push(OptionEntry {
+                                    key: "tcpHeaders".into(),
+                                    value: Value::Object(headers.clone()),
+                                });
+                            }
+                        }
                     }
                 }
-            } else if header.get("request").is_some() {
-                return None;
             }
         }
+        // Keep the entire raw/TCP settings object, including response headers and
+        // source-native HTTP authenticator fields not represented by ProxyNode.
+        push_option(&mut entries, "xrayTcpSettings", settings);
     }
-
     let security = match object.get("security") {
         Some(value) => value.as_str()?,
         None => "none",
