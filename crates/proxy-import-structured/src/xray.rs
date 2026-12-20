@@ -2085,7 +2085,7 @@ fn parse_xray_stream_settings(
                     .is_none_or(|encoded| {
                         URL_SAFE_NO_PAD
                             .decode(encoded)
-                            .is_err_or(|bytes| bytes.len() != 32)
+                            .map_or(true, |bytes| bytes.len() != 32)
                     })
                 || !valid_xray_tls_fingerprint(settings.get("fingerprint"), true)
                 || settings.get("spiderX").and_then(Value::as_str).is_some_and(|path| {
@@ -2095,9 +2095,10 @@ fn parse_xray_stream_settings(
                     .get("mldsa65Verify")
                     .and_then(Value::as_str)
                     .is_some_and(|encoded| {
-                        URL_SAFE_NO_PAD
-                            .decode(encoded)
-                            .is_err_or(|bytes| bytes.len() != 1952)
+                        !encoded.is_empty()
+                            && URL_SAFE_NO_PAD
+                                .decode(encoded)
+                                .map_or(true, |bytes| bytes.len() != 1952)
                     })
             {
                 return None;
@@ -3003,7 +3004,7 @@ mod finalmask_schema_tests {
 
         let mut reality = source.clone();
         reality["streamSettings"]["security"] = serde_json::json!("reality");
-        reality["streamSettings"].as_object_mut().unwrap().remove("tlsSettings");
+        reality["streamSettings"].as_object_mut().expect("stream settings object").remove("tlsSettings");
         reality["streamSettings"]["realitySettings"] = serde_json::json!({
             "publicKey": reality_public_key,
             "shortId": "0123456789abcdef",
