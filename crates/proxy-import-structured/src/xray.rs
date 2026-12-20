@@ -1,4 +1,5 @@
 //! Xray outbound and streamSettings conversion.
+use base64::{Engine as _, engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD}};
 use proxy_import_model::{OptionEntry, Protocol, ProxyNode};
 use serde_json::Value;
 
@@ -469,6 +470,95 @@ fn valid_xray_quic_params(value: &Value) -> bool {
         || xray_bandwidth_bytes_per_second(value.get("brutalUp")).is_some_and(|rate| rate > 0.0))
 }
 
+
+fn valid_xray_tls_fingerprint(value: Option<&Value>, reality: bool) -> bool {
+    let Some(fingerprint) = value.and_then(Value::as_str) else {
+        return value.is_none() && !reality;
+    };
+    if fingerprint.is_empty() {
+        return !reality;
+    }
+    let fingerprint = fingerprint.to_ascii_lowercase();
+    let known = [
+        "chrome", "firefox", "safari", "ios", "android", "edge", "360", "qq",
+        "random", "randomized", "randomizednoalpn", "unsafe",
+        "hellofirefox_120", "hellofirefox_148", "hellochrome_120", "hellochrome_131",
+        "hellochrome_133", "hellochrome_155", "helloios_13", "helloios_14",
+        "helloedge_106", "hellosafari_26_3", "hello360_11_0", "helloqq_11_1",
+        "hellogolang", "hellorandomized", "hellorandomizedalpn", "hellorandomizednoalpn",
+        "hellofirefox_auto", "hellofirefox_55", "hellofirefox_56", "hellofirefox_63",
+        "hellofirefox_65", "hellofirefox_99", "hellofirefox_102", "hellofirefox_105",
+        "hellochrome_auto", "hellochrome_58", "hellochrome_62", "hellochrome_70",
+        "hellochrome_72", "hellochrome_83", "hellochrome_87", "hellochrome_96",
+        "hellochrome_100", "hellochrome_102", "hellochrome_106_shuffle",
+        "helloios_auto", "helloios_11_1", "helloios_12_1", "helloandroid_11_okhttp",
+        "helloedge_85", "helloedge_auto", "hellosafari_16_0", "hellosafari_auto",
+        "hello360_auto", "hello360_7_5", "helloqq_auto", "hellochrome_100_psk",
+        "hellochrome_112_psk_shuf", "hellochrome_114_padding_psk_shuf",
+        "hellochrome_115_pq", "hellochrome_115_pq_psk", "hellochrome_120_pq",
+    ];
+    known.contains(&fingerprint.as_str())
+        && (!reality
+            || !matches!(
+                fingerprint.as_str(),
+                "random" | "randomized" | "randomizednoalpn" | "unsafe"
+            ))
+}
+
+fn valid_xray_pinned_peer_sha256(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| {
+        let Some(pins) = value.as_str() else {
+            return false;
+        };
+        pins.split(',').all(|pin| {
+            let pin = pin.trim();
+            if pin.is_empty() {
+                return true;
+            }
+            let pin = pin.replace(':', "");
+            pin.len() == 64
+                && pin
+                    .as_bytes()
+                    .chunks_exact(2)
+                    .all(|pair| {
+                        std::str::from_utf8(pair)
+                            .ok()
+                            .is_some_and(|byte| u8::from_str_radix(byte, 16).is_ok())
+                    })
+        })
+    })
+}
+
+fn valid_xray_ech_config_list(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| {
+        let Some(config) = value.as_str() else {
+            return false;
+        };
+        if config.is_empty() {
+            return true;
+        }
+        if config.contains("://") {
+            let (domain, server) = config
+                .split_once('+')
+                .map_or((None, config), |(domain, server)| (Some(domain), server));
+            domain.is_none_or(|domain| !domain.is_empty())
+                && ["https://", "h2c://", "udp://"]
+                    .iter()
+                    .any(|scheme| server.starts_with(scheme))
+        } else {
+            STANDARD.decode(config).is_ok()
+        }
+    })
+}
+
+fn valid_xray_ech_server_keys(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| {
+        value.as_str().is_some_and(|encoded| {
+            encoded.is_empty() || STANDARD.decode(encoded).is_ok()
+        })
+    })
+}
+
 fn valid_xray_tls_config(value: &Value) -> bool {
     if !has_only_keys(
         value,
@@ -518,6 +608,10 @@ fn valid_xray_tls_config(value: &Value) -> bool {
     bools.iter().all(|key| optional_bool(value.get(*key)))
         && strings.iter().all(|key| optional_string(value.get(*key)))
         && value.get("allowInsecure").and_then(Value::as_bool) != Some(true)
+        && valid_xray_tls_fingerprint(value.get("fingerprint"), false)
+        && valid_xray_pinned_peer_sha256(value.get("pinnedPeerCertSha256"))
+        && valid_xray_ech_server_keys(value.get("echServerKeys"))
+        && valid_xray_ech_config_list(value.get("echConfigList"))
         && ["alpn", "curvePreferences"].iter().all(|key| {
             value
                 .get(*key)
@@ -553,7 +647,12 @@ fn valid_xray_tls_config(value: &Value) -> bool {
                 })
             })
         })
-        && value.get("echSockopt").is_none_or(Value::is_object)
+        && value
+            .get("echSockopt")
+            .is_none_or(valid_xray_sockopt)
+        && value.get("alpn").and_then(Value::as_array).is_none_or(|items| {
+            !items.iter().any(|item| item.as_str() == Some("fromMitm")) || items.len() == 1
+        })
 }
 
 fn valid_xray_header_custom(settings: &Value, tcp: bool) -> bool {
@@ -1855,6 +1954,7 @@ fn parse_xray_stream_settings(
                         .is_some_and(|value| value.as_bool().is_none_or(|enabled| enabled))
                     || !optional_string(settings.get("pinnedPeerCertSha256"))
                     || !optional_string(settings.get("verifyPeerCertByName"))
+                    || !valid_xray_tls_config(settings)
                     || !optional_bool(settings.get("show"))
                     || !optional_bool(settings.get("rejectUnknownSni"))
                     || !optional_string(settings.get("minVersion"))
@@ -1982,11 +2082,23 @@ fn parse_xray_stream_settings(
                     .get("password")
                     .or_else(|| settings.get("publicKey"))
                     .and_then(Value::as_str)
-                    .is_none_or(str::is_empty)
+                    .is_none_or(|encoded| {
+                        URL_SAFE_NO_PAD
+                            .decode(encoded)
+                            .is_err_or(|bytes| bytes.len() != 32)
+                    })
+                || !valid_xray_tls_fingerprint(settings.get("fingerprint"), true)
+                || settings.get("spiderX").and_then(Value::as_str).is_some_and(|path| {
+                    !path.is_empty() && !path.starts_with('/')
+                })
                 || settings
-                    .get("fingerprint")
+                    .get("mldsa65Verify")
                     .and_then(Value::as_str)
-                    .is_none_or(str::is_empty)
+                    .is_some_and(|encoded| {
+                        URL_SAFE_NO_PAD
+                            .decode(encoded)
+                            .is_err_or(|bytes| bytes.len() != 1952)
+                    })
             {
                 return None;
             }
@@ -2811,4 +2923,120 @@ mod finalmask_schema_tests {
             assert!(parse_xray(&invalid).is_none());
         }
     }
+
+    #[test]
+    fn xray_tls_and_reality_security_material_is_validated_and_preserved() {
+        let sha256 = "aa".repeat(32);
+        let ech_server_keys = STANDARD.encode(b"synthetic-ech-server-key-material");
+        let ech_config_list = STANDARD.encode(b"synthetic-ech-config-list");
+        let reality_public_key = URL_SAFE_NO_PAD.encode([7_u8; 32]);
+        let mldsa65_verify = URL_SAFE_NO_PAD.encode(vec![9_u8; 1952]);
+        let source = serde_json::json!({
+            "protocol": "vless",
+            "settings": {
+                "vnext": [{
+                    "address": "tls-reality.fixture.invalid",
+                    "port": 443,
+                    "users": [{
+                        "id": "00000000-0000-4000-8000-000000000001",
+                        "encryption": "none"
+                    }]
+                }]
+            },
+            "streamSettings": {
+                "network": "tcp",
+                "security": "tls",
+                "tlsSettings": {
+                    "serverName": "tls-reality.fixture.invalid",
+                    "fingerprint": "ChRoMe",
+                    "minVersion": "1.2",
+                    "maxVersion": "1.3",
+                    "cipherSuites": "TLS_AES_128_GCM_SHA256",
+                    "alpn": ["h2", "http/1.1"],
+                    "curvePreferences": ["X25519", "P-256"],
+                    "pinnedPeerCertSha256": format!("{sha256}:{sha256}"),
+                    "verifyPeerCertByName": "one.fixture.invalid,two.fixture.invalid",
+                    "echServerKeys": ech_server_keys,
+                    "echConfigList": ech_config_list,
+                    "echSockopt": {"mark": 1234},
+                    "certificates": [{
+                        "certificateFile": "/tmp/cert.pem",
+                        "keyFile": "/tmp/key.pem",
+                        "certificate": ["-----BEGIN CERTIFICATE-----", "AA==", "-----END CERTIFICATE-----"],
+                        "key": ["-----BEGIN PRIVATE KEY-----", "AA==", "-----END PRIVATE KEY-----"],
+                        "usage": "encipherment",
+                        "ocspStapling": 3600,
+                        "oneTimeLoading": true,
+                        "buildChain": false
+                    }]
+                }
+            }
+        });
+        let parsed = parse_xray(&source).expect("valid Xray TLS settings");
+        let tls = parsed.option("xrayTlsSettings").expect("preserved TLS settings");
+        assert_eq!(tls["pinnedPeerCertSha256"], format!("{sha256}:{sha256}"));
+        assert_eq!(tls["echServerKeys"], ech_server_keys);
+        assert_eq!(tls["echConfigList"], ech_config_list);
+        assert_eq!(tls["echSockopt"], serde_json::json!({"mark": 1234}));
+
+        for (key, invalid_value) in [
+            ("fingerprint", serde_json::json!("not-a-real-fingerprint")),
+            ("pinnedPeerCertSha256", serde_json::json!("not-a-sha256-pin")),
+            ("echServerKeys", serde_json::json!("not base64!")),
+            ("echConfigList", serde_json::json!("not base64!")),
+            ("echSockopt", serde_json::json!({"mark": "bad"})),
+            ("certificates", serde_json::json!([{"certificate": "not-an-array"}])),
+            ("certificates", serde_json::json!([{"ocspStapling": -1}])),
+            ("certificates", serde_json::json!([{"oneTimeLoading": "yes"}])),
+            ("alpn", serde_json::json!(["h2", "fromMitm"])),
+            ("allowInsecure", serde_json::json!(true)),
+        ] {
+            let mut invalid = source.clone();
+            invalid["streamSettings"]["tlsSettings"][key] = invalid_value;
+            assert!(parse_xray(&invalid).is_none(), "{key}");
+        }
+
+        let mut dns_ech = source.clone();
+        dns_ech["streamSettings"]["tlsSettings"]["echConfigList"] =
+            serde_json::json!("tls.fixture.invalid+https://1.1.1.1/dns-query");
+        assert!(parse_xray(&dns_ech).is_some());
+
+        let mut reality = source.clone();
+        reality["streamSettings"]["security"] = serde_json::json!("reality");
+        reality["streamSettings"].as_object_mut().unwrap().remove("tlsSettings");
+        reality["streamSettings"]["realitySettings"] = serde_json::json!({
+            "publicKey": reality_public_key,
+            "shortId": "0123456789abcdef",
+            "serverName": "reality.fixture.invalid",
+            "fingerprint": "chrome",
+            "spiderX": "/path?p=1",
+            "mldsa65Verify": mldsa65_verify
+        });
+        let parsed_reality = parse_xray(&reality).expect("valid Xray REALITY settings");
+        assert_eq!(parsed_reality.option("pbk"), Some(&serde_json::json!(reality_public_key)));
+        assert_eq!(parsed_reality.option("sid"), Some(&serde_json::json!("0123456789abcdef")));
+
+        let mut password_alias = reality.clone();
+        password_alias["streamSettings"]["realitySettings"]["password"] =
+            serde_json::json!(reality_public_key);
+        assert!(parse_xray(&password_alias).is_some());
+
+        for (key, invalid_value) in [
+            ("publicKey", serde_json::json!("not-base64")),
+            ("shortId", serde_json::json!("xyz")),
+            ("fingerprint", serde_json::json!("unknown")),
+            ("fingerprint", serde_json::json!("unsafe")),
+            ("spiderX", serde_json::json!("relative/path")),
+            ("mldsa65Verify", serde_json::json!(URL_SAFE_NO_PAD.encode([0_u8; 32]))),
+        ] {
+            let mut invalid = reality.clone();
+            invalid["streamSettings"]["realitySettings"][key] = invalid_value;
+            assert!(parse_xray(&invalid).is_none(), "{key}");
+        }
+        let mut mismatched_alias = reality.clone();
+        mismatched_alias["streamSettings"]["realitySettings"]["password"] =
+            serde_json::json!(URL_SAFE_NO_PAD.encode([8_u8; 32]));
+        assert!(parse_xray(&mismatched_alias).is_none());
+    }
+
 }
