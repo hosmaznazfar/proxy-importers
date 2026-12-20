@@ -1134,3 +1134,8 @@ The parser applies port 443 when omitted for both `naive+https` and `naive+quic`
 Pinned sources: [official Juicity README/link format](https://github.com/juicity/juicity/blob/main/README.md) and [official client configuration](https://github.com/juicity/juicity/blob/main/cmd/client/README.md).
 
 The parser validates UUID userinfo plus non-empty password, requires an explicit nonzero port, defaults congestion control to `bbr`, and accepts `bbr`, `cubic` or `new_reno`. `allow_insecure` accepts 0/1 and normalizes to boolean `insecure`; `peer` is accepted as an SNI alias when explicit SNI is absent. `pinned_certchain_sha256` accepts a 32-byte Base64/URL-safe Base64 or 64-hex digest. Original query entries remain preserved. The importer does not establish a QUIC connection or verify the remote certificate chain.
+
+
+## Share-link list BOM/CRLF and Base64 subscription robustness — Steps 1471–1500
+
+The share-link importer now strips UTF-8 BOM markers at the beginning of each candidate line, not only the whole file, and does so during scheme detection, parseability checks, Base64 subscription detection, and import. CRLF handling remains line-oriented; blank/comment lines are ignored without changing subsequent entry numbering. Base64 subscription decoding continues to remove ASCII whitespace, supports standard/URL-safe padded/unpadded Base64, and now recognizes decoded content with a BOM. No remote subscription fetch is performed.
