@@ -463,3 +463,28 @@ The WebSocket header adapter now wraps the validated YAML mapping as `serde_yaml
 The first local verification of Steps 31–50 exposed several cross-protocol interactions. The common TLS client-certificate pairing rule is now scoped away from protocols where `private-key` has a different native meaning (WireGuard, SSH, and MASQUE). Numeric YAML scalar `360` is accepted for the documented `client-fingerprint: 360` enum member. Shadowsocks Restls/JLS/ShadowTLS plugin examples retain their documented client fingerprint. WebSocket options continue to infer the WebSocket transport when `ws-opts` is supplied without an explicit `network`, while an explicitly conflicting network remains rejected.
 
 Common `udp`, `remote-dns-resolve`, and `dns` values are now preserved as typed option entries after validation. The WireGuard-specific conversion no longer emits a duplicate stringified `udp` option. These changes restore preservation/compatibility; they do not activate any networking behavior.
+
+
+## Field audit evidence for Steps 51–80 — 2026-12-20
+
+The next schema cycle is pinned to the current source references below. The importer will retain source-native values in structured option/profile metadata; none of these changes imply that Proxyctl's runtime adapters execute the options.
+
+### Mihomo
+
+- Common outbound fields: [official common proxy fields](https://wiki.metacubex.one/en/config/proxies/). This documents ip-version, udp, interface-name, routing-mark, tfo, mptcp, dialer-proxy, and smux semantics. The prior 31–50 cycle covers a subset; this cycle audits protocol-specific schemas and aliases.
+- TLS: [official Mihomo TLS proxy fields](https://wiki.metacubex.one/en/config/proxies/tls/). The schema distinguishes SNI from name-cert-verify, describes mTLS certificate/private-key pairing, and scopes client-fingerprint to VMess/VLESS/Trojan/AnyTLS. ECH and REALITY fields are separate nested objects.
+- Protocol-specific schemas must be checked against the corresponding official Mihomo proxy pages and the tagged v1.19.34 Go structs/builders before accepting additional aliases. Do not copy fields from Clash-family forks without verifying Mihomo's own schema.
+
+### sing-box
+
+- Shared TLS: [official sing-box TLS configuration](https://sing-box.sagernet.org/configuration/shared/tls/). The 1.14.10 stable schema distinguishes outbound and inbound fields; 1.15-only fields such as certificate_sha256 must not be retroactively claimed as stable 1.14.10 support. Outbound uTLS, REALITY, ECH, pins, client certificate/key material and TLS version bounds are independently scoped.
+- Tagged source evidence should take precedence over rolling testing branch definitions. Retain the source object only after its shape has passed version-pinned structural validation.
+
+### OpenVPN
+
+- [OpenVPN 2.6 manual](https://openvpn.net/community-docs/community-articles/openvpn-2-6-manual/) defines directive arity and option semantics.
+- [OpenVPN cipher negotiation](https://github.com/OpenVPN/openvpn/blob/master/doc/man-sections/cipher-negotiation.rst) explains the 2.5+ data-ciphers negotiation order, 2.6 defaults, optional ? cipher prefix, and the compatibility role of data-ciphers-fallback/legacy cipher. The importer must not treat a legacy cipher as an unconditional negotiated cipher in TLS mode.
+
+### Verification boundary
+
+These references are source-format evidence, not proof that the importer currently implements every field. Every new accepted setting requires positive and malformed-input regression cases, preservation assertions, and explicit diagnostics for settings that cannot be represented by a standalone node. Native-core validation remains a separate acceptance layer.
