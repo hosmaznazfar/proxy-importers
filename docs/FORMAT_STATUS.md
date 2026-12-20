@@ -476,3 +476,8 @@ The importer now validates the v1.14.10 Tailscale endpoint option envelope and n
 ## Maintainer verification checkpoint — sing-box OpenConnect client endpoint Steps 421–450 (2026-12-20)
 
 The maintainer confirmed the focused OpenConnect endpoint regression, structured importer tests, formatting, full workspace all-target/all-feature tests and warning-denied Clippy passed. Steps 421–450 are verified. The v1.14.10 endpoint remains archived profile data; no VPN session, tunnel, external authentication, wrapper execution, or host-network change is activated.
+
+
+## sing-box OpenVPN server endpoint schema — Steps 451–480 (2026-12-20)
+
+The v1.14.10 `openvpn-server` endpoint now receives strict source-schema validation before archival. Coverage includes listener and UDP NAT fields, TLS/static-key mode ownership, address-pool family limits, static-key peer/remote requirements, TLS certificate and client-verification policy, control-wrap options, data-channel/replay/MSS/timing fields, user records, and pushed routes/DNS. A regression covers representative TLS and static-key profiles plus malformed and conflicting inputs. The full endpoint remains profile data only: no listener, OpenVPN server, tunnel device, route, or host-network setting is started. Local maintainer verification is pending.
