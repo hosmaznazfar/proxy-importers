@@ -2388,6 +2388,134 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_vmess_mkcp_and_mekya_transports_are_typed_and_preserved() {
+        let mkcp = r#"proxies:
+  - name: vmess-mkcp
+    type: vmess
+    server: mkcp.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    network: mkcp
+    mkcp-opts:
+      mtu: 1350
+      tti: 50
+      uplink-capacity: 5
+      downlink-capacity: 20
+      congestion: false
+      write-buffer: 2097152
+      read-buffer: 2097152
+      seed: synthetic-seed
+      header: wechat-video
+"#;
+        let parsed = parse_profile_detailed(mkcp).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(
+            parsed.nodes[0].option("net"),
+            Some(&serde_json::json!("mkcp"))
+        );
+        assert_eq!(
+            parsed.nodes[0].option("mkcp_opts"),
+            Some(&serde_json::json!({
+                "mtu": 1350,
+                "tti": 50,
+                "uplink-capacity": 5,
+                "downlink-capacity": 20,
+                "congestion": false,
+                "write-buffer": 2097152,
+                "read-buffer": 2097152,
+                "seed": "synthetic-seed",
+                "header": "wechat-video"
+            }))
+        );
+
+        let mekya = r#"proxies:
+  - name: vmess-mekya
+    type: vmess
+    server: mekya.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    network: mekya
+    mekya-opts:
+      url: https://mekya.fixture.invalid:443/path
+      max-write-delay: 80
+      max-request-size: 96000
+      polling-interval-initial: 200
+      h2-pool-size: 8
+      kcp:
+        mtu: 1350
+        tti: 15
+        uplink-capacity: 40
+        downlink-capacity: 2000
+        congestion: false
+        write-buffer: 67108864
+        read-buffer: 67108864
+        seed: ""
+        header: ""
+"#;
+        let parsed = parse_profile_detailed(mekya).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(
+            parsed.nodes[0].option("mekya_opts").unwrap()["kcp"]["mtu"],
+            1350
+        );
+        assert_eq!(
+            parsed.nodes[0].option("mekya_opts").unwrap()["h2-pool-size"],
+            8
+        );
+
+        for fields in [
+            "mtu: -1",
+            "tti: 4294967296",
+            "congestion: 'false'",
+            "header: unknown",
+            "seed: [not, a, string]",
+            "unknown: true",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-mkcp\n    type: vmess\n    server: mkcp.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    network: mkcp\n    mkcp-opts:\n      {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+
+        for fields in [
+            "url: ftp://mekya.fixture.invalid",
+            "url: https://bad host.invalid/path",
+            "url: 42",
+            "max-write-delay: -1",
+            "max-request-size: 4294967296",
+            "polling-interval-initial: '200'",
+            "h2-pool-size: -1",
+            "kcp:\n        header: unknown",
+            "unknown: true",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-mekya\n    type: vmess\n    server: mekya.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    network: mekya\n    mekya-opts:\n      {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+
+        for (protocol, network, options) in [
+            ("vless", "mkcp", "mkcp-opts:\n      mtu: 1350"),
+            ("trojan", "mekya", "mekya-opts:\n      url: https://mekya.fixture.invalid"),
+            ("vmess", "ws", "mkcp-opts:\n      mtu: 1350"),
+            ("vmess", "mkcp", "mekya-opts:\n      url: https://mekya.fixture.invalid"),
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-transport-pair\n    type: {protocol}\n    server: transport.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    password: synthetic-password\n    network: {network}\n    {options}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{protocol}/{network}/{options}");
+            assert_eq!(parsed.skipped.len(), 1);
+        }
+    }
+
+    #[test]
     fn mihomo_jls_options_require_tls_and_credentials() {
         let valid = r#"proxies:
   - name: jls
