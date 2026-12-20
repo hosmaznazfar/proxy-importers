@@ -223,6 +223,25 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     }) {
         return None;
     }
+    if let Some(smux) = v.get("smux") {
+        if !has_only_keys(
+            smux,
+            &[
+                "enabled", "protocol", "max-connections", "min-streams", "max-streams",
+                "statistic", "only-tcp", "padding", "brutal-opts",
+            ],
+        ) || smux.as_mapping().is_none()
+            || smux.get("enabled").is_some_and(|value| !value.is_bool())
+            || smux.get("protocol").is_some_and(|value| {
+                value.as_str().is_none_or(|protocol| !matches!(protocol, "smux" | "yamux" | "h2mux"))
+            })
+            || ["statistic", "only-tcp", "padding"].into_iter().any(|key| {
+                smux.get(key).is_some_and(|value| !value.is_bool())
+            })
+        {
+            return None;
+        }
+    }
     if v.get("remote-dns-resolve").is_some() || v.get("dns").is_some() {
         if !matches!(protocol, Protocol::WireGuard | Protocol::Masque | Protocol::OpenVpn)
             || v.get("remote-dns-resolve").is_some_and(|value| !value.is_bool())
