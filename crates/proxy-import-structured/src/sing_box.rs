@@ -781,7 +781,11 @@ pub(super) fn valid_singbox_openvpn_client_endpoint(value: &Value) -> bool {
     {
         return false;
     }
-    if value.get("server_port").is_some_and(|port| {
+    if value.get("servers").is_some_and(|servers| {
+        servers
+            .as_array()
+            .is_none_or(|servers| servers.iter().any(|server| !valid_singbox_openvpn_remote(server)))
+    }) || value.get("server_port").is_some_and(|port| {
         port.as_u64().is_none_or(|port| port > u16::MAX as u64)
     }) {
         return false;
@@ -792,7 +796,10 @@ pub(super) fn valid_singbox_openvpn_client_endpoint(value: &Value) -> bool {
         .filter(|server| !server.is_empty());
     if let Some(server) = server {
         if !valid_singbox_server(server)
-            || value.get("servers").is_some()
+            || value
+                .get("servers")
+                .and_then(Value::as_array)
+                .is_some_and(|servers| !servers.is_empty())
             || value
                 .get("server_port")
                 .and_then(Value::as_u64)
