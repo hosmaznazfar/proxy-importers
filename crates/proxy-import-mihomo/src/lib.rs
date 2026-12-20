@@ -928,10 +928,13 @@ mod tests {
       private-key: synthetic-realm-key
       alpn: [h2]
     bbr-profile: conservative
-    initial-stream-receive-window: 4096
-    max-stream-receive-window: 8192
-    initial-connection-receive-window: 8192
-    max-connection-receive-window: 16384
+    cwnd: 32
+    udp-mtu: 1197
+    handshake-timeout: 4294967296
+    initial-stream-receive-window: 8192
+    max-stream-receive-window: 4096
+    initial-connection-receive-window: 0
+    max-connection-receive-window: 0
 "#;
         let parsed = parse_profile_detailed(valid).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
@@ -945,7 +948,13 @@ mod tests {
         assert_eq!(node.option("obfs-min-packet-size").unwrap(), 512);
         assert_eq!(node.option("obfs-max-packet-size").unwrap(), 1200);
         assert_eq!(node.option("bbr-profile").unwrap(), "conservative");
-        assert_eq!(node.option("max-connection-receive-window").unwrap(), 16384);
+        assert_eq!(node.option("cwnd").unwrap(), 32);
+        assert_eq!(node.option("udp-mtu").unwrap(), 1197);
+        assert_eq!(node.option("handshake-timeout").unwrap(), 4294967296_i64);
+        assert_eq!(node.option("initial-stream-receive-window").unwrap(), 8192);
+        assert_eq!(node.option("max-stream-receive-window").unwrap(), 4096);
+        assert_eq!(node.option("initial-connection-receive-window").unwrap(), 0);
+        assert_eq!(node.option("max-connection-receive-window").unwrap(), 0);
         let realm = node
             .option_entries
             .iter()
@@ -973,8 +982,10 @@ mod tests {
             "ech-opts: { unexpected: true }",
             "up: ''",
             "down: [invalid]",
-            "handshake-timeout: -1",
-            "handshake-timeout: 4294967296",
+            "cwnd: 1.5",
+            "udp-mtu: \"1200\"",
+            "handshake-timeout: 1.5",
+            "handshake-timeout: 9223372036854775808",
             "private-key: synthetic-key",
             "realm-opts: []",
             "realm-opts: { enable: \"true\" }",
@@ -989,8 +1000,8 @@ mod tests {
             "obfs: salamander\n    obfs-min-packet-size: 512",
             "obfs: gecko\n    obfs-min-packet-size: 1200\n    obfs-max-packet-size: 512",
             "hop-interval: \"30-15\"",
-            "initial-stream-receive-window: 8192\n    max-stream-receive-window: 4096",
-            "max-connection-receive-window: 0",
+            "initial-stream-receive-window: invalid",
+            "max-connection-receive-window: -1",
         ] {
             let yaml = format!(
                 "proxies:\n  - name: invalid-hy2\n    type: hysteria2\n    server: hy2.fixture.invalid\n    port: 443\n    password: synthetic-password\n    {fields}\n"
