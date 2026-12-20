@@ -396,3 +396,6 @@ Append one entry for each meaningful implementation commit. Record the repositor
 
 
 | 2026-12-20 | Step 49 | Extend Mihomo gRPC options with user-agent, ping interval and bounded connection/stream counts; enforce max-streams conflicts and require network grpc | `5431eefe`, `2f2acf03` | Based on official transport configuration docs. The complete object is preserved; no gRPC runtime behavior implied. Maintainer verification pending. |
+
+
+| 2026-12-20 | Step 50 | Expand Mihomo WebSocket schema: preserve arbitrary typed headers, normalize Host, validate early-data bounds and header name, and retain both HTTP-upgrade booleans | `19b4022b`, `537f7b6f` | Based on official transport configuration docs; transport negotiation is not tested. Maintainer verification pending. |
