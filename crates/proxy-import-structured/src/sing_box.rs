@@ -47,6 +47,18 @@ fn valid_singbox_tls_list(value: Option<&Value>, allowed: &[&str]) -> bool {
     })
 }
 
+fn valid_singbox_ech_config(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| match value {
+        Value::String(config) => STANDARD.decode(config).is_ok_and(|bytes| !bytes.is_empty()),
+        Value::Array(configs) => configs.iter().all(|config| {
+            config.as_str().is_some_and(|config| {
+                STANDARD.decode(config).is_ok_and(|bytes| !bytes.is_empty())
+            })
+        }),
+        _ => false,
+    })
+}
+
 fn valid_singbox_ech(value: Option<&Value>) -> bool {
     let Some(ech) = value else {
         return true;
@@ -65,6 +77,7 @@ fn valid_singbox_ech(value: Option<&Value>) -> bool {
         .is_some_and(|path| !path.is_empty());
     optional_bool(object.get("enabled"))
         && optional_string_or_array(object.get("config"))
+        && valid_singbox_ech_config(object.get("config"))
         && optional_string(object.get("config_path"))
         && !(has_inline_config && has_config_path)
         && optional_string(object.get("query_server_name"))
@@ -913,7 +926,7 @@ mod singbox_tls_schema_tests {
                 "spoof_method": "wrong-sequence",
                 "ech": {
                     "enabled": true,
-                    "config": ["synthetic-ech-config"],
+                    "config": ["AQIDBA=="],
                     "query_server_name": "ech.fixture.invalid"
                 },
                 "certificate_public_key_sha256": ["AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="],
