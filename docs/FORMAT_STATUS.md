@@ -551,3 +551,8 @@ Hysteria2/Hy2 URI authority parsing now accepts comma-separated ports and ascend
 ## Base64 share-link subscriptions — Steps 871–900 (2026-12-20)
 
 The share-link importer now detects and imports Base64-encoded newline-delimited share links using standard or URL-safe alphabets, padded or unpadded, with ASCII whitespace support. Direct text takes precedence; decoded content must be UTF-8 and contain a recognized proxy scheme. Source format distinguishes Base64 subscription from plain share-link list. Input size is checked before decoding and Base64 decoding is capped at 32 MiB. Remote fetching, gzip/deflate, response headers, subscription refresh and merge remain unsupported. Local maintainer verification pending. Implementation: `2e36d5e9`; enum correction: `c46106c7`; bounded decoder: `78e753ea`.
+
+
+## v2rayN internal share links — Steps 901–930 (2026-12-20)
+
+Added parsing for v2rayN's URL-safe Base64 JSON internal link format, pinned to ConfigVersion 4. Path and numeric ConfigType must agree; Xray/sing-box CoreType only. Common protocol fields, TLS/REALITY, transport values and flattened/object ProtoExtra/TransportExtra are normalized/preserved. Credentials and required VMess/VLESS/SS/Reality fields are checked. Custom, file-backed outbound, policy-group and proxy-chain types are rejected; IndexId graph references are not trusted or imported and no external files are written. Local maintainer verification pending. Parser: `3121aa95`; ownership/nullability fixes: `de3331b4`, `bf52ea44`, `e31d25f6`, `4d3c1fd3`, `aff9d50c`; tests: `4410d2e3`, `467b0302`, `8ee5b5dd`.
