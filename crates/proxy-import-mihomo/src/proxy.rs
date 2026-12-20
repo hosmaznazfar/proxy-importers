@@ -515,7 +515,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     // These fields have concrete scalar/container types in Mihomo's schema.
     // Do not let a YAML number, boolean, or mapping be silently coerced into a
     // string option (or dropped and interpreted as a default transport).
-    if ((protocol != Protocol::Vless && v.get("network").and_then(Value::as_str) == Some("xhttp"))
+    if (protocol != Protocol::Vless && v.get("network").and_then(Value::as_str) == Some("xhttp")
         || (protocol != Protocol::Vmess
             && matches!(v.get("network").and_then(Value::as_str), Some("mkcp" | "mekya")))
         || !optional_string(v.get("network"))
