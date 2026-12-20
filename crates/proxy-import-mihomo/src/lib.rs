@@ -2486,7 +2486,7 @@ mod tests {
             "url: https://bad host.invalid/path",
             "url: 42",
             "max-write-delay: -1",
-            "max-request-size: 4294967296",
+            "max-request-size: 9223372036854775808",
             "polling-interval-initial: '200'",
             "h2-pool-size: -1",
             "kcp:\n        header: unknown",
