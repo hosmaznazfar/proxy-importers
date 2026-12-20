@@ -218,6 +218,15 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     if v.get("udp").is_some_and(|value| !value.is_bool()) {
         return None;
     }
+    if v.get("interface-name").is_some_and(|value| {
+        value.as_str().is_none_or(|name| name.trim().is_empty() || name.chars().any(char::is_control))
+    }) || v.get("routing-mark").is_some_and(|value| {
+        value.as_u64().is_none_or(|mark| mark > u32::MAX as u64)
+    }) || ["tfo", "mptcp"].into_iter().any(|key| {
+        v.get(key).is_some_and(|value| !value.is_bool())
+    }) {
+        return None;
+    }
     if v.get("ip-version").is_some_and(|value| {
         value.as_str().is_none_or(|version| {
             !matches!(version, "dual" | "ipv4" | "ipv6" | "ipv4-prefer" | "ipv6-prefer")
