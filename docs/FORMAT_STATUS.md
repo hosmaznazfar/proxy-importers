@@ -138,3 +138,8 @@ Step 14 integration follow-up: the cleartext importer now maps the modern decode
 ### Maintainer feedback correction (Step 15)
 
 The WireGuard repeated-field and invalid-keepalive tests now replace actual newline delimiters rather than literal backslash-n text, ensuring the tests exercise repeated Address/DNS/AllowedIPs and the out-of-range keepalive case. The WireGuard source also adopts Rust 1.100 Clippy's let-chain suggestions and removes a redundant String conversion. Hostname validation accepts a single DNS root dot but rejects multiple trailing dots. The HTTP Custom profile-limit test module now follows its helper functions to satisfy `items_after_test_module`. These are corrective test/layout/lint changes; maintainer verification is pending.
+
+
+### WireGuard interface and wg-quick scalar validation (Step 16)
+
+The importer now validates optional interface ListenPort as uint16, FwMark as `off`/zero or uint32 decimal/hex, wg-quick MTU as a nonzero uint32, Table as `auto`, `off`, or a uint32 ID, and SaveConfig as a boolean string. Values remain preserved in the existing namespaced options and profile archive. No routes, MTU changes, DNS changes, scripts, or save operations are executed. Positive and negative boundary regressions are committed; maintainer verification is pending.

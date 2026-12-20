@@ -243,7 +243,44 @@ fn validate_interface_fields(section: &Section) -> Result<(), &'static str> {
             }
         }
     }
+    if let Some(port) = get(section, "listenport")
+        && port.parse::<u16>().is_err()
+    {
+        return Err("Interface ListenPort must be an unsigned 16-bit port");
+    }
+    if let Some(mark) = get(section, "fwmark")
+        && !valid_fwmark(mark)
+    {
+        return Err("Interface FwMark must be off or a 32-bit unsigned integer (decimal or 0x-prefixed hexadecimal)");
+    }
+    if let Some(mtu) = get(section, "mtu")
+        && !mtu.parse::<u32>().is_ok_and(|mtu| mtu > 0)
+    {
+        return Err("Interface MTU must be a non-zero unsigned 32-bit integer");
+    }
+    if let Some(table) = get(section, "table")
+        && table != "auto"
+        && table != "off"
+        && table.parse::<u32>().is_err()
+    {
+        return Err("Interface Table must be auto, off, or an unsigned 32-bit table ID");
+    }
+    if let Some(save) = get(section, "saveconfig")
+        && !matches!(save.to_ascii_lowercase().as_str(), "true" | "false")
+    {
+        return Err("Interface SaveConfig must be true or false");
+    }
     Ok(())
+}
+fn valid_fwmark(value: &str) -> bool {
+    if matches!(value, "off" | "0") {
+        return true;
+    }
+    if let Some(hex) = value.strip_prefix("0x").or_else(|| value.strip_prefix("0X")) {
+        !hex.is_empty() && u32::from_str_radix(hex, 16).is_ok()
+    } else {
+        value.parse::<u32>().is_ok()
+    }
 }
 fn validate_peer_fields(section: &Section) -> Result<(), &'static str> {
     let public = get(section, "publickey").ok_or("Peer missing PublicKey")?;
@@ -699,6 +736,41 @@ mod tests {
             2
         );
     }
+    #[test]
+    fn validates_wireguard_interface_listen_port_fwmark_and_wg_quick_fields() {
+        for valid in [
+            "ListenPort=0",
+            "ListenPort=65535",
+            "FwMark=off",
+            "FwMark=0xffffffff",
+            "FwMark=4294967295",
+            "MTU=1420",
+            "Table=auto",
+            "Table=off",
+            "Table=100",
+            "SaveConfig=true",
+            "SaveConfig=FALSE",
+        ] {
+            let input = WG.replace("Address=10.8.0.2/32", &format!("Address=10.8.0.2/32\\n{valid}"));
+            assert!(parse_wireguard(&input).is_ok(), "expected valid field: {valid}");
+        }
+        for invalid in [
+            "ListenPort=65536",
+            "ListenPort=-1",
+            "FwMark=0x",
+            "FwMark=0x100000000",
+            "FwMark=4294967296",
+            "FwMark=invalid",
+            "MTU=0",
+            "MTU=large",
+            "Table=default",
+            "SaveConfig=yes",
+        ] {
+            let input = WG.replace("Address=10.8.0.2/32", &format!("Address=10.8.0.2/32\\n{invalid}"));
+            assert!(parse_wireguard(&input).is_err(), "expected invalid field: {invalid}");
+        }
+    }
+
     #[test]
     fn validates_wireguard_key_endpoint_network_and_keepalive_fields() {
         for (from, to) in [

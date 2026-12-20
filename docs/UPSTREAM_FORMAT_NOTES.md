@@ -143,3 +143,10 @@ No importer change should claim runtime support. Every batch requires positive a
 ### Step 14 integration follow-up
 
 The modern HC decoder's 2,000-section guard is mapped by the cleartext integration to ResourceLimitExceeded (rather than a generic invalid-input error). The separate manual-key legacy path rejects an empty key before decryption. The versioned compatibility boundary remains the pinned build 810 / 899 / 934 / 942 matrix; newer app builds, including later 8.1.x releases, require new format evidence and fixtures before being added.
+
+
+### Step 16 — WireGuard interface and wg-quick fields
+
+- [wg(8), upstream wireguard-tools](https://github.com/WireGuard/wireguard-tools/blob/master/src/man/wg.8): Interface ListenPort is optional and uses a 16-bit port; FwMark is optional, disabled by `0`/`off`, and otherwise a 32-bit mark that may be hexadecimal.
+- [wg-quick(8), upstream wireguard-tools](https://github.com/WireGuard/wireguard-tools/blob/master/src/man/wg-quick.8): MTU is an optional manual override; Table accepts `auto` or `off` special values and numeric table selection; SaveConfig is a boolean toggle. These values are parsed and preserved only. Import never applies routing, changes MTU/DNS, executes hooks, or writes configuration back.
+- Synthetic positive/negative regressions cover numeric boundaries, hexadecimal FwMark, table modes, and boolean spelling. This is importer validation, not native WireGuard runtime validation.

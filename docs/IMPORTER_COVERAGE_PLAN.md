@@ -304,3 +304,6 @@ Append one entry for each meaningful implementation commit. Record the repositor
 
 
 | 2026-12-20 | Step 15 | Correct the WireGuard repeated-field regression fixtures to match actual newline-delimited input, fix Rust 1.100 Clippy findings, and place the HC profile-limit test module after its helpers | Pending maintainer verification | The failed WireGuard assertions came from test strings containing literal backslash-n sequences, so their replacements did not modify the fixture. The importer behavior is unchanged by that fixture correction. Also tighten hostname validation to permit at most one terminal DNS root dot. |
+
+
+| 2026-12-20 | Step 16 | Validate WireGuard interface ListenPort/FwMark and wg-quick MTU/Table/SaveConfig fields while retaining their source values | Pending maintainer verification | Cross-checked against upstream wg(8) and wg-quick(8). Validation is bounded to documented scalar forms; this does not execute routes, apply MTU/DNS, or run SaveConfig actions. |
