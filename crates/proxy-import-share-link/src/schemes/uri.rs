@@ -341,26 +341,28 @@ fn parse_hysteria_port_list(value: &str) -> Result<u16, ParseError> {
 }
 
 
+fn last_vless_value(entries: &[OptionEntry], key: &str) -> Option<String> {
+    entries.iter().rev()
+        .find(|entry| entry.key == key)
+        .and_then(|entry| entry.value.as_str())
+        .map(str::to_owned)
+}
+
 fn normalize_vless_uri_options(entries: &mut Vec<OptionEntry>) {
-    let get = |key: &str| {
-        entries.iter().rev()
-            .find(|entry| entry.key == key)
-            .and_then(|entry| entry.value.as_str())
-            .map(str::to_owned)
-    };
-    if get("encryption").is_none() {
+    if last_vless_value(entries, "encryption").is_none_or(|value| value.is_empty()) {
         entries.push(OptionEntry {
             key: "encryption".into(),
             value: serde_json::Value::String("none".into()),
         });
     }
 
-    let source_type = get("type").unwrap_or_else(|| "raw".into());
+    let source_type_value = last_vless_value(entries, "type");
+    let source_type = source_type_value.clone().unwrap_or_else(|| "raw".into());
     let network = match source_type.as_str() {
         "tcp" | "raw" => "raw",
         "xhttp" | "kcp" | "grpc" | "ws" | "httpupgrade" | "xdrive" => source_type.as_str(),
         _ => {
-            if get("type").is_some() {
+            if source_type_value.is_some() {
                 entries.push(OptionEntry {
                     key: "source_type".into(),
                     value: serde_json::Value::String(source_type),
@@ -374,19 +376,19 @@ fn normalize_vless_uri_options(entries: &mut Vec<OptionEntry>) {
         value: serde_json::Value::String(network.into()),
     });
 
-    if matches!(network, "raw" | "kcp") && get("headerType").is_none() {
+    if matches!(network, "raw" | "kcp") && last_vless_value(entries, "headerType").is_none() {
         entries.push(OptionEntry {
             key: "headerType".into(),
             value: serde_json::Value::String("none".into()),
         });
     }
-    if matches!(network, "ws" | "httpupgrade" | "xhttp") && get("path").is_none() {
+    if matches!(network, "ws" | "httpupgrade" | "xhttp") && last_vless_value(entries, "path").is_none() {
         entries.push(OptionEntry {
             key: "path".into(),
             value: serde_json::Value::String("/".into()),
         });
     }
-    if network == "grpc" && get("mode").is_none() {
+    if network == "grpc" && last_vless_value(entries, "mode").is_none() {
         entries.push(OptionEntry {
             key: "mode".into(),
             value: serde_json::Value::String("gun".into()),
@@ -399,14 +401,14 @@ fn normalize_vless_uri_options(entries: &mut Vec<OptionEntry>) {
         ("seed", "kcp_seed"),
         ("mtu", "kcp_mtu"),
     ] {
-        if let Some(value) = get(source) {
+        if let Some(value) = last_vless_value(entries, source) {
             entries.push(OptionEntry {
                 key: target.into(),
                 value: serde_json::Value::String(value),
             });
         }
     }
-    if let Some(mode) = get("mode") {
+    if let Some(mode) = last_vless_value(entries, "mode") {
         let target = if network == "grpc" { "grpc_mode" } else if network == "xhttp" { "xhttp_mode" } else { "" };
         if !target.is_empty() {
             entries.push(OptionEntry {
@@ -416,7 +418,7 @@ fn normalize_vless_uri_options(entries: &mut Vec<OptionEntry>) {
         }
     }
     if network == "xhttp"
-        && let Some(extra) = get("extra")
+        && let Some(extra) = last_vless_value(entries, "extra")
         && let Ok(parsed) = serde_json::from_str(&extra)
     {
         entries.push(OptionEntry {
