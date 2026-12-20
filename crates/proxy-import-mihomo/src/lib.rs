@@ -653,7 +653,7 @@ mod tests {
         assert_eq!(parsed.nodes[1].option("obfs_version").unwrap(), "2");
         assert_eq!(
             parsed.nodes[1].option("obfs_alpn").unwrap(),
-            serde_json::json!(["h2", "h3"])
+            &serde_json::json!(["h2", "h3"])
         );
 
         for fields in [
@@ -756,7 +756,7 @@ mod tests {
         assert!(parsed.skipped.is_empty());
         assert_eq!(
             parsed.nodes[0].option("host-key-algorithms").unwrap(),
-            serde_json::json!(["ssh-ed25519", "rsa-sha2-256"])
+            &serde_json::json!(["ssh-ed25519", "rsa-sha2-256"])
         );
         assert_eq!(
             parsed.nodes[1].option("private-key-passphrase").unwrap(),
@@ -814,7 +814,7 @@ mod tests {
         assert_eq!(parsed.nodes[0].option("proto").unwrap(), "udp");
         assert_eq!(
             parsed.nodes[0].option("data-ciphers").unwrap(),
-            serde_json::json!(["AES-256-GCM", "AES-128-GCM"])
+            &serde_json::json!(["AES-256-GCM", "AES-128-GCM"])
         );
         assert_eq!(
             parsed.nodes[1].option("tls-crypt").unwrap(),
