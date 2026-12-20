@@ -401,6 +401,12 @@ Append one entry for each meaningful implementation commit. Record the repositor
 | 2026-12-20 | Step 50 | Expand Mihomo WebSocket schema: preserve arbitrary typed headers, normalize Host, validate early-data bounds and header name, and retain both HTTP-upgrade booleans | `19b4022b`, `537f7b6f` | Based on official transport configuration docs; transport negotiation is not tested. Maintainer verification pending. |
 
 
+| 2026-12-20 | Step 26 | Mihomo VLESS-only XHTTP schema: typed mode, receive-buffer and headers; reject VMess XHTTP | `13f1a529`, `06e0988d`, `5f9285f9`, `4f3368dc` | Maintainer reports focused regression, structured importer tests, formatting, full workspace tests and warning-denied Clippy passed. Verified. |
+| 2026-12-20 | Step 27 | Mihomo REALITY ML-KEM boolean and ECH structural validation across VLESS/VMess | `7c4c8478`, `80896d96`, `9747d2ea` | Maintainer reports focused regression, structured importer tests, formatting, full workspace tests and warning-denied Clippy passed. Verified. |
+| 2026-12-20 | Step 28 | Mihomo Shadowsocks Restls/JLS plugin schemas, credential/host/ALPN checks and delimiter-safety validation | `15fef2ae`, `78520b61`, `027542a1`, `879db7e5`, `773cb3fe` | Maintainer reports focused regression, structured importer tests, formatting, full workspace tests and warning-denied Clippy passed. Verified. |
+| 2026-12-20 | Step 29 | Mihomo full multi-peer WireGuard endpoint/peer/AllowedIPs/PSK/reserved validation and structured preservation | `562d08e2`, `36d0aad8`, `f1a71fc4`, `64a83b0d`, `ca075b04`, `943776d9` | Maintainer reports focused regression, structured importer tests, formatting, full workspace tests and warning-denied Clippy passed. Verified. |
+| 2026-12-20 | Step 30 | Mihomo VLESS/VMess flow, encryption, packet-encoding, cipher, alterId and protocol-boolean validation | `c86ad071`, `db819a1e`, `ef57b4ac` | Maintainer reports focused regression, structured importer tests, formatting, full workspace tests and warning-denied Clippy passed. Verified. |
+
 ### Maintainer verification checkpoint — 2026-12-20
 
 The maintainer reports that the Mihomo VLESS XHTTP, REALITY ML-KEM/ECH, Shadowsocks Restls/JLS plugin, WireGuard multi-peer, and VLESS/VMess protocol-field increments (Steps 26–30) passed the focused importer tests, full workspace tests, formatting and warning-denied Clippy. Their test-fixture correction is also reported passing. This closes maintainer verification for those five batches; it does not claim complete Mihomo schema coverage or native-core validation.
