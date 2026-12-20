@@ -944,3 +944,10 @@ Pinned sources: `option/experimental.go`, `option/debug.go`, and the experimenta
 - V2Ray API validates listen and nested stats enabled/inbound/outbound/user string arrays.
 - Debug validates listen/trace strings, signed integer GC/stack/thread controls, panic/OOM booleans and memory-limit string/unsigned numeric representation.
 - These sections are profile configuration only; importer does not start listeners, expose APIs, create cache files, or change process debug/runtime settings.
+
+
+## sing-box v1.14.10 DNS root and transport registry envelope — Steps 661–690
+
+Pinned sources: `option/dns.go`, `include/registry.go`, `include/quic.go`, and the Tailscale/OpenConnect/OpenVPN include files.
+
+The DNS root schema includes servers, rules, final server, reverse_mapping and DNS client options (strategy, timeout, cache flags/capacity, optimistic mode and client subnet). The importer validates these root scalar/object shapes and the server registry discriminators: tcp, udp, tls, https, hosts, local, mdns, fakeip, resolved, quic, dhcp, tailscale, openconnect and openvpn. The legacy empty/legacy transport and unknown type are rejected. DNS server-specific nested option objects and DNS rule semantics remain archived without claiming full nested schema validation; build-tag availability is not inferred.
