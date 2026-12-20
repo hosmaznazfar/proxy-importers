@@ -51,7 +51,10 @@ fn valid_go_duration_text(value: &str) -> bool {
     if value == "0" {
         return true;
     }
-    let value = value.strip_prefix(['+', '-']).unwrap_or(value);
+    let value = value
+        .strip_prefix('+')
+        .or_else(|| value.strip_prefix('-'))
+        .unwrap_or(value);
     if value.is_empty() {
         return false;
     }
@@ -88,7 +91,7 @@ fn valid_go_duration_text(value: &str) -> bool {
             ("h", 3_600_000_000_000.0),
         ]
         .into_iter()
-        .find(|(unit, _)| rest.starts_with(unit))
+        .find(|(unit, _)| rest.starts_with(*unit))
         .unwrap_or(("", 0.0));
         if unit.is_empty() {
             return false;
