@@ -1108,3 +1108,43 @@ Implementation commits: `db804b64`, `bcbc6fcc`, `4eea6fa0`, `459c2491`, `3b916a4
 Upstream evidence is pinned to `option/origin_ca.go`, `service/origin_ca/service.go`, `option/certificate_provider.go`, `option/http.go`, `option/outbound.go`, `option/tls.go`, and the Cloudflare Origin CA / HTTP Client documentation at v1.14.10. Provider lifecycle and external side effects are not executed.
 
 **Maintainer verification:** the maintainer confirmed formatting, the focused Cloudflare Origin CA provider regression, structured importer tests, full workspace all-target/all-feature tests and warning-denied Clippy passed. Steps 481–510 are verified.
+
+
+## Step 19 — sing-box v1.14.10 ACME and Tailscale certificate providers (Steps 511–540, 2026-12-20)
+
+**Status:** implementation and regression coverage committed; local maintainer verification pending. Completes strict schema validation for all three certificate-provider types registered in sing-box v1.14.10, together with the previously audited Cloudflare Origin CA provider. Runtime provider actions remain excluded.
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 511 | Provider registry | Confirm ACME, Tailscale and Cloudflare Origin CA are the v1.14.10 registered provider types. |
+| 512 | ACME envelope | Strict top-level keys, discriminator and optional tag. |
+| 513 | ACME domains | Required non-empty string or string-array domain list. |
+| 514 | Domain element types | Reject non-string, empty, whitespace/control-bearing entries. |
+| 515 | Storage and account strings | Validate data directory, server name, email, CA provider, account key and profile types. |
+| 516 | Challenge toggles | Validate HTTP and TLS-ALPN challenge booleans. |
+| 517 | Alternate ports | Enforce uint16 bounds. |
+| 518 | External account | Strict key_id/mac_key object and scalar types. |
+| 519 | ACME key type | Validate ed25519, p256, p384, rsa2048 and rsa4096. |
+| 520 | DNS-01 common fields | Validate TTL, propagation delay/timeout, resolver list and override domain. |
+| 521 | DNS-01 discriminator | Require a supported provider: alidns, cloudflare or acmedns. |
+| 522 | AliDNS fields | Validate access key, secret, region and optional security token. |
+| 523 | Cloudflare DNS fields | Validate API and optional zone token. |
+| 524 | ACME-DNS fields | Validate username, password, subdomain and server URL. |
+| 525 | DNS-01 unknown keys | Reject fields belonging to another provider or unknown variants. |
+| 526 | HTTP client | Reuse shared/inline HTTP client schema validation. |
+| 527 | HTTP version ownership | Enforce HTTP/2 versus QUIC field ownership and engine restrictions. |
+| 528 | TLS and dial options | Validate nested TLS/dial option types without initiating connections. |
+| 529 | Tailscale envelope | Strict type/tag/endpoint fields. |
+| 530 | Tailscale dependency | Require a non-empty endpoint reference string. |
+| 531 | Cloudflare cross-check | Keep Cloudflare Origin CA validator and profile archival intact. |
+| 532 | Provider registry completeness | Reject unknown certificate-provider discriminators. |
+| 533 | Profile-only handling | Keep providers outside standalone outbound/node conversion. |
+| 534 | Secret-safe diagnostics | Ensure errors do not echo credential values. |
+| 535 | ACME valid fixture | Cover DNS-01 Cloudflare, EAB, key type and HTTP-client QUIC fields. |
+| 536 | ACME invalid fixtures | Cover domain, enum, port, nested type and provider conflicts. |
+| 537 | Tailscale valid fixture | Cover endpoint dependency and exact preservation. |
+| 538 | Tailscale invalid fixtures | Cover missing/empty endpoint and unknown keys. |
+| 539 | Combined provider profile | Preserve all registered provider records and their order. |
+| 540 | Regression and documentation | Cover positive/negative provider schemas and record upstream evidence. |
+
+The ACME implementation intentionally validates structure rather than remote API credentials or CA-specific issuance requirements. It does not create listeners, perform challenges, issue certificates, write private keys, or renew certificates. Tailscale endpoint references are not resolved during import.
