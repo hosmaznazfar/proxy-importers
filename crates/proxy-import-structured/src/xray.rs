@@ -3007,7 +3007,7 @@ mod finalmask_schema_tests {
         });
         let parsed = parse_xray(&source).expect("valid Xray TLS settings");
         let tls = parsed.option("xrayTlsSettings").expect("preserved TLS settings");
-        assert_eq!(tls["pinnedPeerCertSha256"], format!("{sha256},{sha256}"));
+        assert_eq!(parsed.option("pcs"), Some(&serde_json::json!(format!("{sha256},{sha256}"))));
         assert_eq!(tls["echServerKeys"], ech_server_keys);
         assert_eq!(tls["echConfigList"], ech_config_list);
         assert_eq!(tls["echSockopt"], serde_json::json!({"mark": 1234}));
