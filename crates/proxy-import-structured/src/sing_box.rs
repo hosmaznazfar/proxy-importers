@@ -195,7 +195,7 @@ fn valid_singbox_reality(value: Option<&Value>) -> bool {
 
 fn valid_singbox_tls_system_engine_fields(object: &serde_json::Map<String, Value>) -> bool {
     let engine = object.get("engine").and_then(Value::as_str).unwrap_or("go");
-    if engine == "go" {
+    if engine.is_empty() || engine == "go" {
         return true;
     }
     let enabled = |key: &str| object.get(key).and_then(Value::as_bool) == Some(true);
