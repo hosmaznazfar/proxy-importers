@@ -108,6 +108,7 @@ pub fn parse_profile_detailed(input: &str) -> Result<ParsedProfile, ProfileError
                 };
                 outbound
                     .get("type")
+                    .or_else(|| outbound.get("protocol"))
                     .and_then(Value::as_str)
                     .is_none_or(str::is_empty)
                     || outbound.get("tag").is_some_and(|value| !value.is_string())
