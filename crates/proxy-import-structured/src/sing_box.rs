@@ -1373,7 +1373,6 @@ mod singbox_tls_schema_tests {
                     "certificate": "synthetic-ca",
                     "certificate_path": "/tmp/synthetic-ca.pem",
                     "certificate_sha256": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
-                    "certificate_public_key_sha256": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
                     "handshake_timeout": "10s"
                 }
             });
@@ -1381,6 +1380,10 @@ mod singbox_tls_schema_tests {
 
             for (key, value) in [
                 ("disable_sni", serde_json::json!(true)),
+                ("record_fragment", serde_json::json!(true)),
+                ("spoof", serde_json::json!("spoof.fixture.invalid")),
+                ("spoof_method", serde_json::json!("wrong-checksum")),
+                ("certificate_public_key_sha256", serde_json::json!("AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=")),
                 ("cipher_suites", serde_json::json!(["TLS_AES_128_GCM_SHA256"])),
                 ("curve_preferences", serde_json::json!(["X25519"])),
                 ("client_certificate", serde_json::json!("synthetic-client-cert")),
@@ -1402,6 +1405,37 @@ mod singbox_tls_schema_tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn singbox_system_tls_engines_accept_inactive_unsupported_options() {
+        let outbound = serde_json::json!({
+            "type": "vless",
+            "server": "tls-engine-inactive.fixture.invalid",
+            "server_port": 443,
+            "uuid": "synthetic-tls-engine-inactive",
+            "tls": {
+                "enabled": true,
+                "engine": "apple",
+                "disable_sni": false,
+                "cipher_suites": [],
+                "curve_preferences": [],
+                "client_certificate": [],
+                "client_certificate_path": "",
+                "client_key": [],
+                "client_key_path": "",
+                "fragment": false,
+                "record_fragment": false,
+                "kernel_tx": false,
+                "kernel_rx": false,
+                "spoof": "",
+                "spoof_method": "",
+                "ech": {"enabled": false},
+                "utls": {"enabled": false},
+                "reality": {"enabled": false}
+            }
+        });
+        assert!(parse_singbox(&outbound).is_some());
     }
 
     #[test]
