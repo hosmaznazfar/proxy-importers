@@ -1428,3 +1428,41 @@ No route is applied, no interface binding is changed, and no outbound selection 
 | 750 | Regression and docs | Add focused path tests and update status. |
 
 The parser records path data without claiming that a particular protocol consumes it.
+
+
+## Step 27 — Share-link SOCKS URI aliases and DNS semantics (Steps 751–780, 2026-12-20)
+
+**Status:** implementation and regression coverage committed; local maintainer verification pending.
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 751 | SOCKS scheme audit | Compare socks/socks4/socks4a/socks5/socks5h aliases. |
+| 752 | SOCKS4 | Preserve explicit version 4. |
+| 753 | SOCKS4a | Preserve explicit version 4a. |
+| 754 | SOCKS5 | Preserve explicit version 5. |
+| 755 | SOCKS5h | Preserve explicit version 5. |
+| 756 | Local DNS semantics | Keep SOCKS4/SOCKS5 local-resolution behavior distinct. |
+| 757 | Remote DNS semantics | Retain remote_dns for SOCKS4a/SOCKS5h variants. |
+| 758 | Alias identity | Keep all variants mapped to shared SOCKS protocol. |
+| 759 | Scheme case | Continue case-insensitive scheme detection. |
+| 760 | URI authority | Keep endpoint host/port parsing unchanged. |
+| 761 | Credentials | Preserve username/password decoding. |
+| 762 | Query options | Preserve query parameters without alias collisions. |
+| 763 | Query override | Do not overwrite an explicitly supplied remote_dns option. |
+| 764 | Repeated query | Keep repeated query options ordered. |
+| 765 | Source URL | Preserve original scheme in original_url. |
+| 766 | v2rayN inventory | Retain installed-client scheme recognition baseline. |
+| 767 | Throne inventory | Retain installed-client scheme recognition baseline. |
+| 768 | Official semantics | Cross-check SOCKS hostname-resolution behavior against curl documentation. |
+| 769 | Generic adapter boundary | Keep SOCKS metadata source-native until adapter mapping is verified. |
+| 770 | socks4 regression | Verify version metadata. |
+| 771 | socks4a regression | Verify version metadata. |
+| 772 | socks5 regression | Verify version metadata. |
+| 773 | socks5h regression | Verify version and remote DNS metadata. |
+| 774 | Alias matrix | Exercise all aliases through the generic parser. |
+| 775 | Invalid URL | Keep malformed endpoint/port rejection. |
+| 776 | IPv6 | Keep bracketed IPv6 support. |
+| 777 | Percent encoding | Keep credential and query decoding. |
+| 778 | Path preservation | Keep source-native URI path retention. |
+| 779 | Documentation | Record evidence and adapter boundary. |
+| 780 | Regression and docs | Add positive alias assertions. |
