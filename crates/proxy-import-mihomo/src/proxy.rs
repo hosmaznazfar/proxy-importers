@@ -1418,6 +1418,79 @@ fn valid_ssh_fields(v: &Value) -> Option<()> {
     Some(())
 }
 
+fn valid_sudoku_table(value: &str) -> bool {
+    value.len() == 8
+        && value.chars().filter(|ch| *ch == 'x').count() == 2
+        && value.chars().filter(|ch| *ch == 'p').count() == 2
+        && value.chars().filter(|ch| *ch == 'v').count() == 4
+        && value.chars().all(|ch| matches!(ch, 'x' | 'p' | 'v'))
+}
+
+fn valid_sudoku_fields(v: &Value) -> Option<()> {
+    if v.get("key").and_then(Value::as_str).is_none_or(|key| key.trim().is_empty())
+        || v.get("aead-method").is_some_and(|value| {
+            value.as_str().is_none_or(|method| {
+                !matches!(method, "chacha20-poly1305" | "aes-128-gcm" | "none")
+            })
+        })
+        || v.get("table-type").is_some_and(|value| {
+            value.as_str().is_none_or(|kind| {
+                !matches!(kind, "prefer_ascii" | "prefer_entropy" | "up_ascii_down_entropy" | "up_entropy_down_ascii")
+            })
+        })
+        || v.get("multiplex").is_some_and(|value| {
+            value.as_str().is_none_or(|mode| !matches!(mode, "off" | "auto" | "on"))
+        })
+        || v.get("enable-pure-downlink").is_some_and(|value| !value.is_bool())
+    {
+        return None;
+    }
+    for key in ["padding-min", "padding-max"] {
+        if v.get(key).is_some_and(|value| {
+            value.as_u64().is_none_or(|number| number > 100)
+        }) {
+            return None;
+        }
+    }
+    if v.get("padding-min").and_then(Value::as_u64).zip(v.get("padding-max").and_then(Value::as_u64))
+        .is_some_and(|(minimum, maximum)| minimum > maximum)
+    {
+        return None;
+    }
+    if v.get("custom-table").is_some_and(|value| {
+        value.as_str().is_none_or(|table| !valid_sudoku_table(table))
+    }) || v.get("custom-tables").is_some_and(|value| {
+        value.as_sequence().is_none_or(|tables| {
+            tables.len() > 64 || tables.iter().any(|item| {
+                item.as_str().is_none_or(|table| !valid_sudoku_table(table))
+            })
+        })
+    }) {
+        return None;
+    }
+    if let Some(httpmask) = v.get("httpmask") {
+        if !has_only_keys(httpmask, &["disable", "mode", "tls", "host", "path-root", "multiplex"])
+            || httpmask.as_mapping().is_none()
+            || httpmask.get("disable").is_some_and(|value| !value.is_bool())
+            || httpmask.get("tls").is_some_and(|value| !value.is_bool())
+            || httpmask.get("mode").is_some_and(|value| {
+                value.as_str().is_none_or(|mode| !matches!(mode, "legacy" | "stream" | "poll" | "auto" | "ws"))
+            })
+            || httpmask.get("multiplex").is_some_and(|value| {
+                value.as_str().is_none_or(|mode| !matches!(mode, "off" | "auto" | "on"))
+            })
+            || ["host", "path-root"].into_iter().any(|key| {
+                httpmask.get(key).is_some_and(|value| {
+                    value.as_str().is_none_or(|text| text.chars().any(char::is_control))
+                })
+            })
+        {
+            return None;
+        }
+    }
+    Some(())
+}
+
 fn valid_shadowquic_fields(v: &Value) -> Option<()> {
     if v.get("quic-versions").is_some_and(|value| {
         value.as_sequence().is_none_or(|versions| {
@@ -1686,6 +1759,7 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
         Protocol::OpenVpn => valid_openvpn_fields(v)?,
         Protocol::TrustTunnel => valid_trusttunnel_fields(v)?,
         Protocol::ShadowQuic => valid_shadowquic_fields(v)?,
+        Protocol::Sudoku => valid_sudoku_fields(v)?,
         _ => {}
     }
     if p == Protocol::OpenVpn
