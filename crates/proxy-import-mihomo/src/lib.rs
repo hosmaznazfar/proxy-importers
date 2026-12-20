@@ -1577,6 +1577,44 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_common_interface_routing_and_tcp_flags_are_typed() {
+        let valid = r#"proxies:
+  - name: common-options
+    type: vless
+    server: common.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    interface-name: eth0
+    routing-mark: 1234
+    tfo: true
+    mptcp: false
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(parsed.nodes[0].option("interface-name").and_then(serde_json::Value::as_str), Some("eth0"));
+        assert_eq!(parsed.nodes[0].option("routing-mark"), Some(&serde_json::json!(1234)));
+        assert_eq!(parsed.nodes[0].option("tfo"), Some(&serde_json::Value::Bool(true)));
+        assert_eq!(parsed.nodes[0].option("mptcp"), Some(&serde_json::Value::Bool(false)));
+
+        for fields in [
+            "interface-name: 123",
+            "interface-name: ''",
+            "routing-mark: -1",
+            "routing-mark: 4294967296",
+            "tfo: yes",
+            "mptcp: 1",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-common-options\n    type: vless\n    server: common.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+    }
+
+    #[test]
     fn mihomo_common_udp_flag_requires_boolean_and_is_preserved() {
         let valid = r#"proxies:
   - name: udp-enabled
