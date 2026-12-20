@@ -35,6 +35,18 @@ fn valid_singbox_headers(value: Option<&Value>) -> bool {
     })
 }
 
+fn valid_singbox_spoof_name(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| {
+        value.as_str().is_some_and(|name| {
+            !name.is_empty()
+                && name.len() <= 253
+                && !name.chars().any(char::is_whitespace)
+                && !name.chars().any(char::is_control)
+                && name.parse::<std::net::IpAddr>().is_err()
+        })
+    })
+}
+
 fn valid_singbox_tls_enum(value: Option<&Value>, allowed: &[&str]) -> bool {
     value.is_none_or(|value| {
         value
@@ -246,7 +258,7 @@ fn parse_singbox_tls(value: Option<&Value>) -> Option<Vec<OptionEntry>> {
         || !optional_bool(object.get("kernel_tx"))
         || !optional_bool(object.get("kernel_rx"))
         || !optional_string(object.get("handshake_timeout"))
-        || !optional_string(object.get("spoof"))
+        || !valid_singbox_spoof_name(object.get("spoof"))
         || !valid_singbox_tls_enum(object.get("engine"), &["go", "apple", "windows"])
         || !valid_singbox_tls_enum(object.get("min_version"), &["1.0", "1.1", "1.2", "1.3"])
         || !valid_singbox_tls_enum(object.get("max_version"), &["1.0", "1.1", "1.2", "1.3"])
@@ -1132,6 +1144,12 @@ mod singbox_tls_schema_tests {
                 serde_json::json!({"enabled": true, "short_id": "a1b2"}),
             ),
             ("certificate_public_key_sha256", serde_json::json!([true])),
+            ("spoof", serde_json::json!("")),
+            ("spoof", serde_json::json!("192.0.2.1")),
+            ("spoof", serde_json::json!("2001:db8::1")),
+            ("spoof", serde_json::json!("bad name.fixture.invalid")),
+            ("spoof", serde_json::json!("bad\\nname.fixture.invalid")),
+            ("spoof", serde_json::json!("x".repeat(254))),
         ] {
             let mut outbound = base.clone();
             outbound["tls"][key] = value;
