@@ -726,3 +726,21 @@ Updated legacy structured-importer fixtures to use source-valid encodings now re
 Xray fixture follow-up: the advanced TLS fixture's ECH server-key payload now contains a complete uint16-length-prefixed key/config pair (not a truncated record). The REALITY/TLS test checks `pinnedPeerCertSha256` through the established `pcs` mapped option; it is intentionally not duplicated in the namespaced advanced-TLS object. This preserves existing adapter-facing option mapping.
 
 Xray ECH fixture byte-level correction: the minimal framed record `[0,1,1,0,1,2]` is Base64 `AAEBAAEC` (one-byte private key followed by a one-byte ECH config). The previous fixture literal did not encode the complete framing accepted by `valid_xray_ech_server_keys`; both the input and preservation expectation now use `AAEBAAEC`.
+
+
+## Xray v26.11.9 outbound transport settings audit — Steps 181–210
+
+The audit is pinned to `XTLS/Xray-core` tag `v26.11.9`, primarily `infra/conf/transport_method.go` and `transport/internet/kcp/config.go`.
+
+- WebSocket settings include host, path, string-valued header map, acceptProxyProtocol and uint32 heartbeatPeriod. The builder extracts a Host header case-insensitively only when the independent host is empty; an explicit host wins. The importer retains the original object and emits the effective host/path.
+- HTTPUpgrade settings include host, path, string-valued headers and acceptProxyProtocol. The tagged builder rejects Host in the custom headers map, case-insensitively.
+- gRPC settings include authority, serviceName, multiMode, signed int32 idle_timeout/health_check_timeout/initial_windows_size, permit_without_stream and user_agent. The builder normalizes non-positive timeouts and negative initial windows to defaults; the importer preserves the source values.
+- KCP settings use uint32 numeric fields, a string seed and a raw JSON header field. The tagged builder defaults MTU=1350, TTI=50, cwndMultiplier=1 and maxSendingWindow=2 MiB. It rejects MTU below 21, TTI outside 10..1000, cwndMultiplier below 1, or a zero sending-buffer size (integer maxSendingWindow / MTU). There is no upper MTU bound in this builder.
+- KCP header is represented as json.RawMessage in the tagged config; this importer preserves it without claiming to interpret or activate it.
+
+Evidence:
+- https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/transport_method.go
+- https://github.com/XTLS/Xray-core/blob/v26.11.9/transport/internet/kcp/config.go
+- https://github.com/XTLS/Xray-core/blob/v26.11.9/transport/internet/websocket/config.go
+- https://github.com/XTLS/Xray-core/blob/v26.11.9/transport/internet/httpupgrade/config.go
+
