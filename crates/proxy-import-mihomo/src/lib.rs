@@ -1577,6 +1577,51 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_remote_dns_options_are_scoped_and_typed() {
+        let valid = r#"proxies:
+  - name: wg-remote-dns
+    type: wireguard
+    server: wg.fixture.invalid
+    port: 51820
+    private-key: synthetic-private-key
+    public-key: synthetic-public-key
+    ip: 10.0.0.2/32
+    remote-dns-resolve: true
+    dns: [1.1.1.1, tls://1.0.0.1]
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(parsed.nodes[0].option("remote-dns-resolve"), Some(&serde_json::Value::Bool(true)));
+        assert_eq!(parsed.nodes[0].option("dns"), Some(&serde_json::json!(["1.1.1.1", "tls://1.0.0.1"])));
+
+        for fields in [
+            "remote-dns-resolve: yes",
+            "dns: 1.1.1.1",
+            "dns: [1.1.1.1, 123]",
+            "dns: []",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-wg-dns\n    type: wireguard\n    server: wg.fixture.invalid\n    port: 51820\n    private-key: synthetic-private-key\n    public-key: synthetic-public-key\n    ip: 10.0.0.2/32\n    {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+        let wrong_protocol = r#"proxies:
+  - name: invalid-vless-dns
+    type: vless
+    server: dns.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    dns: [1.1.1.1]
+"#;
+        let parsed = parse_profile_detailed(wrong_protocol).unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
+    }
+
+    #[test]
     fn mihomo_common_dialer_proxy_reference_is_validated_and_preserved() {
         let valid = r#"proxies:
   - name: chained
