@@ -641,3 +641,7 @@ The public Mihomo transport reference documents only `x-padding-placement` as co
 
 - The Apple/Windows engine fixture no longer includes `certificate_sha256`, which was added in sing-box 1.15.0 and is outside the importer’s 1.14.10 target. The fixture retains supported common TLS settings; the engine validator continues to reject unsupported active features.
 - For the Go engine, an empty `spoof` disables SNI spoofing; `spoof_method` alone does not activate it and remains a valid inert setting. Apple/Windows reject any non-empty `spoof` or `spoof_method`, as required by the tagged system-engine validator.
+
+## XHTTP root-option validation placement correction — 2026-12-20
+
+The Mihomo XHTTP range and session-capacity validators now run against the top-level `xhttp-opts` mapping, where `x-padding-bytes`, `uplink-chunk-size`, POST sizing/intervals, `session-table` and `session-length` are defined. They were previously called from the nested `download-settings` validator, which neither owns those keys nor allows them in its schema; consequently malformed top-level ranges bypassed checks. The validation rules themselves are unchanged: ranges must be ordered/non-negative (and positive where required), session-length must have a positive lower bound, and the selected alphabet's minimum-length space must exceed 2.1 billion. Evidence: https://wiki.metacubex.one/en/config/proxies/transport/.
