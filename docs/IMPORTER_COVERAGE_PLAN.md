@@ -939,7 +939,7 @@ Implementation commits: d1b9d9a6, 1f7fb225, 36b9f2a5. Regression test commit: 68
 
 ## Step 15 — sing-box v1.14.10 Tailscale endpoint schema (Steps 391–420, 2026-12-20)
 
-**Status:** implementation and synthetic regression coverage committed; local maintainer verification pending. Endpoint data is archived and is never activated.
+**Status:** implementation, synthetic regression coverage, formatting, focused tests, workspace tests and warning-denied Clippy verified by the maintainer. Endpoint data is archived and is never activated.
 
 | Step | Scope | Acceptance focus |
 |---:|---|---|
@@ -975,3 +975,6 @@ Implementation commits: d1b9d9a6, 1f7fb225, 36b9f2a5. Regression test commit: 68
 | 420 | Preservation boundary | Archive the complete endpoint without starting Tailscale or changing host networking. |
 
 Upstream evidence is pinned to option/tailscale.go, protocol/tailscale/endpoint.go and option/inbound.go at v1.14.10. This work does not authenticate, launch Tailscale, create interfaces, advertise routes, enable SSH, or create Taildrop state.
+
+
+**Maintainer verification:** the maintainer confirmed the focused Tailscale endpoint regression, structured importer tests, formatting, full workspace all-target/all-feature tests and warning-denied Clippy passed. Steps 391–420 are verified; no Tailscale daemon, interface, route advertisement, SSH server or Taildrop state is activated.
