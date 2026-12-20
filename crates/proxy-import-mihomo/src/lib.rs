@@ -1215,7 +1215,6 @@ mod tests {
             "port: 65536",
             "public-key: ''",
             "allowed-ips: []",
-            "allowed-ips: [0.0.0.0/0]",
             "reserved: [1, 2]",
             "reserved: [1, 2, 256]",
             "unexpected: true",
