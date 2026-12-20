@@ -768,6 +768,7 @@ fn valid_hysteria_fields(v: &Value) -> Option<()> {
 }
 
 fn valid_vless_vmess_fields(v: &Value, protocol: Protocol) -> Option<()> {
+    valid_ech_opts(v)?;
     if v.get("packet-encoding").is_some_and(|value| {
         value.as_str().is_none_or(|encoding| {
             !matches!(encoding, "" | "packetaddr" | "xudp")
