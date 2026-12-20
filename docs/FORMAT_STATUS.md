@@ -443,7 +443,7 @@ The maintainer confirmed the Xray v26.11.9 RAW/TCP header-authenticator batch pa
 
 ## Mihomo TUIC schema precision — Steps 271–300 (2026-12-20)
 
-The Mihomo v1.19.34 TUIC importer now validates the full optional source field set for scalar types, ALPN, TLS material, ECH, and UDP-over-stream version. It accepts zero-valued options that the tagged constructor converts to defaults, including heartbeat, request timeout, packet size, stream count, congestion window, receive windows, and datagram frame size. Authentication remains split between token-based v4 and UUID/password v5.
+The Mihomo v1.19.34 TUIC importer now validates the full optional source field set for scalar types, ALPN, TLS material, ECH, and UDP-over-stream version. It accepts zero-valued options that the tagged constructor converts to defaults, including heartbeat, request timeout, packet size, stream count, congestion window, receive windows, and datagram frame size. Authentication remains split between token-based v4 and UUID/password v5. A follow-up fix accepts positive YAML integers represented internally as unsigned values when they fit the tagged signed Go int range; floats, strings, and out-of-range values remain rejected. The focused TUIC regression and local verification are pending.
 
 This is source-schema validation and preservation only. It does not construct a TUIC client, establish QUIC, or certify unusual signed values as useful runtime tuning. Maintainer verification pending.
 
