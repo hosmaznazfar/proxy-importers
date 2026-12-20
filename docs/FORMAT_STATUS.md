@@ -571,3 +571,8 @@ WireGuard share-link parsing now canonicalizes v2rayN query keys case-insensitiv
 ## ShadowsocksR URI semantics — Steps 991–1020 (2026-12-20)
 
 SSR parsing now defaults empty protocol/obfs fields to origin/plain, strips exactly one trailing delimiter, and preserves Base64 passwords ending in slash. Query values are form-decoded once and Base64-decoded for standard SSR fields plus Over-TLS domain/path. Group metadata is decoded but not assigned to a node; additional UDP/UOT/Over-TLS flags remain preserved. Local maintainer verification pending. Implementation: `d973dd32`; trailing-delimiter correction: `bdcc5f3d`.
+
+
+## Shadowsocks SIP003 plugin parsing — Steps 1021–1050 (2026-12-20)
+
+SS URI query parsing now preserves literal plus, percent-decodes once, retains raw plugin text and adds ordered structured plugin-name/options entries with SIP003 escaping support. Bare plugin flags become boolean true; escaped colon/semicolon/equals/backslash are handled. Malformed escapes and empty option keys are rejected. No plugin executable is loaded. Local maintainer verification pending. Implementation: `d0e1d364`.
