@@ -1649,14 +1649,8 @@ fn valid_singbox_openvpn_server_tls(value: &Value) -> bool {
 
 fn valid_singbox_openvpn_server_user(value: &Value) -> bool {
     has_only_keys(value, &["username", "password"])
-        && value
-            .get("username")
-            .and_then(Value::as_str)
-            .is_some_and(|value| !value.is_empty())
-        && value
-            .get("password")
-            .and_then(Value::as_str)
-            .is_some_and(|value| !value.is_empty())
+        && value.get("username").and_then(Value::as_str).is_some()
+        && value.get("password").and_then(Value::as_str).is_some()
 }
 
 fn valid_singbox_openvpn_dns_server(value: &Value) -> bool {
