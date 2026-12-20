@@ -686,6 +686,47 @@ mod tests {
                 "username": "synthetic-user",
                 "password": "synthetic-password",
                 "tls": {}
+            }, {
+                "type": "openvpn-client",
+                "tag": "vpn-static-key",
+                "mode": "static_key",
+                "servers": [
+                    {"server": "first.fixture.invalid", "server_port": 1194, "network": "udp"},
+                    {"server": "second.fixture.invalid", "server_port": 443, "network": "tcp"}
+                ],
+                "remote_random": true,
+                "network": "udp",
+                "address": ["10.0.0.2/24"],
+                "peer_address": "10.0.0.1",
+                "topology": "p2p",
+                "static_key": ["synthetic-static-key"],
+                "key_direction": "client",
+                "cipher": "AES-256-CBC",
+                "mtu": 1400
+            }, {
+                "type": "openvpn-client",
+                "tag": "vpn-tls-control-wrap",
+                "server": "tls.fixture.invalid",
+                "server_port": 1194,
+                "tls": {
+                    "server_name": "tls.fixture.invalid",
+                    "server_name_type": "name",
+                    "certificate": ["synthetic-ca"],
+                    "client_certificate": ["synthetic-client-cert"],
+                    "client_key": ["synthetic-client-key"],
+                    "peer_fingerprint": ["synthetic-fingerprint"],
+                    "remote_certificate_tls": "server",
+                    "version_min": "1.2",
+                    "version_max": "1.3",
+                    "control_wrap": {
+                        "type": "tls_auth",
+                        "key": ["synthetic-control-key"],
+                        "direction": "client"
+                    }
+                },
+                "data_ciphers": ["AES-256-GCM", "CHACHA20-POLY1305"],
+                "mss_fix": 1450,
+                "udp_timeout": "30s"
             }]
         }"#;
 
@@ -703,8 +744,20 @@ mod tests {
             .expect("profile section should be archived");
         assert_eq!(profile.format, "sing-box");
         assert_eq!(
+            profile.sections["sing-box"].fields["endpoints"].as_array().unwrap().len(),
+            3
+        );
+        assert_eq!(
             profile.sections["sing-box"].fields["endpoints"][0]["type"],
             "openvpn-client"
+        );
+        assert_eq!(
+            profile.sections["sing-box"].fields["endpoints"][1]["mode"],
+            "static_key"
+        );
+        assert_eq!(
+            profile.sections["sing-box"].fields["endpoints"][2]["tls"]["control_wrap"]["type"],
+            "tls_auth"
         );
         assert_eq!(
             document.report.skipped[0].reason,
