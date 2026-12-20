@@ -723,8 +723,13 @@ mod tests {
             "traffic-pattern: not-base64!",
             "traffic-pattern: 123",
         ] {
+            let transport = if fields.starts_with("transport:") {
+                ""
+            } else {
+                "    transport: TCP\n"
+            };
             let yaml = format!(
-                "proxies:\n  - name: invalid-mieru\n    type: mieru\n    server: mieru.fixture.invalid\n    port: 443\n    username: synthetic-user\n    password: synthetic-password\n    transport: TCP\n    {fields}\n"
+                "proxies:\n  - name: invalid-mieru\n    type: mieru\n    server: mieru.fixture.invalid\n    port: 443\n    username: synthetic-user\n    password: synthetic-password\n{transport}    {fields}\n"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert!(parsed.nodes.is_empty(), "{fields}");
@@ -837,8 +842,17 @@ mod tests {
             "cipher: [AES-128-GCM]",
             "data-ciphers: [AES-128-GCM, 123]",
         ] {
+            let has_auth_fields = fields.contains("username:")
+                || fields.contains("password:")
+                || fields.contains("cert:")
+                || fields.contains("key:");
+            let authentication = if has_auth_fields {
+                ""
+            } else {
+                "    username: user\n    password: pass\n"
+            };
             let yaml = format!(
-                "proxies:\n  - name: invalid-openvpn\n    type: openvpn\n    server: openvpn.fixture.invalid\n    port: 1194\n    ca: synthetic-ca\n    username: user\n    password: pass\n    {fields}\n"
+                "proxies:\n  - name: invalid-openvpn\n    type: openvpn\n    server: openvpn.fixture.invalid\n    port: 1194\n    ca: synthetic-ca\n{authentication}    {fields}\n"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert!(parsed.nodes.is_empty(), "{fields}");
