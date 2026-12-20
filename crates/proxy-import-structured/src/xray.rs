@@ -2091,6 +2091,7 @@ fn parse_xray_stream_settings(
             // legacy alias, but never choose silently when both spellings disagree.
             if let (Some(public_key), Some(password)) =
                 (settings.get("publicKey"), settings.get("password"))
+                && password.as_str().is_some_and(|encoded| !encoded.is_empty())
                 && public_key != password
             {
                 return None;
