@@ -589,6 +589,12 @@ fn parse_singbox_transport(value: Option<&Value>, protocol: Protocol) -> Option<
                 });
             }
             push_string_option(&mut entries, "ed", object.get("max_early_data"));
+            if let Some(value) = object.get("max_early_data") {
+                entries.push(OptionEntry {
+                    key: "ws_max_early_data".into(),
+                    value: value.clone(),
+                });
+            }
             push_string_option(&mut entries, "eh", object.get("early_data_header_name"));
         }
         "grpc" => {
@@ -1574,7 +1580,11 @@ mod singbox_tls_schema_tests {
         }
         let mut maximum = base;
         maximum["transport"]["max_early_data"] = serde_json::json!(u32::MAX);
-        assert!(parse_singbox(&maximum).is_some());
+        let parsed = parse_singbox(&maximum).expect("maximum uint32 early data");
+        assert_eq!(
+            parsed.option("ws_max_early_data"),
+            Some(&serde_json::json!(u32::MAX))
+        );
     }
 
     #[test]
