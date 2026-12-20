@@ -91,6 +91,53 @@ fn mihomo_plugin_option(v: &Value) -> Option<OptionEntry> {
             }
             format!("shadow-tls;host={host};password={password};version={version}")
         }
+        "restls" => {
+            if !options.keys().all(|key| {
+                key.as_str().is_some_and(|key| {
+                    ["host", "password", "version-hint", "restls-script"].contains(&key)
+                })
+            }) {
+                return None;
+            }
+            let host = options.get(Value::String("host".into()))?.as_str()?;
+            let password = options.get(Value::String("password".into()))?.as_str()?;
+            if host.is_empty() || password.is_empty() {
+                return None;
+            }
+            let mut value = format!("restls;host={host};password={password}");
+            for key in ["version-hint", "restls-script"] {
+                if let Some(item) = options.get(Value::String(key.into())) {
+                    let item = item.as_str()?;
+                    if item.chars().any(|ch| ch.is_control() || ch == ';' || ch == '\\\\') {
+                        return None;
+                    }
+                    value.push_str(&format!(";{key}={item}"));
+                }
+            }
+            Some(value)
+        }
+        "jls" => {
+            if !options.keys().all(|key| {
+                key.as_str().is_some_and(|key| ["host", "username", "password", "alpn"].contains(&key))
+            }) {
+                return None;
+            }
+            let host = options.get(Value::String("host".into()))?.as_str()?;
+            let username = options.get(Value::String("username".into()))?.as_str()?;
+            let password = options.get(Value::String("password".into()))?.as_str()?;
+            if host.is_empty() || username.is_empty() || password.is_empty() {
+                return None;
+            }
+            let mut value = format!("jls;host={host};username={username};password={password}");
+            if let Some(alpn) = options.get(Value::String("alpn".into())) {
+                let protocols = alpn.as_sequence()?.iter().map(Value::as_str).collect::<Option<Vec<_>>>()?;
+                if protocols.is_empty() || protocols.iter().any(|item| item.is_empty() || item.chars().any(char::is_control)) {
+                    return None;
+                }
+                value.push_str(&format!(";alpn={}", protocols.join(",")));
+            }
+            Some(value)
+        }
         "v2ray-plugin" => {
             if !options.keys().all(|key| {
                 key.as_str()
