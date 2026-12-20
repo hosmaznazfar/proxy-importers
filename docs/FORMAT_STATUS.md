@@ -198,7 +198,7 @@ OpenVPN requires a non-empty CA and exactly one complete authentication mode: us
 
 ### Mihomo common outbound IP version (Step 31)
 
-The shared `ip-version` field is now restricted to `dual`, `ipv4`, `ipv6`, `ipv4-prefer`, and `ipv6-prefer`. The source value remains preserved unchanged. This validates the Mihomo field shape only; it does not perform DNS resolution or address-family selection. Regression coverage includes every documented value and rejects unknown/non-string values. Maintainer verification pending.
+The shared `ip-version` field is now restricted to `dual`, `ipv4`, `ipv6`, `ipv4-prefer`, and `ipv6-prefer`. The source value remains preserved unchanged. This validates the Mihomo field shape only; it does not perform DNS resolution or address-family selection. Regression coverage includes every documented value and rejects unknown/non-string values. The maintainer confirmed formatting, the focused OpenVPN endpoint regression, structured importer tests, full workspace all-target/all-feature tests and warning-denied Clippy passed. Steps 331–360 are maintainer-verified. The endpoint remains archival data and is not activated.
 
 
 ### Mihomo common outbound UDP flag (Step 32)
