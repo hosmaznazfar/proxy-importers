@@ -486,3 +486,16 @@ Corrected test data for SHA-256 pin preservation, WebSocket header control-chara
 ### Sing-box advanced TLS regression fixture
 
 - The ECH preservation test now expects `AQ==`, matching the valid Base64 config fixture. This is an assertion-only correction and does not relax validation.
+
+## Maintainer verification checkpoint — Steps 51–80 (2026-12-20)
+
+The maintainer reports all checks passed after the Mihomo preservation, sing-box pin/header/ECH fixture, and assertion follow-ups. Steps 51–80 are now locally verified: focused regressions, package checks, workspace tests, formatting and warning-denied Clippy. This closes the planned 30-step cycle without implying complete source-schema or destination-core parity.
+
+## Step 5 — sing-box TLS engine and ECH correctness (Steps 81–82)
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 81 | sing-box TLS engine-specific field support | Apple/Windows reject Go-only fields while documented common TLS fields remain accepted and preserved. |
+| 82 | sing-box ECH client configuration encoding | Validate one PEM ECH CONFIGS block represented as a line array/string; empty config remains valid for DNS discovery. |
+
+**Evidence:** official sing-box shared TLS documentation and upstream ECH PEM decoding behavior were checked before implementation. Focused local verification pending.
