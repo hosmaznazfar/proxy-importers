@@ -1,0 +1,95 @@
+# WireGuard and mobile importer upstream clarification notes
+
+**Reviewed:** 2026-12-20  
+**Purpose:** Record source-backed boundaries before the next importer implementation batches. These notes distinguish official format behavior from third-party reverse-engineering evidence and from this repository's parser coverage.
+
+## 1. WireGuard configuration
+
+Primary reference: [wireguard-tools wg(8)](https://github.com/WireGuard/wireguard-tools/blob/master/src/man/wg.8).
+
+- The configuration is an INI-like sequence of one `[Interface]` section and one or more independent `[Peer]` sections. A profile can contain multiple peers; each peer's public key, optional preshared key, endpoint, allowed IPs and persistent keepalive belong to that peer, not to the interface.
+- `AllowedIPs` is a comma-separated IPv4/IPv6 CIDR list and may be specified multiple times. It has both cryptokey-routing and peer-selection meaning; it must not be collapsed across peers.
+- `Endpoint` is optional in the WireGuard protocol/configuration. It is an IP literal or hostname plus port; an importer that creates an outbound proxy node cannot safely invent an endpoint when absent. Such peer entries must be retained as profile data or rejected from node conversion with an explicit diagnostic.
+- `PersistentKeepalive` is optional and disabled by default; zero or `off` disables it, while active intervals are 1..65535 seconds.
+- `wg-quick` adds fields such as Address, DNS, MTU, Table, and hook directives around the core `wg` configuration. Hook commands and route/table behavior are not passive metadata: never execute them during import, and do not claim they are applied by the core-neutral importer.
+- Preserve repeated address/DNS/allowed-IP entries and source ordering where it matters. Do not silently flatten peer-scoped settings into interface-level values.
+- Validate key encodings and lengths only where the source implementation contract is explicit; synthetic tests should use structurally valid dummy keys, not live credentials.
+
+## 2. AmneziaWG generations
+
+Primary references:
+- [AmneziaWG official documentation](https://docs.amnezia.org/documentation/amnezia-wg/)
+- [AmneziaWG Go implementation and configuration reference](https://github.com/amnezia-vpn/amneziawg-go)
+- [AmneziaWG tools releases](https://github.com/amnezia-vpn/amneziawg-tools/releases)
+
+Version distinctions matter; a generic list of AWG keys is not sufficient version validation.
+
+- AWG 1.x baseline: `Jc`, `Jmin`, `Jmax`, `S1`, `S2`, `H1`-`H4`.
+- AWG 1.5 adds the I-packet/CPS chain (`I1`-`I5`); a missing I field does not imply that the remaining configured I fields must be discarded. Official docs describe each configured packet being sent independently and in order.
+- AWG 2.0 adds `S3`/`S4`, range-valued `H1`-`H4`, and CPS tag forms `<rc N>` and `<rd N>`. A single integer and a range are distinct schema forms; preserve the original value and validate the generation-specific grammar.
+- AWG 3.1 adds Header Protection and additional parameters including `HeaderProtectionKey`, `ContentPaddingAddition`, timing/rekey controls, `RandomTrailers`, and `DisableCookies`. Do not infer these fields are valid for earlier generations.
+- AWG's config implementation documents range-valued fields as `a-b`, `a`, or `(off)`; unspecified values are treated as zero by the protocol implementation. Preserve absent versus explicitly supplied values in source metadata.
+- Header Protection requires a 32-byte key and has cross-field requirements documented by the official project. Do not merely preserve an invalid key or claim the setting is usable.
+- The official Amnezia docs describe CPS tags `b`, `t`, `r`, `rc`, and `rd`, including bounded random-length tags. Do not accept arbitrary tag syntax or use example signatures as actual traffic fingerprints.
+- Keep AWG parameters in namespaced source-specific options/profile data. Their presence does not imply WireGuard compatibility or Proxyctl runtime support.
+
+## 3. NapsternetV NPVS / NPVT
+
+References:
+- [NPVT/NPVS reverse-engineered decoder](https://github.com/aminbaghaeidev/NPVT-NPVS-Decrypter)
+- [NPV Tunnel format overview](https://npvtunnel.net/blog/npv4-file-guide/)
+
+Evidence quality: these are implementation-oriented/third-party references, not a normative public file-format specification from the application vendor.
+
+- Distinguish NPVT, NPVS open (NPVO1), NPVS Gen-1 binary envelopes, and NPVS Gen-2 compact envelopes. Do not treat all `.npvs` files as a single AES container.
+- The referenced implementation reports NPVT white-box AES; NPVS Gen-1 layered white-box AES and ChaCha20-Poly1305 with DEK recovery; NPVS Gen-2 compressed tables, HKDF derivation, metadata and NPF record reconstruction; password-protected variants use PBKDF2-HMAC-SHA256.
+- The existing project deliberately leaves NPVTSUB1 framing, unsupported key methods, AppKey/recipient-private-key paths, and producer signature/content-digest verification unresolved. Keep those fail-closed until independently verified with authorized fixtures and source evidence.
+- Never bypass locked profiles, recipient restrictions, or password checks. Do not place decrypted credentials or key material in diagnostics, fixture files, or logs.
+- The newer NPV Tunnel `.npv4`/INPV family is distinct from NPVS/NPVT and remains detection-only absent a verified decoder.
+
+## 4. HTTP Injector EHI
+
+References:
+- [HTTP Injector format overview](https://www.file-extension.info/format/ehi)
+- [Reverse-engineering discussion of obfuscated EHI files](https://reverseengineering.stackexchange.com/questions/21678/obfuscated-config-files-ehi-files-for-http-injector)
+- [Pantegnos third-party parser/decryptor inventory](https://github.com/FrontierTM/Pantegnos)
+
+Evidence quality: no complete official public EHI binary schema was located. Third-party reverse engineering is not an authoritative compatibility guarantee.
+
+- EHI is an application-specific exported configuration, not a generic JSON or proxy URI format. Locked/device-bound exports are separate cases from unlocked exports.
+- Preserve custom HTTP payload/injection text, SSH/proxy endpoint and authentication, TLS/SNI, DNS, and routing-related settings only where the decoded schema and current adapter model are known. Any field not represented in ProxyNode/profile data must produce a specific diagnostic.
+- Do not silently interpret opaque bytes as JSON, bypass export locks, or guess an encryption key/format version. Keep decoder generation gates explicit.
+- The current implementation's embedded JSON/share-link subset must not be advertised as complete EHI support without authorized device-produced fixtures.
+
+## 5. HA Tunnel Plus HAT
+
+Primary application reference: [HA Tunnel Plus Google Play listing](https://play.google.com/store/apps/details?id=com.hatunnel.plus).
+
+The app listing confirms that `.hat` is an encrypted text export containing the configured connection method, supports optional import message/locking, and can configure SSH 2.0, custom injection text and SNI. It does not publish a complete binary schema.
+
+- A user-passphrase decoder is not equivalent to support for every HAT generation or active-lock state.
+- Preserve SSH host/port/user/password or key material, injection payload, SNI/TLS settings and supported transport selection only when the decoded fields are typed and validated.
+- Do not bypass active lock metadata or infer hidden fields. Unknown or unsupported settings must remain explicit diagnostics; never silently drop injection/SNI or protocol details.
+- Require authorized, sanitized, genuine device-produced fixtures before widening generation claims.
+
+## 6. HTTP Custom HC
+
+Primary application reference: [HTTP Custom Google Play listing](https://play.google.com/store/apps/details?id=xyz.easypro.httpcustom).
+
+The app listing confirms current broad capabilities: SSH (direct/TLS/custom payload), multiple V2Ray protocols and transports, OpenVPN profile import, UDP Custom, Psiphon/SlowDNS, DNS/SNI, per-app VPN, routing, MTU/IPv6 and saved whole-setup configuration. This is feature evidence, not an `.hc` serialization schema.
+
+- Keep legacy HCDecryptor and modern HCX1/HCCFG envelopes as separate schema generations; do not assume one layout or slot mapping applies to all versions.
+- Password-protected and HWID/device-locked files must remain fail-closed unless the legitimate unlock path is explicitly supplied and supported. No lock bypass.
+- Preserve complete decoded source profile data separately from the extracted proxy nodes. The current model cannot activate per-app VPN, routes, DNS, OpenVPN tunnel lifecycle, or other app-level controls merely because they are decoded.
+- Validate known nested field types and version-specific required fields; reject unknown critical fields or emit precise conversion warnings rather than coercing arbitrary JSON values.
+- The current HC parser's tested schemas and schedule variant are not a blanket claim for every legacy/modern HC export.
+
+## Implementation acceptance for the five upcoming batches
+
+1. **WireGuard:** repeated fields, per-peer isolation, endpoint/allowed-IP semantics, interface-vs-peer options, endpoint parsing (including bracketed IPv6), key/port/MTU/DNS validation, hook rejection, and profile archive boundaries.
+2. **AmneziaWG:** explicit generation detection and per-generation allowlists/ranges; CPS grammar and bounds; 3.1-only key/control settings; no silent normalization across versions.
+3. **NapsternetV:** version/envelope discrimination, key-method gates, bounded decompression/KDF/AEAD work, record reconstruction, signature/digest limitations, and no lock bypass.
+4. **EHI + HAT:** decoded-field allowlists, secret-safe profile archive, payload/SNI/SSH preservation, lock/password semantics, and clear partial-support diagnostics.
+5. **HC:** explicit legacy/modern envelope dispatch, version/schedule gates, password/HWID behavior, typed nested settings, and app-level fields preserved without implying runtime application.
+
+No importer change should claim runtime support. Every batch requires positive and negative regression tests, source/version provenance, and explicit unsupported-field diagnostics.
