@@ -932,3 +932,15 @@ Pinned sources: `option/certificate.go`, `option/options.go`, `option/ntp.go`, `
 Pinned sources: `option/service.go`, `include/registry.go`, `include/tailscale.go`, `include/tailscale_stub.go`, `include/quic.go`, `include/oom_killer.go`, and `include/usbip.go`.
 
 The core service registry includes `api`, `resolved`, and `ssm-api`; build-tag-dependent registrations include `hysteria-realm` (QUIC), `derp` (Tailscale), and `usbip-server`/`usbip-client` (USB/IP); `oom-killer` is registered by the default include path. CCM and OCM are explicitly removed in v1.14.10 and their option decoding returns errors. The importer validates the service array and strict type/tag envelope, recognizes the upstream registered service type set, rejects removed/unknown types, and archives the complete option payload. Service-specific nested option schemas remain envelope-only and are not claimed as validated. Build-tag presence and runtime/platform support are not inferred.
+
+
+## sing-box v1.14.10 experimental root options — Steps 631–660
+
+Pinned sources: `option/experimental.go`, `option/debug.go`, and the experimental cache-file, Clash API and V2Ray API documentation.
+
+- Experimental root object is strict and contains optional `cache_file`, `clash_api`, `v2ray_api`, and `debug`.
+- Cache file validates enabled/store booleans, path/cache ID strings and RDRC timeout duration; deprecated `store_rdrc` remains accepted by the v1.14.10 option struct.
+- Clash API validates controller/UI/download/detour/secret/default-mode strings, listable CORS origins, private-network boolean and deprecated cache-related fields with their original scalar types.
+- V2Ray API validates listen and nested stats enabled/inbound/outbound/user string arrays.
+- Debug validates listen/trace strings, signed integer GC/stack/thread controls, panic/OOM booleans and memory-limit string/unsigned numeric representation.
+- These sections are profile configuration only; importer does not start listeners, expose APIs, create cache files, or change process debug/runtime settings.
