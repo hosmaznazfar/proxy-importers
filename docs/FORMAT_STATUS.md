@@ -581,3 +581,8 @@ SS URI query parsing now preserves literal plus, percent-decodes once, retains r
 ## SIP008 custom fields and extensions — Steps 1051–1080 (2026-12-20)
 
 SIP008 root and server custom fields are now retained in the archived profile. Optional bytes_remaining requires bytes_used; duplicate UUID IDs are rejected case-insensitively. Legacy omitted-version documents remain accepted, while explicit unsupported versions and malformed counters are rejected. SIP008ext protocol metadata and non-empty *_servers arrays are preserved; unsupported extension arrays produce skipped diagnostics. Only standard Shadowsocks servers are converted. Local maintainer verification pending. Root/profile implementation: `caf86787`; tests: `58b249f9`, duplicate UUID fixture: `a220376c`; resource-limit correction: `d1777109`.
+
+
+## Standard VMess URI support — Steps 1081–1110 (2026-12-20)
+
+VMess share-link parsing now accepts standard `vmess://uuid@host:port` URI links alongside legacy Base64 JSON. It preserves query/fragment options, separates VMess encryption from transport security, and applies v2rayN's `auto` fallback for missing/unknown encryption while retaining unknown source values. Local maintainer verification pending. Implementation and regression: `7022ad2d`.
