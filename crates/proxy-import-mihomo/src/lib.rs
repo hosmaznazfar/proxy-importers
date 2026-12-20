@@ -1618,6 +1618,7 @@ mod tests {
         h-max-reusable-secs: "1800-3000"
         h-keep-alive-period: -1
       download-settings:
+        max-receive-buffer-per-stream: 8388608
         path: /download
         host: download.fixture.invalid
         headers:
