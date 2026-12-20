@@ -598,7 +598,11 @@ mod tests {
         assert_eq!(node.option("obfs-max-packet-size").unwrap(), 1200);
         assert_eq!(node.option("bbr-profile").unwrap(), "conservative");
         assert_eq!(node.option("max-connection-receive-window").unwrap(), 16384);
-        let realm = node.option_entries.iter().find(|entry| entry.key == "realm-opts").unwrap();
+        let realm = node
+            .option_entries
+            .iter()
+            .find(|entry| entry.key == "realm-opts")
+            .unwrap();
         assert_eq!(realm.value["server-url"], "https://realm.fixture.invalid");
         assert_eq!(realm.value["stun-servers"][0], "stun.fixture.invalid:3478");
 

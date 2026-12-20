@@ -166,3 +166,6 @@ Hysteria2 `realm-opts` now has a version-pinned schema based on Mihomo v1.19.34:
 
 
 Step 20 test-fixture correction: the valid Hysteria v1 port list now exercises the documented slash separator, and a duplicate invalid Hysteria2 private-key-only case was removed. No parser behavior changed; maintainer verification remains pending.
+
+
+Step 19 correction: ECH options are optional; Hysteria v1/v2 configurations without an `ech-opts` object continue to be accepted. The initial helper incorrectly treated absence as invalid; this follow-up restores the documented optional behavior. Test formatting was also normalized. Maintainer verification remains pending.

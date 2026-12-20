@@ -441,7 +441,9 @@ fn valid_client_certificate_pair(v: &Value) -> Option<()> {
 }
 
 fn valid_ech_opts(v: &Value) -> Option<()> {
-    let ech = v.get("ech-opts")?;
+    let Some(ech) = v.get("ech-opts") else {
+        return Some(());
+    };
     if !has_only_keys(ech, &["enable", "config", "query-server-name"])
         || ech.get("enable").is_some_and(|value| !value.is_bool())
         || ech

@@ -322,3 +322,6 @@ Append one entry for each meaningful implementation commit. Record the repositor
 
 
 | 2026-12-20 | Step 20 follow-up | Correct Hysteria port-range regression classification so a slash-separated list accepted by the Mihomo grammar is tested as valid rather than invalid; remove a duplicate negative case | Pending maintainer verification | Test-only correction. The implementation continues to accept comma and slash list separators as documented by Mihomo. |
+
+
+| 2026-12-20 | Step 19 follow-up | Keep Mihomo Hysteria v1/v2 ECH options optional when the source omits `ech-opts`; normalize one long test assertion | Pending maintainer verification | Corrects the validator's absence handling. ECH structure is validated only when the optional object is supplied. |
