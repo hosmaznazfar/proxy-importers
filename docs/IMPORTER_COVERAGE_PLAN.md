@@ -472,3 +472,8 @@ The next thirty increments are organized around concrete source-schema gaps, not
 ## Local verification fixes for Steps 51–80 — 2026-12-20
 
 The maintainer's first local verification found source-generation escaping and test-call issues before Rust compilation. Corrected Mihomo PEM control-character matching to use Rust newline/carriage-return/tab character literals, corrected sing-box HTTP header CR/LF/NUL character literals in both validation paths, borrowed the temporary replaced ShadowQUIC fixture strings when calling `parse_profile`, and applied rustfmt's required wrapping to the OpenVPN connection-block regression assertions. These are compile/format corrections only; they do not change accepted input semantics. OpenVPN's focused package tests passed locally (25/25) in the reported run. The Mihomo, sing-box, workspace, formatting and Clippy checks must be rerun before this cycle can be marked verified.
+
+
+## Mihomo preservation follow-up — 2026-12-20
+
+The TrustTunnel, MASQUE, ShadowQUIC and Sudoku increments now explicitly retain their validated protocol-specific settings as typed options after generic-field filtering. Regression fixtures now avoid duplicate YAML keys. TLS alias conflict coverage targets the lower-level proxy parser while public profile parsing continues to reject mapping-valued `tls:` because the checked native Mihomo schema expects a boolean. These corrections are committed; maintainer verification is pending.
