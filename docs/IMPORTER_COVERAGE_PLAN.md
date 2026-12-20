@@ -769,7 +769,7 @@ Xray's tagged `TCPConfig.header` is raw JSON decoded by a discriminator loader w
 
 ## Step 11 — Mihomo Hysteria2 QUIC option schema precision (Steps 241–270, 2026-12-20)
 
-**Status:** implementation and regression coverage committed; maintainer verification pending. The audit is pinned to Mihomo v1.19.34 and its exact metacubex/quic-go dependency revision. It corrects importer assumptions about QUIC receive-window defaults and validates the remaining signed-integer Hysteria2 client controls without activating a QUIC connection.
+**Status:** implementation, regression coverage, formatting, focused tests, workspace tests and warning-denied Clippy verified by the maintainer. The audit is pinned to Mihomo v1.19.34 and its exact metacubex/quic-go dependency revision. It corrects importer assumptions about QUIC receive-window defaults and validates the remaining signed-integer Hysteria2 client controls without activating a QUIC connection.
 
 | Step | Scope | Acceptance focus |
 |---:|---|---|
