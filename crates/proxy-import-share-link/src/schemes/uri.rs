@@ -36,6 +36,15 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
         .map(parse_query_entries)
         .transpose()?
         .unwrap_or_default();
+    // Preserve non-root URI paths as source-native data. Several client-specific
+    // schemes attach settings to the path rather than query parameters; dropping
+    // those segments would make a successful generic import silently lossy.
+    if url.path() != "/" {
+        entries.push(OptionEntry {
+            key: "uri_path".into(),
+            value: serde_json::Value::String(url.path().to_owned()),
+        });
+    }
     // Xray share links commonly use the short `fm` query alias for
     // FinalMask. Normalize it into the core-neutral option name and parse
     // its JSON payload so adapters receive the structured object, not a
@@ -224,6 +233,21 @@ fn non_empty_secret(value: String) -> Option<SecretString> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn preserves_non_root_uri_path_as_source_native_option() {
+        let node = parse(
+            "vless://uuid@example.com:443/custom%2Fpath?mode=fixture",
+            Protocol::Vless,
+        )
+        .unwrap();
+
+        assert_eq!(node.option("uri_path"), Some(&serde_json::json!("/custom%2Fpath")));
+        assert_eq!(node.option("mode"), Some(&serde_json::json!("fixture")));
+
+        let authority_only = parse("vless://uuid@example.com:443?mode=fixture", Protocol::Vless).unwrap();
+        assert!(authority_only.option("uri_path").is_none());
+    }
 
     #[test]
     fn normalizes_vless_finalmask_alias_and_parses_its_json_payload() {
