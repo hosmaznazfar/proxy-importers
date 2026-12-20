@@ -351,3 +351,6 @@ Append one entry for each meaningful implementation commit. Record the repositor
 
 
 | 2026-12-20 | Steps 33–35 | Validate common Mihomo `interface-name` as a non-empty control-free string, `routing-mark` as uint32, and `tfo`/`mptcp` as booleans; preserve typed values | `b145738d`, `d65ab746` | Based on the official common proxy fields reference. Focused positive/negative regressions added; maintainer verification pending. |
+
+
+| 2026-12-20 | Step 36 | Validate Mihomo common `dialer-proxy` as a non-empty control-free string and preserve the referenced proxy/group name | `5d4618be`, `0d2e5e1e` | Based on the official dialer-proxy documentation. Graph resolution and relay execution remain outside importer scope; maintainer verification pending. |
