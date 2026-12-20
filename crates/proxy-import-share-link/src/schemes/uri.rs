@@ -20,7 +20,11 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
         .to_ascii_lowercase();
     let port = url
         .port_or_known_default()
-        .or_else(|| matches!(url.scheme(), "naive+https" | "naive+quic").then_some(443))
+        .or_else(|| match url.scheme() {
+            "naive+https" | "naive+quic" | "hysteria2" | "hy2" | "hysteria2+realm" => Some(443),
+            "hysteria2+realm+http" => Some(80),
+            _ => None,
+        })
         .ok_or(ParseError::MissingServerOrPort)?;
     if port == 0 {
         return Err(ParseError::InvalidPort);
@@ -117,6 +121,16 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
             value: serde_json::Value::String("true".into()),
         });
     }
+    let hysteria2_realm = matches!(
+        source_scheme.as_str(),
+        "hysteria2+realm" | "hysteria2+realm+http"
+    );
+    if hysteria2_realm {
+        entries.push(OptionEntry {
+            key: "realm_token".into(),
+            value: serde_json::Value::String(username.clone()),
+        });
+    }
 
     let mut options = BTreeMap::new();
     for entry in &entries {
@@ -135,9 +149,19 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
         Protocol::Vless | Protocol::Vmess => {
             (non_empty_secret(username), password.map(SecretString::new))
         }
-        Protocol::Trojan | Protocol::Hysteria2 => {
-            (None, non_empty_secret(password.unwrap_or(username)))
+        Protocol::Trojan => (None, non_empty_secret(password.unwrap_or(username))),
+        Protocol::Hysteria2 if hysteria2_realm => {
+            if username.trim().is_empty() || password.is_some() || url.path() == "/" {
+                return Err(ParseError::InvalidCredentials);
+            }
+            let auth = entries.iter().rev()
+                .find(|entry| entry.key == "auth")
+                .and_then(|entry| entry.value.as_str())
+                .filter(|auth| !auth.trim().is_empty())
+                .ok_or(ParseError::InvalidCredentials)?;
+            (None, Some(SecretString::new(auth)))
         }
+        Protocol::Hysteria2 => (None, non_empty_secret(password.unwrap_or(username)))
         Protocol::Hysteria => {
             let auth = entries
                 .iter()
@@ -240,6 +264,64 @@ fn non_empty_secret(value: String) -> Option<SecretString> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn applies_hysteria2_default_port_and_preserves_explicit_port() {
+        for scheme in ["hysteria2", "hy2"] {
+            let input = format!("{scheme}://password@example.com?sni=example.com#hy2");
+            let node = parse(&input, Protocol::Hysteria2).unwrap();
+            assert_eq!(node.port, 443, "{scheme}");
+            assert_eq!(node.secret.as_ref().map(SecretString::expose), Some("password"));
+        }
+
+        let explicit = parse(
+            "hysteria2://password@example.com:8443#hy2",
+            Protocol::Hysteria2,
+        ).unwrap();
+        assert_eq!(explicit.port, 8443);
+        assert_eq!(
+            parse("hysteria2://password@example.com:0", Protocol::Hysteria2),
+            Err(ParseError::InvalidPort)
+        );
+    }
+
+    #[test]
+    fn parses_hysteria2_realm_token_auth_path_and_scheme_default_ports() {
+        let https = parse(
+            "hysteria2+realm://my%2Btoken@realm.example.com/my-realm?auth=hysteria-password&stun=one.example%3A3478&stun=two.example%3A3478#realm",
+            Protocol::Hysteria2,
+        ).unwrap();
+        assert_eq!(https.port, 443);
+        assert_eq!(https.secret.as_ref().map(SecretString::expose), Some("hysteria-password"));
+        assert_eq!(https.option("realm_token"), Some(&serde_json::json!("my+token")));
+        assert_eq!(https.option("uri_path"), Some(&serde_json::json!("/my-realm")));
+        assert_eq!(https.option("url_variant"), Some(&serde_json::json!("realm")));
+        assert_eq!(https.option_entries.iter().filter(|entry| entry.key == "stun").count(), 2);
+
+        let http = parse(
+            "hysteria2+realm+http://token@realm.example.com/my-realm?auth=password",
+            Protocol::Hysteria2,
+        ).unwrap();
+        assert_eq!(http.port, 80);
+        assert_eq!(http.secret.as_ref().map(SecretString::expose), Some("password"));
+        assert_eq!(http.option("url_variant"), Some(&serde_json::json!("realm+http")));
+    }
+
+    #[test]
+    fn rejects_incomplete_hysteria2_realm_uris() {
+        for input in [
+            "hysteria2+realm://realm.example.com/my-realm?auth=password",
+            "hysteria2+realm://token@realm.example.com/?auth=password",
+            "hysteria2+realm://token@realm.example.com/my-realm",
+            "hysteria2+realm://token:unexpected@realm.example.com/my-realm?auth=password",
+        ] {
+            assert_eq!(
+                parse(input, Protocol::Hysteria2),
+                Err(ParseError::InvalidCredentials),
+                "{input}"
+            );
+        }
+    }
 
     #[test]
     fn applies_naive_uri_spec_default_port_for_https_and_quic() {
