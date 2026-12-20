@@ -202,6 +202,14 @@ fn valid_singbox_tls_system_engine_fields(object: &serde_json::Map<String, Value
         return true;
     }
     let enabled = |key: &str| object.get(key).and_then(Value::as_bool) == Some(true);
+    let nested_enabled = |key: &str| {
+        object
+            .get(key)
+            .and_then(Value::as_object)
+            .and_then(|nested| nested.get("enabled"))
+            .and_then(Value::as_bool)
+            == Some(true)
+    };
     let list_nonempty = |key: &str| {
         object.get(key).is_some_and(|value| match value {
             Value::String(text) => !text.is_empty(),
@@ -226,9 +234,9 @@ fn valid_singbox_tls_system_engine_fields(object: &serde_json::Map<String, Value
         || enabled("record_fragment")
         || enabled("kernel_tx")
         || enabled("kernel_rx")
-        || enabled("ech")
-        || enabled("utls")
-        || enabled("reality")
+        || nested_enabled("ech")
+        || nested_enabled("utls")
+        || nested_enabled("reality")
         || path_nonempty("spoof")
         || path_nonempty("spoof_method")
     {
@@ -1292,7 +1300,7 @@ mod singbox_tls_schema_tests {
         no_spoof["tls"]["spoof"] = Value::String(String::new());
         assert!(parse_singbox(&no_spoof).is_some(), "empty spoof disables spoofing");
         no_spoof["tls"]["spoof_method"] = Value::String("wrong-checksum".into());
-        assert!(parse_singbox(&no_spoof).is_none(), "spoof_method requires spoof");
+        assert!(parse_singbox(&no_spoof).is_some(), "spoof_method alone does not enable spoofing");
 
         let parsed = parse_singbox(&base).expect("valid current TLS schema");
         assert_eq!(parsed.option("fp"), Some(&Value::String("chrome".into())));
@@ -1637,7 +1645,7 @@ mod singbox_tls_schema_tests {
 
         for (key, invalid) in [
             ("cipher_suites", serde_json::json!(["TLS_UNKNOWN_CIPHER"])),
-            ("certificate", serde_json::json!(["not-a-scalar"])),
+            ("certificate", serde_json::json!(["not-a-scalar", 7])),
             ("certificate_path", serde_json::json!(false)),
             ("client_certificate", serde_json::json!(["valid", 7])),
             ("client_certificate_path", serde_json::json!([])),
