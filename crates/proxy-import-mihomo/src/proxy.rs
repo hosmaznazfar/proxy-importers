@@ -218,6 +218,11 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     if v.get("udp").is_some_and(|value| !value.is_bool()) {
         return None;
     }
+    if v.get("dialer-proxy").is_some_and(|value| {
+        value.as_str().is_none_or(|name| name.trim().is_empty() || name.chars().any(char::is_control))
+    }) {
+        return None;
+    }
     if v.get("interface-name").is_some_and(|value| {
         value.as_str().is_none_or(|name| name.trim().is_empty() || name.chars().any(char::is_control))
     }) || v.get("routing-mark").is_some_and(|value| {
