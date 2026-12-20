@@ -671,32 +671,6 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         }
     }
     if let Some(reality) = v.get("reality-opts") {
-        if !optional_string(reality.get("public-key"))
-            || !optional_string(reality.get("short-id"))
-            || reality
-                .get("short-id")
-                .and_then(Value::as_str)
-                .is_some_and(|id| {
-                    id.len() > 16
-                        || id.len() % 2 != 0
-                        || !id.bytes().all(|byte| byte.is_ascii_hexdigit())
-                })
-            || !optional_string(reality.get("servername"))
-            || reality
-                .get("support-x25519mlkem768")
-                .is_some_and(|value| !value.is_bool())
-            || !has_only_keys(
-                reality,
-                &[
-                    "public-key",
-                    "short-id",
-                    "servername",
-                    "support-x25519mlkem768",
-                ],
-            )
-        {
-            return None;
-        }
         entries.retain(|entry| entry.key != "security");
         entries.push(OptionEntry {
             key: "security".into(),
@@ -979,6 +953,39 @@ fn valid_ech_opts(v: &Value) -> Option<()> {
     Some(())
 }
 
+fn valid_reality_opts(v: &Value) -> Option<()> {
+    let Some(reality) = v.get("reality-opts") else {
+        return Some(());
+    };
+    if !optional_string(reality.get("public-key"))
+        || !optional_string(reality.get("short-id"))
+        || reality
+            .get("short-id")
+            .and_then(Value::as_str)
+            .is_some_and(|id| {
+                id.len() > 16
+                    || id.len() % 2 != 0
+                    || !id.bytes().all(|byte| byte.is_ascii_hexdigit())
+            })
+        || !optional_string(reality.get("servername"))
+        || reality
+            .get("support-x25519mlkem768")
+            .is_some_and(|value| !value.is_bool())
+        || !has_only_keys(
+            reality,
+            &[
+                "public-key",
+                "short-id",
+                "servername",
+                "support-x25519mlkem768",
+            ],
+        )
+    {
+        return None;
+    }
+    Some(())
+}
+
 fn valid_hysteria2_realm_opts(v: &Value) -> Option<()> {
     let Some(realm) = v.get("realm-opts") else {
         return Some(());
@@ -1040,6 +1047,7 @@ fn valid_hysteria2_realm_opts(v: &Value) -> Option<()> {
 fn valid_hysteria2_fields(v: &Value) -> Option<()> {
     valid_client_certificate_pair(v)?;
     valid_ech_opts(v)?;
+    valid_reality_opts(v)?;
     valid_hysteria2_realm_opts(v)?;
     for key in [
         "ports",
@@ -2193,6 +2201,7 @@ fn valid_xhttp_download_settings(value: &Value) -> Option<()> {
         return None;
     }
     valid_ech_opts(value)?;
+    valid_reality_opts(value)?;
     valid_client_certificate_pair(value)?;
     if let Some(reuse) = value.get("reuse-settings") {
         valid_xhttp_reuse_settings(reuse)?;
