@@ -437,3 +437,12 @@ Primary reference: [Mihomo transport configuration](https://wiki.metacubex.one/e
 - `grpc-opts` is accepted only with `network: grpc`; it validates service name/mode/user-agent strings and unsigned 32-bit ping/connection/stream counts.
 - The documented `max-streams` conflict with `max-connections`/`min-streams` is enforced. Zero is retained where upstream examples use zero defaults.
 - The complete nested object is preserved as `grpc_opts`; no gRPC connection or multiplexing is started.
+
+
+## 35. Mihomo WebSocket headers and HTTP-upgrade flags
+
+Primary reference: [Mihomo transport configuration](https://wiki.metacubex.one/en/config/proxies/transport/).
+
+- `ws-opts` is accepted only with `network: ws`; headers now preserve arbitrary non-empty string header names and control-free string values, with Host additionally normalized to `host`.
+- `max-early-data` is a bounded unsigned 32-bit value; early-data header name is a string; both V2Ray HTTP-upgrade switches are booleans.
+- The complete header mapping and upgrade flags are retained. The importer does not negotiate WebSocket or HTTP upgrade.
