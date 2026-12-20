@@ -192,6 +192,31 @@ fn parse_singbox_tls(value: Option<&Value>) -> Option<Vec<OptionEntry>> {
     {
         return None;
     }
+    let has_client_certificate = object
+        .get("client_certificate")
+        .is_some_and(|value| match value {
+            Value::String(text) => !text.is_empty(),
+            Value::Array(items) => !items.is_empty(),
+            _ => false,
+        })
+        || object
+            .get("client_certificate_path")
+            .and_then(Value::as_str)
+            .is_some_and(|path| !path.is_empty());
+    let has_client_key = object
+        .get("client_key")
+        .is_some_and(|value| match value {
+            Value::String(text) => !text.is_empty(),
+            Value::Array(items) => !items.is_empty(),
+            _ => false,
+        })
+        || object
+            .get("client_key_path")
+            .and_then(Value::as_str)
+            .is_some_and(|path| !path.is_empty());
+    if has_client_certificate != has_client_key {
+        return None;
+    }
     let tls_versions = ["1.0", "1.1", "1.2", "1.3"];
     if let (Some(min), Some(max)) = (
         object.get("min_version").and_then(Value::as_str),
