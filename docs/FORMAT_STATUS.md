@@ -576,3 +576,8 @@ SSR parsing now defaults empty protocol/obfs fields to origin/plain, strips exac
 ## Shadowsocks SIP003 plugin parsing — Steps 1021–1050 (2026-12-20)
 
 SS URI query parsing now preserves literal plus, percent-decodes once, retains raw plugin text and adds ordered structured plugin-name/options entries with SIP003 escaping support. Bare plugin flags become boolean true; escaped colon/semicolon/equals/backslash are handled. Malformed escapes and empty option keys are rejected. No plugin executable is loaded. Local maintainer verification pending. Implementation: `d0e1d364`.
+
+
+## SIP008 custom fields and extensions — Steps 1051–1080 (2026-12-20)
+
+SIP008 root and server custom fields are now retained in the archived profile. Optional bytes_remaining requires bytes_used; duplicate UUID IDs are rejected case-insensitively. Legacy omitted-version documents remain accepted, while explicit unsupported versions and malformed counters are rejected. SIP008ext protocol metadata and non-empty *_servers arrays are preserved; unsupported extension arrays produce skipped diagnostics. Only standard Shadowsocks servers are converted. Local maintainer verification pending. Root/profile implementation: `caf86787`; tests: `58b249f9`, duplicate UUID fixture: `a220376c`; resource-limit correction: `d1777109`.
