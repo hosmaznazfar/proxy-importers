@@ -280,10 +280,10 @@ pub fn parse_profile_detailed(input: &str) -> Result<ParsedProfile, ProfileError
             if service.get("tag").is_some_and(|tag| !tag.is_string()) {
                 return true;
             }
-            matches!(
+            !matches!(
                 service.get("type").and_then(Value::as_str),
                 Some("api" | "resolved" | "ssm-api" | "hysteria-realm" | "derp" | "oom-killer" | "usbip-server" | "usbip-client")
-            ) == false
+            )
         }) {
             return Err(ProfileError::InvalidProfileSection);
         }
