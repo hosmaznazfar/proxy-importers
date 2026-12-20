@@ -1189,6 +1189,39 @@ redirect-gateway def1
     }
 
     #[test]
+    fn connection_blocks_keep_transport_and_port_settings_isolated() {
+        let input = r#"client
+<ca>
+ca
+</ca>
+<auth-user-pass>
+fixture-user
+fixture-password
+</auth-user-pass>
+<connection>
+remote tcp-connection.fixture.invalid
+port 443
+proto tcp-client
+</connection>
+<connection>
+remote udp-connection.fixture.invalid
+port 1194
+proto udp
+</connection>
+"#;
+        let nodes = parse_profile(input).unwrap();
+        assert_eq!(nodes.len(), 2);
+        assert_eq!(nodes[0].server, "tcp-connection.fixture.invalid");
+        assert_eq!(nodes[0].port, 443);
+        assert_eq!(nodes[0].option("proto").and_then(Value::as_str), Some("tcp"));
+        assert_eq!(nodes[0].option("udp").and_then(Value::as_bool), Some(false));
+        assert_eq!(nodes[1].server, "udp-connection.fixture.invalid");
+        assert_eq!(nodes[1].port, 1194);
+        assert_eq!(nodes[1].option("proto").and_then(Value::as_str), Some("udp"));
+        assert_eq!(nodes[1].option("udp").and_then(Value::as_bool), Some(true));
+    }
+
+    #[test]
     fn maps_keepalive_and_accepts_remote_udp_client_transport() {
         let input = r#"client
 remote vpn-keepalive.example 8443 udp-client
