@@ -1511,18 +1511,17 @@ fn valid_masque_fields(v: &Value) -> Option<()> {
     }) {
         return None;
     }
-    if let Some(stack) = v.get("ip-stack") {
-        if !has_only_keys(stack, &["mode", "congestion-controller"])
+    if let Some(stack) = v.get("ip-stack")
+        && (!has_only_keys(stack, &["mode", "congestion-controller"])
             || stack.as_mapping().is_none()
             || stack.get("mode").is_some_and(|value| {
                 value.as_str().is_none_or(|mode| !matches!(mode, "auto" | "gvisor" | "mips"))
             })
             || stack.get("congestion-controller").is_some_and(|value| {
                 value.as_str().is_none_or(|controller| !matches!(controller, "cubic" | "reno" | "bbr" | "bbr3"))
-            })
-        {
-            return None;
-        }
+            }))
+    {
+        return None;
     }
     Some(())
 }
@@ -1577,8 +1576,8 @@ fn valid_sudoku_fields(v: &Value) -> Option<()> {
     }) {
         return None;
     }
-    if let Some(httpmask) = v.get("httpmask") {
-        if !has_only_keys(httpmask, &["disable", "mode", "tls", "host", "path-root", "multiplex"])
+    if let Some(httpmask) = v.get("httpmask")
+        && (!has_only_keys(httpmask, &["disable", "mode", "tls", "host", "path-root", "multiplex"])
             || httpmask.as_mapping().is_none()
             || httpmask.get("disable").is_some_and(|value| !value.is_bool())
             || httpmask.get("tls").is_some_and(|value| !value.is_bool())
@@ -1592,10 +1591,9 @@ fn valid_sudoku_fields(v: &Value) -> Option<()> {
                 httpmask.get(key).is_some_and(|value| {
                     value.as_str().is_none_or(|text| text.chars().any(char::is_control))
                 })
-            })
-        {
-            return None;
-        }
+            }))
+    {
+        return None;
     }
     Some(())
 }
