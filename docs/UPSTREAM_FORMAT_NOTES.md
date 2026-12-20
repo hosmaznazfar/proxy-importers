@@ -488,3 +488,8 @@ The next schema cycle is pinned to the current source references below. The impo
 ### Verification boundary
 
 These references are source-format evidence, not proof that the importer currently implements every field. Every new accepted setting requires positive and malformed-input regression cases, preservation assertions, and explicit diagnostics for settings that cannot be represented by a standalone node. Native-core validation remains a separate acceptance layer.
+
+
+## Step 59 implementation — Mihomo WireGuard address validation (2026-12-20)
+
+The Mihomo WireGuard importer now validates top-level `ip` as an IPv4 address/prefix and `ipv6` as an IPv6 address/prefix. Each peer's `allowed-ips` item must parse as an IPv4 or IPv6 CIDR with a prefix length within the address family's bounds. This follows the documented distinction between local interface addresses and peer AllowedIPs. The complete peer array remains preserved; no cryptographic key validation was added because existing accepted fixtures and upstream client representations may use key material that requires separate decoding/compatibility decisions. Regression coverage includes wrong address families, malformed addresses, out-of-range prefixes, and invalid AllowedIPs. Commit sequence: `146b115f`, `74defec9`, `5e6f5a59`. Maintainer verification pending.
