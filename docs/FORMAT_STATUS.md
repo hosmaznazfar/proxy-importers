@@ -229,3 +229,8 @@ The shared `smux` object now rejects unknown keys and validates its boolean swit
 ### Mihomo sing-mux numeric limits (Step 39)
 
 The smux connection/stream counts now receive unsigned 32-bit validation. Zero is accepted for `max-streams` (upstream example), while supplied `max-connections` and `min-streams` must be positive. The documented `max-streams` conflicts are enforced. Maintainer verification pending.
+
+
+### Mihomo sing-mux TCP Brutal options (Step 39)
+
+The nested `brutal-opts` object now rejects unknown keys, validates its boolean switch, and bounds positive numeric or non-empty string bandwidth values. It preserves the original representation. Full bandwidth-unit parsing and host-kernel TCP Brutal availability remain outside this importer validation. Maintainer verification pending.
