@@ -921,6 +921,131 @@ pub(super) fn valid_singbox_openvpn_client_endpoint(value: &Value) -> bool {
     true
 }
 
+
+fn valid_singbox_wireguard_key(value: Option<&Value>, required: bool) -> bool {
+    match value {
+        None => !required,
+        Some(Value::String(encoded)) if !encoded.is_empty() => {
+            STANDARD.decode(encoded).is_ok_and(|decoded| decoded.len() == 32)
+        }
+        Some(Value::String(_)) => !required,
+        _ => false,
+    }
+}
+
+fn valid_singbox_wireguard_peer(value: &Value) -> bool {
+    let allowed = [
+        "address", "port", "public_key", "pre_shared_key", "allowed_ips",
+        "persistent_keepalive_interval", "reserved",
+    ];
+    if !has_only_keys(value, &allowed)
+        || !optional_string(value.get("address"))
+        || !optional_string(value.get("public_key"))
+        || !optional_string(value.get("pre_shared_key"))
+        || value.get("port").is_some_and(|port| {
+            port.as_u64().is_none_or(|port| port > u16::MAX as u64)
+        })
+        || value.get("persistent_keepalive_interval").is_some_and(|interval| {
+            interval.as_u64().is_none_or(|interval| interval > u16::MAX as u64)
+        })
+        || !valid_singbox_wireguard_key(value.get("public_key"), true)
+        || !valid_singbox_wireguard_key(value.get("pre_shared_key"), false)
+    {
+        return false;
+    }
+    if value.get("address").and_then(Value::as_str).is_some_and(|address| {
+        address.is_empty() || !valid_singbox_server(address)
+    }) {
+        return false;
+    }
+    let Some(allowed_ips) = value.get("allowed_ips") else {
+        return false;
+    };
+    let allowed_count = match allowed_ips {
+        Value::String(prefix) => usize::from(!prefix.is_empty()),
+        Value::Array(prefixes) => prefixes.len(),
+        _ => return false,
+    };
+    if allowed_count == 0 || !valid_singbox_listable_prefixes(Some(allowed_ips)) {
+        return false;
+    }
+    value.get("reserved").is_none_or(|reserved| match reserved {
+        Value::Array(bytes) if bytes.is_empty() => true,
+        Value::Array(bytes) if bytes.len() == 3 => {
+            bytes.iter().all(|byte| byte.as_u64().is_some_and(|byte| byte <= u8::MAX as u64))
+        }
+        _ => false,
+    })
+}
+
+pub(super) fn valid_singbox_wireguard_endpoint(value: &Value) -> bool {
+    let allowed = [
+        "type", "tag", "system", "name", "mtu", "address", "private_key",
+        "listen_port", "peers", "udp_timeout", "udp_mapping", "udp_filtering",
+        "udp_nat_max", "workers", "detour", "bind_interface", "inet4_bind_address",
+        "inet6_bind_address", "bind_address_no_port", "protect_path", "routing_mark",
+        "reuse_addr", "netns", "connect_timeout", "tcp_fast_open", "tcp_multi_path",
+        "disable_tcp_keep_alive", "tcp_keep_alive", "tcp_keep_alive_interval",
+        "udp_fragment", "domain_resolver", "network_strategy", "network_type",
+        "fallback_network_type", "fallback_delay", "domain_strategy",
+    ];
+    if !has_only_keys(value, &allowed)
+        || value.get("type").and_then(Value::as_str) != Some("wireguard")
+        || value.get("tag").is_some_and(|tag| !tag.is_string())
+        || !valid_singbox_dial_fields(value)
+        || !optional_bool(value.get("system"))
+        || !optional_string(value.get("name"))
+        || value.get("mtu").is_some_and(|mtu| {
+            mtu.as_u64().is_none_or(|mtu| mtu > u32::MAX as u64)
+        })
+        || value.get("listen_port").is_some_and(|port| {
+            port.as_u64().is_none_or(|port| port > u16::MAX as u64)
+        })
+        || value.get("workers").is_some_and(|workers| {
+            workers.as_i64().is_none()
+                && workers.as_u64().is_none_or(|workers| workers > i64::MAX as u64)
+        })
+        || value.get("udp_nat_max").is_some_and(|limit| {
+            limit.as_u64().is_none_or(|limit| limit > u32::MAX as u64)
+        })
+        || !valid_go_duration(value.get("udp_timeout"))
+        || !valid_singbox_tls_enum(
+            value.get("udp_mapping"),
+            &["", "endpoint_independent", "address_dependent", "address_and_port_dependent"],
+        )
+        || !valid_singbox_tls_enum(
+            value.get("udp_filtering"),
+            &["", "endpoint_independent", "address_dependent", "address_and_port_dependent"],
+        )
+        || !valid_singbox_wireguard_key(value.get("private_key"), true)
+    {
+        return false;
+    }
+    let Some(addresses) = value.get("address") else {
+        return false;
+    };
+    let address_count = match addresses {
+        Value::String(prefix) => usize::from(!prefix.is_empty()),
+        Value::Array(prefixes) => prefixes.len(),
+        _ => return false,
+    };
+    if address_count == 0 || !valid_singbox_listable_prefixes(Some(addresses)) {
+        return false;
+    }
+    if value.get("peers").is_some_and(|peers| {
+        peers.as_array().is_none_or(|peers| {
+            peers.iter().any(|peer| !valid_singbox_wireguard_peer(peer))
+        })
+    }) {
+        return false;
+    }
+    let detour_active = value.get("detour").and_then(Value::as_str)
+        .is_some_and(|detour| !detour.is_empty());
+    let listen_port_active = value.get("listen_port").and_then(Value::as_u64)
+        .is_some_and(|port| port != 0);
+    !(detour_active && listen_port_active)
+}
+
 fn parse_singbox_tls(value: Option<&Value>) -> Option<Vec<OptionEntry>> {
     let Some(tls) = value else {
         return Some(Vec::new());
