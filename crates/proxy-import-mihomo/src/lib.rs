@@ -2564,4 +2564,50 @@ mod tests {
         }
     }
 
+    #[test]
+    fn mihomo_masque_keys_address_family_and_transport_modes_are_validated() {
+        let valid = r#"proxies:
+  - name: masque
+    type: masque
+    server: masque.fixture.invalid
+    port: 443
+    private-key: c3ludGhldGljLXByaXZhdGU=
+    public-key: c3ludGhldGljLXB1YmxpYw==
+    ip: 10.0.0.2/32
+    ipv6: fd00::2/128
+    mtu: 1280
+    udp: true
+    ip-stack:
+      mode: auto
+      congestion-controller: cubic
+    network: quic
+    congestion-controller: bbr
+    bbr-profile: standard
+    handshake-timeout: 30
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(parsed.nodes[0].option("network"), Some(&serde_json::json!("quic")));
+        assert_eq!(parsed.nodes[0].option("mtu"), Some(&serde_json::json!(1280)));
+
+        for fields in [
+            "private-key: not-base64!",
+            "ip: 2001:db8::1/64",
+            "ipv6: 10.0.0.2/32",
+            "mtu: 0",
+            "network: unknown",
+            "network: h3-l4proxy\\n    udp: true",
+            "ip-stack:\\n      mode: unknown",
+            "handshake-timeout: -1",
+        ] {
+            let yaml = format!(
+                "proxies:\\n  - name: invalid-masque\\n    type: masque\\n    server: masque.fixture.invalid\\n    port: 443\\n    private-key: c3ludGhldGljLXByaXZhdGU=\\n    public-key: c3ludGhldGljLXB1YmxpYw==\\n    ip: 10.0.0.2/32\\n    {fields}\\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+    }
+
 }
