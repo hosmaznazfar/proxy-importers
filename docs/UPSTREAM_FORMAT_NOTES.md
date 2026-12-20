@@ -574,3 +574,8 @@ The MASQUE negative fixtures now mutate a single existing YAML field rather than
 ## sing-box TLS regression fixture corrections — 2026-12-20
 
 The maintainer's focused tests exposed three fixture expectation errors rather than parser defects. The certificate_sha256 preservation assertion now expects the exact valid Base64 pins supplied by its fixture (the previous expected values were synthetic non-Base64 labels). The WebSocket invalid-header fixture now contains actual CR/LF characters rather than the two-character escaped text sequence, so it genuinely exercises header-injection rejection. The advanced TLS fixture now uses a valid non-empty Base64 ECH config value (`AQ==`) rather than the invalid literal `fixture`. The implementation continues to validate pin digests as 32 decoded bytes, reject control characters in header values, and validate inline ECH config encoding. Official sing-box docs identify `certificate_sha256` as a client TLS field introduced in 1.15.0, while `certificate_public_key_sha256` predates it; version compatibility must remain explicit.
+
+### Sing-box ECH fixture assertion correction
+
+- Updated the advanced TLS preservation test's expected ECH config from the prior invalid placeholder `fixture` to the valid Base64 fixture `AQ==`, matching the input fixture introduced for ECH validation.
+- Test-only correction; importer validation and option preservation behavior are unchanged.
