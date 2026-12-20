@@ -2056,6 +2056,7 @@ fn valid_xhttp_download_settings(value: &Value) -> Option<()> {
             "path",
             "host",
             "headers",
+            "max-receive-buffer-per-stream",
             "reuse-settings",
             "server",
             "port",
@@ -2092,9 +2093,12 @@ fn valid_xhttp_download_settings(value: &Value) -> Option<()> {
             return None;
         }
     }
-    if value.get("port").is_some_and(|item| {
-        item.as_i64().is_none_or(|port| !(1..=u16::MAX as i64).contains(&port))
-    }) || value
+    if value
+        .get("max-receive-buffer-per-stream")
+        .is_some_and(|item| item.as_u64().is_none_or(|number| number > i32::MAX as u64))
+        || value.get("port").is_some_and(|item| {
+            item.as_i64().is_none_or(|port| !(1..=u16::MAX as i64).contains(&port))
+        }) || value
         .get("tls")
         .is_some_and(|item| !item.is_bool())
         || value
