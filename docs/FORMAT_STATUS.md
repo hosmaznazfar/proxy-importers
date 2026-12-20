@@ -471,3 +471,8 @@ The importer now applies nested v1.14.10 WireGuard endpoint validation before ar
 ## sing-box Tailscale endpoint schema — Steps 391–420 (2026-12-20)
 
 The importer now validates the v1.14.10 Tailscale endpoint option envelope and nested SSH-server union before archiving the endpoint section. It checks endpoint and shared dialer fields, typed route prefixes and rejects default advertised routes, exit-node advertisement conflicts, listable tags, relay endpoint socket addresses, uint16 ports, uint32 interface MTU, UDPTimeoutCompat integer-seconds/duration-string forms, and boolean/object SSH-server options with strict nested keys. Complete endpoint values remain archived and are not activated. No tailnet authentication, interface setup, route advertisement, SSH service, or Taildrop activity occurs. Local maintainer verification pending. Implementation commits: 68e5ac78, 7bdf9aa2; regression test commit: 1989f4b8.
+
+
+## Maintainer verification checkpoint — sing-box OpenConnect client endpoint Steps 421–450 (2026-12-20)
+
+The maintainer confirmed the focused OpenConnect endpoint regression, structured importer tests, formatting, full workspace all-target/all-feature tests and warning-denied Clippy passed. Steps 421–450 are verified. The v1.14.10 endpoint remains archived profile data; no VPN session, tunnel, external authentication, wrapper execution, or host-network change is activated.
