@@ -859,10 +859,12 @@ mod singbox_tls_schema_tests {
                     "config": ["synthetic-ech-config"],
                     "query_server_name": "ech.fixture.invalid"
                 },
-                "certificate_public_key_sha256": ["c3ludGhldGljLXBpbg=="]
+                "certificate_public_key_sha256": ["c3ludGhldGljLXBpbg=="],
+                "utls": {"enabled": true, "fingerprint": "chrome"}
             }
         });
         let parsed = parse_singbox(&base).expect("valid current TLS schema");
+        assert_eq!(parsed.option("fp"), Some(&Value::String("chrome".into())));
         for key in [
             "tls_engine",
             "tls_min_version",
@@ -884,6 +886,7 @@ mod singbox_tls_schema_tests {
             ("spoof_method", serde_json::json!("unknown")),
             ("ech", serde_json::json!({"enabled": "yes"})),
             ("ech", serde_json::json!({"enabled": true, "unknown": true})),
+            ("utls", serde_json::json!({"enabled": true, "fingerprint": "unknown"})),
             ("certificate_public_key_sha256", serde_json::json!([true])),
         ] {
             let mut outbound = base.clone();
