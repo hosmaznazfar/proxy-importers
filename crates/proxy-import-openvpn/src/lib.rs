@@ -136,7 +136,7 @@ fn parse_profile_flat(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), &'st
                     return Err("OpenVPN client directive does not accept arguments");
                 }
                 is_client = true;
-            },
+            }
             "remote" => {
                 if remotes.len() >= MAX_REMOTES {
                     return Err("OpenVPN profile contains too many remote endpoints");
@@ -200,7 +200,9 @@ fn parse_profile_flat(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), &'st
                 }
             }
             "http-proxy" | "socks-proxy" | "http-proxy-option" => {
-                return Err("OpenVPN HTTP/SOCKS proxy chaining cannot be represented by the current Mihomo node model");
+                return Err(
+                    "OpenVPN HTTP/SOCKS proxy chaining cannot be represented by the current Mihomo node model",
+                );
             }
             "auth-user-pass" => {
                 if !rest.is_empty() {
@@ -244,19 +246,9 @@ fn parse_profile_flat(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), &'st
                     | "bind"
                     | "float" => rest.is_empty(),
                     "connect-retry" => (1..=2).contains(&rest.len()),
-                    "connect-retry-max"
-                    | "inactive"
-                    | "rcvbuf"
-                    | "sndbuf"
-                    | "script-security"
-                    | "route-method"
-                    | "lport"
-                    | "rport"
-                    | "dev-type"
-                    | "link-mtu"
-                    | "local"
-                    | "mtu-disc"
-                    | "tun-mtu-extra" => rest.len() == 1,
+                    "connect-retry-max" | "inactive" | "rcvbuf" | "sndbuf" | "script-security"
+                    | "route-method" | "lport" | "rport" | "dev-type" | "link-mtu" | "local"
+                    | "mtu-disc" | "tun-mtu-extra" => rest.len() == 1,
                     "route-delay" => rest.len() <= 2,
                     "fragment" => (1..=2).contains(&rest.len()),
                     "setenv" => (2..=3).contains(&rest.len()),
@@ -295,11 +287,9 @@ fn parse_profile_flat(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), &'st
             | "pull"
             | "client-to-client" => {
                 let valid = match key.as_str() {
-                    "resolv-retry"
-                    | "verb"
-                    | "mute"
-                    | "reneg-sec"
-                    | "remote-cert-tls" => rest.len() == 1,
+                    "resolv-retry" | "verb" | "mute" | "reneg-sec" | "remote-cert-tls" => {
+                        rest.len() == 1
+                    }
                     "explicit-exit-notify" => rest.len() <= 1,
                     _ => rest.is_empty(),
                 };
@@ -307,7 +297,9 @@ fn parse_profile_flat(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), &'st
                     return Err("OpenVPN operational directive has an invalid argument count");
                 }
                 if key == "remote-cert-tls"
-                    && !rest.first().is_some_and(|value| value.eq_ignore_ascii_case("server"))
+                    && !rest
+                        .first()
+                        .is_some_and(|value| value.eq_ignore_ascii_case("server"))
                 {
                     return Err("OpenVPN client remote-cert-tls must specify server");
                 }
@@ -433,14 +425,16 @@ fn parse_profile_flat(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), &'st
         return Err("OpenVPN tls-crypt and tls-crypt-v2 are mutually exclusive");
     }
     for block in ["tls-crypt", "tls-crypt-v2"] {
-        if blocks.get(block).is_some_and(|value| value.trim().is_empty()) {
+        if blocks
+            .get(block)
+            .is_some_and(|value| value.trim().is_empty())
+        {
             return Err("OpenVPN TLS control-key blocks must not be empty");
         }
     }
     if directives.contains_key("key-direction") && !blocks.contains_key("tls-auth") {
         return Err("OpenVPN key-direction requires an inline tls-auth block");
     }
-    
 
     let mut entries = vec![OptionEntry {
         key: "proto".into(),
@@ -538,7 +532,10 @@ fn parse_profile_flat(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), &'st
                 Protocol::OpenVpn,
                 host,
                 remote_port.unwrap_or_else(|| {
-                    directives.get("port").and_then(|value| value.parse::<u16>().ok()).unwrap_or(1194)
+                    directives
+                        .get("port")
+                        .and_then(|value| value.parse::<u16>().ok())
+                        .unwrap_or(1194)
                 }),
                 name,
                 identity,
@@ -585,13 +582,12 @@ fn validate_directive_options(
         }
     }
     if let Some(value) = directives.get("data-ciphers") {
-        let ciphers = value
-            .split([':', ','])
-            .map(str::trim)
-            .collect::<Vec<_>>();
+        let ciphers = value.split([':', ',']).map(str::trim).collect::<Vec<_>>();
         if ciphers.is_empty()
             || ciphers.len() > 32
-            || ciphers.iter().any(|cipher| cipher.is_empty() || !valid_cipher(cipher))
+            || ciphers
+                .iter()
+                .any(|cipher| cipher.is_empty() || !valid_cipher(cipher))
         {
             return Err("OpenVPN data-ciphers must contain 1 to 32 supported cipher names");
         }
@@ -605,7 +601,10 @@ fn validate_directive_options(
         return Err("OpenVPN auth directive contains an unsupported Mihomo digest");
     }
     if let Some(value) = directives.get("comp-lzo")
-        && !matches!(value.to_ascii_lowercase().as_str(), "yes" | "no" | "adaptive")
+        && !matches!(
+            value.to_ascii_lowercase().as_str(),
+            "yes" | "no" | "adaptive"
+        )
     {
         return Err("OpenVPN comp-lzo must be yes, no, or adaptive");
     }
@@ -781,7 +780,9 @@ fn parse_profile_detailed(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), 
         {
             let block = trimmed[1..trimmed.len() - 1].to_ascii_lowercase();
             if matches!(block.as_str(), "ca" | "cert" | "key" | "auth-user-pass") {
-                return Err("OpenVPN CA/certificate/key and auth-user-pass blocks must be profile-level, not inside <connection>");
+                return Err(
+                    "OpenVPN CA/certificate/key and auth-user-pass blocks must be profile-level, not inside <connection>",
+                );
             }
             if matches!(block.as_str(), "tls-auth" | "tls-crypt" | "tls-crypt-v2") {
                 current.push(line.to_owned());
@@ -817,7 +818,9 @@ fn parse_profile_detailed(input: &str) -> Result<(Vec<ProxyNode>, Vec<String>), 
                     .unwrap_or_default()
                     .to_ascii_lowercase();
                 if !is_connection_option(&key) {
-                    return Err("OpenVPN profile contains a directive that is not valid inside a <connection> block");
+                    return Err(
+                        "OpenVPN profile contains a directive that is not valid inside a <connection> block",
+                    );
                 }
             }
             current.push(line.to_owned());
@@ -1023,7 +1026,9 @@ impl Importer for OpenVpnImporter {
             format_version: None,
             sections: std::collections::BTreeMap::from([(
                 "openvpn".into(),
-                ProfileSection { fields: profile_fields },
+                ProfileSection {
+                    fields: profile_fields,
+                },
             )]),
         });
         doc.report.imported_entries = doc.nodes.len();
@@ -1462,10 +1467,7 @@ fixture-password
         );
         let nodes = parse_profile(&valid).unwrap();
         assert_eq!(nodes[0].port, 8443);
-        assert_eq!(
-            nodes[0].option("mtu").and_then(Value::as_str),
-            Some("1400")
-        );
+        assert_eq!(nodes[0].option("mtu").and_then(Value::as_str), Some("1400"));
     }
 
     #[test]
@@ -1505,20 +1507,14 @@ remote second.example
                 .iter()
                 .any(|value| value == "connect-timeout=15s for first.example")
         );
-        assert_eq!(
-            nodes[0].option("ping").and_then(Value::as_str),
-            Some("20")
-        );
+        assert_eq!(nodes[0].option("ping").and_then(Value::as_str), Some("20"));
         assert_eq!(nodes[1].server, "second.example");
         assert_eq!(nodes[1].port, 8443);
         assert_eq!(
             nodes[1].option("proto").and_then(Value::as_str),
             Some("tcp")
         );
-        assert_eq!(
-            nodes[1].option("ping").and_then(Value::as_str),
-            Some("20")
-        );
+        assert_eq!(nodes[1].option("ping").and_then(Value::as_str), Some("20"));
         assert!(ignored.iter().any(|value| value.contains("IP-family")));
     }
 
@@ -1689,8 +1685,7 @@ private-password
         assert!(!serialized.contains("private-password"));
         assert!(!serialized.contains("ca-material-private"));
         assert!(document.report.warnings.iter().any(|warning| {
-            warning.severity == WarningSeverity::High
-                && warning.message.contains("remote-cert-tls")
+            warning.severity == WarningSeverity::High && warning.message.contains("remote-cert-tls")
         }));
         assert!(
             document
