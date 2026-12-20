@@ -546,3 +546,8 @@ The generic URI parser now applies port 443 defaults for standard Hysteria2/Hy2 
 ## Hysteria2 multi-port URI support — Steps 841–870 (2026-12-20)
 
 Hysteria2/Hy2 URI authority parsing now accepts comma-separated ports and ascending ranges, including mixed lists and bracketed IPv6. The first port is used for the normalized numeric port; the complete original port list is preserved in `uri_server_ports`. Invalid port members/ranges and Realm multi-port forms are rejected. Import reports a warning that port hopping requires explicit adapter support. Local maintainer verification pending. Parser: `2de66efd`, delimiter correction: `63d9f4e0`; warning: `338edc5a`; tests: `630fe397`.
+
+
+## Base64 share-link subscriptions — Steps 871–900 (2026-12-20)
+
+The share-link importer now detects and imports Base64-encoded newline-delimited share links using standard or URL-safe alphabets, padded or unpadded, with ASCII whitespace support. Direct text takes precedence; decoded content must be UTF-8 and contain a recognized proxy scheme. Source format distinguishes Base64 subscription from plain share-link list. Input size is checked before decoding and Base64 decoding is capped at 32 MiB. Remote fetching, gzip/deflate, response headers, subscription refresh and merge remain unsupported. Local maintainer verification pending. Implementation: `2e36d5e9`; enum correction: `c46106c7`; bounded decoder: `78e753ea`.
