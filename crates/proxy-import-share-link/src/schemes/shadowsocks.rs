@@ -41,16 +41,22 @@ pub fn parse(input: &str) -> Result<ProxyNode, ParseError> {
         return Err(ParseError::InvalidPort);
     }
 
-    let entries = query
-        .map(|query| {
-            url::form_urlencoded::parse(query.as_bytes())
-                .map(|(key, value)| OptionEntry {
-                    key: key.into_owned(),
-                    value: serde_json::Value::String(value.into_owned()),
-                })
-                .collect::<Vec<_>>()
-        })
-        .unwrap_or_default();
+    let mut entries = query.map(parse_uri_query).transpose()?.unwrap_or_default();
+    let plugin_values = entries.iter()
+        .filter(|entry| entry.key == "plugin")
+        .filter_map(|entry| entry.value.as_str())
+        .map(parse_plugin_options)
+        .collect::<Result<Vec<_>, _>>()?;
+    for (plugin_name, plugin_options) in plugin_values {
+        entries.push(OptionEntry {
+            key: "plugin_name".into(),
+            value: serde_json::Value::String(plugin_name),
+        });
+        entries.push(OptionEntry {
+            key: "plugin_options".into(),
+            value: serde_json::Value::Array(plugin_options),
+        });
+    }
     let mut options = BTreeMap::new();
     for entry in &entries {
         if let Some(value) = entry.value.as_str() {
@@ -73,6 +79,122 @@ pub fn parse(input: &str) -> Result<ProxyNode, ParseError> {
         SecretString::new(input),
     )
     .with_option_entries(entries))
+}
+
+
+fn parse_uri_query(query: &str) -> Result<Vec<OptionEntry>, ParseError> {
+    query.split('&')
+        .filter(|part| !part.is_empty())
+        .map(|part| {
+            let (key, value) = part.split_once('=').unwrap_or((part, ""));
+            let key = percent_decode_str(key)
+                .decode_utf8()
+                .map_err(|_| ParseError::InvalidCredentials)?
+                .into_owned();
+            let value = percent_decode_str(value)
+                .decode_utf8()
+                .map_err(|_| ParseError::InvalidCredentials)?
+                .into_owned();
+            Ok(OptionEntry {
+                key,
+                value: serde_json::Value::String(value),
+            })
+        })
+        .collect()
+}
+
+fn parse_plugin_options(value: &str) -> Result<(String, Vec<serde_json::Value>), ParseError> {
+    let segments = split_plugin_segments(value)?;
+    let Some((plugin_name, options)) = segments.split_first() else {
+        return Err(ParseError::InvalidCredentials);
+    };
+    let plugin_name = unescape_plugin_component(plugin_name)?;
+    if plugin_name.is_empty() {
+        return Err(ParseError::InvalidCredentials);
+    }
+    let mut parsed_options = Vec::with_capacity(options.len());
+    for option in options {
+        if option.is_empty() {
+            return Err(ParseError::InvalidCredentials);
+        }
+        let (key, value) = split_plugin_option(option)?;
+        let key = unescape_plugin_component(key)?;
+        if key.is_empty() {
+            return Err(ParseError::InvalidCredentials);
+        }
+        let value = match value {
+            Some(value) => serde_json::Value::String(unescape_plugin_component(value)?),
+            None => serde_json::Value::Bool(true),
+        };
+        parsed_options.push(serde_json::json!({"key": key, "value": value}));
+    }
+    Ok((plugin_name, parsed_options))
+}
+
+fn split_plugin_segments(value: &str) -> Result<Vec<&str>, ParseError> {
+    let mut segments = Vec::new();
+    let mut start = 0;
+    let mut escaped = false;
+    for (index, character) in value.char_indices() {
+        if escaped {
+            if !matches!(character, ':' | ';' | '=' | '\\') {
+                return Err(ParseError::InvalidCredentials);
+            }
+            escaped = false;
+        } else if character == '\\' {
+            escaped = true;
+        } else if character == ';' {
+            segments.push(&value[start..index]);
+            start = index + character.len_utf8();
+        }
+    }
+    if escaped {
+        return Err(ParseError::InvalidCredentials);
+    }
+    segments.push(&value[start..]);
+    Ok(segments)
+}
+
+fn split_plugin_option(value: &str) -> Result<(&str, Option<&str>), ParseError> {
+    let mut escaped = false;
+    for (index, character) in value.char_indices() {
+        if escaped {
+            if !matches!(character, ':' | ';' | '=' | '\\') {
+                return Err(ParseError::InvalidCredentials);
+            }
+            escaped = false;
+        } else if character == '\\' {
+            escaped = true;
+        } else if character == '=' {
+            return Ok((&value[..index], Some(&value[index + 1..])));
+        }
+    }
+    if escaped {
+        return Err(ParseError::InvalidCredentials);
+    }
+    Ok((value, None))
+}
+
+fn unescape_plugin_component(value: &str) -> Result<String, ParseError> {
+    let mut result = String::with_capacity(value.len());
+    let mut escaped = false;
+    for character in value.chars() {
+        if escaped {
+            if !matches!(character, ':' | ';' | '=' | '\\') {
+                return Err(ParseError::InvalidCredentials);
+            }
+            result.push(character);
+            escaped = false;
+        } else if character == '\\' {
+            escaped = true;
+        } else {
+            result.push(character);
+        }
+    }
+    if escaped {
+        return Err(ParseError::InvalidCredentials);
+    }
+    Ok(result)
 }
 
 fn decode_credentials(value: &str) -> Result<String, ParseError> {
@@ -157,6 +279,44 @@ mod tests {
             node.secret.as_ref().map(|value| value.expose()),
             Some("password")
         );
+    }
+
+    #[test]
+    fn parses_sip003_plugin_name_and_escaped_options() {
+        let credentials = general_purpose::STANDARD_NO_PAD.encode("chacha20-ietf-poly1305:password");
+        let plugin = "obfs-local;obfs=http;obfs-host=cdn.example.com;header=a\\;b;equals=x\\=y;colon=x\\:y;backslash=x\\\\y;tls";
+        let encoded_plugin = url::form_urlencoded::byte_serialize(plugin.as_bytes()).collect::<String>();
+        let node = parse(&format!("ss://{credentials}@ss.example:8388/?plugin={encoded_plugin}")).unwrap();
+
+        assert_eq!(node.option("plugin_name"), Some(&serde_json::json!("obfs-local")));
+        let options = node.option("plugin_options").unwrap().as_array().unwrap();
+        assert_eq!(options[0]["key"], "obfs");
+        assert_eq!(options[0]["value"], "http");
+        assert_eq!(options[1]["value"], "cdn.example.com");
+        assert_eq!(options[2]["value"], "a;b");
+        assert_eq!(options[3]["value"], "x=y");
+        assert_eq!(options[4]["value"], "x:y");
+        assert_eq!(options[5]["value"], "x\\y");
+        assert_eq!(options[6]["value"], true);
+        assert!(node.option("plugin").is_some());
+    }
+
+    #[test]
+    fn preserves_literal_plus_in_sip002_query_values() {
+        let credentials = general_purpose::STANDARD_NO_PAD.encode("chacha20-ietf-poly1305:password");
+        let node = parse(&format!("ss://{credentials}@ss.example:8388/?plugin=plugin;arg=a+b")).unwrap();
+        let options = node.option("plugin_options").unwrap().as_array().unwrap();
+        assert_eq!(options[0]["value"], "a+b");
+    }
+
+    #[test]
+    fn rejects_malformed_sip003_plugin_escapes() {
+        let credentials = general_purpose::STANDARD_NO_PAD.encode("chacha20-ietf-poly1305:password");
+        for plugin in ["plugin;arg=trailing\\", "plugin;arg=bad\\q", "plugin;=empty-key"] {
+            let encoded_plugin = url::form_urlencoded::byte_serialize(plugin.as_bytes()).collect::<String>();
+            let uri = format!("ss://{credentials}@ss.example:8388/?plugin={encoded_plugin}");
+            assert_eq!(parse(&uri), Err(ParseError::InvalidCredentials));
+        }
     }
 
     #[test]
