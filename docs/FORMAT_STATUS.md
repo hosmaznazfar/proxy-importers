@@ -511,3 +511,8 @@ The top-level service array now validates the strict service discriminator/tag e
 ## sing-box experimental root schemas — Steps 631–660 (2026-12-20)
 
 Added strict validation for the v1.14.10 experimental root object and cache-file, Clash API, V2Ray API statistics, and debug subsections. Deprecated fields accepted by the tagged option structs remain type-checked and preserved. Import does not start API listeners, create cache files or alter runtime debug settings. Local maintainer verification pending. Implementation: `567325a7`; dispatch/regression: `b76781ba`.
+
+
+## sing-box DNS root schema — Steps 661–690 (2026-12-20)
+
+Added strict validation for DNS root keys, server/rule array envelopes, transport discriminators, final server, reverse mapping, domain strategy, timeout, cache settings, optimistic mode and client subnet. Recognized transport types are pinned to v1.14.10 registry sources. Nested DNS server options and DNS rule semantics remain explicitly pending; optional build-tag availability is not inferred. No DNS transport or resolver is activated. Local maintainer verification pending. Implementation: `e837373b`; dispatch/regression: `6a44dbdf`.
