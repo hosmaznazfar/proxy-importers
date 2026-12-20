@@ -2681,4 +2681,37 @@ mod tests {
         }
     }
 
+    #[test]
+    fn mihomo_mieru_transport_multiplexing_and_handshake_enums_are_strict() {
+        let valid = r#"proxies:
+  - name: mieru
+    type: mieru
+    server: mieru.fixture.invalid
+    port: 2999
+    transport: TCP
+    username: synthetic-user
+    password: synthetic-password
+    multiplexing: MULTIPLEXING_HIGH
+    handshake-mode: HANDSHAKE_NO_WAIT
+    traffic-pattern: ""
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
+        for fields in [
+            "transport: SCTP",
+            "multiplexing: MULTIPLEXING_EXTREME",
+            "handshake-mode: HANDSHAKE_FAST",
+            "traffic-pattern: not-base64!",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-mieru\n    type: mieru\n    server: mieru.fixture.invalid\n    port: 2999\n    username: synthetic-user\n    password: synthetic-password\n    {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+    }
+
 }
