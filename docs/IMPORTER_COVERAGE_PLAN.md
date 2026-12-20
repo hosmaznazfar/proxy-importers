@@ -2202,3 +2202,41 @@ This adds source URI compatibility only; it does not certify the destination cor
 | 1348 | Runtime boundary | Do not instantiate cipher or plugin. |
 | 1349 | Regression | Cover uppercase scheme, IPv6 and colon password. |
 | 1350 | Documentation | Record SIP002 edge-case handling. |
+
+
+## Step 47 — ShadowsocksR URI validation and scheme casing (Steps 1351–1380, 2026-12-20)
+
+**Status:** implementation and regression coverage committed; local maintainer verification pending.
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 1351 | Scheme case | Accept case-insensitive ssr scheme. |
+| 1352 | Base64 | Keep standard/URL-safe padded/unpadded outer decoding. |
+| 1353 | Authority | Preserve domain/IPv4/IPv6 parsing. |
+| 1354 | Server | Reject empty/whitespace/control-bearing server. |
+| 1355 | Port | Require nonzero uint16. |
+| 1356 | Protocol | Keep origin default for empty protocol. |
+| 1357 | Method | Require non-empty method. |
+| 1358 | Method bounds | Bound method length and reject controls. |
+| 1359 | Obfs | Keep plain default for empty obfs. |
+| 1360 | Password Base64 | Decode inner password. |
+| 1361 | Password UTF-8 | Require valid UTF-8 password. |
+| 1362 | Password empty | Reject empty password. |
+| 1363 | Password bounds | Enforce bounded password length. |
+| 1364 | Password controls | Reject control-bearing password. |
+| 1365 | Delimiter | Strip exactly one trailing slash. |
+| 1366 | Standard Base64 slash | Keep Base64 trailing slash intact. |
+| 1367 | Query split | Preserve optional /? query. |
+| 1368 | Query decode | Keep one-pass form decoding and Base64 decoding. |
+| 1369 | Remarks | Decode display name. |
+| 1370 | Obfs/protocol params | Preserve decoded params. |
+| 1371 | Over-TLS | Preserve ot_domain/ot_path and flags. |
+| 1372 | Group | Keep decoded group out of node options. |
+| 1373 | Query order | Preserve repeated source option entries. |
+| 1374 | Invalid method | Cover empty method. |
+| 1375 | Invalid password | Cover empty/control password. |
+| 1376 | Case fixture | Cover uppercase scheme. |
+| 1377 | Port fixture | Cover zero/malformed port. |
+| 1378 | Original URL | Preserve complete source URI. |
+| 1379 | Runtime boundary | Do not activate SSR obfuscation/transport. |
+| 1380 | Regression and docs | Add scheme/credential tests. |
