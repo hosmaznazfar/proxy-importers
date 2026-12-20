@@ -674,14 +674,13 @@ mod tests {
     port: 443
     psk: synthetic-psk
     version: 6
-    userkey: synthetic-client-id
-    mode: unsafe-raw
+     mode: unsafe-raw
     obfs-opts:
       mode: shadow-tls
       host: snell6.fixture.invalid
       password: synthetic-obfs-password
       version: 2
-      alpn: [h2, h3]
+      alpn: [h2, http/1.1]
 "#;
         let parsed = parse_profile_detailed(valid).unwrap();
         assert_eq!(parsed.nodes.len(), 2);
@@ -692,7 +691,7 @@ mod tests {
         assert_eq!(parsed.nodes[1].option("obfs_version").unwrap(), "2");
         assert_eq!(
             parsed.nodes[1].option("obfs_alpn").unwrap(),
-            &serde_json::json!(["h2", "h3"])
+            &serde_json::json!(["h2", "http/1.1"])
         );
 
         for fields in [
@@ -702,7 +701,16 @@ mod tests {
             "version: 2\n    udp: true",
             "version: 3\n    reuse: true",
             "version: 5\n    userkey: client-id",
+            "version: 6\n    userkey: client-id",
             "version: 5\n    mode: default",
+            "version: 6\n    psk: short",
+            "version: 1\n    udp: true",
+            "password: password",
+            "obfs-opts: { mode: shadow-tls }",
+            "obfs-opts: { mode: shadow-tls, password: secret, version: 2, alpn: [h3] }",
+            "obfs-opts: { mode: restls, password: secret, version-hint: tls14 }",
+            "obfs-opts: { mode: jls, username: user }",
+            "obfs-opts: { mode: http, password: secret }",
             "version: 6\n    mode: unknown",
             "version: 6\n    obfs-opts: { mode: http, host: example.invalid }",
             "obfs-opts: { mode: unknown }",
