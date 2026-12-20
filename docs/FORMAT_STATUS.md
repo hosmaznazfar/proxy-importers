@@ -434,4 +434,4 @@ The Mihomo v1.19.34 Hysteria2 importer now validates and preserves cwnd, udp-mtu
 
 This is source-schema validation and preservation only. Negative signed values are retained as source data, not certified as useful runtime tuning. The importer does not construct a QUIC client or validate live network behavior. Maintainer verification pending.
 
-Implementation commits: 69c74771, 97415152.
+Implementation commits: 69c74771, 97415152, 7ee27d1e.
