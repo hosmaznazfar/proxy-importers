@@ -955,6 +955,35 @@ mod tests {
         assert_eq!(node.option("max-stream-receive-window").unwrap(), 4096);
         assert_eq!(node.option("initial-connection-receive-window").unwrap(), 0);
         assert_eq!(node.option("max-connection-receive-window").unwrap(), 0);
+
+        let zero_windows = parse_profile_detailed(
+            "proxies:\\n  - name: zero-windows\\n    type: hysteria2\\n    server: hy2.fixture.invalid\\n    port: 443\\n    password: synthetic-password\\n    initial-stream-receive-window: 0\\n    max-stream-receive-window: 0\\n    initial-connection-receive-window: 0\\n    max-connection-receive-window: 0\\n",
+        )
+        .unwrap();
+        assert_eq!(zero_windows.nodes.len(), 1);
+        for key in [
+            "initial-stream-receive-window",
+            "max-stream-receive-window",
+            "initial-connection-receive-window",
+            "max-connection-receive-window",
+        ] {
+            assert_eq!(zero_windows.nodes[0].option(key).unwrap(), 0);
+        }
+
+        let max_windows = parse_profile_detailed(
+            "proxies:\\n  - name: max-windows\\n    type: hysteria2\\n    server: hy2.fixture.invalid\\n    port: 443\\n    password: synthetic-password\\n    max-stream-receive-window: 18446744073709551615\\n    max-connection-receive-window: 18446744073709551615\\n",
+        )
+        .unwrap();
+        assert_eq!(max_windows.nodes.len(), 1);
+        assert_eq!(
+            max_windows.nodes[0].option("max-stream-receive-window").unwrap(),
+            u64::MAX
+        );
+        assert_eq!(
+            max_windows.nodes[0].option("max-connection-receive-window").unwrap(),
+            u64::MAX
+        );
+
         let realm = node
             .option_entries
             .iter()
