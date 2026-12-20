@@ -1,4 +1,5 @@
 //! sing-box outbound and nested TLS/transport conversion.
+use base64::{engine::general_purpose::STANDARD, Engine as _};
 use proxy_import_model::{OptionEntry, Protocol, ProxyNode};
 use serde_json::Value;
 
@@ -6,6 +7,18 @@ use super::common::{
     credentials_valid, entries, has_only_keys, node, optional_bool, optional_number,
     optional_string, optional_string_or_array, proto, push_string_option,
 };
+
+fn valid_singbox_sha256_pins(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| match value {
+        Value::String(pin) => STANDARD.decode(pin).is_ok_and(|bytes| bytes.len() == 32),
+        Value::Array(pins) => pins.iter().all(|pin| {
+            pin.as_str().is_some_and(|pin| {
+                STANDARD.decode(pin).is_ok_and(|bytes| bytes.len() == 32)
+            })
+        }),
+        _ => false,
+    })
+}
 
 fn valid_singbox_tls_enum(value: Option<&Value>, allowed: &[&str]) -> bool {
     value.is_none_or(|value| {
@@ -121,8 +134,8 @@ fn parse_singbox_tls(value: Option<&Value>) -> Option<Vec<OptionEntry>> {
     {
         return None;
     }
-    if !optional_string_or_array(object.get("certificate_sha256"))
-        || !optional_string_or_array(object.get("certificate_public_key_sha256"))
+    if !valid_singbox_sha256_pins(object.get("certificate_sha256"))
+        || !valid_singbox_sha256_pins(object.get("certificate_public_key_sha256"))
         || !valid_singbox_tls_list(
             object.get("cipher_suites"),
             &[
