@@ -554,7 +554,9 @@ fn parse_singbox_transport(value: Option<&Value>, protocol: Protocol) -> Option<
     match kind {
         "ws" => {
             if !optional_string(object.get("path"))
-                || !optional_number(object.get("max_early_data"))
+                || object
+                    .get("max_early_data")
+                    .is_some_and(|value| value.as_u64().is_none_or(|number| number > u32::MAX as u64))
                 || !optional_string(object.get("early_data_header_name"))
             {
                 return None;
@@ -1489,6 +1491,31 @@ mod singbox_tls_schema_tests {
             outbound["transport"]["headers"] = headers;
             assert!(parse_singbox(&outbound).is_none());
         }
+    }
+
+    #[test]
+    fn singbox_websocket_max_early_data_uses_uint32_schema() {
+        let base = serde_json::json!({
+            "type": "vless",
+            "server": "early-data.fixture.invalid",
+            "server_port": 443,
+            "uuid": "synthetic-early-data",
+            "transport": {"type": "ws", "max_early_data": 0}
+        });
+        assert!(parse_singbox(&base).is_some());
+        for invalid in [
+            serde_json::json!(-1),
+            serde_json::json!(1.5),
+            serde_json::json!("1024"),
+            serde_json::json!(u64::from(u32::MAX) + 1),
+        ] {
+            let mut outbound = base.clone();
+            outbound["transport"]["max_early_data"] = invalid;
+            assert!(parse_singbox(&outbound).is_none());
+        }
+        let mut maximum = base;
+        maximum["transport"]["max_early_data"] = serde_json::json!(u32::MAX);
+        assert!(parse_singbox(&maximum).is_some());
     }
 
     #[test]
