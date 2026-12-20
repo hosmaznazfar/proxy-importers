@@ -280,3 +280,12 @@ Primary references: [Mihomo VLESS outbound](https://wiki.metacubex.one/en/config
 - VLESS flow is limited to the documented `xtls-rprx-vision`; its optional encryption field remains a string.
 - VMess cipher is checked against the documented methods, alterId is an unsigned 16-bit value when supplied, and global-padding/authenticated-length are booleans. VLESS-only flow/encryption fields are rejected on VMess and VMess-only fields are rejected on VLESS.
 - Both protocols validate packet-encoding as empty/raw, `packetaddr`, or `xudp`. Values remain source options; no downstream protocol implementation is inferred.
+
+
+## 17. Mihomo common outbound IP version
+
+Primary reference: [Mihomo common proxy fields](https://wiki.metacubex.one/en/config/proxies/).
+
+- The shared `ip-version` field accepts only `dual`, `ipv4`, `ipv6`, `ipv4-prefer`, or `ipv6-prefer`.
+- The importer preserves the original selected value as a common option. It does not resolve DNS or select an address family itself.
+- Positive coverage exercises every documented enum; invalid strings and non-string YAML scalars fail closed.
