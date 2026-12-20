@@ -1418,6 +1418,62 @@ fn valid_ssh_fields(v: &Value) -> Option<()> {
     Some(())
 }
 
+fn valid_shadowquic_fields(v: &Value) -> Option<()> {
+    if v.get("quic-versions").is_some_and(|value| {
+        value.as_sequence().is_none_or(|versions| {
+            versions.is_empty()
+                || versions.iter().any(|version| {
+                    version.as_str().is_none_or(|version| !matches!(version, "v1" | "v2"))
+                })
+        })
+    }) {
+        return None;
+    }
+    for key in ["udp-over-stream", "zero-rtt", "disable-mtu-discovery"] {
+        if v.get(key).is_some_and(|value| !value.is_bool()) {
+            return None;
+        }
+    }
+    if v.get("congestion-controller").is_some_and(|value| {
+        value.as_str().is_none_or(|controller| {
+            !matches!(controller, "cubic" | "new_reno" | "bbr")
+        })
+    }) || v.get("bbr-profile").is_some_and(|value| {
+        value.as_str().is_none_or(|profile| {
+            !matches!(profile, "standard" | "conservative" | "aggressive")
+        })
+    }) {
+        return None;
+    }
+    for key in ["up", "down"] {
+        if v.get(key).is_some_and(|value| {
+            value.as_str().is_none_or(|text| {
+                text.trim().is_empty() || text.len() > 64 || text.chars().any(char::is_control)
+            })
+        }) {
+            return None;
+        }
+    }
+    for key in [
+        "keep-alive-interval",
+        "cwnd",
+        "max-datagram-frame-size",
+        "max-open-streams",
+        "recv-window-conn",
+        "recv-window",
+    ] {
+        if v.get(key).is_some_and(|value| {
+            value.as_u64().is_none_or(|number| {
+                number > u32::MAX as u64
+                    || (number == 0 && key != "recv-window-conn" && key != "recv-window")
+            })
+        }) {
+            return None;
+        }
+    }
+    Some(())
+}
+
 fn valid_trusttunnel_fields(v: &Value) -> Option<()> {
     if v.get("quic").is_some_and(|value| !value.is_bool())
         || v.get("congestion-controller").is_some_and(|value| {
@@ -1629,6 +1685,7 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
         Protocol::Ssh => valid_ssh_fields(v)?,
         Protocol::OpenVpn => valid_openvpn_fields(v)?,
         Protocol::TrustTunnel => valid_trusttunnel_fields(v)?,
+        Protocol::ShadowQuic => valid_shadowquic_fields(v)?,
         _ => {}
     }
     if p == Protocol::OpenVpn
