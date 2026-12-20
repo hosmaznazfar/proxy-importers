@@ -973,3 +973,13 @@ The generic parser now preserves explicit SOCKS5 identity for `socks5://` and `s
 ## NaiveProxy share-link defaults — Steps 781–810
 
 The NaiveProxy URI specification describes `naive+https` and `naive+quic`, basic-auth userinfo, optional port defaulting to 443, query options such as padding/extra-headers, and a descriptive fragment. The generic URI parser now supplies port 443 for those two schemes when omitted, while preserving explicit ports and retaining query values (including encoded extra-header line breaks) as ordered source-native options. It does not interpret padding/extra-headers into runtime flags or construct NaiveProxy chains.
+
+
+## Hysteria 2 and Hysteria Realms URI semantics — Steps 811–840
+
+Pinned evidence:
+- [Official Hysteria 2 URI Scheme](https://www.hy2.app/docs/developers/URI-Scheme/)
+- [v2rayN Hysteria2Fmt](https://github.com/2dust/v2rayN/blob/master/v2rayN/ServiceLib/Handler/Fmt/Hysteria2Fmt.cs)
+- [v2rayN HyRealm model and tests](https://github.com/2dust/v2rayN/blob/master/v2rayN/ServiceLib/Models/Dto/HyRealm.cs)
+
+The standard `hysteria2://` and `hy2://` schemes default to port 443 when omitted; explicit `:0` remains invalid. Hysteria Realm URIs use `hysteria2+realm` (HTTPS, default 443) or `hysteria2+realm+http` (HTTP, default 80). In Realm mode, userinfo is the rendezvous token, the path is the realm name, and the Hysteria password is supplied separately in the `auth` query parameter. The parser now preserves the token as `realm_token`, maps query auth into the secret field, retains realm path and repeated STUN values, and rejects incomplete Realm links missing token, realm name or auth. This is source-level URI preservation only; no Realm rendezvous or Hysteria connection is attempted.
