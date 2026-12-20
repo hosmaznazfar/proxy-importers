@@ -915,3 +915,13 @@ Pinned upstream sources:
 - [HTTP Client documentation](https://sing-box.sagernet.org/configuration/shared/http-client/), [HTTP2 fields](https://sing-box.sagernet.org/configuration/shared/http2/), [QUIC fields](https://sing-box.sagernet.org/configuration/shared/quic/), and [Dial fields](https://sing-box.sagernet.org/configuration/shared/dial/).
 
 HTTP client version 0/2 uses HTTP/2 fields; version 1 accepts no HTTP/2 or QUIC fields; version 3 embeds HTTP/2 options and additionally supports QUIC initial packet size and path-MTU-discovery settings. The previous provider-local validator incorrectly rejected HTTP/2 fields for version 3; this was corrected. Apple engine does not support an explicit version, disable_version_fallback, HTTP2/QUIC fields, or TLS options outside the documented subset. Headers use listable string values. TLS now reuses the structured sing-box outbound TLS validator; dial fields reuse the common DialerOptions validator. Top-level `http_clients` entries require unique non-empty tags, and certificate-provider tags follow the upstream duplicate-tag/default-index behavior.
+
+
+## sing-box v1.14.10 root certificate, logging, NTP and network-namespace sections — Steps 571–600
+
+Pinned sources: `option/certificate.go`, `option/options.go`, `option/ntp.go`, `option/netns.go`, and the corresponding certificate, NTP and network-namespace documentation.
+
+- Root `certificate` accepts store values system (default/empty), mozilla, chrome or none; certificate PEM lines, certificate paths and certificate-directory paths are listable strings.
+- Root `log` supports disabled, level (trace/debug/info/warn/warning/error/fatal/panic), output and timestamp.
+- Root `ntp` requires a server string, supports uint16 server_port, enabled/write_to_system booleans, duration interval and common DialerOptions.
+- Root `network_namespaces` is a discriminated array. Default/omitted type requires tag and path; unshare requires tag and optionally pid_file. Tags must be unique. The importer validates and archives these options only; it does not open or create namespaces, write pid files, or change process network context.
