@@ -4,8 +4,8 @@ use proxy_import_model::{OptionEntry, Protocol, ProxyNode};
 use serde_json::Value;
 
 use super::common::{
-    credentials_valid, entries, has_only_keys, node, optional_bool, optional_number,
-    optional_string, optional_string_or_array, proto, push_string_option,
+    credentials_valid, entries, has_only_keys, node, optional_bool, optional_string,
+    optional_string_or_array, proto, push_option, push_string_option,
 };
 
 fn valid_singbox_sha256_pins(value: Option<&Value>) -> bool {
