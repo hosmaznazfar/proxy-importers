@@ -124,7 +124,7 @@ fn valid_mekya_options(value: &Value) -> Option<()> {
         "h2-pool-size",
     ] {
         if options.get(Value::String(key.into())).is_some_and(|item| {
-            item.as_u64().is_none_or(|number| number > i32::MAX as u64)
+            item.as_u64().is_none_or(|number| number > i64::MAX as u64)
         }) {
             return None;
         }
@@ -2331,7 +2331,7 @@ fn valid_xhttp_download_settings(value: &Value) -> Option<()> {
     }
     if value
         .get("max-receive-buffer-per-stream")
-        .is_some_and(|item| item.as_u64().is_none_or(|number| number > i32::MAX as u64))
+        .is_some_and(|item| item.as_u64().is_none_or(|number| number > i64::MAX as u64))
         || value.get("port").is_some_and(|item| {
             item.as_i64()
                 .is_none_or(|port| !(1..=u16::MAX as i64).contains(&port))
@@ -2446,7 +2446,7 @@ fn valid_xhttp_options(value: &Value) -> Option<()> {
     valid_xhttp_session_id_space(value)?;
     if value
         .get("max-receive-buffer-per-stream")
-        .is_some_and(|item| item.as_u64().is_none_or(|number| number > i32::MAX as u64))
+        .is_some_and(|item| item.as_u64().is_none_or(|number| number > i64::MAX as u64))
         || value
             .get("no-grpc-header")
             .is_some_and(|item| !item.is_bool())
