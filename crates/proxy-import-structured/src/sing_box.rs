@@ -3385,6 +3385,53 @@ fn valid_singbox_origin_ca_http_tls(value: Option<&Value>) -> bool {
 }
 
 
+
+pub(super) fn valid_singbox_certificate_options(value: &Value) -> bool {
+    has_only_keys(value, &["store", "certificate", "certificate_path", "certificate_directory_path"])
+        && valid_singbox_tls_enum(value.get("store"), &["", "system", "mozilla", "chrome", "none"])
+        && ["certificate", "certificate_path", "certificate_directory_path"]
+            .iter().all(|key| valid_singbox_listable_strings(value.get(*key)))
+}
+
+pub(super) fn valid_singbox_log_options(value: &Value) -> bool {
+    has_only_keys(value, &["disabled", "level", "output", "timestamp"])
+        && optional_bool(value.get("disabled"))
+        && valid_singbox_tls_enum(value.get("level"), &["", "trace", "debug", "info", "warn", "warning", "error", "fatal", "panic"])
+        && optional_string(value.get("output"))
+        && optional_bool(value.get("timestamp"))
+}
+
+pub(super) fn valid_singbox_ntp_options(value: &Value) -> bool {
+    has_only_keys(value, &[
+        "enabled", "interval", "write_to_system", "server", "server_port",
+        "detour", "bind_interface", "inet4_bind_address", "inet6_bind_address",
+        "bind_address_no_port", "protect_path", "routing_mark", "reuse_addr",
+        "netns", "connect_timeout", "tcp_fast_open", "tcp_multi_path",
+        "disable_tcp_keep_alive", "tcp_keep_alive", "tcp_keep_alive_interval",
+        "udp_fragment", "domain_resolver", "network_strategy", "network_type",
+        "fallback_network_type", "fallback_delay", "domain_strategy",
+    ])
+        && optional_bool(value.get("enabled"))
+        && valid_go_duration(value.get("interval"))
+        && optional_bool(value.get("write_to_system"))
+        && value.get("server").and_then(Value::as_str).is_some_and(valid_singbox_server)
+        && value.get("server_port").is_none_or(|port| port.as_u64().is_some_and(|port| port <= u16::MAX as u64))
+        && ["inet4_bind_address", "inet6_bind_address"].iter().all(|key| optional_string(value.get(*key)))
+        && valid_singbox_dial_fields(value)
+}
+
+pub(super) fn valid_singbox_network_namespace(value: &Value) -> bool {
+    let Some(tag) = value.get("tag").and_then(Value::as_str) else { return false; };
+    if tag.trim().is_empty() { return false; }
+    match value.get("type").and_then(Value::as_str).unwrap_or("default") {
+        "default" => has_only_keys(value, &["type", "tag", "path"])
+            && value.get("path").and_then(Value::as_str).is_some_and(|path| !path.trim().is_empty()),
+        "unshare" => has_only_keys(value, &["type", "tag", "pid_file"])
+            && optional_string(value.get("pid_file")),
+        _ => false,
+    }
+}
+
 pub(super) fn valid_singbox_http_client_definition(value: &Value) -> bool {
     value.get("tag").and_then(Value::as_str).is_some_and(|tag| !tag.trim().is_empty())
         && valid_singbox_http_client_options(Some(value))
