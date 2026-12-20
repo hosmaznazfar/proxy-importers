@@ -2003,7 +2003,7 @@ mod tests {
                         "enableSessionResumption": true,
                         "curvePreferences": ["X25519", "CurveP256"],
                         "masterKeyLog": "/synthetic/master-key.log",
-                        "echServerKeys": "AAEAAQ==",
+                        "echServerKeys": "AAEBAQI=",
                         "echConfigList": "AQ==",
                         "echSockopt": {"mark": 1}
                     }
