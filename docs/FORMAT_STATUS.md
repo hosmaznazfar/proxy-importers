@@ -333,3 +333,12 @@ The parser now enforces the Apple/Windows TLS engine field subset, validates ECH
 ## Steps 81–110 — current implementation status
 
 Source-backed changes are committed for sing-box TLS engine-specific fields, PEM ECH, spoof dependencies, duration syntax, listable HTTP headers, uint32 WebSocket early data, QUIC transport, TLS source-option preservation, profile-level root-section archival and root outbound discriminators. Mihomo XHTTP now validates and preserves extended client/download settings, range strings, session ID capacity, reuse conflicts, padding dependencies, nested ECH/REALITY and certificate/key pairing. Focused positive/negative regressions are committed. **Maintainer verification pending.** These changes do not claim native-core execution or runtime feature support.
+
+
+## Maintainer verification checkpoint — Steps 31–50 (2026-12-20)
+
+The maintainer confirmed the integration follow-ups and all checks passed. Steps 31–50 are locally verified. This checkpoint supersedes older pending-verification notes for that cycle.
+
+## sing-box TLS schema precision follow-up — 2026-12-20
+
+Refined Apple/Windows TLS engine validation to match tagged upstream value-based checks: false/empty defaults are accepted, active unsupported features are rejected, and certificate_public_key_sha256 conflicts with custom certificate material. Outbound certificate now accepts its upstream Listable[string] representation. Empty spoof is allowed when spoof_method is empty; spoof_method requires a non-empty spoof name. Maintainer verification pending.
