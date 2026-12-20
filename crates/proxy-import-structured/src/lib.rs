@@ -2319,14 +2319,10 @@ mod tests {
         let duplicate = r#"{
             "version": 1,
             "servers": [
-                {"id":"00000000-0000-4000-8000-000000000008","server":"a.fixture.invalid","server_port":8388,"method":"aes-128-gcm","password":"secret"},
-                {"id":"00000000-0000-4000-8000-000000000008".toUpperCase(),"server":"b.fixture.invalid","server_port":8388,"method":"aes-128-gcm","password":"secret"}
+                {"id":"abcdef00-0000-4000-8000-000000000008","server":"a.fixture.invalid","server_port":8388,"method":"aes-128-gcm","password":"secret"},
+                {"id":"ABCDEF00-0000-4000-8000-000000000008","server":"b.fixture.invalid","server_port":8388,"method":"aes-128-gcm","password":"secret"}
             ]
         }"#;
-        let duplicate = duplicate.replace(
-            r#""00000000-0000-4000-8000-000000000008".toUpperCase()"#,
-            r#""00000000-0000-4000-8000-000000000008""#
-        );
         assert!(parse_profile_detailed(&duplicate).is_err());
         let legacy = r#"{"servers":[{"server":"legacy.fixture.invalid","server_port":8388,"method":"aes-128-gcm","password":"secret"}]}"#;
         assert!(parse_profile_detailed(legacy).is_ok());
