@@ -1701,9 +1701,16 @@ fn valid_snell_fields(v: &Value) -> Option<()> {
         let get = |key: &str| object.get(Value::String(key.to_owned()));
         match mode {
             "http" | "tls" => {
-                if ["password", "version", "alpn", "username", "version-hint", "restls-script"]
-                    .into_iter()
-                    .any(|key| get(key).is_some())
+                if [
+                    "password",
+                    "version",
+                    "alpn",
+                    "username",
+                    "version-hint",
+                    "restls-script",
+                ]
+                .into_iter()
+                .any(|key| get(key).is_some())
                 {
                     return None;
                 }
