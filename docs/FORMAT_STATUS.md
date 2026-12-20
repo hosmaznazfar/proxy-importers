@@ -234,3 +234,8 @@ The smux connection/stream counts now receive unsigned 32-bit validation. Zero i
 ### Mihomo sing-mux TCP Brutal options (Step 39)
 
 The nested `brutal-opts` object now rejects unknown keys, validates its boolean switch, and bounds positive numeric or non-empty string bandwidth values. It preserves the original representation. Full bandwidth-unit parsing and host-kernel TCP Brutal availability remain outside this importer validation. Maintainer verification pending.
+
+
+### Mihomo common TLS certificate fields (Step 40)
+
+The shared TLS validator now type-checks `name-cert-verify` and requires client certificate/private-key values to be supplied together and non-empty. Values may be PEM text or paths; no filesystem access, PEM parsing, key matching or TLS activation occurs. Maintainer verification pending.
