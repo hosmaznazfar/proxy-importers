@@ -545,3 +545,8 @@ Naive HTTPS/QUIC links now default to port 443, preserve transport type and QUIC
 ### Juicity URI update (2026-12-20)
 
 Juicity links now validate UUID/password and port, default congestion to bbr, normalize insecure and peer/SNI aliases, and validate 32-byte Base64/hex certificate-chain pins. No QUIC connection or certificate verification is attempted.
+
+
+### Share-link subscription robustness update (2026-12-20)
+
+Share-link lists now handle BOM markers on individual lines and in decoded Base64 subscriptions, CRLF/LF, comments and blank lines. Base64 subscription support remains local decoding only; no subscription URL is fetched.
