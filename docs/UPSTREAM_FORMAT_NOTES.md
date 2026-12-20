@@ -456,3 +456,10 @@ The maintainer reports that Mihomo increments 26–30 (VLESS XHTTP; REALITY ML-K
 ## Mihomo WebSocket header mapping integration correction — 2026-12-20
 
 The WebSocket header adapter now wraps the validated YAML mapping as `serde_yaml::Value::Mapping` before passing it to the shared option serializer. This preserves the complete structured header map while matching the serializer's `&Value` contract. The change is an integration/type correction; it does not broaden the accepted WebSocket header schema.
+
+
+## Mihomo shared-option compatibility corrections — 2026-12-20
+
+The first local verification of Steps 31–50 exposed several cross-protocol interactions. The common TLS client-certificate pairing rule is now scoped away from protocols where `private-key` has a different native meaning (WireGuard, SSH, and MASQUE). Numeric YAML scalar `360` is accepted for the documented `client-fingerprint: 360` enum member. Shadowsocks Restls/JLS/ShadowTLS plugin examples retain their documented client fingerprint. WebSocket options continue to infer the WebSocket transport when `ws-opts` is supplied without an explicit `network`, while an explicitly conflicting network remains rejected.
+
+Common `udp`, `remote-dns-resolve`, and `dns` values are now preserved as typed option entries after validation. The WireGuard-specific conversion no longer emits a duplicate stringified `udp` option. These changes restore preservation/compatibility; they do not activate any networking behavior.
