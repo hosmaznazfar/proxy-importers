@@ -446,9 +446,7 @@ fn valid_ech_opts(v: &Value) -> Option<()> {
     };
     if !has_only_keys(ech, &["enable", "config", "query-server-name"])
         || ech.get("enable").is_some_and(|value| !value.is_bool())
-        || ech
-            .get("config")
-            .is_some_and(|value| !value.is_string())
+        || ech.get("config").is_some_and(|value| !value.is_string())
         || ech
             .get("query-server-name")
             .is_some_and(|value| !value.is_string())

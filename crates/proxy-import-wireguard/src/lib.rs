@@ -73,10 +73,7 @@ fn sections(t: &str) -> Result<Vec<Section>, &'static str> {
             return Err("invalid key/value line");
         };
         let key = k.trim().to_ascii_lowercase();
-        if matches!(
-            key.as_str(),
-            "postup" | "postdown" | "preup" | "predown"
-        ) {
+        if matches!(key.as_str(), "postup" | "postdown" | "preup" | "predown") {
             return Err("configuration contains a prohibited command/hook directive");
         }
         let section = cur.as_mut().ok_or("fields outside section")?;
@@ -251,7 +248,9 @@ fn validate_interface_fields(section: &Section) -> Result<(), &'static str> {
     if let Some(mark) = get(section, "fwmark")
         && !valid_fwmark(mark)
     {
-        return Err("Interface FwMark must be off or a 32-bit unsigned integer (decimal or 0x-prefixed hexadecimal)");
+        return Err(
+            "Interface FwMark must be off or a 32-bit unsigned integer (decimal or 0x-prefixed hexadecimal)",
+        );
     }
     if let Some(mtu) = get(section, "mtu")
         && !mtu.parse::<u32>().is_ok_and(|mtu| mtu > 0)
@@ -276,7 +275,10 @@ fn valid_fwmark(value: &str) -> bool {
     if matches!(value, "off" | "0") {
         return true;
     }
-    if let Some(hex) = value.strip_prefix("0x").or_else(|| value.strip_prefix("0X")) {
+    if let Some(hex) = value
+        .strip_prefix("0x")
+        .or_else(|| value.strip_prefix("0X"))
+    {
         !hex.is_empty() && u32::from_str_radix(hex, 16).is_ok()
     } else {
         value.parse::<u32>().is_ok()
@@ -751,8 +753,14 @@ mod tests {
             "SaveConfig=true",
             "SaveConfig=FALSE",
         ] {
-            let input = WG.replace("Address=10.8.0.2/32", &format!("Address=10.8.0.2/32\n{valid}"));
-            assert!(parse_wireguard(&input).is_ok(), "expected valid field: {valid}");
+            let input = WG.replace(
+                "Address=10.8.0.2/32",
+                &format!("Address=10.8.0.2/32\n{valid}"),
+            );
+            assert!(
+                parse_wireguard(&input).is_ok(),
+                "expected valid field: {valid}"
+            );
         }
         for invalid in [
             "ListenPort=65536",
@@ -766,8 +774,14 @@ mod tests {
             "Table=default",
             "SaveConfig=yes",
         ] {
-            let input = WG.replace("Address=10.8.0.2/32", &format!("Address=10.8.0.2/32\n{invalid}"));
-            assert!(parse_wireguard(&input).is_err(), "expected invalid field: {invalid}");
+            let input = WG.replace(
+                "Address=10.8.0.2/32",
+                &format!("Address=10.8.0.2/32\n{invalid}"),
+            );
+            assert!(
+                parse_wireguard(&input).is_err(),
+                "expected invalid field: {invalid}"
+            );
         }
     }
 
