@@ -1828,6 +1828,40 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_restls_options_require_tls_and_validate_fields() {
+        let valid = r#"proxies:
+  - name: restls
+    type: vless
+    server: restls.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    tls: true
+    restls-opts:
+      password: synthetic-password
+      version-hint: tls13
+      restls-script: "300?100<1,400~100"
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
+        for fields in [
+            "tls: false\n    restls-opts:\n      password: synthetic",
+            "tls: true\n    restls-opts:\n      password: synthetic\n      version-hint: tls14",
+            "tls: true\n    restls-opts:\n      version-hint: tls13",
+            "tls: true\n    restls-opts:\n      password: synthetic\n      restls-script: [invalid]",
+            "tls: true\n    restls-opts:\n      password: synthetic\n      unknown: true",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-restls\n    type: vless\n    server: restls.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+    }
+
+    #[test]
     fn mihomo_shadow_tls_options_require_tls_and_valid_version_password() {
         let valid = r#"proxies:
   - name: shadow-tls
