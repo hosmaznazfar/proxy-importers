@@ -1599,7 +1599,7 @@ late-user
 late-password
 </auth-user-pass>
 "#;
-        let (nodes, ignored) = parse_profile_detailed(&input).unwrap();
+        let (nodes, ignored) = parse_profile_detailed(input).unwrap();
         assert_eq!(nodes.len(), 2);
         assert!(ignored.contains(&"remote-cert-tls".to_owned()));
         for node in nodes {
