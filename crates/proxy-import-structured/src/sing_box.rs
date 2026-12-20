@@ -3387,6 +3387,57 @@ fn valid_singbox_origin_ca_http_tls(value: Option<&Value>) -> bool {
 
 
 
+
+pub(super) fn valid_singbox_dns_options(value: &Value) -> bool {
+    let allowed = [
+        "servers", "rules", "final", "reverse_mapping", "strategy", "timeout",
+        "disable_cache", "disable_expire", "independent_cache", "cache_capacity",
+        "optimistic", "client_subnet",
+    ];
+    if !has_only_keys(value, &allowed)
+        || value.get("final").is_some_and(|final_tag| !optional_string(Some(final_tag)))
+        || !optional_bool(value.get("reverse_mapping"))
+        || !valid_singbox_tls_enum(value.get("strategy"), &["", "as_is", "prefer_ipv4", "prefer_ipv6", "ipv4_only", "ipv6_only"])
+        || !valid_go_duration(value.get("timeout"))
+        || ["disable_cache", "disable_expire", "independent_cache"].iter().any(|key| !optional_bool(value.get(*key)))
+        || value.get("cache_capacity").is_some_and(|capacity| capacity.as_u64().is_none_or(|capacity| capacity > u32::MAX as u64))
+        || value.get("client_subnet").is_some_and(|subnet| !subnet.is_string())
+    {
+        return false;
+    }
+    if let Some(optimistic) = value.get("optimistic") {
+        match optimistic {
+            Value::Bool(_) => {}
+            Value::Object(_) => {
+                if !has_only_keys(optimistic, &["enabled", "timeout"])
+                    || !optional_bool(optimistic.get("enabled"))
+                    || !valid_go_duration(optimistic.get("timeout"))
+                {
+                    return false;
+                }
+            }
+            _ => return false,
+        }
+    }
+    if let Some(servers) = value.get("servers") {
+        let Some(servers) = servers.as_array() else { return false; };
+        if servers.iter().any(|server| {
+            let Some(server) = server.as_object() else { return true; };
+            let Some(kind) = server.get("type").and_then(Value::as_str) else { return true; };
+            !matches!(kind,
+                "tcp" | "udp" | "tls" | "https" | "hosts" | "local" | "mdns" |
+                "fakeip" | "resolved" | "quic" | "dhcp" | "tailscale" |
+                "openconnect" | "openvpn"
+            ) || server.get("tag").is_some_and(|tag| !tag.is_string())
+        }) {
+            return false;
+        }
+    }
+    value.get("rules").is_none_or(|rules| {
+        rules.as_array().is_some_and(|rules| rules.iter().all(Value::is_object))
+    })
+}
+
 pub(super) fn valid_singbox_experimental_options(value: &Value) -> bool {
     has_only_keys(value, &["cache_file", "clash_api", "v2ray_api", "debug"])
         && value.get("cache_file").is_none_or(valid_singbox_cache_file)
