@@ -92,6 +92,22 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
             };
         }
     }
+    if protocol == Protocol::AnyTls {
+        let has_sni = entries.iter().rev().any(|entry| {
+            entry.key == "sni" && entry.value.as_str().is_some_and(|value| !value.is_empty())
+        });
+        if !has_sni
+            && let Some(peer) = entries.iter().rev()
+                .find(|entry| entry.key == "peer")
+                .and_then(|entry| entry.value.as_str())
+                .filter(|peer| !peer.is_empty())
+        {
+            entries.push(OptionEntry {
+                key: "sni".into(),
+                value: serde_json::Value::String(peer.to_owned()),
+            });
+        }
+    }
     // Keep semantics encoded in non-canonical client schemes instead of
     // flattening every alias into an indistinguishable protocol node.
     let source_scheme = input
@@ -429,6 +445,24 @@ mod tests {
                 "{input}"
             );
         }
+    }
+
+    #[test]
+    fn maps_anytls_peer_alias_to_sni_without_losing_source_value() {
+        let node = parse(
+            "anytls://password@example.com:443?peer=cdn.example.com#anytls",
+            Protocol::AnyTls,
+        ).unwrap();
+        assert_eq!(node.secret.as_ref().map(SecretString::expose), Some("password"));
+        assert_eq!(node.option("peer"), Some(&serde_json::json!("cdn.example.com")));
+        assert_eq!(node.option("sni"), Some(&serde_json::json!("cdn.example.com")));
+
+        let explicit = parse(
+            "anytls://password@example.com:443?peer=peer.example.com&sni=sni.example.com",
+            Protocol::AnyTls,
+        ).unwrap();
+        assert_eq!(explicit.option("sni"), Some(&serde_json::json!("sni.example.com")));
+        assert_eq!(explicit.option("peer"), Some(&serde_json::json!("peer.example.com")));
     }
 
     #[test]
