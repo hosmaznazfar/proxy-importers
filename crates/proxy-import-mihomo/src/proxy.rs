@@ -686,6 +686,50 @@ fn valid_hysteria_fields(v: &Value) -> Option<()> {
     Some(())
 }
 
+fn valid_tuic_fields(v: &Value) -> Option<()> {
+    let token = v.get("token");
+    let uuid = v.get("uuid");
+    let password = v.get("password");
+    if token.is_some() {
+        let token = token?.as_str()?;
+        if token.trim().is_empty() || uuid.is_some() || password.is_some() {
+            return None;
+        }
+    } else {
+        let uuid = uuid?.as_str()?;
+        let password = password?.as_str()?;
+        if uuid.trim().is_empty() || password.trim().is_empty() {
+            return None;
+        }
+    }
+
+    for key in ["heartbeat-interval", "request-timeout", "max-udp-relay-packet-size", "max-open-streams"] {
+        if v.get(key).is_some_and(|value| value.as_u64().is_none_or(|number| number == 0)) {
+            return None;
+        }
+    }
+    for key in ["disable-sni", "reduce-rtt", "fast-open"] {
+        if v.get(key).is_some_and(|value| !value.is_bool()) {
+            return None;
+        }
+    }
+    if v.get("udp-relay-mode").and_then(Value::as_str)
+        .is_some_and(|mode| !matches!(mode, "native" | "quic"))
+        || v.get("congestion-controller").and_then(Value::as_str)
+            .is_some_and(|controller| !matches!(controller, "cubic" | "new_reno" | "bbr"))
+        || v.get("bbr-profile").and_then(Value::as_str)
+            .is_some_and(|profile| !matches!(profile, "standard" | "conservative" | "aggressive"))
+    {
+        return None;
+    }
+    for key in ["udp-relay-mode", "congestion-controller", "bbr-profile"] {
+        if v.get(key).is_some_and(|value| !value.is_string()) {
+            return None;
+        }
+    }
+    Some(())
+}
+
 pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
     if v.get("network")
         .and_then(Value::as_str)
@@ -773,7 +817,7 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
     let name = v.get("name").and_then(Value::as_str).map(str::to_owned);
     let identity = match p {
         Protocol::Shadowsocks => v.get("cipher"),
-        Protocol::Vless | Protocol::Vmess | Protocol::Tuic | Protocol::Juicity => v.get("uuid"),
+        Protocol::Vless | Protocol::Vmess | Protocol::Juicity => v.get("uuid"),\n        Protocol::Tuic => v.get("token").or_else(|| v.get("uuid")),
         Protocol::ShadowsocksR => v.get("cipher"),
         Protocol::WireGuard => v.get("public-key"),
         Protocol::Snell => v.get("userkey"),
