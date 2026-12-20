@@ -432,14 +432,6 @@ fn parse_singbox_tls(value: Option<&Value>) -> Option<Vec<OptionEntry>> {
         || !optional_bool(object.get("kernel_rx"))
         || !valid_go_duration(object.get("handshake_timeout"))
         || !valid_singbox_spoof_name(object.get("spoof"))
-        || (object
-            .get("spoof")
-            .and_then(Value::as_str)
-            .is_none_or(str::is_empty)
-            && object
-                .get("spoof_method")
-                .and_then(Value::as_str)
-                .is_some_and(|method| !method.is_empty()))
         || !valid_singbox_tls_enum(object.get("engine"), &["", "go", "apple", "windows"])
         || !valid_singbox_tls_enum(object.get("min_version"), &["", "1.0", "1.1", "1.2", "1.3"])
         || !valid_singbox_tls_enum(object.get("max_version"), &["", "1.0", "1.1", "1.2", "1.3"])
@@ -1430,7 +1422,6 @@ mod singbox_tls_schema_tests {
                     "max_version": "1.3",
                     "certificate": "synthetic-ca",
                     "certificate_path": "/tmp/synthetic-ca.pem",
-                    "certificate_sha256": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
                     "handshake_timeout": "10s"
                 }
             });
