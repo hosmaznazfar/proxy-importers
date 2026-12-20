@@ -215,6 +215,9 @@ fn optional_string_or_sequence(value: Option<&Value>) -> bool {
 }
 
 fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>> {
+    if v.get("udp").is_some_and(|value| !value.is_bool()) {
+        return None;
+    }
     if v.get("ip-version").is_some_and(|value| {
         value.as_str().is_none_or(|version| {
             !matches!(version, "dual" | "ipv4" | "ipv6" | "ipv4-prefer" | "ipv6-prefer")
