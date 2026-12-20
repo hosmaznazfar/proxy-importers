@@ -1,5 +1,8 @@
 //! Xray outbound and streamSettings conversion.
-use base64::{Engine as _, engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD}};
+use base64::{
+    Engine as _,
+    engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
+};
 use proxy_import_model::{OptionEntry, Protocol, ProxyNode};
 use serde_json::Value;
 
@@ -470,7 +473,6 @@ fn valid_xray_quic_params(value: &Value) -> bool {
         || xray_bandwidth_bytes_per_second(value.get("brutalUp")).is_some_and(|rate| rate > 0.0))
 }
 
-
 fn valid_xray_tls_fingerprint(value: Option<&Value>, reality: bool) -> bool {
     let Some(fingerprint) = value.and_then(Value::as_str) else {
         return value.is_none() && !reality;
@@ -480,22 +482,70 @@ fn valid_xray_tls_fingerprint(value: Option<&Value>, reality: bool) -> bool {
     }
     let fingerprint = fingerprint.to_ascii_lowercase();
     let known = [
-        "chrome", "firefox", "safari", "ios", "android", "edge", "360", "qq",
-        "random", "randomized", "randomizednoalpn", "unsafe",
-        "hellofirefox_120", "hellofirefox_148", "hellochrome_120", "hellochrome_131",
-        "hellochrome_133", "hellochrome_155", "helloios_13", "helloios_14",
-        "helloedge_106", "hellosafari_26_3", "hello360_11_0", "helloqq_11_1",
-        "hellogolang", "hellorandomized", "hellorandomizedalpn", "hellorandomizednoalpn",
-        "hellofirefox_auto", "hellofirefox_55", "hellofirefox_56", "hellofirefox_63",
-        "hellofirefox_65", "hellofirefox_99", "hellofirefox_102", "hellofirefox_105",
-        "hellochrome_auto", "hellochrome_58", "hellochrome_62", "hellochrome_70",
-        "hellochrome_72", "hellochrome_83", "hellochrome_87", "hellochrome_96",
-        "hellochrome_100", "hellochrome_102", "hellochrome_106_shuffle",
-        "helloios_auto", "helloios_11_1", "helloios_12_1", "helloandroid_11_okhttp",
-        "helloedge_85", "helloedge_auto", "hellosafari_16_0", "hellosafari_auto",
-        "hello360_auto", "hello360_7_5", "helloqq_auto", "hellochrome_100_psk",
-        "hellochrome_112_psk_shuf", "hellochrome_114_padding_psk_shuf",
-        "hellochrome_115_pq", "hellochrome_115_pq_psk", "hellochrome_120_pq",
+        "chrome",
+        "firefox",
+        "safari",
+        "ios",
+        "android",
+        "edge",
+        "360",
+        "qq",
+        "random",
+        "randomized",
+        "randomizednoalpn",
+        "unsafe",
+        "hellofirefox_120",
+        "hellofirefox_148",
+        "hellochrome_120",
+        "hellochrome_131",
+        "hellochrome_133",
+        "hellochrome_155",
+        "helloios_13",
+        "helloios_14",
+        "helloedge_106",
+        "hellosafari_26_3",
+        "hello360_11_0",
+        "helloqq_11_1",
+        "hellogolang",
+        "hellorandomized",
+        "hellorandomizedalpn",
+        "hellorandomizednoalpn",
+        "hellofirefox_auto",
+        "hellofirefox_55",
+        "hellofirefox_56",
+        "hellofirefox_63",
+        "hellofirefox_65",
+        "hellofirefox_99",
+        "hellofirefox_102",
+        "hellofirefox_105",
+        "hellochrome_auto",
+        "hellochrome_58",
+        "hellochrome_62",
+        "hellochrome_70",
+        "hellochrome_72",
+        "hellochrome_83",
+        "hellochrome_87",
+        "hellochrome_96",
+        "hellochrome_100",
+        "hellochrome_102",
+        "hellochrome_106_shuffle",
+        "helloios_auto",
+        "helloios_11_1",
+        "helloios_12_1",
+        "helloandroid_11_okhttp",
+        "helloedge_85",
+        "helloedge_auto",
+        "hellosafari_16_0",
+        "hellosafari_auto",
+        "hello360_auto",
+        "hello360_7_5",
+        "helloqq_auto",
+        "hellochrome_100_psk",
+        "hellochrome_112_psk_shuf",
+        "hellochrome_114_padding_psk_shuf",
+        "hellochrome_115_pq",
+        "hellochrome_115_pq_psk",
+        "hellochrome_120_pq",
     ];
     known.contains(&fingerprint.as_str())
         && !matches!(
@@ -517,16 +567,11 @@ fn valid_xray_pinned_peer_sha256(value: Option<&Value>) -> bool {
             }
             let pin = pin.replace(':', "");
             pin.len() == 64
-                && pin
-                    .as_bytes()
-                    .as_chunks::<2>()
-                    .0
-                    .iter()
-                    .all(|pair| {
-                        std::str::from_utf8(pair)
-                            .ok()
-                            .is_some_and(|byte| u8::from_str_radix(byte, 16).is_ok())
-                    })
+                && pin.as_bytes().as_chunks::<2>().0.iter().all(|pair| {
+                    std::str::from_utf8(pair)
+                        .ok()
+                        .is_some_and(|byte| u8::from_str_radix(byte, 16).is_ok())
+                })
         })
     })
 }
@@ -569,15 +614,13 @@ fn valid_xray_ech_server_keys(value: Option<&Value>) -> bool {
             if bytes.len() - offset < 4 {
                 return false;
             }
-            let key_length =
-                u16::from_be_bytes([bytes[offset], bytes[offset + 1]]) as usize;
+            let key_length = u16::from_be_bytes([bytes[offset], bytes[offset + 1]]) as usize;
             offset += 2;
             if bytes.len() - offset < key_length + 2 {
                 return false;
             }
             offset += key_length;
-            let config_length =
-                u16::from_be_bytes([bytes[offset], bytes[offset + 1]]) as usize;
+            let config_length = u16::from_be_bytes([bytes[offset], bytes[offset + 1]]) as usize;
             offset += 2;
             if bytes.len() - offset < config_length {
                 return false;
@@ -678,12 +721,13 @@ fn valid_xray_tls_config(value: &Value) -> bool {
                 })
             })
         })
+        && value.get("echSockopt").is_none_or(valid_xray_sockopt)
         && value
-            .get("echSockopt")
-            .is_none_or(valid_xray_sockopt)
-        && value.get("alpn").and_then(Value::as_array).is_none_or(|items| {
-            !items.iter().any(|item| item.as_str() == Some("fromMitm")) || items.len() == 1
-        })
+            .get("alpn")
+            .and_then(Value::as_array)
+            .is_none_or(|items| {
+                !items.iter().any(|item| item.as_str() == Some("fromMitm")) || items.len() == 1
+            })
 }
 
 fn valid_xray_header_custom(settings: &Value, tcp: bool) -> bool {
@@ -1284,12 +1328,12 @@ fn valid_xray_tcp_settings(value: &Value) -> bool {
             "none" => has_only_keys(header, &["type"]),
             "http" => {
                 has_only_keys(header, &["type", "request", "response"])
-                    && header.get("request").is_none_or(|request| {
-                        valid_xray_http_auth_section(request, false)
-                    })
-                    && header.get("response").is_none_or(|response| {
-                        valid_xray_http_auth_section(response, true)
-                    })
+                    && header
+                        .get("request")
+                        .is_none_or(|request| valid_xray_http_auth_section(request, false))
+                    && header
+                        .get("response")
+                        .is_none_or(|response| valid_xray_http_auth_section(response, true))
             }
             _ => false,
         }
@@ -1457,9 +1501,9 @@ fn parse_xray_stream_settings(
             }
             let headers = settings.get("headers");
             if headers.is_some_and(|headers| {
-                headers.as_object().is_none_or(|map| {
-                    map.values().any(|value| !value.is_string())
-                })
+                headers
+                    .as_object()
+                    .is_none_or(|map| map.values().any(|value| !value.is_string()))
             }) {
                 return None;
             }
@@ -1524,15 +1568,10 @@ fn parse_xray_stream_settings(
                 ]
                 .iter()
                 .any(|key| {
-                    settings
-                        .get(*key)
-                        .is_some_and(|value| {
-                            value
-                                .as_u64()
-                                .is_none_or(|number| number > u32::MAX as u64)
-                        })
-                })
-                    || !optional_string(settings.get("seed"))
+                    settings.get(*key).is_some_and(|value| {
+                        value.as_u64().is_none_or(|number| number > u32::MAX as u64)
+                    })
+                }) || !optional_string(settings.get("seed"))
                 {
                     return None;
                 }
@@ -1546,11 +1585,7 @@ fn parse_xray_stream_settings(
                     .get("maxSendingWindow")
                     .and_then(Value::as_u64)
                     .unwrap_or(2_097_152);
-                if mtu < 21
-                    || !(10..=1000).contains(&tti)
-                    || cwnd < 1
-                    || max_window / mtu == 0
-                {
+                if mtu < 21 || !(10..=1000).contains(&tti) || cwnd < 1 || max_window / mtu == 0 {
                     return None;
                 }
                 // Keep the complete typed object intact; individual adapters can
@@ -1571,7 +1606,11 @@ fn parse_xray_stream_settings(
                 return None;
             }
             let settings = object.get("grpcSettings")?;
-            let int32_fields = ["idle_timeout", "health_check_timeout", "initial_windows_size"];
+            let int32_fields = [
+                "idle_timeout",
+                "health_check_timeout",
+                "initial_windows_size",
+            ];
             if !optional_string(settings.get("serviceName"))
                 || !optional_string(settings.get("authority"))
                 || !optional_string(settings.get("user_agent"))
@@ -1579,7 +1618,9 @@ fn parse_xray_stream_settings(
                 || !optional_bool(settings.get("permit_without_stream"))
                 || int32_fields.iter().any(|key| {
                     settings.get(*key).is_some_and(|value| {
-                        value.as_i64().is_none_or(|number| i32::try_from(number).is_err())
+                        value
+                            .as_i64()
+                            .is_none_or(|number| i32::try_from(number).is_err())
                     })
                 })
                 || !has_only_keys(
@@ -1647,9 +1688,10 @@ fn parse_xray_stream_settings(
             }
             if let Some(headers) = settings.get("headers") {
                 let headers = headers.as_object()?;
-                if headers.iter().any(|(key, value)| {
-                    key.eq_ignore_ascii_case("host") || !value.is_string()
-                }) {
+                if headers
+                    .iter()
+                    .any(|(key, value)| key.eq_ignore_ascii_case("host") || !value.is_string())
+                {
                     return None;
                 }
             }
@@ -2156,9 +2198,10 @@ fn parse_xray_stream_settings(
                             .map_or(true, |bytes| bytes.len() != 32)
                     })
                 || !valid_xray_tls_fingerprint(settings.get("fingerprint"), true)
-                || settings.get("spiderX").and_then(Value::as_str).is_some_and(|path| {
-                    !path.is_empty() && !path.starts_with('/')
-                })
+                || settings
+                    .get("spiderX")
+                    .and_then(Value::as_str)
+                    .is_some_and(|path| !path.is_empty() && !path.starts_with('/'))
                 || settings
                     .get("mldsa65Verify")
                     .and_then(Value::as_str)
@@ -2171,11 +2214,7 @@ fn parse_xray_stream_settings(
             {
                 return None;
             }
-            push_string_option(
-                &mut entries,
-                "pbk",
-                reality_public_key,
-            );
+            push_string_option(&mut entries, "pbk", reality_public_key);
             push_string_option(&mut entries, "sid", settings.get("shortId"));
             push_string_option(&mut entries, "sni", settings.get("serverName"));
             push_string_option(&mut entries, "fp", settings.get("fingerprint"));
@@ -3040,8 +3079,13 @@ mod finalmask_schema_tests {
             }
         });
         let parsed = parse_xray(&source).expect("valid Xray TLS settings");
-        let tls = parsed.option("xrayTlsSettings").expect("preserved TLS settings");
-        assert_eq!(parsed.option("pcs"), Some(&serde_json::json!(format!("{sha256},{sha256}"))));
+        let tls = parsed
+            .option("xrayTlsSettings")
+            .expect("preserved TLS settings");
+        assert_eq!(
+            parsed.option("pcs"),
+            Some(&serde_json::json!(format!("{sha256},{sha256}")))
+        );
         assert_eq!(tls["echServerKeys"], ech_server_keys);
         assert_eq!(tls["echConfigList"], ech_config_list);
         assert_eq!(tls["echSockopt"], serde_json::json!({"mark": 1234}));
@@ -3049,27 +3093,45 @@ mod finalmask_schema_tests {
         for (key, invalid_value) in [
             ("fingerprint", serde_json::json!("not-a-real-fingerprint")),
             ("fingerprint", serde_json::json!("random")),
-            ("pinnedPeerCertSha256", serde_json::json!("not-a-sha256-pin")),
+            (
+                "pinnedPeerCertSha256",
+                serde_json::json!("not-a-sha256-pin"),
+            ),
             ("echServerKeys", serde_json::json!("not base64!")),
             ("echServerKeys", serde_json::json!("AAAA")),
             ("echConfigList", serde_json::json!("not base64!")),
             ("echSockopt", serde_json::json!({"mark": "bad"})),
-            ("certificates", serde_json::json!([{"certificate": "not-an-array"}])),
+            (
+                "certificates",
+                serde_json::json!([{"certificate": "not-an-array"}]),
+            ),
             ("certificates", serde_json::json!([{"ocspStapling": -1}])),
-            ("certificates", serde_json::json!([{"oneTimeLoading": "yes"}])),
+            (
+                "certificates",
+                serde_json::json!([{"oneTimeLoading": "yes"}]),
+            ),
             ("certificates", serde_json::json!([{"certificateFile": 7}])),
             ("certificates", serde_json::json!([{"key": ["valid", 7]}])),
             ("certificates", serde_json::json!([{"usage": false}])),
-            ("certificates", serde_json::json!([{"ocspStapling": "3600"}])),
+            (
+                "certificates",
+                serde_json::json!([{"ocspStapling": "3600"}]),
+            ),
             ("certificates", serde_json::json!([{"buildChain": 1}])),
             ("enableSessionResumption", serde_json::json!("yes")),
             ("disableSystemRoot", serde_json::json!(0)),
             ("rejectUnknownSni", serde_json::json!("false")),
             ("useSystemCA", serde_json::json!("true")),
-            ("verifyPeerCertByName", serde_json::json!(["name.fixture.invalid"])),
+            (
+                "verifyPeerCertByName",
+                serde_json::json!(["name.fixture.invalid"]),
+            ),
             ("alpn", serde_json::json!(["h2", 7])),
             ("curvePreferences", serde_json::json!(["X25519", false])),
-            ("echConfigList", serde_json::json!("example.invalid+ftp://dns.invalid")),
+            (
+                "echConfigList",
+                serde_json::json!("example.invalid+ftp://dns.invalid"),
+            ),
             ("alpn", serde_json::json!(["h2", "fromMitm"])),
             ("allowInsecure", serde_json::json!(true)),
         ] {
@@ -3090,7 +3152,10 @@ mod finalmask_schema_tests {
 
         let mut reality = source.clone();
         reality["streamSettings"]["security"] = serde_json::json!("reality");
-        reality["streamSettings"].as_object_mut().expect("stream settings object").remove("tlsSettings");
+        reality["streamSettings"]
+            .as_object_mut()
+            .expect("stream settings object")
+            .remove("tlsSettings");
         reality["streamSettings"]["realitySettings"] = serde_json::json!({
             "publicKey": reality_public_key,
             "shortId": "0123456789abcdef",
@@ -3100,8 +3165,14 @@ mod finalmask_schema_tests {
             "mldsa65Verify": mldsa65_verify
         });
         let parsed_reality = parse_xray(&reality).expect("valid Xray REALITY settings");
-        assert_eq!(parsed_reality.option("pbk"), Some(&serde_json::json!(reality_public_key)));
-        assert_eq!(parsed_reality.option("sid"), Some(&serde_json::json!("0123456789abcdef")));
+        assert_eq!(
+            parsed_reality.option("pbk"),
+            Some(&serde_json::json!(reality_public_key))
+        );
+        assert_eq!(
+            parsed_reality.option("sid"),
+            Some(&serde_json::json!("0123456789abcdef"))
+        );
 
         let mut password_alias = reality.clone();
         password_alias["streamSettings"]["realitySettings"]["password"] =
@@ -3119,13 +3190,19 @@ mod finalmask_schema_tests {
 
         for (key, invalid_value) in [
             ("publicKey", serde_json::json!("not-base64")),
-            ("publicKey", serde_json::json!(URL_SAFE_NO_PAD.encode([1_u8; 31]))),
+            (
+                "publicKey",
+                serde_json::json!(URL_SAFE_NO_PAD.encode([1_u8; 31])),
+            ),
             ("shortId", serde_json::json!("xyz")),
             ("shortId", serde_json::json!("0123456789abcdef0")),
             ("fingerprint", serde_json::json!("unknown")),
             ("fingerprint", serde_json::json!("unsafe")),
             ("spiderX", serde_json::json!("relative/path")),
-            ("mldsa65Verify", serde_json::json!(URL_SAFE_NO_PAD.encode([0_u8; 32]))),
+            (
+                "mldsa65Verify",
+                serde_json::json!(URL_SAFE_NO_PAD.encode([0_u8; 32])),
+            ),
         ] {
             let mut invalid = reality.clone();
             invalid["streamSettings"]["realitySettings"][key] = invalid_value;
@@ -3189,8 +3266,7 @@ mod finalmask_schema_tests {
         let mut direct_host_wins = websocket.clone();
         direct_host_wins["streamSettings"]["wsSettings"]["host"] =
             serde_json::json!("direct.fixture.invalid");
-        let parsed = parse_xray(&direct_host_wins)
-            .expect("direct WebSocket host takes precedence");
+        let parsed = parse_xray(&direct_host_wins).expect("direct WebSocket host takes precedence");
         assert_eq!(
             parsed.option("host"),
             Some(&serde_json::json!("direct.fixture.invalid"))
@@ -3285,7 +3361,6 @@ mod finalmask_schema_tests {
         }
     }
 
-
     #[test]
     fn xray_raw_tcp_header_authenticator_schema_follows_v26_11_9() {
         let base = serde_json::json!({
@@ -3334,13 +3409,12 @@ mod finalmask_schema_tests {
             parsed.option("headerType"),
             Some(&serde_json::json!("http"))
         );
-        assert_eq!(
-            parsed.option("path"),
-            Some(&serde_json::json!("/,/health"))
-        );
+        assert_eq!(parsed.option("path"), Some(&serde_json::json!("/,/health")));
         assert_eq!(
             parsed.option("host"),
-            Some(&serde_json::json!("front.fixture.invalid,backup.fixture.invalid"))
+            Some(&serde_json::json!(
+                "front.fixture.invalid,backup.fixture.invalid"
+            ))
         );
         assert_eq!(
             parsed.option("xrayTcpSettings"),
@@ -3362,8 +3436,7 @@ mod finalmask_schema_tests {
 
         let mut empty_settings = base.clone();
         empty_settings["streamSettings"]["tcpSettings"] = serde_json::json!({});
-        let parsed = parse_xray(&empty_settings)
-            .expect("empty TCP settings use upstream defaults");
+        let parsed = parse_xray(&empty_settings).expect("empty TCP settings use upstream defaults");
         assert_eq!(
             parsed.option("xrayTcpSettings"),
             Some(&empty_settings["streamSettings"]["tcpSettings"])
@@ -3409,5 +3482,4 @@ mod finalmask_schema_tests {
             assert!(parse_xray(&removed).is_none(), "{removed_network}");
         }
     }
-
 }
