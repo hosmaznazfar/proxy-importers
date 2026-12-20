@@ -169,3 +169,24 @@ Step 20 test-fixture correction: the valid Hysteria v1 port list now exercises t
 
 
 Step 19 correction: ECH options are optional; Hysteria v1/v2 configurations without an `ech-opts` object continue to be accepted. The initial helper incorrectly treated absence as invalid; this follow-up restores the documented optional behavior. Test formatting was also normalized. Maintainer verification remains pending.
+
+
+### Mihomo TUIC v4/v5 schema validation
+
+TUIC v4 token authentication and TUIC v5 UUID/password authentication are now distinguished and mutually exclusive. Positive integer timing/packet/stream limits, boolean flags, UDP relay mode, congestion-controller, and BBR profile values are validated. The v4 token is retained as identity metadata. This is source validation only; QUIC/TLS runtime behavior is not activated or certified.
+
+### Mihomo Snell generation-aware validation
+
+Snell version values are constrained to 1–6. The importer enforces v6-only userkey/mode fields, UDP support from v3, reuse from v4, v6 mode enums, and typed obfuscation metadata including ALPN arrays and obfuscation version. HTTP/TLS obfuscation is rejected for v6. No Snell server or runtime compatibility is inferred.
+
+### Mihomo Mieru validation
+
+Mieru port and port-range are mutually exclusive; ranges are ascending nonzero uint16 pairs. Transport, multiplexing, and handshake-mode enums are validated, and traffic-pattern is bounded and Base64-checked while remaining opaque. Its binary semantics and runtime behavior are not interpreted.
+
+### Mihomo SSH validation
+
+SSH username/password and private-key fields are type-checked; a private-key passphrase requires a non-empty key. Host-key and host-key-algorithms are bounded string sequences, with an empty host-key list retained as the documented accept-all setting. No connection or cryptographic host-key verification is performed.
+
+### Mihomo OpenVPN validation
+
+OpenVPN requires a non-empty CA and exactly one complete authentication mode: username/password or client certificate/private-key. Protocol, TLS static-key exclusivity, key-direction dependency, timing fields, UDP flag, cipher/auth types, and data-cipher list types are checked. Sensitive certificate/key data remains inert source configuration; no tunnel is started.
