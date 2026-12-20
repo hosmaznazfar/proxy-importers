@@ -1416,6 +1416,14 @@ fn valid_ssh_fields(v: &Value) -> Option<()> {
     {
         return None;
     }
+    let has_password = v.get("password").and_then(Value::as_str).is_some_and(|value| !value.trim().is_empty());
+    let has_private_key = v.get("private-key").and_then(Value::as_str).is_some_and(|value| !value.trim().is_empty());
+    if !has_password && !has_private_key {
+        return None;
+    }
+    if v.get("username").and_then(Value::as_str).is_some_and(|value| value.trim().is_empty()) {
+        return None;
+    }
     for key in ["host-key", "host-key-algorithms"] {
         if let Some(value) = v.get(key) {
             let items = value.as_sequence()?;
