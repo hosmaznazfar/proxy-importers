@@ -259,7 +259,7 @@ fn parse_url_with_hysteria_ports(
     if !matches!(scheme.to_ascii_lowercase().as_str(), "hysteria2" | "hy2") {
         return parse(input).map(|url| (url, None));
     }
-    let authority_end = remainder.find(['/', '?', '#']).unwrap_or(remainder.len());
+    let authority_end = remainder.find(|character| matches!(character, '/' | '?' | '#')).unwrap_or(remainder.len());
     let authority = &remainder[..authority_end];
     let suffix = &remainder[authority_end..];
     let (userinfo, host_port) = authority
