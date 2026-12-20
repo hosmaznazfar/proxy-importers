@@ -1099,7 +1099,7 @@ fn valid_singbox_openconnect_mobile(value: &Value) -> bool {
         &["platform_version", "device_type", "device_unique_id"],
     ) && ["platform_version", "device_type", "device_unique_id"]
         .iter()
-        .all(|key| options.get(*key).and_then(Value::as_str).is_some_and(|item| !item.is_empty()))
+        .all(|key| options.get(*key).is_some_and(Value::is_string))
 }
 
 fn valid_singbox_openconnect_tls(value: &Value) -> bool {
