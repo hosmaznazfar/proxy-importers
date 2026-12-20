@@ -535,6 +535,11 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         push_string_option(&mut entries, "scy", v.get("cipher"));
         push_string_option(&mut entries, "aid", v.get("alterId"));
     }
+    if v.get("network").and_then(Value::as_str) == Some("mekya")
+        && v.get("mekya-opts").is_none()
+    {
+        return None;
+    }
     if let Some(network) = v.get("network").and_then(Value::as_str) {
         set_transport_type(&mut entries, protocol, network)?;
     }
