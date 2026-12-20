@@ -1395,10 +1395,10 @@ mod tests {
         let parsed = parse_profile_detailed(valid).unwrap();
         assert_eq!(parsed.nodes.len(), 2);
         assert!(parsed.skipped.is_empty());
-        assert!(parsed.nodes[0].option("plugin").unwrap().contains("restls;"));
-        assert!(parsed.nodes[0].option("plugin").unwrap().contains("version-hint=tls13"));
-        assert!(parsed.nodes[1].option("plugin").unwrap().contains("jls;"));
-        assert!(parsed.nodes[1].option("plugin").unwrap().contains("alpn=h2,http/1.1"));
+        assert!(parsed.nodes[0].option("plugin").and_then(serde_json::Value::as_str).unwrap().contains("restls;"));
+        assert!(parsed.nodes[0].option("plugin").and_then(serde_json::Value::as_str).unwrap().contains("version-hint=tls13"));
+        assert!(parsed.nodes[1].option("plugin").and_then(serde_json::Value::as_str).unwrap().contains("jls;"));
+        assert!(parsed.nodes[1].option("plugin").and_then(serde_json::Value::as_str).unwrap().contains("alpn=h2,http/1.1"));
 
         for fields in [
             "host: tls.fixture.invalid\n      password: synthetic\n      unexpected: true",
