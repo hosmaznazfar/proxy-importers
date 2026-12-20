@@ -239,3 +239,44 @@ The TUIC, Snell, Mieru, SSH, and OpenVPN validators added in steps 21–25 are n
 ## Mihomo regression fixture correction
 
 The Mieru and OpenVPN validator regression tests now build each case without duplicate YAML mapping keys. Mieru cases that supply an invalid transport no longer inherit a second `transport` key; other cases retain a valid baseline transport. OpenVPN cases that explicitly exercise authentication fields no longer inherit duplicate username/password keys; unrelated TLS and option cases retain a valid baseline username/password pair. This ensures each negative case reaches the importer validation logic rather than failing YAML decoding first.
+
+
+## 12. Mihomo VLESS XHTTP transport fields
+
+Primary references: [Mihomo VLESS outbound](https://wiki.metacubex.one/en/config/proxies/vless/) and [Mihomo transport configuration](https://wiki.metacubex.one/en/config/proxies/transport/).
+
+- XHTTP is documented for VLESS only. The importer rejects XHTTP transport options on VMess rather than interpreting them as a generic transport.
+- The importer validates mode against the documented `auto`, `stream-one`, `stream-up`, and `packet-up` values; validates the optional per-stream receive-buffer as a non-negative signed-32-bit value; and validates headers as string-valued mappings.
+- Host, path, mode, receive-buffer and headers are preserved as structured options. This is source-schema validation, not a claim that a destination adapter supports each field.
+
+## 13. Mihomo REALITY ML-KEM and ECH fields
+
+Primary reference: [Mihomo TLS configuration](https://wiki.metacubex.one/en/config/proxies/tls/).
+
+- REALITY `support-x25519mlkem768` is an optional boolean and is retained alongside the public key, short ID and server name.
+- ECH `enable` is boolean; `config` and `query-server-name` are strings. A supplied non-empty config must be Base64-decodable; empty config remains valid for DNS resolution.
+- ECH validation is applied to VLESS/VMess as well as Hysteria/Hysteria2. Structural Base64 validation does not parse the ECHConfigList or prove handshake compatibility.
+
+## 14. Mihomo Shadowsocks Restls and JLS plugins
+
+Primary references: [Mihomo Shadowsocks plugin configuration](https://wiki.metacubex.one/en/config/proxies/ss/) and [Mihomo TLS configuration](https://wiki.metacubex.one/en/config/proxies/tls/).
+
+- The plugin allowlist documents Restls and JLS. Restls accepts host/password plus optional version-hint and restls-script; JLS accepts host/username/password and an optional ALPN string sequence.
+- The importer validates the option envelope and required credential/host fields, then retains the plugin settings in the existing plugin option representation. It does not execute or install a plugin.
+- Unsupported plugin names or unknown option keys remain fail-closed. Plugin values remain sensitive source metadata.
+
+## 15. Mihomo WireGuard multi-peer schema
+
+Primary reference: [Mihomo WireGuard outbound](https://wiki.metacubex.one/en/config/proxies/wg/).
+
+- Full syntax keeps the interface private key and local addresses at the top level and stores endpoint, port, public key, allowed IPs, optional preshared key and optional reserved bytes per peer.
+- When peers are supplied, the importer validates a bounded non-empty peer list, each endpoint/key/allowed-IP list, optional preshared key, and reserved bytes (three byte values or the documented string form). Duplicate allowed-IP sets are rejected.
+- The first peer supplies the standalone node's representative server/port/identity; the complete peer array remains preserved as structured source metadata. This is necessarily a lossy convenience projection for consumers that only understand one endpoint. It is not a full WireGuard profile executor and must not be mistaken for per-peer runtime compatibility.
+
+## 16. Mihomo VLESS/VMess protocol-specific fields
+
+Primary references: [Mihomo VLESS outbound](https://wiki.metacubex.one/en/config/proxies/vless/) and [Mihomo VMess outbound](https://wiki.metacubex.one/en/config/proxies/vmess/).
+
+- VLESS flow is limited to the documented `xtls-rprx-vision`; its optional encryption field remains a string.
+- VMess cipher is checked against the documented methods, alterId is an unsigned 16-bit value when supplied, and global-padding/authenticated-length are booleans. VLESS-only flow/encryption fields are rejected on VMess and VMess-only fields are rejected on VLESS.
+- Both protocols validate packet-encoding as empty/raw, `packetaddr`, or `xudp`. Values remain source options; no downstream protocol implementation is inferred.
