@@ -1780,3 +1780,41 @@ IndexId and child references are intentionally not imported; preserving them as 
 | 1020 | Documentation | Record exact SSR URI behavior and unsupported execution. |
 
 No SSR protocol/obfuscation plugin or Over-TLS transport is executed by the importer.
+
+
+## Step 36 — Shadowsocks SIP003 plugin option parsing (Steps 1021–1050, 2026-12-20)
+
+**Status:** implementation and regression coverage committed; local maintainer verification pending.
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 1021 | SIP002/SIP003 source | Audit official plugin query syntax and escaping rules. |
+| 1022 | Query decoding | Percent-decode query components once. |
+| 1023 | Plus semantics | Preserve literal plus as plus in URI query values. |
+| 1024 | Raw plugin | Retain complete original plugin query value. |
+| 1025 | Plugin name | Parse first segment as plugin name. |
+| 1026 | Option segments | Split on unescaped semicolons. |
+| 1027 | Key/value split | Split option on first unescaped equals. |
+| 1028 | Bare flags | Preserve bare option as boolean true. |
+| 1029 | Escaped colon | Unescape escaped colon. |
+| 1030 | Escaped semicolon | Preserve semicolon inside option value. |
+| 1031 | Escaped equals | Preserve equals inside option value. |
+| 1032 | Escaped backslash | Preserve literal backslash. |
+| 1033 | Plugin name escaping | Unescape plugin name safely. |
+| 1034 | Option key escaping | Unescape option key safely. |
+| 1035 | Option value escaping | Unescape option value safely. |
+| 1036 | Ordered options | Preserve plugin option order in structured array. |
+| 1037 | Duplicate options | Preserve duplicate keys and values. |
+| 1038 | Repeated plugin query | Preserve each plugin query entry. |
+| 1039 | Empty plugin | Reject empty plugin name. |
+| 1040 | Empty option | Reject empty option segment. |
+| 1041 | Empty key | Reject empty option key. |
+| 1042 | Dangling escape | Reject trailing backslash. |
+| 1043 | Unknown escape | Reject unsupported escape sequences. |
+| 1044 | URI escaping | Decode percent-encoded delimiters before plugin grammar parsing. |
+| 1045 | Fragment | Keep existing SS display-name decoding. |
+| 1046 | Credentials | Keep SIP002 Base64URL/plain userinfo parsing unchanged. |
+| 1047 | Plugin compatibility | Preserve opaque plugin name/options without claiming plugin runtime support. |
+| 1048 | No execution | Never load or execute plugin binaries. |
+| 1049 | Regression | Cover escaped options, literal plus and malformed escapes. |
+| 1050 | Documentation | Record SIP002/SIP003 parser boundary. |
