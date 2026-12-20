@@ -3385,6 +3385,11 @@ fn valid_singbox_origin_ca_http_tls(value: Option<&Value>) -> bool {
 }
 
 
+pub(super) fn valid_singbox_http_client_definition(value: &Value) -> bool {
+    value.get("tag").and_then(Value::as_str).is_some_and(|tag| !tag.trim().is_empty())
+        && valid_singbox_http_client_options(Some(value))
+}
+
 pub(super) fn valid_singbox_acme_certificate_provider(value: &Value) -> bool {
     let allowed = [
         "type", "tag", "domain", "data_directory", "default_server_name", "email",
