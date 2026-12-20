@@ -586,3 +586,8 @@ SIP008 root and server custom fields are now retained in the archived profile. O
 ## Standard VMess URI support — Steps 1081–1110 (2026-12-20)
 
 VMess share-link parsing now accepts standard `vmess://uuid@host:port` URI links alongside legacy Base64 JSON. It preserves query/fragment options, separates VMess encryption from transport security, and applies v2rayN's `auto` fallback for missing/unknown encryption while retaining unknown source values. Local maintainer verification pending. Implementation and regression: `7022ad2d`.
+
+
+## VLESS URI normalization — Steps 1111–1140 (2026-12-20)
+
+VLESS share links now receive v2rayN-compatible defaults for encryption, network type, raw/KCP header, WS/HTTPUpgrade/XHTTP path and gRPC mode. Transport type aliases and canonical service/authority/KCP/XHTTP options are added while original query entries remain preserved. Unknown network types fall back to raw with source_type retained. Local maintainer verification pending. Implementation: `104ee71a`; borrow-safe normalization correction: `0394b750`.
