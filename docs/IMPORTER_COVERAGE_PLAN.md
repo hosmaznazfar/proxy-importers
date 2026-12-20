@@ -2316,3 +2316,41 @@ This adds source URI compatibility only; it does not certify the destination cor
 | 1438 | Adapter boundary | Do not claim destination Naive engine support. |
 | 1439 | Runtime boundary | Do not connect or test endpoint. |
 | 1440 | Documentation | Record URI and userinfo behavior. |
+
+
+## Step 50 — Juicity URI schema and TLS options (Steps 1441–1470, 2026-12-20)
+
+**Status:** implementation and regression coverage committed; local maintainer verification pending.
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 1441 | Official source | Audit Juicity README/link and client config. |
+| 1442 | URI shape | Parse uuid:password@host:port. |
+| 1443 | UUID | Require canonical UUID syntax. |
+| 1444 | Password | Require non-empty password. |
+| 1445 | Identity | Store UUID in identity. |
+| 1446 | Secret | Store password in SecretString. |
+| 1447 | Port | Require explicit nonzero uint16 port. |
+| 1448 | Congestion default | Default congestion_control to bbr. |
+| 1449 | BBR | Accept bbr. |
+| 1450 | Cubic | Accept cubic. |
+| 1451 | NewReno | Accept new_reno. |
+| 1452 | Unknown congestion | Reject unsupported congestion controller. |
+| 1453 | SNI | Preserve sni. |
+| 1454 | Peer alias | Map peer to sni when explicit sni is absent. |
+| 1455 | SNI precedence | Explicit non-empty sni wins over peer. |
+| 1456 | Allow insecure | Validate allow_insecure as 0/1. |
+| 1457 | Secure default | Normalize missing/0 to insecure=false. |
+| 1458 | Insecure | Normalize 1 to insecure=true. |
+| 1459 | Certificate pin | Preserve pinned_certchain_sha256. |
+| 1460 | Base64 pin | Accept Base64 32-byte digest. |
+| 1461 | URL-safe pin | Accept URL-safe Base64 32-byte digest. |
+| 1462 | Hex pin | Accept 64-character hexadecimal digest. |
+| 1463 | Invalid pin | Reject malformed digest. |
+| 1464 | Query | Preserve other source query fields and repeats. |
+| 1465 | Percent encoding | Decode values once and preserve literal plus. |
+| 1466 | Fragment | Preserve display name. |
+| 1467 | IPv6 | Preserve bracketed IPv6 authority. |
+| 1468 | Runtime boundary | Do not connect or verify certificate chain. |
+| 1469 | Regression | Cover credentials, defaults, pin and aliases. |
+| 1470 | Documentation | Record exact Juicity link behavior. |
