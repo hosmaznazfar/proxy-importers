@@ -2009,6 +2009,32 @@ fn valid_xhttp_headers(value: Option<&Value>) -> bool {
     })
 }
 
+fn valid_xhttp_range(value: &str, require_positive: bool) -> bool {
+    if value.trim().is_empty() {
+        return true;
+    }
+    let parts = value.split('-').collect::<Vec<_>>();
+    let (minimum, maximum) = match parts.as_slice() {
+        [single] => {
+            let Ok(number) = single.trim().parse::<i64>() else {
+                return false;
+            };
+            (number, number)
+        }
+        [minimum, maximum] => {
+            let (Ok(minimum), Ok(maximum)) = (
+                minimum.trim().parse::<i64>(),
+                maximum.trim().parse::<i64>(),
+            ) else {
+                return false;
+            };
+            (minimum, maximum)
+        }
+        _ => return false,
+    };
+    minimum >= 0 && maximum >= minimum && (!require_positive || maximum > 0)
+}
+
 fn valid_xhttp_reuse_settings(value: &Value) -> Option<()> {
     if value.is_null() {
         return Some(());
@@ -2033,7 +2059,9 @@ fn valid_xhttp_reuse_settings(value: &Value) -> Option<()> {
         "h-max-request-times",
         "h-max-reusable-secs",
     ] {
-        if value.get(key).is_some_and(|item| !item.is_string()) {
+        if value.get(key).is_some_and(|item| {
+            item.as_str().is_none_or(|range| !valid_xhttp_range(range, false))
+        }) {
             return None;
         }
     }
@@ -2090,6 +2118,19 @@ fn valid_xhttp_download_settings(value: &Value) -> Option<()> {
         "client-fingerprint",
     ] {
         if value.get(key).is_some_and(|item| !item.is_string()) {
+            return None;
+        }
+    }
+    for (key, positive) in [
+        ("x-padding-bytes", false),
+        ("uplink-chunk-size", false),
+        ("sc-max-each-post-bytes", true),
+        ("sc-min-posts-interval-ms", true),
+        ("session-length", true),
+    ] {
+        if value.get(key).is_some_and(|item| {
+            item.as_str().is_none_or(|range| !valid_xhttp_range(range, positive))
+        }) {
             return None;
         }
     }
@@ -2210,6 +2251,16 @@ fn valid_xhttp_options(value: &Value) -> Option<()> {
             .get("x-padding-method")
             .and_then(Value::as_str)
             .is_some_and(|method| !matches!(method, "repeat-x" | "tokenish"))
+        || value
+            .get("session-table")
+            .and_then(Value::as_str)
+            .is_some_and(|table| {
+                !matches!(
+                    table,
+                    "" | "uuid" | "ALPHABET" | "Alphabet" | "BASE36" | "Base62" | "HEX"
+                        | "alphabet" | "base36" | "hex" | "number"
+                )
+            })
         || value
             .get("session-placement")
             .and_then(Value::as_str)
