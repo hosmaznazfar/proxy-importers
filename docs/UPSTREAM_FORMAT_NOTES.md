@@ -365,3 +365,12 @@ Primary reference: [Mihomo TLS configuration](https://wiki.metacubex.one/en/conf
 
 - `client-fingerprint` is restricted to the documented values `chrome`, `firefox`, `safari`, `iOS`, `android`, `edge`, `360`, `qq`, and `random`.
 - The normalized `fp` option preserves the selected spelling. This does not generate a browser fingerprint or establish TLS compatibility.
+
+
+## 27. Mihomo ShadowTLS nested TLS dependency
+
+Primary reference: [Mihomo TLS configuration](https://wiki.metacubex.one/en/config/proxies/tls/).
+
+- `shadow-tls-opts` is accepted only on the documented VLESS/VMess/Trojan paths and requires TLS to be enabled.
+- The object accepts only version and password; version is constrained to 1–3 (numeric or documented v1/v2/v3 spelling) and password must be non-empty.
+- The complete nested object remains preserved. No ShadowTLS handshake or destination-core support is implied.
