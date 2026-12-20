@@ -357,3 +357,11 @@ Primary reference: [Mihomo TLS configuration](https://wiki.metacubex.one/en/conf
 - `name-cert-verify` must be a string and remains distinct from SNI.
 - Client `certificate` and `private-key` must be supplied together as non-empty strings; PEM contents and filesystem paths are both retained as source values.
 - The importer does not read paths, parse PEM, verify certificate/key correspondence, or activate mTLS.
+
+
+## 26. Mihomo client TLS fingerprint enum
+
+Primary reference: [Mihomo TLS configuration](https://wiki.metacubex.one/en/config/proxies/tls/).
+
+- `client-fingerprint` is restricted to the documented values `chrome`, `firefox`, `safari`, `iOS`, `android`, `edge`, `360`, `qq`, and `random`.
+- The normalized `fp` option preserves the selected spelling. This does not generate a browser fingerprint or establish TLS compatibility.
