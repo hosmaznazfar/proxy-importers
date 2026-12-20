@@ -289,7 +289,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     if v.get("client-fingerprint").is_some_and(|value| {
         let supported_protocol = matches!(
             protocol,
-            Protocol::Vless | Protocol::Vmess | Protocol::Trojan | Protocol::AnyTls | Protocol::Snell
+            Protocol::Vless | Protocol::Vmess | Protocol::Trojan | Protocol::AnyTls | Protocol::Snell | Protocol::TrustTunnel
         ) || (protocol == Protocol::Shadowsocks
             && v.get("plugin").and_then(Value::as_str).is_some_and(|plugin| {
                 matches!(plugin, "shadow-tls" | "restls" | "jls")
@@ -1418,6 +1418,41 @@ fn valid_ssh_fields(v: &Value) -> Option<()> {
     Some(())
 }
 
+fn valid_trusttunnel_fields(v: &Value) -> Option<()> {
+    if v.get("quic").is_some_and(|value| !value.is_bool())
+        || v.get("congestion-controller").is_some_and(|value| {
+            value.as_str().is_none_or(|controller| {
+                !matches!(controller, "cubic" | "new_reno" | "bbr")
+            })
+        })
+        || v.get("bbr-profile").is_some_and(|value| {
+            value.as_str().is_none_or(|profile| {
+                !matches!(profile, "standard" | "conservative" | "aggressive")
+            })
+        })
+    {
+        return None;
+    }
+    for key in ["max-connections", "min-streams", "max-streams"] {
+        if v.get(key).is_some_and(|value| {
+            value.as_u64().is_none_or(|number| number > u32::MAX as u64)
+        }) {
+            return None;
+        }
+    }
+    for key in ["max-connections", "min-streams"] {
+        if v.get(key).is_some_and(|value| value.as_u64() == Some(0)) {
+            return None;
+        }
+    }
+    if v.get("max-streams").is_some()
+        && (v.get("max-connections").is_some() || v.get("min-streams").is_some())
+    {
+        return None;
+    }
+    Some(())
+}
+
 fn valid_openvpn_fields(v: &Value) -> Option<()> {
     for key in [
         "ca",
@@ -1593,6 +1628,7 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
         Protocol::Mieru => valid_mieru_fields(v)?,
         Protocol::Ssh => valid_ssh_fields(v)?,
         Protocol::OpenVpn => valid_openvpn_fields(v)?,
+        Protocol::TrustTunnel => valid_trusttunnel_fields(v)?,
         _ => {}
     }
     if p == Protocol::OpenVpn
