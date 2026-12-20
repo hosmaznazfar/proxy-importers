@@ -3222,6 +3222,149 @@ pub(super) fn parse_singbox(v: &Value) -> Option<ProxyNode> {
     Some(node(p, server, port, name, identity, secret, e))
 }
 
+
+pub(super) fn valid_singbox_cloudflare_origin_ca_provider(value: &Value) -> bool {
+    let allowed = [
+        "type", "tag", "domain", "data_directory", "api_token", "origin_ca_key",
+        "request_type", "requested_validity", "http_client",
+    ];
+    if !has_only_keys(value, &allowed)
+        || value.get("type").and_then(Value::as_str) != Some("cloudflare-origin-ca")
+        || value.get("tag").is_some_and(|tag| tag.as_str().is_none_or(str::is_empty))
+        || !valid_singbox_listable_strings(value.get("domain"))
+        || !value.get("domain").is_some_and(|domains| match domains {
+            Value::String(domain) => valid_singbox_cloudflare_origin_ca_domain(domain),
+            Value::Array(domains) => !domains.is_empty()
+                && domains.iter().all(|domain| domain.as_str().is_some_and(valid_singbox_cloudflare_origin_ca_domain)),
+            _ => false,
+        })
+        || !optional_string(value.get("data_directory"))
+        || !optional_string(value.get("api_token"))
+        || !optional_string(value.get("origin_ca_key"))
+        || !valid_singbox_tls_enum(value.get("request_type"), &["", "origin-rsa", "origin-ecc"])
+        || value.get("requested_validity").is_some_and(|validity| {
+            !matches!(validity.as_u64(), Some(0 | 7 | 30 | 90 | 365 | 730 | 1095 | 5475))
+        })
+        || !valid_singbox_origin_ca_http_client(value.get("http_client"))
+    {
+        return false;
+    }
+    let api_token = value.get("api_token").and_then(Value::as_str).is_some_and(|token| !token.trim().is_empty());
+    let origin_ca_key = value.get("origin_ca_key").and_then(Value::as_str).is_some_and(|key| !key.trim().is_empty());
+    api_token ^ origin_ca_key
+}
+
+fn valid_singbox_cloudflare_origin_ca_domain(domain: &str) -> bool {
+    let domain = domain.trim().trim_end_matches('.').to_ascii_lowercase();
+    if domain.is_empty() || domain.parse::<std::net::IpAddr>().is_ok() {
+        return false;
+    }
+    if domain.contains('*') {
+        if !domain.starts_with("*.") || domain.matches('*').count() != 1 {
+            return false;
+        }
+        let suffix = domain.trim_start_matches("*.");
+        if suffix.matches('.').count() == 0 {
+            return false;
+        }
+    }
+    true
+}
+
+fn valid_singbox_origin_ca_http_client(value: Option<&Value>) -> bool {
+    let Some(value) = value else {
+        return true;
+    };
+    if let Some(tag) = value.as_str() {
+        return !tag.is_empty();
+    }
+    let allowed = [
+        "tag", "engine", "version", "disable_version_fallback", "headers",
+        "idle_timeout", "keep_alive_period", "stream_receive_window",
+        "connection_receive_window", "max_concurrent_streams", "initial_packet_size",
+        "disable_path_mtu_discovery", "tls", "detour", "bind_interface",
+        "inet4_bind_address", "inet6_bind_address", "bind_address_no_port",
+        "protect_path", "routing_mark", "reuse_addr", "netns", "connect_timeout",
+        "tcp_fast_open", "tcp_multi_path", "disable_tcp_keep_alive", "tcp_keep_alive",
+        "tcp_keep_alive_interval", "udp_fragment", "domain_resolver", "network_strategy",
+        "network_type", "fallback_network_type", "fallback_delay", "domain_strategy",
+    ];
+    if !has_only_keys(value, &allowed)
+        || value.get("tag").is_some_and(|tag| !optional_string(Some(tag)))
+        || !valid_singbox_tls_enum(value.get("engine"), &["", "go", "apple"])
+        || value.get("version").is_some_and(|version| !matches!(version.as_i64(), Some(0..=3)))
+        || !optional_bool(value.get("disable_version_fallback"))
+        || value.get("headers").is_some_and(|headers| {
+            headers.as_object().is_none_or(|headers| headers.values().any(|header| match header {
+                Value::String(_) => false,
+                Value::Array(items) => items.iter().any(|item| !item.is_string()),
+                _ => true,
+            }))
+        })
+        || !valid_go_duration(value.get("idle_timeout"))
+        || !valid_go_duration(value.get("keep_alive_period"))
+        || ["stream_receive_window", "connection_receive_window"].iter().any(|key| {
+            value.get(*key).is_some_and(|window| {
+                !window.is_string() && window.as_u64().is_none()
+            })
+        })
+        || ["max_concurrent_streams", "initial_packet_size"].iter().any(|key| {
+            value.get(*key).is_some_and(|number| number.as_i64().is_none())
+        })
+        || !optional_bool(value.get("disable_path_mtu_discovery"))
+        || !valid_singbox_dial_fields(value)
+        || !valid_singbox_origin_ca_http_tls(value.get("tls"))
+    {
+        return false;
+    }
+    let version = value.get("version").and_then(Value::as_i64).unwrap_or(2);
+    if value.get("engine").and_then(Value::as_str) == Some("apple") {
+        let has_v2 = ["idle_timeout", "keep_alive_period", "stream_receive_window", "connection_receive_window", "max_concurrent_streams", "initial_packet_size", "disable_path_mtu_discovery"].iter().any(|key| value.get(*key).is_some());
+        if version != 2 || value.get("disable_version_fallback").is_some() || has_v2 {
+            return false;
+        }
+    }
+    if version == 1 {
+        !["idle_timeout", "keep_alive_period", "stream_receive_window", "connection_receive_window", "max_concurrent_streams", "initial_packet_size", "disable_path_mtu_discovery"].iter().any(|key| value.get(*key).is_some())
+    } else if version == 3 {
+        !["idle_timeout", "keep_alive_period", "stream_receive_window", "connection_receive_window", "max_concurrent_streams"].iter().any(|key| value.get(*key).is_some())
+    } else {
+        !["initial_packet_size", "disable_path_mtu_discovery"].iter().any(|key| value.get(*key).is_some())
+    }
+}
+
+fn valid_singbox_origin_ca_http_tls(value: Option<&Value>) -> bool {
+    let Some(value) = value else {
+        return true;
+    };
+    let allowed = [
+        "enabled", "engine", "disable_sni", "server_name", "insecure", "alpn",
+        "min_version", "max_version", "cipher_suites", "curve_preferences",
+        "certificate", "certificate_path", "certificate_public_key_sha256",
+        "client_certificate", "client_certificate_path", "client_key", "client_key_path",
+        "fragment", "fragment_fallback_delay", "record_fragment", "spoof",
+        "spoof_method", "kernel_tx", "kernel_rx", "handshake_timeout", "ech", "utls",
+        "reality",
+    ];
+    has_only_keys(value, &allowed)
+        && optional_bool(value.get("enabled"))
+        && optional_bool(value.get("disable_sni"))
+        && optional_string(value.get("engine"))
+        && optional_string(value.get("server_name"))
+        && optional_bool(value.get("insecure"))
+        && ["alpn", "cipher_suites", "curve_preferences", "certificate",
+            "certificate_public_key_sha256", "client_certificate", "client_key"]
+            .iter().all(|key| valid_singbox_tls_string_list(value.get(*key)))
+        && ["certificate_path", "client_certificate_path", "client_key_path", "spoof", "spoof_method",
+            "min_version", "max_version"].iter().all(|key| optional_string(value.get(*key)))
+        && ["fragment", "record_fragment", "kernel_tx", "kernel_rx"].iter().all(|key| optional_bool(value.get(*key)))
+        && valid_go_duration(value.get("fragment_fallback_delay"))
+        && valid_go_duration(value.get("handshake_timeout"))
+        && value.get("ech").is_none_or(Value::is_object)
+        && value.get("utls").is_none_or(Value::is_object)
+        && value.get("reality").is_none_or(Value::is_object)
+}
+
 #[cfg(test)]
 mod singbox_tls_schema_tests {
     use super::*;
