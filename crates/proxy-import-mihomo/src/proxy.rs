@@ -773,7 +773,7 @@ fn valid_wireguard_fields(v: &Value) -> Option<()> {
         || v.get("ipv6").is_some_and(|value| !value.is_string())
         || v.get("udp").is_some_and(|value| !value.is_bool())
         || v.get("mtu").is_some_and(|value| {
-            value.as_u64().is_none_or(|mtu| !(576..=9000).contains(&mtu))
+            value.as_u64().is_none_or(|mtu| !(1..=65535).contains(&mtu))
         })
     {
         return None;
