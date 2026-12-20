@@ -25,11 +25,17 @@ fn valid_singbox_headers(value: Option<&Value>) -> bool {
             headers.iter().all(|(name, value)| {
                 !name.is_empty()
                     && !name.chars().any(char::is_control)
-                    && value.as_str().is_some_and(|text| {
-                        !text
+                    && match value {
+                        Value::String(text) => !text
                             .chars()
-                            .any(|ch| ch == '\r' || ch == '\n' || ch == '\0')
-                    })
+                            .any(|ch| ch == '\r' || ch == '\n' || ch == '\0'),
+                        Value::Array(values) => values.iter().all(|value| {
+                            value.as_str().is_some_and(|text| {
+                                !text.chars().any(|ch| ch == '\r' || ch == '\n' || ch == '\0')
+                            })
+                        }),
+                        _ => false,
+                    }
             })
         })
     })
@@ -1571,6 +1577,39 @@ mod singbox_tls_schema_tests {
         let mut maximum = base;
         maximum["transport"]["max_early_data"] = serde_json::json!(u32::MAX);
         assert!(parse_singbox(&maximum).is_some());
+    }
+
+    #[test]
+    fn singbox_http_header_values_accept_listable_string_arrays() {
+        let valid = serde_json::json!({
+            "type": "vless",
+            "server": "header-array.fixture.invalid",
+            "server_port": 443,
+            "uuid": "synthetic-header-array",
+            "transport": {
+                "type": "http",
+                "headers": {
+                    "X-Trace": ["first", "second"],
+                    "X-Single": "one"
+                }
+            }
+        });
+        let parsed = parse_singbox(&valid).expect("listable HTTP header values");
+        assert_eq!(
+            parsed.option("http_headers"),
+            Some(&serde_json::json!({
+                "X-Trace": ["first", "second"],
+                "X-Single": "one"
+            }))
+        );
+        for headers in [
+            serde_json::json!({"X-Trace": ["valid", 7]}),
+            serde_json::json!({"X-Trace": ["bad\r\nvalue"]}),
+        ] {
+            let mut invalid = valid.clone();
+            invalid["transport"]["headers"] = headers;
+            assert!(parse_singbox(&invalid).is_none());
+        }
     }
 
     #[test]
