@@ -302,3 +302,8 @@ The maintainer's first local build exposed two integration errors: WebSocket hea
 ### Steps 31–50 integration corrections — 2026-12-20
 
 The maintainer's first local test run found nine regressions and four Rust 1.100 Clippy findings. Follow-up fixes address the shared causes: scope TLS certificate/private-key pairing so it does not reinterpret WireGuard/SSH/MASQUE private keys; accept the numeric YAML representation of the documented fingerprint enum value `360`; permit documented Shadowsocks TLS-plugin fingerprints; preserve typed common `udp` and remote-DNS fields; and retain legacy WebSocket transport inference when `ws-opts` is present without `network`. The four nested conditional blocks were collapsed to satisfy warning-denied Clippy. These changes are committed, but Steps 31–50 remain pending maintainer verification until the focused and full checks pass.
+
+
+## Local verification fixes for Steps 51–80 — 2026-12-20
+
+The maintainer's first local verification found source-generation escaping and test-call issues before Rust compilation. Corrected Mihomo PEM control-character matching to use Rust newline/carriage-return/tab character literals, corrected sing-box HTTP header CR/LF/NUL character literals in both validation paths, borrowed the temporary replaced ShadowQUIC fixture strings when calling `parse_profile`, and applied rustfmt's required wrapping to the OpenVPN connection-block regression assertions. These are compile/format corrections only; they do not change accepted input semantics. OpenVPN's focused package tests passed locally (25/25) in the reported run. The Mihomo, sing-box, workspace, formatting and Clippy checks must be rerun before this cycle can be marked verified.
