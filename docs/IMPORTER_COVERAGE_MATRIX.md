@@ -485,3 +485,8 @@ The SIP008 importer archives the complete root object, including custom fields a
 ### Standard VMess URI update (2026-12-20)
 
 The share-link importer now accepts both Base64 JSON VMess links and standard userinfo URI links, preserving query and fragment fields. It distinguishes VMess cipher `encryption` from transport `security`, and applies v2rayN's `auto` fallback for unknown encryption values.
+
+
+### VLESS URI normalization update (2026-12-20)
+
+VLESS share links now normalize encryption/network defaults and common transport aliases, while retaining original query entries. Unknown transport values fall back to raw with the original retained. Adapter support for each transport remains separately tracked.
