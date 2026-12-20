@@ -2012,3 +2012,41 @@ This adds source URI compatibility only; it does not certify the destination cor
 | 1198 | Adapter boundary | Do not claim destination TUIC settings are activated. |
 | 1199 | Regression | Cover UUID/password, TLS, ALPN, insecure and congestion. |
 | 1200 | Documentation | Record exact v2rayN compatibility behavior. |
+
+
+## Step 42 — Hysteria2 URI options and aliases (Steps 1201–1230, 2026-12-20)
+
+**Status:** implementation and regression coverage committed; local maintainer verification pending.
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 1201 | Upstream source | Audit v2rayN Hysteria2Fmt URI query handling. |
+| 1202 | Insecure | Normalize insecure=1 to boolean true. |
+| 1203 | Pin alias | Map pinSHA256 to cert_sha256 when pcs is absent. |
+| 1204 | Pin precedence | Prefer explicit pcs over pinSHA256. |
+| 1205 | Pin security behavior | Auto-enable insecure when pinSHA256 fallback is used. |
+| 1206 | Explicit pin behavior | Do not infer insecure from pcs alone. |
+| 1207 | Obfs password | Add obfs_password alias for obfs-password. |
+| 1208 | Port hopping query | Add uri_hop_ports alias for mport. |
+| 1209 | Port normalization | Convert legacy colon separators to hyphen. |
+| 1210 | Gecko mode | Recognize obfs=gecko. |
+| 1211 | Gecko minimum | Preserve minPacketSize. |
+| 1212 | Gecko maximum | Preserve maxPacketSize. |
+| 1213 | Gecko default minimum | Default to 512 when missing. |
+| 1214 | Gecko default maximum | Default to 1200 when missing. |
+| 1215 | Salamander | Preserve obfs-password without assuming Gecko. |
+| 1216 | ECH | Preserve ech config list. |
+| 1217 | Realm compatibility | Apply same TLS/obfs query aliases to Realm URI. |
+| 1218 | Query retention | Keep original pin/insecure/obfs/mport entries. |
+| 1219 | Repeated query | Preserve repeated source query entries. |
+| 1220 | Secret handling | Keep auth password in SecretString. |
+| 1221 | Pin source | Do not cryptographically verify certificate pins. |
+| 1222 | Pin collision | Cover pcs plus pinSHA256 precedence. |
+| 1223 | Insecure fixture | Cover insecure=1. |
+| 1224 | Gecko fixture | Cover custom minimum and default maximum. |
+| 1225 | Port fixture | Cover mport colon normalization. |
+| 1226 | Default fixture | Cover gecko 512/1200 defaults. |
+| 1227 | Runtime boundary | Do not open QUIC/Hysteria socket. |
+| 1228 | Compatibility | Keep standard Hysteria2 default port and Realm credential handling. |
+| 1229 | Documentation | Record source client compatibility behavior. |
+| 1230 | Regression and docs | Add option alias tests. |
