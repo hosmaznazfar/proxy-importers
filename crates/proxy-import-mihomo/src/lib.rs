@@ -1363,6 +1363,75 @@ mod tests {
     }
 
     #[test]
+    fn shadowsocks_restls_and_jls_plugins_validate_and_preserve_options() {
+        let valid = r#"proxies:
+  - name: ss-restls
+    type: ss
+    server: ss.fixture.invalid
+    port: 443
+    cipher: aes-128-gcm
+    password: synthetic-password
+    plugin: restls
+    client-fingerprint: chrome
+    plugin-opts:
+      host: tls.fixture.invalid
+      password: synthetic-plugin-password
+      version-hint: tls13
+      restls-script: "300?100<1,400~100"
+  - name: ss-jls
+    type: ss
+    server: jls.fixture.invalid
+    port: 443
+    cipher: aes-128-gcm
+    password: synthetic-password
+    plugin: jls
+    client-fingerprint: chrome
+    plugin-opts:
+      host: jls.fixture.invalid
+      username: synthetic-user
+      password: synthetic-plugin-password
+      alpn: [h2, http/1.1]
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 2);
+        assert!(parsed.skipped.is_empty());
+        assert!(parsed.nodes[0].option("plugin").unwrap().contains("restls;"));
+        assert!(parsed.nodes[0].option("plugin").unwrap().contains("version-hint=tls13"));
+        assert!(parsed.nodes[1].option("plugin").unwrap().contains("jls;"));
+        assert!(parsed.nodes[1].option("plugin").unwrap().contains("alpn=h2,http/1.1"));
+
+        for fields in [
+            "host: tls.fixture.invalid\n      password: synthetic\n      unexpected: true",
+            "host: tls.fixture.invalid\n      password: synthetic\n      version-hint: [tls13]",
+            "host: tls.fixture.invalid\n      password: synthetic\n      restls-script: \"bad;value\"",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-restls\n    type: ss\n    server: ss.fixture.invalid\n    port: 443\n    cipher: aes-128-gcm\n    password: synthetic-password\n    plugin: restls\n    plugin-opts:\n      {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+        let invalid_jls = r#"proxies:
+  - name: invalid-jls
+    type: ss
+    server: jls.fixture.invalid
+    port: 443
+    cipher: aes-128-gcm
+    password: synthetic-password
+    plugin: jls
+    plugin-opts:
+      host: jls.fixture.invalid
+      username: synthetic-user
+      password: synthetic-plugin-password
+      alpn: [h2, 123]
+"#;
+        let parsed = parse_profile_detailed(invalid_jls).unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
+    }
+
+    #[test]
     fn mihomo_yaml_flow_style_and_quoted_scalars_are_handled_consistently() {
         let yaml = r#"proxies: [{name: flow, type: vless, server: flow.fixture.invalid, port: 443, uuid: synthetic, tls: true, skip-cert-verify: false}]"#;
         let parsed = parse_profile(yaml).unwrap();
