@@ -902,6 +902,17 @@ fn valid_hysteria2_fields(v: &Value) -> Option<()> {
     {
         return None;
     }
+    if ["up", "down"].into_iter().any(|key| {
+        v.get(key).is_some_and(|value| {
+            value.as_str().is_none_or(|text| {
+                text.trim().is_empty() || text.len() > 64 || text.chars().any(char::is_control)
+            })
+        })
+    }) || v.get("handshake-timeout").is_some_and(|value| {
+        value.as_u64().is_none_or(|seconds| seconds > u32::MAX as u64)
+    }) {
+        return None;
+    }
     if v.get("obfs")
         .and_then(Value::as_str)
         .is_some_and(|kind| !matches!(kind, "" | "salamander" | "gecko"))
