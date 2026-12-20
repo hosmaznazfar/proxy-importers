@@ -496,3 +496,8 @@ Dedicated validation now covers the full v1.14.10 certificate-provider registry:
 ## sing-box shared HTTP-client registry — Steps 541–570 (2026-12-20)
 
 The top-level `http_clients` registry now receives strict v1.14.10 validation, including required/unique tags, HTTP version-specific option ownership, HTTP/3 inherited HTTP/2 fields, Apple-engine restrictions, headers, full nested TLS validation, and common dial options. Certificate-provider references share the corrected validator. The previous version-3 false rejection of HTTP/2 inherited fields is corrected. Complete source objects remain archived. No HTTP transport is constructed and no network request is performed. Local maintainer verification pending. Implementation commits: `9ced4fe7`, `330e1cf7`, `fc05f06f`; tests: `0dc840dd`, `de6312e8`, `098b34f0`.
+
+
+## sing-box root certificate/log/NTP/network-namespace schemas — Steps 571–600 (2026-12-20)
+
+Added strict validation for the root certificate store and listable certificate sources, log settings, NTP server/port/duration/common dial options, and the default/unshare network-namespace variants with required and unique tags. Complete source sections remain archived. Import does not load certificates, start NTP, open/create namespaces, or write namespace PID files. Local maintainer verification pending. Implementation: `36705b08`; root dispatch and regression: `1f325fbf`.
