@@ -301,7 +301,9 @@ pub fn parse_profile_detailed(input: &str) -> Result<ParsedProfile, ProfileError
         return Err(ProfileError::InvalidProfileSection);
     }
     #[cfg(feature = "sing-box")]
-    if root.get("route").is_some_and(|route| !route.is_object()) {
+    if root.get("route").is_some_and(|route| {
+        route.as_object().is_none_or(|route| !sing_box::valid_singbox_route_options(&Value::Object(route.clone())))
+    }) {
         return Err(ProfileError::InvalidProfileSection);
     }
     #[cfg(feature = "sing-box")]
@@ -2925,6 +2927,62 @@ mod tests {
             r#"{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"bad.invalid","port":443,"users":[{"id":"fixture"}]}]},"streamSettings":{"sockopt":"mark"}}]}"#,
         ] {
             assert!(parse_profile(invalid).unwrap().is_empty());
+        }
+    }
+
+    #[cfg(feature = "sing-box")]
+    #[test]
+    fn singbox_route_root_schema_is_validated_and_archived() {
+        let valid = r#"{
+            "outbounds": [],
+            "route": {
+                "geoip": {"path": "geoip.db", "download_url": "https://example.invalid/geoip.db", "download_detour": "direct"},
+                "geosite": {"path": "geosite.db"},
+                "rules": [
+                    {"domain_suffix": ["example.invalid"], "action": "route", "outbound": "proxy"},
+                    {"type": "logical", "mode": "and", "rules": [{"network": ["tcp"]}], "action": "reject"}
+                ],
+                "rule_set": [{"type": "remote", "tag": "geoip", "format": "binary", "url": "https://example.invalid/geoip.srs"}],
+                "final": "direct",
+                "find_process": true,
+                "find_neighbor": true,
+                "dhcp_lease_files": ["/var/lib/dhcp/dhclient.leases"],
+                "auto_detect_interface": false,
+                "override_android_vpn": false,
+                "default_interface": "wlan0",
+                "default_mark": "0x45",
+                "default_domain_resolver": {"server": "dns-local", "strategy": "prefer_ipv4"},
+                "default_network_strategy": "fallback",
+                "default_network_type": ["wifi", "ethernet"],
+                "default_fallback_network_type": "cellular",
+                "default_fallback_delay": "300ms",
+                "default_http_client": "http-client"
+            }
+        }"#;
+        let importer = StructuredJsonImporter;
+        let input = ImportInput { name: Some("sing-box-route.json"), bytes: valid.as_bytes() };
+        let document = importer.import(&input, &ImportOptions::default()).expect("route root should be archived");
+        let profile = document.profile.expect("profile should be archived");
+        let route = &profile.sections["sing-box"].fields["route"];
+        assert_eq!(route["final"], "direct");
+        assert_eq!(route["rules"].as_array().unwrap().len(), 2);
+        assert_eq!(route["default_network_strategy"], "fallback");
+
+        for malformed in [
+            r#"{"outbounds":[],"route":[]}"#,
+            r#"{"outbounds":[],"route":{"find_process":"yes"}}"#,
+            r#"{"outbounds":[],"route":{"dhcp_lease_files":[1]}}"#,
+            r#"{"outbounds":[],"route":{"default_network_strategy":"parallel"}}"#,
+            r#"{"outbounds":[],"route":{"default_network_type":["wifi","satellite"]}}"#,
+            r#"{"outbounds":[],"route":{"default_fallback_delay":"soon"}}"#,
+            r#"{"outbounds":[],"route":{"default_domain_resolver":{"timeout":"1s"}}}"#,
+            r#"{"outbounds":[],"route":{"geoip":{"path":1}}}"#,
+            r#"{"outbounds":[],"route":{"rules":{}}}"#,
+            r#"{"outbounds":[],"route":{"rule_set":[null]}}"#,
+            r#"{"outbounds":[],"route":{"unexpected":true}}"#
+        ] {
+            let input = ImportInput { name: Some("invalid-sing-box-route.json"), bytes: malformed.as_bytes() };
+            assert!(importer.import(&input, &ImportOptions::default()).is_err(), "unexpectedly accepted: {malformed}");
         }
     }
 
