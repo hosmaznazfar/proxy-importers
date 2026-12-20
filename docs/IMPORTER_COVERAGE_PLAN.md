@@ -482,3 +482,7 @@ The TrustTunnel, MASQUE, ShadowQUIC and Sudoku increments now explicitly retain 
 ## sing-box TLS regression fixture follow-up — 2026-12-20
 
 Corrected test data for SHA-256 pin preservation, WebSocket header control-character rejection and inline ECH config validation. No validation behavior was relaxed. The certificate_sha256 field remains a sing-box 1.15.0 addition; certificate_public_key_sha256 is an earlier field. Maintainer verification is pending.
+
+### Sing-box advanced TLS regression fixture
+
+- The ECH preservation test now expects `AQ==`, matching the valid Base64 config fixture. This is an assertion-only correction and does not relax validation.
