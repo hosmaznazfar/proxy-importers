@@ -503,3 +503,20 @@ The Mihomo WireGuard importer now validates top-level `ip` as an IPv4 address/pr
 - **OpenVPN (Step 79):** the 2.6 optional cipher marker is accepted only once at the beginning of a data-ciphers entry; it is retained in the normalized list. The cipher allowlist still validates the underlying cipher name. This does not reinterpret legacy cipher as an unconditional negotiated cipher.
 
 Commits: WireGuard `146b115f`, `74defec9`, `5e6f5a59`; SSH `a2c3c072`, `3cec4bea`; REALITY `54093e9c`, `7226c080`; OpenVPN `071334f1`, `4f5f9cb6`. A recovery commit (`6a5979d5`) restored the Mihomo test file after an erroneous duplicate-prefix edit and re-applied the SSH regression additions. Maintainer verification pending.
+
+
+## Additional protocol-schema increments — 2026-12-20
+
+The following source-backed schema increments are committed and await maintainer verification:
+
+- **Mihomo TrustTunnel (Step 67):** validates QUIC boolean, congestion-controller and BBR profile enums, bounded multiplex counts, nonzero min-streams/max-connections, and max-streams conflicts. TrustTunnel's documented client-fingerprint example is admitted by the scoped fingerprint allowlist. It does not claim that every optional TrustTunnel field is now covered.
+- **Mihomo MASQUE (Step 68):** validates base64-encoded key strings, local IPv4/IPv6 CIDR family, MTU, network modes, the documented h3-l4proxy/UDP incompatibility, congestion/BBR settings, handshake timeout and nested IP-stack mode/controller. The implementation uses bounded structural checks; it does not cryptographically parse the ECDSA key material.
+- **Mihomo ShadowQUIC (Step 69):** validates QUIC version lists, boolean switches, congestion/BBR enums, non-empty bounded bandwidth strings, and bounded keepalive/window/concurrency values.
+- **Mihomo Sudoku (Step 70):** validates the AEAD enum, padding 0–100 bounds/order, 8-symbol custom-table composition (2 x, 2 p, 4 v), bounded custom-table lists, multiplex enum, and typed HTTPMask nested fields.
+- **sing-box uTLS (Step 71):** validates the documented fingerprint enum (including `randomized`) while preserving the enabled fingerprint under the normalized `fp` option. Empty fingerprint remains accepted because upstream defaults to Chrome.
+- **sing-box REALITY (Step 72):** enabled REALITY requires a non-empty public key; short IDs are empty or even-length hexadecimal strings up to 16 characters. The importer does not prove that the public key belongs to a server.
+- **sing-box ECH (Step 73):** non-empty inline config and config_path cannot both be set. An empty inline config remains compatible with DNS-resolved configuration.
+- **sing-box WebSocket (Step 76):** arbitrary string-valued header mappings are accepted and preserved as `ws_headers`; Host is additionally normalized to the shared host option. Header names and values reject controls, and values reject CR/LF/NUL.
+- **OpenVPN (Step 79):** optional `?` is accepted once at the beginning of each data-ciphers entry and retained in the output list. The underlying cipher remains checked against the supported set.
+
+Implementation/test commits: TrustTunnel `f448f28b`, `fcb95e90`, `6c26f508`; ShadowQUIC `92a7f601`, `3ab4d83f`; Sudoku `bfd6ad21`, `4af8059b`, `7f0473c1`; MASQUE `f1cc1fb3`, `9a1f30b3`, `ba1fbc05`; sing-box uTLS `6f5372f3`, `86006c3e`; REALITY `9a13f20d`, `2cb5e2b3`; ECH `3bbb9ff5`, `9bdf7098`; WebSocket `b246a2bb`, `0db3f57e`; OpenVPN `071334f1`, `4f5f9cb6`. Verification remains pending; no Rust checks have been run in the user's local environment for these commits.
