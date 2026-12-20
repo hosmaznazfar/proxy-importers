@@ -225,7 +225,7 @@ fn parse_v2rayn_internal_url(input: &str) -> Result<(ProxyNode, Option<&'static 
         "SpiderX", "Mldsa65Verify", "Extra", "MuxEnabled", "Cert", "CertSha",
         "EchConfigList", "VerifyPeerCertByName", "Finalmask", "ProtoExtra",
         "TransportExtra", "Ports", "AlterId", "Flow", "Id", "Security",
-        "ProtoExtraObj", "TransportExtraObj",
+        "ProtoExtraObj", "TransportExtraObj", "CustomOutboundObj",
     ];
     if object.keys().any(|key| !ALLOWED.contains(&key.as_str())) {
         return Err(ParseError::InvalidCredentials);
@@ -261,6 +261,7 @@ fn parse_v2rayn_internal_url(input: &str) -> Result<(ProxyNode, Option<&'static 
     }
     if object.get("ProtoExtraObj").is_some_and(|field| !field.is_object())
         || object.get("TransportExtraObj").is_some_and(|field| !field.is_object())
+        || object.get("CustomOutboundObj").is_some_and(|field| !field.is_object() && !field.is_array())
         || (object.contains_key("ProtoExtraObj") && object.contains_key("ProtoExtra"))
         || (object.contains_key("TransportExtraObj") && object.contains_key("TransportExtra"))
     {
@@ -642,7 +643,10 @@ mod tests {
             "Address": "127.0.0.1",
             "Port": 8080,
             "Password": "pass",
-            "Username": "user"
+            "Username": "user",
+            "CoreType": null,
+            "PreSocksPort": null,
+            "MuxEnabled": null
         });
         let encoded = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(payload.to_string());
         let uri = format!("v2rayn://http/{encoded}");
