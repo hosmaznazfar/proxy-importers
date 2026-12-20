@@ -1974,3 +1974,41 @@ This adds source URI compatibility only; it does not certify the destination cor
 | 1168 | Credentials | Keep password in SecretString. |
 | 1169 | Runtime boundary | Do not establish TLS/Trojan connection. |
 | 1170 | Regression and docs | Cover insecure aliases and transport defaults. |
+
+
+## Step 41 — TUIC URI credentials and TLS options (Steps 1171–1200, 2026-12-20)
+
+**Status:** implementation and regression coverage committed; local maintainer verification pending.
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 1171 | TUIC source | Audit v2rayN TuicFmt and BaseFmt. |
+| 1172 | Userinfo | Split UUID and password once. |
+| 1173 | Identity | Store UUID in identity. |
+| 1174 | Secret | Store password in SecretString. |
+| 1175 | Security | Preserve security query. |
+| 1176 | SNI | Preserve SNI. |
+| 1177 | ALPN | Preserve ALPN. |
+| 1178 | Fingerprint | Preserve fp. |
+| 1179 | Public key | Preserve pbk. |
+| 1180 | Short ID | Preserve sid. |
+| 1181 | SpiderX | Preserve spx. |
+| 1182 | ML-DSA verify | Preserve pqv. |
+| 1183 | ECH | Preserve ech. |
+| 1184 | Verify peer name | Preserve vcn. |
+| 1185 | Certificate pins | Preserve pcs. |
+| 1186 | FinalMask | Preserve fm structured JSON. |
+| 1187 | Insecure option | Recognize allow_insecure=1. |
+| 1188 | Insecure normalization | Add boolean insecure=true. |
+| 1189 | Secure/default | Do not enable insecure for allow_insecure=0/other values. |
+| 1190 | Congestion control | Preserve congestion_control. |
+| 1191 | Network defaults | Apply shared BaseFmt raw network default. |
+| 1192 | Header defaults | Apply raw headerType none default. |
+| 1193 | Query order | Preserve all original query entries and repeats. |
+| 1194 | Percent decoding | Decode query values once and preserve literal plus. |
+| 1195 | Fragment | Preserve display name. |
+| 1196 | IPv6 | Preserve bracketed IPv6 endpoints. |
+| 1197 | Port | Require explicit nonzero port. |
+| 1198 | Adapter boundary | Do not claim destination TUIC settings are activated. |
+| 1199 | Regression | Cover UUID/password, TLS, ALPN, insecure and congestion. |
+| 1200 | Documentation | Record exact v2rayN compatibility behavior. |
