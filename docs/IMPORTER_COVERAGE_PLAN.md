@@ -2240,3 +2240,41 @@ This adds source URI compatibility only; it does not certify the destination cor
 | 1378 | Original URL | Preserve complete source URI. |
 | 1379 | Runtime boundary | Do not activate SSR obfuscation/transport. |
 | 1380 | Regression and docs | Add scheme/credential tests. |
+
+
+## Step 48 — Userinfo credential preservation and AnyTLS defaults (Steps 1381–1410, 2026-12-20)
+
+**Status:** implementation and regression coverage committed; local maintainer verification pending.
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 1381 | Hysteria2 auth | Treat full userinfo as auth string. |
+| 1382 | Hysteria2 colon | Rejoin URL-split username/password with colon. |
+| 1383 | Hysteria2 percent colon | Preserve percent-encoded colon in single component. |
+| 1384 | Trojan auth | Treat full userinfo as password. |
+| 1385 | Trojan colon | Preserve colon-containing password. |
+| 1386 | AnyTLS auth | Treat full userinfo as password. |
+| 1387 | AnyTLS colon | Preserve colon-containing password. |
+| 1388 | AnyTLS default port | Apply port 443 when omitted. |
+| 1389 | AnyTLS explicit port | Preserve explicit port. |
+| 1390 | AnyTLS insecure | Normalize insecure=1 to boolean true. |
+| 1391 | AnyTLS secure | Do not enable insecure for other values. |
+| 1392 | AnyTLS peer alias | Keep peer-to-SNI behavior. |
+| 1393 | Hysteria2 port | Keep default 443. |
+| 1394 | Trojan port | Keep explicit port requirement. |
+| 1395 | Userinfo decoding | Percent-decode credentials once. |
+| 1396 | Empty auth | Preserve protocol-specific empty-auth validation. |
+| 1397 | Secret safety | Keep combined auth in SecretString. |
+| 1398 | URL authority | Keep host/IPv6 parsing unchanged. |
+| 1399 | Query retention | Preserve original query values. |
+| 1400 | Fragment | Preserve display name. |
+| 1401 | Realm mode | Keep separate token/query auth handling. |
+| 1402 | TUIC | Keep UUID/password split semantics distinct. |
+| 1403 | SOCKS/HTTP | Keep username/password split semantics. |
+| 1404 | Regression | Cover raw colon in Hysteria2/Trojan/AnyTLS. |
+| 1405 | Regression | Cover percent-encoded colon. |
+| 1406 | Regression | Cover AnyTLS default port. |
+| 1407 | Regression | Cover AnyTLS insecure option. |
+| 1408 | Compatibility | Follow current v2rayN full-UserInfo behavior. |
+| 1409 | Runtime boundary | Do not attempt protocol authentication. |
+| 1410 | Documentation | Record credential semantics and defaults. |
