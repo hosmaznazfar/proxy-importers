@@ -933,3 +933,5 @@ Source evidence is pinned to `option/openvpn.go` and `protocol/openvpn/client.go
 | 390 | Cross-field regressions | Cover valid full/minimal endpoints, malformed peers, and detour/listen conflicts without runtime activation. |
 
 Upstream evidence is pinned to option/wireguard.go, protocol/wireguard/endpoint.go, and transport/wireguard/endpoint.go at sing-box v1.14.10. The importer validates source structure and key encodings only; it does not instantiate WireGuard or alter host networking. Custom dialer address-wrapper semantics remain preservation-only.
+
+Implementation commits: d1b9d9a6, 1f7fb225, 36b9f2a5. Regression test commit: 685055af.
