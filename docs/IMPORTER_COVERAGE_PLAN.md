@@ -107,11 +107,11 @@ Work from the coverage matrix, in small format-specific increments:
 
 **Acceptance:** each parser's claims match the exact upstream schema/version tested, with typed validation and explicit diagnostics for unsupported fields.
 
-| 2026-12-20 | Step 3 | Added VLESS-only XHTTP schema validation and preservation for documented mode, receive-buffer and headers | `13f1a529`, `06e0988d` | Maintainer verification pending. |
+| 2026-12-20 | Step 3 | Added VLESS-only XHTTP schema validation and preservation for documented mode, receive-buffer and headers | `13f1a529`, `06e0988d`, `5f9285f9`, `4f3368dc` | Maintainer verification pending. |
 | 2026-12-20 | Step 3 | Added REALITY `support-x25519mlkem768` boolean preservation and applied ECH structural validation to VLESS/VMess | `7c4c8478`, `80896d96`, `9747d2ea` | Maintainer verification pending. |
-| 2026-12-20 | Step 3 | Added Shadowsocks Restls and JLS plugin option schemas with required fields, type checks and preserved plugin representation | `15fef2ae`, `78520b61`, `027542a1`, `879db7e5` | Maintainer verification pending. |
-| 2026-12-20 | Step 3 | Added Mihomo full multi-peer WireGuard endpoint, peer, allowed-IP, preshared-key and reserved-byte validation; preserves the full peer array while using peer one as the standalone node projection | `562d08e2`, `36d0aad8`, `f1a71fc4`, `64a83b0d` | Maintainer verification pending; full multi-peer runtime behavior is not implied. |
-| 2026-12-20 | Step 3 | Added VLESS/VMess flow, encryption, packet-encoding, cipher, alterId, global-padding and authenticated-length validation | `c86ad071`, `db819a1e` | Maintainer verification pending. |
+| 2026-12-20 | Step 3 | Added Shadowsocks Restls and JLS plugin option schemas with required fields, type checks and preserved plugin representation | `15fef2ae`, `78520b61`, `027542a1`, `879db7e5`, `773cb3fe` | Maintainer verification pending. |
+| 2026-12-20 | Step 3 | Added Mihomo full multi-peer WireGuard endpoint, peer, allowed-IP, preshared-key and reserved-byte validation; preserves the full peer array while using peer one as the standalone node projection | `562d08e2`, `36d0aad8`, `f1a71fc4`, `64a83b0d`, `ca075b04`, `943776d9` | Maintainer verification pending; full multi-peer runtime behavior is not implied. |
+| 2026-12-20 | Step 3 | Added VLESS/VMess flow, encryption, packet-encoding, cipher, alterId, global-padding and authenticated-length validation | `c86ad071`, `db819a1e`, `ef57b4ac` | Maintainer verification pending. |
 
 ### Step 4 — Complete share-link and client-format coverage
 
