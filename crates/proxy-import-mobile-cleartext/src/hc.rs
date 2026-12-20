@@ -326,6 +326,10 @@ mod tests {
             import(&input, None).unwrap_err(),
             ImportError::PasswordRequired
         );
+        assert_eq!(
+            import(&input, Some("")).unwrap_err(),
+            ImportError::PasswordRequired
+        );
     }
 
     #[test]

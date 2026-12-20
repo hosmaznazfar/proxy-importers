@@ -125,3 +125,8 @@ The HAT importer now refuses empty passphrases as well as absent ones. Recursive
 ### HTTP Injector EHI framing and lock metadata (Step 13)
 
 EHI recognition now requires a non-empty length-framed encrypted payload instead of accepting a structurally framed zero-length container. Regression coverage exercises empty payloads, truncation, and the 4 MiB limit. The APK-derived lock-field tests now cover all five lock fields and their falsey defaults, including carrier ID and lock hash. The importer continues to reject locked/device/carrier/expiry-bound exports and does not attempt the locked XChaCha/Argon2 path. Maintainer verification is pending.
+
+
+### HTTP Custom profile/resource and manual-key hardening (Step 14)
+
+Modern HC section count is now bounded to 2,000 before per-section decryption and profile-view construction; excess input maps to a resource-limit error rather than a generic parse error. The manual-key legacy path now treats an empty supplied key as missing input and requests a key instead of attempting SHA-1/AES with an empty string. Legacy slot semantics, SSH/custom payload behavior and app-level routing remain explicitly partial. Regression tests are committed; maintainer verification is pending.

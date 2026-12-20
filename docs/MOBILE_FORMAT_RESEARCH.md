@@ -82,3 +82,8 @@ The official app description confirms that .hat is an encrypted text export and 
 ### HTTP Injector EHI framing and lock boundaries
 
 The official HTTP Injector listing documents provider-mode encryption and lock options for device, mobile carrier and expiry. The pinned MIT decoder reference documents the analyzed v6.5.0 length framing and the APK-derived fields configHwid, configLockMobileOperatorId, configExpiryTimestamp, lockModes and lockModesHash. The importer accepts only the unlocked path, now rejects zero-length payload containers at detection, and keeps locked-profile decryption disabled. The official listing confirms product capabilities, not the exact binary schema.
+
+
+### HTTP Custom version and resource boundaries
+
+The pinned MIT decoder reference identifies specific targets: legacy 7.10.12 Patch 2 build 810, modern 7.11.28 Patch 1 build 899 (n11/container 10), 8.0.22 Patch 2 build 934 (n15/container 12), and 8.1.5 build 942 (n19/container 14). These are explicit compatibility targets, not a guarantee for every HC release. The official listing confirms the current app also supports SSH, OpenVPN, UDP Custom, Psiphon/SlowDNS, DNS/SNI, per-app VPN, routing, MTU/IPv6, and modern V2Ray transports; these app-level features must not be inferred as imported runtime behavior from decoded profile JSON alone. The importer now caps modern sections at 2,000 before decoding and refuses an empty manual legacy key.

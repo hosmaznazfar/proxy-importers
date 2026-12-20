@@ -48,6 +48,7 @@ pub(super) fn decode(envelope: &Value) -> Result<Value, HcError> {
         .get("j")
         .and_then(Value::as_array)
         .ok_or(HcError::InvalidModernLayout)?;
+    validate_profile_count(sections.len())?;
     let mut profiles = Map::new();
     let mut payloads = Map::new();
     let mut decoded_profiles = Map::new();
@@ -246,6 +247,24 @@ impl Session {
         let aad = section_aad(&self.aad, context);
         let key = self.section_key(&aad);
         open(&key, nonce, ciphertext, &aad)
+    }
+}
+
+fn validate_profile_count(count: usize) -> Result<(), HcError> {
+    if count > 2_000 {
+        return Err(HcError::TooManyProfiles);
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod profile_limit_tests {
+    use super::{HcError, validate_profile_count};
+
+    #[test]
+    fn enforces_the_profile_count_boundary_before_section_decoding() {
+        assert!(validate_profile_count(2_000).is_ok());
+        assert!(matches!(validate_profile_count(2_001), Err(HcError::TooManyProfiles)));
     }
 }
 

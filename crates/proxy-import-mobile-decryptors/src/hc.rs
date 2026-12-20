@@ -35,6 +35,8 @@ pub enum HcError {
     LockedProfileUnsupported,
     #[error("HC decoded slot stream is empty")]
     EmptySlotStream,
+    #[error("HC modern container exceeds the supported profile count")]
+    TooManyProfiles,
     #[error("HC profile contains {found} slots; expected {expected}")]
     UnexpectedSlotCount { found: usize, expected: usize },
 }

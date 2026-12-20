@@ -295,3 +295,6 @@ Append one entry for each meaningful implementation commit. Record the repositor
 
 
 | 2026-12-20 | Step 13 | HTTP Injector EHI framing and lock-field regressions: reject empty payload containers at detection time, test truncation/size boundaries, and verify all APK-derived access-lock fields distinguish empty defaults from active values | Pending maintainer verification | Cross-checked with HTTP Injector v6.5.0 official feature listing and the pinned MIT decoder's APK-derived field inventory. No new locked-profile decryption path is enabled. |
+
+
+| 2026-12-20 | Step 14 | HTTP Custom profile/resource and manual-key input hardening: enforce the 2,000-profile cap before modern section decryption/allocation and reject an empty caller-supplied key for the manual legacy CJK-XOR/AES-ECB path | Pending maintainer verification | Cross-checked against the MIT decoder's pinned HC generation matrix and the official HTTP Custom listing; no new legacy slot meanings or unsupported protocol mappings are inferred. |

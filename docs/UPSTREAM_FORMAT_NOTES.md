@@ -131,3 +131,10 @@ No importer change should claim runtime support. Every batch requires positive a
 - [Official HTTP Injector listing](https://play.google.com/store/apps/details?id=com.evozi.injector): provider mode can encrypt/lock exported configs, bind them to devices or mobile carriers, and set expiry dates. This confirms why locked exports must not be bypassed.
 - [Pinned MIT multi-vpn-decryptor-rs reference](https://github.com/kralonur/multi-vpn-decryptor-rs): documents the analyzed HTTP Injector 6.5.0 container framing and APK-derived lock fields. This is reverse-engineering evidence for that app version, not a normative format spec for future releases.
 - Detection now rejects length-framed EHI containers with an empty payload and has explicit truncation/size regressions. All five known lock fields are tested against empty defaults and active values. The locked Argon2id/XChaCha path remains disabled; no device/carrier/expiry lock bypass is added.
+
+
+### Step 14 — HTTP Custom profile bounds and manual-key handling
+
+- [Official HTTP Custom Google Play listing](https://play.google.com/store/apps/details?id=xyz.easypro.httpcustom): current product features include SSH, V2Ray transports, OpenVPN, UDP Custom, Psiphon/SlowDNS, custom payload, SNI/DNS, per-app VPN, routing, MTU and IPv6. These capabilities are app-level and do not imply importer or Proxyctl runtime support.
+- [MIT multi-vpn-decryptor-rs compatibility matrix](https://github.com/kralonur/multi-vpn-decryptor-rs): documents specific HC targets only (legacy build 810; modern builds 899/n11, 934/n15, 942/n19). Later versions require fresh schema evidence and fixtures.
+- The importer now enforces the 2,000 modern profile cap before decrypting/decoding each section and refuses an empty user-supplied key for the separate manual legacy generation. It does not infer unknown slot semantics or bypass password/HWID/expiry/provider/device restrictions.
