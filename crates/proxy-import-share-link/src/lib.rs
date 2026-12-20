@@ -292,7 +292,7 @@ fn parse_v2rayn_internal_url(input: &str) -> Result<(ProxyNode, Option<&'static 
         }
         _ => return Err(ParseError::InvalidCredentials),
     };
-    if object.get("CoreType").is_some_and(|core| !matches!(core.as_i64(), Some(2 | 24))) {
+    if object.get("CoreType").is_some_and(|core| !core.is_null() && !matches!(core.as_i64(), Some(2 | 24))) {
         return Err(ParseError::UnsupportedProfileType);
     }
     if object.contains_key("CustomOutboundObj") {
