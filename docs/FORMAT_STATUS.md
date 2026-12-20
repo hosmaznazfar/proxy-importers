@@ -341,7 +341,7 @@ The maintainer confirmed the integration follow-ups and all checks passed. Steps
 
 ## sing-box TLS schema precision follow-up — 2026-12-20
 
-Refined Apple/Windows TLS engine validation to match tagged upstream value-based checks: false/empty defaults are accepted, active unsupported features are rejected, and certificate_public_key_sha256 conflicts with custom certificate material. Outbound certificate now accepts its upstream Listable[string] representation. Empty spoof is allowed when spoof_method is empty; spoof_method requires a non-empty spoof name. Maintainer verification pending.
+Refined Apple/Windows TLS engine validation to match tagged upstream value-based checks: false/empty defaults are accepted, active unsupported features are rejected, and certificate_public_key_sha256 conflicts with custom certificate material. Outbound certificate now accepts its upstream Listable[string] representation. For Go, empty spoof disables injection and spoof_method alone is inert; Apple/Windows reject either non-empty spoof field. Maintainer verification pending.
 
 ### sing-box TLS default semantics — 2026-12-20
 
@@ -361,4 +361,4 @@ Corrected two over-restrictive assumptions: `x-padding-key` and `x-padding-metho
 ## Local verification follow-up — sing-box TLS engine and spoof defaults
 
 - The Apple/Windows engine fixture no longer includes `certificate_sha256`, which was added in sing-box 1.15.0 and is outside the importer’s 1.14.10 target. The fixture retains supported common TLS settings; the engine validator continues to reject unsupported active features.
-- An empty `spoof` disables SNI spoofing. A configured `spoof_method` does not independently activate spoofing or make an empty spoof hostname invalid; it is retained as a default/configuration value. Validation no longer imposes an undocumented dependency between these fields.
+- For the Go engine, an empty `spoof` disables SNI spoofing; `spoof_method` alone does not activate it and remains a valid inert setting. Apple/Windows reject any non-empty `spoof` or `spoof_method`, as required by the tagged system-engine validator.
