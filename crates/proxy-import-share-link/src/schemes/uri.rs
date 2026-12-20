@@ -20,6 +20,7 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
         .to_ascii_lowercase();
     let port = url
         .port_or_known_default()
+        .or_else(|| matches!(url.scheme(), "naive+https" | "naive+quic").then_some(443))
         .ok_or(ParseError::MissingServerOrPort)?;
     if port == 0 {
         return Err(ParseError::InvalidPort);
@@ -239,6 +240,23 @@ fn non_empty_secret(value: String) -> Option<SecretString> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn applies_naive_uri_spec_default_port_for_https_and_quic() {
+        for scheme in ["naive+https", "naive+quic"] {
+            let input = format!("{scheme}://user:pass@example.com?padding=true#naive");
+            let node = parse(&input, Protocol::Naive).unwrap();
+            assert_eq!(node.port, 443, "{scheme}");
+            assert_eq!(node.name.as_deref(), Some("naive"));
+            assert_eq!(node.option("padding"), Some(&serde_json::json!("true")));
+        }
+
+        let explicit = parse(
+            "naive+quic://user:pass@example.com:8443#quic",
+            Protocol::Naive,
+        ).unwrap();
+        assert_eq!(explicit.port, 8443);
+    }
 
     #[test]
     fn preserves_non_root_uri_path_as_source_native_option() {
