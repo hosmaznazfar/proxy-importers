@@ -1898,3 +1898,41 @@ SIP008ext non-Shadowsocks protocol arrays are retained but not converted to node
 | 1110 | Regression and docs | Add standard URI tests. |
 
 This adds source URI compatibility only; it does not certify the destination core's support for every transport option.
+
+
+## Step 39 — VLESS URI normalization and defaults (Steps 1111–1140, 2026-12-20)
+
+**Status:** implementation and regression coverage committed; local maintainer verification pending.
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 1111 | VLESS URI evidence | Audit v2rayN BaseFmt and transport constants. |
+| 1112 | Encryption default | Default missing/empty encryption to none. |
+| 1113 | Network default | Default missing type to raw. |
+| 1114 | TCP alias | Normalize type=tcp to network=raw. |
+| 1115 | Raw network | Preserve raw transport. |
+| 1116 | XHTTP | Recognize xhttp. |
+| 1117 | KCP | Recognize kcp. |
+| 1118 | gRPC | Recognize grpc. |
+| 1119 | WebSocket | Recognize ws. |
+| 1120 | HTTPUpgrade | Recognize httpupgrade. |
+| 1121 | XDrive | Recognize xdrive. |
+| 1122 | Unknown type | Fall back to raw while retaining source_type. |
+| 1123 | Header type | Add canonical header_type alias. |
+| 1124 | Raw/KCP header default | Default headerType to none when omitted. |
+| 1125 | WS path default | Default path to /. |
+| 1126 | HTTPUpgrade path default | Default path to /. |
+| 1127 | XHTTP path default | Default path to /. |
+| 1128 | gRPC mode default | Default mode to gun. |
+| 1129 | gRPC service name | Add grpc_service_name alias. |
+| 1130 | gRPC authority | Add grpc_authority alias. |
+| 1131 | KCP seed | Add kcp_seed alias. |
+| 1132 | KCP MTU | Add kcp_mtu alias. |
+| 1133 | XHTTP mode | Add xhttp_mode alias. |
+| 1134 | XHTTP extra | Parse valid JSON extra into xhttp_extra. |
+| 1135 | Flow | Preserve VLESS flow query. |
+| 1136 | TLS/REALITY | Preserve security/SNI/ALPN/fingerprint/public-key/short-ID fields. |
+| 1137 | FinalMask | Keep fm normalization and structured JSON. |
+| 1138 | Query retention | Preserve original query entries and unknown fields. |
+| 1139 | Regression | Cover raw/TCP, WS, gRPC, XHTTP, REALITY and fallback. |
+| 1140 | Documentation | Record source-client defaults and adapter boundary. |
