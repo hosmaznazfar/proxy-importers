@@ -101,7 +101,10 @@ fn mihomo_plugin_option(v: &Value) -> Option<OptionEntry> {
             }
             let host = options.get(Value::String("host".into()))?.as_str()?;
             let password = options.get(Value::String("password".into()))?.as_str()?;
-            if host.is_empty() || password.is_empty() {
+            let unsafe_atom = |value: &str| {
+                value.chars().any(|ch| ch.is_control() || ch == ';' || ch == '\\\\')
+            };
+            if host.is_empty() || password.is_empty() || unsafe_atom(host) || unsafe_atom(password) {
                 return None;
             }
             let mut value = format!("restls;host={host};password={password}");
@@ -125,13 +128,28 @@ fn mihomo_plugin_option(v: &Value) -> Option<OptionEntry> {
             let host = options.get(Value::String("host".into()))?.as_str()?;
             let username = options.get(Value::String("username".into()))?.as_str()?;
             let password = options.get(Value::String("password".into()))?.as_str()?;
-            if host.is_empty() || username.is_empty() || password.is_empty() {
+            let unsafe_atom = |value: &str| {
+                value.chars().any(|ch| ch.is_control() || ch == ';' || ch == '\\\\')
+            };
+            if host.is_empty()
+                || username.is_empty()
+                || password.is_empty()
+                || unsafe_atom(host)
+                || unsafe_atom(username)
+                || unsafe_atom(password)
+            {
                 return None;
             }
             let mut value = format!("jls;host={host};username={username};password={password}");
             if let Some(alpn) = options.get(Value::String("alpn".into())) {
                 let protocols = alpn.as_sequence()?.iter().map(Value::as_str).collect::<Option<Vec<_>>>()?;
-                if protocols.is_empty() || protocols.iter().any(|item| item.is_empty() || item.chars().any(char::is_control)) {
+                if protocols.is_empty()
+                    || protocols.iter().any(|item| {
+                        item.is_empty()
+                            || item.contains(',')
+                            || item.chars().any(|ch| ch.is_control() || ch == ';' || ch == '\\\\')
+                    })
+                {
                     return None;
                 }
                 value.push_str(&format!(";alpn={}", protocols.join(",")));
