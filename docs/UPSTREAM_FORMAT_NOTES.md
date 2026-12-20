@@ -886,3 +886,20 @@ Official upstream sources:
 - The provider constructor resolves an HTTP transport, and the Start path can load/store private keys and certificates, call Cloudflare's API, and renew certificates. Importer validation only archives configuration; it must not resolve credentials, issue network requests, generate keys, write certificate data, or run renewal.
 
 Implementation checkpoint: a strict validator is now applied to `cloudflare-origin-ca` entries in top-level `certificate_providers`. It validates hostname/domain list shape and wildcard/IP restrictions, exactly-one credential source, request type and validity enums, and the inline/shared HTTP-client envelope including version-specific fields and typed nested TLS options. ACME and Tailscale provider entries retain their existing archival behavior with basic discriminator/tag validation. Runtime provider behavior remains outside the importer.
+
+
+## sing-box v1.14.10 ACME and Tailscale certificate providers — Steps 511–540
+
+Pinned sources:
+- `option/acme.go`, `option/certificate_provider.go`, `option/tls_acme.go`
+- `protocol/tailscale/certificate_provider.go`
+- [ACME provider documentation](https://sing-box.sagernet.org/configuration/shared/certificate-provider/acme/)
+- [Tailscale provider documentation](https://sing-box.sagernet.org/configuration/shared/certificate-provider/tailscale/)
+- [DNS-01 challenge documentation](https://sing-box.sagernet.org/configuration/shared/dns01_challenge/)
+- [HTTP client documentation](https://sing-box.sagernet.org/configuration/shared/http-client/)
+
+ACME provider fields include listable required domains, storage/default-server/email/provider/account-key strings, HTTP/TLS-ALPN challenge toggles, uint16 alternate ports, external-account key ID/MAC key, DNS-01 challenge, key type enum (ed25519/p256/p384/rsa2048/rsa4096), profile, and shared/inline HTTP client. DNS-01 has common duration/resolver/override-domain fields and provider-discriminated AliDNS, Cloudflare and ACME-DNS credentials. The ACME docs identify ZeroSSL's EAB/email/account-key requirements and the HTTP/DNS challenge behaviors; importer validation checks structural types and enums without attempting provider authentication or issuance.
+
+Tailscale certificate provider requires a non-empty endpoint tag referring to a Tailscale endpoint. Its constructor resolves that endpoint and its Start path obtains a local Tailscale client; importer only checks the strict provider envelope and archives it. It does not resolve endpoint dependencies or initialize Tailscale.
+
+Implementation checkpoint: ACME and Tailscale provider types now have dedicated strict validation in top-level `certificate_providers`, complementing Cloudflare Origin CA validation. ACME validates domain list shape, challenge and provider-specific option schemas, key type, external-account object, alternate ports, and HTTP-client compatibility. Tailscale requires a non-empty endpoint reference. All provider records remain profile-only.
