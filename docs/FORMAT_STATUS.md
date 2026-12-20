@@ -641,3 +641,8 @@ Trojan, Hysteria2 and AnyTLS now preserve complete URI userinfo, including colon
 ## NaiveProxy URI normalization — Steps 1411–1440 (2026-12-20)
 
 Naive HTTPS/QUIC links now default to port 443, preserve transport distinction and QUIC flag, and parse userinfo per v2rayN semantics: split before percent decoding, with a single component treated as password-only. Positive insecure-concurrency is retained numerically. Local maintainer verification pending. Implementation: `e63bc8a4`; ordering fix: `34b838a8`.
+
+
+## Juicity URI normalization — Steps 1441–1470 (2026-12-20)
+
+Juicity links now validate UUID/password and explicit port, default congestion control to bbr, accept bbr/cubic/new_reno, normalize allow_insecure and peer/SNI, and validate Base64/hex certificate-chain pins. Original query values remain preserved; no QUIC or certificate verification occurs. Local maintainer verification pending. Implementation and regression: `bad1f1fe`.
