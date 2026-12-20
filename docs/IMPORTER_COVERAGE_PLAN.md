@@ -2354,3 +2354,41 @@ This adds source URI compatibility only; it does not certify the destination cor
 | 1468 | Runtime boundary | Do not connect or verify certificate chain. |
 | 1469 | Regression | Cover credentials, defaults, pin and aliases. |
 | 1470 | Documentation | Record exact Juicity link behavior. |
+
+
+## Step 51 — Share-link list BOM/CRLF and Base64 subscription robustness (Steps 1471–1500, 2026-12-20)
+
+**Status:** implementation and regression coverage committed; local maintainer verification pending.
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 1471 | UTF-8 BOM | Strip BOM at beginning of first line. |
+| 1472 | Per-line BOM | Strip BOM at beginning of later lines. |
+| 1473 | Detection | Apply BOM handling during scheme detection. |
+| 1474 | Parseability | Apply BOM handling during parseable-link checks. |
+| 1475 | Import | Apply BOM handling before parsing each line. |
+| 1476 | Base64 decoded BOM | Recognize decoded payload with BOM. |
+| 1477 | Base64 outer BOM | Keep outer BOM stripping before Base64 detection. |
+| 1478 | CRLF | Support CRLF line endings. |
+| 1479 | LF | Support LF line endings. |
+| 1480 | Blank lines | Ignore empty lines. |
+| 1481 | Comments | Ignore full-line # comments. |
+| 1482 | Comment numbering | Keep original line numbers in diagnostics. |
+| 1483 | Base64 whitespace | Remove ASCII whitespace from encoded subscription. |
+| 1484 | Standard Base64 | Support standard padded Base64. |
+| 1485 | Standard unpadded | Support standard unpadded Base64. |
+| 1486 | URL-safe Base64 | Support URL-safe padded Base64. |
+| 1487 | URL-safe unpadded | Support URL-safe unpadded Base64. |
+| 1488 | UTF-8 | Require valid UTF-8 decoded text. |
+| 1489 | Scheme detection | Require at least one supported scheme after decoding. |
+| 1490 | Resource limit | Retain 32 MiB Base64 subscription predecode cap. |
+| 1491 | Input limit | Retain ImportOptions max_input_bytes enforcement. |
+| 1492 | Mixed links | Preserve mixed protocol lists. |
+| 1493 | Unsupported lines | Keep per-line skipped diagnostics. |
+| 1494 | Import counts | Count parsed and skipped entries accurately. |
+| 1495 | Detection confidence | Cover plain and Base64 list confidence. |
+| 1496 | Source metadata | Preserve list vs Base64 subscription source format. |
+| 1497 | No remote fetch | Do not fetch subscription URLs. |
+| 1498 | Regression | Cover BOM and CRLF in plain lists. |
+| 1499 | Regression | Cover BOM and CRLF inside Base64 subscription. |
+| 1500 | Documentation | Record line-list and Base64 behavior. |
