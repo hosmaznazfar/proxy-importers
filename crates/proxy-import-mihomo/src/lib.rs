@@ -1828,6 +1828,57 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_grpc_extended_options_are_typed_and_preserved() {
+        let valid = r#"proxies:
+  - name: grpc-extended
+    type: vmess
+    server: grpc.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    network: grpc
+    grpc-opts:
+      grpc-service-name: service
+      grpc-user-agent: synthetic-agent
+      ping-interval: 0
+      max-connections: 4
+      min-streams: 2
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(parsed.nodes[0].option("grpc_opts")["grpc-user-agent"], "synthetic-agent");
+        assert_eq!(parsed.nodes[0].option("grpc_opts")["ping-interval"], 0);
+
+        for fields in [
+            "ping-interval: -1",
+            "max-connections: 4294967296",
+            "max-streams: 10\n      max-connections: 2",
+            "grpc-user-agent: [bad]",
+            "unexpected: true",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-grpc\n    type: vmess\n    server: grpc.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    network: grpc\n    grpc-opts:\n      {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+        let wrong_transport = r#"proxies:
+  - name: invalid-grpc-network
+    type: vmess
+    server: grpc.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    network: ws
+    grpc-opts:
+      grpc-service-name: service
+"#;
+        let parsed = parse_profile_detailed(wrong_transport).unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
+    }
+
+    #[test]
     fn mihomo_http_transport_options_are_typed_and_preserved() {
         let valid = r#"proxies:
   - name: http-transport
