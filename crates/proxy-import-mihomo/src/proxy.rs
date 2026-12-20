@@ -2299,8 +2299,22 @@ fn valid_xhttp_options(value: &Value) -> Option<()> {
     {
         return None;
     }
-    if value.get("x-padding-placement").is_some()
-        && value.get("x-padding-obfs-mode").and_then(Value::as_bool) != Some(true)
+    let padding_obfuscation = value
+        .get("x-padding-obfs-mode")
+        .and_then(Value::as_bool)
+        == Some(true);
+    if ["x-padding-placement", "x-padding-key", "x-padding-header", "x-padding-method"]
+        .into_iter()
+        .any(|key| value.get(key).is_some())
+        && !padding_obfuscation
+    {
+        return None;
+    }
+    if value.get("x-padding-header").is_some()
+        && !matches!(
+            value.get("x-padding-placement").and_then(Value::as_str),
+            Some("header" | "queryInHeader")
+        )
     {
         return None;
     }
