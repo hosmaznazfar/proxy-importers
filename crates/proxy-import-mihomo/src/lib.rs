@@ -607,6 +607,69 @@ mod tests {
         }
     }
 
+    #[test]
+    fn snell_generation_and_obfuscation_fields_are_validated() {
+        let valid = r#"proxies:
+  - name: snell-v4
+    type: snell
+    server: snell.fixture.invalid
+    port: 443
+    psk: synthetic-psk
+    version: 4
+    udp: true
+    reuse: true
+    obfs-opts:
+      mode: tls
+      host: snell.fixture.invalid
+  - name: snell-v6
+    type: snell
+    server: snell6.fixture.invalid
+    port: 443
+    psk: synthetic-psk
+    version: 6
+    userkey: synthetic-client-id
+    mode: unsafe-raw
+    obfs-opts:
+      mode: shadow-tls
+      host: snell6.fixture.invalid
+      password: synthetic-obfs-password
+      version: 2
+      alpn: [h2, h3]
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 2);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(parsed.nodes[0].option("version").unwrap(), "4");
+        assert_eq!(parsed.nodes[0].option("obfs_mode").unwrap(), "tls");
+        assert_eq!(parsed.nodes[1].option("snell_mode").unwrap(), "unsafe-raw");
+        assert_eq!(parsed.nodes[1].option("obfs_version").unwrap(), "2");
+        assert_eq!(parsed.nodes[1].option("obfs_alpn").unwrap(), serde_json::json!(["h2", "h3"]));
+
+        for fields in [
+            "version: 0",
+            "version: 7",
+            "version: '6'",
+            "version: 2\n    udp: true",
+            "version: 3\n    reuse: true",
+            "version: 5\n    userkey: client-id",
+            "version: 5\n    mode: default",
+            "version: 6\n    mode: unknown",
+            "version: 6\n    obfs-opts: { mode: http, host: example.invalid }",
+            "obfs-opts: { mode: unknown }",
+            "obfs-opts: { mode: tls, host: 123 }",
+            "obfs-opts: { mode: tls, alpn: h2 }",
+            "obfs-opts: { mode: tls, version: 4 }",
+            "obfs-opts: { mode: tls, unknown: true }",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-snell\n    type: snell\n    server: snell.fixture.invalid\n    port: 443\n    psk: synthetic-psk\n    {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+    }
+
     fn hysteria2_validates_and_preserves_advanced_client_options() {
         let valid = r#"proxies:
   - name: hysteria2
