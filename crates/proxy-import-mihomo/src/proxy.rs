@@ -1571,6 +1571,11 @@ fn valid_sudoku_fields(v: &Value) -> Option<()> {
 }
 
 fn valid_shadowquic_fields(v: &Value) -> Option<()> {
+    for key in ["username", "password"] {
+        if v.get(key).and_then(Value::as_str).is_none_or(|value| value.trim().is_empty()) {
+            return None;
+        }
+    }
     if v.get("quic-versions").is_some_and(|value| {
         value.as_sequence().is_none_or(|versions| {
             versions.is_empty()
