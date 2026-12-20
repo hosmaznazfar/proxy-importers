@@ -968,3 +968,8 @@ The generic URI parser previously retained authority, userinfo, query parameters
 ## Share-link SOCKS URI scheme semantics — Steps 751–780
 
 The generic parser now preserves explicit SOCKS5 identity for `socks5://` and `socks5h://` as `socks_version=5`; `socks5h://` additionally retains `remote_dns=true`. `socks4://` and `socks4a://` remain distinguished by their existing `socks_version` values. Semantics were cross-checked against the official curl `CURLOPT_PROXY` documentation: SOCKS4a and SOCKS5h send hostnames for proxy-side resolution, while SOCKS4 and SOCKS5 resolve locally. The importer records source semantics only; it does not claim that every destination adapter consumes these fields.
+
+
+## NaiveProxy share-link defaults — Steps 781–810
+
+The NaiveProxy URI specification describes `naive+https` and `naive+quic`, basic-auth userinfo, optional port defaulting to 443, query options such as padding/extra-headers, and a descriptive fragment. The generic URI parser now supplies port 443 for those two schemes when omitted, while preserving explicit ports and retaining query values (including encoded extra-header line breaks) as ordered source-native options. It does not interpret padding/extra-headers into runtime flags or construct NaiveProxy chains.
