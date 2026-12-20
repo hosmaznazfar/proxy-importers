@@ -1539,7 +1539,7 @@ pub(super) fn valid_singbox_openconnect_endpoint(value: &Value) -> bool {
         "fallback_delay",
         "domain_strategy",
     ];
-    if !has_only_keys(value, &allowed)
+    !(!has_only_keys(value, &allowed)
         || value.get("type").and_then(Value::as_str) != Some("openconnect")
         || value.get("tag").is_some_and(|tag| !tag.is_string())
         || !valid_singbox_dial_fields(value)
@@ -1726,10 +1726,7 @@ pub(super) fn valid_singbox_openconnect_endpoint(value: &Value) -> bool {
                     })))
         || (value.get("compression_disabled").and_then(Value::as_bool) == Some(true)
             && value.get("compression_mode").and_then(Value::as_str) == Some("all"))
-    {
-        return false;
-    }
-    true
+    )
 }
 
 pub(super) fn valid_singbox_tailscale_endpoint(value: &Value) -> bool {
