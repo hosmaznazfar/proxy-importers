@@ -594,3 +594,25 @@ The maintainer's focused tests exposed three fixture expectation errors rather t
 - Steps 84–85: TLS and HTTP/gRPC transport duration fields now use the upstream duration syntax (compound units, fractions, sign, microsecond spellings and the upstream day extension) rather than accepting arbitrary strings.
 - Step 86: WebSocket max_early_data is bounded to uint32, matching the v1.14.10 Go option type.
 - Evidence: https://sing-box.sagernet.org/configuration/shared/tls/ ; https://sing-box.sagernet.org/configuration/shared/v2ray-transport/ ; tagged v1.14.10 option/tls.go and option/v2ray_transport.go.
+
+## Steps 81–110 — sing-box TLS/transport and Mihomo XHTTP (2026-12-20)
+
+### sing-box 1.14.10
+
+- Outbound TLS engine validation follows the tagged Go option struct and the platform TLS engine's unsupported-field checks. Apple/Windows engine selections reject Go-only fields.
+- ECH client config is a PEM block of type ECH CONFIGS, represented as a line array or full string. The importer validates the PEM envelope and Base64 payload; it does not parse the inner ECHConfigList.
+- TLS spoof_method requires a non-empty spoof SNI. Empty spoof with no method remains a valid disabled setting; IP literals are rejected per the upstream changelog's SNI constraint.
+- TLS handshake/fragment fallback and HTTP/gRPC transport timers use the tagged sing duration syntax, including compound units, fractions, microsecond spellings and the upstream day extension.
+- WebSocket max_early_data is uint32. V2Ray HTTPHeader is map[string]Listable[string], so WS/HTTP/HTTPUpgrade header values accept a string or string array while rejecting control characters.
+- The QUIC V2Ray transport is a valid empty-options transport in the tagged v1.14.10 option union.
+- Source-native TLS flags and nested uTLS/REALITY objects are preserved with their JSON types, including disabled TLS settings. Profile-level log, ntp, certificate, certificate_providers, http_clients, network_namespaces and services sections are archived instead of being mistaken for missing outbounds. Root outbounds accept sing-box type or Xray protocol discriminators.
+
+### Mihomo v1.19.34 XHTTP
+
+- Expanded the VLESS-only xhttp-opts schema to cover the tagged VlessOption/XHTTPOptions and nested reuse/download structures: padding, session/sequence placement, uplink method/data, chunk/range controls, reuse settings, download proxy fields, headers, ALPN and TLS sub-options.
+- Numeric range strings are parsed with Mihomo's min-max semantics; positive requirements are applied to POST sizing/intervals, session-length lower bounds and session ID space capacity. The session table alphabet must provide more than 2.1 billion possible IDs; uuid and empty-table modes retain their documented special behavior.
+- Reuse max-concurrency and max-connections cannot both be active. Padding placement/key/header/method are gated by x-padding-obfs-mode; x-padding-header is limited to header/queryInHeader placement.
+- Download settings validate receive-buffer bounds, port/boolean/list types, ECH Base64 config, certificate/key pairing and REALITY fields. The complete xhttp-opts object is preserved in a namespaced typed option.
+- Evidence: https://sing-box.sagernet.org/configuration/shared/tls/ ; https://sing-box.sagernet.org/configuration/shared/v2ray-transport/ ; tagged sing-box v1.14.10 option/tls.go, option/v2ray_transport.go, common/tlsspoof/spoof.go and SagerNet/sing common/json/badoption duration decoder; https://wiki.metacubex.one/en/config/proxies/transport/ ; tagged Mihomo v1.19.34 adapter/outbound/vless.go and transport/xhttp/config.go.
+
+**Implementation status:** Steps 81–110 have source-backed implementation and regression coverage committed. Maintainer formatting, focused package tests, workspace tests and warning-denied Clippy are pending.
