@@ -1248,9 +1248,9 @@ fn valid_xray_string_list(value: &Value) -> bool {
 
 fn valid_xray_http_header_map(value: Option<&Value>) -> bool {
     value.is_none_or(|value| {
-        value.as_object().is_some_and(|headers| {
-            headers.values().all(valid_xray_string_list)
-        })
+        value
+            .as_object()
+            .is_some_and(|headers| headers.values().all(valid_xray_string_list))
     })
 }
 
@@ -1264,20 +1264,8 @@ fn valid_xray_http_auth_section(value: &Value, response: bool) -> bool {
         && ["version", "method", "status", "reason"]
             .iter()
             .all(|key| optional_string(value.get(*key)))
-        && value
-            .get("path")
-            .is_none_or(valid_xray_string_list)
+        && value.get("path").is_none_or(valid_xray_string_list)
         && valid_xray_http_header_map(value.get("headers"))
-}
-
-fn valid_xray_http_authenticator(value: &Value) -> bool {
-    has_only_keys(value, &["request", "response"])
-        && value
-            .get("request")
-            .is_none_or(|request| valid_xray_http_auth_section(request, false))
-        && value
-            .get("response")
-            .is_none_or(|response| valid_xray_http_auth_section(response, true))
 }
 
 fn valid_xray_tcp_settings(value: &Value) -> bool {
@@ -3359,7 +3347,10 @@ mod finalmask_schema_tests {
             Some(&http_header["streamSettings"]["tcpSettings"])
         );
         assert_eq!(
-            parsed.option("tcpHeaders").and_then(Value::as_object).unwrap()["User-Agent"],
+            parsed
+                .option("tcpHeaders")
+                .and_then(Value::as_object)
+                .unwrap()["User-Agent"],
             serde_json::json!(["proxyctl-test", "secondary"])
         );
 
@@ -3371,7 +3362,8 @@ mod finalmask_schema_tests {
 
         let mut empty_settings = base.clone();
         empty_settings["streamSettings"]["tcpSettings"] = serde_json::json!({});
-        let parsed = parse_xray(&empty_settings).expect("empty TCP settings use upstream defaults");
+        let parsed = parse_xray(&empty_settings)
+            .expect("empty TCP settings use upstream defaults");
         assert_eq!(
             parsed.option("xrayTcpSettings"),
             Some(&empty_settings["streamSettings"]["tcpSettings"])
