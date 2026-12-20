@@ -360,3 +360,6 @@ Append one entry for each meaningful implementation commit. Record the repositor
 
 
 | 2026-12-20 | Step 38 | Validate Mihomo `smux` object keys, enabled/statistic/only-tcp/padding booleans, and protocol enum | `e3a23371`, `4a79cde0` | Based on the official common proxy fields reference; focused positive/negative regressions added. Numeric limits and brutal-opts are separate follow-ups; maintainer verification pending. |
+
+
+| 2026-12-20 | Step 39 | Validate Mihomo smux connection/stream counts as bounded unsigned values, enforce positive connection/minimum counts, and reject documented max-streams conflicts | `68e12034`, `6ead3036` | Based on the official common proxy fields reference and its documented conflicts; maintainer verification pending. |
