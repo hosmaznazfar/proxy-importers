@@ -721,3 +721,6 @@ Implementation follow-ups: Xray TLS/REALITY validation `0aac05d1`; empty passwor
 ### Xray TLS/REALITY regression fixture correction — 2026-12-20
 
 Updated legacy structured-importer fixtures to use source-valid encodings now required by the Xray v26.11.9 audit: 32-byte raw URL-safe Base64 REALITY public keys, 1952-byte ML-DSA-65 verification material, correctly framed Base64 ECH server-key records, and Base64 ECHConfigList data. Multiple SHA-256 pins are comma-separated; colon separators belong within an individual digest, not between separate digests. These are fixture corrections, not validation relaxations. The SHA-256 pair loop now uses fixed-size slice chunks to satisfy the Rust 1.100 Clippy lint.
+
+
+Xray fixture follow-up: the advanced TLS fixture's ECH server-key payload now contains a complete uint16-length-prefixed key/config pair (not a truncated record). The REALITY/TLS test checks `pinnedPeerCertSha256` through the established `pcs` mapped option; it is intentionally not duplicated in the namespaced advanced-TLS object. This preserves existing adapter-facing option mapping.
