@@ -609,7 +609,7 @@ Corrected a validator placement defect: `x-padding-bytes`, `uplink-chunk-size`, 
 | Step | Scope | Acceptance focus |
 |---:|---|---|
 | 136 | Socket mark | Validate signed int32 \`mark\`. |
-| 137 | TCP Fast Open | Accept boolean or finite numeric source values within the int32 conversion range. |
+| 137 | TCP Fast Open | Accept boolean or finite numeric source values not below int32 minimum (positive values are clamped to int32 maximum by Xray). |
 | 138 | Transparent proxy mode | Preserve string \`tproxy\` mode. |
 | 139 | Domain strategy | Validate the tagged case-insensitive domain-strategy enum. |
 | 140 | Dialer proxy | Validate string \`dialerProxy\`. |
