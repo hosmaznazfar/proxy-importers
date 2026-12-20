@@ -366,3 +366,6 @@ Append one entry for each meaningful implementation commit. Record the repositor
 
 
 | 2026-12-20 | Step 39 | Validate Mihomo smux `brutal-opts` allowlist, enabled boolean and bounded positive numeric/non-empty string bandwidth values | `cd55779a`, `656fbfac` | Cross-checked against the official common-fields example and current Go outbound type; kernel support and full bandwidth-unit grammar are not validated. Maintainer verification pending. |
+
+
+| 2026-12-20 | Step 40 | Validate common Mihomo `name-cert-verify` string and paired non-empty client `certificate`/`private-key` strings | `38abfa72`, `f6002234` | Based on the official TLS configuration reference; no path access, PEM parsing or key matching is performed. Maintainer verification pending. |
