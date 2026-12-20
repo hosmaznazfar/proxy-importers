@@ -525,3 +525,8 @@ HTTP proxy URLs now default to port 80/tls=false; HTTPS proxy URLs default to po
 ### Shadowsocks URI robustness update (2026-12-20)
 
 SS URI parsing now validates non-empty bounded method/password credentials, accepts case-insensitive schemes, and covers IPv6 and colon-containing passwords while retaining the SIP002 Base64 and SIP003 plugin formats.
+
+
+### ShadowsocksR validation update (2026-12-20)
+
+SSR links now accept case-insensitive scheme spelling and reject empty, overlong or control-bearing method/password values while preserving prior format defaults and query decoding.
