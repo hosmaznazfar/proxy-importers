@@ -378,3 +378,6 @@ Append one entry for each meaningful implementation commit. Record the repositor
 
 
 | 2026-12-20 | Step 43 | Require enabled TLS for Mihomo `restls-opts`; validate password, tls12/tls13 version hint, script type/size and unknown keys | `c526cf88`, `112199e8` | Based on the official TLS configuration reference; script semantics are not interpreted. Maintainer verification pending. |
+
+
+| 2026-12-20 | Step 44 | Require enabled TLS for Mihomo `jls-opts`; validate its exact username/password fields and reject empty credentials/unknown keys | `4dd7462a`, `25aab06d` | Based on the official TLS configuration reference; no JLS runtime behavior is implied. Maintainer verification pending. |
