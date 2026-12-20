@@ -788,14 +788,22 @@ fn valid_snell_fields(v: &Value) -> Option<()> {
         }) {
             return None;
         }
-        let mode = object.get(Value::String("mode".into())).and_then(Value::as_str)?;
+        let mode = object
+            .get(Value::String("mode".into()))
+            .and_then(Value::as_str)?;
         if !matches!(mode, "http" | "tls" | "shadow-tls" | "restls" | "jls") {
             return None;
         }
         if version == 6 && matches!(mode, "http" | "tls") {
             return None;
         }
-        for key in ["host", "password", "username", "version-hint", "restls-script"] {
+        for key in [
+            "host",
+            "password",
+            "username",
+            "version-hint",
+            "restls-script",
+        ] {
             if object
                 .get(Value::String(key.into()))
                 .is_some_and(|value| !value.is_string())
@@ -849,7 +857,12 @@ fn valid_mieru_fields(v: &Value) -> Option<()> {
     {
         return None;
     }
-    for key in ["transport", "multiplexing", "handshake-mode", "traffic-pattern"] {
+    for key in [
+        "transport",
+        "multiplexing",
+        "handshake-mode",
+        "traffic-pattern",
+    ] {
         if v.get(key).is_some_and(|value| !value.is_string()) {
             return None;
         }
@@ -863,13 +876,19 @@ fn valid_mieru_fields(v: &Value) -> Option<()> {
 }
 
 fn valid_ssh_fields(v: &Value) -> Option<()> {
-    for key in ["username", "password", "private-key", "private-key-passphrase"] {
+    for key in [
+        "username",
+        "password",
+        "private-key",
+        "private-key-passphrase",
+    ] {
         if v.get(key).is_some_and(|value| !value.is_string()) {
             return None;
         }
     }
     if v.get("private-key-passphrase").is_some()
-        && !v.get("private-key")
+        && !v
+            .get("private-key")
             .and_then(Value::as_str)
             .is_some_and(|key| !key.is_empty())
     {
@@ -880,9 +899,8 @@ fn valid_ssh_fields(v: &Value) -> Option<()> {
             let items = value.as_sequence()?;
             if items.len() > 64
                 || items.iter().any(|item| {
-                    item.as_str().is_none_or(|text| {
-                        text.len() > 8192 || text.chars().any(char::is_control)
-                    })
+                    item.as_str()
+                        .is_none_or(|text| text.len() > 8192 || text.chars().any(char::is_control))
                 })
             {
                 return None;
