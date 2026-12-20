@@ -129,8 +129,13 @@ fn has_active_lock(value: &Value) -> bool {
             if (key.contains("lock") && !key.contains("unlock"))
                 || matches!(
                     key.as_str(),
-                    "hwid" | "deviceid" | "deviceids" | "deviceidlist"
-                        | "alloweddevices" | "expirydate" | "expiredate"
+                    "hwid"
+                        | "deviceid"
+                        | "deviceids"
+                        | "deviceidlist"
+                        | "alloweddevices"
+                        | "expirydate"
+                        | "expiredate"
                 )
             {
                 return active(value);
@@ -168,7 +173,9 @@ mod tests {
             &json!({"lockMethodSettings": {"enabled": true}})
         ));
         assert!(has_active_lock(&json!({"deviceId": "bound-device"})));
-        assert!(has_active_lock(&json!({"deviceIds": ["device-a", "device-b"]})));
+        assert!(has_active_lock(
+            &json!({"deviceIds": ["device-a", "device-b"]})
+        ));
         assert!(has_active_lock(&json!({"deviceIdList": ["device-a"]})));
         assert!(has_active_lock(&json!({"allowedDevices": ["device-a"]})));
         assert!(!has_active_lock(&json!({"deviceIds": []})));
@@ -188,7 +195,7 @@ mod tests {
             ImportError::PasswordRequired
         );
         assert_eq!(
-            import(&input, Some("")) .unwrap_err(),
+            import(&input, Some("")).unwrap_err(),
             ImportError::PasswordRequired
         );
     }

@@ -781,7 +781,9 @@ mod import_safety_tests {
         let valid_shape = framed(b"payload");
         assert!(super::looks_like_ehi_file(&valid_shape));
         assert!(!super::looks_like_ehi_file(&framed(b"")));
-        assert!(!super::looks_like_ehi_file(&valid_shape[..valid_shape.len() - 1]));
+        assert!(!super::looks_like_ehi_file(
+            &valid_shape[..valid_shape.len() - 1]
+        ));
         assert!(!super::looks_like_ehi_file(&vec![0u8; 4 * 1024 * 1024 + 1]));
     }
 

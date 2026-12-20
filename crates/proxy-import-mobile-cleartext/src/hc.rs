@@ -41,14 +41,16 @@ pub(super) fn import(
         return import_legacy_manual(input, decoded);
     }
 
-    let decoded = proxy_import_mobile_decryptors::hc::decrypt_hc_file(input.bytes)
-        .map_err(|error| match error {
-            proxy_import_mobile_decryptors::hc::HcError::TooManyProfiles => {
-                ImportError::ResourceLimitExceeded(
-                    "HTTP Custom modern container exceeds 2000 profiles".into(),
-                )
+    let decoded =
+        proxy_import_mobile_decryptors::hc::decrypt_hc_file(input.bytes).map_err(|error| {
+            match error {
+                proxy_import_mobile_decryptors::hc::HcError::TooManyProfiles => {
+                    ImportError::ResourceLimitExceeded(
+                        "HTTP Custom modern container exceeds 2000 profiles".into(),
+                    )
+                }
+                error => ImportError::InvalidInput(error.to_string()),
             }
-            error => ImportError::InvalidInput(error.to_string()),
         })?;
     let mut nodes = Vec::new();
     let mut is_legacy = false;

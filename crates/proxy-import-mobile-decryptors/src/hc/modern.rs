@@ -264,7 +264,10 @@ mod profile_limit_tests {
     #[test]
     fn enforces_the_profile_count_boundary_before_section_decoding() {
         assert!(validate_profile_count(2_000).is_ok());
-        assert!(matches!(validate_profile_count(2_001), Err(HcError::TooManyProfiles)));
+        assert!(matches!(
+            validate_profile_count(2_001),
+            Err(HcError::TooManyProfiles)
+        ));
     }
 }
 

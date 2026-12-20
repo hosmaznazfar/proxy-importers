@@ -3284,7 +3284,10 @@ fn transform(block: &[u8; 16]) -> [u8; 16] {
 }
 pub(super) fn decrypt_chunk(encoded: &str) -> Result<Vec<u8>, &'static str> {
     use base64::Engine as _;
-    let compact: String = encoded.chars().filter(|c| !c.is_ascii_whitespace()).collect();
+    let compact: String = encoded
+        .chars()
+        .filter(|c| !c.is_ascii_whitespace())
+        .collect();
     if compact.is_empty() || compact.len() > 4 * 1024 * 1024 {
         return Err("invalid NPVT1 chunk size");
     }
@@ -3349,8 +3352,13 @@ mod tests {
     fn strips_internal_whitespace_before_hex_or_base64_detection() {
         let fixture = include_str!("../tests/fixtures/npvt1-three-chunk.npvt");
         let first_chunk = fixture.lines().nth(1).unwrap().split(',').next().unwrap();
-        let encrypted = base64::engine::general_purpose::STANDARD.decode(first_chunk).unwrap();
-        let spaced_hex = encrypted.iter().map(|byte| format!("{byte:02x} ")).collect::<String>();
+        let encrypted = base64::engine::general_purpose::STANDARD
+            .decode(first_chunk)
+            .unwrap();
+        let spaced_hex = encrypted
+            .iter()
+            .map(|byte| format!("{byte:02x} "))
+            .collect::<String>();
         assert_eq!(decrypt_chunk(&spaced_hex).unwrap(), b"1");
     }
 
