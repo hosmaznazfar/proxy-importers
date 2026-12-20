@@ -175,3 +175,10 @@ The modern HC decoder's 2,000-section guard is mapped by the cleartext integrati
 
 - Exact tagged source: [Mihomo v1.19.34 `adapter/outbound/hysteria2.go`](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/hysteria2.go). Its `Hysteria2RealmOption` fields are `enable`, `server-url`, `token`, `realm-id`, `stun-servers`, `sni`, `skip-cert-verify`, `name-cert-verify`, `fingerprint`, `certificate`, `private-key`, and `alpn`. The later `proxy` member seen in newer docs is intentionally not accepted for the v1.19.34 baseline.
 - The importer now validates exact field membership and scalar/array types, checks the client mTLS certificate/key pair, and retains the complete nested object. It does not activate Realm, resolve the server URL, or connect to STUN services.
+
+
+### Step 17 regression-test correction — Hysteria v1 port expression preservation
+
+- The Hysteria v1 fixture uses `1000,2000-3000/4000`, which is valid under the official Mihomo port-range grammar (`-` for ranges; `/` and `,` as separators).
+- Removed a stale contradictory assertion that expected the same parsed option to be truncated to `1000,2000-3000`. The remaining assertion verifies that validation leaves the complete original expression unchanged.
+- No parser behavior changed; this correction aligns the regression test with the documented preservation contract.
