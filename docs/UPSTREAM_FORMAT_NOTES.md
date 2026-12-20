@@ -1106,3 +1106,14 @@ The SS parser now accepts case-insensitive scheme spelling, validates non-empty 
 ## ShadowsocksR URI validation and scheme casing — Steps 1351–1380
 
 The SSR parser now treats scheme spelling case-insensitively and validates method/password bounds and control characters, in addition to the earlier origin/plain defaults, Base64 trailing-delimiter handling, and one-pass query decoding. It continues to require a nonzero uint16 port and preserve protocol/obfs parameters without claiming plugin execution.
+
+
+## Userinfo credential preservation and AnyTLS defaults — Steps 1381–1410
+
+Pinned evidence:
+- [v2rayN TrojanFmt](https://github.com/2dust/v2rayN/blob/master/v2rayN/ServiceLib/Handler/Fmt/TrojanFmt.cs)
+- [v2rayN Hysteria2Fmt](https://github.com/2dust/v2rayN/blob/master/v2rayN/ServiceLib/Handler/Fmt/Hysteria2Fmt.cs)
+- [v2rayN AnyTLS format](https://github.com/2dust/v2rayN/blob/master/v2rayN/ServiceLib/Handler/Fmt/AnytlsFmt.cs)
+- [Hysteria2 URI scheme](https://v2.hysteria.network/docs/developers/URI-Scheme/)
+
+Trojan, Hysteria2 and AnyTLS use the complete decoded URI userinfo as their authentication string. When a raw colon causes the URL parser to split username/password, the importer now rejoins them with the colon instead of dropping the username component. Percent-encoded colons remain a single component and are preserved. AnyTLS now defaults to port 443, and `insecure=1` maps to boolean `insecure=true`; the existing `peer`-to-SNI alias remains. No authentication is attempted.
