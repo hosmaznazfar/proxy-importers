@@ -1308,3 +1308,43 @@ No service is started and no listener, namespace, system service or external dev
 | 660 | Regression and docs | Record v1.14.10 source evidence and limitations. |
 
 No listeners, API servers, cache files or process debug settings are activated by importer validation.
+
+
+## Step 24 — sing-box v1.14.10 DNS root and transport registry (Steps 661–690, 2026-12-20)
+
+**Status:** implementation and regression coverage committed; local maintainer verification pending. Nested DNS transport and rule schemas remain separate future work.
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 661 | DNS root | Validate strict DNS root keys. |
+| 662 | DNS servers | Validate server array shape. |
+| 663 | Server records | Require object and non-empty transport type. |
+| 664 | Transport registry | Recognize v1.14.10 transport types. |
+| 665 | Legacy transport | Reject removed legacy server representation. |
+| 666 | Unknown transport | Reject unknown DNS transport types. |
+| 667 | Server tag | Validate optional tag type. |
+| 668 | Rules | Validate DNS rules array/object envelope. |
+| 669 | Final server | Validate final tag string. |
+| 670 | Reverse mapping | Validate boolean. |
+| 671 | Strategy | Validate domain strategy enum. |
+| 672 | Timeout | Validate duration. |
+| 673 | Cache flags | Validate disable_cache, disable_expire and independent_cache booleans. |
+| 674 | Cache capacity | Enforce uint32. |
+| 675 | Optimistic boolean | Accept boolean shorthand. |
+| 676 | Optimistic object | Validate enabled/timeout object form. |
+| 677 | Client subnet | Validate string representation. |
+| 678 | TCP/UDP/TLS/HTTPS | Recognize core network transports. |
+| 679 | Hosts/local/mDNS | Recognize local transports. |
+| 680 | FakeIP/resolved | Recognize special transports. |
+| 681 | QUIC/DHCP | Recognize build-dependent transports. |
+| 682 | Tailscale | Recognize Tailscale build-dependent transport. |
+| 683 | OpenConnect/OpenVPN | Recognize VPN DNS transport registrations. |
+| 684 | Profile preservation | Preserve complete DNS source section. |
+| 685 | Valid fixture | Cover transport registry and DNS client options. |
+| 686 | Invalid root | Cover wrong DNS root and server array types. |
+| 687 | Invalid discriminator | Cover legacy/unknown transport types. |
+| 688 | Invalid scalar | Cover strategy, timeout, cache and bool types. |
+| 689 | Nested boundary | Keep DNS transport-specific and DNS rule semantics explicitly pending. |
+| 690 | Regression and docs | Record version-specific registry evidence. |
+
+No DNS transport is instantiated, no DNS request is sent, and no resolver/cache is activated by import.
