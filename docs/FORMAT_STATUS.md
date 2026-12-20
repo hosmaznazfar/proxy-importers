@@ -312,3 +312,8 @@ The maintainer's first local verification found source-generation escaping and t
 ### Mihomo protocol option preservation follow-up — 2026-12-20
 
 Local regression output exposed that validated TrustTunnel, ShadowQUIC, Sudoku and MASQUE fields were excluded from generic option collection without being restored to the node. Protocol-specific typed option preservation is now explicit. The MASQUE malformed-input fixtures were corrected to avoid duplicate YAML keys, and the TLS alias test now targets the lower-level validator because public profile parsing rejects mapping-valued `tls:` as non-native. Focused and full verification remains pending.
+
+
+### sing-box TLS test fixture corrections — 2026-12-20
+
+Three focused regressions were corrected without weakening validation: pin-preservation expected values now match the valid Base64 inputs; the WebSocket negative case uses actual CR/LF control characters; and the advanced ECH fixture uses valid Base64 config bytes. Maintainer rerun of structured package tests, workspace tests, formatting and warning-denied Clippy remains pending.
