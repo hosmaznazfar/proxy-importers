@@ -983,3 +983,8 @@ Pinned evidence:
 - [v2rayN HyRealm model and tests](https://github.com/2dust/v2rayN/blob/master/v2rayN/ServiceLib/Models/Dto/HyRealm.cs)
 
 The standard `hysteria2://` and `hy2://` schemes default to port 443 when omitted; explicit `:0` remains invalid. Hysteria Realm URIs use `hysteria2+realm` (HTTPS, default 443) or `hysteria2+realm+http` (HTTP, default 80). In Realm mode, userinfo is the rendezvous token, the path is the realm name, and the Hysteria password is supplied separately in the `auth` query parameter. The parser now preserves the token as `realm_token`, maps query auth into the secret field, retains realm path and repeated STUN values, and rejects incomplete Realm links missing token, realm name or auth. This is source-level URI preservation only; no Realm rendezvous or Hysteria connection is attempted.
+
+
+## Hysteria 2 URI multi-port authority support — Steps 841–870
+
+The official Hysteria 2 URI scheme permits the authority port component to contain comma-separated individual ports and ranges (for example `1234,5000-6000,7044,8000-9000)); Realm mode explicitly does not support this syntax. The parser now parses/validates individual ports and ascending ranges, uses the first range's starting port for the required normalized numeric `ProxyNode.port`, and preserves the complete authority value in `uri_server_ports`. IPv6 authorities are supported. Invalid empty members, zero/out-of-range ports, malformed ranges and Realm multi-port authorities are rejected. The importer emits a compatibility warning because a target adapter must explicitly consume `uri_server_ports` to implement port hopping; otherwise only the first port is usable.
