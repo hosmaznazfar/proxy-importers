@@ -513,3 +513,17 @@ The maintainer reports all checks passed after the Mihomo preservation, sing-box
 | 87 | Verification fixture consolidation | Add positive/negative coverage for PEM ECH string and line-array forms, malformed PEM envelopes, and transport timer errors. |
 
 **Evidence:** official sing-box shared TLS and V2Ray transport docs plus tagged v1.14.10 Go option structs and the shared duration decoder were reviewed before changes. Local verification pending.
+
+## Step 6 — sing-box TLS/profile and Mihomo XHTTP schema completion (Steps 81–110)
+
+| Steps | Scope | Acceptance focus |
+|---:|---|---|
+| 81–86 | sing-box TLS and transport scalar semantics | Engine-specific fields, ECH PEM, spoof dependency, Go duration syntax, WebSocket uint32 bounds. |
+| 87–95 | sing-box HTTP/transport preservation and validation | Listable headers, server/tag shape, typed TLS flags/nested options, disabled TLS validation, spoof_method dependency. |
+| 96–98 | sing-box profile structure and transport union | Archive root profile sections, validate outbound entries without breaking Xray protocol discriminators, support empty-options QUIC transport. |
+| 99–107 | Mihomo XHTTP extended schema | Full typed client/download option groups, range syntax, receive-buffer limits, header controls, padding dependencies, reuse conflict, nested ECH/certificate/REALITY validation. |
+| 108–110 | Mihomo XHTTP session and preservation coverage | Enforce session ID space capacity, preserve typed source configuration, and document the full regression set. |
+
+**Implementation commits:** sing-box `d60063b2`, `0e8d79c4`, `4a795036`, `54785b40`, `f4001324`, `e21c1e81`, `d06ed9b8`, `71519de6`, `c3639c20`, `427afa2d`, `9dc962ad`, `6c7f2442`, `deaa7fbb`, `b91577a4`, `a8187ebd`, `96084405`, `d9b4516b`, `c4fe3f59`; Mihomo `06bec491`, `5021bf3a`, `b9ac1956`, `5156be1c`, `48a13c96`, `ed128566`, `02d0d76f`, `baab47a9`, `d6fa116b`, `fce5a704`, `77397ed8`, `5fc4b8b7`, `f56de446`, `36267ae7`, `064f83e3`, `b37ce032`, `4a8e5aa1`, `631be986`, `4f967d31`, `bbbaecbc`. Follow-up fixture corrections are included in these commits.
+
+**Status:** implementation and regression coverage committed; maintainer verification pending. No native-core parity or runtime activation is claimed.
