@@ -1828,6 +1828,59 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_tlsmirror_requires_vmess_tls_and_32_byte_primary_key() {
+        let valid = r#"proxies:
+  - name: vmess-tlsmirror
+    type: vmess
+    server: tlsmirror.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    tls: true
+    tlsmirror-opts:
+      primary-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
+        for yaml in [
+            r#"proxies:
+  - name: vless-tlsmirror
+    type: vless
+    server: tlsmirror.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    tls: true
+    tlsmirror-opts:
+      primary-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+"#,
+            r#"proxies:
+  - name: vmess-tlsmirror-no-tls
+    type: vmess
+    server: tlsmirror.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    tlsmirror-opts:
+      primary-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+"#,
+            r#"proxies:
+  - name: vmess-tlsmirror-short-key
+    type: vmess
+    server: tlsmirror.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    tls: true
+    tlsmirror-opts:
+      primary-key: c2hvcnQ=
+"#,
+        ] {
+            let parsed = parse_profile_detailed(yaml).unwrap();
+            assert!(parsed.nodes.is_empty());
+            assert_eq!(parsed.skipped.len(), 1);
+        }
+    }
+
+    #[test]
     fn mihomo_jls_options_require_tls_and_credentials() {
         let valid = r#"proxies:
   - name: jls
