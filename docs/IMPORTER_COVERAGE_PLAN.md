@@ -1624,3 +1624,43 @@ Port hopping is preserved as data only; the importer does not change networking 
 | 900 | Regression and docs | Add detection/import tests and update matrix. |
 
 This batch imports an already-downloaded Base64 text payload; remote subscription management, HTTP headers, gzip, and periodic refresh remain outside this importer.
+
+
+## Step 32 — v2rayN internal share-link format (Steps 901–930, 2026-12-20)
+
+**Status:** implementation and regression coverage committed; local maintainer verification pending. Group/chain/custom/outbound semantics remain intentionally unsupported.
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 901 | Internal scheme | Recognize v2rayn:// before ordinary protocol scheme dispatch. |
+| 902 | URI shape | Parse config-type path and URL-safe Base64 payload. |
+| 903 | Base64 alphabet | Support URL-safe padded and unpadded encoding. |
+| 904 | JSON payload | Require UTF-8 JSON object. |
+| 905 | Config version | Require ConfigVersion 4 per current InnerFmt parser. |
+| 906 | Config type | Require numeric ConfigType. |
+| 907 | Path/type agreement | Match path discriminator to EConfigType numeric value. |
+| 908 | Core type | Accept absent/null, Xray and sing-box only. |
+| 909 | Profile fields | Strictly validate known ProfileItem field names and scalar types. |
+| 910 | Endpoint | Require non-empty Address and uint16 nonzero Port. |
+| 911 | Display name | Preserve Remarks. |
+| 912 | VMess | Map Password UUID to node identity and validate UUID shape. |
+| 913 | VLESS | Map Password to identity and validate source length/UUID rule. |
+| 914 | Shadowsocks | Map Password to secret and SsMethod to identity. |
+| 915 | HTTP/SOCKS | Map Username/Password credentials. |
+| 916 | Trojan/Hysteria2/AnyTLS | Map Password to secret. |
+| 917 | TUIC | Map Username UUID and Password. |
+| 918 | WireGuard | Preserve WireGuard public-key/private-key material. |
+| 919 | Naive/MASQUE | Preserve protocol credentials and options. |
+| 920 | TLS | Normalize stream security, SNI, ALPN, fingerprint and REALITY fields. |
+| 921 | Reality validation | Require public key for VLESS/Trojan Reality profiles. |
+| 922 | Certificate options | Preserve certificate, pin, ECH and verify-peer-name fields. |
+| 923 | Transport | Preserve network/header/host/path/extra fields. |
+| 924 | ProtoExtraObj | Accept object form and preserve as namespaced structured value. |
+| 925 | ProtoExtra | Parse flattened JSON string form and preserve object. |
+| 926 | TransportExtraObj | Accept object form and preserve as namespaced structured value. |
+| 927 | TransportExtra | Parse flattened JSON string form and preserve object. |
+| 928 | FinalMask | Preserve structured JSON payload when valid JSON, otherwise raw string. |
+| 929 | Unsupported types | Reject custom, outbound, policygroup and proxychain without file writes or graph remapping. |
+| 930 | Regression and docs | Cover standard, extras, detection, unsupported types and credential validation. |
+
+IndexId and child references are intentionally not imported; preserving them as trusted graph edges could create cross-subscription references or collisions. Group and chain support requires a separate graph-aware model.
