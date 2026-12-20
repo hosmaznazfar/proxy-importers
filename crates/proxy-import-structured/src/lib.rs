@@ -687,8 +687,6 @@ impl Importer for StructuredJsonImporter {
 mod tests {
     use super::*;
 
-
-
     #[cfg(feature = "sing-box")]
     #[test]
     fn singbox_openconnect_endpoint_schema_is_validated_and_archived() {
@@ -783,7 +781,10 @@ mod tests {
         assert_eq!(endpoints.len(), 2);
         assert_eq!(endpoints[0]["type"], "openconnect");
         assert_eq!(endpoints[0]["token"]["mode"], "totp");
-        assert_eq!(endpoints[0]["mobile"]["device_unique_id"], "synthetic-device-id");
+        assert_eq!(
+            endpoints[0]["mobile"]["device_unique_id"],
+            "synthetic-device-id"
+        );
         assert_eq!(endpoints[0]["form_entries"][1]["promote"], true);
         assert_eq!(endpoints[1]["server"], "minimal.fixture.invalid");
 
@@ -970,7 +971,10 @@ mod tests {
             .unwrap();
         assert_eq!(endpoints.len(), 2);
         assert_eq!(endpoints[0]["type"], "wireguard");
-        assert_eq!(endpoints[0]["peers"][0]["reserved"], serde_json::json!([0, 0, 0]));
+        assert_eq!(
+            endpoints[0]["peers"][0]["reserved"],
+            serde_json::json!([0, 0, 0])
+        );
         assert_eq!(endpoints[1]["address"], "192.0.2.2/32");
 
         for malformed in [
@@ -1075,7 +1079,10 @@ mod tests {
             .expect("profile section should be archived");
         assert_eq!(profile.format, "sing-box");
         assert_eq!(
-            profile.sections["sing-box"].fields["endpoints"].as_array().unwrap().len(),
+            profile.sections["sing-box"].fields["endpoints"]
+                .as_array()
+                .unwrap()
+                .len(),
             3
         );
         assert_eq!(

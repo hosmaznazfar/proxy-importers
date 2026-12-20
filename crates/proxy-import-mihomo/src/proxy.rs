@@ -1588,8 +1588,7 @@ fn valid_tuic_fields(v: &Value) -> Option<()> {
         "udp-over-stream-version",
     ] {
         if v.get(key).is_some_and(|value| {
-            value.as_i64().is_none()
-                && value.as_u64().is_none_or(|number| number > i64::MAX as u64)
+            value.as_i64().is_none() && value.as_u64().is_none_or(|number| number > i64::MAX as u64)
         }) {
             return None;
         }
@@ -1647,12 +1646,14 @@ fn valid_snell_fields(v: &Value) -> Option<()> {
         }
     }
     if let Some(udp) = v.get("udp")
-        && udp.as_bool()? && version < 3
+        && udp.as_bool()?
+        && version < 3
     {
         return None;
     }
     if let Some(reuse) = v.get("reuse")
-        && reuse.as_bool()? && version < 4
+        && reuse.as_bool()?
+        && version < 4
     {
         return None;
     }
@@ -1719,8 +1720,7 @@ fn valid_snell_fields(v: &Value) -> Option<()> {
                 if !get("password")
                     .and_then(Value::as_str)
                     .is_some_and(|value| !value.is_empty())
-                    || get("version")
-                        .is_some_and(|value| !matches!(value.as_u64(), Some(1..=3)))
+                    || get("version").is_some_and(|value| !matches!(value.as_u64(), Some(1..=3)))
                     || ["username", "version-hint", "restls-script"]
                         .into_iter()
                         .any(|key| get(key).is_some())
@@ -1731,9 +1731,8 @@ fn valid_snell_fields(v: &Value) -> Option<()> {
                     && !alpn.as_sequence().is_some_and(|items| {
                         !items.is_empty()
                             && items.iter().all(|item| {
-                                item.as_str().is_some_and(|value| {
-                                    matches!(value, "h2" | "http/1.1")
-                                })
+                                item.as_str()
+                                    .is_some_and(|value| matches!(value, "h2" | "http/1.1"))
                             })
                     })
                 {
@@ -1747,9 +1746,8 @@ fn valid_snell_fields(v: &Value) -> Option<()> {
                     || get("version").is_some()
                     || get("alpn").is_some()
                     || get("username").is_some()
-                    || get("version-hint").is_some_and(|value| {
-                        !matches!(value.as_str(), Some("tls12" | "tls13"))
-                    })
+                    || get("version-hint")
+                        .is_some_and(|value| !matches!(value.as_str(), Some("tls12" | "tls13")))
                 {
                     return None;
                 }

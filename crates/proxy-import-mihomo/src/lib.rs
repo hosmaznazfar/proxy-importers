@@ -587,8 +587,14 @@ mod tests {
         assert_eq!(parsed.nodes[0].option("heartbeat").unwrap(), "10000");
         assert_eq!(parsed.nodes[0].option("reduce_rtt").unwrap(), "true");
         assert_eq!(parsed.nodes[0].option("cwnd").unwrap(), 48);
-        assert_eq!(parsed.nodes[0].option("udp-over-stream-version").unwrap(), 1);
-        assert_eq!(parsed.nodes[0].option("alpn").unwrap(), &serde_json::json!(["h3"]));
+        assert_eq!(
+            parsed.nodes[0].option("udp-over-stream-version").unwrap(),
+            1
+        );
+        assert_eq!(
+            parsed.nodes[0].option("alpn").unwrap(),
+            &serde_json::json!(["h3"])
+        );
 
         let v5 = r#"proxies:
   - name: tuic-v5
@@ -1080,11 +1086,15 @@ mod tests {
         .unwrap();
         assert_eq!(max_windows.nodes.len(), 1);
         assert_eq!(
-            max_windows.nodes[0].option("max-stream-receive-window").unwrap(),
+            max_windows.nodes[0]
+                .option("max-stream-receive-window")
+                .unwrap(),
             u64::MAX
         );
         assert_eq!(
-            max_windows.nodes[0].option("max-connection-receive-window").unwrap(),
+            max_windows.nodes[0]
+                .option("max-connection-receive-window")
+                .unwrap(),
             u64::MAX
         );
 
