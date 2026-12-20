@@ -874,3 +874,15 @@ Pinned upstream sources:
 
 
 Implementation checkpoint: `valid_singbox_openvpn_server_endpoint` now applies the nested validator during endpoint archival. The validator covers the tagged listener fields, OpenVPN shared endpoint settings, TLS/static-key ownership, address-family cardinality, user record types, server TLS material and verification policy, control-wrap constraints, pushed routes/DNS and DNS server records, cipher/replay/MSS/timing fields, and source integer bounds. `UDPTimeoutCompat` accepts uint32 seconds or a duration string. Pushed DNS address targets accept IP literals or socket addresses with nonzero ports. A focused regression archives TLS and static-key fixtures and rejects malformed/conflicting variants. This does not start the endpoint or perform any listener, tunnel, route, or authentication action.
+
+
+## sing-box v1.14.10 Cloudflare Origin CA certificate provider
+
+Official upstream sources:
+- `option/origin_ca.go` defines `CloudflareOriginCACertificateProviderOptions`: listable `domain`, `data_directory`, `api_token`, `origin_ca_key`, `request_type`, `requested_validity`, and `http_client`.
+- `service/origin_ca/service.go` normalizes hostnames by trimming whitespace/trailing dots, lowercasing, rejecting empty/IP hostnames, allowing only a single leading `*.` wildcard with a multi-label suffix, de-duplicating and sorting. It requires at least one domain and exactly one non-empty credential source: API token or Origin CA key.
+- Request type is case-insensitive on decode and limited to `origin-rsa` / `origin-ecc`, defaulting to RSA. Requested validity is a uint16 enum: 0, 7, 30, 90, 365, 730, 1095, or 5475 days; zero selects the 5475-day default.
+- `http_client` accepts a shared-client tag string or an inline HTTP client object. The v1.14.10 object supports engines `go` / `apple`, versions 0–3 (zero defaults to HTTP/2), headers with listable string values, HTTP/2 or QUIC-specific fields by version, outbound TLS, and common DialerOptions. The upstream Apple engine excludes HTTP version selection/fallback and HTTP2/QUIC-specific fields.
+- The provider constructor resolves an HTTP transport, and the Start path can load/store private keys and certificates, call Cloudflare's API, and renew certificates. Importer validation only archives configuration; it must not resolve credentials, issue network requests, generate keys, write certificate data, or run renewal.
+
+Implementation checkpoint: a strict validator is now applied to `cloudflare-origin-ca` entries in top-level `certificate_providers`. It validates hostname/domain list shape and wildcard/IP restrictions, exactly-one credential source, request type and validity enums, and the inline/shared HTTP-client envelope including version-specific fields and typed nested TLS options. ACME and Tailscale provider entries retain their existing archival behavior with basic discriminator/tag validation. Runtime provider behavior remains outside the importer.
