@@ -715,6 +715,50 @@ mod tests {
         }
     }
 
+    #[test]
+    fn ssh_authentication_and_host_key_metadata_are_validated() {
+        let valid = r#"proxies:
+  - name: ssh-password
+    type: ssh
+    server: ssh.fixture.invalid
+    port: 22
+    username: synthetic-user
+    password: synthetic-password
+    host-key: ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFIXTURE"]
+    host-key-algorithms: [ssh-ed25519, rsa-sha2-256]
+  - name: ssh-key
+    type: ssh
+    server: ssh-key.fixture.invalid
+    port: 22
+    username: synthetic-user
+    private-key: synthetic-private-key
+    private-key-passphrase: synthetic-passphrase
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 2);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(parsed.nodes[0].option("host-key-algorithms").unwrap(), serde_json::json!(["ssh-ed25519", "rsa-sha2-256"]));
+        assert_eq!(parsed.nodes[1].option("private-key-passphrase").unwrap(), "synthetic-passphrase");
+
+        for fields in [
+            "username: user\n    password: 123",
+            "username: user\n    private-key: [not, a, string]",
+            "username: user\n    private-key-passphrase: passphrase",
+            "username: user\n    private-key: key\n    private-key-passphrase: [invalid]",
+            "username: user\n    password: pass\n    host-key: invalid",
+            "username: user\n    password: pass\n    host-key: [123]",
+            "username: user\n    password: pass\n    host-key-algorithms: rsa",
+            "username: user\n    password: pass\n    host-key-algorithms: [rsa, 123]",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-ssh\n    type: ssh\n    server: ssh.fixture.invalid\n    port: 22\n    {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+    }
+
     fn hysteria2_validates_and_preserves_advanced_client_options() {
         let valid = r#"proxies:
   - name: hysteria2
