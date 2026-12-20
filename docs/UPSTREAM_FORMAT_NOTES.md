@@ -657,3 +657,34 @@ Evidence: https://wiki.metacubex.one/en/config/proxies/transport/ and Mihomo v1.
 ## Mihomo XHTTP receive-buffer integer boundary — 2026-12-20
 
 The `max-receive-buffer-per-stream` field in both root `xhttp-opts` and nested `download-settings` is bounded to the signed 32-bit range `0..=2147483647`, not the platform-sized Go `int` range. The validator now enforces the documented upper bound at both locations. Evidence: https://wiki.metacubex.one/en/config/proxies/transport/.
+
+## sing-box v1.14.10 outbound DialerOptions and Xray v26.11.9 SocketConfig — 2026-12-20
+
+### sing-box
+
+The source audit is pinned to \`SagerNet/sing-box\` tag \`v1.14.10\`, especially \`option/outbound.go\`, \`option/types.go\`, and \`constant/network.go\`.
+
+- \`DialerOptions\` embeds \`AbstractDialerOptions\`. The tagged struct defines \`detour\`, \`bind_interface\`, \`inet4_bind_address\`, \`inet6_bind_address\`, \`bind_address_no_port\`, \`protect_path\`, \`routing_mark\` (\`FwMark\`, uint32 or base-0 string), \`reuse_addr\`, \`netns\`, \`connect_timeout\`, \`tcp_fast_open\`, \`tcp_multi_path\`, \`disable_tcp_keep_alive\`, \`tcp_keep_alive\`, \`tcp_keep_alive_interval\`, \`udp_fragment\`, \`domain_resolver\`, \`network_strategy\`, \`network_type\`, \`fallback_network_type\`, \`fallback_delay\`, and deprecated \`domain_strategy\`.
+- \`DomainResolveOptions\` accepts either a server string or an object. The object requires \`server\` and supports \`timeout\`, \`strategy\`, \`disable_cache\`, \`disable_optimistic_cache\`, \`rewrite_ttl\` (uint32), and \`client_subnet\`.
+- v1.14.10 \`DomainStrategy\` values are empty/\`as_is\`, \`prefer_ipv4\`, \`prefer_ipv6\`, \`ipv4_only\`, and \`ipv6_only\`. \`NetworkStrategy\` values are \`default\`, \`fallback\`, and \`hybrid\`. \`InterfaceType\` values are \`wifi\`, \`cellular\`, \`ethernet\`, and \`other\`.
+- The importer validates these typed fields and retains their source values. \`inet4_bind_address\` and \`inet6_bind_address\` are not included in the validation claim because the complete \`badoption.Addr\` wrapper semantics were not audited here. OS-specific support, referenced tag existence, namespace availability and runtime network behavior are not tested.
+
+Evidence:
+- https://github.com/SagerNet/sing-box/blob/v1.14.10/option/outbound.go
+- https://github.com/SagerNet/sing-box/blob/v1.14.10/option/types.go
+- https://github.com/SagerNet/sing-box/blob/v1.14.10/constant/network.go
+- https://sing-box.sagernet.org/configuration/shared/dial/
+
+### Xray
+
+The source audit is pinned to \`XTLS/Xray-core\` tag \`v26.11.9\`, \`infra/conf/transport_sockopt.go\`.
+
+- \`SocketConfig\` defines signed int32 fields \`mark\`, \`tcpKeepAliveInterval\`, \`tcpKeepAliveIdle\`, \`tcpWindowClamp\`, \`tcpMaxSeg\`, and \`tcpUserTimeout\`; \`tcpFastOpen\` accepts bool or numeric JSON values.
+- String/boolean fields include \`tproxy\`, \`domainStrategy\`, \`dialerProxy\`, \`tcpCongestion\`, \`interface\`, \`addressPortStrategy\`, \`acceptProxyProtocol\`, \`penetrate\`, \`v6only\`, and \`tcpMptcp\`.
+- \`domainStrategy\` and \`addressPortStrategy\` are checked against the tagged builder's accepted values. Happy Eyeballs uses bool/uint64/uint32 fields with source defaults. \`customSockopt\` is an array of string-valued records; \`trustedXForwardedFor\` is a string array.
+- The importer preserves the complete source object. It does not activate privileged socket behavior, verify kernel congestion-control availability, or prove that a particular operating system supports an option.
+
+Evidence:
+- https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/transport_sockopt.go
+- https://xtls.github.io/config/transports/sockopt.html
+
