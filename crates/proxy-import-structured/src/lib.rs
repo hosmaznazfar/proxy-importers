@@ -133,6 +133,10 @@ pub fn parse_profile_detailed(input: &str) -> Result<ParsedProfile, ProfileError
                     .and_then(Value::as_str)
                     .is_none_or(str::is_empty)
                     || endpoint.get("tag").is_some_and(|value| !value.is_string())
+                    || (endpoint.get("type").and_then(Value::as_str) == Some("openvpn-client")
+                        && !sing_box::valid_singbox_openvpn_client_endpoint(&Value::Object(
+                            endpoint.clone(),
+                        )))
             })
         {
             return Err(ProfileError::InvalidProfileSection);
