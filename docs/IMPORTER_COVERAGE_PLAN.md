@@ -357,3 +357,6 @@ Append one entry for each meaningful implementation commit. Record the repositor
 
 
 | 2026-12-20 | Step 37 | Validate Mihomo tunnel `remote-dns-resolve` boolean and non-empty `dns` string sequence for WireGuard/MASQUE/OpenVPN only | `4ce1559b`, `1ae7ef8c` | Based on official WireGuard, MASQUE and OpenVPN outbound references. DNS server reachability and runtime resolution are not tested; maintainer verification pending. |
+
+
+| 2026-12-20 | Step 38 | Validate Mihomo `smux` object keys, enabled/statistic/only-tcp/padding booleans, and protocol enum | `e3a23371`, `4a79cde0` | Based on the official common proxy fields reference; focused positive/negative regressions added. Numeric limits and brutal-opts are separate follow-ups; maintainer verification pending. |
