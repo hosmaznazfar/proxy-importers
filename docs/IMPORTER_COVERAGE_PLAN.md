@@ -393,3 +393,6 @@ Append one entry for each meaningful implementation commit. Record the repositor
 
 
 | 2026-12-20 | Step 48 | Add Mihomo `http-opts` schema validation for method/path/header types, enforce `network: http`, and preserve the structured object | `2221acd4`, `e7158d12` | Based on official transport configuration examples; destination transport behavior is not implied. Maintainer verification pending. |
+
+
+| 2026-12-20 | Step 49 | Extend Mihomo gRPC options with user-agent, ping interval and bounded connection/stream counts; enforce max-streams conflicts and require network grpc | `5431eefe`, `2f2acf03` | Based on official transport configuration docs. The complete object is preserved; no gRPC runtime behavior implied. Maintainer verification pending. |
