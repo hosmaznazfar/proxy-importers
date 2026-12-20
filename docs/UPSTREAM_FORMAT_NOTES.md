@@ -629,3 +629,9 @@ The tagged OutboundTLSOptions.Enabled field is a bool with false as its zero val
 ### Mihomo XHTTP validation correction — 2026-12-20
 
 The public Mihomo transport reference documents only `x-padding-placement` as conditional on `x-padding-obfs-mode`; padding key and method are not gated by that flag, so the importer now accepts them independently while continuing to validate their enum/type and header-placement relationships. `session-length` requires a positive lower bound when `session-table` is non-empty or `uuid`; an empty table leaves the length inactive. UUID mode does not need a generated alphabet-capacity calculation, but still rejects a zero starting length. Reference: https://wiki.metacubex.one/en/config/proxies/transport/ and the MetaCubeX Mihomo XHTTP documentation.
+
+
+## Local verification follow-up — sing-box profile metadata and ECH fixture
+
+- Root `experimental` is now retained in the sing-box profile archive alongside other profile-level sections. Its settings are preserved as data and are not activated as runtime behavior.
+- The advanced outbound TLS fixture now uses the documented PEM `ECH CONFIGS` envelope. A bare Base64 payload is not a valid sing-box ECH `config` line array; this corrects the fixture without relaxing validation.
