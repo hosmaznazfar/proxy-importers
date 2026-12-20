@@ -1828,6 +1828,39 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_tlsmirror_cipher_suite_list_and_watermark_flag_are_typed() {
+        let valid = r#"proxies:
+  - name: vmess-tlsmirror-ciphers
+    type: vmess
+    server: tlsmirror.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    tls: true
+    tlsmirror-opts:
+      primary-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+      explicit-nonce-ciphersuites: [156, 157, 49195]
+      sequence-watermarking-enabled: true
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
+        for fields in [
+            "explicit-nonce-ciphersuites: [156, -1]",
+            "explicit-nonce-ciphersuites: [65536]",
+            "explicit-nonce-ciphersuites: '156,157'",
+            "sequence-watermarking-enabled: yes",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-tlsmirror-ciphers\n    type: vmess\n    server: tlsmirror.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    tls: true\n    tlsmirror-opts:\n      primary-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=\n      {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+    }
+
+    #[test]
     fn mihomo_tlsmirror_requires_vmess_tls_and_32_byte_primary_key() {
         let valid = r#"proxies:
   - name: vmess-tlsmirror
