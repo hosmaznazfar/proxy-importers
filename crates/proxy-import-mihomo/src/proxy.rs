@@ -1203,11 +1203,10 @@ fn valid_hysteria2_fields(v: &Value) -> Option<()> {
                 text.trim().is_empty() || text.len() > 64 || text.chars().any(char::is_control)
             })
         })
-    }) || v.get("handshake-timeout").is_some_and(|value| {
-        value
-            .as_u64()
-            .is_none_or(|seconds| seconds > u32::MAX as u64)
-    }) {
+    }) || ["cwnd", "udp-mtu", "handshake-timeout"]
+        .into_iter()
+        .any(|key| v.get(key).is_some_and(|value| value.as_i64().is_none()))
+    {
         return None;
     }
     if v.get("obfs")
@@ -1272,28 +1271,9 @@ fn valid_hysteria2_fields(v: &Value) -> Option<()> {
         "initial-connection-receive-window",
         "max-connection-receive-window",
     ] {
-        if v.get(key)
-            .is_some_and(|value| value.as_u64().is_none_or(|size| size == 0))
-        {
+        if v.get(key).is_some_and(|value| value.as_u64().is_none()) {
             return None;
         }
-    }
-    if let (Some(initial), Some(maximum)) = (
-        v.get("initial-stream-receive-window")
-            .and_then(Value::as_u64),
-        v.get("max-stream-receive-window").and_then(Value::as_u64),
-    ) && initial > maximum
-    {
-        return None;
-    }
-    if let (Some(initial), Some(maximum)) = (
-        v.get("initial-connection-receive-window")
-            .and_then(Value::as_u64),
-        v.get("max-connection-receive-window")
-            .and_then(Value::as_u64),
-    ) && initial > maximum
-    {
-        return None;
     }
     Some(())
 }
