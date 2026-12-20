@@ -504,9 +504,9 @@ The maintainer reports all checks passed after the Mihomo preservation, sing-box
 
 | Step | Scope | Acceptance focus |
 |---:|---|---|
-| 81 | TLS engine-specific field support | Apple/Windows reject Go-only TLS fields. |
+| 81 | TLS engine-specific field support | Apple/Windows reject active Go-only TLS features; false/empty defaults remain valid, and public-key pins conflict with custom certificate material. |
 | 82 | ECH client configuration encoding | Validate PEM ECH CONFIGS block and retain empty DNS-discovery config. |
-| 83 | TLS spoof SNI | Reject empty, IP-literal, control-bearing, whitespace-bearing and overlong spoof names. |
+| 83 | TLS spoof SNI | Allow empty spoof when disabled; reject IP-literal, control-bearing, whitespace-bearing and overlong non-empty names, and require spoof_method to accompany a non-empty spoof name. |
 | 84 | TLS duration fields | Validate handshake_timeout and fragment_fallback_delay using upstream duration syntax. |
 | 85 | HTTP/gRPC transport duration fields | Validate idle_timeout and ping_timeout using upstream duration syntax. |
 | 86 | WebSocket early data | Enforce the upstream uint32 max_early_data type and range. |
@@ -527,3 +527,8 @@ The maintainer reports all checks passed after the Mihomo preservation, sing-box
 **Implementation commits:** sing-box `d60063b2`, `0e8d79c4`, `4a795036`, `54785b40`, `f4001324`, `e21c1e81`, `d06ed9b8`, `71519de6`, `c3639c20`, `427afa2d`, `9dc962ad`, `6c7f2442`, `deaa7fbb`, `b91577a4`, `a8187ebd`, `96084405`, `d9b4516b`, `c4fe3f59`; Mihomo `06bec491`, `5021bf3a`, `b9ac1956`, `5156be1c`, `48a13c96`, `ed128566`, `02d0d76f`, `baab47a9`, `d6fa116b`, `fce5a704`, `77397ed8`, `5fc4b8b7`, `f56de446`, `36267ae7`, `064f83e3`, `b37ce032`, `4a8e5aa1`, `631be986`, `4f967d31`, `bbbaecbc`. Follow-up fixture corrections are included in these commits.
 
 **Status:** implementation and regression coverage committed; maintainer verification pending. No native-core parity or runtime activation is claimed.
+
+
+## sing-box TLS engine follow-up — 2026-12-20
+
+The Apple/Windows TLS engine checks were refined against the tagged v1.14.10 ValidateSystemTLSOptions implementation. Unsupported options are rejected when active, not merely present with false/empty defaults. The certificate_public_key_sha256/custom-certificate conflict is enforced. Outbound certificate is Listable[string] and is now accepted as either a string or line array. The spoof field may be empty when disabled; spoof_method requires a non-empty spoof name.
