@@ -357,25 +357,25 @@ fn parse_v2rayn_internal_url(input: &str) -> Result<(ProxyNode, Option<&'static 
         Protocol::Vmess | Protocol::Vless => (v2rayn_secret(password), None),
         Protocol::Shadowsocks => {
             let method = proto_extra_method(proto_extra.as_ref());
-            (method.map(SecretString::new), non_empty_secret(password.to_owned()))
+            (method.map(SecretString::new), v2rayn_secret(password))
         }
         Protocol::Socks | Protocol::Http | Protocol::Naive => (
             v2rayn_secret(username),
-            non_empty_secret(password.to_owned()),
+            v2rayn_secret(password),
         ),
         Protocol::Tuic => (
-            non_empty_secret(username.to_owned()),
-            non_empty_secret(password.to_owned()),
+            v2rayn_secret(username),
+            v2rayn_secret(password),
         ),
         Protocol::WireGuard => (
             proto_extra.as_ref().and_then(|extra| extra.get("WgPublicKey"))
                 .and_then(Value::as_str).map(|key| SecretString::new(key.to_owned())),
-            non_empty_secret(password.to_owned()),
+            v2rayn_secret(password),
         ),
         Protocol::Trojan | Protocol::Hysteria2 | Protocol::AnyTls | Protocol::Masque => {
-            (None, non_empty_secret(password.to_owned()))
+            (None, v2rayn_secret(password))
         }
-        _ => (non_empty_secret(username.to_owned()), non_empty_secret(password.to_owned())),
+        _ => (v2rayn_secret(username), v2rayn_secret(password)),
     };
     let mut options = std::collections::BTreeMap::new();
     for entry in &entries {
