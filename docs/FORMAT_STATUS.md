@@ -32,6 +32,8 @@ For remaining encrypted proprietary mobile formats (NPVTSUB1, NPV Tunnel `.npv4`
 
 See [MOBILE_FORMAT_RESEARCH.md](MOBILE_FORMAT_RESEARCH.md) for generation distinctions, licensing constraints, evidence and fixture requirements.
 
+**Maintainer verification:** Steps 391–420 (sing-box v1.14.10 Tailscale endpoint) passed the maintainer's focused regression, structured importer tests, formatting, full workspace all-target/all-feature tests, and warning-denied Clippy. The complete endpoint remains archived; Tailscale is not started and host networking is not changed.
+
 ## Detection audit note
 
 WireGuard and AmneziaWG detection scopes AWG-specific parameter recognition to the `[Interface]` section instead of scanning arbitrary lines across the entire file. The parser rejects unknown sections, duplicate keys, invalid endpoint hosts and prohibited hook directives rather than silently ignoring or ambiguously resolving them. Regression coverage validates section-scoped detection and these fail-closed cases.
