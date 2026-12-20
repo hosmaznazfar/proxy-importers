@@ -1701,7 +1701,8 @@ mod tests {
             "sc-max-each-post-bytes: \"0\"",
             "sc-min-posts-interval-ms: \"bad\"",
             "uplink-chunk-size: \"10-5\"",
-            "session-length: \"0-32\"",
+            r#"session-table: Base62
+      session-length: "0-32""#,
             "session-table: unknown",
             "reuse-settings: { max-concurrency: \"32-16\" }",
             "reuse-settings: { max-concurrency: \"16-32\", max-connections: \"2\" }",
@@ -1714,6 +1715,25 @@ mod tests {
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert!(parsed.nodes.is_empty(), "{fields}");
             assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+    }
+
+    #[test]
+    fn vless_xhttp_session_id_space_obeys_table_capacity() {
+        for (table, length, expected) in [
+            ("number", "9-12", false),
+            ("number", "10-12", true),
+            ("hex", "7-12", false),
+            ("hex", "8-12", true),
+            ("uuid", "0", true),
+            ("", "not-a-range", true),
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: xhttp-session-space\n    type: vless\n    server: xhttp.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    network: xhttp\n    xhttp-opts:\n      session-table: \"{table}\"\n      session-length: \"{length}\"\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert_eq!(parsed.nodes.len() == 1, expected, "{table} {length}");
+            assert_eq!(parsed.skipped.len(), usize::from(!expected), "{table} {length}");
         }
     }
 
