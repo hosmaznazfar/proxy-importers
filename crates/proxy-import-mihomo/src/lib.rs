@@ -4399,6 +4399,7 @@ mod tests {
     tls: false
     fingerprint: chrome
     client-fingerprint: not-a-client-profile
+    certificate: /tmp/client.crt
 "#;
         let parsed = parse_profile_detailed(tls_disabled).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
