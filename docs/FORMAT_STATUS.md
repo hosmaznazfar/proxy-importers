@@ -691,3 +691,8 @@ Gen-2 method byte 0 (recipient-private-key) and method byte 2 (AppKey) now recei
 ## NPVS passphrase KDF work bound — 2026-12-21
 
 A local 2,000,000-iteration PBKDF2 work ceiling is now reported as `ResourceLimitExceeded`, with preflight rejection before password derivation. This is intentionally stricter than the maintained reference inspector's 10,000,000 structural ceiling and is documented as an importer resource policy, not a source-format limit. Synthetic boundary regression: `e2db3da4`, `ae0d480a`. Verification pending.
+
+
+## NPVS Gen-2 authentication and record framing regressions — 2026-12-21
+
+Tests now require metadata and NPF field AEAD tampering to fail, reject unknown field flags and duplicate sequence IDs, and cover the reference-documented 0/32-byte post-record trailer boundary (31 rejected). Trailer semantics remain unverified. Commits: `abd9824d`, `8013664f`. Local verification pending.
