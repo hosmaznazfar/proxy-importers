@@ -1760,7 +1760,7 @@ mod tests {
 
     #[test]
     fn mihomo_empty_reality_options_are_preserved_without_enabling_reality() {
-        for reality in ["{}", "{ short-id: a1b2 }", "{ public-key: '' }"] {
+        for reality in ["{}", "{ short-id: a1b2 }", "{ short-id: zz }", "{ public-key: '' }"] {
             let yaml = format!(
                 "proxies:\n  - name: inert-reality\n    type: vless\n    server: reality.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    tls: true\n    reality-opts: {reality}\n"
             );
