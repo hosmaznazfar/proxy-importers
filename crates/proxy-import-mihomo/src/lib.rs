@@ -1226,6 +1226,8 @@ mod tests {
             "ports: [1000, 2000]",
             "fast-open: \"true\"",
             "fast-open: 1",
+            "disable-mtu-discovery: \"true\"",
+            "disable-mtu-discovery: 1",
             "hop-interval: -1",
             "recv-window-conn: -1",
             "recv-window: invalid",
@@ -1661,6 +1663,27 @@ mod tests {
             assert!(parsed.nodes.is_empty(), "{fields}");
             assert_eq!(parsed.skipped.len(), 1, "{fields}");
         }
+    }
+
+    #[test]
+    fn hysteria_v1_preserves_explicit_empty_alpn_list() {
+        let yaml = r#"proxies:
+  - name: hysteria-empty-alpn
+    type: hysteria
+    server: hy1.fixture.invalid
+    port: 443
+    up: "10 Mbps"
+    down: "20 Mbps"
+    alpn: []
+"#;
+        let parsed = parse_profile_detailed(yaml).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        let alpn = parsed.nodes[0]
+            .option_entries
+            .iter()
+            .find(|entry| entry.key == "alpn")
+            .map(|entry| &entry.value);
+        assert!(alpn.is_some_and(|value| value.as_array().is_some_and(Vec::is_empty)));
     }
 
     #[test]
