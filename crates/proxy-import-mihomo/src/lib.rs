@@ -2436,6 +2436,21 @@ mod tests {
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
 
+        let legacy_default = r#"proxies:
+  - name: wg-awg-legacy-default
+    type: wireguard
+    server: wg.fixture.invalid
+    port: 51820
+    private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    ip: 10.0.0.2/32
+    amnezia-wg-option:
+      s3: 10
+"#;
+        let parsed = parse_profile_detailed(legacy_default).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
         let version_one = r#"proxies:
   - name: wg-awg-v15
     type: wireguard
@@ -2507,7 +2522,6 @@ mod tests {
 
         for fields in [
             "version: 4",
-            "version: 0\n      s3: 10",
             "version: 2\n      j1: synthetic-junk",
             "version: 3\n      itime: 15",
             "version: 1\n      h1: '100-200'",
