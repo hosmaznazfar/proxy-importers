@@ -1871,6 +1871,29 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
     Some(())
 }
 
+fn valid_wireguard_simple(v: &Value) -> Option<()> {
+    let server = v.get("server")?.as_str()?;
+    let port = parse_port(v.get("port")?)?;
+    if !valid_wireguard_host(server)
+        || port == 0
+        || v
+            .get("public-key")
+            .and_then(Value::as_str)
+            .is_none_or(|key| !valid_wireguard_key(key))
+        || v.get("allowed-ips").is_some_and(|value| parse_allowed_ip_list(value).is_none())
+    {
+        return None;
+    }
+    for key in ["server", "public-key", "allowed-ips"] {
+        if v.get(key)
+            .is_some_and(|value| !value.is_string() && !value.is_sequence())
+        {
+            return None;
+        }
+    }
+    Some(())
+}
+
 fn valid_wireguard_fields(v: &Value) -> Option<()> {
     if let Some(amnezia) = v.get("amnezia-wg-option").filter(|value| !value.is_null()) {
         valid_amnezia_wg_option(amnezia)?;
@@ -1955,30 +1978,17 @@ fn valid_wireguard_fields(v: &Value) -> Option<()> {
             return None;
         }
     }
-    let Some(peers) = v.get("peers") else {
-        let server = v.get("server")?.as_str()?;
-        let port = parse_port(v.get("port")?)?;
-        if !valid_wireguard_host(server)
-            || port == 0
-            || v
-                .get("public-key")
-                .and_then(Value::as_str)
-                .is_none_or(|key| !valid_wireguard_key(key))
-            || v.get("allowed-ips").is_some_and(|value| parse_allowed_ip_list(value).is_none())
-        {
-            return None;
-        }
-        for key in ["server", "public-key", "allowed-ips"] {
-            if v.get(key)
-                .is_some_and(|value| !value.is_string() && !value.is_sequence())
-            {
-                return None;
+    let peers = match v.get("peers") {
+        None | Some(Value::Null) => return valid_wireguard_simple(v),
+        Some(value) => {
+            let peers = value.as_sequence()?;
+            if peers.is_empty() {
+                return valid_wireguard_simple(v);
             }
+            peers
         }
-        return Some(());
     };
-    let peers = peers.as_sequence()?;
-    if peers.is_empty() || peers.len() > 64 {
+    if peers.len() > 64 {
         return None;
     }
     let mut allowed_ip_sets = std::collections::BTreeSet::new();
@@ -2031,8 +2041,12 @@ fn valid_wireguard_fields(v: &Value) -> Option<()> {
 }
 
 fn wireguard_endpoint(v: &Value) -> Option<(String, u16)> {
-    if let Some(peers) = v.get("peers") {
-        let first = peers.as_sequence()?.first()?;
+    if let Some(first) = v
+        .get("peers")
+        .and_then(Value::as_sequence)
+        .filter(|peers| !peers.is_empty())
+        .and_then(|peers| peers.first())
+    {
         let server = first.get("server")?.as_str()?.to_owned();
         let port = parse_port(first.get("port")?)?;
         Some((server, port))
