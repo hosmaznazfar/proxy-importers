@@ -1483,7 +1483,7 @@ fn valid_vless_encryption_padding(value: &str) -> bool {
     if value.is_empty() {
         return true;
     }
-    let mut total_padding = 0_i64;
+    let mut total_padding = 0_i128;
     for (index, part) in value.split('.').enumerate() {
         let values = part.split('-').collect::<Vec<_>>();
         if values.len() < 3 || values[..3].iter().any(|value| value.is_empty()) {
@@ -1505,7 +1505,7 @@ fn valid_vless_encryption_padding(value: &str) -> bool {
             return false;
         }
         if index % 2 == 0 {
-            total_padding += minimum.max(maximum);
+            total_padding += i128::from(minimum.max(maximum));
         } else if minimum > i64::MAX / 1_000_000 || maximum > i64::MAX / 1_000_000 {
             return false;
         }
