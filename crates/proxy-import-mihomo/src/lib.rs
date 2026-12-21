@@ -4253,7 +4253,7 @@ mod tests {
         ];
         for (label, yaml_value, expected) in valid {
             let yaml = format!(
-                "proxies:\n  - name: fingerprint\n    type: vless\n    server: tls.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    client-fingerprint: {yaml_value}\n"
+                "proxies:\n  - name: fingerprint\n    type: vless\n    server: tls.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    tls: true\n    client-fingerprint: {yaml_value}\n"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert_eq!(parsed.nodes.len(), 1, "{label}");
@@ -4306,7 +4306,7 @@ mod tests {
         ];
         for value in valid_values {
             let yaml = format!(
-                "proxies:\n  - name: certificate-pin\n    type: vless\n    server: tls.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    fingerprint: \"{value}\"\n"
+                "proxies:\n  - name: certificate-pin\n    type: vless\n    server: tls.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    tls: true\n    fingerprint: \"{value}\"\n"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert_eq!(parsed.nodes.len(), 1, "{value}");
