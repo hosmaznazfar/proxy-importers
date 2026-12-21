@@ -1336,7 +1336,7 @@ fn hysteria_speed_bps(value: &str) -> u64 {
     let Ok(number) = value[..digits_end].parse::<u64>() else {
         return 0;
     };
-    let suffix = value[digits_end..].trim_start_matches(' ');
+    let suffix = value[digits_end..].trim_start_matches(|character: char| character.is_ascii_whitespace());
     let (unit, measure) = match suffix.as_bytes() {
         [measure, b'p', b's'] if matches!(*measure, b'B' | b'b') => (None, *measure),
         [unit @ (b'K' | b'M' | b'G' | b'T'), measure, b'p', b's']
@@ -1442,7 +1442,11 @@ fn valid_hysteria_fields(v: &Value) -> Option<()> {
             v.get(key).is_some_and(|value| {
                 value.as_str().is_none_or(|text| {
                     text.len() > 4096
-                        || text.chars().any(char::is_control)
+                        || text.chars().any(|character| {
+                            character.is_control()
+                                && !(matches!(key, "up" | "down")
+                                    && character.is_ascii_whitespace())
+                        })
                         || (matches!(key, "up" | "down") && text.trim().is_empty())
                 })
             })
