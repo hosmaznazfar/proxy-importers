@@ -1792,7 +1792,10 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
                 .as_str()
                 .map(str::to_owned)
                 .or_else(|| item.as_u64().map(|number| number.to_string()))?;
-            magic_headers[index] = parse_amnezia_u32_range(&text, version >= 2)?;
+            let parsed = parse_amnezia_u32_range(&text, version >= 2)?;
+            if parsed.0 > 4 {
+                magic_headers[index] = parsed;
+            }
         }
     }
     let mut sorted_headers = magic_headers;
