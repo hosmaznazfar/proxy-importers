@@ -2652,44 +2652,63 @@ mod tests {
 
     #[test]
     fn mihomo_amnezia_junk_and_padding_bounds_match_source_contracts() {
-        let cases = [
-            (1, "jc: 4096", true),
-            (1, "jc: 4097", false),
-            (3, "jc: 4294967295", false),
-            (1, "jmin: 1", false),
-            (1, "jmin: 2\n      jmax: 1", false),
-            (1, "jc: 1\n      jmin: 1\n      jmax: 1", true),
+        let mut cases = vec![
+            (1, "jc: 4096".to_owned(), true),
+            (1, "jc: 4097".to_owned(), false),
+            (3, "jc: 4294967295".to_owned(), false),
+            (1, "jmin: 1".to_owned(), false),
+            (1, "jmin: 2\n      jmax: 1".to_owned(), false),
             (
                 1,
-                "jc: 1\n      jmin: 4096\n      jmax: 4096",
+                "jc: 1\n      jmin: 1\n      jmax: 1".to_owned(),
+                true,
+            ),
+            (
+                1,
+                "jc: 1\n      jmin: 4096\n      jmax: 4096".to_owned(),
                 false,
             ),
-            (3, "jmin: 1\n      jmax: 1", true),
-            (3, "jmin: 2\n      jmax: 1", false),
-            (1, "s1: 65386", true),
-            (1, "s1: 65387", false),
-            (1, "s2: 65442", true),
-            (1, "s2: 65443", false),
-            (1, "s3: 65470", true),
-            (1, "s3: 65471", false),
-            (1, "s4: 65502", true),
-            (1, "s4: 65503", false),
-            (1, "s1: 0\n      s2: 56", false),
-            (3, "s1: 65386", true),
-            (3, "s1: 65387", false),
-            (3, "s1: 65536", false),
+            (3, "jmin: 1\n      jmax: 1".to_owned(), true),
+            (3, "jmin: 2\n      jmax: 1".to_owned(), false),
+            (1, "s1: 65536".to_owned(), false),
+            (1, "s1: 0\n      s2: 56".to_owned(), false),
+            (3, "s1: 65536".to_owned(), false),
             (
                 3,
-                "header-protection-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n      s1: 12\n      s2: 12\n      s3: 12\n      s4: 12",
+                "header-protection-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n      s1: 12\n      s2: 12\n      s3: 12\n      s4: 12".to_owned(),
                 true,
             ),
             (
                 3,
-                "header-protection-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n      s1: 12\n      s2: 12\n      s3: 11\n      s4: 12",
+                "header-protection-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n      s1: 12\n      s2: 12\n      s3: 11\n      s4: 12".to_owned(),
                 false,
             ),
-            (3, "s1: 0\n      s2: 0\n      s3: 0\n      s4: 0", true),
+            (
+                3,
+                "s1: 0\n      s2: 0\n      s3: 0\n      s4: 0".to_owned(),
+                true,
+            ),
         ];
+
+        let max_segment_size = if cfg!(target_os = "windows") {
+            2016_i64
+        } else if cfg!(target_os = "ios") {
+            1700_i64
+        } else {
+            65_535_i64
+        };
+        for (key, message_size) in [
+            ("s1", 148_i64),
+            ("s2", 92_i64),
+            ("s3", 64_i64),
+            ("s4", 32_i64),
+        ] {
+            let maximum = max_segment_size - message_size - 1;
+            cases.push((1, format!("{key}: {maximum}"), true));
+            cases.push((1, format!("{key}: {}", maximum + 1), false));
+            cases.push((3, format!("{key}: {maximum}"), true));
+            cases.push((3, format!("{key}: {}", maximum + 1), false));
+        }
 
         for (version, fields, accepted) in cases {
             let yaml = format!(
