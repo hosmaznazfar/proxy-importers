@@ -1714,6 +1714,165 @@ fn parse_amnezia_u32_range(value: &str, allow_range: bool) -> Option<(u32, u32)>
     }
 }
 
+fn valid_amnezia_hex_payload(value: &str, legacy: bool) -> Option<usize> {
+    let value = if legacy {
+        value.strip_prefix("0x").or_else(|| value.strip_prefix("0X"))?
+    } else {
+        value.strip_prefix("0x")?
+    };
+    if (!legacy && (value.is_empty() || value.len() % 2 != 0))
+        || !value.bytes().all(|byte| byte.is_ascii_hexdigit())
+    {
+        return None;
+    }
+    Some(if legacy {
+        value.len().div_ceil(2)
+    } else {
+        value.len() / 2
+    })
+}
+
+fn valid_amnezia_tag_spec(value: &str, version: i64) -> bool {
+    if value.is_empty() {
+        return true;
+    }
+    if value.len() > 4096 || value.chars().any(char::is_control) {
+        return false;
+    }
+
+    let legacy = version != 3;
+    let mut remaining = value;
+    let mut tag_count = 0_usize;
+    let mut generated_size = 0_usize;
+    let mut saw_counter = false;
+    let mut saw_timestamp = false;
+
+    while !remaining.trim().is_empty() {
+        let Some(start) = remaining.find('<') else {
+            return false;
+        };
+        if !remaining[..start].trim().is_empty() {
+            return false;
+        }
+        let Some(relative_end) = remaining[start + 1..].find('>') else {
+            return false;
+        };
+        let end = start + 1 + relative_end;
+        let body = &remaining[start + 1..end];
+        if body.contains('<') {
+            return false;
+        }
+        let parts = body.split_ascii_whitespace().collect::<Vec<_>>();
+        if parts.is_empty() || parts.len() > 2 {
+            return false;
+        }
+        tag_count += 1;
+        if tag_count > 256 {
+            return false;
+        }
+
+        let size = match parts[0] {
+            "b" => {
+                if parts.len() != 2 {
+                    return false;
+                }
+                let Some(size) = valid_amnezia_hex_payload(parts[1], legacy) else {
+                    return false;
+                };
+                size
+            }
+            "c" if legacy => {
+                if parts.len() != 1 || saw_counter {
+                    return false;
+                }
+                saw_counter = true;
+                8
+            }
+            "t" => {
+                if parts.len() != 1 || saw_timestamp {
+                    return false;
+                }
+                saw_timestamp = true;
+                if legacy { 8 } else { 4 }
+            }
+            "r" | "rc" | "rd" => {
+                if parts.len() != 2 {
+                    return false;
+                }
+                let Ok(size) = parts[1].parse::<i64>() else {
+                    return false;
+                };
+                let maximum = if legacy { 1000 } else { 4096 };
+                if !(0..=maximum).contains(&size) {
+                    return false;
+                }
+                size as usize
+            }
+            "wt" if legacy => {
+                if parts.len() != 2 {
+                    return false;
+                }
+                let Ok(milliseconds) = parts[1].parse::<i64>() else {
+                    return false;
+                };
+                if !(0..=5000).contains(&milliseconds) {
+                    return false;
+                }
+                0
+            }
+            "d" | "ds" if !legacy => {
+                if parts.len() != 1 {
+                    return false;
+                }
+                0
+            }
+            "dz" if !legacy => {
+                if parts.len() != 2 {
+                    return false;
+                }
+                let Ok(size) = parts[1].parse::<i64>() else {
+                    return false;
+                };
+                if !(0..=4096).contains(&size) {
+                    return false;
+                }
+                size as usize
+            }
+            _ => return false,
+        };
+        generated_size = generated_size.saturating_add(size);
+        if generated_size > 4096 {
+            return false;
+        }
+        remaining = &remaining[end + 1..];
+    }
+
+    tag_count > 0
+}
+
+fn valid_amnezia_generator_group(value: &Value, keys: &[&str], version: i64) -> Option<()> {
+    let mut active_count = 0_usize;
+    for key in keys {
+        if let Some(item) = value.get(*key) {
+            let text = item.as_str()?;
+            if !text.is_empty() {
+                if !valid_amnezia_tag_spec(text, version) {
+                    return None;
+                }
+                active_count += 1;
+            }
+        }
+    }
+    if keys
+        .iter()
+        .take(active_count)
+        .any(|key| value.get(*key).and_then(Value::as_str).is_none_or(str::is_empty))
+    {
+        return None;
+    }
+    Some(())
+}
+
 fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
     const ALLOWED: &[&str] = &[
         "version",
@@ -1814,15 +1973,8 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
             return None;
         }
     }
-    for key in ["i1", "i2", "i3", "i4", "i5", "j1", "j2", "j3"] {
-        if value.get(key).is_some_and(|item| {
-            item.as_str().is_none_or(|text| {
-                text.len() > 4096 || text.chars().any(char::is_control)
-            })
-        }) {
-            return None;
-        }
-    }
+    valid_amnezia_generator_group(value, &["i1", "i2", "i3", "i4", "i5"], version)?;
+    valid_amnezia_generator_group(value, &["j1", "j2", "j3"], 1)?;
 
     let v3_only = [
         "header-protection-key",
