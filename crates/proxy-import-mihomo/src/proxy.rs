@@ -1759,6 +1759,273 @@ fn valid_http_token(value: &str) -> bool {
         })
 }
 
+fn valid_http_host_header(value: &str) -> bool {
+    if value.is_empty()
+        || value.len() > 300
+        || value.chars().any(|character| {
+            character.is_control()
+                || character.is_whitespace()
+                || matches!(character, '/' | '\\' | '?' | '#' | '@')
+        })
+    {
+        return false;
+    }
+    if let Some(bracketed) = value.strip_prefix('[') {
+        let Some((address, suffix)) = bracketed.split_once(']') else {
+            return false;
+        };
+        if address.parse::<std::net::Ipv6Addr>().is_err() {
+            return false;
+        }
+        return suffix.is_empty()
+            || suffix
+                .strip_prefix(':')
+                .is_some_and(|port| port.parse::<u16>().is_ok_and(|port| port > 0));
+    }
+    if value.parse::<std::net::Ipv6Addr>().is_ok() {
+        return false;
+    }
+    if let Some((host, port)) = value.rsplit_once(':') {
+        return !host.is_empty()
+            && !host.contains(':')
+            && !port.is_empty()
+            && port.bytes().all(|byte| byte.is_ascii_digit())
+            && port.parse::<u16>().is_ok_and(|port| port > 0);
+    }
+    !value.contains(':') && !value.contains('[') && !value.contains(']')
+}
+
+fn valid_http_request_path(value: &str, method: &str) -> bool {
+    value.len() <= 4096
+        && !value.chars().any(char::is_control)
+        && (value.is_empty()
+            || value.starts_with('/')
+            || (value == "*" && method == "OPTIONS"))
+}
+
+fn valid_ws_path(value: &str) -> bool {
+    if value.len() > 4096 || value.chars().any(char::is_control) {
+        return false;
+    }
+    let bytes = value.as_bytes();
+    let mut index = 0;
+    while index < bytes.len() {
+        if bytes[index] == b'%' {
+            if index + 2 >= bytes.len()
+                || !bytes[index + 1].is_ascii_hexdigit()
+                || !bytes[index + 2].is_ascii_hexdigit()
+            {
+                return false;
+            }
+            index += 3;
+        } else {
+            index += 1;
+        }
+    }
+    true
+}
+
+fn valid_http_options(value: &Value) -> bool {
+    if value.as_mapping().is_none()
+        || !has_only_keys(value, &["method", "path", "headers"])
+    {
+        return false;
+    }
+    let method = value
+        .get("method")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    if value.get("method").is_some_and(|method| {
+        method.as_str().is_none_or(|method| {
+            method.len() > 32 || (!method.is_empty() && !valid_http_token(method))
+        })
+    }) {
+        return false;
+    }
+    if let Some(path) = value.get("path") {
+        let valid_path = match path {
+            Value::String(path) => valid_http_request_path(path, method),
+            Value::Sequence(paths) => {
+                paths.len() <= 256
+                    && paths.iter().all(|path| {
+                        path.as_str()
+                            .is_some_and(|path| valid_http_request_path(path, method))
+                    })
+            }
+            _ => false,
+        };
+        if !valid_path {
+            return false;
+        }
+    }
+    if let Some(headers_value) = value.get("headers") {
+        let Some(headers) = headers_value.as_mapping() else {
+            return false;
+        };
+        if headers.len() > 256 {
+            return false;
+        }
+        for (key, item) in headers {
+            let Some(name) = key.as_str() else {
+                return false;
+            };
+            if !valid_http_token(name) {
+                return false;
+            }
+            let is_host = name.eq_ignore_ascii_case("host");
+            let valid_values = match item {
+                Value::String(value) => {
+                    valid_http_header_value(value)
+                        && (!is_host || valid_http_host_header(value))
+                }
+                Value::Sequence(values) => {
+                    values.len() <= 256
+                        && values.iter().all(|value| {
+                            value.as_str().is_some_and(|value| {
+                                valid_http_header_value(value)
+                                    && (!is_host || valid_http_host_header(value))
+                            })
+                        })
+                }
+                _ => false,
+            };
+            if !valid_values {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+fn valid_ws_options(value: &Value) -> bool {
+    if value.as_mapping().is_none()
+        || !has_only_keys(
+            value,
+            &[
+                "path",
+                "headers",
+                "max-early-data",
+                "early-data-header-name",
+                "v2ray-http-upgrade",
+                "v2ray-http-upgrade-fast-open",
+            ],
+        )
+        || value.get("path").is_some_and(|path| {
+            path.as_str().is_none_or(|path| !valid_ws_path(path))
+        })
+        || value.get("early-data-header-name").is_some_and(|name| {
+            name.as_str().is_none_or(|name| {
+                name.len() > 256 || (!name.is_empty() && !valid_http_token(name))
+            })
+        })
+        || value.get("max-early-data").is_some_and(|early_data| {
+            early_data
+                .as_u64()
+                .is_none_or(|early_data| early_data > u32::MAX as u64)
+        })
+        || [
+            "v2ray-http-upgrade",
+            "v2ray-http-upgrade-fast-open",
+        ]
+        .into_iter()
+        .any(|key| value.get(key).is_some_and(|flag| !flag.is_bool()))
+    {
+        return false;
+    }
+    if let Some(headers_value) = value.get("headers") {
+        let Some(headers) = headers_value.as_mapping() else {
+            return false;
+        };
+        if headers.len() > 256 {
+            return false;
+        }
+        for (key, item) in headers {
+            let Some(name) = key.as_str() else {
+                return false;
+            };
+            let Some(text) = item.as_str() else {
+                return false;
+            };
+            if !valid_http_token(name)
+                || text.len() > 8192
+                || !valid_http_header_value(text)
+                || (name.eq_ignore_ascii_case("host") && !valid_http_host_header(text))
+            {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+fn valid_grpc_options(value: &Value) -> bool {
+    value.as_mapping().is_some()
+        && has_only_keys(
+            value,
+            &[
+                "grpc-service-name",
+                "grpc-user-agent",
+                "ping-interval",
+                "max-connections",
+                "min-streams",
+                "max-streams",
+            ],
+        )
+        && value.get("grpc-service-name").is_none_or(|name| {
+            name.as_str().is_some_and(|name| {
+                name.len() <= 4096 && !name.chars().any(char::is_control)
+            })
+        })
+        && value.get("grpc-user-agent").is_none_or(|agent| {
+            agent.as_str().is_some_and(|agent| {
+                agent.len() <= 8192 && valid_http_header_value(agent)
+            })
+        })
+        && [
+            "ping-interval",
+            "max-connections",
+            "min-streams",
+            "max-streams",
+        ]
+        .into_iter()
+        .all(|key| {
+            value.get(key).is_none_or(|number| {
+                number
+                    .as_u64()
+                    .is_some_and(|number| number <= u32::MAX as u64)
+            })
+        })
+}
+
+fn valid_h2_options(value: &Value) -> Option<Vec<String>> {
+    if value.as_mapping().is_none()
+        || !has_only_keys(value, &["path", "host"])
+        || value.get("path").is_some_and(|path| {
+            path.as_str().is_none_or(|path| !valid_http_request_path(path, ""))
+        })
+    {
+        return None;
+    }
+    let hosts = match value.get("host") {
+        None => Vec::new(),
+        Some(Value::String(host)) => vec![host.clone()],
+        Some(Value::Sequence(hosts)) => hosts
+            .iter()
+            .map(Value::as_str)
+            .map(|host| host.map(str::to_owned))
+            .collect::<Option<Vec<_>>>()?,
+        _ => return None,
+    };
+    if hosts.len() > 256 || hosts.iter().any(|host| !valid_http_host_header(host)) {
+        return None;
+    }
+    if hosts.is_empty() {
+        Some(vec!["www.example.com".to_owned()])
+    } else {
+        Some(hosts)
+    }
+}
+
 fn valid_http_header_value(value: &str) -> bool {
     !value
         .chars()
