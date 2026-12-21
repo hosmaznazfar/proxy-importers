@@ -2558,6 +2558,19 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_wireguard_empty_peers_uses_simplified_endpoint() {
+        for peers in ["[]", "null"] {
+            let yaml = format!(
+                "proxies:\n  - name: wg-empty-peers\n    type: wireguard\n    server: wg.fixture.invalid\n    port: 51820\n    private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n    public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n    ip: 10.0.0.2/32\n    peers: {peers}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert_eq!(parsed.nodes.len(), 1, "{peers}");
+            assert_eq!(parsed.nodes[0].server, "wg.fixture.invalid");
+            assert_eq!(parsed.nodes[0].port, 51820);
+        }
+    }
+
+    #[test]
     fn mihomo_wireguard_runtime_options_are_typed_and_bounded() {
         let valid = r#"proxies:
   - name: wg-runtime-options
