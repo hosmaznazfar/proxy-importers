@@ -2617,8 +2617,20 @@ This batch continues the Mihomo v1.19.34 audit. It must be completed before movi
 | M2-25 | v3 dynamic data, Base64 data-string and data-size tags | Implemented; local verification pending |
 | M2-26 | Unsupported tags, malformed delimiters, extra arguments and ignored trailing text | Implemented; local verification pending |
 | M2-27 | Tag-count, per-tag and aggregate generated-size resource limits | Implemented; local verification pending |
-| M2-28 | Jc source integer width, nonnegative behavior and importer resource policy | Pending source audit/implementation |
-| M2-29 | Jmin/Jmax source bounds, ordering, equal-range and zero-count edges | Pending source audit/implementation |
-| M2-30 | S1-S4 uint16 bounds, message-size ceilings and effective-size collisions | Pending source audit/implementation |
+| M2-28 | Jc source integer width, nonnegative behavior and importer resource policy | Implemented; local verification pending |
+| M2-29 | Jmin/Jmax source bounds, ordering, equal-range and zero-count edges | Implemented; local verification pending |
+| M2-30 | S1-S4 uint16 bounds, message-size ceilings and effective-size collisions | Implemented; local verification pending |
 
 The generator parser work is in commits `be4bcdd1`, `878680ab`, `1dda899f`, `da637fd8` and `f4e12042`. It deliberately applies bounded, strict parsing rather than inheriting upstream panic/ignored-input behavior: negative lengths, unsupported tags, malformed syntax, excess arguments, non-whitespace trailing text and oversized aggregate generated packets are rejected. Legacy I/J packet indices must be consecutive; v3 I packet slots are independent and may be sparse. Do not mark M2 verified until the maintainer runs focused tests, formatting, workspace tests, warning-denied Clippy and native Mihomo validation.
+
+
+### Mihomo batch 2 numeric audit progress — 2026-12-21
+
+Completed M2-28 through M2-30 against the pinned v1.19.34 dependency:
+
+- Jc is an integer count (legacy UAPI parses an int and rejects negative counts; v3 parses uint32). The importer applies a 4,096-packet resource ceiling.
+- Jmin/Jmax are checked as an ordered range. Legacy equality with a nonzero Jc causes upstream to increment Jmax before range generation; the importer accounts for that edge at its configured size ceiling. The v3 UAPI parses uint32 values but does not validate min/max ordering, so the importer rejects reversed ranges before they reach the runtime.
+- S1-S4 are uint16 in v3. When a nonzero header-protection key is configured, every padding must be at least 12 bytes. Legacy validation checks the effective packet lengths (148+S1, 92+S2, 64+S3, 32+S4) against MaxSegmentSize and requires those four lengths to be distinct.
+- MaxSegmentSize is target-dependent in the pinned dependency: 65,535 bytes for default/Android, 2,016 for Windows, and 1,700 for iOS. The importer now uses the corresponding compile target value, also applies its generated-junk resource ceilings, and bounds effective packet sizes for v3 as a safety rule.
+
+Implementation commits: `f5773431`, `2d5f4aea`, `89794c30`, `5b46e128`, `6f9027e1`. Verification remains pending maintainer execution.
