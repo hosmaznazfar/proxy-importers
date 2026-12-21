@@ -1402,6 +1402,8 @@ mod tests {
             .map(|entry| &entry.value)
             .unwrap();
         assert_eq!(peers.as_array().unwrap().len(), 2);
+        assert!(parsed.nodes[0].option("pre_shared_key").is_none());
+        assert!(parsed.nodes[0].option("reserved").is_none());
 
         for peer_fields in [
             "port: 0",
