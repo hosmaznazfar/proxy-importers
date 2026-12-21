@@ -1965,6 +1965,16 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
         return None;
     }
 
+    const MAX_AMNEZIA_JUNK_TOTAL_BYTES: i64 = 1_048_576;
+    let effective_junk_max = if version != 3 && junk_count > 0 && junk_min == junk_max {
+        junk_max + 1
+    } else {
+        junk_max
+    };
+    if junk_count * effective_junk_max > MAX_AMNEZIA_JUNK_TOTAL_BYTES {
+        return None;
+    }
+
     let paddings = [
         optional_amnezia_integer(value, "s1")?,
         optional_amnezia_integer(value, "s2")?,
