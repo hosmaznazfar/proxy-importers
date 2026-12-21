@@ -4447,9 +4447,33 @@ mod tests {
             Some("verify.fixture.invalid")
         );
 
+        let zero_pairs = r#"proxies:
+  - name: null-client-cert-pair
+    type: vless
+    server: tls.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    tls: true
+    certificate: null
+    private-key: null
+  - name: empty-client-cert-pair
+    type: vless
+    server: tls.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    tls: true
+    certificate: ""
+    private-key: ""
+"#;
+        let parsed = parse_profile_detailed(zero_pairs).unwrap();
+        assert_eq!(parsed.nodes.len(), 2);
+        assert!(parsed.skipped.is_empty());
+
         for fields in [
             "certificate: /tmp/client.crt",
             "private-key: /tmp/client.key",
+            "certificate: null\n    private-key: /tmp/client.key",
+            "certificate: ''\n    private-key: null",
             "certificate: 123\n    private-key: /tmp/client.key",
             "certificate: /tmp/client.crt\n    private-key: ''",
             "name-cert-verify: invalid host",
