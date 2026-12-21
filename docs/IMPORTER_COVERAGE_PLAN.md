@@ -2776,3 +2776,47 @@ The certificate pin validator follows component/ca/config.go. The client profile
 M5 implementation commits: d052655c, 64c8dcbe, 6053587a, d54a7397, f6ebef3d, 44985238, 9e8bf0d4, 1cfd009a, 86ad5704, 4475849e, f683e8ed, 0f8e374f, 273dd2ec, ae4ff754, 624363f1, 8e6a125f, 31c7ab57, 4542abb8, 0d398c38, f11eee65, eeeb4c72, 22b6c9e4, 872a92a3, 05b7ee26, a756b69c, 52d11541, ce4126f3, 67df855e, 1d524a33, f7ec233e, 0e658607, 2dfdf80f.
 
 M5 implementation is complete at code/documentation level. Focused tests, fmt, full workspace tests, warning-denied Clippy and native Mihomo validation remain pending maintainer execution.
+
+
+## Mihomo-only completion batch 6 — 30 Shadowsocks v2ray/gost plugin checks
+
+This batch completes the two websocket plugin schemas that were not covered by the earlier obfs, ShadowTLS, REALITY, Restls and JLS work. The upstream constructors initialize Host to bing.com and Mux to true, but Mode has no default and must explicitly equal websocket. TLS-only semantics are gated by the plugin TLS boolean.
+
+| Check | Coverage | Status |
+|---|---|---|
+| M6-01 | Recognize the v2ray-plugin SIP003 plugin | Implemented; local verification pending |
+| M6-02 | Require plugin-opts and an explicit mode | Implemented; local verification pending |
+| M6-03 | Accept only mode websocket | Implemented; local verification pending |
+| M6-04 | Reject missing plugin-opts/mode rather than inventing a websocket default | Implemented; local verification pending |
+| M6-05 | Apply source Host default bing.com | Implemented; local verification pending |
+| M6-06 | Apply source Mux default true | Implemented; local verification pending |
+| M6-07 | Preserve explicit host/path/mux in the normalized plugin option | Implemented; local verification pending |
+| M6-08 | Validate request path shape, length and controls | Implemented; local verification pending |
+| M6-09 | Reject host/path delimiter injection into the semicolon plugin string | Implemented; local verification pending |
+| M6-10 | Default TLS to false and activate TLS-only validation only when true | Implemented; local verification pending |
+| M6-11 | Mirror Mihomo integer/unsigned weak boolean decoding (zero false, nonzero true) | Implemented; local verification pending |
+| M6-12 | Reject string and floating-point boolean coercions not supported by the source decoder | Implemented; local verification pending |
+| M6-13 | Validate skip-cert-verify type and preserve numeric boolean semantics | Implemented; local verification pending |
+| M6-14 | Validate v2ray-http-upgrade and restrict it to v2ray-plugin | Implemented; local verification pending |
+| M6-15 | Validate v2ray-http-upgrade-fast-open and restrict it to v2ray-plugin | Implemented; local verification pending |
+| M6-16 | Validate Headers as a string map (or null) | Implemented; local verification pending |
+| M6-17 | Validate HTTP header names as tokens | Implemented; local verification pending |
+| M6-18 | Reject CR/LF and invalid control characters in header values | Implemented; local verification pending |
+| M6-19 | Bound header count, individual value size and aggregate bytes | Implemented; local verification pending |
+| M6-20 | Validate certificate fingerprint only when plugin TLS is enabled | Implemented; local verification pending |
+| M6-21 | Validate certificate/private-key pairing only when plugin TLS is enabled | Implemented; local verification pending |
+| M6-22 | Apply null/empty client-certificate zero-value semantics | Implemented; local verification pending |
+| M6-23 | Validate name-cert-verify only in the active TLS context | Implemented; local verification pending |
+| M6-24 | Validate ECH option shape even when plugin TLS is disabled | Implemented; local verification pending |
+| M6-25 | Parse/validate ECH configuration only when plugin TLS is enabled | Implemented; local verification pending |
+| M6-26 | Recognize the gost-plugin SIP003 plugin | Implemented; local verification pending |
+| M6-27 | Require gost-plugin mode websocket and reject other modes | Implemented; local verification pending |
+| M6-28 | Apply gost-plugin Host/Mux defaults and shared TLS validation | Implemented; local verification pending |
+| M6-29 | Preserve the complete original plugin-opts object alongside the normalized plugin string | Implemented; local verification pending |
+| M6-30 | Reject unknown plugin keys and v2ray-only options on gost-plugin | Implemented; local verification pending |
+
+The importer now retains plugin_opts as a structured option for supported Shadowsocks plugin families. It still emits the normalized plugin string for the established common fields. TLS-only source fields remain available in plugin_opts instead of being silently discarded. Mihomo's weak decoder converts integer/unsigned values to booleans; this batch mirrors that behavior. Text-valued fields remain canonical YAML strings in the importer rather than using implicit numeric-to-string coercion.
+
+M6 implementation commits: a359e142, 21454592, 81cbca8e, d4c634f3, 6cf1b480, 06141a40, 6cbf70d5, 5cb2d9af.
+
+M6 implementation is complete at code/documentation level. Focused tests, fmt, full workspace tests, warning-denied Clippy and native Mihomo validation remain pending maintainer execution.
