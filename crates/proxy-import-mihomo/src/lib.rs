@@ -2703,6 +2703,21 @@ mod tests {
         } else {
             65_535_i64
         };
+        let max_junk_size = std::cmp::min(4096_i64, max_segment_size - 1);
+        let max_junk_count = 1_048_576_i64 / max_junk_size;
+        for version in [1_i64, 3_i64] {
+            cases.push((
+                version,
+                format!("jc: {max_junk_count}\\n      jmin: 0\\n      jmax: {max_junk_size}"),
+                true,
+            ));
+            cases.push((
+                version,
+                format!("jc: {}\\n      jmin: 0\\n      jmax: {max_junk_size}", max_junk_count + 1),
+                false,
+            ));
+        }
+
         for (key, message_size) in [
             ("s1", 148_i64),
             ("s2", 92_i64),
