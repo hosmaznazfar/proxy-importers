@@ -2681,8 +2681,13 @@ mod tests {
             ),
             (
                 3,
-                "header-protection-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n      s1: 12\n      s2: 12\n      s3: 11\n      s4: 12".to_owned(),
+                "header-protection-key: AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n      s1: 12\n      s2: 12\n      s3: 11\n      s4: 12".to_owned(),
                 false,
+            ),
+            (
+                3,
+                "header-protection-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n      s1: 0\n      s2: 0\n      s3: 0\n      s4: 0".to_owned(),
+                true,
             ),
             (
                 3,
