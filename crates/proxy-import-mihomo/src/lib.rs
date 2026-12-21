@@ -3318,7 +3318,7 @@ mod tests {
             "shadow-tls-opts:\n      version: 3\n      password: shadow-secret",
             "restls-opts:\n      password: restls-secret",
             "jls-opts:\n      username: jls-user\n      password: jls-secret",
-            "reality-opts:\n      public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+            "reality-opts:\n      public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
         ] {
             let yaml = format!(
                 "proxies:\n  - name: conflicting-tlsmirror-mode\n    type: vmess\n    server: tlsmirror.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    tls: true\n    tlsmirror-opts:\n      primary-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=\n    {security_mode}\n"
