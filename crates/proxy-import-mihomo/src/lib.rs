@@ -2526,6 +2526,8 @@ mod tests {
             "version: 3\n      itime: 15",
             "version: 1\n      h1: '100-200'",
             "version: 2\n      h1: '200-100'",
+            "version: 2\n      h1: '1-10'",
+            "version: 2\n      h1: '100-200'\n      h2: '150-250'",
             "version: 3\n      header-protection-key: invalid-base64!",
             "version: 3\n      content-padding-addition: '4-1'",
             "version: 3\n      random-trailers: 'yes'",
