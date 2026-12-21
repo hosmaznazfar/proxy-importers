@@ -3301,7 +3301,7 @@ mod tests {
             "/upgrade"
         );
         assert_ne!(
-            parsed.nodes[0].option("transport"),
+            parsed.nodes[0].option("net"),
             Some(&serde_json::json!("httpupgrade"))
         );
     }
