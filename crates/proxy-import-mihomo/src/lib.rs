@@ -3330,6 +3330,14 @@ mod tests {
         let parsed = parse_profile_detailed(&long_header_yaml).unwrap();
         assert!(parsed.nodes.is_empty());
         assert_eq!(parsed.skipped.len(), 1);
+
+        let long_header_name = "X".repeat(257);
+        let long_header_name_yaml = format!(
+            "proxies:\n  - name: long-header-name\n    type: vmess\n    server: tlsmirror.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    tls: true\n    tlsmirror-opts:\n      primary-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=\n      embedded-traffic-generator:\n        steps:\n          - host: example.com\n            headers:\n              - name: {long_header_name}\n                value: x\n"
+        );
+        let parsed = parse_profile_detailed(&long_header_name_yaml).unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
     }
 
     #[test]
