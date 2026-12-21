@@ -1559,6 +1559,12 @@ fn parse_allowed_ip_list(value: &Value) -> Option<Vec<String>> {
         .then_some(values)
 }
 
+fn valid_wireguard_host(value: &str) -> bool {
+    !value.trim().is_empty()
+        && value.len() <= 253
+        && !value.chars().any(|character| character.is_control() || character.is_whitespace())
+}
+
 fn valid_wireguard_key(value: &str) -> bool {
     if value.is_empty() {
         return false;
@@ -1597,10 +1603,14 @@ fn valid_wireguard_fields(v: &Value) -> Option<()> {
         return None;
     }
     let Some(peers) = v.get("peers") else {
-        if v
-            .get("public-key")
-            .and_then(Value::as_str)
-            .is_none_or(|key| !valid_wireguard_key(key))
+        let server = v.get("server")?.as_str()?;
+        let port = parse_port(v.get("port")?)?;
+        if !valid_wireguard_host(server)
+            || port == 0
+            || v
+                .get("public-key")
+                .and_then(Value::as_str)
+                .is_none_or(|key| !valid_wireguard_key(key))
             || v.get("allowed-ips").is_some_and(|value| parse_allowed_ip_list(value).is_none())
         {
             return None;
@@ -1635,10 +1645,10 @@ fn valid_wireguard_fields(v: &Value) -> Option<()> {
         }
         let server = peer.get("server")?.as_str()?;
         let public_key = peer.get("public-key")?.as_str()?;
-        let port = peer.get("port")?.as_u64()?;
-        if server.trim().is_empty()
+        let port = parse_port(peer.get("port")?)?;
+        if !valid_wireguard_host(server)
             || !valid_wireguard_key(public_key)
-            || !(1..=65535).contains(&port)
+            || port == 0
         {
             return None;
         }
