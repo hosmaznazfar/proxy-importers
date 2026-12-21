@@ -2490,3 +2490,8 @@ Pinned the maintained MIT NPVS developer guide at commit `7c2c37460eef62aa3ead5c
 ### Step 52 progress — bounded NPVS passphrase KDF (2026-12-21)
 
 The importer keeps a 2,000,000-iteration local PBKDF2 work ceiling (below the maintained reference inspector's 10,000,000 structural ceiling). Exceeding the importer limit now returns `ResourceLimitExceeded` during password-method preflight instead of being mislabeled as malformed/unsupported; zero iterations remain invalid. Added a synthetic Gen-2 preflight and helper-boundary regression. Commits: `e2db3da4`, `ae0d480a`. Local focused/workspace verification pending.
+
+
+### Step 52 progress — NPVS Gen-2 authentication and framing tests (2026-12-21)
+
+Added synthetic regressions for metadata and per-field AEAD tampering, nonzero NPF flags, duplicate sequence IDs, and post-record trailer lengths (0 and 32 accepted; 31 rejected). The 32-byte trailer's semantics remain unverified. Commits: `abd9824d`, `8013664f`. Local verification pending.
