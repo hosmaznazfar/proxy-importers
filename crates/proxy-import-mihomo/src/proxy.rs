@@ -340,6 +340,14 @@ fn optional_string_or_sequence(value: Option<&Value>) -> bool {
 }
 
 fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>> {
+    if v.get("reality-opts").is_some()
+        && !matches!(
+            protocol,
+            Protocol::Vless | Protocol::Vmess | Protocol::Trojan
+        )
+    {
+        return None;
+    }
     valid_reality_opts(v)?;
     if v.get("ca").is_some_and(|value| {
         value
@@ -630,6 +638,19 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         || v.get("tls").is_some_and(|tls| {
             tls.as_mapping().is_some() && tls.get("enabled").and_then(Value::as_bool) != Some(false)
         });
+    let reality_enabled = v
+        .get("reality-opts")
+        .and_then(|options| options.get("public-key"))
+        .and_then(Value::as_str)
+        .is_some_and(|key| !key.is_empty());
+    let other_security_mode = ["shadow-tls-opts", "restls-opts", "jls-opts"]
+        .into_iter()
+        .any(|key| v.get(key).is_some());
+    if reality_enabled
+        && ((protocol != Protocol::Trojan && !tls_enabled) || other_security_mode)
+    {
+        return None;
+    }
     if let Some(options) = v.get("tlsmirror-opts") {
         let primary_key_valid = options
             .get("primary-key")
