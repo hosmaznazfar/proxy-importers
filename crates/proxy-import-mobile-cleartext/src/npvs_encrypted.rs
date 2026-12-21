@@ -596,6 +596,62 @@ mod tests {
     }
 
     #[test]
+    fn gen2_metadata_and_field_records_require_valid_aead_tags() {
+        let mut metadata_tampered = gen2_fixture();
+        let header_len = read_u32(&metadata_tampered, 5).unwrap() as usize;
+        let metadata_offset = 9 + 53 + 80 + 4;
+        assert!(header_len > metadata_offset);
+        metadata_tampered[9 + metadata_offset] ^= 1;
+        assert_eq!(
+            decrypt(&metadata_tampered, PASSWORD).unwrap_err(),
+            ImportError::InvalidPassword
+        );
+
+        let mut field_tampered = gen2_fixture();
+        let body_offset = 9 + header_len + 16;
+        field_tampered[body_offset + 44] ^= 1;
+        assert_eq!(
+            decrypt(&field_tampered, PASSWORD).unwrap_err(),
+            ImportError::InvalidPassword
+        );
+    }
+
+    #[test]
+    fn gen2_field_table_rejects_unknown_flags_and_duplicate_sequences() {
+        let mut flagged = gen2_fixture();
+        let header_len = read_u32(&flagged, 5).unwrap() as usize;
+        let body_offset = 9 + header_len + 16;
+        flagged[body_offset + 40..body_offset + 42].copy_from_slice(&1u16.to_be_bytes());
+        assert!(decrypt(&flagged, PASSWORD).is_err());
+
+        let mut duplicate = gen2_fixture();
+        let first_sealed_len =
+            u16::from_be_bytes([duplicate[body_offset + 42], duplicate[body_offset + 43]])
+                as usize;
+        let second_record = body_offset + 38 + 6 + first_sealed_len;
+        duplicate[second_record..second_record + 2]
+            .copy_from_slice(&duplicate[body_offset + 38..body_offset + 40].to_vec());
+        assert!(decrypt(&duplicate, PASSWORD).is_err());
+    }
+
+    #[test]
+    fn gen2_accepts_only_the_documented_unverified_trailer_lengths() {
+        fn with_trailer(mut file: Vec<u8>, trailer_len: usize) -> Vec<u8> {
+            let header_len = read_u32(&file, 5).unwrap() as usize;
+            let body_len_offset = 9 + header_len + 12;
+            let body_len = read_u32(&file, body_len_offset).unwrap() as usize;
+            let signature_offset = file.len() - 64;
+            file.splice(signature_offset..signature_offset, vec![0xA5; trailer_len]);
+            file[body_len_offset..body_len_offset + 4]
+                .copy_from_slice(&((body_len + trailer_len) as u32).to_be_bytes());
+            file
+        }
+
+        assert!(decrypt(&with_trailer(gen2_fixture(), 32), PASSWORD).is_ok());
+        assert!(decrypt(&with_trailer(gen2_fixture(), 31), PASSWORD).is_err());
+    }
+
+    #[test]
     fn rejects_npvs_kdf_work_above_the_local_limit_before_password_derivation() {
         let mut file = gen2_fixture();
         let header_len = read_u32(&file, 5).unwrap() as usize;
