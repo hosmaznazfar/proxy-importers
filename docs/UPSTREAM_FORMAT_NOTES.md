@@ -1153,3 +1153,8 @@ The Route documentation states that `default_network_strategy` conflicts with `d
 ACME DNS-01 `propagation_timeout` is a Go duration except for the documented exact `-1` sentinel, which disables propagation checks. The importer accepts that sentinel only for this field; generic duration parsing remains unchanged.
 
 The service registry root page lists the registered service types, while the API, Resolved and SSM API pages document nested fields. The importer now validates a limited subset: API/Resolved listen address and port; SSM API listen address/port, required non-empty server mapping and optional cache path. It rejects unknown keys in these subsets. Other registered services remain type/tag envelope-only; this is not complete nested-service schema validation. The root schema remains profile archival only and never starts a service.
+
+
+## HTTP client HTTP/3 field exclusivity — maintainer regression (2026-12-21)
+
+The shared HTTP Client schema says version `3` replaces HTTP/2 fields with QUIC fields. The validator now rejects HTTP/2 fields when version 3 is selected; version 2 continues to reject QUIC-only fields, and version 1 rejects both groups. The Cloudflare Origin CA fixture had incorrectly combined HTTP/2 tuning fields with HTTP/3 QUIC fields and was corrected to retain only the QUIC options. Regression commits: `333117b9`, `7a4ddfbe`. Reference: https://sing-box.sagernet.org/configuration/shared/http-client/ . Local verification pending.
