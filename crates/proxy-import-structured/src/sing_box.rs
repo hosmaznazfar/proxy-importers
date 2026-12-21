@@ -1722,7 +1722,7 @@ fn valid_singbox_openvpn_dns_server(value: &Value) -> bool {
             Value::Array(addresses) => addresses.iter().all(|address| {
                 address
                     .as_str()
-                    .is_some_and(|address| valid_singbox_openvpn_dns_address(address))
+                    .is_some_and(valid_singbox_openvpn_dns_address)
             }),
             _ => false,
         })
@@ -3628,78 +3628,6 @@ fn valid_singbox_http_client_tls(engine: Option<&str>, value: Option<&Value>) ->
     )
 }
 
-fn valid_singbox_origin_ca_http_tls(value: Option<&Value>) -> bool {
-    let Some(value) = value else {
-        return true;
-    };
-    let allowed = [
-        "enabled",
-        "engine",
-        "disable_sni",
-        "server_name",
-        "insecure",
-        "alpn",
-        "min_version",
-        "max_version",
-        "cipher_suites",
-        "curve_preferences",
-        "certificate",
-        "certificate_path",
-        "certificate_public_key_sha256",
-        "client_certificate",
-        "client_certificate_path",
-        "client_key",
-        "client_key_path",
-        "fragment",
-        "fragment_fallback_delay",
-        "record_fragment",
-        "spoof",
-        "spoof_method",
-        "kernel_tx",
-        "kernel_rx",
-        "handshake_timeout",
-        "ech",
-        "utls",
-        "reality",
-    ];
-    has_only_keys(value, &allowed)
-        && optional_bool(value.get("enabled"))
-        && optional_bool(value.get("disable_sni"))
-        && optional_string(value.get("engine"))
-        && optional_string(value.get("server_name"))
-        && optional_bool(value.get("insecure"))
-        && [
-            "alpn",
-            "cipher_suites",
-            "curve_preferences",
-            "certificate",
-            "certificate_public_key_sha256",
-            "client_certificate",
-            "client_key",
-        ]
-        .iter()
-        .all(|key| valid_singbox_tls_string_list(value.get(*key)))
-        && [
-            "certificate_path",
-            "client_certificate_path",
-            "client_key_path",
-            "spoof",
-            "spoof_method",
-            "min_version",
-            "max_version",
-        ]
-        .iter()
-        .all(|key| optional_string(value.get(*key)))
-        && ["fragment", "record_fragment", "kernel_tx", "kernel_rx"]
-            .iter()
-            .all(|key| optional_bool(value.get(*key)))
-        && valid_go_duration(value.get("fragment_fallback_delay"))
-        && valid_go_duration(value.get("handshake_timeout"))
-        && value.get("ech").is_none_or(Value::is_object)
-        && value.get("utls").is_none_or(Value::is_object)
-        && value.get("reality").is_none_or(Value::is_object)
-}
-
 fn valid_singbox_fwmark(value: Option<&Value>) -> bool {
     value.is_none_or(|mark| match mark {
         Value::Number(number) => number
@@ -3778,14 +3706,13 @@ pub(super) fn valid_singbox_route_options(value: &Value) -> bool {
         return false;
     }
     for key in ["geoip", "geosite"] {
-        if let Some(data) = value.get(key) {
-            if !has_only_keys(data, &["path", "download_url", "download_detour"])
+        if let Some(data) = value.get(key)
+            && (!has_only_keys(data, &["path", "download_url", "download_detour"])
                 || ["path", "download_url", "download_detour"]
                     .iter()
-                    .any(|field| !optional_string(data.get(*field)))
-            {
-                return false;
-            }
+                    .any(|field| !optional_string(data.get(*field))))
+        {
+            return false;
         }
     }
     for key in ["rules", "rule_set"] {
@@ -4147,7 +4074,7 @@ pub(super) fn valid_singbox_acme_certificate_provider(value: &Value) -> bool {
         "profile",
         "http_client",
     ];
-    if !has_only_keys(value, &allowed)
+    !(!has_only_keys(value, &allowed)
         || value.get("type").and_then(Value::as_str) != Some("acme")
         || value
             .get("tag")
@@ -4179,11 +4106,7 @@ pub(super) fn valid_singbox_acme_certificate_provider(value: &Value) -> bool {
             value.get("key_type"),
             &["", "ed25519", "p256", "p384", "rsa2048", "rsa4096"],
         )
-        || !valid_singbox_http_client_options(value.get("http_client"))
-    {
-        return false;
-    }
-    true
+        || !valid_singbox_http_client_options(value.get("http_client")))
 }
 
 fn valid_singbox_acme_domains(value: Option<&Value>) -> bool {
@@ -4301,10 +4224,9 @@ fn valid_singbox_acme_dns01(value: Option<&Value>) -> bool {
 pub(super) fn valid_singbox_tailscale_certificate_provider(value: &Value) -> bool {
     has_only_keys(value, &["type", "tag", "endpoint"])
         && value.get("type").and_then(Value::as_str) == Some("tailscale")
-        && value
+        && !value
             .get("tag")
             .is_some_and(|tag| !optional_string(Some(tag)))
-            == false
         && value
             .get("endpoint")
             .and_then(Value::as_str)
