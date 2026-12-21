@@ -3253,7 +3253,7 @@ mod tests {
         let empty_steps = valid
             .replace("    alpn: [h2, http/1.1]", "    alpn: [h3]")
             .replace(
-                "        steps:\n          - name: carrier\n            host: example.com:8443\n            path: /carrier\n            method: GET\n            headers:\n              - name: User-Agent\n                value: mihomo\n              - name: Accept\n                values:\n                  - text/html\n                  - application/xhtml+xml\n            connection-ready: true\n            connection-recall-exit: true\n            h2-do-not-wait-for-download-finish: false\n            wait-time:\n              base-nanoseconds: 1000000000\n              uniform-random-multiplier-nanoseconds: 1000\n            next-step:\n              - weight: 1\n                goto-location: 0",
+                "        steps:\n          - name: carrier\n            host: example.com:8443\n            path: /carrier\n            method: GET\n            headers:\n              - name: User-Agent\n                value: mihomo\n              - name: Accept\n                value: text/plain\n                values:\n                  - text/html\n                  - application/xhtml+xml\n            connection-ready: true\n            connection-recall-exit: true\n            h2-do-not-wait-for-download-finish: false\n            wait-time:\n              base-nanoseconds: 1000000000\n              uniform-random-multiplier-nanoseconds: 1000\n            next-step:\n              - weight: 1\n                goto-location: 0",
                 "        steps: []",
             );
         let parsed = parse_profile_detailed(&empty_steps).unwrap();
