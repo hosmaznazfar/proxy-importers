@@ -1559,12 +1559,6 @@ fn parse_allowed_ip_list(value: &Value) -> Option<Vec<String>> {
         .then_some(values)
 }
 
-fn valid_allowed_ip(value: &Value) -> bool {
-    value
-        .as_str()
-        .is_some_and(|value| valid_ip_prefix(value, None))
-}
-
 fn valid_wireguard_key(value: &str) -> bool {
     if value.is_empty() {
         return false;
