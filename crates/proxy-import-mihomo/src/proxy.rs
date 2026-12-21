@@ -1695,9 +1695,11 @@ fn valid_http_host_header(value: &str) -> bool {
             return false;
         }
         return suffix.is_empty()
-            || suffix
-                .strip_prefix(':')
-                .is_some_and(|port| port.parse::<u16>().is_ok_and(|port| port > 0));
+            || suffix.strip_prefix(':').is_some_and(|port| {
+                !port.is_empty()
+                    && port.bytes().all(|byte| byte.is_ascii_digit())
+                    && port.parse::<u16>().is_ok_and(|port| port > 0)
+            });
     }
     if value.parse::<std::net::Ipv6Addr>().is_ok() {
         return false;
