@@ -1532,6 +1532,32 @@ mod tests {
     }
 
     #[test]
+    fn hysteria_v1_obfs_protocol_overrides_protocol_and_is_preserved() {
+        let valid = r#"proxies:
+  - name: hysteria-stash-alias
+    type: hysteria
+    server: hy1.fixture.invalid
+    port: 443
+    protocol: udp
+    obfs-protocol: wechat-video
+    up: "10 Mbps"
+    down: "20 Mbps"
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert_eq!(parsed.nodes[0].option("protocol").unwrap(), "wechat-video");
+        assert_eq!(
+            parsed.nodes[0].option("obfs_protocol").unwrap(),
+            "wechat-video"
+        );
+
+        let invalid = valid.replace("obfs-protocol: wechat-video", "obfs-protocol: tcp");
+        let parsed = parse_profile_detailed(&invalid).unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
+    }
+
+    #[test]
     fn mihomo_reality_mlkem_and_ech_options_are_typed_and_preserved() {
         let valid = r#"proxies:
   - name: reality-mlkem
