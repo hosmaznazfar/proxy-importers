@@ -1296,3 +1296,6 @@ A `next-step` list contains int32 weights and zero-based `goto-location` indices
 VMess collects ShadowTLS, Restls, JLS, REALITY and TLSMirror as security modes and rejects more than one. TLSMirror itself requires TLS and is VMess-only. The importer now enforces those mutual exclusions rather than merely validating each option object independently.
 
 The importer applies 256-entry collection bounds and string-size limits to avoid unbounded nested allocations. These are importer resource policies, not upstream schema maxima. HTTP token, host, path and header validation is intentionally stricter than the Go structs' passive field types because malformed values otherwise fail or become unsafe only when the traffic generator writes the request.
+
+
+Importer disposition for this source contract: the validated complete `tlsmirror-opts` mapping is retained on the node as `tlsmirror_opts`; this includes the nested ordered steps, headers, values, waits and transition arrays. The importer does not reduce the traffic generator to a lossy summary. The implementation also checks VMess's full security-mode set (ShadowTLS, Restls, JLS, REALITY, TLSMirror), resolves ALPN from the normalized top-level field (including the source's nested TLS-map input), and applies explicit caps to ALPN entries, key text, header names and nested strings.
