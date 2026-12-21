@@ -1187,3 +1187,21 @@ The shared HTTP Client schema says version `3` replaces HTTP/2 fields with QUIC 
 ## NapsternetV NPVS Gen-2 unlock method byte (2026-12-21)
 
 Pinned maintained reference: [NPVS developer guide](https://github.com/TheLouisMahdi/npvt-terminal-converter/blob/7c2c37460eef62aa3ead5c8b5025eb577d816be4/docs/NPVS.md). The Gen-2 v5 compact header defines method byte 0 as recipient-private-key, 1 as creator passphrase, and 2 as AppKey. This importer intentionally supports only method 1. It now emits distinct unsupported-method diagnostics for 0 and 2 and does not request/try a creator password for unsupported key methods. The reference also documents 125-byte recipient records, an 80-byte creator-passphrase wrap block, and a 64-byte outer signature-like field; the latter's signing algorithm/message/trust policy remain unverified. Commit: `4f1669a5`.
+## 19. Mihomo v1.19.34 REALITY public-key encoding
+
+Primary reference: MetaCubeX/mihomo tag v1.19.34, adapter/outbound/reality.go (RealityOptions.Parse()).
+
+- A non-empty REALITY public key is decoded with Base64 RawURLEncoding and must decode to exactly 32 bytes before it is passed to X25519 public-key construction. Standard Base64 and padded URL-safe forms are not interchangeable with this tagged contract.
+- The short ID is hex-decoded into the fixed REALITY short-ID buffer; the importer already enforces even-length hexadecimal text and the eight-byte maximum.
+- The importer now applies the 32-byte Raw URL-safe Base64 check to both top-level reality-opts and nested XHTTP download-settings reality-opts. This is structural validation only; it does not prove that the key corresponds to a server or that a handshake succeeds.
+- Empty public-key behavior, TLS dependency and mutual exclusion with ShadowTLS/Restls/JLS remain separate open checks against the VLESS constructor.
+
+## 20. Mihomo v1.19.34 Hysteria v1 and WireGuard source audit targets
+
+Primary references: MetaCubeX/mihomo tag v1.19.34, adapter/outbound/hysteria.go and adapter/outbound/wireguard.go; official [Hysteria](https://wiki.metacubex.one/en/config/proxies/hysteria/) and [WireGuard](https://wiki.metacubex.one/en/config/proxies/wg/) documentation.
+
+- HysteriaOption exposes both auth (standard Base64 decoded by the constructor) and auth-str (raw bytes), plus the Stash compatibility fields obfs-protocol, up-speed and down-speed. The compatibility protocol overrides protocol when non-empty; numeric speed overrides the parsed up/down string rates. The constructor still parses the up/down rates before applying those overrides, so required/default behavior must be checked against the exact tagged decode path.
+- Hysteria's receive windows are Go int values copied to unsigned QUIC fields. Negative values must be rejected before conversion. Port hopping, hop interval defaults, ALPN defaults, fast-open and MTU discovery flags must match the tagged constructor rather than generic YAML type acceptance.
+- WireGuardOption includes simplified peer fields, a peers list, ip-stack, workers, MTU, UDP, persistent-keepalive, remote DNS, refresh-server-ip-interval and nested amnezia-wg-option. The current importer has a dedicated multi-peer validator but does not yet validate the complete simplified key/AllowedIPs shape or every field in this option struct.
+- AmneziaWGOption is versioned: v1.5-era S3/S4 and I1-I5 fields, v1.5-only J1/J2/J3/itime, v3-only header-protection/content-padding/rekey fields, and v3.1 random-trailers/disable-cookies. The v3 fields require version 3 and cannot be combined with the v1.5-only group. Exact semantic ranges and the tagged constructor's validator must be followed before these options are marked covered.
+- A WireGuard node projection remains a convenience representation; multi-peer arrays and interface/profile semantics must remain preserved as structured source data and must not be described as a complete profile executor.
