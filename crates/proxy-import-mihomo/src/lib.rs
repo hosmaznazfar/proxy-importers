@@ -2122,6 +2122,7 @@ mod tests {
     cipher: aes-128-gcm
     password: synthetic-password
     plugin: v2ray-plugin
+    client-fingerprint: not-used-by-v2ray-plugin
     plugin-opts:
       mode: websocket
       tls: false
@@ -2141,6 +2142,13 @@ mod tests {
         assert_eq!(
             parsed.nodes[0].option("plugin_opts").unwrap()["fingerprint"],
             "chrome"
+        );
+        assert!(parsed.nodes[0].option("fp").is_none());
+        assert_eq!(
+            parsed.nodes[0]
+                .option("client-fingerprint")
+                .and_then(serde_json::Value::as_str),
+            Some("not-used-by-v2ray-plugin")
         );
 
         let weakly_typed_bools = format!(
