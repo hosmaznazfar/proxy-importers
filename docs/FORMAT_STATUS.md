@@ -651,3 +651,8 @@ Juicity links now validate UUID/password and explicit port, default congestion c
 ## Share-link list robustness — Steps 1471–1500 (2026-12-20)
 
 BOM handling now applies per line and inside decoded Base64 subscriptions. CRLF/LF, blank lines, comments, standard/URL-safe padded/unpadded Base64 and ASCII whitespace are covered. Original line numbers and source format metadata remain intact. Local maintainer verification pending. Implementation and regression: `6431f009`.
+
+
+### 2026-12-21 compiler-feedback follow-up
+
+The latest local compiler feedback was addressed without changing format acceptance: legacy SOCKS fragment typing and DetectionResult API usage were corrected in the share-link crate; the sing-box HTTP-client version/engine predicate was grouped correctly and an unused ACME DNS-01 local was removed. Commits: 99bed0eb and 4a50819a. These fixes await maintainer-side formatting, focused tests, workspace tests and warning-denied Clippy; affected format rows are not yet promoted to verified.
