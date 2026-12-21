@@ -1016,7 +1016,7 @@ mod tests {
     sni: hy2.fixture.invalid
     skip-cert-verify: false
     name-cert-verify: verify.fixture.invalid
-    fingerprint: chrome
+    fingerprint: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
     alpn: [h3]
     ech-opts:
       enable: true
@@ -1033,7 +1033,7 @@ mod tests {
       sni: realm.fixture.invalid
       skip-cert-verify: false
       name-cert-verify: realm.fixture.invalid
-      fingerprint: synthetic-fingerprint
+      fingerprint: fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210
       certificate: synthetic-realm-cert
       private-key: synthetic-realm-key
       alpn: [h2]
@@ -1173,7 +1173,7 @@ mod tests {
     sni: hy1.fixture.invalid
     skip-cert-verify: false
     name-cert-verify: verify.fixture.invalid
-    fingerprint: chrome
+    fingerprint: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
     alpn: [h3]
     ech-opts:
       enable: true
@@ -2060,7 +2060,7 @@ mod tests {
         alpn: [h2]
         skip-cert-verify: false
         name-cert-verify: download.fixture.invalid
-        fingerprint: chrome
+        fingerprint: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
         certificate: synthetic-certificate
         private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
         servername: download.fixture.invalid
