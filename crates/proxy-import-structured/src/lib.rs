@@ -3471,6 +3471,7 @@ mod tests {
             r#"{"outbounds":[],"http_clients":[{"version":2}]}"#,
             r#"{"outbounds":[],"http_clients":[{"tag":"same"},{"tag":"same"}]}"#,
             r#"{"outbounds":[],"http_clients":[{"tag":"http2","version":2,"initial_packet_size":1200}]}"#,
+            r#"{"outbounds":[],"http_clients":[{"tag":"http3","version":3,"idle_timeout":"1s"}]}"#,
             r#"{"outbounds":[],"http_clients":[{"tag":"http1","version":1,"idle_timeout":"1s"}]}"#,
             r#"{"outbounds":[],"http_clients":[{"tag":"apple","engine":"apple","version":2}]}"#,
             r#"{"outbounds":[],"http_clients":[{"tag":"apple","engine":"apple","idle_timeout":"1s"}]}"#,
