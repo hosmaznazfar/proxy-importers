@@ -737,6 +737,9 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
             return None;
         }
     }
+    if let Some(options) = v.get("tlsmirror-opts") {
+        push_option(&mut entries, "tlsmirror_opts", options);
+    }
     if let Some(options) = v.get("jls-opts")
         && (!matches!(
             protocol,
