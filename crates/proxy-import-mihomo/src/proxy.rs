@@ -1058,10 +1058,8 @@ fn parse_port(value: &Value) -> Option<u16> {
 }
 
 fn valid_port_ranges(value: &str) -> bool {
-    let ranges = value.split([',', '/']).collect::<Vec<_>>();
-    !ranges.is_empty()
-        && ranges.into_iter().all(|range| {
-            let range = range.trim();
+    !value.is_empty()
+        && value.split(',').all(|range| {
             if range.is_empty() {
                 return false;
             }
@@ -1072,7 +1070,7 @@ fn valid_port_ranges(value: &str) -> bool {
                     (port, port)
                 }
             };
-            matches!((start, end), (Some(start), Some(end)) if (1..=65535).contains(&start) && (1..=65535).contains(&end) && start <= end)
+            matches!((start, end), (Some(start), Some(end)) if (1..=65535).contains(&start) && (1..=65535).contains(&end))
         })
 }
 
