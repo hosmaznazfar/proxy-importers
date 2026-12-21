@@ -3238,7 +3238,13 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
     }
     .and_then(Value::as_str);
     let secret = match p {
-        Protocol::Hysteria => v.get("auth").or_else(|| v.get("auth-str")),
+        Protocol::Hysteria => v
+            .get("auth")
+            .and_then(Value::as_str)
+            .filter(|auth| !auth.is_empty())
+            .map(|_| v.get("auth"))
+            .flatten()
+            .or_else(|| v.get("auth-str")),
         Protocol::ShadowsocksR => v.get("password"),
         Protocol::WireGuard => v.get("private-key"),
         Protocol::Trojan
