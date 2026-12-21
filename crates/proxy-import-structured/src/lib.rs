@@ -3518,11 +3518,6 @@ mod tests {
                     },
                     "http_client": {
                         "version": 3,
-                        "idle_timeout": "30s",
-                        "keep_alive_period": "15s",
-                        "stream_receive_window": 65536,
-                        "connection_receive_window": 1048576,
-                        "max_concurrent_streams": 64,
                         "initial_packet_size": 1200,
                         "disable_path_mtu_discovery": true,
                         "tls": {"enabled": true, "server_name": "acme.example.invalid"}
