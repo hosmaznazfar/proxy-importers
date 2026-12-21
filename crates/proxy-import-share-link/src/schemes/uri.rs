@@ -69,10 +69,10 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
     // Preserve non-root URI paths as source-native data. Several client-specific
     // schemes attach settings to the path rather than query parameters; dropping
     // those segments would make a successful generic import silently lossy.
-    if url.path() != "/" {
+    if let Some(path) = source_uri_path(input).filter(|path| *path != "/") {
         entries.push(OptionEntry {
             key: "uri_path".into(),
-            value: serde_json::Value::String(url.path().to_owned()),
+            value: serde_json::Value::String(path.to_owned()),
         });
     }
     if let Some(server_ports) = uri_server_ports {
@@ -351,6 +351,22 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
         SecretString::new(input),
     )
     .with_option_entries(entries))
+}
+
+/// Returns the path component exactly as supplied by the source URI.
+///
+/// Url::path() canonicalizes an authority-only URI to "/". That makes
+/// it impossible to distinguish an omitted path from an explicit root path,
+/// so source-path preservation must inspect the original URI text.
+fn source_uri_path(input: &str) -> Option<&str> {
+    let (_, remainder) = input.split_once("://")?;
+    let boundary = remainder.find(['/', '?', '#'])?;
+    if remainder.as_bytes()[boundary] != b'/' {
+        return None;
+    }
+    let path_and_suffix = &remainder[boundary..];
+    let path_end = path_and_suffix.find(['?', '#']).unwrap_or(path_and_suffix.len());
+    Some(&path_and_suffix[..path_end])
 }
 
 fn parse_url_with_hysteria_ports(
