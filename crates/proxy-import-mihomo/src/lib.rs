@@ -2155,6 +2155,23 @@ mod tests {
             assert!(parsed.nodes.is_empty(), "{fields}");
             assert_eq!(parsed.skipped.len(), 1, "{fields}");
         }
+
+        let tls_disabled = r#"proxies:
+  - name: xhttp-download-tls-disabled
+    type: vless
+    server: xhttp.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    network: xhttp
+    xhttp-opts:
+      download-settings:
+        tls: false
+        fingerprint: chrome
+        client-fingerprint: unknown
+"#;
+        let parsed = parse_profile_detailed(tls_disabled).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
     }
 
     #[test]
