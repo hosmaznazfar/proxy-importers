@@ -1369,7 +1369,7 @@ fn valid_hysteria_fields(v: &Value) -> Option<()> {
             return None;
         }
     }
-    if ["up", "down", "auth", "auth-str", "obfs"]
+    if ["up", "down", "auth", "auth-str", "obfs", "obfs-protocol"]
         .into_iter()
         .any(|key| {
             v.get(key).is_some_and(|value| {
