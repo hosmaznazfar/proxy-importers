@@ -1091,7 +1091,7 @@ fn valid_reality_opts(v: &Value) -> Option<()> {
                 !key.is_empty()
                     && URL_SAFE_NO_PAD
                         .decode(key)
-                        .is_err_or(|decoded| decoded.len() != 32)
+                        .is_ok_and(|decoded| decoded.len() == 32)
             })
         || !optional_string(reality.get("short-id"))
         || reality
