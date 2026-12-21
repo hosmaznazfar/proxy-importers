@@ -3309,6 +3309,27 @@ mod tests {
         let parsed = parse_profile_detailed(&many_candidates_yaml).unwrap();
         assert!(parsed.nodes.is_empty());
         assert_eq!(parsed.skipped.len(), 1);
+
+        for (field, value) in [
+            ("name", "x".repeat(257)),
+            ("path", format!("/{}", "x".repeat(4096))),
+            ("method", "M".repeat(33)),
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: long-traffic-field\n    type: vmess\n    server: tlsmirror.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    tls: true\n    tlsmirror-opts:\n      primary-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=\n      embedded-traffic-generator:\n        steps:\n          - host: example.com\n            {field}: {value}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{field}");
+            assert_eq!(parsed.skipped.len(), 1, "{field}");
+        }
+
+        let long_header = "x".repeat(8193);
+        let long_header_yaml = format!(
+            "proxies:\n  - name: long-traffic-header\n    type: vmess\n    server: tlsmirror.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    tls: true\n    tlsmirror-opts:\n      primary-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=\n      embedded-traffic-generator:\n        steps:\n          - host: example.com\n            headers:\n              - name: X-Test\n                value: {long_header}\n"
+        );
+        let parsed = parse_profile_detailed(&long_header_yaml).unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
     }
 
     #[test]
