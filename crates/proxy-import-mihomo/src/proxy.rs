@@ -1455,8 +1455,9 @@ fn valid_hysteria_fields(v: &Value) -> Option<()> {
                     text.len() > 4096
                         || text.chars().any(|character| {
                             character.is_control()
-                                && !(matches!(key, "up" | "down")
+                                && !((matches!(key, "up" | "down")
                                     && character.is_ascii_whitespace())
+                                    || (key == "auth" && matches!(character, '\\r' | '\\n')))
                         })
                         || (matches!(key, "up" | "down") && text.trim().is_empty())
                 })
