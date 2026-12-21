@@ -1116,24 +1116,7 @@ fn valid_reality_opts(v: &Value) -> Option<()> {
         return Some(());
     };
     if !optional_string(reality.get("public-key"))
-        || reality
-            .get("public-key")
-            .and_then(Value::as_str)
-            .is_some_and(|key| {
-                !key.is_empty()
-                    && !URL_SAFE_NO_PAD
-                        .decode(key)
-                        .is_ok_and(|decoded| decoded.len() == 32)
-            })
         || !optional_string(reality.get("short-id"))
-        || reality
-            .get("short-id")
-            .and_then(Value::as_str)
-            .is_some_and(|id| {
-                id.len() > 16
-                    || id.len() % 2 != 0
-                    || !id.bytes().all(|byte| byte.is_ascii_hexdigit())
-            })
         || !optional_string(reality.get("servername"))
         || reality
             .get("support-x25519mlkem768")
@@ -1147,6 +1130,32 @@ fn valid_reality_opts(v: &Value) -> Option<()> {
                 "support-x25519mlkem768",
             ],
         )
+    {
+        return None;
+    }
+    let public_key = reality
+        .get("public-key")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    if public_key.is_empty() {
+        // RealityOptions.Parse returns no config before decoding any other
+        // field when public-key is empty.
+        return Some(());
+    }
+    if !URL_SAFE_NO_PAD
+        .decode(public_key)
+        .is_ok_and(|decoded| decoded.len() == 32)
+    {
+        return None;
+    }
+    if reality
+        .get("short-id")
+        .and_then(Value::as_str)
+        .is_some_and(|id| {
+            id.len() > 16
+                || id.len() % 2 != 0
+                || !id.bytes().all(|byte| byte.is_ascii_hexdigit())
+        })
     {
         return None;
     }
