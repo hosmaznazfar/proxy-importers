@@ -1335,4 +1335,4 @@ The gun client uses MaxConnections and MinStreams when max-connections is positi
 
 ### Unsupported fields and nulls
 
-The v1.19.34 VMess option struct has no http-upgrade-opts field and no httpupgrade transport case. The importer archives that unknown extension opaquely but does not manufacture a transport. Null scalar/map/slice fields are treated as zero/nil defaults where Go's struct decoder does so; raw source objects remain available alongside normalized projections.
+The v1.19.34 VMess option struct has no http-upgrade-opts field and no httpupgrade transport case. The importer archives that unknown extension opaquely but does not manufacture a transport. Null option objects and scalar/map/slice fields are treated as zero/nil defaults where Go's struct decoder does so; raw source objects remain available alongside normalized projections.
