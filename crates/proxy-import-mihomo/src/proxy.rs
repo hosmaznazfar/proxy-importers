@@ -3242,8 +3242,7 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
             .get("auth")
             .and_then(Value::as_str)
             .filter(|auth| !auth.is_empty())
-            .map(|_| v.get("auth"))
-            .flatten()
+            .and_then(|_| v.get("auth"))
             .or_else(|| v.get("auth-str")),
         Protocol::ShadowsocksR => v.get("password"),
         Protocol::WireGuard => v.get("private-key"),
