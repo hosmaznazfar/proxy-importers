@@ -579,3 +579,18 @@ The active batch is Mihomo-only; sing-box, Xray, VPN-format expansion and mobile
 - AmneziaWG nested key allowlist, legacy-default/version 1/2 versus v3 field gates, H1-H4 decimal/range syntax with default-header substitution and overlap rejection, v3 header-key length, v3 range fields and booleans, null-disabled semantics, and structured source preservation.
 
 Regression tests have been committed for these increments, but all batch-1 local verification remains pending: focused tests, formatting, full workspace tests, warning-denied Clippy and native Mihomo validation. M1-30 is a schema baseline only. Semantic parsing of AmneziaWG I1-I5/J1-J3 generator strings and the complete JC/JMin/JMax/S1-S4 protocol-specific bounds remain open for the next Mihomo batch. A generic OptionEntry retaining a value is not evidence that Mihomo validates or executes that field.
+
+
+## Mihomo v1.19.34 AmneziaWG generator audit — batch 2
+
+| Field group | Source behavior audited | Importer disposition | Verification |
+|---|---|---|---|
+| I1-I5, legacy (versions other than 3) | Legacy `device_v1/awg.ParseTagJunkGenerator`; supported tags `b`, `c`, `t`, `r`, `rc`, `rd`, `wt`; I packet numbering must be consecutive | Version-aware strict parser; legacy numbering gaps rejected | Local tests pending |
+| I1-I5, v3 | `device.newObfChain`; supported tags `b`, `t`, `r`, `rc`, `rd`, `d`, `ds`, `dz`; indexed packet slots may be sparse | Separate v3 grammar; v3 sparse slots preserved | Local tests pending |
+| J1-J3, legacy | Uses the legacy tag parser and requires consecutive numbering; v3 does not expose these fields | Strict legacy parser and sequence validation; version gate retained | Local tests pending |
+| Static bytes | Legacy accepts `0x`/`0X` and pads odd hex digit counts; v3 accepts lowercase `0x`, nonempty even-length hex only | Version-specific decoding grammar | Local tests pending |
+| Counter/timestamp | Legacy counter and timestamp tags are unique; legacy timestamp/counter output is 8 bytes; v3 timestamp is 4 bytes | Duplicate and version-width checks | Local tests pending |
+| Random and dynamic tags | Legacy `r`/`rc`/`rd`/ `wt`; v3 `r`/`rc`/`rd`/`d`/`ds`/`dz`; v3 has no legacy counter/wait tag | Unknown/unsupported tags and malformed specs rejected; bounded resource policy | Local tests pending |
+| Jc/Jmin/Jmax and S1-S4 | Exact integer widths, ranges, packet-size limits and collision behavior are the remaining M2 checks | Pending | Not implemented |
+
+The parser changes and regression matrix are committed in `be4bcdd1`, `878680ab`, `1dda899f`, `da637fd8` and `f4e12042`. No batch-2 verification is claimed until local test results are supplied.
