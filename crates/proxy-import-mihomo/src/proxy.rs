@@ -1463,9 +1463,12 @@ fn valid_hysteria_fields(v: &Value) -> Option<()> {
         return None;
     }
     for key in ["recv-window-conn", "recv-window"] {
-        if v.get(key)
-            .is_some_and(|value| value.as_u64().is_none_or(|bytes| bytes > u32::MAX as u64))
-        {
+        if v.get(key).is_some_and(|value| {
+            let bytes = value
+                .as_i64()
+                .or_else(|| value.as_u64().and_then(|number| i64::try_from(number).ok()));
+            bytes.is_none_or(|bytes| bytes < 0)
+        }) {
             return None;
         }
     }
