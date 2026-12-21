@@ -703,3 +703,10 @@ Tests now require metadata and NPF field AEAD tampering to fail, reject unknown 
 ### 2026-12-21 Mihomo CRLF compiler correction
 
 Fixed three invalid Rust character literals in Mihomo's CR/LF compatibility handling for Hysteria auth, VLESS encryption Base64 keys and AmneziaWG v3 header-protection keys. The behavior remains aligned with Go `encoding/base64.DecodeString`, which ignores CR and LF but not arbitrary whitespace. Commit: `bafc42994da62066b648196ff4208ce2c65f40cc`. This does not mark Mihomo batch 1 verified; local focused tests, formatting, workspace tests, warning-denied Clippy and native Mihomo validation are still pending.
+
+
+## Mihomo AmneziaWG generator parser progress — 2026-12-21
+
+Added separate source-version-aware parsing for legacy I1-I5/J1-J3 generators and v3 I1-I5 obfuscation chains. The implementation covers tag allowlists, legacy contiguous numbering versus v3 sparse slots, static-byte encoding differences, counter/timestamp uniqueness and widths, random/dynamic tags, wait-timeout limits, malformed syntax and bounded generated-size policy. Added a 30-case regression matrix. Commits: `be4bcdd1`, `878680ab`, `1dda899f`, `da637fd8`, `f4e12042`.
+
+The numeric audit of Jc/Jmin/Jmax/S1-S4 remains open. These commits are implementation only; focused tests, formatting, workspace tests, warning-denied Clippy and native Mihomo validation remain pending maintainer execution.
