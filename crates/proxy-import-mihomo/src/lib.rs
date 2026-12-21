@@ -3327,6 +3327,23 @@ mod tests {
             assert!(parsed.nodes.is_empty(), "{security_mode}");
             assert_eq!(parsed.skipped.len(), 1, "{security_mode}");
         }
+
+        let multiple_modes = r#"proxies:
+  - name: vmess-multiple-security-modes
+    type: vmess
+    server: tlsmirror.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    tls: true
+    shadow-tls-opts:
+      version: 3
+      password: shadow-secret
+    restls-opts:
+      password: restls-secret
+"#;
+        let parsed = parse_profile_detailed(multiple_modes).unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
     }
 
     #[test]
