@@ -1651,7 +1651,6 @@ mod tests {
 
         for fields in [
             "enable: yes",
-            "config: not-base64!",
             "query-server-name: 123",
             "unexpected: true",
         ] {
@@ -1661,6 +1660,41 @@ mod tests {
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert!(parsed.nodes.is_empty(), "{fields}");
             assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+    }
+
+    #[test]
+    fn mihomo_ech_only_parses_enabled_config_and_query_name() {
+        let disabled = r#"proxies:
+  - name: ech-disabled
+    type: vless
+    server: ech.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    ech-opts:
+      enable: false
+      config: not-base64!
+"#;
+        let parsed = parse_profile_detailed(disabled).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert!(
+            parsed.nodes[0]
+                .option_entries
+                .iter()
+                .any(|entry| entry.key == "ech-opts")
+        );
+
+        for ech_fields in [
+            "enable: true\n      config: not-base64!",
+            "enable: true\n      query-server-name: 'bad host'",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-enabled-ech\n    type: vless\n    server: ech.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    ech-opts:\n      {ech_fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{ech_fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{ech_fields}");
         }
     }
 
