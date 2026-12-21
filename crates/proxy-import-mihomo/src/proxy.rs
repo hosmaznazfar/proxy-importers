@@ -871,9 +871,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         push_option(&mut entries, "http_opts", http);
     }
     if let Some(ws) = v.get("ws-opts") {
-        if v.get("network")
-            .and_then(Value::as_str)
-            .is_some_and(|network| network != "ws")
+        if v.get("network").and_then(Value::as_str) != Some("ws")
             || !valid_ws_options(ws)
         {
             return None;
@@ -921,10 +919,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         push_option(&mut entries, "grpc_opts", grpc);
     }
     if let Some(h2) = v.get("h2-opts") {
-        if v.get("network")
-            .and_then(Value::as_str)
-            .is_some_and(|network| network != "h2")
-        {
+        if v.get("network").and_then(Value::as_str) != Some("h2") {
             return None;
         }
         let hosts = valid_h2_options(h2)?;
