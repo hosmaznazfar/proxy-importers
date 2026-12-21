@@ -1328,6 +1328,7 @@ fn valid_hysteria_fields(v: &Value) -> Option<()> {
         "up",
         "down",
         "protocol",
+        "obfs-protocol",
         "auth",
         "auth-str",
         "obfs",
@@ -1349,10 +1350,11 @@ fn valid_hysteria_fields(v: &Value) -> Option<()> {
     {
         return None;
     }
-    if v.get("protocol")
-        .and_then(Value::as_str)
-        .is_some_and(|protocol| !matches!(protocol, "udp" | "wechat-video" | "faketcp"))
-    {
+    if ["protocol", "obfs-protocol"].into_iter().any(|key| {
+        v.get(key)
+            .and_then(Value::as_str)
+            .is_some_and(|protocol| !matches!(protocol, "udp" | "wechat-video" | "faketcp"))
+    }) {
         return None;
     }
     if let Some(auth) = v.get("auth").and_then(Value::as_str)
@@ -3428,6 +3430,18 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
         }
     }
     if p == Protocol::Hysteria {
+        if let Some(protocol) = v
+            .get("obfs-protocol")
+            .and_then(Value::as_str)
+            .filter(|value| !value.is_empty())
+            .or_else(|| v.get("protocol").and_then(Value::as_str))
+        {
+            entries.retain(|entry| entry.key != "protocol");
+            entries.push(OptionEntry {
+                key: "protocol".into(),
+                value: serde_json::Value::String(protocol.to_owned()),
+            });
+        }
         for (source, target) in [
             ("up", "up_mbps"),
             ("down", "down_mbps"),
@@ -3436,7 +3450,7 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
             ("disable-mtu-discovery", "disable_mtu_discovery"),
             ("auth-str", "auth_str"),
             ("obfs", "obfs"),
-            ("protocol", "protocol"),
+            ("obfs-protocol", "obfs_protocol"),
             ("fast-open", "fast_open"),
             ("hop-interval", "hop_interval"),
         ] {
