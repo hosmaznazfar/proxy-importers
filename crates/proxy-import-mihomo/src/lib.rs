@@ -1406,6 +1406,7 @@ mod tests {
             "port: 65536",
             "public-key: ''",
             "public-key: invalid-base64!",
+            "server: bad/host",
             "pre-shared-key: invalid-base64!",
             "allowed-ips: []",
             "allowed-ips: '0.0.0.0/0,not-a-prefix'",
@@ -2549,6 +2550,9 @@ mod tests {
             "ip-stack: { mode: invalid }",
             "ip-stack: { congestion-controller: bbrx }",
             "workers: '2'",
+            "server: bad/host",
+            "server: bad..host",
+            "server: -bad.host",
             "reserved: '1,2'",
             "reserved: '1,2,256'",
         ] {
