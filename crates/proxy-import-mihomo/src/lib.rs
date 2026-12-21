@@ -2977,8 +2977,8 @@ mod tests {
             Some("/socket?token=abc#fragment")
         );
         assert_eq!(
-            parsed.nodes[0].option("ed").and_then(serde_json::Value::as_i64),
-            Some(4096)
+            parsed.nodes[0].option("ed").and_then(serde_json::Value::as_str),
+            Some("4096")
         );
         assert_eq!(
             parsed.nodes[0].option("eh").and_then(serde_json::Value::as_str),
@@ -2996,8 +2996,8 @@ mod tests {
             Some("/socket?token=abc&ed=not-a-number#fragment")
         );
         assert_eq!(
-            parsed.nodes[0].option("ed").and_then(serde_json::Value::as_i64),
-            Some(2048)
+            parsed.nodes[0].option("ed").and_then(serde_json::Value::as_str),
+            Some("2048")
         );
         assert_eq!(
             parsed.nodes[0].option("eh").and_then(serde_json::Value::as_str),
