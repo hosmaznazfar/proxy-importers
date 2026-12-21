@@ -1158,3 +1158,8 @@ The service registry root page lists the registered service types, while the API
 ## HTTP client HTTP/3 field exclusivity — maintainer regression (2026-12-21)
 
 The shared HTTP Client schema says version `3` replaces HTTP/2 fields with QUIC fields. The validator now rejects HTTP/2 fields when version 3 is selected; version 2 continues to reject QUIC-only fields, and version 1 rejects both groups. The Cloudflare Origin CA fixture and shared-registry HTTP/3 fixture had incorrectly combined HTTP/2 tuning fields with HTTP/3 QUIC fields; both now retain only QUIC options. The shared-registry test also asserts the QUIC field and rejects an HTTP/2 field under version 3. Regression commits: `333117b9`, `7a4ddfbe`, `994a2180`, `9bf48d8d`. Reference: https://sing-box.sagernet.org/configuration/shared/http-client/ . The maintainer reports focused structured tests, formatting, full workspace tests and warning-denied Clippy passed.
+
+
+## NapsternetV NPVS Gen-2 unlock method byte (2026-12-21)
+
+Pinned maintained reference: [NPVS developer guide](https://github.com/TheLouisMahdi/npvt-terminal-converter/blob/7c2c37460eef62aa3ead5c8b5025eb577d816be4/docs/NPVS.md). The Gen-2 v5 compact header defines method byte 0 as recipient-private-key, 1 as creator passphrase, and 2 as AppKey. This importer intentionally supports only method 1. It now emits distinct unsupported-method diagnostics for 0 and 2 and does not request/try a creator password for unsupported key methods. The reference also documents 125-byte recipient records, an 80-byte creator-passphrase wrap block, and a 64-byte outer signature-like field; the latter's signing algorithm/message/trust policy remain unverified. Commit: `4f1669a5`.
