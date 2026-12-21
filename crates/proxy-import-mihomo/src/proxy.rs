@@ -1828,13 +1828,14 @@ fn valid_http_options(value: &Value) -> bool {
         .and_then(Value::as_str)
         .unwrap_or_default();
     if value.get("method").is_some_and(|method| {
-        method.as_str().is_none_or(|method| {
-            method.len() > 32 || (!method.is_empty() && !valid_http_token(method))
-        })
+        !method.is_null()
+            && method.as_str().is_none_or(|method| {
+                method.len() > 32 || (!method.is_empty() && !valid_http_token(method))
+            })
     }) {
         return false;
     }
-    if let Some(path) = value.get("path") {
+    if let Some(path) = value.get("path").filter(|path| !path.is_null()) {
         let valid_path = match path {
             Value::String(path) => valid_http_request_path(path, method),
             Value::Sequence(paths) => {
@@ -1850,7 +1851,7 @@ fn valid_http_options(value: &Value) -> bool {
             return false;
         }
     }
-    if let Some(headers_value) = value.get("headers") {
+    if let Some(headers_value) = value.get("headers").filter(|headers| !headers.is_null()) {
         let Some(headers) = headers_value.as_mapping() else {
             return false;
         };
@@ -1905,28 +1906,30 @@ fn valid_ws_options(value: &Value) -> bool {
             ],
         )
         || value.get("path").is_some_and(|path| {
-            path.as_str().is_none_or(|path| !valid_ws_path(path))
+            !path.is_null() && path.as_str().is_none_or(|path| !valid_ws_path(path))
         })
         || value.get("early-data-header-name").is_some_and(|name| {
-            name.as_str().is_none_or(|name| {
-                name.len() > 256 || (!name.is_empty() && !valid_http_token(name))
-            })
+            !name.is_null()
+                && name.as_str().is_none_or(|name| {
+                    name.len() > 256 || (!name.is_empty() && !valid_http_token(name))
+                })
         })
         || value.get("max-early-data").is_some_and(|early_data| {
-            early_data
-                .as_u64()
-                .is_none_or(|early_data| early_data > u32::MAX as u64)
+            !early_data.is_null()
+                && early_data
+                    .as_u64()
+                    .is_none_or(|early_data| early_data > u32::MAX as u64)
         })
         || [
             "v2ray-http-upgrade",
             "v2ray-http-upgrade-fast-open",
         ]
         .into_iter()
-        .any(|key| value.get(key).is_some_and(|flag| !flag.is_bool()))
+        .any(|key| value.get(key).is_some_and(|flag| !flag.is_null() && !flag.is_bool()))
     {
         return false;
     }
-    if let Some(headers_value) = value.get("headers") {
+    if let Some(headers_value) = value.get("headers").filter(|headers| !headers.is_null()) {
         let Some(headers) = headers_value.as_mapping() else {
             return false;
         };
@@ -1966,14 +1969,16 @@ fn valid_grpc_options(value: &Value) -> bool {
             ],
         )
         && value.get("grpc-service-name").is_none_or(|name| {
-            name.as_str().is_some_and(|name| {
-                name.len() <= 4096 && !name.chars().any(char::is_control)
-            })
+            name.is_null()
+                || name.as_str().is_some_and(|name| {
+                    name.len() <= 4096 && !name.chars().any(char::is_control)
+                })
         })
         && value.get("grpc-user-agent").is_none_or(|agent| {
-            agent.as_str().is_some_and(|agent| {
-                agent.len() <= 8192 && valid_http_header_value(agent)
-            })
+            agent.is_null()
+                || agent.as_str().is_some_and(|agent| {
+                    agent.len() <= 8192 && valid_http_header_value(agent)
+                })
         })
         && [
             "ping-interval",
@@ -1984,9 +1989,10 @@ fn valid_grpc_options(value: &Value) -> bool {
         .into_iter()
         .all(|key| {
             value.get(key).is_none_or(|number| {
-                number
-                    .as_u64()
-                    .is_some_and(|number| number <= u32::MAX as u64)
+                number.is_null()
+                    || number
+                        .as_u64()
+                        .is_some_and(|number| number <= u32::MAX as u64)
             })
         })
 }
@@ -1995,13 +2001,16 @@ fn valid_h2_options(value: &Value) -> Option<Vec<String>> {
     if value.as_mapping().is_none()
         || !has_only_keys(value, &["path", "host"])
         || value.get("path").is_some_and(|path| {
-            path.as_str().is_none_or(|path| !valid_http_request_path(path, ""))
+            !path.is_null()
+                && path
+                    .as_str()
+                    .is_none_or(|path| !valid_http_request_path(path, ""))
         })
     {
         return None;
     }
     let hosts = match value.get("host") {
-        None => Vec::new(),
+        None | Some(Value::Null) => Vec::new(),
         Some(Value::String(host)) => vec![host.clone()],
         Some(Value::Sequence(hosts)) => hosts
             .iter()
