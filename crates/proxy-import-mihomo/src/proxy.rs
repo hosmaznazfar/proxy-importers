@@ -1932,6 +1932,7 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
         return None;
     }
 
+    // These are importer resource ceilings, not upstream protocol maxima.
     const MAX_AMNEZIA_JUNK_COUNT: i64 = 4096;
     const MAX_AMNEZIA_SEGMENT_SIZE: i64 = if cfg!(target_os = "windows") {
         2016
