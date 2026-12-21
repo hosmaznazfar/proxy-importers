@@ -2154,6 +2154,7 @@ mod tests {
             r#"download-settings: { tls: "true" }"#,
             "download-settings: { tls: true, fingerprint: chrome }",
             "download-settings: { tls: true, fingerprint: 0123 }",
+            "download-settings: { tls: true, certificate: /tmp/client.crt }",
             "download-settings: { tls: true, client-fingerprint: iOS }",
             "download-settings: { tls: true, client-fingerprint: unknown }",
             "download-settings: { headers: { X-Test: [one, two] } }",
@@ -2199,8 +2200,26 @@ mod tests {
         tls: false
         fingerprint: chrome
         client-fingerprint: unknown
+        certificate: /tmp/client.crt
 "#;
         let parsed = parse_profile_detailed(tls_disabled).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
+        let empty_pair = r#"proxies:
+  - name: xhttp-download-empty-client-cert
+    type: vless
+    server: xhttp.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    network: xhttp
+    xhttp-opts:
+      download-settings:
+        tls: true
+        certificate: null
+        private-key: null
+"#;
+        let parsed = parse_profile_detailed(empty_pair).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
     }
