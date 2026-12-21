@@ -133,7 +133,7 @@ pub fn parse_proxy_url_with_warnings(
 }
 
 use proxy_import_api::{
-    DetectionConfidence, DetectionResult, ImportDocument, ImportError, ImportInput, ImportOptions, Importer,
+    DetectionResult, ImportDocument, ImportError, ImportInput, ImportOptions, Importer,
     ImporterMetadata,
 };
 use proxy_import_report::{
@@ -310,7 +310,7 @@ fn parse_v2rayn_internal_url(input: &str) -> Result<(ProxyNode, Option<&'static 
     let (type_name, encoded) = payload.split_once('/').ok_or(ParseError::MalformedUrl)?;
     if type_name.is_empty()
         || encoded.is_empty()
-        || encoded.contains(|character| matches!(character, '?' | '#' | '/'))
+        || encoded.contains(['?', '#', '/'])
     {
         return Err(ParseError::MalformedUrl);
     }
@@ -923,6 +923,7 @@ impl Importer for ShareLinkImporter {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use proxy_import_api::DetectionConfidence;
 
     #[test]
     fn imports_bom_crlf_and_comment_share_link_lists() {
