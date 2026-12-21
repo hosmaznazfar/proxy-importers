@@ -383,6 +383,13 @@ fn push_client_fingerprint(entries: &mut Vec<OptionEntry>, value: Option<&Value>
     }) {
         return;
     }
+    if value.is_some_and(|value| value.as_f64() == Some(360.0)) {
+        entries.push(OptionEntry {
+            key: "fp".into(),
+            value: JsonValue::String("360".into()),
+        });
+        return;
+    }
     push_string_option(entries, "fp", value);
 }
 
