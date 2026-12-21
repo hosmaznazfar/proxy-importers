@@ -1559,6 +1559,22 @@ fn parse_allowed_ip_list(value: &Value) -> Option<Vec<String>> {
         .then_some(values)
 }
 
+fn valid_wireguard_reserved(value: &Value) -> bool {
+    match value {
+        Value::String(value) => {
+            let bytes = value.split(',').collect::<Vec<_>>();
+            bytes.len() == 3 && bytes.iter().all(|byte| byte.parse::<u8>().is_ok())
+        }
+        Value::Sequence(items) => {
+            items.len() == 3
+                && items
+                    .iter()
+                    .all(|item| item.as_u64().is_some_and(|number| number <= u8::MAX as u64))
+        }
+        _ => false,
+    }
+}
+
 fn valid_wireguard_host(value: &str) -> bool {
     !value.trim().is_empty()
         && value.len() <= 253
@@ -1667,16 +1683,11 @@ fn valid_wireguard_fields(v: &Value) -> Option<()> {
         }) {
             return None;
         }
-        if let Some(reserved) = peer.get("reserved") {
-            match reserved {
-                Value::String(value) if !value.is_empty() => {}
-                Value::Sequence(items)
-                    if items.len() == 3
-                        && items
-                            .iter()
-                            .all(|item| item.as_u64().is_some_and(|number| number <= 255)) => {}
-                _ => return None,
-            }
+        if peer
+            .get("reserved")
+            .is_some_and(|reserved| !valid_wireguard_reserved(reserved))
+        {
+            return None;
         }
     }
     Some(())
