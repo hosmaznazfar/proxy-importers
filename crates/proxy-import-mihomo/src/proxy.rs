@@ -527,36 +527,54 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     {
         return None;
     }
-    let supports_certificate_fingerprint = matches!(
+    let tls_enabled = matches!(v.get("tls"), Some(Value::Bool(true)))
+        || v.get("tls").is_some_and(|tls| {
+            tls.as_mapping().is_some() && tls.get("enabled").and_then(Value::as_bool) != Some(false)
+        });
+    let shadowsocks_tls_plugin = protocol == Protocol::Shadowsocks
+        && v.get("plugin")
+            .and_then(Value::as_str)
+            .is_some_and(|plugin| matches!(plugin, "shadow-tls" | "restls" | "jls"));
+    let snell_tls_obfs = protocol == Protocol::Snell
+        && v.get("obfs-opts")
+            .and_then(|options| options.get("mode"))
+            .and_then(Value::as_str)
+            .is_some_and(|mode| matches!(mode, "shadow-tls" | "restls" | "jls"));
+    let client_fingerprint_field_supported = matches!(
         protocol,
         Protocol::Vless
             | Protocol::Vmess
             | Protocol::Trojan
+            | Protocol::AnyTls
+            | Protocol::Snell
+            | Protocol::TrustTunnel
+            | Protocol::Shadowsocks
+    );
+    let client_fingerprint_active = match protocol {
+        Protocol::Vless | Protocol::Vmess => tls_enabled,
+        Protocol::Trojan | Protocol::AnyTls | Protocol::TrustTunnel => true,
+        Protocol::Snell => snell_tls_obfs,
+        Protocol::Shadowsocks => shadowsocks_tls_plugin,
+        _ => false,
+    };
+    let certificate_fingerprint_active = matches!(
+        protocol,
+        Protocol::Trojan
             | Protocol::Hysteria
             | Protocol::Hysteria2
             | Protocol::Tuic
             | Protocol::AnyTls
             | Protocol::TrustTunnel
-    );
-    if supports_certificate_fingerprint
+    ) || (matches!(protocol, Protocol::Vless | Protocol::Vmess) && tls_enabled);
+    if certificate_fingerprint_active
         && !valid_tls_certificate_fingerprint(v.get("fingerprint"))
     {
         return None;
     }
     if let Some(value) = v.get("client-fingerprint").filter(|value| !value.is_null()) {
-        let supported_protocol = matches!(
-            protocol,
-            Protocol::Vless
-                | Protocol::Vmess
-                | Protocol::Trojan
-                | Protocol::AnyTls
-                | Protocol::Snell
-                | Protocol::TrustTunnel
-        ) || (protocol == Protocol::Shadowsocks
-            && v.get("plugin")
-                .and_then(Value::as_str)
-                .is_some_and(|plugin| matches!(plugin, "shadow-tls" | "restls" | "jls")));
-        if !supported_protocol || !valid_client_fingerprint_value(Some(value)) {
+        if !client_fingerprint_field_supported
+            || (client_fingerprint_active && !valid_client_fingerprint_value(Some(value)))
+        {
             return None;
         }
     }
@@ -598,9 +616,12 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
             ))
         || !optional_string(v.get("network"))
         || !optional_string(v.get("servername"))
-        || !v
-            .get("client-fingerprint")
-            .is_none_or(|value| value.is_string() || value.as_u64() == Some(360))
+        || !v.get("client-fingerprint").is_none_or(|value| {
+            value.is_null()
+                || value.is_string()
+                || value.as_u64() == Some(360)
+                || value.as_f64() == Some(360.0)
+        })
         || !optional_string_or_sequence(v.get("alpn"))
         || v.get("skip-cert-verify")
             .is_some_and(|value| !value.is_bool())
@@ -681,7 +702,9 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
                     tls.get("servername").or_else(|| tls.get("server-name")),
                 );
                 push_string_option(&mut entries, "alpn", tls.get("alpn"));
-                push_client_fingerprint(&mut entries, tls.get("client-fingerprint"));
+                if tls.get("enabled").and_then(Value::as_bool) != Some(false) {
+                    push_client_fingerprint(&mut entries, tls.get("client-fingerprint"));
+                }
             }
             _ => return None,
         }
@@ -692,7 +715,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     if !entries.iter().any(|entry| entry.key == "alpn") {
         push_string_option(&mut entries, "alpn", v.get("alpn"));
     }
-    if !entries.iter().any(|entry| entry.key == "fp") {
+    if client_fingerprint_active && !entries.iter().any(|entry| entry.key == "fp") {
         push_client_fingerprint(&mut entries, v.get("client-fingerprint"));
     }
     if let Some(value) = v.get("skip-cert-verify") {
@@ -703,10 +726,6 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
             push_option(&mut entries, key, value);
         }
     }
-    let tls_enabled = matches!(v.get("tls"), Some(Value::Bool(true)))
-        || v.get("tls").is_some_and(|tls| {
-            tls.as_mapping().is_some() && tls.get("enabled").and_then(Value::as_bool) != Some(false)
-        });
     let reality_enabled = v
         .get("reality-opts")
         .and_then(|options| options.get("public-key"))
