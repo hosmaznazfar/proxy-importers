@@ -1794,13 +1794,10 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
             parse_amnezia_u32_range(&text, version >= 2)?;
         }
     }
-    for key in ["s3", "s4", "i1", "i2", "i3", "i4", "i5"] {
-        if version < 1 && value.get(key).is_some() {
-            return None;
-        }
-    }
+    // The legacy implementation is used for versions 0, 1 and 2.
+    // J1/J2/J3/itime were removed starting with AmneziaWG v2.
     for key in ["j1", "j2", "j3", "itime"] {
-        if value.get(key).is_some() && version != 1 {
+        if value.get(key).is_some() && version >= 2 {
             return None;
         }
     }
