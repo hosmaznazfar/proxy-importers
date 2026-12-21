@@ -1186,8 +1186,6 @@ mod tests {
     disable-mtu-discovery: true
     fast-open: true
     hop-interval: 17
-    ca: /tmp/fixture-ca.pem
-    ca-str: synthetic-ca
 "#;
         let parsed = parse_profile_detailed(valid).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
@@ -1210,8 +1208,6 @@ mod tests {
             "verify.fixture.invalid"
         );
         assert_eq!(node.option("fingerprint").unwrap(), "chrome");
-        assert_eq!(node.option("ca").unwrap(), "/tmp/fixture-ca.pem");
-        assert_eq!(node.option("ca-str").unwrap(), "synthetic-ca");
 
         for fields in [
             "ports: 443,,8443",
@@ -1234,6 +1230,8 @@ mod tests {
             "ca: [invalid]",
             "certificate: synthetic-cert",
             "private-key: synthetic-key",
+            "ca: /tmp/fixture-ca.pem",
+            "ca-str: synthetic-ca",
             "ech-opts: []",
             "ech-opts: { enable: \"true\" }",
             "ech-opts: { config: not-base64! }",
