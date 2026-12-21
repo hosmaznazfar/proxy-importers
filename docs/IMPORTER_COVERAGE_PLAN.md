@@ -2577,3 +2577,8 @@ The importer keeps a 2,000,000-iteration local PBKDF2 work ceiling (below the ma
 ### Step 52 progress — NPVS Gen-2 authentication and framing tests (2026-12-21)
 
 Added synthetic regressions for metadata and per-field AEAD tampering, nonzero NPF flags, duplicate sequence IDs, and post-record trailer lengths (0 and 32 accepted; 31 rejected). The 32-byte trailer's semantics remain unverified. Commits: `abd9824d`, `8013664f`. The maintainer subsequently confirmed focused and full-workspace tests, formatting and warning-denied Clippy passed.
+
+
+### Mihomo batch 1 compiler correction — 2026-12-21
+
+Corrected three Rust character-literal mistakes in the CR/LF compatibility paths for Hysteria auth control-character handling, VLESS encryption key decoding, and AmneziaWG v3 header-protection-key decoding. The intended behavior is unchanged: accept CR and LF exactly where the pinned Go Base64 decoder ignores them; do not broaden acceptance to spaces or other whitespace. Commit: `bafc42994da62066b648196ff4208ce2c65f40cc`. This is a compile correction only. Focused tests, formatting, full workspace tests, warning-denied Clippy and native Mihomo validation remain pending maintainer execution.
