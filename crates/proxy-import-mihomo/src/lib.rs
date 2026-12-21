@@ -3207,6 +3207,47 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_http_transport_resource_limits_are_enforced() {
+        let many_paths = (0..257)
+            .map(|_| "        - /path\n")
+            .collect::<String>();
+        let many_headers = (0..257)
+            .map(|index| format!("        X-Test-{index}: value\n"))
+            .collect::<String>();
+        let many_values = (0..257)
+            .map(|_| "          - value\n")
+            .collect::<String>();
+        let long_path = format!("      path: /{}\n", "x".repeat(4096));
+        let long_header_value = format!(
+            "      headers:\n        X-Test: {}\n",
+            "x".repeat(8193)
+        );
+        let long_header_name = format!(
+            "      headers:\n        {}: x\n",
+            "X".repeat(257)
+        );
+        let cases = [
+            ("many-paths", format!("      path:\n{many_paths}")),
+            ("many-headers", format!("      headers:\n{many_headers}")),
+            (
+                "many-header-values",
+                format!("      headers:\n        X-Test:\n{many_values}"),
+            ),
+            ("long-path", long_path),
+            ("long-header-value", long_header_value),
+            ("long-header-name", long_header_name),
+        ];
+        for (name, fields) in cases {
+            let yaml = format!(
+                "proxies:\n  - name: {name}\n    type: vmess\n    server: http.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    network: http\n    http-opts:\n{fields}"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{name}");
+            assert_eq!(parsed.skipped.len(), 1, "{name}");
+        }
+    }
+
+    #[test]
     fn mihomo_http_transport_empty_defaults_and_host_semantics_are_preserved() {
         let defaults = r#"proxies:
   - name: http-transport-defaults
