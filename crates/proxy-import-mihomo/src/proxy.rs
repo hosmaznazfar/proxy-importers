@@ -1929,8 +1929,19 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
     }
 
     const MAX_AMNEZIA_JUNK_COUNT: i64 = 4096;
-    const MAX_AMNEZIA_JUNK_PACKET_SIZE: i64 = 4096;
-    const MAX_AMNEZIA_SEGMENT_SIZE: i64 = 65_535;
+    const MAX_AMNEZIA_SEGMENT_SIZE: i64 = if cfg!(target_os = "windows") {
+        2016
+    } else if cfg!(target_os = "ios") {
+        1700
+    } else {
+        65_535
+    };
+    const MAX_AMNEZIA_JUNK_PACKET_SIZE: i64 =
+        if MAX_AMNEZIA_SEGMENT_SIZE - 1 < 4096 {
+            MAX_AMNEZIA_SEGMENT_SIZE - 1
+        } else {
+            4096
+        };
 
     let junk_count = optional_amnezia_integer(value, "jc")?;
     let junk_min = optional_amnezia_integer(value, "jmin")?;
@@ -1942,7 +1953,9 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
         || junk_max < 0
         || junk_max > MAX_AMNEZIA_JUNK_PACKET_SIZE
         || junk_min > junk_max
-        || (version != 3 && junk_count > 0 && junk_min == junk_max
+        || (version != 3
+            && junk_count > 0
+            && junk_min == junk_max
             && junk_max == MAX_AMNEZIA_JUNK_PACKET_SIZE)
     {
         return None;
