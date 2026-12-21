@@ -97,7 +97,7 @@ pub(super) fn unsupported_key_method_reason(bytes: &[u8]) -> Option<&'static str
     }
     match bytes[59] {
         2 => Some(
-            "NPVS Gen-2 uses unsupported key method 2; Proxyctl currently supports only creator-passphrase method 1. AppKey/recipient-key unlock and application-lock bypass are not attempted.",
+            "NPVS Gen-2 uses AppKey method 2; Proxyctl supports only creator-passphrase method 1. AppKey unlock and application-lock bypass are not attempted.",
         ),
         _ => None,
     }
@@ -134,9 +134,13 @@ pub(super) fn unsupported_creator_key_reason(bytes: &[u8]) -> Option<String> {
                 return Some("NPVS Gen-2 envelope metadata version is unsupported; the original file is retained.".into());
             }
             if header[50] != 1 {
+                let method = match header[50] {
+                    0 => "recipient-private-key method 0",
+                    2 => "AppKey method 2",
+                    _ => "unknown key method",
+                };
                 return Some(format!(
-                    "NPVS Gen-2 uses unsupported key method {}; only creator-passphrase method 1 is supported. AppKey/recipient-key unlock is not attempted; the original file is retained.",
-                    header[50]
+                    "NPVS Gen-2 uses {method}; only creator-passphrase method 1 is supported. No alternate key recovery or application-lock bypass is attempted; the original file is retained."
                 ));
             }
             None
@@ -495,6 +499,22 @@ mod tests {
                 .unwrap()
                 .contains("method 2")
         );
+    }
+
+    #[test]
+    fn identifies_gen2_recipient_private_key_method_without_password_fallback() {
+        let mut bytes = vec![0u8; 9 + 53];
+        bytes[..4].copy_from_slice(b"NPVS");
+        bytes[4] = 5;
+        bytes[5..9].copy_from_slice(&53u32.to_be_bytes());
+        bytes[9] = 1;
+        bytes[59 - 9] = 0;
+        assert!(
+            unsupported_creator_key_reason(&bytes)
+                .unwrap()
+                .contains("recipient-private-key method 0")
+        );
+        assert!(!supports_creator_password(&bytes).unwrap());
     }
 
     fn gen2_fixture() -> Vec<u8> {
