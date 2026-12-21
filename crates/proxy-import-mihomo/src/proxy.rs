@@ -1479,6 +1479,74 @@ fn valid_hysteria_fields(v: &Value) -> Option<()> {
     Some(())
 }
 
+fn valid_vless_encryption_padding(value: &str) -> bool {
+    if value.is_empty() {
+        return true;
+    }
+    let mut total_padding = 0_i64;
+    for (index, part) in value.split('.').enumerate() {
+        let values = part.split('-').collect::<Vec<_>>();
+        if values.len() < 3 || values[..3].iter().any(|value| value.is_empty()) {
+            return false;
+        }
+        let Ok(probability) = values[0].parse::<i64>() else {
+            return false;
+        };
+        let Ok(minimum) = values[1].parse::<i64>() else {
+            return false;
+        };
+        let Ok(maximum) = values[2].parse::<i64>() else {
+            return false;
+        };
+        if !(0..=100).contains(&probability) || minimum < 0 || maximum < 0 {
+            return false;
+        }
+        if index == 0 && (minimum < 35 || maximum < 35) {
+            return false;
+        }
+        if index % 2 == 0 {
+            total_padding += minimum.max(maximum);
+        } else if minimum > i64::MAX / 1_000_000 || maximum > i64::MAX / 1_000_000 {
+            return false;
+        }
+        if total_padding > 65_553 {
+            return false;
+        }
+    }
+    true
+}
+
+fn valid_vless_encryption(value: &str) -> bool {
+    if matches!(value, "" | "none") {
+        return true;
+    }
+    let parts = value.split('.').collect::<Vec<_>>();
+    if parts.len() < 4
+        || parts[0] != "mlkem768x25519plus"
+        || !matches!(parts[1], "native" | "xorpub" | "random")
+        || !matches!(parts[2], "1rtt" | "0rtt")
+    {
+        return false;
+    }
+
+    let mut keys = 0_usize;
+    let mut padding = Vec::new();
+    for part in &parts[3..] {
+        if part.len() < 20 {
+            padding.push(*part);
+            continue;
+        }
+        let Ok(decoded) = URL_SAFE_NO_PAD.decode(part) else {
+            return false;
+        };
+        if !matches!(decoded.len(), 32 | 1184) {
+            return false;
+        }
+        keys += 1;
+    }
+    keys > 0 && valid_vless_encryption_padding(&padding.join("."))
+}
+
 fn valid_vless_vmess_fields(v: &Value, protocol: Protocol) -> Option<()> {
     valid_ech_opts(v)?;
     if v.get("packet-encoding").is_some_and(|value| {
@@ -1491,7 +1559,11 @@ fn valid_vless_vmess_fields(v: &Value, protocol: Protocol) -> Option<()> {
     if protocol == Protocol::Vless {
         if v.get("flow")
             .is_some_and(|value| value.as_str().is_none_or(|flow| flow != "xtls-rprx-vision"))
-            || v.get("encryption").is_some_and(|value| !value.is_string())
+            || v.get("encryption").is_some_and(|value| {
+                value
+                    .as_str()
+                    .is_none_or(|encryption| !valid_vless_encryption(encryption))
+            })
             || v.get("alterId").is_some()
             || v.get("cipher").is_some()
             || v.get("global-padding").is_some()
