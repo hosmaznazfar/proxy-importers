@@ -2422,6 +2422,20 @@ mod tests {
 
     #[test]
     fn mihomo_amnezia_wireguard_options_are_versioned_and_typed() {
+        let disabled = r#"proxies:
+  - name: wg-awg-disabled
+    type: wireguard
+    server: wg.fixture.invalid
+    port: 51820
+    private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    ip: 10.0.0.2/32
+    amnezia-wg-option: null
+"#;
+        let parsed = parse_profile_detailed(disabled).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
         let version_one = r#"proxies:
   - name: wg-awg-v15
     type: wireguard
