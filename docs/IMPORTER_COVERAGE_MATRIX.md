@@ -597,3 +597,6 @@ The parser changes and regression matrix are committed in `be4bcdd1`, `878680ab`
 
 
 Numeric follow-up commits: `f5773431`, `2d5f4aea`, `89794c30`, `5b46e128`, `6f9027e1`. The 4,096 junk count/packet-size limits are importer resource policy, not upstream protocol maxima. All batch-2 verification remains pending.
+
+
+Additional M2 safeguards: total generated default junk is capped at 1 MiB per configured generation (`Jc × effective Jmax`); the legacy equal-Jmin/Jmax increment is included in that calculation. V3's 12-byte S1-S4 minimum applies only when the decoded HeaderProtectionKey is nonzero; an all-zero key disables header protection in the pinned device implementation. Target-boundary tests are compile-target aware. Commits: `af304ded`, `3d7216ba`, `a7621a19`, `f2bfe5d2`, `e8f77d75`, `7791f283`. Verification pending.
