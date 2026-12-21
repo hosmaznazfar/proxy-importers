@@ -698,3 +698,8 @@ A local 2,000,000-iteration PBKDF2 work ceiling is now reported as `ResourceLimi
 ## NPVS Gen-2 authentication and record framing regressions — 2026-12-21
 
 Tests now require metadata and NPF field AEAD tampering to fail, reject unknown field flags and duplicate sequence IDs, and cover the reference-documented 0/32-byte post-record trailer boundary (31 rejected). Trailer semantics remain unverified. Commits: `abd9824d`, `8013664f`. The maintainer subsequently confirmed focused and full-workspace tests, formatting and warning-denied Clippy passed.
+
+
+### 2026-12-21 Mihomo CRLF compiler correction
+
+Fixed three invalid Rust character literals in Mihomo's CR/LF compatibility handling for Hysteria auth, VLESS encryption Base64 keys and AmneziaWG v3 header-protection keys. The behavior remains aligned with Go `encoding/base64.DecodeString`, which ignores CR and LF but not arbitrary whitespace. Commit: `bafc42994da62066b648196ff4208ce2c65f40cc`. This does not mark Mihomo batch 1 verified; local focused tests, formatting, workspace tests, warning-denied Clippy and native Mihomo validation are still pending.
