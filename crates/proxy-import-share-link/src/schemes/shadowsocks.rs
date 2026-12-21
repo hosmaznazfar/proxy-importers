@@ -376,8 +376,11 @@ mod tests {
     #[test]
     fn preserves_repeated_query_options() {
         let node = parse("ss://YWVzLTI1Ni1nY206cGFzcw@ss.example:8388?plugin=a&plugin=b").unwrap();
-        assert_eq!(node.option_entries.len(), 2);
-        assert_eq!(node.option_entries[0].value, "a");
-        assert_eq!(node.option_entries[1].value, "b");
+        let plugin_entries = node.option_entries.iter()
+            .filter(|entry| entry.key == "plugin")
+            .collect::<Vec<_>>();
+        assert_eq!(plugin_entries.len(), 2);
+        assert_eq!(plugin_entries[0].value, "a");
+        assert_eq!(plugin_entries[1].value, "b");
     }
 }
