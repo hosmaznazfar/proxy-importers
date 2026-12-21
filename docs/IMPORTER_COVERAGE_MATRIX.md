@@ -630,4 +630,4 @@ Batch-3 follow-up: the entire validated `tlsmirror-opts` mapping is now preserve
 | gRPC | Service name maps to a path; ping interval is seconds; max-connections/min-streams take precedence when max-connections is positive, otherwise max-streams is used; all-zero pool settings default to one connection | Remove unsupported grpc-mode; validate strings/numbers; allow all three pool fields together and preserve raw grpc_opts | Local tests pending |
 | Unsupported fields | v1.19.34 VMess option structs contain no http-upgrade-opts or grpc-mode field | Keep unknown http-upgrade-opts opaque without setting a fake transport; reject grpc-mode as an unknown nested gRPC field | Local tests pending |
 
-Explicit null struct fields are treated as zero/default values where the upstream Go decoder does so. M4 implementation commits are recorded in the coverage plan.
+Explicit null option objects and struct fields are treated as zero/default values where the upstream Go decoder does so. M4 implementation commits are recorded in the coverage plan.
