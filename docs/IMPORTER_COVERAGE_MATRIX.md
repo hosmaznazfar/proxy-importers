@@ -272,7 +272,19 @@ The following field families must be marked individually for each applicable sou
 
 ## 8. Upstream reference links
 
-### sing-box
+### sing-box version coverage policy (reviewed 2026-12-21)
+
+The importer must support both schema generations in the same Cargo workspace, but must validate them independently:
+
+| Track | Upstream pin | Status | Policy |
+|---|---|---|---|
+| sing-box 1.14 | v1.14.10 | Established stable baseline | Existing compatibility target; 1.14-only allowlists and fixtures |
+| sing-box 1.15 | v1.15.0-beta.4 (2026-12-19) | Prerelease audit target; not stable/LTS | Separate forward schema, fixtures and negative version-gate tests |
+
+The upstream changelog and release page currently identify 1.15.0-beta.4 as a prerelease. No official LTS designation for 1.15 was found in the checked release/changelog material. Do not label it LTS until upstream explicitly does so. Sources: [sing-box releases](https://github.com/SagerNet/sing-box/releases), [official changelog](https://sing-box.sagernet.org/en/docs/changelog/).
+
+Cargo design requirement: expose version-specific features (proposed names: sing-box-1-14, sing-box-1-15) and keep sing-box as a backwards-compatible facade. Provide version-aware parsing/validation selection. The crate must not depend on either runtime binary/library; these are source-schema profiles. The facade may compile both validators, but the caller must identify the target schema. Test each feature alone, both together, facade defaults, and no-default-feature combinations. Never accept a 1.15-only field under 1.14.10 validation.
+## sing-box
 - [1.14 changelog](https://sing-box.sagernet.org/changelog/)
 - [Outbound type list](https://sing-box.sagernet.org/configuration/outbound/)
 - [Endpoint type list](https://sing-box.sagernet.org/configuration/endpoint/)
