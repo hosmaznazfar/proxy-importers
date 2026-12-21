@@ -211,8 +211,10 @@ fn valid_mihomo_websocket_plugin_options(options: &Value, v2ray: bool) -> Option
         .and_then(Value::as_str)
         .unwrap_or_default();
     if host.is_empty()
+        || host.contains(';')
         || !valid_http_host_header(host)
         || !valid_http_request_path(path, "GET")
+        || path.chars().any(|character| matches!(character, ';' | '\\'))
     {
         return None;
     }
@@ -4683,6 +4685,9 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
             return None;
         }
         entries.push(mihomo_plugin_option(v)?);
+        if let Some(options) = v.get("plugin-opts") {
+            push_option(&mut entries, "plugin_opts", options);
+        }
     } else if v.get("plugin-opts").is_some() {
         return None;
     }
