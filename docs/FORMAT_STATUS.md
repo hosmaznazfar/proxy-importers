@@ -681,3 +681,8 @@ Maintainer's failing negative case exposed that the shared HTTP client validator
 ## HTTP/3 client fixture correction — 2026-12-21
 
 The maintainer's next workspace run exposed an invalid shared-registry fixture: its `version: 3` client combined HTTP/2 `idle_timeout` / `max_concurrent_streams` with QUIC fields. The fixture now uses QUIC-only fields, asserts the archived QUIC setting, and includes a negative case rejecting HTTP/2 fields for version 3. The upstream notes were corrected to state that HTTP/3 replaces HTTP/2 fields. Commits: `994a2180`, `9bf48d8d`, `22c17606`. Local focused/workspace verification pending.
+
+
+## NapsternetV NPVS Gen-2 unlock-method diagnostics — 2026-12-21
+
+Gen-2 method byte 0 (recipient-private-key) and method byte 2 (AppKey) now receive distinct unsupported-method diagnostics; only method 1 (creator passphrase) is supported. No password fallback is attempted for unsupported methods. Commit: `4f1669a5`. Focused and workspace verification pending.
