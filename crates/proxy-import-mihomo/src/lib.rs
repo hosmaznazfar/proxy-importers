@@ -1237,8 +1237,8 @@ mod tests {
             "ech-opts: { config: not-base64! }",
             "ech-opts: { unexpected: true }",
             "private-key: synthetic-key",
-            "hop-interval: 0",
-            "hop-interval: 86401",
+            "hop-interval: -1",
+            "hop-interval: 9223372037",
             "up: ''",
             "recv-window: 4294967296",
             "auth-str: 123",
@@ -1542,6 +1542,22 @@ mod tests {
         let parsed = parse_profile_detailed(invalid).unwrap();
         assert!(parsed.nodes.is_empty());
         assert_eq!(parsed.skipped.len(), 1);
+    }
+
+    #[test]
+    fn hysteria_v1_zero_hop_interval_uses_upstream_default() {
+        let yaml = r#"proxies:
+  - name: hysteria-default-hop
+    type: hysteria
+    server: hy1.fixture.invalid
+    port: 443
+    up: "10 Mbps"
+    down: "20 Mbps"
+    hop-interval: 0
+"#;
+        let parsed = parse_profile_detailed(yaml).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert_eq!(parsed.nodes[0].option("hop_interval").unwrap(), "0");
     }
 
     #[test]
