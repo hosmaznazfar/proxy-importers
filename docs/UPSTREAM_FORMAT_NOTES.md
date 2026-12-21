@@ -1299,3 +1299,40 @@ The importer applies 256-entry collection bounds and string-size limits to avoid
 
 
 Importer disposition for this source contract: the validated complete `tlsmirror-opts` mapping is retained on the node as `tlsmirror_opts`; this includes the nested ordered steps, headers, values, waits and transition arrays. The importer does not reduce the traffic generator to a lossy summary. The implementation also checks VMess's full security-mode set (ShadowTLS, Restls, JLS, REALITY, TLSMirror), resolves ALPN from the normalized top-level field (including the source's nested TLS-map input), and applies explicit caps to ALPN entries, key text, header names and nested strings.
+
+
+## 44. Mihomo v1.19.34 HTTP, HTTP/2, WebSocket and gRPC transport contracts
+
+Pinned sources:
+
+- https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/vmess.go
+- https://github.com/MetaCubeX/mihomo/blob/v1.19.34/transport/vmess/http.go
+- https://github.com/MetaCubeX/mihomo/blob/v1.19.34/transport/vmess/h2.go
+- https://github.com/MetaCubeX/mihomo/blob/v1.19.34/transport/vmess/websocket.go
+- https://github.com/MetaCubeX/mihomo/blob/v1.19.34/transport/gun/gun.go
+
+### HTTP
+
+The VMess HTTPOptions fields are Method string, Path []string and Headers map[string][]string. An empty method uses the HTTP client's GET default. An empty path list uses /; non-empty path lists and header value lists are selected at runtime. The endpoint server is the default Host; the exact Host header entry can override it. Header values are added through Go's HTTP request machinery, so malformed names and CR/LF values fail at request construction. The importer accepts the source's scalar/sequence weak forms, validates method/path/header data, and preserves the original object and array order.
+
+### HTTP/2
+
+The VMess HTTP2Options fields are Host []string and Path string. When the host list is empty, VMess assigns www.example.com; otherwise the transport selects a host from the list. The importer preserves the raw object and ordered host list, applies the source empty-list default to its normalized representation, and requires the h2 network selector because the VMess constructor otherwise takes the default TCP path.
+
+### WebSocket
+
+The VMess constructor selects WebSocket only for network: ws; without that selector it takes the default TCP path and ignores ws-opts. WebSocket headers are a map[string]string; the Host header is read through http.Header.Get, used for the request Host and, when no explicit TLS server name exists, the TLS server name.
+
+Before dialing, StreamWebsocketConn parses the configured path. If the query's first ed value is non-empty and parses as a Go int, it overrides MaxEarlyData, sets EarlyDataHeaderName to Sec-WebSocket-Protocol, deletes every ed query value, and re-encodes the remaining query with Go's sorted url.Values.Encode behavior. Invalid/empty numeric values do not trigger the override. The importer preserves the raw ws-opts, validates URL path/fragment escapes, and emits the effective path/ed/eh projection for successful overrides.
+
+V2rayHttpUpgradeFastOpen is retained independently; upstream only uses it in the V2Ray HTTP-upgrade branch when the upgrade flag is also enabled.
+
+### gRPC
+
+The source GrpcOptions contains GrpcServiceName, GrpcUserAgent, PingInterval, MaxConnections, MinStreams and MaxStreams; it has no grpc-mode field. An empty service name defaults to GunService; a service name beginning with / is used as the path, otherwise it becomes /<service>/Tun. Ping interval is interpreted as seconds and converted to time.Duration.
+
+The gun client uses MaxConnections and MinStreams when max-connections is positive. Otherwise it uses MaxStreams when positive. If all three pool values are zero it defaults to one connection. These fields are not mutually exclusive; when max-connections is positive, max-streams is simply not the selected pool mode. The importer preserves all fields and does not reject combinations the source accepts.
+
+### Unsupported fields and nulls
+
+The v1.19.34 VMess option struct has no http-upgrade-opts field and no httpupgrade transport case. The importer archives that unknown extension opaquely but does not manufacture a transport. Null scalar/map/slice fields are treated as zero/nil defaults where Go's struct decoder does so; raw source objects remain available alongside normalized projections.
