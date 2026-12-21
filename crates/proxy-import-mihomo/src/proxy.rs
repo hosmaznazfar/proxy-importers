@@ -643,7 +643,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         .and_then(|options| options.get("public-key"))
         .and_then(Value::as_str)
         .is_some_and(|key| !key.is_empty());
-    let other_security_mode = ["shadow-tls-opts", "restls-opts", "jls-opts"]
+    let other_security_mode = ["shadow-tls-opts", "restls-opts", "jls-opts", "tlsmirror-opts"]
         .into_iter()
         .any(|key| v.get(key).is_some());
     if reality_enabled
