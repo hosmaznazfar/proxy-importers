@@ -47,8 +47,13 @@ fn b64(value: &Value) -> Result<Vec<u8>, ImportError> {
         .map_err(|_| invalid())
 }
 fn pbkdf2_key(password: &str, salt: &[u8], iterations: u32) -> Result<[u8; 32], ImportError> {
-    if iterations == 0 || iterations > MAX_ITERATIONS || salt.len() != 16 {
+    if iterations == 0 || salt.len() != 16 {
         return Err(invalid());
+    }
+    if iterations > MAX_ITERATIONS {
+        return Err(ImportError::ResourceLimitExceeded(
+            "NPVS passphrase KDF exceeds the importer work limit".into(),
+        ));
     }
     let iterations = NonZeroU32::new(iterations).ok_or_else(invalid)?;
     let mut key = [0u8; 32];
@@ -184,10 +189,15 @@ pub(super) fn supports_creator_password(bytes: &[u8]) -> Result<bool, ImportErro
                 .and_then(|v| u32::try_from(v).ok());
             let salt = lock.get("salt").map(b64).transpose()?;
             let wrap = lock.get("wrap").map(b64).transpose()?;
+            if iterations.is_some_and(|value| value > MAX_ITERATIONS) {
+                return Err(ImportError::ResourceLimitExceeded(
+                    "NPVS passphrase KDF exceeds the importer work limit".into(),
+                ));
+            }
             Ok(
-                iterations.is_some_and(|v| (1..=MAX_ITERATIONS).contains(&v))
-                    && salt.is_some_and(|v| v.len() == 16)
-                    && wrap.is_some_and(|v| v.len() == 60),
+                iterations.is_some_and(|value| value > 0)
+                    && salt.is_some_and(|value| value.len() == 16)
+                    && wrap.is_some_and(|value| value.len() == 60),
             )
         }
         5 => {
@@ -202,9 +212,14 @@ pub(super) fn supports_creator_password(bytes: &[u8]) -> Result<bool, ImportErro
                 .checked_add(recipients.checked_mul(125).ok_or_else(invalid)?)
                 .ok_or_else(invalid)?;
             let iterations = read_u32(header, key_offset)?;
+            if iterations > MAX_ITERATIONS {
+                return Err(ImportError::ResourceLimitExceeded(
+                    "NPVS passphrase KDF exceeds the importer work limit".into(),
+                ));
+            }
             let salt = range(header, key_offset + 4, 16)?;
             let wrap = range(header, key_offset + 20, 60)?;
-            Ok((1..=MAX_ITERATIONS).contains(&iterations) && salt.len() == 16 && wrap.len() == 60)
+            Ok(iterations > 0 && salt.len() == 16 && wrap.len() == 60)
         }
         _ => Ok(false),
     }
