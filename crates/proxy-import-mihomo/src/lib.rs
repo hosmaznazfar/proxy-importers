@@ -3003,6 +3003,21 @@ mod tests {
             parsed.nodes[0].option("eh").and_then(serde_json::Value::as_str),
             Some("X-Custom-Early")
         );
+
+        let encoded_ed = valid.replace(
+            "token=abc&ed=4096&ed=1024",
+            "%65d=%34%30%39%36&z=2&a=1",
+        );
+        let parsed = parse_profile_detailed(&encoded_ed).unwrap();
+        assert_eq!(
+            parsed.nodes[0].option("path").and_then(serde_json::Value::as_str),
+            Some("/socket?a=1&z=2#fragment")
+        );
+        assert_eq!(
+            parsed.nodes[0].option("ed").and_then(serde_json::Value::as_i64),
+            Some(4096)
+        );
+
         assert_eq!(
             parsed.nodes[0].option("ws_headers").unwrap()["User-Agent"],
             "synthetic-agent"
