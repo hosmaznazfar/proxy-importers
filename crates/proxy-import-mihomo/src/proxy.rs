@@ -1641,11 +1641,11 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
     if !has_only_keys(value, ALLOWED) {
         return None;
     }
-    let version = value
-        .get("version")
-        .map(Value::as_i64)
-        .transpose()?
-        .unwrap_or(0);
+    let version = if let Some(version) = value.get("version") {
+        version.as_i64()?
+    } else {
+        0
+    };
     if !(0..=3).contains(&version) {
         return None;
     }
@@ -1665,8 +1665,14 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
     }) {
         return None;
     }
-    let jmin = value.get("jmin").and_then(Value::as_i64).unwrap_or(0);
-    let jmax = value.get("jmax").and_then(Value::as_i64).unwrap_or(0);
+    let jmin = value
+        .get("jmin")
+        .and_then(|item| item.as_i64().or_else(|| item.as_u64().and_then(|number| i64::try_from(number).ok())))
+        .unwrap_or(0);
+    let jmax = value
+        .get("jmax")
+        .and_then(|item| item.as_i64().or_else(|| item.as_u64().and_then(|number| i64::try_from(number).ok())))
+        .unwrap_or(0);
     if jmin > 0 && jmax > 0 && jmin > jmax {
         return None;
     }
@@ -1718,9 +1724,9 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
         .get("header-protection-key")
         .is_some_and(|item| {
             item.as_str().is_none_or(|key| {
-                STANDARD
+                !STANDARD
                     .decode(key)
-                    .is_err()
+                    .is_ok_and(|decoded| decoded.len() == 32)
             })
         })
         || ["random-trailers", "disable-cookies"]
