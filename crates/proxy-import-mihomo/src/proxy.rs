@@ -651,6 +651,20 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     {
         return None;
     }
+    let vmess_security_mode_count = usize::from(reality_enabled)
+        + ["shadow-tls-opts", "restls-opts", "jls-opts"]
+            .into_iter()
+            .filter(|key| v.get(key).is_some())
+            .count()
+        + usize::from(
+            v.get("tlsmirror-opts")
+                .and_then(|options| options.get("primary-key"))
+                .and_then(Value::as_str)
+                .is_some_and(|key| !key.is_empty()),
+        );
+    if protocol == Protocol::Vmess && vmess_security_mode_count > 1 {
+        return None;
+    }
     if let Some(options) = v.get("tlsmirror-opts") {
         let primary_key_valid = options
             .get("primary-key")
@@ -718,9 +732,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
                         .or_else(|| v.get("tls").and_then(|tls| tls.get("alpn"))),
                 )
             })
-            || ["shadow-tls-opts", "restls-opts", "jls-opts"]
-                .into_iter()
-                .any(|key| v.get(key).is_some())
+
         {
             return None;
         }
