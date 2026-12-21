@@ -3510,6 +3510,20 @@ mod tests {
             parsed.nodes[0].option("h2_hosts").unwrap(),
             &serde_json::json!(["www.example.com"])
         );
+
+        for (network, option) in [
+            ("http", "http-opts"),
+            ("ws", "ws-opts"),
+            ("grpc", "grpc-opts"),
+            ("h2", "h2-opts"),
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: null-{network}-options\n    type: vmess\n    server: null.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    network: {network}\n    {option}: null\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert_eq!(parsed.nodes.len(), 1, "{network}");
+            assert!(parsed.skipped.is_empty(), "{network}");
+        }
     }
 
     #[test]
