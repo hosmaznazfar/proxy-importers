@@ -1543,6 +1543,18 @@ mod tests {
     }
 
     #[test]
+    fn hysteria_v1_requires_both_effective_speed_strings() {
+        for fields in ["up: '10 Mbps'", "down: '20 Mbps'"] {
+            let yaml = format!(
+                "proxies:\n  - name: missing-hysteria-speed\n    type: hysteria\n    server: hy1.fixture.invalid\n    port: 443\n    {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+    }
+
+    #[test]
     fn hysteria_v1_obfs_protocol_overrides_protocol_and_is_preserved() {
         let valid = r#"proxies:
   - name: hysteria-stash-alias
