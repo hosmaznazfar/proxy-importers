@@ -301,33 +301,20 @@ pub fn parse_profile_detailed(input: &str) -> Result<ParsedProfile, ProfileError
         let services = services
             .as_array()
             .ok_or(ProfileError::InvalidProfileSection)?;
+        let mut service_tags = std::collections::BTreeSet::new();
         if services.len() > MAX_OUTBOUND_ENTRIES
             || services.iter().any(|service| {
                 let Some(service) = service.as_object() else {
                     return true;
                 };
                 if service
-                    .keys()
-                    .any(|key| !["type", "tag"].contains(&key.as_str()))
+                    .get("tag")
+                    .and_then(Value::as_str)
+                    .is_some_and(|tag| !service_tags.insert(tag.to_owned()))
                 {
                     return true;
                 }
-                if service.get("tag").is_some_and(|tag| !tag.is_string()) {
-                    return true;
-                }
-                !matches!(
-                    service.get("type").and_then(Value::as_str),
-                    Some(
-                        "api"
-                            | "resolved"
-                            | "ssm-api"
-                            | "hysteria-realm"
-                            | "derp"
-                            | "oom-killer"
-                            | "usbip-server"
-                            | "usbip-client"
-                    )
-                )
+                !sing_box::valid_singbox_service(&Value::Object(service.clone()))
             })
         {
             return Err(ProfileError::InvalidProfileSection);
@@ -1414,8 +1401,10 @@ mod tests {
         let input = r#"{
             "dns": {
                 "servers": [{
+                    "type": "https",
                     "tag": "dns-fixture",
-                    "address": "https://dns.fixture.invalid/dns-query"
+                    "server": "dns.fixture.invalid",
+                    "path": "/dns-query"
                 }],
                 "final": "dns-fixture"
             }
@@ -1669,9 +1658,13 @@ mod tests {
             "log": {"level": "warn"},
             "ntp": {"enabled": true, "server": "time.fixture.invalid"},
             "certificate": {"store": "mozilla"},
-            "certificate_providers": [{"type": "acme", "tag": "provider"}],
-            "http_clients": [{"engine": "go", "headers": {"X-Trace": "synthetic"}}],
-            "network_namespaces": [{"name": "isolated"}],
+            "certificate_providers": [{
+                "type": "acme",
+                "tag": "provider",
+                "domain": "example.invalid"
+            }],
+            "http_clients": [{"tag": "http-client", "engine": "go", "headers": {"X-Trace": "synthetic"}}],
+            "network_namespaces": [{"tag": "isolated", "path": "/run/netns/isolated"}],
             "services": [{"type": "derp", "tag": "service"}]
         }"#;
         let parsed = parse_profile_detailed(input).unwrap();
@@ -3077,7 +3070,6 @@ mod tests {
                 "dhcp_lease_files": ["/var/lib/dhcp/dhclient.leases"],
                 "auto_detect_interface": false,
                 "override_android_vpn": false,
-                "default_interface": "wlan0",
                 "default_mark": "0x45",
                 "default_domain_resolver": {"server": "dns-local", "strategy": "prefer_ipv4"},
                 "default_network_strategy": "fallback",
@@ -3626,11 +3618,13 @@ mod tests {
                 },
                 {
                     "type": "acme",
-                    "tag": "acme-fixture"
+                    "tag": "acme-fixture",
+                    "domain": "example.invalid"
                 },
                 {
                     "type": "tailscale",
-                    "tag": "tailscale-fixture"
+                    "tag": "tailscale-fixture",
+                    "endpoint": "tailscale-endpoint"
                 }
             ]
         }"#;
