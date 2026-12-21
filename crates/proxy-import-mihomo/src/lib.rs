@@ -1108,6 +1108,11 @@ mod tests {
 
         for fields in [
             "ports: 443,,8443",
+            "fingerprint: chrome",
+            "fingerprint: 0123",
+            "ca: synthetic-ca",
+            "ca-str: synthetic-ca",
+            "realm-opts: { fingerprint: chrome }",
             "ports: 0",
             "ports: 443-0",
             "ports: 8443-443",
