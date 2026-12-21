@@ -1659,6 +1659,267 @@ fn valid_wireguard_reserved(value: &Value) -> bool {
     }
 }
 
+fn valid_tlsmirror_time_spec(value: &Value) -> bool {
+    if value.as_mapping().is_none()
+        || !has_only_keys(
+            value,
+            &["base-nanoseconds", "uniform-random-multiplier-nanoseconds"],
+        )
+    {
+        return false;
+    }
+    let base = value
+        .get("base-nanoseconds")
+        .map(Value::as_u64)
+        .unwrap_or(Some(0));
+    let multiplier = value
+        .get("uniform-random-multiplier-nanoseconds")
+        .map(Value::as_u64)
+        .unwrap_or(Some(0));
+    let (Some(base), Some(multiplier)) = (base, multiplier) else {
+        return false;
+    };
+    base.checked_add(multiplier.saturating_sub(1))
+        .is_some_and(|maximum| maximum <= i64::MAX as u64)
+}
+
+fn valid_tlsmirror_http_host(value: &str) -> bool {
+    if value.is_empty()
+        || value.len() > 300
+        || value.chars().any(char::is_control)
+        || value.bytes().any(u8::is_ascii_whitespace)
+    {
+        return false;
+    }
+    if let Some(bracketed) = value.strip_prefix('[') {
+        let Some((address, suffix)) = bracketed.split_once(']') else {
+            return false;
+        };
+        if address.parse::<std::net::Ipv6Addr>().is_err() {
+            return false;
+        }
+        return suffix.is_empty()
+            || suffix
+                .strip_prefix(':')
+                .is_some_and(|port| port.parse::<u16>().is_ok_and(|port| port > 0));
+    }
+    if value.parse::<std::net::Ipv6Addr>().is_ok() {
+        return false;
+    }
+    if let Some((host, port)) = value.rsplit_once(':') {
+        return !port.is_empty()
+            && port.bytes().all(|byte| byte.is_ascii_digit())
+            && port.parse::<u16>().is_ok_and(|port| port > 0)
+            && valid_wireguard_host(host);
+    }
+    valid_wireguard_host(value)
+}
+
+fn valid_http_token(value: &str) -> bool {
+    !value.is_empty()
+        && value.bytes().all(|byte| {
+            matches!(
+                byte,
+                b'!'
+                    | b'#'..=b'\''
+                    | b'*'
+                    | b'+'
+                    | b'-'
+                    | b'.'
+                    | b'0'..=b'9'
+                    | b'A'..=b'Z'
+                    | b'^'
+                    | b'_'
+                    | 0x60
+                    | b'a'..=b'z'
+                    | b'|'
+                    | b'~'
+            )
+        })
+}
+
+fn valid_http_header_value(value: &str) -> bool {
+    !value
+        .chars()
+        .any(|character| character.is_control() && character != '\t')
+}
+
+fn optional_tlsmirror_integer(value: &Value, key: &str, default: i64) -> Option<i64> {
+    match value.get(key) {
+        Some(item) => item
+            .as_i64()
+            .or_else(|| item.as_u64().and_then(|number| i64::try_from(number).ok())),
+        None => Some(default),
+    }
+}
+
+fn valid_tlsmirror_traffic_generator(value: &Value, alpn: Option<&Value>) -> bool {
+    if value.as_mapping().is_none() || !has_only_keys(value, &["steps"]) {
+        return false;
+    }
+    let Some(steps_value) = value.get("steps") else {
+        return true;
+    };
+    let Some(steps) = steps_value.as_sequence() else {
+        return false;
+    };
+    if steps.len() > 256 {
+        return false;
+    }
+    if steps.is_empty() {
+        return true;
+    }
+
+    let supported_alpn = |protocol: &str| matches!(protocol, "" | "h2" | "http/1.1");
+    let alpn_supported = match alpn {
+        None => true,
+        Some(Value::String(protocol)) => supported_alpn(protocol),
+        Some(Value::Sequence(protocols)) => protocols
+            .iter()
+            .all(|protocol| protocol.as_str().is_some_and(supported_alpn)),
+        _ => false,
+    };
+    if !alpn_supported {
+        return false;
+    }
+
+    for step in steps {
+        if step.as_mapping().is_none()
+            || !has_only_keys(
+                step,
+                &[
+                    "name",
+                    "host",
+                    "path",
+                    "method",
+                    "headers",
+                    "next-step",
+                    "connection-ready",
+                    "connection-recall-exit",
+                    "h2-do-not-wait-for-download-finish",
+                    "wait-time",
+                ],
+            )
+            || step
+                .get("host")
+                .and_then(Value::as_str)
+                .is_none_or(|host| !valid_tlsmirror_http_host(host))
+            || step.get("name").is_some_and(|name| {
+                name.as_str().is_none_or(|name| {
+                    name.len() > 256 || name.chars().any(char::is_control)
+                })
+            })
+            || step.get("path").is_some_and(|path| {
+                path.as_str().is_none_or(|path| {
+                    path.len() > 4096
+                        || path.chars().any(char::is_control)
+                        || (!path.is_empty() && !path.starts_with('/'))
+                })
+            })
+            || step.get("method").is_some_and(|method| {
+                method.as_str().is_none_or(|method| {
+                    method.len() > 32 || (!method.is_empty() && !valid_http_token(method))
+                })
+            })
+            || [
+                "connection-ready",
+                "connection-recall-exit",
+                "h2-do-not-wait-for-download-finish",
+            ]
+            .into_iter()
+            .any(|key| step.get(key).is_some_and(|flag| !flag.is_bool()))
+            || step
+                .get("wait-time")
+                .is_some_and(|wait| !valid_tlsmirror_time_spec(wait))
+        {
+            return false;
+        }
+
+        if let Some(headers_value) = step.get("headers") {
+            let Some(headers) = headers_value.as_sequence() else {
+                return false;
+            };
+            if headers.len() > 256 {
+                return false;
+            }
+            for header in headers {
+                if header.as_mapping().is_none()
+                    || !has_only_keys(header, &["name", "value", "values"])
+                    || header
+                        .get("name")
+                        .and_then(Value::as_str)
+                        .is_none_or(|name| !valid_http_token(name))
+                {
+                    return false;
+                }
+                if let Some(value) = header.get("value") {
+                    if value
+                        .as_str()
+                        .is_none_or(|value| value.len() > 8192 || !valid_http_header_value(value))
+                    {
+                        return false;
+                    }
+                }
+                if let Some(values_value) = header.get("values") {
+                    let Some(values) = values_value.as_sequence() else {
+                        return false;
+                    };
+                    if values.len() > 256
+                        || values.iter().any(|value| {
+                            value.as_str().is_none_or(|value| {
+                                value.len() > 8192 || !valid_http_header_value(value)
+                            })
+                        })
+                    {
+                        return false;
+                    }
+                }
+                if header.get("value").is_none() && header.get("values").is_none() {
+                    return false;
+                }
+            }
+        }
+
+        if let Some(next_value) = step.get("next-step") {
+            let Some(candidates) = next_value.as_sequence() else {
+                return false;
+            };
+            if candidates.len() > 256 {
+                return false;
+            }
+            let mut total_weight = 0_i64;
+            for candidate in candidates {
+                if candidate.as_mapping().is_none()
+                    || !has_only_keys(candidate, &["weight", "goto-location"])
+                {
+                    return false;
+                }
+                let Some(weight) = optional_tlsmirror_integer(candidate, "weight", 0) else {
+                    return false;
+                };
+                let Some(location) = optional_tlsmirror_integer(candidate, "goto-location", 0)
+                else {
+                    return false;
+                };
+                if !(1..=i32::MAX as i64).contains(&weight)
+                    || !(0..steps.len() as i64).contains(&location)
+                {
+                    return false;
+                }
+                let Some(next_total) = total_weight.checked_add(weight) else {
+                    return false;
+                };
+                if next_total > i32::MAX as i64 {
+                    return false;
+                }
+                total_weight = next_total;
+            }
+        }
+    }
+
+    true
+}
+
 fn valid_wireguard_host(value: &str) -> bool {
     if value.trim().is_empty() || value.len() > 253 {
         return false;
