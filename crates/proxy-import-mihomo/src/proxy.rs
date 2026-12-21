@@ -1453,9 +1453,12 @@ fn valid_hysteria_fields(v: &Value) -> Option<()> {
         return None;
     }
     if v.get("hop-interval").is_some_and(|value| {
-        value
-            .as_u64()
-            .is_none_or(|seconds| seconds == 0 || seconds > 86_400)
+        let seconds = value
+            .as_i64()
+            .or_else(|| value.as_u64().and_then(|number| i64::try_from(number).ok()));
+        seconds.is_none_or(|seconds| {
+            seconds < 0 || seconds > i64::MAX / 1_000_000_000
+        })
     }) {
         return None;
     }
