@@ -686,3 +686,8 @@ The maintainer's next workspace run exposed an invalid shared-registry fixture: 
 ## NapsternetV NPVS Gen-2 unlock-method diagnostics — 2026-12-21
 
 Gen-2 method byte 0 (recipient-private-key) and method byte 2 (AppKey) now receive distinct unsupported-method diagnostics; only method 1 (creator passphrase) is supported. No password fallback is attempted for unsupported methods. Commit: `4f1669a5`. Focused and workspace verification pending.
+
+
+## NPVS passphrase KDF work bound — 2026-12-21
+
+A local 2,000,000-iteration PBKDF2 work ceiling is now reported as `ResourceLimitExceeded`, with preflight rejection before password derivation. This is intentionally stricter than the maintained reference inspector's 10,000,000 structural ceiling and is documented as an importer resource policy, not a source-format limit. Synthetic boundary regression: `e2db3da4`, `ae0d480a`. Verification pending.
