@@ -666,7 +666,8 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
                 if !valid_tls_name(tls.get("servername"))
                     || !valid_tls_name(tls.get("server-name"))
                     || !optional_string_or_sequence(tls.get("alpn"))
-                    || !valid_client_fingerprint_value(tls.get("client-fingerprint"))
+                    || (tls.get("enabled").and_then(Value::as_bool) != Some(false)
+                        && !valid_client_fingerprint_value(tls.get("client-fingerprint")))
                     || tls.get("enabled").is_some_and(|enabled| !enabled.is_bool())
                     || values_conflict(tls.get("servername"), tls.get("server-name"))
                     || values_conflict(
@@ -717,6 +718,10 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     }
     if client_fingerprint_active && !entries.iter().any(|entry| entry.key == "fp") {
         push_client_fingerprint(&mut entries, v.get("client-fingerprint"));
+    } else if !client_fingerprint_active {
+        if let Some(value) = v.get("client-fingerprint") {
+            push_option(&mut entries, "client-fingerprint", value);
+        }
     }
     if let Some(value) = v.get("skip-cert-verify") {
         push_string_option(&mut entries, "insecure", Some(value));
