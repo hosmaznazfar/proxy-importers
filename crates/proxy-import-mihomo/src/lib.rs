@@ -2514,7 +2514,7 @@ mod tests {
             "version: 2\n      h1: '200-100'",
             "version: 3\n      header-protection-key: invalid-base64!",
             "version: 3\n      content-padding-addition: '4-1'",
-            "version: 3\n      random-trailers: yes",
+            "version: 3\n      random-trailers: 'yes'",
             "version: 1\n      unknown-option: true",
         ] {
             let yaml = format!(
