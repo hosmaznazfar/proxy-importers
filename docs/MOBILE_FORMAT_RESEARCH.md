@@ -92,3 +92,8 @@ The pinned MIT decoder reference identifies specific targets: legacy 7.10.12 Pat
 ### NPVS Gen-2 unlock-method distinction (2026-12-21)
 
 The maintained MIT NPVS reference defines Gen-2 v5 method byte values as `0` recipient-private-key, `1` creator passphrase, and `2` AppKey. The importer supports only method 1. Method 0 and method 2 are now diagnosed distinctly; neither falls back to a password attempt or an alternate key-recovery path. This corrects the previous diagnostic wording, which grouped AppKey and recipient-private-key together. The 33-byte creator-key field, 125-byte recipient records, 80-byte passphrase wrap block, authenticated metadata/NPF records, 64-byte signature-like trailer, and optional 32-byte post-record trailer remain subject to the separate evidence and verification boundaries below. The outer creator signature and 32-byte trailer semantics remain unverified. Reference: https://github.com/TheLouisMahdi/npvt-terminal-converter/blob/7c2c37460eef62aa3ead5c8b5025eb577d816be4/docs/NPVS.md .
+
+
+### NPVS passphrase KDF work bound (2026-12-21)
+
+The maintained reference's structural inspector accepts Gen-2 PBKDF2 iteration counts up to 10,000,000, while this importer intentionally enforces a lower 2,000,000-iteration work ceiling for bounded import cost. This is an importer resource policy, not a claim that the source format itself has a 2,000,000 maximum. Counts above the local ceiling now return `ResourceLimitExceeded` during preflight, before prompting for or deriving with a password; zero iterations remain malformed. Synthetic boundary coverage was added. Commits: `e2db3da4`, `ae0d480a`.
