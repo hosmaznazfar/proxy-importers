@@ -1722,21 +1722,41 @@ fn decode_form_component(value: &str) -> Option<String> {
     String::from_utf8(decoded).ok()
 }
 
+fn encode_form_component(value: &str) -> String {
+    let mut encoded = String::with_capacity(value.len());
+    for byte in value.bytes() {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~') {
+            encoded.push(char::from(byte));
+        } else if byte == b' ' {
+            encoded.push('+');
+        } else {
+            use std::fmt::Write as _;
+            let _ = write!(encoded, "%{byte:02X}");
+        }
+    }
+    encoded
+}
+
 fn ws_path_early_data_override(path: &str) -> Option<(String, i64)> {
     let (without_fragment, fragment) = path
         .split_once('#')
         .map_or((path, ""), |(before, after)| (before, after));
     let (path_part, query) = without_fragment.split_once('?')?;
     let mut first_early_data = None;
-    let mut remaining_pairs = Vec::new();
-    for pair in query.split('&') {
-        let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
-        if decode_form_component(key).as_deref() == Some("ed") {
+    let mut remaining_pairs = BTreeMap::<String, Vec<String>>::new();
+    for pair in query.split('&').filter(|pair| !pair.is_empty()) {
+        if pair.contains(';') {
+            return None;
+        }
+        let (raw_key, raw_value) = pair.split_once('=').unwrap_or((pair, ""));
+        let key = decode_form_component(raw_key)?;
+        let value = decode_form_component(raw_value)?;
+        if key == "ed" {
             if first_early_data.is_none() {
-                first_early_data = Some(decode_form_component(value)?);
+                first_early_data = Some(value);
             }
         } else {
-            remaining_pairs.push(pair);
+            remaining_pairs.entry(key).or_default().push(value);
         }
     }
     let early_data = first_early_data?;
@@ -1744,10 +1764,19 @@ fn ws_path_early_data_override(path: &str) -> Option<(String, i64)> {
         return None;
     }
     let early_data = early_data.parse::<i64>().ok()?;
+    let encoded_query = remaining_pairs
+        .into_iter()
+        .flat_map(|(key, values)| {
+            values
+                .into_iter()
+                .map(move |value| format!("{}={}", encode_form_component(&key), encode_form_component(&value)))
+        })
+        .collect::<Vec<_>>()
+        .join("&");
     let mut normalized_path = path_part.to_owned();
-    if !remaining_pairs.is_empty() {
+    if !encoded_query.is_empty() {
         normalized_path.push('?');
-        normalized_path.push_str(&remaining_pairs.join("&"));
+        normalized_path.push_str(&encoded_query);
     }
     if !fragment.is_empty() {
         normalized_path.push('#');
@@ -1755,6 +1784,7 @@ fn ws_path_early_data_override(path: &str) -> Option<(String, i64)> {
     }
     Some((normalized_path, early_data))
 }
+
 
 fn valid_ws_path(value: &str) -> bool {
     if value.len() > 4096 || value.chars().any(char::is_control) {
