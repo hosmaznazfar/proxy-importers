@@ -4285,7 +4285,7 @@ mod tests {
         }
         for fingerprint in ["unknown", "Chrome", "iOS", "chrome121"] {
             let yaml = format!(
-                "proxies:\n  - name: invalid-fingerprint\n    type: vless\n    server: tls.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    client-fingerprint: {fingerprint}\n"
+                "proxies:\n  - name: invalid-fingerprint\n    type: vless\n    server: tls.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    tls: true\n    client-fingerprint: {fingerprint}\n"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert!(parsed.nodes.is_empty(), "{fingerprint}");
@@ -4331,7 +4331,7 @@ mod tests {
         }
 
         let multi_protocol = format!(
-            "proxies:\n  - name: vmess-pin\n    type: vmess\n    server: tls.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    fingerprint: {fingerprint}\n  - name: trojan-pin\n    type: trojan\n    server: tls.fixture.invalid\n    port: 443\n    password: synthetic-password\n    fingerprint: {fingerprint}\n  - name: anytls-pin\n    type: anytls\n    server: tls.fixture.invalid\n    port: 443\n    password: synthetic-password\n    fingerprint: {fingerprint}\n  - name: tuic-pin\n    type: tuic\n    server: tls.fixture.invalid\n    port: 443\n    token: synthetic-token\n    fingerprint: {fingerprint}\n  - name: trusttunnel-pin\n    type: trusttunnel\n    server: tls.fixture.invalid\n    port: 443\n    username: synthetic-user\n    password: synthetic-password\n    fingerprint: {fingerprint}\n"
+            "proxies:\n  - name: vmess-pin\n    type: vmess\n    server: tls.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    tls: true\n    fingerprint: {fingerprint}\n  - name: trojan-pin\n    type: trojan\n    server: tls.fixture.invalid\n    port: 443\n    password: synthetic-password\n    fingerprint: {fingerprint}\n  - name: anytls-pin\n    type: anytls\n    server: tls.fixture.invalid\n    port: 443\n    password: synthetic-password\n    fingerprint: {fingerprint}\n  - name: tuic-pin\n    type: tuic\n    server: tls.fixture.invalid\n    port: 443\n    token: synthetic-token\n    fingerprint: {fingerprint}\n  - name: trusttunnel-pin\n    type: trusttunnel\n    server: tls.fixture.invalid\n    port: 443\n    username: synthetic-user\n    password: synthetic-password\n    fingerprint: {fingerprint}\n"
         );
         let parsed = parse_profile_detailed(&multi_protocol).unwrap();
         assert_eq!(parsed.nodes.len(), 5);
@@ -4361,7 +4361,7 @@ mod tests {
             ":".to_owned(),
         ] {
             let yaml = format!(
-                "proxies:\n  - name: invalid-certificate-pin\n    type: vless\n    server: tls.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    fingerprint: \"{value}\"\n"
+                "proxies:\n  - name: invalid-certificate-pin\n    type: vless\n    server: tls.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    tls: true\n    fingerprint: \"{value}\"\n"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert!(parsed.nodes.is_empty(), "{value}");
@@ -4370,7 +4370,7 @@ mod tests {
 
         for fingerprint in ["", "null"] {
             let yaml = format!(
-                "proxies:\n  - name: disabled-certificate-pin\n    type: vless\n    server: tls.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    fingerprint: {fingerprint}\n"
+                "proxies:\n  - name: disabled-certificate-pin\n    type: vless\n    server: tls.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    tls: true\n    fingerprint: {fingerprint}\n"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert_eq!(parsed.nodes.len(), 1, "{fingerprint}");
