@@ -97,3 +97,8 @@ The maintained MIT NPVS reference defines Gen-2 v5 method byte values as `0` rec
 ### NPVS passphrase KDF work bound (2026-12-21)
 
 The maintained reference's structural inspector accepts Gen-2 PBKDF2 iteration counts up to 10,000,000, while this importer intentionally enforces a lower 2,000,000-iteration work ceiling for bounded import cost. This is an importer resource policy, not a claim that the source format itself has a 2,000,000 maximum. Counts above the local ceiling now return `ResourceLimitExceeded` during preflight, before prompting for or deriving with a password; zero iterations remain malformed. Synthetic boundary coverage was added. Commits: `e2db3da4`, `ae0d480a`.
+
+
+### NPVS Gen-2 authenticated record and trailer regressions (2026-12-21)
+
+Synthetic Gen-2 tests now tamper with encrypted metadata and an individual NPF field and require AEAD authentication failure; they also reject nonzero record flags and duplicate sequence IDs. The parser accepts the reference-documented 0- or 32-byte post-record trailer and rejects a 31-byte trailer. The 32-byte trailer's meaning remains unverified and is not described as a verified digest or signature. Commits: `abd9824d`, `8013664f`.
