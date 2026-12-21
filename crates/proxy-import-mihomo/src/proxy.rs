@@ -1874,6 +1874,15 @@ fn valid_amnezia_generator_group(value: &Value, keys: &[&str], version: i64) -> 
     Some(())
 }
 
+fn optional_amnezia_integer(value: &Value, key: &str) -> Option<i64> {
+    match value.get(key) {
+        Some(item) => item
+            .as_i64()
+            .or_else(|| item.as_u64().and_then(|number| i64::try_from(number).ok())),
+        None => Some(0),
+    }
+}
+
 fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
     const ALLOWED: &[&str] = &[
         "version",
@@ -1919,14 +1928,60 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
         return None;
     }
 
-    for key in ["jc", "jmin", "jmax", "s1", "s2", "s3", "s4"] {
-        if value.get(key).is_some_and(|item| {
-            item.as_i64()
-                .or_else(|| item.as_u64().and_then(|number| i64::try_from(number).ok()))
-                .is_none_or(|number| number < 0)
-        }) {
-            return None;
-        }
+    const MAX_AMNEZIA_JUNK_COUNT: i64 = 4096;
+    const MAX_AMNEZIA_JUNK_PACKET_SIZE: i64 = 4096;
+    const MAX_AMNEZIA_SEGMENT_SIZE: i64 = 65_535;
+
+    let junk_count = optional_amnezia_integer(value, "jc")?;
+    let junk_min = optional_amnezia_integer(value, "jmin")?;
+    let junk_max = optional_amnezia_integer(value, "jmax")?;
+    if junk_count < 0
+        || junk_count > MAX_AMNEZIA_JUNK_COUNT
+        || junk_min < 0
+        || junk_min > MAX_AMNEZIA_JUNK_PACKET_SIZE
+        || junk_max < 0
+        || junk_max > MAX_AMNEZIA_JUNK_PACKET_SIZE
+        || junk_min > junk_max
+        || (version != 3 && junk_count > 0 && junk_min == junk_max
+            && junk_max == MAX_AMNEZIA_JUNK_PACKET_SIZE)
+    {
+        return None;
+    }
+
+    let paddings = [
+        optional_amnezia_integer(value, "s1")?,
+        optional_amnezia_integer(value, "s2")?,
+        optional_amnezia_integer(value, "s3")?,
+        optional_amnezia_integer(value, "s4")?,
+    ];
+    if paddings.iter().any(|padding| !(0..=u16::MAX as i64).contains(padding)) {
+        return None;
+    }
+    let message_sizes = [
+        148_i64 + paddings[0],
+        92_i64 + paddings[1],
+        64_i64 + paddings[2],
+        32_i64 + paddings[3],
+    ];
+    if message_sizes
+        .iter()
+        .any(|size| *size >= MAX_AMNEZIA_SEGMENT_SIZE)
+        || (version != 3
+            && message_sizes
+                .iter()
+                .enumerate()
+                .any(|(index, size)| message_sizes[index + 1..].contains(size)))
+    {
+        return None;
+    }
+    if version == 3
+        && value
+            .get("header-protection-key")
+            .and_then(Value::as_str)
+            .is_some_and(|key| !key.is_empty())
+        && paddings.iter().any(|padding| *padding < 12)
+    {
+        return None;
     }
     if value.get("itime").is_some_and(|item| {
         item.as_i64()
@@ -1934,18 +1989,6 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
     }) {
         return None;
     }
-    let jmin = value
-        .get("jmin")
-        .and_then(|item| item.as_i64().or_else(|| item.as_u64().and_then(|number| i64::try_from(number).ok())))
-        .unwrap_or(0);
-    let jmax = value
-        .get("jmax")
-        .and_then(|item| item.as_i64().or_else(|| item.as_u64().and_then(|number| i64::try_from(number).ok())))
-        .unwrap_or(0);
-    if jmin > 0 && jmax > 0 && jmin > jmax {
-        return None;
-    }
-
     let mut magic_headers = [(1_u32, 1_u32), (2, 2), (3, 3), (4, 4)];
     for (index, key) in ["h1", "h2", "h3", "h4"].into_iter().enumerate() {
         if let Some(item) = value.get(key) {
