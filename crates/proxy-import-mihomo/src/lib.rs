@@ -1593,6 +1593,39 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_reality_requires_supported_tls_security_mode() {
+        for (kind, fields) in [
+            (
+                "vless",
+                "uuid: synthetic-id\n    reality-opts: { public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA }\n",
+            ),
+            (
+                "vless",
+                "uuid: synthetic-id\n    tls: true\n    reality-opts: { public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA }\n    shadow-tls-opts: { version: 2, password: synthetic-password }\n",
+            ),
+            (
+                "vmess",
+                "uuid: synthetic-id\n    cipher: auto\n    tls: true\n    reality-opts: { public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA }\n    restls-opts: { password: synthetic-password }\n",
+            ),
+            (
+                "trojan",
+                "password: synthetic-password\n    reality-opts: { public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA }\n    jls-opts: { username: synthetic-user, password: synthetic-password }\n",
+            ),
+            (
+                "ss",
+                "cipher: aes-128-gcm\n    password: synthetic-password\n    reality-opts: { public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA }\n",
+            ),
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-reality-mode\n    type: {kind}\n    server: reality.fixture.invalid\n    port: 443\n    {fields}"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{kind}: {fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{kind}: {fields}");
+        }
+    }
+
+    #[test]
     fn vless_xhttp_options_are_versioned_typed_and_preserved() {
         let valid = r#"proxies:
   - name: vless-xhttp
