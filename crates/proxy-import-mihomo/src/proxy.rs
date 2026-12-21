@@ -1862,7 +1862,7 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
 }
 
 fn valid_wireguard_fields(v: &Value) -> Option<()> {
-    if let Some(amnezia) = v.get("amnezia-wg-option") {
+    if let Some(amnezia) = v.get("amnezia-wg-option").filter(|value| !value.is_null()) {
         valid_amnezia_wg_option(amnezia)?;
     }
     if v
