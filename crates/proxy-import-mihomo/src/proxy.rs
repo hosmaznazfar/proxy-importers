@@ -1544,6 +1544,21 @@ fn valid_ip_prefix(value: &str, expected_v6: Option<bool>) -> bool {
     prefix <= if is_v6 { 128 } else { 32 }
 }
 
+fn parse_allowed_ip_list(value: &Value) -> Option<Vec<String>> {
+    let values = match value {
+        Value::String(value) => value.split(',').map(str::to_owned).collect(),
+        Value::Sequence(values) => values
+            .iter()
+            .map(|value| value.as_str().map(str::to_owned))
+            .collect::<Option<Vec<_>>>()?,
+        _ => return None,
+    };
+    values
+        .iter()
+        .all(|value| valid_ip_prefix(value, None))
+        .then_some(values)
+}
+
 fn valid_allowed_ip(value: &Value) -> bool {
     value
         .as_str()
@@ -1592,6 +1607,7 @@ fn valid_wireguard_fields(v: &Value) -> Option<()> {
             .get("public-key")
             .and_then(Value::as_str)
             .is_none_or(|key| !valid_wireguard_key(key))
+            || v.get("allowed-ips").is_some_and(|value| parse_allowed_ip_list(value).is_none())
         {
             return None;
         }
@@ -1632,11 +1648,11 @@ fn valid_wireguard_fields(v: &Value) -> Option<()> {
         {
             return None;
         }
-        let allowed = peer.get("allowed-ips")?.as_sequence()?;
-        if allowed.is_empty() || allowed.iter().any(|item| !valid_allowed_ip(item)) {
+        let allowed = parse_allowed_ip_list(peer.get("allowed-ips")?)?;
+        if allowed.is_empty() {
             return None;
         }
-        let canonical = serde_json::to_string(allowed).ok()?;
+        let canonical = serde_json::to_string(&allowed).ok()?;
         if !allowed_ip_sets.insert(canonical) {
             return None;
         }
