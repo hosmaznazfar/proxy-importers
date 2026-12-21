@@ -2392,3 +2392,13 @@ This adds source URI compatibility only; it does not certify the destination cor
 | 1498 | Regression | Cover BOM and CRLF in plain lists. |
 | 1499 | Regression | Cover BOM and CRLF inside Base64 subscription. |
 | 1500 | Documentation | Record line-list and Base64 behavior. |
+
+
+## Local compiler-feedback corrections — 2026-12-21
+
+Applied the maintainer's reported compile/Clippy corrections in two focused commits:
+
+- Share-link parser: preserve the optional legacy SOCKS fragment as Option<&str>, import the public DetectionConfidence API used by detection tests, and assert the current DetectionResult.confidence field rather than the removed certainty field. Commit: 99bed0eb.
+- sing-box structured importer: group the HTTP-client version predicate before combining it with the Apple-engine restrictions, and remove the unused ACME DNS-01 local field list. Commit: 4a50819a.
+
+These are compile/API/style corrections only; no format acceptance rules were relaxed. Maintainer verification is pending. Re-run formatting, focused share-link and structured tests, workspace all-target/all-feature tests, and warning-denied workspace Clippy before marking the affected steps verified.
