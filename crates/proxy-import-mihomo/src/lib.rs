@@ -1581,7 +1581,8 @@ mod tests {
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert_eq!(parsed.nodes.len(), 1, "{reality}");
             let node = &parsed.nodes[0];
-            assert!(node.option("security").is_none(), "{reality}");
+            assert_eq!(node.option("security").and_then(serde_json::Value::as_str), Some("tls"), "{reality}");
+            assert!(node.option("pbk").is_none(), "{reality}");
             assert!(
                 node.option_entries.iter().any(|entry| {
                     entry.key == "reality_opts" && entry.value.is_object()
