@@ -1232,7 +1232,8 @@ fn valid_hysteria2_realm_opts(v: &Value) -> Option<()> {
             return None;
         }
     }
-    if !valid_tls_certificate_fingerprint(realm.get("fingerprint")) {
+    let realm_enabled = realm.get("enable").and_then(Value::as_bool) == Some(true);
+    if realm_enabled && !valid_tls_certificate_fingerprint(realm.get("fingerprint")) {
         return None;
     }
     if realm.get("enable").is_some_and(|value| !value.is_bool())
@@ -1252,7 +1253,9 @@ fn valid_hysteria2_realm_opts(v: &Value) -> Option<()> {
     {
         return None;
     }
-    valid_client_certificate_pair(realm)?;
+    if realm_enabled {
+        valid_client_certificate_pair(realm)?;
+    }
     Some(())
 }
 
