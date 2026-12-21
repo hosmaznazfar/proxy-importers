@@ -2459,7 +2459,7 @@ Scope: complete a source-backed audit of the existing NapsternetV NPVS Gen-1/Gen
 | 1509 | Gen-1 AAD | Confirm header bytes are authenticated as associated data. |
 | 1510 | Gen-1 password | Cover wrong-password and authentication failure behavior without exposing secrets. |
 | 1511 | Gen-2 metadata version | Reject unknown metadata versions before key derivation. |
-| 1512 | Gen-2 key method | Support only creator-passphrase method 1 with a specific diagnostic for method 2. |
+| 1512 | Gen-2 key method | Support only creator-passphrase method 1; distinguish method 0 recipient-private-key and method 2 AppKey diagnostics. |
 | 1513 | Recipient table | Validate count, fixed record size and all offset arithmetic. |
 | 1514 | Gen-2 KDF | Validate PBKDF2 iteration and salt constraints. |
 | 1515 | Gen-2 wrapped key | Validate wrapped DEK framing and authentication. |
@@ -2480,3 +2480,8 @@ Scope: complete a source-backed audit of the existing NapsternetV NPVS Gen-1/Gen
 | 1530 | Regression/docs | Add missing synthetic positive/negative/boundary tests and update matrix/status/research notes. |
 
 The audit must distinguish format facts from implementation assumptions. Any unresolved signature/digest semantics remain explicitly unsupported; do not silently discard or claim verification of them.
+
+
+### Step 52 progress — NPVS unlock-method distinction (2026-12-21)
+
+Pinned the maintained MIT NPVS developer guide at commit `7c2c37460eef62aa3ead5c8b5025eb577d816be4`. Its Gen-2 v5 method byte is 0 for recipient-private-key, 1 for creator passphrase, and 2 for AppKey. The importer supports method 1 only; method 0 and 2 now have distinct diagnostics and cannot trigger password fallback. Implementation/test commit: `4f1669a5`. This is one targeted increment in Steps 1501–1530; remaining structural and cryptographic audit checks are still in progress.
