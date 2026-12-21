@@ -4209,24 +4209,54 @@ mod tests {
     }
 
     #[test]
-    fn mihomo_client_tls_fingerprint_values_follow_documented_enum() {
-        for fingerprint in [
-            "chrome", "firefox", "safari", "iOS", "android", "edge", "360", "qq", "random",
-        ] {
+    fn mihomo_client_tls_fingerprint_values_match_upstream_utls_map() {
+        let valid = [
+            ("chrome", "chrome", Some("chrome")),
+            ("firefox", "firefox", Some("firefox")),
+            ("safari", "safari", Some("safari")),
+            ("ios", "ios", Some("ios")),
+            ("android", "android", Some("android")),
+            ("edge", "edge", Some("edge")),
+            ("360", "360", Some("360")),
+            ("qq", "qq", Some("qq")),
+            ("random", "random", Some("random")),
+            ("chrome120", "chrome120", Some("chrome120")),
+            ("firefox120", "firefox120", Some("firefox120")),
+            ("safari16", "safari16", Some("safari16")),
+            ("chrome_psk", "chrome_psk", Some("chrome_psk")),
+            (
+                "chrome_psk_shuffle",
+                "chrome_psk_shuffle",
+                Some("chrome_psk_shuffle"),
+            ),
+            (
+                "chrome_padding_psk_shuffle",
+                "chrome_padding_psk_shuffle",
+                Some("chrome_padding_psk_shuffle"),
+            ),
+            ("chrome_pq", "chrome_pq", Some("chrome_pq")),
+            ("chrome_pq_psk", "chrome_pq_psk", Some("chrome_pq_psk")),
+            ("randomized", "randomized", Some("randomized")),
+            ("empty", r#""""#, None),
+            ("none", "none", None),
+            ("null", "null", None),
+        ];
+        for (label, yaml_value, expected) in valid {
             let yaml = format!(
-                "proxies:\n  - name: fingerprint\n    type: vless\n    server: tls.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    client-fingerprint: {fingerprint}\n"
+                "proxies:\n  - name: fingerprint\n    type: vless\n    server: tls.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    client-fingerprint: {yaml_value}\n"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
-            assert_eq!(parsed.nodes.len(), 1, "{fingerprint}");
-            assert!(parsed.skipped.is_empty(), "{fingerprint}");
+            assert_eq!(parsed.nodes.len(), 1, "{label}");
+            assert!(parsed.skipped.is_empty(), "{label}");
             assert_eq!(
                 parsed.nodes[0]
                     .option("fp")
                     .and_then(serde_json::Value::as_str),
-                Some(fingerprint)
+                expected,
+                "{label}"
             );
         }
-        for fingerprint in ["unknown", "Chrome", "randomized"] {
+        for fingerprint in ["unknown", "Chrome", "iOS", "chrome121"] {
             let yaml = format!(
                 "proxies:\n  - name: invalid-fingerprint\n    type: vless\n    server: tls.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    client-fingerprint: {fingerprint}\n"
             );
@@ -4234,7 +4264,20 @@ mod tests {
             assert!(parsed.nodes.is_empty(), "{fingerprint}");
             assert_eq!(parsed.skipped.len(), 1, "{fingerprint}");
         }
+        let unsupported = r#"proxies:
+  - name: unsupported-client-fingerprint
+    type: hysteria
+    server: tls.fixture.invalid
+    port: 443
+    up: 10 Mbps
+    down: 50 Mbps
+    client-fingerprint: chrome
+"#;
+        let parsed = parse_profile_detailed(unsupported).unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
     }
+
 
     #[test]
     fn mihomo_common_tls_name_and_client_certificate_pair_are_validated() {
