@@ -1369,6 +1369,8 @@ mod tests {
     ip: 10.0.0.2/32
     ipv6: fd00::2/128
     private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    pre-shared-key: invalid-base64!
+    reserved: [1, 2]
     peers:
       - server: peer-one.fixture.invalid
         port: 51820
