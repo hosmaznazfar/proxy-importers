@@ -916,7 +916,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
             if let Some(support) = reality.get("support-x25519mlkem768") {
                 push_option(&mut entries, "support-x25519mlkem768", support);
             }
-            push_string_option(&mut entries, "fp", v.get("client-fingerprint"));
+            push_client_fingerprint(&mut entries, v.get("client-fingerprint"));
         } else {
             // Mihomo's RealityOptions.Parse returns no config when public-key
             // is empty. Preserve the inert source object without advertising
