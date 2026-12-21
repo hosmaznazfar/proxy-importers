@@ -2706,7 +2706,7 @@ This batch audits the v1.19.34 HTTP, HTTP/2, gRPC and WebSocket option structs a
 | M4-06 | HTTP * request target is admitted only with OPTIONS | Implemented; local verification pending |
 | M4-07 | HTTP header-map count and token-name validation | Implemented; local verification pending |
 | M4-08 | HTTP header scalar and string-sequence value forms | Implemented; local verification pending |
-| M4-09 | Empty header value lists are inert; null maps/lists use source defaults | Implemented; local verification pending |
+| M4-09 | Empty header value lists are inert; null option objects/maps/lists use source defaults | Implemented; local verification pending |
 | M4-10 | HTTP header values reject CR/LF/control injection and oversized values | Implemented; local verification pending |
 | M4-11 | HTTP Host values validate host/port syntax while allowing IDN | Implemented; local verification pending |
 | M4-12 | Preserve complete HTTP options and ordered path/header value arrays | Implemented; local verification pending |
