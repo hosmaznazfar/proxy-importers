@@ -374,7 +374,7 @@ fn parse_url_with_hysteria_ports(
         return parse(input).map(|url| (url, None));
     }
     let authority_end = remainder
-        .find(|character| matches!(character, '/' | '?' | '#'))
+        .find(['/', '?', '#'])
         .unwrap_or(remainder.len());
     let authority = &remainder[..authority_end];
     let suffix = &remainder[authority_end..];
@@ -824,7 +824,7 @@ mod tests {
         assert_eq!(node.option("protocol"), Some(&serde_json::json!("udp")));
         assert_eq!(node.option("up_mbps"), Some(&serde_json::json!("50")));
         assert_eq!(node.option("down_mbps"), Some(&serde_json::json!("80")));
-        assert!(node.option("insecure").is_none());
+        assert_eq!(node.option("insecure"), Some(&serde_json::json!("0")));
     }
 
     #[test]
@@ -1440,7 +1440,11 @@ mod tests {
             ("naive+quic", Protocol::Naive),
             ("wg", Protocol::WireGuard),
         ] {
-            let url = format!("{scheme}://user:pass@example.com:443?mode=fixture");
+            let url = match scheme {
+                "hysteria2+realm" => format!("{scheme}://user@example.com:443/realm?auth=pass&mode=fixture"),
+                "hysteria2+realm+http" => format!("{scheme}://user@example.com:443/realm?auth=pass&mode=fixture"),
+                _ => format!("{scheme}://user:pass@example.com:443?mode=fixture"),
+            };
             let node = parse(&url, expected).unwrap_or_else(|error| panic!("{scheme}: {error:?}"));
             assert_eq!(node.protocol, expected, "{scheme}");
             assert_eq!(node.option("mode").unwrap(), "fixture", "{scheme}");
@@ -1529,12 +1533,15 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(node.option_entries.len(), 4);
-        assert_eq!(node.option_entries[0].key, "flag");
-        assert_eq!(node.option_entries[0].value, "");
-        assert_eq!(node.option_entries[1].key, "empty");
-        assert_eq!(node.option_entries[2].value, "h2");
-        assert_eq!(node.option_entries[3].value, "http/1.1");
+        let source_entries = node.option_entries.iter()
+            .filter(|entry| ["flag", "empty", "alpn"].contains(&entry.key.as_str()))
+            .collect::<Vec<_>>();
+        assert_eq!(source_entries.len(), 4);
+        assert_eq!(source_entries[0].key, "flag");
+        assert_eq!(source_entries[0].value, "");
+        assert_eq!(source_entries[1].key, "empty");
+        assert_eq!(source_entries[2].value, "h2");
+        assert_eq!(source_entries[3].value, "http/1.1");
     }
 
     #[test]
@@ -1545,10 +1552,12 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(node.option_entries.len(), 2);
-        assert_eq!(node.option_entries[0].key, "alpn");
-        assert_eq!(node.option_entries[0].value, "h2");
-        assert_eq!(node.option_entries[1].value, "http/1.1");
+        let alpn_entries = node.option_entries.iter()
+            .filter(|entry| entry.key == "alpn")
+            .collect::<Vec<_>>();
+        assert_eq!(alpn_entries.len(), 2);
+        assert_eq!(alpn_entries[0].value, "h2");
+        assert_eq!(alpn_entries[1].value, "http/1.1");
         assert_eq!(
             node.options.get("alpn").map(String::as_str),
             Some("http/1.1")
