@@ -1336,3 +1336,37 @@ The gun client uses MaxConnections and MinStreams when max-connections is positi
 ### Unsupported fields and nulls
 
 The v1.19.34 VMess option struct has no http-upgrade-opts field and no httpupgrade transport case. The importer archives that unknown extension opaquely but does not manufacture a transport. Null option objects and scalar/map/slice fields are treated as zero/nil defaults where Go's struct decoder does so; raw source objects remain available alongside normalized projections.
+
+
+## 45. Mihomo v1.19.34 certificate pins, uTLS profiles and client-certificate activation
+
+Pinned sources:
+
+- https://github.com/MetaCubeX/mihomo/blob/v1.19.34/component/ca/config.go
+- https://github.com/MetaCubeX/mihomo/blob/v1.19.34/component/tls/utls.go
+- https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/vmess.go
+- https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/vless.go
+- https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/trojan.go
+- https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/hysteria.go
+- https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/hysteria2.go
+- https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/tuic.go
+- https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/anytls.go
+- https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/trusttunnel.go
+
+### Certificate fingerprint
+
+The source certificate Fingerprint is a server-certificate SHA-256 pin, not a browser/uTLS profile. NewFingerprintVerifier removes all colon characters, trims outer whitespace, hex-decodes the result and requires exactly 32 bytes. Empty string means no pin. Browser profile names such as chrome are not valid certificate pins. The importer mirrors the byte-length and decoding contract while retaining the original field value.
+
+The top-level pin is active for VMess/VLESS only when TLS is enabled. Trojan, Hysteria v1/v2, TUIC, AnyTLS and TrustTunnel construct TLS and use their source pin fields. Hysteria2 RealmOpts has its own fingerprint, but its TLS configuration is created only when RealmOpts.Enable is true. XHTTP DownloadSettings fingerprint is active only when DownloadSettings.TLS is true.
+
+### Client fingerprint
+
+ClientFingerprint selects a uTLS ClientHello profile and is independent from the certificate pin. GetFingerprint treats empty and none as disabled, handles random specially, and then performs an exact registry lookup. The v1.19.34 registry includes chrome, firefox, safari, ios, android, edge, 360, qq, chrome120, firefox120, safari16, chrome_psk, chrome_psk_shuffle, chrome_padding_psk_shuffle, chrome_pq, chrome_pq_psk and randomized. The lookup is case-sensitive; ios is valid while iOS is not. Deprecated entries remain accepted because they remain in the tagged source map.
+
+Top-level ClientFingerprint is consumed by VMess/VLESS when TLS is enabled, by Trojan/AnyTLS/TrustTunnel TLS, by Snell shadow-tls/restls/jls obfs modes, and by Shadowsocks shadow-tls/restls/jls plugins. Other source-supported but inactive contexts preserve the raw value without projecting an active fp option. XHTTP DownloadSettings has its own ClientFingerprint field, gated by its TLS boolean.
+
+### Client certificate material and unsupported CA fields
+
+The source TLS key-pair loader uses a certificate/key pair only when material is supplied. Both empty/null values mean no client certificate; one-sided material is invalid when the TLS context is active. Values may be file paths or inline PEM. The importer checks pairing and types but deliberately does not read local paths or attempt certificate/key parsing.
+
+Hysteria2Option has no per-proxy ca or ca-str fields in v1.19.34, just as HysteriaOption does not. These fields are rejected rather than presented as working per-proxy CA configuration.
