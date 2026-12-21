@@ -2402,7 +2402,6 @@ mod tests {
       h1: "100-200"
       h2: 300
       s3: 10
-      i1: "synthetic-i1"
 "#;
         let parsed = parse_profile_detailed(version_two).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
