@@ -797,18 +797,29 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         }
     }
     if let Some(reality) = v.get("reality-opts") {
-        entries.retain(|entry| entry.key != "security");
-        entries.push(OptionEntry {
-            key: "security".into(),
-            value: JsonValue::String("reality".into()),
-        });
-        push_string_option(&mut entries, "pbk", reality.get("public-key"));
-        push_string_option(&mut entries, "sid", reality.get("short-id"));
-        push_string_option(&mut entries, "sni", reality.get("servername"));
-        if let Some(support) = reality.get("support-x25519mlkem768") {
-            push_option(&mut entries, "support-x25519mlkem768", support);
+        if reality
+            .get("public-key")
+            .and_then(Value::as_str)
+            .is_some_and(|key| !key.is_empty())
+        {
+            entries.retain(|entry| entry.key != "security");
+            entries.push(OptionEntry {
+                key: "security".into(),
+                value: JsonValue::String("reality".into()),
+            });
+            push_string_option(&mut entries, "pbk", reality.get("public-key"));
+            push_string_option(&mut entries, "sid", reality.get("short-id"));
+            push_string_option(&mut entries, "sni", reality.get("servername"));
+            if let Some(support) = reality.get("support-x25519mlkem768") {
+                push_option(&mut entries, "support-x25519mlkem768", support);
+            }
+            push_string_option(&mut entries, "fp", v.get("client-fingerprint"));
+        } else {
+            // Mihomo's RealityOptions.Parse returns no config when public-key
+            // is empty. Preserve the inert source object without advertising
+            // REALITY as the active security mode to downstream adapters.
+            push_option(&mut entries, "reality_opts", reality);
         }
-        push_string_option(&mut entries, "fp", v.get("client-fingerprint"));
     }
     if let Some(http) = v.get("http-opts") {
         if v.get("network").and_then(Value::as_str) != Some("http")
