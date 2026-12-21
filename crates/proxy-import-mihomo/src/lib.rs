@@ -1573,6 +1573,25 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_empty_reality_options_are_preserved_without_enabling_reality() {
+        for reality in ["{}", "{ short-id: a1b2 }", "{ public-key: '' }"] {
+            let yaml = format!(
+                "proxies:\n  - name: inert-reality\n    type: vless\n    server: reality.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    tls: true\n    reality-opts: {reality}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert_eq!(parsed.nodes.len(), 1, "{reality}");
+            let node = &parsed.nodes[0];
+            assert!(node.option("security").is_none(), "{reality}");
+            assert!(
+                node.option_entries.iter().any(|entry| {
+                    entry.key == "reality_opts" && entry.value.is_object()
+                }),
+                "{reality}"
+            );
+        }
+    }
+
+    #[test]
     fn vless_xhttp_options_are_versioned_typed_and_preserved() {
         let valid = r#"proxies:
   - name: vless-xhttp
