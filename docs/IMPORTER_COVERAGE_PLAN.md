@@ -2732,3 +2732,47 @@ This batch audits the v1.19.34 HTTP, HTTP/2, gRPC and WebSocket option structs a
 Explicit null option objects and scalar/map/slice fields are treated as their Go zero values where the source does so. The complete raw HTTP/WS/gRPC/H2 option objects are retained, while normalized projections omit null scalar values. Batch 4 implementation commits: 342db88d, 303010bf, bca12e39, 2f36aad5, e6d7b5ba, 9cbca7a0, 14b9483b, a943ce5a, 1f62dd4e, 268d463e, 887ec344, 866bd7f1, 739ca3c3, 5ecb4b54, ed56acd9, 414f6546, 23fb5a44, c3ebfa2d, 9a8393a5, 7e1fdcb3, 15c39f77, 6b33d68e, 24e3684a, 87cc6600, 0ce1021f, c2996eb1, 61049626, e1587e9e, 4b10721e, 6a2e253a, 0e403efb.
 
 M4 implementation is complete at code/documentation level. Focused tests, fmt, full workspace tests, warning-denied Clippy and native Mihomo validation remain pending maintainer execution.
+
+
+## Mihomo-only completion batch 5 — 30 TLS identity and certificate checks
+
+This batch audits the distinction between the server-certificate SHA-256 pin (fingerprint) and the uTLS ClientHello profile (client-fingerprint), then follows the source TLS activation gates rather than validating dormant fields as if they were active.
+
+| Check | Coverage | Status |
+|---|---|---|
+| M5-01 | Keep certificate fingerprint and client-fingerprint as distinct source fields | Implemented; local verification pending |
+| M5-02 | Empty/null certificate fingerprint means no certificate pin | Implemented; local verification pending |
+| M5-03 | Trim outer whitespace using source behavior | Implemented; local verification pending |
+| M5-04 | Remove colon separators before decoding | Implemented; local verification pending |
+| M5-05 | Require exactly 32 decoded SHA-256 bytes / 64 hex digits | Implemented; local verification pending |
+| M5-06 | Accept upper- and lower-case hexadecimal | Implemented; local verification pending |
+| M5-07 | Reject malformed hexadecimal | Implemented; local verification pending |
+| M5-08 | Reject short and overlong certificate pins | Implemented; local verification pending |
+| M5-09 | Reject whitespace-only and colon-only non-empty pin values | Implemented; local verification pending |
+| M5-10 | Reject browser profile labels such as chrome as certificate pins | Implemented; local verification pending |
+| M5-11 | Validate VLESS certificate pins only when TLS is enabled | Implemented; local verification pending |
+| M5-12 | Validate VMess certificate pins only when TLS is enabled | Implemented; local verification pending |
+| M5-13 | Preserve but do not activate malformed VLESS/VMess TLS fields when TLS is disabled | Implemented; local verification pending |
+| M5-14 | Validate always-active Trojan certificate pins | Implemented; local verification pending |
+| M5-15 | Validate Hysteria v1 certificate pins | Implemented; local verification pending |
+| M5-16 | Validate Hysteria2 certificate pins | Implemented; local verification pending |
+| M5-17 | Validate TUIC certificate pins | Implemented; local verification pending |
+| M5-18 | Validate AnyTLS certificate pins | Implemented; local verification pending |
+| M5-19 | Validate TrustTunnel certificate pins | Implemented; local verification pending |
+| M5-20 | Validate Hysteria2 realm fingerprint/client-certificate fields only when realm Enable is true | Implemented; local verification pending |
+| M5-21 | Validate XHTTP download fingerprint/client-fingerprint/client-certificate fields only when download TLS is true | Implemented; local verification pending |
+| M5-22 | Reject unsupported Hysteria2 per-proxy ca and ca-str fields | Implemented; local verification pending |
+| M5-23 | Empty, null and none client-fingerprint values disable uTLS profile selection | Implemented; local verification pending |
+| M5-24 | Match the source's case-sensitive profile names, including lowercase ios | Implemented; local verification pending |
+| M5-25 | Accept source profiles chrome120, firefox120 and safari16 | Implemented; local verification pending |
+| M5-26 | Retain deprecated-but-still-mapped PSK/PQ client profile names | Implemented; local verification pending |
+| M5-27 | Preserve the distinct random and randomized source behaviors | Implemented; local verification pending |
+| M5-28 | Normalize weakly typed numeric 360 and 360.0 to the source string 360 | Implemented; local verification pending |
+| M5-29 | Apply client-fingerprint only in active TLS contexts: VLESS/VMess TLS, Trojan/AnyTLS/TrustTunnel, Snell TLS obfs modes, and Shadowsocks shadow-tls/restls/jls plugins | Implemented; local verification pending |
+| M5-30 | Match client-certificate pair semantics: null/empty pairs are unset; one-sided pairs fail only when the corresponding TLS context is active | Implemented; local verification pending |
+
+The certificate pin validator follows component/ca/config.go. The client profile allowlist follows component/tls/utls.go. Inactive VLESS/VMess, Hysteria2 realm and XHTTP download TLS fields remain preserved without being treated as active TLS configuration. Client certificate paths/PEM remain opaque: the importer checks pair semantics but does not read local files or parse certificates.
+
+M5 implementation commits: d052655c, 64c8dcbe, 6053587a, d54a7397, f6ebef3d, 44985238, 9e8bf0d4, 1cfd009a, 86ad5704, 4475849e, f683e8ed, 0f8e374f, 273dd2ec, ae4ff754, 624363f1, 8e6a125f, 31c7ab57, 4542abb8, 0d398c38, f11eee65, eeeb4c72, 22b6c9e4, 872a92a3, 05b7ee26, a756b69c, 52d11541, ce4126f3, 67df855e, 1d524a33, f7ec233e, 0e658607, 2dfdf80f.
+
+M5 implementation is complete at code/documentation level. Focused tests, fmt, full workspace tests, warning-denied Clippy and native Mihomo validation remain pending maintainer execution.
