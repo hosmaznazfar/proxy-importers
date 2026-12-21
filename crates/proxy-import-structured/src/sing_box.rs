@@ -3588,13 +3588,12 @@ fn valid_singbox_http_client_options(value: Option<&Value>) -> bool {
         .iter()
         .any(|key| value.get(*key).is_some());
 
-    match version {
+    (match version {
         1 => !has_http2_fields && !has_quic_fields,
         2 => !has_quic_fields,
         3 => true,
         _ => false,
-    }
-    &&if value.get("engine").and_then(Value::as_str) == Some("apple") {
+    }) && if value.get("engine").and_then(Value::as_str) == Some("apple") {
         value.get("version").is_none()
             && value.get("disable_version_fallback").is_none()
             && !has_http2_fields
@@ -4226,14 +4225,6 @@ fn valid_singbox_acme_dns01(value: Option<&Value>) -> bool {
         return true;
     };
     let provider = value.get("provider").and_then(Value::as_str);
-    let common = [
-        "provider",
-        "ttl",
-        "propagation_delay",
-        "propagation_timeout",
-        "resolvers",
-        "override_domain",
-    ];
     let common_valid = ["ttl", "propagation_delay", "propagation_timeout"]
         .iter()
         .all(|key| valid_go_duration(value.get(*key)))
