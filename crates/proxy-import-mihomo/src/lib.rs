@@ -1405,6 +1405,8 @@ mod tests {
             "port: 0",
             "port: 65536",
             "public-key: ''",
+            "public-key: invalid-base64!",
+            "pre-shared-key: invalid-base64!",
             "allowed-ips: []",
             "reserved: [1, 2]",
             "reserved: [1, 2, 256]",
@@ -2327,6 +2329,22 @@ mod tests {
         let parsed = parse_profile_detailed(wrong_protocol).unwrap();
         assert!(parsed.nodes.is_empty());
         assert_eq!(parsed.skipped.len(), 1);
+    }
+
+    #[test]
+    fn mihomo_wireguard_simplified_keys_require_32_byte_standard_base64() {
+        for field in [
+            "private-key: invalid-base64!",
+            "public-key: invalid-base64!",
+            "pre-shared-key: invalid-base64!",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-wg-key\n    type: wireguard\n    server: wg.fixture.invalid\n    port: 51820\n    private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n    public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n    ip: 10.0.0.2/32\n    {field}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{field}");
+            assert_eq!(parsed.skipped.len(), 1, "{field}");
+        }
     }
 
     #[test]
