@@ -416,22 +416,22 @@ Append one entry for each meaningful implementation commit. Record the repositor
 | 2026-12-20 | Step 44 | Require enabled TLS for Mihomo `jls-opts`; validate its exact username/password fields and reject empty credentials/unknown keys | `4dd7462a`, `25aab06d` | Based on the official TLS configuration reference; no JLS runtime behavior is implied. Maintainer verification pending. |
 
 
-| 2026-12-20 | Step 45 | Admit Mihomo `tlsmirror-opts` only for VMess with TLS enabled; require a Base64 32-byte primary key and allowlist documented top-level fields | `8ff918d7`, `3c399638` | Based on official TLSMirror docs; nested timing/padding/enrolment/traffic-generator semantics remain pending. Maintainer verification pending. |
+| 2026-12-20 | Step 45 | Admit Mihomo `tlsmirror-opts` only for VMess with TLS enabled; require a Base64 32-byte primary key and allowlist documented top-level fields | `8ff918d7`, `3c399638` | Based on official TLSMirror docs; nested timing/padding/enrolment/traffic-generator semantics are implemented in Mihomo completion batch 3. Local verification pending. |
 
 
-| 2026-12-20 | Step 46 | Validate TLSMirror explicit-nonce-ciphersuites as a bounded uint16 sequence and sequence-watermarking-enabled as boolean | `d6d1dde6`, `68850c42` | Based on the official TLSMirror field reference; no TLS carrier or watermark runtime behavior implied. Maintainer verification pending. |
+| 2026-12-20 | Step 46 | Validate TLSMirror explicit-nonce-ciphersuites as a bounded uint16 sequence and sequence-watermarking-enabled as boolean | `d6d1dde6`, `68850c42` | Based on the official TLSMirror field reference; batch 3 adds source-compatible validation and complete option preservation. Local verification pending. |
 
 
-| 2026-12-20 | Step 47 | Validate TLSMirror nanosecond timing object, transport-layer-padding boolean, and connection-enrolment outbound tag strings | `b5cf99bc`, `3a978115` | Based on official TLSMirror nested-field documentation; timing behavior and outbound references are not executed/resolved. Maintainer verification pending. |
+| 2026-12-20 | Step 47 | Validate TLSMirror nanosecond timing object, transport-layer-padding boolean, and connection-enrolment outbound tag strings | `b5cf99bc`, `3a978115` | Based on official TLSMirror nested-field documentation; batch 3 validates timing bounds and enrolment tags without executing timing or resolving outbound references. Local verification pending. |
 
 
-| 2026-12-20 | Step 48 | Add Mihomo `http-opts` schema validation for method/path/header types, enforce `network: http`, and preserve the structured object | `2221acd4`, `e7158d12` | Based on official transport configuration examples; destination transport behavior is not implied. Maintainer verification pending. |
+| 2026-12-20 | Step 48 | Add Mihomo `http-opts` schema validation for method/path/header types, enforce `network: http`, and preserve the structured object | `2221acd4`, `e7158d12` | Based on HTTPOptions and its runtime request builder; batch 4 adds method/path/header/Host edge cases and null/default semantics. Local verification pending. |
 
 
-| 2026-12-20 | Step 49 | Extend Mihomo gRPC options with user-agent, ping interval and bounded connection/stream counts; preserve source max-connections/min-streams/max-streams precedence and require network grpc | `5431eefe`, `2f2acf03` | Based on official transport configuration docs. The complete object is preserved; max-streams is selected only when max-connections is not positive; no gRPC runtime behavior implied. Maintainer verification pending. |
+| 2026-12-20 | Step 49 | Extend Mihomo gRPC options with user-agent, ping interval and bounded connection/stream counts; preserve source max-connections/min-streams/max-streams precedence and require network grpc | `5431eefe`, `2f2acf03` | Based on GrpcOptions and the v1.19.34 gun client. Batch 4 preserves max-connections/min-streams/max-streams precedence, rejects grpc-mode and validates user-agent/ping bounds. Local verification pending. |
 
 
-| 2026-12-20 | Step 50 | Expand Mihomo WebSocket schema: preserve arbitrary typed headers, normalize Host, mirror path-query ed override; validate early-data bounds and header name, and retain both HTTP-upgrade booleans | `19b4022b`, `537f7b6f` | Based on official transport configuration docs; transport negotiation is not tested. Maintainer verification pending. |
+| 2026-12-20 | Step 50 | Expand Mihomo WebSocket schema: preserve arbitrary typed headers, normalize Host, mirror path-query ed override; validate early-data bounds and header name, and retain both HTTP-upgrade booleans | `19b4022b`, `537f7b6f` | Based on WebsocketConfig and StreamWebsocketConn. Batch 4 requires network ws and mirrors the path-query ed override while preserving raw options. Local verification pending. |
 
 
 | 2026-12-20 | Step 26 | Mihomo VLESS-only XHTTP schema: typed mode, receive-buffer and headers; reject VMess XHTTP | `13f1a529`, `06e0988d`, `5f9285f9`, `4f3368dc` | Maintainer reports focused regression, structured importer tests, formatting, full workspace tests and warning-denied Clippy passed. Verified. |
