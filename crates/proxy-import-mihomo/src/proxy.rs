@@ -1777,14 +1777,16 @@ fn valid_http_options(value: &Value) -> bool {
             let is_host = name.eq_ignore_ascii_case("host");
             let valid_values = match item {
                 Value::String(value) => {
-                    valid_http_header_value(value)
+                    value.len() <= 8192
+                        && valid_http_header_value(value)
                         && (!is_host || valid_http_host_header(value))
                 }
                 Value::Sequence(values) => {
                     values.len() <= 256
                         && values.iter().all(|value| {
                             value.as_str().is_some_and(|value| {
-                                valid_http_header_value(value)
+                                value.len() <= 8192
+                                    && valid_http_header_value(value)
                                     && (!is_host || valid_http_host_header(value))
                             })
                         })
