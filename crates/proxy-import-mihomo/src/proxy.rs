@@ -1723,6 +1723,8 @@ fn decode_form_component(value: &str) -> Option<String> {
 }
 
 fn encode_form_component(value: &str) -> String {
+    use std::fmt::Write as _;
+
     let mut encoded = String::with_capacity(value.len());
     for byte in value.bytes() {
         if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~') {
@@ -1730,7 +1732,6 @@ fn encode_form_component(value: &str) -> String {
         } else if byte == b' ' {
             encoded.push('+');
         } else {
-            use std::fmt::Write as _;
             let _ = write!(encoded, "%{byte:02X}");
         }
     }
