@@ -3081,6 +3081,31 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_websocket_resource_limits_are_enforced() {
+        let many_headers = (0..257)
+            .map(|index| format!("        X-Test-{index}: value\n"))
+            .collect::<String>();
+        let long_path = format!("      path: /{}\n", "x".repeat(4096));
+        let long_header_value = format!(
+            "      headers:\n        X-Test: {}\n",
+            "x".repeat(8193)
+        );
+        let cases = [
+            ("many-ws-headers", format!("      headers:\n{many_headers}")),
+            ("long-ws-path", long_path),
+            ("long-ws-header", long_header_value),
+        ];
+        for (name, fields) in cases {
+            let yaml = format!(
+                "proxies:\n  - name: {name}\n    type: vmess\n    server: ws.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    network: ws\n    ws-opts:\n{fields}"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{name}");
+            assert_eq!(parsed.skipped.len(), 1, "{name}");
+        }
+    }
+
+    #[test]
     fn mihomo_grpc_extended_options_are_typed_and_preserved() {
         let valid = r#"proxies:
   - name: grpc-extended
