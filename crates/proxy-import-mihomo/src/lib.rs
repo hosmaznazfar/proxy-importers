@@ -671,6 +671,7 @@ mod tests {
     version: 4
     udp: true
     reuse: true
+    client-fingerprint: not-active-for-this-obfs
     obfs-opts:
       mode: tls
       host: snell.fixture.invalid
@@ -681,6 +682,7 @@ mod tests {
     psk: synthetic-psk
     version: 6
     mode: unsafe-raw
+    client-fingerprint: chrome
     obfs-opts:
       mode: shadow-tls
       host: snell6.fixture.invalid
@@ -692,6 +694,7 @@ mod tests {
     server: restls.fixture.invalid
     port: 443
     psk: synthetic-psk
+    client-fingerprint: chrome
     obfs-opts:
       mode: restls
       host: restls.fixture.invalid
@@ -703,6 +706,7 @@ mod tests {
     server: jls.fixture.invalid
     port: 443
     psk: synthetic-psk
+    client-fingerprint: chrome
     obfs-opts:
       mode: jls
       host: jls.fixture.invalid
@@ -721,6 +725,16 @@ mod tests {
         assert!(parsed.skipped.is_empty());
         assert_eq!(parsed.nodes[0].option("version").unwrap(), "4");
         assert_eq!(parsed.nodes[0].option("obfs_mode").unwrap(), "tls");
+        assert!(parsed.nodes[0].option("fp").is_none());
+        assert_eq!(
+            parsed.nodes[0]
+                .option("client-fingerprint")
+                .and_then(serde_json::Value::as_str),
+            Some("not-active-for-this-obfs")
+        );
+        assert_eq!(parsed.nodes[1].option("fp").unwrap(), "chrome");
+        assert_eq!(parsed.nodes[2].option("fp").unwrap(), "chrome");
+        assert_eq!(parsed.nodes[3].option("fp").unwrap(), "chrome");
         assert_eq!(parsed.nodes[1].option("snell_mode").unwrap(), "unsafe-raw");
         assert_eq!(parsed.nodes[1].option("obfs_version").unwrap(), "2");
         assert_eq!(
