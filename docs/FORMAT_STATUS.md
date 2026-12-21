@@ -758,3 +758,14 @@ Activation follows the source contexts: VLESS/VMess only when TLS is enabled; Tr
 Implementation commits: d052655c, 64c8dcbe, 6053587a, d54a7397, f6ebef3d, 44985238, 9e8bf0d4, 1cfd009a, 86ad5704, 4475849e, f683e8ed, 0f8e374f, 273dd2ec, ae4ff754, 624363f1, 8e6a125f, 31c7ab57, 4542abb8, 0d398c38, f11eee65, eeeb4c72, 22b6c9e4, 872a92a3, 05b7ee26, a756b69c, 52d11541, ce4126f3, 67df855e, 1d524a33, f7ec233e, 0e658607, 2dfdf80f.
 
 M5 implementation is complete at code/documentation level. Maintainer-side focused tests, formatting, full workspace tests, warning-denied Clippy and native Mihomo validation remain pending.
+
+
+## Mihomo Shadowsocks v2ray/gost plugin coverage — batch 6 — 2026-12-21
+
+Added source-compatible v2ray-plugin and gost-plugin handling. Both require explicit websocket mode, default Host to bing.com and Mux to true, and activate certificate fingerprint/client-certificate/ECH semantics only when TLS is enabled. v2ray-only HTTP-upgrade flags are validated and rejected on gost-plugin. Header maps are bounded and checked for invalid names and CR/LF. The full source plugin-opts object is now retained as plugin_opts alongside the normalized plugin string.
+
+The source's weak integer/unsigned-to-bool conversion is mirrored for plugin flags and ECH enable. String and float boolean coercion is rejected, matching the tagged structure decoder. Text fields remain canonical strings as a deliberate stricter importer boundary.
+
+Implementation commits: a359e142, 21454592, 81cbca8e, d4c634f3, 6cf1b480, 06141a40, 6cbf70d5, 5cb2d9af.
+
+M6 implementation is complete at code/documentation level. Maintainer-side focused tests, formatting, full workspace tests, warning-denied Clippy and native Mihomo validation remain pending.
