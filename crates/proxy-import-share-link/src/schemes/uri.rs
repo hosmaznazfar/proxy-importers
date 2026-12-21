@@ -16,14 +16,15 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
         .filter(|host| !host.is_empty())
         .ok_or(ParseError::MissingServerOrPort)?
         .to_ascii_lowercase();
-    let port = url
-        .port_or_known_default()
-        .or_else(|| match url.scheme() {
-            "naive+https" | "naive+quic" | "hysteria2" | "hy2" | "hysteria2+realm" | "anytls" => Some(443),
-            "hysteria2+realm+http" => Some(80),
-            _ => None,
-        })
-        .ok_or(ParseError::MissingServerOrPort)?;
+    let port =
+        url.port_or_known_default()
+            .or_else(|| match url.scheme() {
+                "naive+https" | "naive+quic" | "hysteria2" | "hy2" | "hysteria2+realm"
+                | "anytls" => Some(443),
+                "hysteria2+realm+http" => Some(80),
+                _ => None,
+            })
+            .ok_or(ParseError::MissingServerOrPort)?;
     if port == 0 {
         return Err(ParseError::InvalidPort);
     }
@@ -46,7 +47,10 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
         normalize_juicity_uri_options(&mut entries)?;
     }
     if protocol == Protocol::Naive {
-        if input.split_once("://").is_some_and(|(scheme, _)| scheme.eq_ignore_ascii_case("naive+quic")) {
+        if input
+            .split_once("://")
+            .is_some_and(|(scheme, _)| scheme.eq_ignore_ascii_case("naive+quic"))
+        {
             entries.push(OptionEntry {
                 key: "naive_quic".into(),
                 value: serde_json::Value::Bool(true),
@@ -94,7 +98,10 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
             }
         }
     }
-    if matches!(protocol, Protocol::Vless | Protocol::Trojan | Protocol::Tuic | Protocol::Naive) {
+    if matches!(
+        protocol,
+        Protocol::Vless | Protocol::Trojan | Protocol::Tuic | Protocol::Naive
+    ) {
         normalize_basefmt_uri_options(&mut entries, protocol);
     }
     if protocol == Protocol::WireGuard {
@@ -105,7 +112,9 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
                 "privatekey" => "private_key".into(),
                 "address" | "localaddress" => "local_address".into(),
                 "presharedkey" => "pre_shared_key".into(),
-                "keepalive" | "persistentkeepaliveinterval" => "persistent_keepalive_interval".into(),
+                "keepalive" | "persistentkeepaliveinterval" => {
+                    "persistent_keepalive_interval".into()
+                }
                 "fm" => "finalmask".into(),
                 _ => entry.key.to_ascii_lowercase(),
             };
@@ -163,7 +172,9 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
             entry.key == "sni" && entry.value.as_str().is_some_and(|value| !value.is_empty())
         });
         if !has_sni
-            && let Some(peer) = entries.iter().rev()
+            && let Some(peer) = entries
+                .iter()
+                .rev()
                 .find(|entry| entry.key == "peer")
                 .and_then(|entry| entry.value.as_str())
                 .filter(|peer| !peer.is_empty())
@@ -247,7 +258,9 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
             if username.trim().is_empty() || password.is_some() || url.path() == "/" {
                 return Err(ParseError::InvalidCredentials);
             }
-            let auth = entries.iter().rev()
+            let auth = entries
+                .iter()
+                .rev()
                 .find(|entry| entry.key == "auth")
                 .and_then(|entry| entry.value.as_str())
                 .filter(|auth| !auth.trim().is_empty())
@@ -264,14 +277,15 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
                 .map(str::to_owned);
             (None, auth.map(SecretString::new))
         }
-        Protocol::Tuic => {
-            (non_empty_secret(username), password.map(SecretString::new))
-        }
+        Protocol::Tuic => (non_empty_secret(username), password.map(SecretString::new)),
         Protocol::Juicity => {
             if !valid_juicity_uuid(&username) || password.as_deref().is_none_or(str::is_empty) {
                 return Err(ParseError::InvalidCredentials);
             }
-            (Some(SecretString::new(username)), password.map(SecretString::new))
+            (
+                Some(SecretString::new(username)),
+                password.map(SecretString::new),
+            )
         }
         Protocol::AnyTls => (None, non_empty_secret(combine_userinfo(username, password))),
         Protocol::Snell
@@ -339,7 +353,6 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
     .with_option_entries(entries))
 }
 
-
 fn parse_url_with_hysteria_ports(
     input: &str,
     protocol: Protocol,
@@ -360,7 +373,9 @@ fn parse_url_with_hysteria_ports(
     if !matches!(scheme.to_ascii_lowercase().as_str(), "hysteria2" | "hy2") {
         return parse(input).map(|url| (url, None));
     }
-    let authority_end = remainder.find(|character| matches!(character, '/' | '?' | '#')).unwrap_or(remainder.len());
+    let authority_end = remainder
+        .find(|character| matches!(character, '/' | '?' | '#'))
+        .unwrap_or(remainder.len());
     let authority = &remainder[..authority_end];
     let suffix = &remainder[authority_end..];
     let (userinfo, host_port) = authority
@@ -373,7 +388,10 @@ fn parse_url_with_hysteria_ports(
         if tail.is_empty() {
             (host, None)
         } else {
-            (host, Some(tail.strip_prefix(':').ok_or(ParseError::InvalidPort)?))
+            (
+                host,
+                Some(tail.strip_prefix(':').ok_or(ParseError::InvalidPort)?),
+            )
         }
     } else if let Some((host, port)) = host_port.rsplit_once(':') {
         (host, Some(port))
@@ -414,9 +432,6 @@ fn parse_hysteria_port_list(value: &str) -> Result<u16, ParseError> {
     first_port.ok_or(ParseError::InvalidPort)
 }
 
-
-
-
 fn normalize_juicity_uri_options(entries: &mut Vec<OptionEntry>) -> Result<(), ParseError> {
     let congestion = last_vless_value(entries, "congestion_control")
         .filter(|value| !value.is_empty())
@@ -432,7 +447,10 @@ fn normalize_juicity_uri_options(entries: &mut Vec<OptionEntry>) -> Result<(), P
     }
 
     let allow_insecure = last_vless_value(entries, "allow_insecure");
-    if allow_insecure.as_deref().is_some_and(|value| !matches!(value, "0" | "1")) {
+    if allow_insecure
+        .as_deref()
+        .is_some_and(|value| !matches!(value, "0" | "1"))
+    {
         return Err(ParseError::InvalidCredentials);
     }
     entries.push(OptionEntry {
@@ -485,14 +503,16 @@ fn valid_juicity_sha256_pin(value: &str) -> bool {
 fn normalize_hysteria2_uri_options(entries: &mut Vec<OptionEntry>) {
     let insecure = last_vless_value(entries, "insecure").is_some_and(|value| value == "1");
     let existing_pin = last_vless_value(entries, "pcs").filter(|value| !value.is_empty());
-    let pin = existing_pin.or_else(|| last_vless_value(entries, "pinSHA256").filter(|value| !value.is_empty()));
+    let pin = existing_pin
+        .or_else(|| last_vless_value(entries, "pinSHA256").filter(|value| !value.is_empty()));
     if let Some(pin) = pin {
         entries.push(OptionEntry {
             key: "cert_sha256".into(),
             value: serde_json::Value::String(pin),
         });
     }
-    let pin_requires_insecure = last_vless_value(entries, "pcs").is_none_or(|value| value.is_empty())
+    let pin_requires_insecure = last_vless_value(entries, "pcs")
+        .is_none_or(|value| value.is_empty())
         && last_vless_value(entries, "pinSHA256").is_some_and(|value| !value.is_empty());
     if insecure || pin_requires_insecure {
         entries.push(OptionEntry {
@@ -540,7 +560,9 @@ fn normalize_hysteria2_uri_options(entries: &mut Vec<OptionEntry>) {
 }
 
 fn last_vless_value(entries: &[OptionEntry], key: &str) -> Option<String> {
-    entries.iter().rev()
+    entries
+        .iter()
+        .rev()
         .find(|entry| entry.key == key)
         .and_then(|entry| entry.value.as_str())
         .map(str::to_owned)
@@ -556,9 +578,9 @@ fn normalize_basefmt_uri_options(entries: &mut Vec<OptionEntry>, protocol: Proto
         });
     }
     if protocol == Protocol::Trojan
-        && ["allowInsecure", "insecure"].iter().any(|key| {
-            last_vless_value(entries, key).is_some_and(|value| value == "1")
-        })
+        && ["allowInsecure", "insecure"]
+            .iter()
+            .any(|key| last_vless_value(entries, key).is_some_and(|value| value == "1"))
     {
         entries.push(OptionEntry {
             key: "insecure".into(),
@@ -600,7 +622,9 @@ fn normalize_basefmt_uri_options(entries: &mut Vec<OptionEntry>, protocol: Proto
             value: serde_json::Value::String("none".into()),
         });
     }
-    if matches!(network, "ws" | "httpupgrade" | "xhttp") && last_vless_value(entries, "path").is_none() {
+    if matches!(network, "ws" | "httpupgrade" | "xhttp")
+        && last_vless_value(entries, "path").is_none()
+    {
         entries.push(OptionEntry {
             key: "path".into(),
             value: serde_json::Value::String("/".into()),
@@ -627,7 +651,13 @@ fn normalize_basefmt_uri_options(entries: &mut Vec<OptionEntry>, protocol: Proto
         }
     }
     if let Some(mode) = last_vless_value(entries, "mode") {
-        let target = if network == "grpc" { "grpc_mode" } else if network == "xhttp" { "xhttp_mode" } else { "" };
+        let target = if network == "grpc" {
+            "grpc_mode"
+        } else if network == "xhttp" {
+            "xhttp_mode"
+        } else {
+            ""
+        };
         if !target.is_empty() {
             entries.push(OptionEntry {
                 key: target.into(),
@@ -685,14 +715,33 @@ mod tests {
     #[test]
     fn parses_hysteria2_multi_port_authorities_and_preserves_full_range() {
         for (input, first_port, expected) in [
-            ("hysteria2://password@example.com:1234,5678,9012", 1234, "1234,5678,9012"),
-            ("hy2://password@example.com:20000-50000", 20000, "20000-50000"),
-            ("hysteria2://password@example.com:1234,5000-6000,7044,8000-9000", 1234, "1234,5000-6000,7044,8000-9000"),
-            ("hysteria2://password@[2001:db8::1]:1234,5000-6000", 1234, "1234,5000-6000"),
+            (
+                "hysteria2://password@example.com:1234,5678,9012",
+                1234,
+                "1234,5678,9012",
+            ),
+            (
+                "hy2://password@example.com:20000-50000",
+                20000,
+                "20000-50000",
+            ),
+            (
+                "hysteria2://password@example.com:1234,5000-6000,7044,8000-9000",
+                1234,
+                "1234,5000-6000,7044,8000-9000",
+            ),
+            (
+                "hysteria2://password@[2001:db8::1]:1234,5000-6000",
+                1234,
+                "1234,5000-6000",
+            ),
         ] {
             let node = parse(input, Protocol::Hysteria2).unwrap();
             assert_eq!(node.port, first_port, "{input}");
-            assert_eq!(node.option("uri_server_ports"), Some(&serde_json::json!(expected)));
+            assert_eq!(
+                node.option("uri_server_ports"),
+                Some(&serde_json::json!(expected))
+            );
         }
     }
 
@@ -709,7 +758,11 @@ mod tests {
             "hysteria2://password@example.com:65536,80",
             "hysteria2+realm://token@realm.example.com:123,456/realm?auth=password",
         ] {
-            assert_eq!(parse(input, Protocol::Hysteria2), Err(ParseError::InvalidPort), "{input}");
+            assert_eq!(
+                parse(input, Protocol::Hysteria2),
+                Err(ParseError::InvalidPort),
+                "{input}"
+            );
         }
     }
 
@@ -719,13 +772,17 @@ mod tests {
             let input = format!("{scheme}://password@example.com?sni=example.com#hy2");
             let node = parse(&input, Protocol::Hysteria2).unwrap();
             assert_eq!(node.port, 443, "{scheme}");
-            assert_eq!(node.secret.as_ref().map(SecretString::expose), Some("password"));
+            assert_eq!(
+                node.secret.as_ref().map(SecretString::expose),
+                Some("password")
+            );
         }
 
         let explicit = parse(
             "hysteria2://password@example.com:8443#hy2",
             Protocol::Hysteria2,
-        ).unwrap();
+        )
+        .unwrap();
         assert_eq!(explicit.port, 8443);
         assert_eq!(
             parse("hysteria2://password@example.com:0", Protocol::Hysteria2),
@@ -739,13 +796,22 @@ mod tests {
             "hysteria://host.example:443?auth=secret&protocol=faketcp&peer=cdn.example.com&insecure=1&upmbps=100&downmbps=200&alpn=hysteria&obfs=xplus&obfsParam=obfs-secret",
             Protocol::Hysteria,
         ).unwrap();
-        assert_eq!(node.secret.as_ref().map(SecretString::expose), Some("secret"));
+        assert_eq!(
+            node.secret.as_ref().map(SecretString::expose),
+            Some("secret")
+        );
         assert_eq!(node.option("protocol"), Some(&serde_json::json!("faketcp")));
-        assert_eq!(node.option("sni"), Some(&serde_json::json!("cdn.example.com")));
+        assert_eq!(
+            node.option("sni"),
+            Some(&serde_json::json!("cdn.example.com"))
+        );
         assert_eq!(node.option("insecure"), Some(&serde_json::json!(true)));
         assert_eq!(node.option("up_mbps"), Some(&serde_json::json!("100")));
         assert_eq!(node.option("down_mbps"), Some(&serde_json::json!("200")));
-        assert_eq!(node.option("obfs_param"), Some(&serde_json::json!("obfs-secret")));
+        assert_eq!(
+            node.option("obfs_param"),
+            Some(&serde_json::json!("obfs-secret"))
+        );
     }
 
     #[test]
@@ -753,7 +819,8 @@ mod tests {
         let node = parse(
             "hysteria://host.example:443?auth=secret&up=50&down=80&insecure=0",
             Protocol::Hysteria,
-        ).unwrap();
+        )
+        .unwrap();
         assert_eq!(node.option("protocol"), Some(&serde_json::json!("udp")));
         assert_eq!(node.option("up_mbps"), Some(&serde_json::json!("50")));
         assert_eq!(node.option("down_mbps"), Some(&serde_json::json!("80")));
@@ -767,12 +834,27 @@ mod tests {
             &format!("juicity://00000000-0000-4000-8000-000000000001:password@example.com:443?congestion_control=cubic&sni=cdn.example.com&allow_insecure=0&pinned_certchain_sha256={pin}"),
             Protocol::Juicity,
         ).unwrap();
-        assert_eq!(node.identity.as_ref().map(SecretString::expose), Some("00000000-0000-4000-8000-000000000001"));
-        assert_eq!(node.secret.as_ref().map(SecretString::expose), Some("password"));
-        assert_eq!(node.option("congestion_control"), Some(&serde_json::json!("cubic")));
-        assert_eq!(node.option("sni"), Some(&serde_json::json!("cdn.example.com")));
+        assert_eq!(
+            node.identity.as_ref().map(SecretString::expose),
+            Some("00000000-0000-4000-8000-000000000001")
+        );
+        assert_eq!(
+            node.secret.as_ref().map(SecretString::expose),
+            Some("password")
+        );
+        assert_eq!(
+            node.option("congestion_control"),
+            Some(&serde_json::json!("cubic"))
+        );
+        assert_eq!(
+            node.option("sni"),
+            Some(&serde_json::json!("cdn.example.com"))
+        );
         assert_eq!(node.option("insecure"), Some(&serde_json::json!(false)));
-        assert_eq!(node.option("pinned_certchain_sha256"), Some(&serde_json::json!(pin)));
+        assert_eq!(
+            node.option("pinned_certchain_sha256"),
+            Some(&serde_json::json!(pin))
+        );
     }
 
     #[test]
@@ -781,8 +863,14 @@ mod tests {
             "juicity://00000000-0000-4000-8000-000000000001:password@example.com:443?peer=cdn.example.com&allow_insecure=1",
             Protocol::Juicity,
         ).unwrap();
-        assert_eq!(node.option("congestion_control"), Some(&serde_json::json!("bbr")));
-        assert_eq!(node.option("sni"), Some(&serde_json::json!("cdn.example.com")));
+        assert_eq!(
+            node.option("congestion_control"),
+            Some(&serde_json::json!("bbr"))
+        );
+        assert_eq!(
+            node.option("sni"),
+            Some(&serde_json::json!("cdn.example.com"))
+        );
         assert_eq!(node.option("insecure"), Some(&serde_json::json!(true)));
     }
 
@@ -804,22 +892,39 @@ mod tests {
         let https = parse(
             "naive+https://what:happened@test.someone.cf?padding=false#Naive",
             Protocol::Naive,
-        ).unwrap();
+        )
+        .unwrap();
         assert_eq!(https.port, 443);
-        assert_eq!(https.identity.as_ref().map(SecretString::expose), Some("what"));
-        assert_eq!(https.secret.as_ref().map(SecretString::expose), Some("happened"));
+        assert_eq!(
+            https.identity.as_ref().map(SecretString::expose),
+            Some("what")
+        );
+        assert_eq!(
+            https.secret.as_ref().map(SecretString::expose),
+            Some("happened")
+        );
         assert!(https.option("naive_quic").is_none());
         assert_eq!(https.option("padding"), Some(&serde_json::json!("false")));
 
         let quic = parse(
             "naive+quic://manhole:114514@quic.test.me?insecure-concurrency=8",
             Protocol::Naive,
-        ).unwrap();
+        )
+        .unwrap();
         assert_eq!(quic.port, 443);
-        assert_eq!(quic.identity.as_ref().map(SecretString::expose), Some("manhole"));
-        assert_eq!(quic.secret.as_ref().map(SecretString::expose), Some("114514"));
+        assert_eq!(
+            quic.identity.as_ref().map(SecretString::expose),
+            Some("manhole")
+        );
+        assert_eq!(
+            quic.secret.as_ref().map(SecretString::expose),
+            Some("114514")
+        );
         assert_eq!(quic.option("naive_quic"), Some(&serde_json::json!(true)));
-        assert_eq!(quic.option("insecure_concurrency"), Some(&serde_json::json!(8)));
+        assert_eq!(
+            quic.option("insecure_concurrency"),
+            Some(&serde_json::json!(8))
+        );
     }
 
     #[test]
@@ -827,10 +932,14 @@ mod tests {
         let node = parse(
             "naive+https://user%3Apassword@test.example",
             Protocol::Naive,
-        ).unwrap();
+        )
+        .unwrap();
         assert_eq!(node.port, 443);
         assert!(node.identity.is_none());
-        assert_eq!(node.secret.as_ref().map(SecretString::expose), Some("user:password"));
+        assert_eq!(
+            node.secret.as_ref().map(SecretString::expose),
+            Some("user:password")
+        );
     }
 
     #[test]
@@ -838,22 +947,34 @@ mod tests {
         let hysteria2 = parse(
             "hysteria2://username:password@example.com",
             Protocol::Hysteria2,
-        ).unwrap();
+        )
+        .unwrap();
         assert_eq!(hysteria2.port, 443);
-        assert_eq!(hysteria2.secret.as_ref().map(SecretString::expose), Some("username:password"));
+        assert_eq!(
+            hysteria2.secret.as_ref().map(SecretString::expose),
+            Some("username:password")
+        );
 
         let trojan = parse(
             "trojan://password:with:colons@example.com:443",
             Protocol::Trojan,
-        ).unwrap();
-        assert_eq!(trojan.secret.as_ref().map(SecretString::expose), Some("password:with:colons"));
+        )
+        .unwrap();
+        assert_eq!(
+            trojan.secret.as_ref().map(SecretString::expose),
+            Some("password:with:colons")
+        );
 
         let anytls = parse(
             "anytls://username:password@example.com?insecure=1",
             Protocol::AnyTls,
-        ).unwrap();
+        )
+        .unwrap();
         assert_eq!(anytls.port, 443);
-        assert_eq!(anytls.secret.as_ref().map(SecretString::expose), Some("username:password"));
+        assert_eq!(
+            anytls.secret.as_ref().map(SecretString::expose),
+            Some("username:password")
+        );
         assert_eq!(anytls.option("insecure"), Some(&serde_json::json!(true)));
     }
 
@@ -862,8 +983,12 @@ mod tests {
         let node = parse(
             "hysteria2://username%3Apassword@example.com:443",
             Protocol::Hysteria2,
-        ).unwrap();
-        assert_eq!(node.secret.as_ref().map(SecretString::expose), Some("username:password"));
+        )
+        .unwrap();
+        assert_eq!(
+            node.secret.as_ref().map(SecretString::expose),
+            Some("username:password")
+        );
     }
 
     #[test]
@@ -873,11 +998,26 @@ mod tests {
             Protocol::Hysteria2,
         ).unwrap();
         assert_eq!(node.option("insecure"), Some(&serde_json::json!(true)));
-        assert_eq!(node.option("cert_sha256"), Some(&serde_json::json!("sha256-pin")));
-        assert_eq!(node.option("obfs_password"), Some(&serde_json::json!("secret")));
-        assert_eq!(node.option("uri_hop_ports"), Some(&serde_json::json!("1234-5678")));
-        assert_eq!(node.option("gecko_min_packet_size"), Some(&serde_json::json!("600")));
-        assert_eq!(node.option("gecko_max_packet_size"), Some(&serde_json::json!("1200")));
+        assert_eq!(
+            node.option("cert_sha256"),
+            Some(&serde_json::json!("sha256-pin"))
+        );
+        assert_eq!(
+            node.option("obfs_password"),
+            Some(&serde_json::json!("secret"))
+        );
+        assert_eq!(
+            node.option("uri_hop_ports"),
+            Some(&serde_json::json!("1234-5678"))
+        );
+        assert_eq!(
+            node.option("gecko_min_packet_size"),
+            Some(&serde_json::json!("600"))
+        );
+        assert_eq!(
+            node.option("gecko_max_packet_size"),
+            Some(&serde_json::json!("1200"))
+        );
         assert_eq!(node.option("ech"), Some(&serde_json::json!("ech-config")));
     }
 
@@ -886,8 +1026,12 @@ mod tests {
         let node = parse(
             "hysteria2://password@example.com:443?pcs=primary-pin&pinSHA256=secondary-pin",
             Protocol::Hysteria2,
-        ).unwrap();
-        assert_eq!(node.option("cert_sha256"), Some(&serde_json::json!("primary-pin")));
+        )
+        .unwrap();
+        assert_eq!(
+            node.option("cert_sha256"),
+            Some(&serde_json::json!("primary-pin"))
+        );
         assert!(node.option("insecure").is_none());
     }
 
@@ -898,19 +1042,45 @@ mod tests {
             Protocol::Hysteria2,
         ).unwrap();
         assert_eq!(https.port, 443);
-        assert_eq!(https.secret.as_ref().map(SecretString::expose), Some("hysteria-password"));
-        assert_eq!(https.option("realm_token"), Some(&serde_json::json!("my+token")));
-        assert_eq!(https.option("uri_path"), Some(&serde_json::json!("/my-realm")));
-        assert_eq!(https.option("url_variant"), Some(&serde_json::json!("realm")));
-        assert_eq!(https.option_entries.iter().filter(|entry| entry.key == "stun").count(), 2);
+        assert_eq!(
+            https.secret.as_ref().map(SecretString::expose),
+            Some("hysteria-password")
+        );
+        assert_eq!(
+            https.option("realm_token"),
+            Some(&serde_json::json!("my+token"))
+        );
+        assert_eq!(
+            https.option("uri_path"),
+            Some(&serde_json::json!("/my-realm"))
+        );
+        assert_eq!(
+            https.option("url_variant"),
+            Some(&serde_json::json!("realm"))
+        );
+        assert_eq!(
+            https
+                .option_entries
+                .iter()
+                .filter(|entry| entry.key == "stun")
+                .count(),
+            2
+        );
 
         let http = parse(
             "hysteria2+realm+http://token@realm.example.com/my-realm?auth=password",
             Protocol::Hysteria2,
-        ).unwrap();
+        )
+        .unwrap();
         assert_eq!(http.port, 80);
-        assert_eq!(http.secret.as_ref().map(SecretString::expose), Some("password"));
-        assert_eq!(http.option("url_variant"), Some(&serde_json::json!("realm+http")));
+        assert_eq!(
+            http.secret.as_ref().map(SecretString::expose),
+            Some("password")
+        );
+        assert_eq!(
+            http.option("url_variant"),
+            Some(&serde_json::json!("realm+http"))
+        );
     }
 
     #[test]
@@ -934,21 +1104,31 @@ mod tests {
         let http = parse("http://user:pass@proxy.example.com#plain", Protocol::Http).unwrap();
         assert_eq!(http.port, 80);
         assert_eq!(http.option("tls"), Some(&serde_json::json!("false")));
-        assert_eq!(http.identity.as_ref().map(SecretString::expose), Some("user"));
+        assert_eq!(
+            http.identity.as_ref().map(SecretString::expose),
+            Some("user")
+        );
         assert_eq!(http.secret.as_ref().map(SecretString::expose), Some("pass"));
 
         let https = parse("https://user:pass@proxy.example.com#secure", Protocol::Http).unwrap();
         assert_eq!(https.port, 443);
         assert_eq!(https.option("tls"), Some(&serde_json::json!("true")));
-        assert_eq!(https.identity.as_ref().map(SecretString::expose), Some("user"));
-        assert_eq!(https.secret.as_ref().map(SecretString::expose), Some("pass"));
+        assert_eq!(
+            https.identity.as_ref().map(SecretString::expose),
+            Some("user")
+        );
+        assert_eq!(
+            https.secret.as_ref().map(SecretString::expose),
+            Some("pass")
+        );
 
-        let override_tls = parse(
-            "https://proxy.example.com:8443?tls=false",
-            Protocol::Http,
-        ).unwrap();
+        let override_tls =
+            parse("https://proxy.example.com:8443?tls=false", Protocol::Http).unwrap();
         assert_eq!(override_tls.port, 8443);
-        assert_eq!(override_tls.option("tls"), Some(&serde_json::json!("false")));
+        assert_eq!(
+            override_tls.option("tls"),
+            Some(&serde_json::json!("false"))
+        );
     }
 
     #[test]
@@ -957,18 +1137,31 @@ mod tests {
             "tuic://11111111-1111-4111-8111-111111111111:password@example.com:443?security=tls&sni=cdn.example.com&alpn=h3&allow_insecure=1&congestion_control=bbr#tuic",
             Protocol::Tuic,
         ).unwrap();
-        assert_eq!(node.identity.as_ref().map(SecretString::expose), Some("11111111-1111-4111-8111-111111111111"));
-        assert_eq!(node.secret.as_ref().map(SecretString::expose), Some("password"));
+        assert_eq!(
+            node.identity.as_ref().map(SecretString::expose),
+            Some("11111111-1111-4111-8111-111111111111")
+        );
+        assert_eq!(
+            node.secret.as_ref().map(SecretString::expose),
+            Some("password")
+        );
         assert_eq!(node.option("insecure"), Some(&serde_json::json!(true)));
-        assert_eq!(node.option("congestion_control"), Some(&serde_json::json!("bbr")));
+        assert_eq!(
+            node.option("congestion_control"),
+            Some(&serde_json::json!("bbr"))
+        );
         assert_eq!(node.option("security"), Some(&serde_json::json!("tls")));
-        assert_eq!(node.option("sni"), Some(&serde_json::json!("cdn.example.com")));
+        assert_eq!(
+            node.option("sni"),
+            Some(&serde_json::json!("cdn.example.com"))
+        );
         assert_eq!(node.option("alpn"), Some(&serde_json::json!("h3")));
 
         let secure = parse(
             "tuic://uuid:password@example.com:443?allow_insecure=0",
             Protocol::Tuic,
-        ).unwrap();
+        )
+        .unwrap();
         assert!(secure.option("insecure").is_none());
     }
 
@@ -978,19 +1171,29 @@ mod tests {
             "trojan://password@example.com:443?security=tls&sni=cdn.example.com&alpn=h2%2Chttp%2F1.1&allowInsecure=1&type=ws&host=cdn.example.com#trojan",
             Protocol::Trojan,
         ).unwrap();
-        assert_eq!(node.secret.as_ref().map(SecretString::expose), Some("password"));
+        assert_eq!(
+            node.secret.as_ref().map(SecretString::expose),
+            Some("password")
+        );
         assert_eq!(node.option("insecure"), Some(&serde_json::json!(true)));
         assert_eq!(node.option("network"), Some(&serde_json::json!("ws")));
         assert_eq!(node.option("security"), Some(&serde_json::json!("tls")));
-        assert_eq!(node.option("sni"), Some(&serde_json::json!("cdn.example.com")));
+        assert_eq!(
+            node.option("sni"),
+            Some(&serde_json::json!("cdn.example.com"))
+        );
         assert_eq!(node.option("alpn"), Some(&serde_json::json!("h2,http/1.1")));
         assert_eq!(node.option("path"), Some(&serde_json::json!("/")));
 
         let insecure_alias = parse(
             "trojan://password@example.com:443?insecure=1",
             Protocol::Trojan,
-        ).unwrap();
-        assert_eq!(insecure_alias.option("insecure"), Some(&serde_json::json!(true)));
+        )
+        .unwrap();
+        assert_eq!(
+            insecure_alias.option("insecure"),
+            Some(&serde_json::json!(true))
+        );
     }
 
     #[test]
@@ -1001,7 +1204,10 @@ mod tests {
         ).unwrap();
         assert_eq!(node.option("encryption"), Some(&serde_json::json!("none")));
         assert_eq!(node.option("network"), Some(&serde_json::json!("raw")));
-        assert_eq!(node.option("flow"), Some(&serde_json::json!("xtls-rprx-vision")));
+        assert_eq!(
+            node.option("flow"),
+            Some(&serde_json::json!("xtls-rprx-vision"))
+        );
         assert_eq!(node.option("security"), Some(&serde_json::json!("reality")));
         assert_eq!(node.option("pbk"), Some(&serde_json::json!("public-key")));
         assert_eq!(node.option("sid"), Some(&serde_json::json!("abcd")));
@@ -1020,9 +1226,16 @@ mod tests {
         let tcp = parse("vless://uuid@example.com:443?type=tcp", Protocol::Vless).unwrap();
         assert_eq!(tcp.option("network"), Some(&serde_json::json!("raw")));
 
-        let unknown = parse("vless://uuid@example.com:443?type=unknown-transport", Protocol::Vless).unwrap();
+        let unknown = parse(
+            "vless://uuid@example.com:443?type=unknown-transport",
+            Protocol::Vless,
+        )
+        .unwrap();
         assert_eq!(unknown.option("network"), Some(&serde_json::json!("raw")));
-        assert_eq!(unknown.option("source_type"), Some(&serde_json::json!("unknown-transport")));
+        assert_eq!(
+            unknown.option("source_type"),
+            Some(&serde_json::json!("unknown-transport"))
+        );
     }
 
     #[test]
@@ -1030,17 +1243,30 @@ mod tests {
         let grpc = parse(
             "vless://uuid@example.com:443?type=grpc&authority=grpc.example.com&serviceName=proxy",
             Protocol::Vless,
-        ).unwrap();
-        assert_eq!(grpc.option("grpc_authority"), Some(&serde_json::json!("grpc.example.com")));
-        assert_eq!(grpc.option("grpc_service_name"), Some(&serde_json::json!("proxy")));
+        )
+        .unwrap();
+        assert_eq!(
+            grpc.option("grpc_authority"),
+            Some(&serde_json::json!("grpc.example.com"))
+        );
+        assert_eq!(
+            grpc.option("grpc_service_name"),
+            Some(&serde_json::json!("proxy"))
+        );
         assert_eq!(grpc.option("grpc_mode"), Some(&serde_json::json!("gun")));
 
         let xhttp = parse(
             "vless://uuid@example.com:443?type=xhttp&mode=packet-up&extra=%7B%22xPaddingBytes%22%3A%2250-100%22%7D",
             Protocol::Vless,
         ).unwrap();
-        assert_eq!(xhttp.option("xhttp_mode"), Some(&serde_json::json!("packet-up")));
-        assert_eq!(xhttp.option("xhttp_extra").unwrap()["xPaddingBytes"], "50-100");
+        assert_eq!(
+            xhttp.option("xhttp_mode"),
+            Some(&serde_json::json!("packet-up"))
+        );
+        assert_eq!(
+            xhttp.option("xhttp_extra").unwrap()["xPaddingBytes"],
+            "50-100"
+        );
     }
 
     #[test]
@@ -1050,15 +1276,33 @@ mod tests {
             Protocol::WireGuard,
         ).unwrap();
 
-        assert_eq!(node.identity.as_ref().map(SecretString::expose), Some("public-key"));
-        assert_eq!(node.secret.as_ref().map(SecretString::expose), Some("private-key"));
-        assert_eq!(node.option("pre_shared_key"), Some(&serde_json::json!("psk")));
-        assert_eq!(node.option("local_address"), Some(&serde_json::json!("10.0.0.3/32")));
+        assert_eq!(
+            node.identity.as_ref().map(SecretString::expose),
+            Some("public-key")
+        );
+        assert_eq!(
+            node.secret.as_ref().map(SecretString::expose),
+            Some("private-key")
+        );
+        assert_eq!(
+            node.option("pre_shared_key"),
+            Some(&serde_json::json!("psk"))
+        );
+        assert_eq!(
+            node.option("local_address"),
+            Some(&serde_json::json!("10.0.0.3/32"))
+        );
         assert_eq!(node.option("dns"), Some(&serde_json::json!("1.1.1.1")));
         assert_eq!(node.option("mtu"), Some(&serde_json::json!("1280")));
         assert_eq!(node.option("reserved"), Some(&serde_json::json!("1,2,3")));
-        assert_eq!(node.option("persistent_keepalive_interval"), Some(&serde_json::json!("25")));
-        assert_eq!(node.option("finalmask"), Some(&serde_json::json!({"enabled": true})));
+        assert_eq!(
+            node.option("persistent_keepalive_interval"),
+            Some(&serde_json::json!("25"))
+        );
+        assert_eq!(
+            node.option("finalmask"),
+            Some(&serde_json::json!({"enabled": true}))
+        );
         assert!(node.option("public_key").is_none());
         assert!(node.option("private_key").is_none());
     }
@@ -1068,17 +1312,34 @@ mod tests {
         let node = parse(
             "anytls://password@example.com:443?peer=cdn.example.com#anytls",
             Protocol::AnyTls,
-        ).unwrap();
-        assert_eq!(node.secret.as_ref().map(SecretString::expose), Some("password"));
-        assert_eq!(node.option("peer"), Some(&serde_json::json!("cdn.example.com")));
-        assert_eq!(node.option("sni"), Some(&serde_json::json!("cdn.example.com")));
+        )
+        .unwrap();
+        assert_eq!(
+            node.secret.as_ref().map(SecretString::expose),
+            Some("password")
+        );
+        assert_eq!(
+            node.option("peer"),
+            Some(&serde_json::json!("cdn.example.com"))
+        );
+        assert_eq!(
+            node.option("sni"),
+            Some(&serde_json::json!("cdn.example.com"))
+        );
 
         let explicit = parse(
             "anytls://password@example.com:443?peer=peer.example.com&sni=sni.example.com",
             Protocol::AnyTls,
-        ).unwrap();
-        assert_eq!(explicit.option("sni"), Some(&serde_json::json!("sni.example.com")));
-        assert_eq!(explicit.option("peer"), Some(&serde_json::json!("peer.example.com")));
+        )
+        .unwrap();
+        assert_eq!(
+            explicit.option("sni"),
+            Some(&serde_json::json!("sni.example.com"))
+        );
+        assert_eq!(
+            explicit.option("peer"),
+            Some(&serde_json::json!("peer.example.com"))
+        );
     }
 
     #[test]
@@ -1094,7 +1355,8 @@ mod tests {
         let explicit = parse(
             "naive+quic://user:pass@example.com:8443#quic",
             Protocol::Naive,
-        ).unwrap();
+        )
+        .unwrap();
         assert_eq!(explicit.port, 8443);
     }
 
@@ -1106,10 +1368,14 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(node.option("uri_path"), Some(&serde_json::json!("/custom%2Fpath")));
+        assert_eq!(
+            node.option("uri_path"),
+            Some(&serde_json::json!("/custom%2Fpath"))
+        );
         assert_eq!(node.option("mode"), Some(&serde_json::json!("fixture")));
 
-        let authority_only = parse("vless://uuid@example.com:443?mode=fixture", Protocol::Vless).unwrap();
+        let authority_only =
+            parse("vless://uuid@example.com:443?mode=fixture", Protocol::Vless).unwrap();
         assert!(authority_only.option("uri_path").is_none());
     }
 
@@ -1196,9 +1462,15 @@ mod tests {
                     Some("5")
                 ),
                 "socks5h" => {
-                    assert_eq!(node.options.get("socks_version").map(String::as_str), Some("5"));
-                    assert_eq!(node.options.get("remote_dns").map(String::as_str), Some("true"));
-                },
+                    assert_eq!(
+                        node.options.get("socks_version").map(String::as_str),
+                        Some("5")
+                    );
+                    assert_eq!(
+                        node.options.get("remote_dns").map(String::as_str),
+                        Some("true")
+                    );
+                }
                 "hysteria2+realm" => assert_eq!(
                     node.options.get("url_variant").map(String::as_str),
                     Some("realm")

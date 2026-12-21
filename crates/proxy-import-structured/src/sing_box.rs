@@ -860,7 +860,10 @@ pub(super) fn valid_singbox_openvpn_client_endpoint(value: &Value) -> bool {
         .get("route_metric")
         .is_some_and(|number| number.as_i64().is_none())
         || !valid_go_duration(value.get("replay_window_time"))
-        || (value.get("mss_fix_mode").and_then(Value::as_str).is_some_and(|mode| !mode.is_empty())
+        || (value
+            .get("mss_fix_mode")
+            .and_then(Value::as_str)
+            .is_some_and(|mode| !mode.is_empty())
             && value.get("mss_fix").and_then(Value::as_u64).unwrap_or(0) == 0)
         || !valid_go_duration(value.get("ping_interval"))
         || !valid_go_duration(value.get("ping_restart"))
@@ -1221,7 +1224,9 @@ pub(super) fn valid_singbox_wireguard_endpoint(value: &Value) -> bool {
             .get("udp_nat_max")
             .is_some_and(|limit| limit.as_u64().is_none_or(|limit| limit > u32::MAX as u64))
         || !value.get("udp_timeout").is_none_or(|timeout| {
-            timeout.as_u64().is_some_and(|timeout| timeout <= u32::MAX as u64)
+            timeout
+                .as_u64()
+                .is_some_and(|timeout| timeout <= u32::MAX as u64)
                 || valid_go_duration(Some(timeout))
         })
         || !valid_singbox_tls_enum(
@@ -1475,7 +1480,6 @@ fn valid_singbox_openconnect_form_entry(value: &Value) -> bool {
     (submission_key || named_field) && !(promotes && options.contains_key("value"))
 }
 
-
 fn valid_singbox_openvpn_server_control_wrap(value: &Value) -> bool {
     let Some(options) = value.as_object() else {
         return false;
@@ -1507,7 +1511,10 @@ fn valid_singbox_openvpn_server_control_wrap(value: &Value) -> bool {
         .get("key_path")
         .and_then(Value::as_str)
         .is_some_and(|path| !path.is_empty());
-    let configured = !kind.is_empty() || key_set || path_set || !direction.is_empty()
+    let configured = !kind.is_empty()
+        || key_set
+        || path_set
+        || !direction.is_empty()
         || options.get("force_cookie").and_then(Value::as_bool) == Some(true);
     if !configured {
         return true;
@@ -1555,14 +1562,27 @@ fn valid_singbox_openvpn_server_tls(value: &Value) -> bool {
         "control_wrap",
     ];
     if !has_only_keys(value, &allowed)
-        || ["certificate_path", "key_path", "client_certificate_path", "client_name",
-            "crl_path", "remote_certificate_eku", "cipher", "groups"]
-            .iter()
-            .any(|key| !optional_string(options.get(*key)))
-        || ["certificate", "key", "client_certificate", "peer_fingerprint",
-            "remote_certificate_ku"]
-            .iter()
-            .any(|key| !valid_singbox_listable_strings(options.get(*key)))
+        || [
+            "certificate_path",
+            "key_path",
+            "client_certificate_path",
+            "client_name",
+            "crl_path",
+            "remote_certificate_eku",
+            "cipher",
+            "groups",
+        ]
+        .iter()
+        .any(|key| !optional_string(options.get(*key)))
+        || [
+            "certificate",
+            "key",
+            "client_certificate",
+            "peer_fingerprint",
+            "remote_certificate_ku",
+        ]
+        .iter()
+        .any(|key| !valid_singbox_listable_strings(options.get(*key)))
         || !valid_singbox_tls_enum(
             options.get("verify_client_certificate"),
             &["", "require", "optional", "none"],
@@ -1614,7 +1634,8 @@ fn valid_singbox_openvpn_server_tls(value: &Value) -> bool {
     if !material_exclusive("certificate", "certificate_path")
         || !material_exclusive("key", "key_path")
         || (material_present("client_certificate", "client_certificate_path")
-            && !(material_present("client_certificate", "") ^ material_present("", "client_certificate_path")))
+            && !(material_present("client_certificate", "")
+                ^ material_present("", "client_certificate_path")))
     {
         return false;
     }
@@ -1623,13 +1644,15 @@ fn valid_singbox_openvpn_server_tls(value: &Value) -> bool {
         .and_then(Value::as_str)
         .unwrap_or("require");
     let client_ca = material_present("client_certificate", "client_certificate_path");
-    let fingerprint = options.get("peer_fingerprint").is_some_and(|value| match value {
-        Value::String(value) => !value.is_empty(),
-        Value::Array(values) => values
-            .iter()
-            .any(|value| value.as_str().is_some_and(|value| !value.is_empty())),
-        _ => false,
-    });
+    let fingerprint = options
+        .get("peer_fingerprint")
+        .is_some_and(|value| match value {
+            Value::String(value) => !value.is_empty(),
+            Value::Array(values) => values
+                .iter()
+                .any(|value| value.as_str().is_some_and(|value| !value.is_empty())),
+            _ => false,
+        });
     if policy != "none" && !client_ca && !fingerprint {
         return false;
     }
@@ -1641,7 +1664,7 @@ fn valid_singbox_openvpn_server_tls(value: &Value) -> bool {
         .get("remote_certificate_tls")
         .and_then(Value::as_str)
         .is_some_and(|value| !value.is_empty());
-    ! (eku && tls_role)
+    !(eku && tls_role)
         && options
             .get("control_wrap")
             .is_none_or(valid_singbox_openvpn_server_control_wrap)
@@ -1678,11 +1701,13 @@ fn valid_singbox_openvpn_dns_server(value: &Value) -> bool {
         .get("priority")
         .is_some_and(|priority| priority.as_i64().is_none())
         || !valid_singbox_listable_strings(options.get("addresses"))
-        || !options.get("addresses").is_some_and(|addresses| match addresses {
-            Value::String(value) => !value.is_empty(),
-            Value::Array(values) => !values.is_empty() && values.iter().all(Value::is_string),
-            _ => false,
-        })
+        || !options
+            .get("addresses")
+            .is_some_and(|addresses| match addresses {
+                Value::String(value) => !value.is_empty(),
+                Value::Array(values) => !values.is_empty() && values.iter().all(Value::is_string),
+                _ => false,
+            })
         || !valid_singbox_listable_strings(options.get("resolve_domains"))
         || !optional_string(options.get("sni"))
         || !valid_singbox_tls_enum(options.get("dnssec"), &["", "yes", "optional", "no"])
@@ -1690,17 +1715,17 @@ fn valid_singbox_openvpn_dns_server(value: &Value) -> bool {
     {
         return false;
     }
-    options.get("addresses").is_some_and(|addresses| match addresses {
-        Value::String(address) => {
-            valid_singbox_openvpn_dns_address(address)
-        }
-        Value::Array(addresses) => addresses.iter().all(|address| {
-            address.as_str().is_some_and(|address| {
-                valid_singbox_openvpn_dns_address(address)
-            })
-        }),
-        _ => false,
-    })
+    options
+        .get("addresses")
+        .is_some_and(|addresses| match addresses {
+            Value::String(address) => valid_singbox_openvpn_dns_address(address),
+            Value::Array(addresses) => addresses.iter().all(|address| {
+                address
+                    .as_str()
+                    .is_some_and(|address| valid_singbox_openvpn_dns_address(address))
+            }),
+            _ => false,
+        })
 }
 
 fn valid_singbox_openvpn_server_push(value: &Value) -> bool {
@@ -1733,7 +1758,9 @@ fn valid_singbox_openvpn_server_push(value: &Value) -> bool {
         })
         || options.get("dns_servers").is_some_and(|servers| {
             servers.as_array().is_none_or(|servers| {
-                servers.iter().any(|server| !valid_singbox_openvpn_dns_server(server))
+                servers
+                    .iter()
+                    .any(|server| !valid_singbox_openvpn_dns_server(server))
             })
         })
         || !valid_singbox_listable_strings(options.get("search_domains"))
@@ -1747,18 +1774,61 @@ fn valid_singbox_openvpn_server_push(value: &Value) -> bool {
 
 pub(super) fn valid_singbox_openvpn_server_endpoint(value: &Value) -> bool {
     let allowed = [
-        "type", "tag", "listen", "listen_port", "bind_interface", "routing_mark",
-        "reuse_addr", "netns", "disable_tcp_keep_alive", "tcp_keep_alive",
-        "tcp_keep_alive_interval", "tcp_fast_open", "tcp_multi_path", "udp_fragment",
-        "udp_timeout", "detour", "proxy_protocol", "proxy_protocol_accept_no_header",
-        "system", "name", "mtu", "udp_mapping", "udp_filtering", "udp_nat_max",
-        "mode", "network", "remote", "remote_port", "max_clients", "address",
-        "peer_address", "peer_address_ipv6", "topology", "duplicate_cn", "users",
-        "static_key", "static_key_path", "key_direction", "tls", "cipher",
-        "data_ciphers", "data_ciphers_fallback", "auth", "mss_fix",
-        "mss_fix_disabled", "mss_fix_mode", "replay_window", "replay_window_time",
-        "push", "ping_interval", "ping_restart", "renegotiate_interval",
-        "renegotiate_disabled", "renegotiate_bytes", "renegotiate_packets",
+        "type",
+        "tag",
+        "listen",
+        "listen_port",
+        "bind_interface",
+        "routing_mark",
+        "reuse_addr",
+        "netns",
+        "disable_tcp_keep_alive",
+        "tcp_keep_alive",
+        "tcp_keep_alive_interval",
+        "tcp_fast_open",
+        "tcp_multi_path",
+        "udp_fragment",
+        "udp_timeout",
+        "detour",
+        "proxy_protocol",
+        "proxy_protocol_accept_no_header",
+        "system",
+        "name",
+        "mtu",
+        "udp_mapping",
+        "udp_filtering",
+        "udp_nat_max",
+        "mode",
+        "network",
+        "remote",
+        "remote_port",
+        "max_clients",
+        "address",
+        "peer_address",
+        "peer_address_ipv6",
+        "topology",
+        "duplicate_cn",
+        "users",
+        "static_key",
+        "static_key_path",
+        "key_direction",
+        "tls",
+        "cipher",
+        "data_ciphers",
+        "data_ciphers_fallback",
+        "auth",
+        "mss_fix",
+        "mss_fix_disabled",
+        "mss_fix_mode",
+        "replay_window",
+        "replay_window_time",
+        "push",
+        "ping_interval",
+        "ping_restart",
+        "renegotiate_interval",
+        "renegotiate_disabled",
+        "renegotiate_bytes",
+        "renegotiate_packets",
         "handshake_window",
     ];
     if !has_only_keys(value, &allowed)
@@ -1766,9 +1836,9 @@ pub(super) fn valid_singbox_openvpn_server_endpoint(value: &Value) -> bool {
         || value.get("tag").is_some_and(|tag| !tag.is_string())
         || !valid_singbox_dial_fields(value)
         || !optional_string(value.get("listen"))
-        || value.get("listen_port").is_some_and(|port| {
-            port.as_u64().is_none_or(|port| port > u16::MAX as u64)
-        })
+        || value
+            .get("listen_port")
+            .is_some_and(|port| port.as_u64().is_none_or(|port| port > u16::MAX as u64))
         || !optional_string(value.get("bind_interface"))
         || !optional_string(value.get("netns"))
         || !optional_bool(value.get("disable_tcp_keep_alive"))
@@ -1779,7 +1849,9 @@ pub(super) fn valid_singbox_openvpn_server_endpoint(value: &Value) -> bool {
         || !optional_bool(value.get("reuse_addr"))
         || !optional_bool(value.get("udp_fragment"))
         || !value.get("udp_timeout").is_none_or(|timeout| {
-            timeout.as_u64().is_some_and(|timeout| timeout <= u32::MAX as u64)
+            timeout
+                .as_u64()
+                .is_some_and(|timeout| timeout <= u32::MAX as u64)
                 || valid_go_duration(Some(timeout))
         })
         || !optional_bool(value.get("proxy_protocol"))
@@ -1787,46 +1859,70 @@ pub(super) fn valid_singbox_openvpn_server_endpoint(value: &Value) -> bool {
         || !optional_bool(value.get("system"))
         || !optional_string(value.get("name"))
         || value.get("mtu").is_some_and(|number| {
-            number.as_u64().is_none_or(|number| number > u32::MAX as u64)
+            number
+                .as_u64()
+                .is_none_or(|number| number > u32::MAX as u64)
         })
         || value.get("udp_nat_max").is_some_and(|number| {
-            number.as_u64().is_none_or(|number| number > u32::MAX as u64)
+            number
+                .as_u64()
+                .is_none_or(|number| number > u32::MAX as u64)
         })
         || !valid_singbox_tls_enum(
             value.get("udp_mapping"),
-            &["", "endpoint_independent", "address_dependent", "address_and_port_dependent"],
+            &[
+                "",
+                "endpoint_independent",
+                "address_dependent",
+                "address_and_port_dependent",
+            ],
         )
         || !valid_singbox_tls_enum(
             value.get("udp_filtering"),
-            &["", "endpoint_independent", "address_dependent", "address_and_port_dependent"],
+            &[
+                "",
+                "endpoint_independent",
+                "address_dependent",
+                "address_and_port_dependent",
+            ],
         )
         || !valid_singbox_tls_enum(value.get("mode"), &["", "tls", "static_key"])
         || !valid_singbox_tls_enum(value.get("network"), &["", "tcp", "udp"])
         || !valid_singbox_listable_prefixes(value.get("address"))
-        || !value.get("address").is_some_and(|addresses| match addresses {
-            Value::String(address) => valid_singbox_prefix(&Value::String(address.clone())),
-            Value::Array(addresses) => !addresses.is_empty() && addresses.iter().all(valid_singbox_prefix),
-            _ => false,
-        })
+        || !value
+            .get("address")
+            .is_some_and(|addresses| match addresses {
+                Value::String(address) => valid_singbox_prefix(&Value::String(address.clone())),
+                Value::Array(addresses) => {
+                    !addresses.is_empty() && addresses.iter().all(valid_singbox_prefix)
+                }
+                _ => false,
+            })
         || !valid_singbox_tls_enum(value.get("topology"), &["", "subnet", "p2p", "net30"])
         || !optional_bool(value.get("duplicate_cn"))
         || value.get("users").is_some_and(|users| {
             users.as_array().is_none_or(|users| {
-                users.iter().any(|user| !valid_singbox_openvpn_server_user(user))
+                users
+                    .iter()
+                    .any(|user| !valid_singbox_openvpn_server_user(user))
             })
         })
         || !valid_singbox_listable_strings(value.get("static_key"))
         || !optional_string(value.get("static_key_path"))
         || !valid_singbox_tls_enum(value.get("key_direction"), &["", "server", "client"])
         || value.get("remote").is_some_and(|remote| {
-            remote.as_str().is_none_or(|remote| !valid_singbox_server(remote))
+            remote
+                .as_str()
+                .is_none_or(|remote| !valid_singbox_server(remote))
         })
-        || value.get("remote_port").is_some_and(|port| {
-            port.as_u64().is_none_or(|port| port > u16::MAX as u64)
-        })
+        || value
+            .get("remote_port")
+            .is_some_and(|port| port.as_u64().is_none_or(|port| port > u16::MAX as u64))
         || ["peer_address", "peer_address_ipv6"].iter().any(|key| {
             value.get(*key).is_some_and(|address| {
-                address.as_str().is_none_or(|address| address.parse::<std::net::IpAddr>().is_err())
+                address
+                    .as_str()
+                    .is_none_or(|address| address.parse::<std::net::IpAddr>().is_err())
             })
         })
         || !optional_string(value.get("cipher"))
@@ -1835,26 +1931,46 @@ pub(super) fn valid_singbox_openvpn_server_endpoint(value: &Value) -> bool {
         || !optional_string(value.get("auth"))
         || ["mss_fix", "replay_window"].iter().any(|key| {
             value.get(*key).is_some_and(|number| {
-                number.as_u64().is_none_or(|number| number > u32::MAX as u64)
+                number
+                    .as_u64()
+                    .is_none_or(|number| number > u32::MAX as u64)
             })
         })
         || !optional_bool(value.get("mss_fix_disabled"))
         || !valid_singbox_tls_enum(value.get("mss_fix_mode"), &["", "mtu", "fixed"])
-        || (value.get("mss_fix_mode").and_then(Value::as_str).is_some_and(|mode| !mode.is_empty())
+        || (value
+            .get("mss_fix_mode")
+            .and_then(Value::as_str)
+            .is_some_and(|mode| !mode.is_empty())
             && value.get("mss_fix").and_then(Value::as_u64).unwrap_or(0) == 0)
         || !valid_go_duration(value.get("replay_window_time"))
-        || ["ping_interval", "ping_restart", "renegotiate_interval", "handshake_window"]
-            .iter().any(|key| !valid_go_duration(value.get(*key)))
+        || [
+            "ping_interval",
+            "ping_restart",
+            "renegotiate_interval",
+            "handshake_window",
+        ]
+        .iter()
+        .any(|key| !valid_go_duration(value.get(*key)))
         || !optional_bool(value.get("renegotiate_disabled"))
-        || ["renegotiate_bytes", "renegotiate_packets"].iter().any(|key| {
-            value.get(*key).is_some_and(|number| number.as_u64().is_none())
-        })
-        || value.get("push").is_some_and(|push| !valid_singbox_openvpn_server_push(push))
+        || ["renegotiate_bytes", "renegotiate_packets"]
+            .iter()
+            .any(|key| {
+                value
+                    .get(*key)
+                    .is_some_and(|number| number.as_u64().is_none())
+            })
+        || value
+            .get("push")
+            .is_some_and(|push| !valid_singbox_openvpn_server_push(push))
     {
         return false;
     }
     let mode = value.get("mode").and_then(Value::as_str).unwrap_or("tls");
-    let network = value.get("network").and_then(Value::as_str).unwrap_or("udp");
+    let network = value
+        .get("network")
+        .and_then(Value::as_str)
+        .unwrap_or("udp");
     let addresses = value.get("address").and_then(Value::as_array);
     let mut has_v4 = false;
     let mut has_v6 = false;
@@ -1878,63 +1994,141 @@ pub(super) fn valid_singbox_openvpn_server_endpoint(value: &Value) -> bool {
             Err(_) => return false,
         }
     }
-    let peer4 = value.get("peer_address").and_then(Value::as_str).unwrap_or("");
-    let peer6 = value.get("peer_address_ipv6").and_then(Value::as_str).unwrap_or("");
-    if !peer4.is_empty() && peer4.parse::<std::net::IpAddr>().is_ok_and(|ip| !ip.is_ipv4())
-        || !peer6.is_empty() && peer6.parse::<std::net::IpAddr>().is_ok_and(|ip| !ip.is_ipv6())
+    let peer4 = value
+        .get("peer_address")
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    let peer6 = value
+        .get("peer_address_ipv6")
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    if !peer4.is_empty()
+        && peer4
+            .parse::<std::net::IpAddr>()
+            .is_ok_and(|ip| !ip.is_ipv4())
+        || !peer6.is_empty()
+            && peer6
+                .parse::<std::net::IpAddr>()
+                .is_ok_and(|ip| !ip.is_ipv6())
     {
         return false;
     }
-    let max_clients = value.get("max_clients").and_then(Value::as_i64).unwrap_or(0);
+    let max_clients = value
+        .get("max_clients")
+        .and_then(Value::as_i64)
+        .unwrap_or(0);
     if value.get("max_clients").is_some_and(|value| {
-        value.as_i64().is_none_or(|value| !(0..=16_777_215).contains(&value))
+        value
+            .as_i64()
+            .is_none_or(|value| !(0..=16_777_215).contains(&value))
     }) {
         return false;
     }
     if mode == "tls" {
-        value.get("tls").is_some_and(valid_singbox_openvpn_server_tls)
+        value
+            .get("tls")
+            .is_some_and(valid_singbox_openvpn_server_tls)
             && !value.get("static_key").is_some_and(|key| match key {
                 Value::String(key) => !key.is_empty(),
                 Value::Array(keys) => !keys.is_empty(),
                 _ => false,
             })
-            && !value.get("static_key_path").and_then(Value::as_str).is_some_and(|path| !path.is_empty())
-            && !value.get("key_direction").and_then(Value::as_str).is_some_and(|value| !value.is_empty())
-            && !value.get("cipher").and_then(Value::as_str).is_some_and(|value| !value.is_empty())
-            && !value.get("remote").and_then(Value::as_str).is_some_and(|value| !value.is_empty())
-            && value.get("remote_port").and_then(Value::as_u64).unwrap_or(0) == 0
+            && !value
+                .get("static_key_path")
+                .and_then(Value::as_str)
+                .is_some_and(|path| !path.is_empty())
+            && !value
+                .get("key_direction")
+                .and_then(Value::as_str)
+                .is_some_and(|value| !value.is_empty())
+            && !value
+                .get("cipher")
+                .and_then(Value::as_str)
+                .is_some_and(|value| !value.is_empty())
+            && !value
+                .get("remote")
+                .and_then(Value::as_str)
+                .is_some_and(|value| !value.is_empty())
+            && value
+                .get("remote_port")
+                .and_then(Value::as_u64)
+                .unwrap_or(0)
+                == 0
             && peer4.is_empty()
             && peer6.is_empty()
     } else {
         !value.get("tls").is_some()
-            && value.get("users").is_none_or(|users| users.as_array().is_some_and(Vec::is_empty))
+            && value
+                .get("users")
+                .is_none_or(|users| users.as_array().is_some_and(Vec::is_empty))
             && value.get("duplicate_cn").and_then(Value::as_bool) != Some(true)
             && !value.get("push").is_some()
-            && !["renegotiate_interval", "renegotiate_bytes", "renegotiate_packets", "handshake_window"]
-                .iter().any(|key| value.get(*key).is_some_and(|field| {
-                    field.as_str().is_some_and(|text| !matches!(text, "0" | "0s" | "0ns"))
+            && ![
+                "renegotiate_interval",
+                "renegotiate_bytes",
+                "renegotiate_packets",
+                "handshake_window",
+            ]
+            .iter()
+            .any(|key| {
+                value.get(*key).is_some_and(|field| {
+                    field
+                        .as_str()
+                        .is_some_and(|text| !matches!(text, "0" | "0s" | "0ns"))
                         || field.as_u64().is_some_and(|number| number != 0)
                         || field.as_bool() == Some(true)
-                }))
+                })
+            })
             && value.get("renegotiate_disabled").and_then(Value::as_bool) != Some(true)
-            && value.get("data_ciphers").is_none_or(|ciphers| ciphers.as_array().is_some_and(Vec::is_empty)
-                || ciphers.as_str().is_some_and(str::is_empty))
-            && value.get("data_ciphers_fallback").and_then(Value::as_str).is_none_or(str::is_empty)
+            && value.get("data_ciphers").is_none_or(|ciphers| {
+                ciphers.as_array().is_some_and(Vec::is_empty)
+                    || ciphers.as_str().is_some_and(str::is_empty)
+            })
+            && value
+                .get("data_ciphers_fallback")
+                .and_then(Value::as_str)
+                .is_none_or(str::is_empty)
             && (value.get("static_key").is_some_and(|key| match key {
                 Value::String(key) => !key.is_empty(),
                 Value::Array(keys) => !keys.is_empty() && keys.iter().all(Value::is_string),
                 _ => false,
-            }) ^ value.get("static_key_path").and_then(Value::as_str).is_some_and(|path| !path.is_empty()))
+            }) ^ value
+                .get("static_key_path")
+                .and_then(Value::as_str)
+                .is_some_and(|path| !path.is_empty()))
             && ["peer_address", "peer_address_ipv6"].iter().all(|key| {
-                value.get(*key).and_then(Value::as_str).is_none_or(str::is_empty)
-                    || if *key == "peer_address" { has_v4 } else { has_v6 }
+                value
+                    .get(*key)
+                    .and_then(Value::as_str)
+                    .is_none_or(str::is_empty)
+                    || if *key == "peer_address" {
+                        has_v4
+                    } else {
+                        has_v6
+                    }
             })
             && (!has_v4 || !peer4.is_empty())
             && (!has_v6 || !peer6.is_empty())
-            && (network != "udp" || (!value.get("remote").and_then(Value::as_str).unwrap_or("").is_empty()
-                && value.get("remote_port").and_then(Value::as_u64).is_some_and(|port| port > 0)))
-            && (network != "tcp" || (value.get("remote").and_then(Value::as_str).is_none_or(str::is_empty)
-                && value.get("remote_port").and_then(Value::as_u64).unwrap_or(0) == 0))
+            && (network != "udp"
+                || (!value
+                    .get("remote")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .is_empty()
+                    && value
+                        .get("remote_port")
+                        .and_then(Value::as_u64)
+                        .is_some_and(|port| port > 0)))
+            && (network != "tcp"
+                || (value
+                    .get("remote")
+                    .and_then(Value::as_str)
+                    .is_none_or(str::is_empty)
+                    && value
+                        .get("remote_port")
+                        .and_then(Value::as_u64)
+                        .unwrap_or(0)
+                        == 0))
             && max_clients <= 1
     }
 }
@@ -2194,8 +2388,7 @@ pub(super) fn valid_singbox_openconnect_endpoint(value: &Value) -> bool {
                             })
                     })))
         || (value.get("compression_disabled").and_then(Value::as_bool) == Some(true)
-            && value.get("compression_mode").and_then(Value::as_str) == Some("all"))
-    )
+            && value.get("compression_mode").and_then(Value::as_str) == Some("all")))
 }
 
 pub(super) fn valid_singbox_tailscale_endpoint(value: &Value) -> bool {
@@ -3222,20 +3415,34 @@ pub(super) fn parse_singbox(v: &Value) -> Option<ProxyNode> {
     Some(node(p, server, port, name, identity, secret, e))
 }
 
-
 pub(super) fn valid_singbox_cloudflare_origin_ca_provider(value: &Value) -> bool {
     let allowed = [
-        "type", "tag", "domain", "data_directory", "api_token", "origin_ca_key",
-        "request_type", "requested_validity", "http_client",
+        "type",
+        "tag",
+        "domain",
+        "data_directory",
+        "api_token",
+        "origin_ca_key",
+        "request_type",
+        "requested_validity",
+        "http_client",
     ];
     if !has_only_keys(value, &allowed)
         || value.get("type").and_then(Value::as_str) != Some("cloudflare-origin-ca")
-        || value.get("tag").is_some_and(|tag| tag.as_str().is_none_or(str::is_empty))
+        || value
+            .get("tag")
+            .is_some_and(|tag| tag.as_str().is_none_or(str::is_empty))
         || !valid_singbox_listable_strings(value.get("domain"))
         || !value.get("domain").is_some_and(|domains| match domains {
             Value::String(domain) => valid_singbox_cloudflare_origin_ca_domain(domain),
-            Value::Array(domains) => !domains.is_empty()
-                && domains.iter().all(|domain| domain.as_str().is_some_and(valid_singbox_cloudflare_origin_ca_domain)),
+            Value::Array(domains) => {
+                !domains.is_empty()
+                    && domains.iter().all(|domain| {
+                        domain
+                            .as_str()
+                            .is_some_and(valid_singbox_cloudflare_origin_ca_domain)
+                    })
+            }
             _ => false,
         })
         || !optional_string(value.get("data_directory"))
@@ -3243,14 +3450,23 @@ pub(super) fn valid_singbox_cloudflare_origin_ca_provider(value: &Value) -> bool
         || !optional_string(value.get("origin_ca_key"))
         || !valid_singbox_tls_enum(value.get("request_type"), &["", "origin-rsa", "origin-ecc"])
         || value.get("requested_validity").is_some_and(|validity| {
-            !matches!(validity.as_u64(), Some(0 | 7 | 30 | 90 | 365 | 730 | 1095 | 5475))
+            !matches!(
+                validity.as_u64(),
+                Some(0 | 7 | 30 | 90 | 365 | 730 | 1095 | 5475)
+            )
         })
         || !valid_singbox_http_client_options(value.get("http_client"))
     {
         return false;
     }
-    let api_token = value.get("api_token").and_then(Value::as_str).is_some_and(|token| !token.trim().is_empty());
-    let origin_ca_key = value.get("origin_ca_key").and_then(Value::as_str).is_some_and(|key| !key.trim().is_empty());
+    let api_token = value
+        .get("api_token")
+        .and_then(Value::as_str)
+        .is_some_and(|token| !token.trim().is_empty());
+    let origin_ca_key = value
+        .get("origin_ca_key")
+        .and_then(Value::as_str)
+        .is_some_and(|key| !key.trim().is_empty());
     api_token ^ origin_ca_key
 }
 
@@ -3279,54 +3495,106 @@ fn valid_singbox_http_client_options(value: Option<&Value>) -> bool {
         return !tag.trim().is_empty();
     }
     let allowed = [
-        "tag", "engine", "version", "disable_version_fallback", "headers",
-        "idle_timeout", "keep_alive_period", "stream_receive_window",
-        "connection_receive_window", "max_concurrent_streams", "initial_packet_size",
-        "disable_path_mtu_discovery", "tls", "detour", "bind_interface",
-        "inet4_bind_address", "inet6_bind_address", "bind_address_no_port",
-        "protect_path", "routing_mark", "reuse_addr", "netns", "connect_timeout",
-        "tcp_fast_open", "tcp_multi_path", "disable_tcp_keep_alive", "tcp_keep_alive",
-        "tcp_keep_alive_interval", "udp_fragment", "domain_resolver", "network_strategy",
-        "network_type", "fallback_network_type", "fallback_delay", "domain_strategy",
+        "tag",
+        "engine",
+        "version",
+        "disable_version_fallback",
+        "headers",
+        "idle_timeout",
+        "keep_alive_period",
+        "stream_receive_window",
+        "connection_receive_window",
+        "max_concurrent_streams",
+        "initial_packet_size",
+        "disable_path_mtu_discovery",
+        "tls",
+        "detour",
+        "bind_interface",
+        "inet4_bind_address",
+        "inet6_bind_address",
+        "bind_address_no_port",
+        "protect_path",
+        "routing_mark",
+        "reuse_addr",
+        "netns",
+        "connect_timeout",
+        "tcp_fast_open",
+        "tcp_multi_path",
+        "disable_tcp_keep_alive",
+        "tcp_keep_alive",
+        "tcp_keep_alive_interval",
+        "udp_fragment",
+        "domain_resolver",
+        "network_strategy",
+        "network_type",
+        "fallback_network_type",
+        "fallback_delay",
+        "domain_strategy",
     ];
     if !has_only_keys(value, &allowed)
-        || value.get("tag").is_some_and(|tag| !optional_string(Some(tag)))
+        || value
+            .get("tag")
+            .is_some_and(|tag| !optional_string(Some(tag)))
         || !valid_singbox_tls_enum(value.get("engine"), &["", "go", "apple"])
-        || value.get("version").is_some_and(|version| !matches!(version.as_i64(), Some(0..=3)))
+        || value
+            .get("version")
+            .is_some_and(|version| !matches!(version.as_i64(), Some(0..=3)))
         || !optional_bool(value.get("disable_version_fallback"))
         || !valid_singbox_headers(value.get("headers"))
         || !valid_go_duration(value.get("idle_timeout"))
         || !valid_go_duration(value.get("keep_alive_period"))
-        || ["stream_receive_window", "connection_receive_window"].iter().any(|key| {
-            value.get(*key).is_some_and(|window| !window.is_string() && window.as_u64().is_none())
-        })
-        || ["max_concurrent_streams", "initial_packet_size"].iter().any(|key| {
-            value.get(*key).is_some_and(|number| number.as_i64().is_none())
-        })
+        || ["stream_receive_window", "connection_receive_window"]
+            .iter()
+            .any(|key| {
+                value
+                    .get(*key)
+                    .is_some_and(|window| !window.is_string() && window.as_u64().is_none())
+            })
+        || ["max_concurrent_streams", "initial_packet_size"]
+            .iter()
+            .any(|key| {
+                value
+                    .get(*key)
+                    .is_some_and(|number| number.as_i64().is_none())
+            })
         || !optional_bool(value.get("disable_path_mtu_discovery"))
-        || ["inet4_bind_address", "inet6_bind_address"].iter().any(|key| {
-            value.get(*key).is_some_and(|address| !optional_string(Some(address)))
-        })
+        || ["inet4_bind_address", "inet6_bind_address"]
+            .iter()
+            .any(|key| {
+                value
+                    .get(*key)
+                    .is_some_and(|address| !optional_string(Some(address)))
+            })
         || !valid_singbox_dial_fields(value)
-        || !valid_singbox_http_client_tls(value.get("engine").and_then(Value::as_str), value.get("tls"))
+        || !valid_singbox_http_client_tls(
+            value.get("engine").and_then(Value::as_str),
+            value.get("tls"),
+        )
     {
         return false;
     }
 
     let version = value.get("version").and_then(Value::as_i64).unwrap_or(2);
     let has_http2_fields = [
-        "idle_timeout", "keep_alive_period", "stream_receive_window",
-        "connection_receive_window", "max_concurrent_streams",
-    ].iter().any(|key| value.get(*key).is_some());
+        "idle_timeout",
+        "keep_alive_period",
+        "stream_receive_window",
+        "connection_receive_window",
+        "max_concurrent_streams",
+    ]
+    .iter()
+    .any(|key| value.get(*key).is_some());
     let has_quic_fields = ["initial_packet_size", "disable_path_mtu_discovery"]
-        .iter().any(|key| value.get(*key).is_some());
+        .iter()
+        .any(|key| value.get(*key).is_some());
 
     match version {
         1 => !has_http2_fields && !has_quic_fields,
         2 => !has_quic_fields,
         3 => true,
         _ => false,
-    } && if value.get("engine").and_then(Value::as_str) == Some("apple") {
+    }
+    &&if value.get("engine").and_then(Value::as_str) == Some("apple") {
         value.get("version").is_none()
             && value.get("disable_version_fallback").is_none()
             && !has_http2_fields
@@ -3346,10 +3614,19 @@ fn valid_singbox_http_client_tls(engine: Option<&str>, value: Option<&Value>) ->
     let Some(value) = value else {
         return true;
     };
-    has_only_keys(value, &[
-        "enabled", "server_name", "insecure", "min_version", "max_version",
-        "certificate", "certificate_path", "certificate_public_key_sha256",
-    ])
+    has_only_keys(
+        value,
+        &[
+            "enabled",
+            "server_name",
+            "insecure",
+            "min_version",
+            "max_version",
+            "certificate",
+            "certificate_path",
+            "certificate_public_key_sha256",
+        ],
+    )
 }
 
 fn valid_singbox_origin_ca_http_tls(value: Option<&Value>) -> bool {
@@ -3357,12 +3634,33 @@ fn valid_singbox_origin_ca_http_tls(value: Option<&Value>) -> bool {
         return true;
     };
     let allowed = [
-        "enabled", "engine", "disable_sni", "server_name", "insecure", "alpn",
-        "min_version", "max_version", "cipher_suites", "curve_preferences",
-        "certificate", "certificate_path", "certificate_public_key_sha256",
-        "client_certificate", "client_certificate_path", "client_key", "client_key_path",
-        "fragment", "fragment_fallback_delay", "record_fragment", "spoof",
-        "spoof_method", "kernel_tx", "kernel_rx", "handshake_timeout", "ech", "utls",
+        "enabled",
+        "engine",
+        "disable_sni",
+        "server_name",
+        "insecure",
+        "alpn",
+        "min_version",
+        "max_version",
+        "cipher_suites",
+        "curve_preferences",
+        "certificate",
+        "certificate_path",
+        "certificate_public_key_sha256",
+        "client_certificate",
+        "client_certificate_path",
+        "client_key",
+        "client_key_path",
+        "fragment",
+        "fragment_fallback_delay",
+        "record_fragment",
+        "spoof",
+        "spoof_method",
+        "kernel_tx",
+        "kernel_rx",
+        "handshake_timeout",
+        "ech",
+        "utls",
         "reality",
     ];
     has_only_keys(value, &allowed)
@@ -3371,12 +3669,31 @@ fn valid_singbox_origin_ca_http_tls(value: Option<&Value>) -> bool {
         && optional_string(value.get("engine"))
         && optional_string(value.get("server_name"))
         && optional_bool(value.get("insecure"))
-        && ["alpn", "cipher_suites", "curve_preferences", "certificate",
-            "certificate_public_key_sha256", "client_certificate", "client_key"]
-            .iter().all(|key| valid_singbox_tls_string_list(value.get(*key)))
-        && ["certificate_path", "client_certificate_path", "client_key_path", "spoof", "spoof_method",
-            "min_version", "max_version"].iter().all(|key| optional_string(value.get(*key)))
-        && ["fragment", "record_fragment", "kernel_tx", "kernel_rx"].iter().all(|key| optional_bool(value.get(*key)))
+        && [
+            "alpn",
+            "cipher_suites",
+            "curve_preferences",
+            "certificate",
+            "certificate_public_key_sha256",
+            "client_certificate",
+            "client_key",
+        ]
+        .iter()
+        .all(|key| valid_singbox_tls_string_list(value.get(*key)))
+        && [
+            "certificate_path",
+            "client_certificate_path",
+            "client_key_path",
+            "spoof",
+            "spoof_method",
+            "min_version",
+            "max_version",
+        ]
+        .iter()
+        .all(|key| optional_string(value.get(*key)))
+        && ["fragment", "record_fragment", "kernel_tx", "kernel_rx"]
+            .iter()
+            .all(|key| optional_bool(value.get(*key)))
         && valid_go_duration(value.get("fragment_fallback_delay"))
         && valid_go_duration(value.get("handshake_timeout"))
         && value.get("ech").is_none_or(Value::is_object)
@@ -3384,21 +3701,21 @@ fn valid_singbox_origin_ca_http_tls(value: Option<&Value>) -> bool {
         && value.get("reality").is_none_or(Value::is_object)
 }
 
-
-
-
-
-
-
 fn valid_singbox_fwmark(value: Option<&Value>) -> bool {
     value.is_none_or(|mark| match mark {
-        Value::Number(number) => number.as_u64().is_some_and(|number| number <= u32::MAX as u64),
+        Value::Number(number) => number
+            .as_u64()
+            .is_some_and(|number| number <= u32::MAX as u64),
         Value::String(text) => {
-            let (radix, digits) = if let Some(digits) = text.strip_prefix("0x").or_else(|| text.strip_prefix("0X")) {
+            let (radix, digits) = if let Some(digits) =
+                text.strip_prefix("0x").or_else(|| text.strip_prefix("0X"))
+            {
                 (16, digits)
-            } else if let Some(digits) = text.strip_prefix("0b").or_else(|| text.strip_prefix("0B")) {
+            } else if let Some(digits) = text.strip_prefix("0b").or_else(|| text.strip_prefix("0B"))
+            {
                 (2, digits)
-            } else if let Some(digits) = text.strip_prefix("0o").or_else(|| text.strip_prefix("0O")) {
+            } else if let Some(digits) = text.strip_prefix("0o").or_else(|| text.strip_prefix("0O"))
+            {
                 (8, digits)
             } else if text.len() > 1 && text.starts_with('0') {
                 (8, &text[1..])
@@ -3413,21 +3730,48 @@ fn valid_singbox_fwmark(value: Option<&Value>) -> bool {
 
 pub(super) fn valid_singbox_route_options(value: &Value) -> bool {
     let allowed = [
-        "geoip", "geosite", "rules", "rule_set", "final", "find_process", "find_neighbor",
-        "dhcp_lease_files", "auto_detect_interface", "override_android_vpn", "default_interface",
-        "default_mark", "default_domain_resolver", "default_network_strategy",
-        "default_network_type", "default_fallback_network_type", "default_fallback_delay",
+        "geoip",
+        "geosite",
+        "rules",
+        "rule_set",
+        "final",
+        "find_process",
+        "find_neighbor",
+        "dhcp_lease_files",
+        "auto_detect_interface",
+        "override_android_vpn",
+        "default_interface",
+        "default_mark",
+        "default_domain_resolver",
+        "default_network_strategy",
+        "default_network_type",
+        "default_fallback_network_type",
+        "default_fallback_delay",
         "default_http_client",
     ];
     if !has_only_keys(value, &allowed)
-        || (value.get("default_network_strategy").is_some() && value.get("default_interface").is_some())
-        || ["final", "default_interface", "default_http_client"].iter().any(|key| !optional_string(value.get(*key)))
-        || ["find_process", "find_neighbor", "auto_detect_interface", "override_android_vpn"]
-            .iter().any(|key| !optional_bool(value.get(*key)))
+        || (value.get("default_network_strategy").is_some()
+            && value.get("default_interface").is_some())
+        || ["final", "default_interface", "default_http_client"]
+            .iter()
+            .any(|key| !optional_string(value.get(*key)))
+        || [
+            "find_process",
+            "find_neighbor",
+            "auto_detect_interface",
+            "override_android_vpn",
+        ]
+        .iter()
+        .any(|key| !optional_bool(value.get(*key)))
         || !valid_singbox_listable_strings(value.get("dhcp_lease_files"))
         || !valid_singbox_fwmark(value.get("default_mark"))
-        || value.get("default_domain_resolver").is_some_and(|resolver| !valid_singbox_domain_resolver(Some(resolver)))
-        || !valid_singbox_tls_enum(value.get("default_network_strategy"), &["", "default", "fallback", "hybrid"])
+        || value
+            .get("default_domain_resolver")
+            .is_some_and(|resolver| !valid_singbox_domain_resolver(Some(resolver)))
+        || !valid_singbox_tls_enum(
+            value.get("default_network_strategy"),
+            &["", "default", "fallback", "hybrid"],
+        )
         || !valid_singbox_network_type(value.get("default_network_type"))
         || !valid_singbox_network_type(value.get("default_fallback_network_type"))
         || !valid_go_duration(value.get("default_fallback_delay"))
@@ -3437,7 +3781,9 @@ pub(super) fn valid_singbox_route_options(value: &Value) -> bool {
     for key in ["geoip", "geosite"] {
         if let Some(data) = value.get(key) {
             if !has_only_keys(data, &["path", "download_url", "download_detour"])
-                || ["path", "download_url", "download_detour"].iter().any(|field| !optional_string(data.get(*field)))
+                || ["path", "download_url", "download_detour"]
+                    .iter()
+                    .any(|field| !optional_string(data.get(*field)))
             {
                 return false;
             }
@@ -3445,7 +3791,9 @@ pub(super) fn valid_singbox_route_options(value: &Value) -> bool {
     }
     for key in ["rules", "rule_set"] {
         if value.get(key).is_some_and(|items| {
-            items.as_array().is_none_or(|items| items.iter().any(|item| !item.is_object()))
+            items
+                .as_array()
+                .is_none_or(|items| items.iter().any(|item| !item.is_object()))
         }) {
             return false;
         }
@@ -3455,18 +3803,47 @@ pub(super) fn valid_singbox_route_options(value: &Value) -> bool {
 
 pub(super) fn valid_singbox_dns_options(value: &Value) -> bool {
     let allowed = [
-        "servers", "rules", "final", "reverse_mapping", "strategy", "timeout",
-        "disable_cache", "disable_expire", "independent_cache", "cache_capacity",
-        "optimistic", "client_subnet",
+        "servers",
+        "rules",
+        "final",
+        "reverse_mapping",
+        "strategy",
+        "timeout",
+        "disable_cache",
+        "disable_expire",
+        "independent_cache",
+        "cache_capacity",
+        "optimistic",
+        "client_subnet",
     ];
     if !has_only_keys(value, &allowed)
-        || value.get("final").is_some_and(|final_tag| !optional_string(Some(final_tag)))
+        || value
+            .get("final")
+            .is_some_and(|final_tag| !optional_string(Some(final_tag)))
         || !optional_bool(value.get("reverse_mapping"))
-        || !valid_singbox_tls_enum(value.get("strategy"), &["", "as_is", "prefer_ipv4", "prefer_ipv6", "ipv4_only", "ipv6_only"])
+        || !valid_singbox_tls_enum(
+            value.get("strategy"),
+            &[
+                "",
+                "as_is",
+                "prefer_ipv4",
+                "prefer_ipv6",
+                "ipv4_only",
+                "ipv6_only",
+            ],
+        )
         || !valid_go_duration(value.get("timeout"))
-        || ["disable_cache", "disable_expire", "independent_cache"].iter().any(|key| !optional_bool(value.get(*key)))
-        || value.get("cache_capacity").is_some_and(|capacity| capacity.as_u64().is_none_or(|capacity| capacity > u32::MAX as u64))
-        || value.get("client_subnet").is_some_and(|subnet| !subnet.is_string())
+        || ["disable_cache", "disable_expire", "independent_cache"]
+            .iter()
+            .any(|key| !optional_bool(value.get(*key)))
+        || value.get("cache_capacity").is_some_and(|capacity| {
+            capacity
+                .as_u64()
+                .is_none_or(|capacity| capacity > u32::MAX as u64)
+        })
+        || value
+            .get("client_subnet")
+            .is_some_and(|subnet| !subnet.is_string())
     {
         return false;
     }
@@ -3485,21 +3862,41 @@ pub(super) fn valid_singbox_dns_options(value: &Value) -> bool {
         }
     }
     if let Some(servers) = value.get("servers") {
-        let Some(servers) = servers.as_array() else { return false; };
+        let Some(servers) = servers.as_array() else {
+            return false;
+        };
         if servers.iter().any(|server| {
-            let Some(server) = server.as_object() else { return true; };
-            let Some(kind) = server.get("type").and_then(Value::as_str) else { return true; };
-            !matches!(kind,
-                "tcp" | "udp" | "tls" | "https" | "hosts" | "local" | "mdns" |
-                "fakeip" | "resolved" | "quic" | "dhcp" | "tailscale" |
-                "openconnect" | "openvpn"
+            let Some(server) = server.as_object() else {
+                return true;
+            };
+            let Some(kind) = server.get("type").and_then(Value::as_str) else {
+                return true;
+            };
+            !matches!(
+                kind,
+                "tcp"
+                    | "udp"
+                    | "tls"
+                    | "https"
+                    | "hosts"
+                    | "local"
+                    | "mdns"
+                    | "fakeip"
+                    | "resolved"
+                    | "quic"
+                    | "dhcp"
+                    | "tailscale"
+                    | "openconnect"
+                    | "openvpn"
             ) || server.get("tag").is_some_and(|tag| !tag.is_string())
         }) {
             return false;
         }
     }
     value.get("rules").is_none_or(|rules| {
-        rules.as_array().is_some_and(|rules| rules.iter().all(Value::is_object))
+        rules
+            .as_array()
+            .is_some_and(|rules| rules.iter().all(Value::is_object))
     })
 }
 
@@ -3512,23 +3909,60 @@ pub(super) fn valid_singbox_experimental_options(value: &Value) -> bool {
 }
 
 fn valid_singbox_cache_file(value: &Value) -> bool {
-    has_only_keys(value, &["enabled", "path", "cache_id", "store_fakeip", "store_rdrc", "rdrc_timeout", "store_dns"])
-        && ["enabled", "store_fakeip", "store_rdrc", "store_dns"].iter().all(|key| optional_bool(value.get(*key)))
-        && ["path", "cache_id"].iter().all(|key| optional_string(value.get(*key)))
+    has_only_keys(
+        value,
+        &[
+            "enabled",
+            "path",
+            "cache_id",
+            "store_fakeip",
+            "store_rdrc",
+            "rdrc_timeout",
+            "store_dns",
+        ],
+    ) && ["enabled", "store_fakeip", "store_rdrc", "store_dns"]
+        .iter()
+        .all(|key| optional_bool(value.get(*key)))
+        && ["path", "cache_id"]
+            .iter()
+            .all(|key| optional_string(value.get(*key)))
         && valid_go_duration(value.get("rdrc_timeout"))
 }
 
 fn valid_singbox_clash_api(value: &Value) -> bool {
-    has_only_keys(value, &[
-        "external_controller", "external_ui", "external_ui_download_url", "external_ui_download_detour",
-        "secret", "default_mode", "access_control_allow_origin", "access_control_allow_private_network",
-        "cache_file", "cache_id", "store_mode", "store_selected", "store_fakeip",
-    ])
-        && ["external_controller", "external_ui", "external_ui_download_url", "external_ui_download_detour",
-            "secret", "default_mode", "cache_file", "cache_id"]
-            .iter().all(|key| optional_string(value.get(*key)))
+    has_only_keys(
+        value,
+        &[
+            "external_controller",
+            "external_ui",
+            "external_ui_download_url",
+            "external_ui_download_detour",
+            "secret",
+            "default_mode",
+            "access_control_allow_origin",
+            "access_control_allow_private_network",
+            "cache_file",
+            "cache_id",
+            "store_mode",
+            "store_selected",
+            "store_fakeip",
+        ],
+    ) && [
+        "external_controller",
+        "external_ui",
+        "external_ui_download_url",
+        "external_ui_download_detour",
+        "secret",
+        "default_mode",
+        "cache_file",
+        "cache_id",
+    ]
+    .iter()
+    .all(|key| optional_string(value.get(*key)))
         && optional_bool(value.get("access_control_allow_private_network"))
-        && ["store_mode", "store_selected", "store_fakeip"].iter().all(|key| optional_bool(value.get(*key)))
+        && ["store_mode", "store_selected", "store_fakeip"]
+            .iter()
+            .all(|key| optional_bool(value.get(*key)))
         && valid_singbox_listable_strings(value.get("access_control_allow_origin"))
 }
 
@@ -3539,95 +3973,213 @@ fn valid_singbox_v2ray_api(value: &Value) -> bool {
             has_only_keys(stats, &["enabled", "inbounds", "outbounds", "users"])
                 && optional_bool(stats.get("enabled"))
                 && ["inbounds", "outbounds", "users"].iter().all(|key| {
-                    stats.get(*key).is_none_or(|items| items.as_array().is_some_and(|items| items.iter().all(Value::is_string)))
+                    stats.get(*key).is_none_or(|items| {
+                        items
+                            .as_array()
+                            .is_some_and(|items| items.iter().all(Value::is_string))
+                    })
                 })
         })
 }
 
 fn valid_singbox_debug_options(value: &Value) -> bool {
-    has_only_keys(value, &["listen", "gc_percent", "max_stack", "max_threads", "panic_on_fault", "trace_back", "memory_limit", "oom_killer"])
-        && optional_string(value.get("listen"))
-        && ["gc_percent", "max_stack", "max_threads"].iter().all(|key| {
-            value.get(*key).is_none_or(|number| number.as_i64().is_some())
-        })
+    has_only_keys(
+        value,
+        &[
+            "listen",
+            "gc_percent",
+            "max_stack",
+            "max_threads",
+            "panic_on_fault",
+            "trace_back",
+            "memory_limit",
+            "oom_killer",
+        ],
+    ) && optional_string(value.get("listen"))
+        && ["gc_percent", "max_stack", "max_threads"]
+            .iter()
+            .all(|key| {
+                value
+                    .get(*key)
+                    .is_none_or(|number| number.as_i64().is_some())
+            })
         && optional_bool(value.get("panic_on_fault"))
         && optional_string(value.get("trace_back"))
-        && value.get("memory_limit").is_none_or(|memory| memory.is_string() || memory.as_u64().is_some())
+        && value
+            .get("memory_limit")
+            .is_none_or(|memory| memory.is_string() || memory.as_u64().is_some())
         && optional_bool(value.get("oom_killer"))
 }
 
 pub(super) fn valid_singbox_certificate_options(value: &Value) -> bool {
-    has_only_keys(value, &["store", "certificate", "certificate_path", "certificate_directory_path"])
-        && valid_singbox_tls_enum(value.get("store"), &["", "system", "mozilla", "chrome", "none"])
-        && ["certificate", "certificate_path", "certificate_directory_path"]
-            .iter().all(|key| valid_singbox_listable_strings(value.get(*key)))
+    has_only_keys(
+        value,
+        &[
+            "store",
+            "certificate",
+            "certificate_path",
+            "certificate_directory_path",
+        ],
+    ) && valid_singbox_tls_enum(
+        value.get("store"),
+        &["", "system", "mozilla", "chrome", "none"],
+    ) && [
+        "certificate",
+        "certificate_path",
+        "certificate_directory_path",
+    ]
+    .iter()
+    .all(|key| valid_singbox_listable_strings(value.get(*key)))
 }
 
 pub(super) fn valid_singbox_log_options(value: &Value) -> bool {
     has_only_keys(value, &["disabled", "level", "output", "timestamp"])
         && optional_bool(value.get("disabled"))
-        && valid_singbox_tls_enum(value.get("level"), &["", "trace", "debug", "info", "warn", "warning", "error", "fatal", "panic"])
+        && valid_singbox_tls_enum(
+            value.get("level"),
+            &[
+                "", "trace", "debug", "info", "warn", "warning", "error", "fatal", "panic",
+            ],
+        )
         && optional_string(value.get("output"))
         && optional_bool(value.get("timestamp"))
 }
 
 pub(super) fn valid_singbox_ntp_options(value: &Value) -> bool {
-    has_only_keys(value, &[
-        "enabled", "interval", "write_to_system", "server", "server_port",
-        "detour", "bind_interface", "inet4_bind_address", "inet6_bind_address",
-        "bind_address_no_port", "protect_path", "routing_mark", "reuse_addr",
-        "netns", "connect_timeout", "tcp_fast_open", "tcp_multi_path",
-        "disable_tcp_keep_alive", "tcp_keep_alive", "tcp_keep_alive_interval",
-        "udp_fragment", "domain_resolver", "network_strategy", "network_type",
-        "fallback_network_type", "fallback_delay", "domain_strategy",
-    ])
-        && optional_bool(value.get("enabled"))
+    has_only_keys(
+        value,
+        &[
+            "enabled",
+            "interval",
+            "write_to_system",
+            "server",
+            "server_port",
+            "detour",
+            "bind_interface",
+            "inet4_bind_address",
+            "inet6_bind_address",
+            "bind_address_no_port",
+            "protect_path",
+            "routing_mark",
+            "reuse_addr",
+            "netns",
+            "connect_timeout",
+            "tcp_fast_open",
+            "tcp_multi_path",
+            "disable_tcp_keep_alive",
+            "tcp_keep_alive",
+            "tcp_keep_alive_interval",
+            "udp_fragment",
+            "domain_resolver",
+            "network_strategy",
+            "network_type",
+            "fallback_network_type",
+            "fallback_delay",
+            "domain_strategy",
+        ],
+    ) && optional_bool(value.get("enabled"))
         && valid_go_duration(value.get("interval"))
         && optional_bool(value.get("write_to_system"))
-        && value.get("server").and_then(Value::as_str).is_some_and(valid_singbox_server)
-        && value.get("server_port").is_none_or(|port| port.as_u64().is_some_and(|port| port <= u16::MAX as u64))
-        && ["inet4_bind_address", "inet6_bind_address"].iter().all(|key| optional_string(value.get(*key)))
+        && value
+            .get("server")
+            .and_then(Value::as_str)
+            .is_some_and(valid_singbox_server)
+        && value
+            .get("server_port")
+            .is_none_or(|port| port.as_u64().is_some_and(|port| port <= u16::MAX as u64))
+        && ["inet4_bind_address", "inet6_bind_address"]
+            .iter()
+            .all(|key| optional_string(value.get(*key)))
         && valid_singbox_dial_fields(value)
 }
 
 pub(super) fn valid_singbox_network_namespace(value: &Value) -> bool {
-    let Some(tag) = value.get("tag").and_then(Value::as_str) else { return false; };
-    if tag.trim().is_empty() { return false; }
-    match value.get("type").and_then(Value::as_str).unwrap_or("default") {
-        "default" => has_only_keys(value, &["type", "tag", "path"])
-            && value.get("path").and_then(Value::as_str).is_some_and(|path| !path.trim().is_empty()),
-        "unshare" => has_only_keys(value, &["type", "tag", "pid_file"])
-            && optional_string(value.get("pid_file")),
+    let Some(tag) = value.get("tag").and_then(Value::as_str) else {
+        return false;
+    };
+    if tag.trim().is_empty() {
+        return false;
+    }
+    match value
+        .get("type")
+        .and_then(Value::as_str)
+        .unwrap_or("default")
+    {
+        "default" => {
+            has_only_keys(value, &["type", "tag", "path"])
+                && value
+                    .get("path")
+                    .and_then(Value::as_str)
+                    .is_some_and(|path| !path.trim().is_empty())
+        }
+        "unshare" => {
+            has_only_keys(value, &["type", "tag", "pid_file"])
+                && optional_string(value.get("pid_file"))
+        }
         _ => false,
     }
 }
 
 pub(super) fn valid_singbox_http_client_definition(value: &Value) -> bool {
-    value.get("tag").and_then(Value::as_str).is_some_and(|tag| !tag.trim().is_empty())
+    value
+        .get("tag")
+        .and_then(Value::as_str)
+        .is_some_and(|tag| !tag.trim().is_empty())
         && valid_singbox_http_client_options(Some(value))
 }
 
 pub(super) fn valid_singbox_acme_certificate_provider(value: &Value) -> bool {
     let allowed = [
-        "type", "tag", "domain", "data_directory", "default_server_name", "email",
-        "provider", "account_key", "disable_http_challenge", "disable_tls_alpn_challenge",
-        "alternative_http_port", "alternative_tls_port", "external_account",
-        "dns01_challenge", "key_type", "profile", "http_client",
+        "type",
+        "tag",
+        "domain",
+        "data_directory",
+        "default_server_name",
+        "email",
+        "provider",
+        "account_key",
+        "disable_http_challenge",
+        "disable_tls_alpn_challenge",
+        "alternative_http_port",
+        "alternative_tls_port",
+        "external_account",
+        "dns01_challenge",
+        "key_type",
+        "profile",
+        "http_client",
     ];
     if !has_only_keys(value, &allowed)
         || value.get("type").and_then(Value::as_str) != Some("acme")
-        || value.get("tag").is_some_and(|tag| !optional_string(Some(tag)))
+        || value
+            .get("tag")
+            .is_some_and(|tag| !optional_string(Some(tag)))
         || !valid_singbox_acme_domains(value.get("domain"))
-        || ["data_directory", "default_server_name", "email", "provider", "account_key", "profile"]
-            .iter().any(|key| !optional_string(value.get(*key)))
+        || [
+            "data_directory",
+            "default_server_name",
+            "email",
+            "provider",
+            "account_key",
+            "profile",
+        ]
+        .iter()
+        .any(|key| !optional_string(value.get(*key)))
         || ["disable_http_challenge", "disable_tls_alpn_challenge"]
-            .iter().any(|key| !optional_bool(value.get(*key)))
-        || ["alternative_http_port", "alternative_tls_port"].iter().any(|key| {
-            value.get(*key).is_some_and(|port| port.as_u64().is_none_or(|port| port > u16::MAX as u64))
-        })
+            .iter()
+            .any(|key| !optional_bool(value.get(*key)))
+        || ["alternative_http_port", "alternative_tls_port"]
+            .iter()
+            .any(|key| {
+                value
+                    .get(*key)
+                    .is_some_and(|port| port.as_u64().is_none_or(|port| port > u16::MAX as u64))
+            })
         || !valid_singbox_acme_external_account(value.get("external_account"))
         || !valid_singbox_acme_dns01(value.get("dns01_challenge"))
-        || !valid_singbox_tls_enum(value.get("key_type"), &["", "ed25519", "p256", "p384", "rsa2048", "rsa4096"])
+        || !valid_singbox_tls_enum(
+            value.get("key_type"),
+            &["", "ed25519", "p256", "p384", "rsa2048", "rsa4096"],
+        )
         || !valid_singbox_http_client_options(value.get("http_client"))
     {
         return false;
@@ -3636,52 +4188,121 @@ pub(super) fn valid_singbox_acme_certificate_provider(value: &Value) -> bool {
 }
 
 fn valid_singbox_acme_domains(value: Option<&Value>) -> bool {
-    let Some(value) = value else { return false; };
+    let Some(value) = value else {
+        return false;
+    };
     let domains: Vec<&str> = match value {
         Value::String(domain) => vec![domain],
-        Value::Array(domains) => match domains.iter().map(Value::as_str).collect::<Option<Vec<_>>>() {
+        Value::Array(domains) => match domains
+            .iter()
+            .map(Value::as_str)
+            .collect::<Option<Vec<_>>>()
+        {
             Some(domains) => domains,
             None => return false,
         },
         _ => return false,
     };
-    !domains.is_empty() && domains.iter().all(|domain| {
-        !domain.trim().is_empty()
-            && !domain.chars().any(|ch| ch.is_whitespace() || ch.is_control())
-    })
+    !domains.is_empty()
+        && domains.iter().all(|domain| {
+            !domain.trim().is_empty()
+                && !domain
+                    .chars()
+                    .any(|ch| ch.is_whitespace() || ch.is_control())
+        })
 }
 
 fn valid_singbox_acme_external_account(value: Option<&Value>) -> bool {
-    let Some(value) = value else { return true; };
+    let Some(value) = value else {
+        return true;
+    };
     has_only_keys(value, &["key_id", "mac_key"])
         && optional_string(value.get("key_id"))
         && optional_string(value.get("mac_key"))
 }
 
 fn valid_singbox_acme_dns01(value: Option<&Value>) -> bool {
-    let Some(value) = value else { return true; };
+    let Some(value) = value else {
+        return true;
+    };
     let provider = value.get("provider").and_then(Value::as_str);
-    let common = ["provider", "ttl", "propagation_delay", "propagation_timeout", "resolvers", "override_domain"];
+    let common = [
+        "provider",
+        "ttl",
+        "propagation_delay",
+        "propagation_timeout",
+        "resolvers",
+        "override_domain",
+    ];
     let common_valid = ["ttl", "propagation_delay", "propagation_timeout"]
-        .iter().all(|key| valid_go_duration(value.get(*key)))
+        .iter()
+        .all(|key| valid_go_duration(value.get(*key)))
         && valid_singbox_listable_strings(value.get("resolvers"))
         && optional_string(value.get("override_domain"));
-    if !common_valid { return false; }
+    if !common_valid {
+        return false;
+    }
     match provider {
-        Some("alidns") => has_only_keys(value, &[
-            "provider", "ttl", "propagation_delay", "propagation_timeout", "resolvers", "override_domain",
-            "access_key_id", "access_key_secret", "region_id", "security_token",
-        ]) && ["access_key_id", "access_key_secret", "region_id", "security_token"]
-            .iter().all(|key| optional_string(value.get(*key))),
-        Some("cloudflare") => has_only_keys(value, &[
-            "provider", "ttl", "propagation_delay", "propagation_timeout", "resolvers", "override_domain",
-            "api_token", "zone_token",
-        ]) && ["api_token", "zone_token"].iter().all(|key| optional_string(value.get(*key))),
-        Some("acmedns") => has_only_keys(value, &[
-            "provider", "ttl", "propagation_delay", "propagation_timeout", "resolvers", "override_domain",
-            "username", "password", "subdomain", "server_url",
-        ]) && ["username", "password", "subdomain", "server_url"]
-            .iter().all(|key| optional_string(value.get(*key))),
+        Some("alidns") => {
+            has_only_keys(
+                value,
+                &[
+                    "provider",
+                    "ttl",
+                    "propagation_delay",
+                    "propagation_timeout",
+                    "resolvers",
+                    "override_domain",
+                    "access_key_id",
+                    "access_key_secret",
+                    "region_id",
+                    "security_token",
+                ],
+            ) && [
+                "access_key_id",
+                "access_key_secret",
+                "region_id",
+                "security_token",
+            ]
+            .iter()
+            .all(|key| optional_string(value.get(*key)))
+        }
+        Some("cloudflare") => {
+            has_only_keys(
+                value,
+                &[
+                    "provider",
+                    "ttl",
+                    "propagation_delay",
+                    "propagation_timeout",
+                    "resolvers",
+                    "override_domain",
+                    "api_token",
+                    "zone_token",
+                ],
+            ) && ["api_token", "zone_token"]
+                .iter()
+                .all(|key| optional_string(value.get(*key)))
+        }
+        Some("acmedns") => {
+            has_only_keys(
+                value,
+                &[
+                    "provider",
+                    "ttl",
+                    "propagation_delay",
+                    "propagation_timeout",
+                    "resolvers",
+                    "override_domain",
+                    "username",
+                    "password",
+                    "subdomain",
+                    "server_url",
+                ],
+            ) && ["username", "password", "subdomain", "server_url"]
+                .iter()
+                .all(|key| optional_string(value.get(*key)))
+        }
         _ => false,
     }
 }
@@ -3689,8 +4310,14 @@ fn valid_singbox_acme_dns01(value: Option<&Value>) -> bool {
 pub(super) fn valid_singbox_tailscale_certificate_provider(value: &Value) -> bool {
     has_only_keys(value, &["type", "tag", "endpoint"])
         && value.get("type").and_then(Value::as_str) == Some("tailscale")
-        && value.get("tag").is_some_and(|tag| !optional_string(Some(tag))) == false
-        && value.get("endpoint").and_then(Value::as_str).is_some_and(|endpoint| !endpoint.trim().is_empty())
+        && value
+            .get("tag")
+            .is_some_and(|tag| !optional_string(Some(tag)))
+            == false
+        && value
+            .get("endpoint")
+            .and_then(Value::as_str)
+            .is_some_and(|endpoint| !endpoint.trim().is_empty())
 }
 
 #[cfg(test)]

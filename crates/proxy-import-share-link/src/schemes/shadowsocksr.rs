@@ -29,7 +29,11 @@ pub fn parse(input: &str) -> Result<ProxyNode, ParseError> {
         .parse::<u16>()
         .map_err(|_| ParseError::InvalidPort)?;
     let protocol = fields.next().ok_or(ParseError::InvalidCredentials)?;
-    let protocol = if protocol.is_empty() { "origin" } else { protocol };
+    let protocol = if protocol.is_empty() {
+        "origin"
+    } else {
+        protocol
+    };
     let method = fields
         .next()
         .filter(|value| !value.is_empty())
@@ -38,10 +42,17 @@ pub fn parse(input: &str) -> Result<ProxyNode, ParseError> {
     let obfs = if obfs.is_empty() { "plain" } else { obfs };
     let password_field = fields.next().ok_or(ParseError::InvalidCredentials)?;
     let password_encoded = password_field.strip_suffix('/').unwrap_or(password_field);
-    if server.is_empty() || server.chars().any(|character| character.is_whitespace() || character.is_control()) {
+    if server.is_empty()
+        || server
+            .chars()
+            .any(|character| character.is_whitespace() || character.is_control())
+    {
         return Err(ParseError::MissingServerOrPort);
     }
-    if [protocol, method, obfs].iter().any(|value| value.chars().any(char::is_control)) {
+    if [protocol, method, obfs]
+        .iter()
+        .any(|value| value.chars().any(char::is_control))
+    {
         return Err(ParseError::InvalidCredentials);
     }
     if port == 0 {
@@ -49,7 +60,11 @@ pub fn parse(input: &str) -> Result<ProxyNode, ParseError> {
     }
     let password = decode_base64(password_encoded)
         .and_then(|bytes| String::from_utf8(bytes).ok())
-        .filter(|password| !password.is_empty() && password.len() <= 4096 && !password.chars().any(char::is_control))
+        .filter(|password| {
+            !password.is_empty()
+                && password.len() <= 4096
+                && !password.chars().any(char::is_control)
+        })
         .ok_or(ParseError::InvalidCredentials)?;
     if method.len() > 128 || method.chars().any(char::is_control) {
         return Err(ParseError::InvalidCredentials);
@@ -166,37 +181,62 @@ mod tests {
         let payload = format!("ssr.example:8388:origin:aes-128-ctr:plain:{password_encoded}/");
         let uri = format!("ssr://{}", general_purpose::URL_SAFE_NO_PAD.encode(payload));
         let node = parse(&uri).unwrap();
-        assert_eq!(node.secret.as_ref().map(SecretString::expose), Some(password));
+        assert_eq!(
+            node.secret.as_ref().map(SecretString::expose),
+            Some(password)
+        );
     }
 
     #[test]
     fn decodes_ssr_over_tls_fields_once_and_preserves_extension_values() {
         let password = general_purpose::URL_SAFE_NO_PAD.encode("password");
         let params = form_urlencoded::Serializer::new(String::new())
-            .append_pair("remarks", &general_purpose::URL_SAFE_NO_PAD.encode("Over TLS"))
+            .append_pair(
+                "remarks",
+                &general_purpose::URL_SAFE_NO_PAD.encode("Over TLS"),
+            )
             .append_pair("ot_enable", "true")
-            .append_pair("ot_domain", &general_purpose::URL_SAFE_NO_PAD.encode("cdn.example.invalid"))
-            .append_pair("ot_path", &general_purpose::URL_SAFE_NO_PAD.encode("/tunnel"))
+            .append_pair(
+                "ot_domain",
+                &general_purpose::URL_SAFE_NO_PAD.encode("cdn.example.invalid"),
+            )
+            .append_pair(
+                "ot_path",
+                &general_purpose::URL_SAFE_NO_PAD.encode("/tunnel"),
+            )
             .append_pair("dangerous_mode", "false")
             .append_pair("client_id", "synthetic-client")
-            .append_pair("group", &general_purpose::URL_SAFE_NO_PAD.encode("fixture-group"))
+            .append_pair(
+                "group",
+                &general_purpose::URL_SAFE_NO_PAD.encode("fixture-group"),
+            )
             .finish();
         let payload = format!("ssr.example:443:origin:aes-128-ctr:plain:{password}/?{params}");
         let uri = format!("ssr://{}", general_purpose::URL_SAFE_NO_PAD.encode(payload));
         let node = parse(&uri).unwrap();
         assert_eq!(node.name.as_deref(), Some("Over TLS"));
         assert_eq!(node.option("ot_enable"), Some(&serde_json::json!("true")));
-        assert_eq!(node.option("ot_domain"), Some(&serde_json::json!("cdn.example.invalid")));
+        assert_eq!(
+            node.option("ot_domain"),
+            Some(&serde_json::json!("cdn.example.invalid"))
+        );
         assert_eq!(node.option("ot_path"), Some(&serde_json::json!("/tunnel")));
-        assert_eq!(node.option("dangerous_mode"), Some(&serde_json::json!("false")));
-        assert_eq!(node.option("client_id"), Some(&serde_json::json!("synthetic-client")));
+        assert_eq!(
+            node.option("dangerous_mode"),
+            Some(&serde_json::json!("false"))
+        );
+        assert_eq!(
+            node.option("client_id"),
+            Some(&serde_json::json!("synthetic-client"))
+        );
         assert!(node.option("group").is_none());
     }
 
     #[test]
     fn does_not_double_percent_decode_ssr_query_fallback_values() {
         let password = general_purpose::URL_SAFE_NO_PAD.encode("password");
-        let payload = format!("ssr.example:8388:origin:aes-128-ctr:plain:{password}/?remarks=%2525");
+        let payload =
+            format!("ssr.example:8388:origin:aes-128-ctr:plain:{password}/?remarks=%2525");
         let uri = format!("ssr://{}", general_purpose::URL_SAFE_NO_PAD.encode(payload));
         let node = parse(&uri).unwrap();
         assert_eq!(node.name.as_deref(), Some("%25"));

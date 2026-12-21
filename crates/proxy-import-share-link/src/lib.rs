@@ -184,13 +184,18 @@ fn report_nodes(nodes: &[ProxyNode], report: &mut proxy_import_report::ImportRep
         }
         if node.protocol == Protocol::Hysteria {
             let incomplete_bandwidth = ["up_mbps", "down_mbps"].iter().any(|key| {
-                node.options.get(*key)
+                node.options
+                    .get(*key)
                     .and_then(|value| value.parse::<u32>().ok())
                     .is_none_or(|value| value == 0)
             });
-            let unsupported_protocol = node.options.get("protocol")
+            let unsupported_protocol = node
+                .options
+                .get("protocol")
                 .is_some_and(|value| !matches!(value.as_str(), "udp" | "wechat-video" | "faketcp"));
-            let unsupported_obfs = node.options.get("obfs")
+            let unsupported_obfs = node
+                .options
+                .get("obfs")
                 .is_some_and(|value| !value.is_empty() && value != "xplus");
             if incomplete_bandwidth || unsupported_protocol || unsupported_obfs {
                 report.push_warning(proxy_import_report::ImportWarning {
@@ -229,15 +234,14 @@ fn report_nodes(nodes: &[ProxyNode], report: &mut proxy_import_report::ImportRep
     }
 }
 
-
-
-
 fn parse_v2rayn_legacy_socks(input: &str) -> Result<ProxyNode, ParseError> {
     let (scheme, payload) = input.split_once("://").ok_or(ParseError::MalformedUrl)?;
     if !scheme.eq_ignore_ascii_case("socks") {
         return Err(ParseError::MalformedUrl);
     }
-    let (payload, fragment) = payload.split_once('#').map_or((payload, None), |parts| parts);
+    let (payload, fragment) = payload
+        .split_once('#')
+        .map_or((payload, None), |parts| parts);
     if payload.contains('?') || payload.is_empty() {
         return Err(ParseError::MalformedUrl);
     }
@@ -248,21 +252,39 @@ fn parse_v2rayn_legacy_socks(input: &str) -> Result<ProxyNode, ParseError> {
         .or_else(|_| base64::engine::general_purpose::STANDARD_NO_PAD.decode(payload))
         .map_err(|_| ParseError::InvalidCredentials)?;
     let decoded = String::from_utf8(decoded).map_err(|_| ParseError::InvalidCredentials)?;
-    let (userinfo, endpoint) = decoded.split_once('@').ok_or(ParseError::InvalidCredentials)?;
+    let (userinfo, endpoint) = decoded
+        .split_once('@')
+        .ok_or(ParseError::InvalidCredentials)?;
     if endpoint.contains('@') {
         return Err(ParseError::InvalidCredentials);
     }
-    let (username, password) = userinfo.split_once(':').ok_or(ParseError::InvalidCredentials)?;
+    let (username, password) = userinfo
+        .split_once(':')
+        .ok_or(ParseError::InvalidCredentials)?;
     if username.contains(':') || password.contains(':') {
         return Err(ParseError::InvalidCredentials);
     }
-    let (server, port) = endpoint.rsplit_once(':').ok_or(ParseError::MissingServerOrPort)?;
-    if server.is_empty() || server.chars().any(|character| character.is_whitespace() || character.is_control()) {
+    let (server, port) = endpoint
+        .rsplit_once(':')
+        .ok_or(ParseError::MissingServerOrPort)?;
+    if server.is_empty()
+        || server
+            .chars()
+            .any(|character| character.is_whitespace() || character.is_control())
+    {
         return Err(ParseError::MissingServerOrPort);
     }
-    let port = port.parse::<u16>().ok().filter(|port| *port != 0).ok_or(ParseError::InvalidPort)?;
+    let port = port
+        .parse::<u16>()
+        .ok()
+        .filter(|port| *port != 0)
+        .ok_or(ParseError::InvalidPort)?;
     let name = fragment
-        .and_then(|fragment| percent_encoding::percent_decode_str(fragment).decode_utf8().ok())
+        .and_then(|fragment| {
+            percent_encoding::percent_decode_str(fragment)
+                .decode_utf8()
+                .ok()
+        })
         .map(|fragment| fragment.into_owned())
         .filter(|name| !name.is_empty());
     let mut options = std::collections::BTreeMap::new();
@@ -276,7 +298,8 @@ fn parse_v2rayn_legacy_socks(input: &str) -> Result<ProxyNode, ParseError> {
         (!password.is_empty()).then(|| SecretString::new(password.to_owned())),
         options,
         SecretString::new(input),
-    ).with_option_entries(vec![OptionEntry {
+    )
+    .with_option_entries(vec![OptionEntry {
         key: "socks_version".into(),
         value: Value::String("5".into()),
     }]))
@@ -285,47 +308,118 @@ fn parse_v2rayn_legacy_socks(input: &str) -> Result<ProxyNode, ParseError> {
 fn parse_v2rayn_internal_url(input: &str) -> Result<(ProxyNode, Option<&'static str>), ParseError> {
     let (_, payload) = input.split_once("://").ok_or(ParseError::MalformedUrl)?;
     let (type_name, encoded) = payload.split_once('/').ok_or(ParseError::MalformedUrl)?;
-    if type_name.is_empty() || encoded.is_empty() || encoded.contains(|character| matches!(character, '?' | '#' | '/')) {
+    if type_name.is_empty()
+        || encoded.is_empty()
+        || encoded.contains(|character| matches!(character, '?' | '#' | '/'))
+    {
         return Err(ParseError::MalformedUrl);
     }
     let decoded = base64::engine::general_purpose::URL_SAFE_NO_PAD
         .decode(encoded)
         .or_else(|_| base64::engine::general_purpose::URL_SAFE.decode(encoded))
         .map_err(|_| ParseError::InvalidCredentials)?;
-    let value: Value = serde_json::from_slice(&decoded).map_err(|_| ParseError::InvalidCredentials)?;
+    let value: Value =
+        serde_json::from_slice(&decoded).map_err(|_| ParseError::InvalidCredentials)?;
     let object = value.as_object().ok_or(ParseError::InvalidCredentials)?;
 
     const ALLOWED: &[&str] = &[
-        "IndexId", "ConfigType", "CoreType", "ConfigVersion", "Subid", "IsSub",
-        "PreSocksPort", "DisplayLog", "Remarks", "Address", "Port", "Password",
-        "Username", "Network", "HeaderType", "RequestHost", "Path", "StreamSecurity",
-        "AllowInsecure", "Sni", "Alpn", "Fingerprint", "PublicKey", "ShortId",
-        "SpiderX", "Mldsa65Verify", "Extra", "MuxEnabled", "Cert", "CertSha",
-        "EchConfigList", "VerifyPeerCertByName", "Finalmask", "ProtoExtra",
-        "TransportExtra", "Ports", "AlterId", "Flow", "Id", "Security",
-        "ProtoExtraObj", "TransportExtraObj", "CustomOutboundObj",
+        "IndexId",
+        "ConfigType",
+        "CoreType",
+        "ConfigVersion",
+        "Subid",
+        "IsSub",
+        "PreSocksPort",
+        "DisplayLog",
+        "Remarks",
+        "Address",
+        "Port",
+        "Password",
+        "Username",
+        "Network",
+        "HeaderType",
+        "RequestHost",
+        "Path",
+        "StreamSecurity",
+        "AllowInsecure",
+        "Sni",
+        "Alpn",
+        "Fingerprint",
+        "PublicKey",
+        "ShortId",
+        "SpiderX",
+        "Mldsa65Verify",
+        "Extra",
+        "MuxEnabled",
+        "Cert",
+        "CertSha",
+        "EchConfigList",
+        "VerifyPeerCertByName",
+        "Finalmask",
+        "ProtoExtra",
+        "TransportExtra",
+        "Ports",
+        "AlterId",
+        "Flow",
+        "Id",
+        "Security",
+        "ProtoExtraObj",
+        "TransportExtraObj",
+        "CustomOutboundObj",
     ];
     if object.keys().any(|key| !ALLOWED.contains(&key.as_str())) {
         return Err(ParseError::InvalidCredentials);
     }
     for key in [
-        "IndexId", "Subid", "Remarks", "Address", "Password", "Username", "Network",
-        "HeaderType", "RequestHost", "Path", "StreamSecurity", "AllowInsecure", "Sni",
-        "Alpn", "Fingerprint", "PublicKey", "ShortId", "SpiderX", "Mldsa65Verify",
-        "Extra", "Cert", "CertSha", "EchConfigList", "VerifyPeerCertByName",
-        "Finalmask", "ProtoExtra", "TransportExtra", "Ports", "Flow", "Id", "Security",
+        "IndexId",
+        "Subid",
+        "Remarks",
+        "Address",
+        "Password",
+        "Username",
+        "Network",
+        "HeaderType",
+        "RequestHost",
+        "Path",
+        "StreamSecurity",
+        "AllowInsecure",
+        "Sni",
+        "Alpn",
+        "Fingerprint",
+        "PublicKey",
+        "ShortId",
+        "SpiderX",
+        "Mldsa65Verify",
+        "Extra",
+        "Cert",
+        "CertSha",
+        "EchConfigList",
+        "VerifyPeerCertByName",
+        "Finalmask",
+        "ProtoExtra",
+        "TransportExtra",
+        "Ports",
+        "Flow",
+        "Id",
+        "Security",
     ] {
         if object.get(key).is_some_and(|field| !field.is_string()) {
             return Err(ParseError::InvalidCredentials);
         }
     }
     for key in ["ConfigType", "ConfigVersion", "Port", "AlterId"] {
-        if object.get(key).is_some_and(|field| field.as_i64().is_none()) {
+        if object
+            .get(key)
+            .is_some_and(|field| field.as_i64().is_none())
+        {
             return Err(ParseError::InvalidCredentials);
         }
     }
     for key in ["CoreType", "PreSocksPort"] {
-        if object.get(key).is_some_and(|field| !field.is_null() && field.as_i64().is_none()) {
+        if object
+            .get(key)
+            .is_some_and(|field| !field.is_null() && field.as_i64().is_none())
+        {
             return Err(ParseError::InvalidCredentials);
         }
     }
@@ -334,12 +428,21 @@ fn parse_v2rayn_internal_url(input: &str) -> Result<(ProxyNode, Option<&'static 
             return Err(ParseError::InvalidCredentials);
         }
     }
-    if object.get("MuxEnabled").is_some_and(|field| !field.is_null() && !field.is_boolean()) {
+    if object
+        .get("MuxEnabled")
+        .is_some_and(|field| !field.is_null() && !field.is_boolean())
+    {
         return Err(ParseError::InvalidCredentials);
     }
-    if object.get("ProtoExtraObj").is_some_and(|field| !field.is_object())
-        || object.get("TransportExtraObj").is_some_and(|field| !field.is_object())
-        || object.get("CustomOutboundObj").is_some_and(|field| !field.is_object() && !field.is_array())
+    if object
+        .get("ProtoExtraObj")
+        .is_some_and(|field| !field.is_object())
+        || object
+            .get("TransportExtraObj")
+            .is_some_and(|field| !field.is_object())
+        || object
+            .get("CustomOutboundObj")
+            .is_some_and(|field| !field.is_object() && !field.is_array())
         || (object.contains_key("ProtoExtraObj") && object.contains_key("ProtoExtra"))
         || (object.contains_key("TransportExtraObj") && object.contains_key("TransportExtra"))
     {
@@ -350,7 +453,9 @@ fn parse_v2rayn_internal_url(input: &str) -> Result<(ProxyNode, Option<&'static 
     if config_version != Some(4) {
         return Err(ParseError::UnsupportedProfileType);
     }
-    let config_type = object.get("ConfigType").and_then(Value::as_i64)
+    let config_type = object
+        .get("ConfigType")
+        .and_then(Value::as_i64)
         .ok_or(ParseError::InvalidCredentials)?;
     let protocol = match (type_name.to_ascii_lowercase().as_str(), config_type) {
         ("vmess", 1) => Protocol::Vmess,
@@ -370,33 +475,53 @@ fn parse_v2rayn_internal_url(input: &str) -> Result<(ProxyNode, Option<&'static 
         }
         _ => return Err(ParseError::InvalidCredentials),
     };
-    if object.get("CoreType").is_some_and(|core| !core.is_null() && !matches!(core.as_i64(), Some(2 | 24))) {
+    if object
+        .get("CoreType")
+        .is_some_and(|core| !core.is_null() && !matches!(core.as_i64(), Some(2 | 24)))
+    {
         return Err(ParseError::UnsupportedProfileType);
     }
     if object.contains_key("CustomOutboundObj") {
         return Err(ParseError::UnsupportedProfileType);
     }
 
-    let server = object.get("Address").and_then(Value::as_str)
+    let server = object
+        .get("Address")
+        .and_then(Value::as_str)
         .filter(|server| !server.trim().is_empty() && !server.chars().any(char::is_whitespace))
         .ok_or(ParseError::MissingServerOrPort)?
         .to_owned();
-    let port = object.get("Port").and_then(Value::as_i64)
+    let port = object
+        .get("Port")
+        .and_then(Value::as_i64)
         .filter(|port| (1..=u16::MAX as i64).contains(port))
         .ok_or(ParseError::InvalidPort)? as u16;
-    let name = object.get("Remarks").and_then(Value::as_str)
-        .filter(|name| !name.is_empty()).map(str::to_owned);
-    let username = object.get("Username").and_then(Value::as_str).unwrap_or_default();
-    let password = object.get("Password").and_then(Value::as_str).unwrap_or_default();
+    let name = object
+        .get("Remarks")
+        .and_then(Value::as_str)
+        .filter(|name| !name.is_empty())
+        .map(str::to_owned);
+    let username = object
+        .get("Username")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let password = object
+        .get("Password")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
 
     let proto_extra = parse_v2rayn_extra(object, "ProtoExtraObj", "ProtoExtra")?;
     let transport_extra = parse_v2rayn_extra(object, "TransportExtraObj", "TransportExtra")?;
     match protocol {
         Protocol::Vmess if !is_v2rayn_uuid(password) => return Err(ParseError::InvalidCredentials),
-        Protocol::Vless if password.is_empty() || (password.len() > 30 && !is_v2rayn_uuid(password)) => {
+        Protocol::Vless
+            if password.is_empty() || (password.len() > 30 && !is_v2rayn_uuid(password)) =>
+        {
             return Err(ParseError::InvalidCredentials);
         }
-        Protocol::Shadowsocks if password.is_empty() || proto_extra_method(proto_extra.as_ref()).is_none() => {
+        Protocol::Shadowsocks
+            if password.is_empty() || proto_extra_method(proto_extra.as_ref()).is_none() =>
+        {
             return Err(ParseError::InvalidCredentials);
         }
         Protocol::Tuic if username.is_empty() || password.is_empty() => {
@@ -409,7 +534,10 @@ fn parse_v2rayn_internal_url(input: &str) -> Result<(ProxyNode, Option<&'static 
     }
     if matches!(protocol, Protocol::Vless | Protocol::Trojan)
         && object.get("StreamSecurity").and_then(Value::as_str) == Some("reality")
-        && object.get("PublicKey").and_then(Value::as_str).is_none_or(str::is_empty)
+        && object
+            .get("PublicKey")
+            .and_then(Value::as_str)
+            .is_none_or(str::is_empty)
     {
         return Err(ParseError::InvalidCredentials);
     }
@@ -431,14 +559,27 @@ fn parse_v2rayn_internal_url(input: &str) -> Result<(ProxyNode, Option<&'static 
     push_v2rayn_string_option(&mut entries, object, "Cert", "certificate");
     push_v2rayn_string_option(&mut entries, object, "CertSha", "certificate_sha256");
     push_v2rayn_string_option(&mut entries, object, "EchConfigList", "ech");
-    push_v2rayn_string_option(&mut entries, object, "VerifyPeerCertByName", "verify_peer_cert_by_name");
+    push_v2rayn_string_option(
+        &mut entries,
+        object,
+        "VerifyPeerCertByName",
+        "verify_peer_cert_by_name",
+    );
     push_v2rayn_string_option(&mut entries, object, "Ports", "ports");
     push_v2rayn_string_option(&mut entries, object, "Flow", "flow");
     push_v2rayn_string_option(&mut entries, object, "Security", "legacy_security");
     push_v2rayn_string_option(&mut entries, object, "Id", "legacy_id");
-    if let Some(finalmask) = object.get("Finalmask").and_then(Value::as_str).filter(|value| !value.is_empty()) {
-        let value = serde_json::from_str(finalmask).unwrap_or_else(|_| Value::String(finalmask.to_owned()));
-        entries.push(OptionEntry { key: "finalmask".into(), value });
+    if let Some(finalmask) = object
+        .get("Finalmask")
+        .and_then(Value::as_str)
+        .filter(|value| !value.is_empty())
+    {
+        let value =
+            serde_json::from_str(finalmask).unwrap_or_else(|_| Value::String(finalmask.to_owned()));
+        entries.push(OptionEntry {
+            key: "finalmask".into(),
+            value,
+        });
     }
     for (source, target) in [
         ("AlterId", "alter_id"),
@@ -447,7 +588,10 @@ fn parse_v2rayn_internal_url(input: &str) -> Result<(ProxyNode, Option<&'static 
         ("MuxEnabled", "mux_enabled"),
     ] {
         if let Some(value) = object.get(source) {
-            entries.push(OptionEntry { key: target.into(), value: value.clone() });
+            entries.push(OptionEntry {
+                key: target.into(),
+                value: value.clone(),
+            });
         }
     }
     entries.push(OptionEntry {
@@ -459,10 +603,16 @@ fn parse_v2rayn_internal_url(input: &str) -> Result<(ProxyNode, Option<&'static 
         value: Value::Number(config_version.unwrap_or_default().into()),
     });
     if let Some(extra) = &proto_extra {
-        entries.push(OptionEntry { key: "v2rayn_proto_extra".into(), value: extra.clone() });
+        entries.push(OptionEntry {
+            key: "v2rayn_proto_extra".into(),
+            value: extra.clone(),
+        });
     }
     if let Some(extra) = &transport_extra {
-        entries.push(OptionEntry { key: "v2rayn_transport_extra".into(), value: extra.clone() });
+        entries.push(OptionEntry {
+            key: "v2rayn_transport_extra".into(),
+            value: extra.clone(),
+        });
     }
 
     let (identity, secret) = match protocol {
@@ -471,17 +621,16 @@ fn parse_v2rayn_internal_url(input: &str) -> Result<(ProxyNode, Option<&'static 
             let method = proto_extra_method(proto_extra.as_ref());
             (method.map(SecretString::new), v2rayn_secret(password))
         }
-        Protocol::Socks | Protocol::Http | Protocol::Naive => (
-            v2rayn_secret(username),
-            v2rayn_secret(password),
-        ),
-        Protocol::Tuic => (
-            v2rayn_secret(username),
-            v2rayn_secret(password),
-        ),
+        Protocol::Socks | Protocol::Http | Protocol::Naive => {
+            (v2rayn_secret(username), v2rayn_secret(password))
+        }
+        Protocol::Tuic => (v2rayn_secret(username), v2rayn_secret(password)),
         Protocol::WireGuard => (
-            proto_extra.as_ref().and_then(|extra| extra.get("WgPublicKey"))
-                .and_then(Value::as_str).map(|key| SecretString::new(key.to_owned())),
+            proto_extra
+                .as_ref()
+                .and_then(|extra| extra.get("WgPublicKey"))
+                .and_then(Value::as_str)
+                .map(|key| SecretString::new(key.to_owned())),
             v2rayn_secret(password),
         ),
         Protocol::Trojan | Protocol::Hysteria2 | Protocol::AnyTls | Protocol::Masque => {
@@ -504,8 +653,14 @@ fn parse_v2rayn_internal_url(input: &str) -> Result<(ProxyNode, Option<&'static 
         secret,
         options,
         SecretString::new(input),
-    ).with_option_entries(entries);
-    Ok((node, Some("v2rayN internal profile imported; protocol and transport extension objects are retained as source-native data and require destination-core compatibility checks.")))
+    )
+    .with_option_entries(entries);
+    Ok((
+        node,
+        Some(
+            "v2rayN internal profile imported; protocol and transport extension objects are retained as source-native data and require destination-core compatibility checks.",
+        ),
+    ))
 }
 
 fn parse_v2rayn_extra(
@@ -514,17 +669,29 @@ fn parse_v2rayn_extra(
     string_key: &str,
 ) -> Result<Option<Value>, ParseError> {
     if let Some(value) = object.get(object_key) {
-        return value.is_object().then(|| value.clone()).map(Some).ok_or(ParseError::InvalidCredentials);
+        return value
+            .is_object()
+            .then(|| value.clone())
+            .map(Some)
+            .ok_or(ParseError::InvalidCredentials);
     }
-    let Some(value) = object.get(string_key).and_then(Value::as_str).filter(|value| !value.is_empty()) else {
+    let Some(value) = object
+        .get(string_key)
+        .and_then(Value::as_str)
+        .filter(|value| !value.is_empty())
+    else {
         return Ok(None);
     };
     let parsed: Value = serde_json::from_str(value).map_err(|_| ParseError::InvalidCredentials)?;
-    parsed.is_object().then_some(Some(parsed)).ok_or(ParseError::InvalidCredentials)
+    parsed
+        .is_object()
+        .then_some(Some(parsed))
+        .ok_or(ParseError::InvalidCredentials)
 }
 
 fn proto_extra_method(extra: Option<&Value>) -> Option<String> {
-    extra.and_then(|extra| extra.get("SsMethod"))
+    extra
+        .and_then(|extra| extra.get("SsMethod"))
         .and_then(Value::as_str)
         .map(str::to_owned)
 }
@@ -550,7 +717,11 @@ fn push_v2rayn_string_option(
     source: &str,
     target: &str,
 ) {
-    if let Some(value) = object.get(source).and_then(Value::as_str).filter(|value| !value.is_empty()) {
+    if let Some(value) = object
+        .get(source)
+        .and_then(Value::as_str)
+        .filter(|value| !value.is_empty())
+    {
         entries.push(OptionEntry {
             key: target.into(),
             value: Value::String(value.to_owned()),
@@ -563,7 +734,9 @@ fn has_supported_scheme(text: &str) -> bool {
         .map(|line| line.trim().trim_start_matches('\u{feff}'))
         .filter(|line| !line.is_empty() && !line.starts_with('#'))
         .filter_map(|line| line.split_once("://").map(|(scheme, _)| scheme))
-        .any(|scheme| scheme.eq_ignore_ascii_case("v2rayn") || Protocol::from_scheme(scheme).is_some())
+        .any(|scheme| {
+            scheme.eq_ignore_ascii_case("v2rayn") || Protocol::from_scheme(scheme).is_some()
+        })
 }
 
 fn has_parseable_share_link(text: &str) -> bool {
@@ -578,7 +751,10 @@ fn decode_base64_subscription(text: &str) -> Option<String> {
     if text.len() > MAX_BASE64_SUBSCRIPTION_BYTES {
         return None;
     }
-    let compact = text.chars().filter(|character| !character.is_ascii_whitespace()).collect::<String>();
+    let compact = text
+        .chars()
+        .filter(|character| !character.is_ascii_whitespace())
+        .collect::<String>();
     if compact.is_empty() {
         return None;
     }
@@ -751,9 +927,17 @@ mod tests {
     #[test]
     fn imports_bom_crlf_and_comment_share_link_lists() {
         let text = "\u{feff}# subscription header\r\nvless://11111111-1111-4111-8111-111111111111@vless.example:443\r\n\u{feff}trojan://password@trojan.example:443\r\n";
-        let input = ImportInput { name: Some("bom-list.txt"), bytes: text.as_bytes() };
-        assert_eq!(ShareLinkImporter.detect(&input).confidence, DetectionConfidence::Certain);
-        let document = ShareLinkImporter.import(&input, &ImportOptions::default()).unwrap();
+        let input = ImportInput {
+            name: Some("bom-list.txt"),
+            bytes: text.as_bytes(),
+        };
+        assert_eq!(
+            ShareLinkImporter.detect(&input).confidence,
+            DetectionConfidence::Certain
+        );
+        let document = ShareLinkImporter
+            .import(&input, &ImportOptions::default())
+            .unwrap();
         assert_eq!(document.nodes.len(), 2);
         assert_eq!(document.nodes[0].protocol, Protocol::Vless);
         assert_eq!(document.nodes[1].protocol, Protocol::Trojan);
@@ -764,11 +948,22 @@ mod tests {
     fn imports_base64_subscription_with_decoded_bom_and_crlf() {
         let text = "\u{feff}# provider subscription\r\nvless://11111111-1111-4111-8111-111111111111@vless.example:443\r\n";
         let encoded = base64::engine::general_purpose::STANDARD.encode(text);
-        let input = ImportInput { name: Some("bom-subscription.txt"), bytes: encoded.as_bytes() };
-        assert_eq!(ShareLinkImporter.detect(&input).format.as_deref(), Some("share-link-base64-subscription"));
-        let document = ShareLinkImporter.import(&input, &ImportOptions::default()).unwrap();
+        let input = ImportInput {
+            name: Some("bom-subscription.txt"),
+            bytes: encoded.as_bytes(),
+        };
+        assert_eq!(
+            ShareLinkImporter.detect(&input).format.as_deref(),
+            Some("share-link-base64-subscription")
+        );
+        let document = ShareLinkImporter
+            .import(&input, &ImportOptions::default())
+            .unwrap();
         assert_eq!(document.nodes.len(), 1);
-        assert_eq!(document.source.as_ref().unwrap().format, "share-link-base64-subscription");
+        assert_eq!(
+            document.source.as_ref().unwrap().format,
+            "share-link-base64-subscription"
+        );
     }
 
     #[test]
@@ -781,8 +976,14 @@ mod tests {
         assert_eq!(node.server, "socks.example.invalid");
         assert_eq!(node.port, 1080);
         assert_eq!(node.name.as_deref(), Some("legacy socks"));
-        assert_eq!(node.identity.as_ref().map(SecretString::expose), Some("username"));
-        assert_eq!(node.secret.as_ref().map(SecretString::expose), Some("password"));
+        assert_eq!(
+            node.identity.as_ref().map(SecretString::expose),
+            Some("username")
+        );
+        assert_eq!(
+            node.secret.as_ref().map(SecretString::expose),
+            Some("password")
+        );
         assert_eq!(node.option("socks_version"), Some(&serde_json::json!("5")));
         assert!(warning.is_none());
     }
@@ -825,9 +1026,15 @@ mod tests {
         assert_eq!(node.server, "127.0.0.1");
         assert_eq!(node.port, 8080);
         assert_eq!(node.name.as_deref(), Some("office-http"));
-        assert_eq!(node.identity.as_ref().map(SecretString::expose), Some("user"));
+        assert_eq!(
+            node.identity.as_ref().map(SecretString::expose),
+            Some("user")
+        );
         assert_eq!(node.secret.as_ref().map(SecretString::expose), Some("pass"));
-        assert_eq!(node.option("v2rayn_config_type"), Some(&serde_json::json!("http")));
+        assert_eq!(
+            node.option("v2rayn_config_type"),
+            Some(&serde_json::json!("http"))
+        );
         assert!(warning.is_some());
     }
 
@@ -853,10 +1060,19 @@ mod tests {
         let node = parse_proxy_url(&uri).unwrap();
 
         assert_eq!(node.protocol, Protocol::Vless);
-        assert_eq!(node.identity.as_ref().map(SecretString::expose), Some("11111111-1111-4111-8111-111111111111"));
+        assert_eq!(
+            node.identity.as_ref().map(SecretString::expose),
+            Some("11111111-1111-4111-8111-111111111111")
+        );
         assert_eq!(node.option("security"), Some(&serde_json::json!("reality")));
-        assert_eq!(node.option("v2rayn_proto_extra").unwrap()["Flow"], "xtls-rprx-vision");
-        assert_eq!(node.option("v2rayn_transport_extra").unwrap()["XhttpMode"], "packet-up");
+        assert_eq!(
+            node.option("v2rayn_proto_extra").unwrap()["Flow"],
+            "xtls-rprx-vision"
+        );
+        assert_eq!(
+            node.option("v2rayn_transport_extra").unwrap()["XhttpMode"],
+            "packet-up"
+        );
     }
 
     #[test]
@@ -868,20 +1084,49 @@ mod tests {
             "Port": 8080
         });
         let cases = [
-            ("vless", serde_json::json!({"ConfigType": 10, "ConfigVersion": 4, "Address": "127.0.0.1", "Port": 443})),
-            ("http", serde_json::json!({"ConfigType": 10, "ConfigVersion": 3, "Address": "127.0.0.1", "Port": 8080})),
-            ("http", serde_json::json!({"ConfigType": 10, "ConfigVersion": 4, "CoreType": 1, "Address": "127.0.0.1", "Port": 8080})),
-            ("policygroup", serde_json::json!({"ConfigType": 101, "ConfigVersion": 4})),
-            ("proxychain", serde_json::json!({"ConfigType": 102, "ConfigVersion": 4})),
-            ("custom", serde_json::json!({"ConfigType": 2, "ConfigVersion": 4})),
-            ("outbound", serde_json::json!({"ConfigType": 13, "ConfigVersion": 4, "CustomOutboundObj": {}})),
+            (
+                "vless",
+                serde_json::json!({"ConfigType": 10, "ConfigVersion": 4, "Address": "127.0.0.1", "Port": 443}),
+            ),
+            (
+                "http",
+                serde_json::json!({"ConfigType": 10, "ConfigVersion": 3, "Address": "127.0.0.1", "Port": 8080}),
+            ),
+            (
+                "http",
+                serde_json::json!({"ConfigType": 10, "ConfigVersion": 4, "CoreType": 1, "Address": "127.0.0.1", "Port": 8080}),
+            ),
+            (
+                "policygroup",
+                serde_json::json!({"ConfigType": 101, "ConfigVersion": 4}),
+            ),
+            (
+                "proxychain",
+                serde_json::json!({"ConfigType": 102, "ConfigVersion": 4}),
+            ),
+            (
+                "custom",
+                serde_json::json!({"ConfigType": 2, "ConfigVersion": 4}),
+            ),
+            (
+                "outbound",
+                serde_json::json!({"ConfigType": 13, "ConfigVersion": 4, "CustomOutboundObj": {}}),
+            ),
         ];
         for (type_name, payload) in cases {
-            let encoded = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(payload.to_string());
+            let encoded =
+                base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(payload.to_string());
             let uri = format!("v2rayn://{type_name}/{encoded}");
             let result = parse_proxy_url(&uri);
-            if matches!(type_name, "policygroup" | "proxychain" | "custom" | "outbound") {
-                assert_eq!(result, Err(ParseError::UnsupportedProfileType), "{type_name}");
+            if matches!(
+                type_name,
+                "policygroup" | "proxychain" | "custom" | "outbound"
+            ) {
+                assert_eq!(
+                    result,
+                    Err(ParseError::UnsupportedProfileType),
+                    "{type_name}"
+                );
             } else {
                 assert!(result.is_err(), "{type_name}");
             }
@@ -909,24 +1154,40 @@ mod tests {
         let encoded = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(payload.to_string());
         let node = parse_proxy_url(&format!("v2rayn://shadowsocks/{encoded}")).unwrap();
         assert_eq!(node.protocol, Protocol::Shadowsocks);
-        assert_eq!(node.identity.as_ref().map(SecretString::expose), Some("aes-128-gcm"));
-        assert_eq!(node.secret.as_ref().map(SecretString::expose), Some("synthetic-password"));
-        assert_eq!(node.option("v2rayn_proto_extra").unwrap()["SsMethod"], "aes-128-gcm");
+        assert_eq!(
+            node.identity.as_ref().map(SecretString::expose),
+            Some("aes-128-gcm")
+        );
+        assert_eq!(
+            node.secret.as_ref().map(SecretString::expose),
+            Some("synthetic-password")
+        );
+        assert_eq!(
+            node.option("v2rayn_proto_extra").unwrap()["SsMethod"],
+            "aes-128-gcm"
+        );
     }
 
     #[test]
     fn rejects_invalid_v2rayn_vmess_and_shadowsocks_credentials() {
         for (type_name, payload) in [
-            ("vmess", serde_json::json!({
-                "ConfigType": 1, "ConfigVersion": 4, "Address": "node.example.invalid",
-                "Port": 443, "Password": "not-a-guid"
-            })),
-            ("shadowsocks", serde_json::json!({
-                "ConfigType": 3, "ConfigVersion": 4, "Address": "node.example.invalid",
-                "Port": 443, "Password": "password"
-            }))
+            (
+                "vmess",
+                serde_json::json!({
+                    "ConfigType": 1, "ConfigVersion": 4, "Address": "node.example.invalid",
+                    "Port": 443, "Password": "not-a-guid"
+                }),
+            ),
+            (
+                "shadowsocks",
+                serde_json::json!({
+                    "ConfigType": 3, "ConfigVersion": 4, "Address": "node.example.invalid",
+                    "Port": 443, "Password": "password"
+                }),
+            ),
         ] {
-            let encoded = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(payload.to_string());
+            let encoded =
+                base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(payload.to_string());
             assert!(
                 parse_proxy_url(&format!("v2rayn://{type_name}/{encoded}")).is_err(),
                 "{type_name}"
@@ -944,12 +1205,26 @@ mod tests {
         });
         let encoded = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(payload.to_string());
         let uri = format!("v2rayn://http/{encoded}");
-        let input = ImportInput { name: Some("v2rayn.txt"), bytes: uri.as_bytes() };
-        assert_eq!(ShareLinkImporter.detect(&input).format.as_deref(), Some("share-link-list"));
-        let document = ShareLinkImporter.import(&input, &ImportOptions::default()).unwrap();
+        let input = ImportInput {
+            name: Some("v2rayn.txt"),
+            bytes: uri.as_bytes(),
+        };
+        assert_eq!(
+            ShareLinkImporter.detect(&input).format.as_deref(),
+            Some("share-link-list")
+        );
+        let document = ShareLinkImporter
+            .import(&input, &ImportOptions::default())
+            .unwrap();
         assert_eq!(document.nodes.len(), 1);
         assert_eq!(document.nodes[0].protocol, Protocol::Http);
-        assert!(document.report.warnings.iter().any(|warning| warning.message.contains("v2rayN internal profile imported")));
+        assert!(
+            document
+                .report
+                .warnings
+                .iter()
+                .any(|warning| warning.message.contains("v2rayN internal profile imported"))
+        );
     }
 
     #[test]
@@ -960,12 +1235,23 @@ mod tests {
             "trojan://password@example.invalid:8443#trojan\n"
         );
         let encoded = base64::engine::general_purpose::STANDARD.encode(links);
-        let input = ImportInput { name: Some("subscription.txt"), bytes: encoded.as_bytes() };
+        let input = ImportInput {
+            name: Some("subscription.txt"),
+            bytes: encoded.as_bytes(),
+        };
 
-        assert_eq!(ShareLinkImporter.detect(&input).format.as_deref(), Some("share-link-base64-subscription"));
-        let document = ShareLinkImporter.import(&input, &ImportOptions::default()).unwrap();
+        assert_eq!(
+            ShareLinkImporter.detect(&input).format.as_deref(),
+            Some("share-link-base64-subscription")
+        );
+        let document = ShareLinkImporter
+            .import(&input, &ImportOptions::default())
+            .unwrap();
         assert_eq!(document.nodes.len(), 2);
-        assert_eq!(document.source.as_ref().unwrap().format, "share-link-base64-subscription");
+        assert_eq!(
+            document.source.as_ref().unwrap().format,
+            "share-link-base64-subscription"
+        );
         assert_eq!(document.nodes[0].protocol, Protocol::Vless);
         assert_eq!(document.nodes[1].protocol, Protocol::Trojan);
     }
@@ -983,12 +1269,15 @@ mod tests {
             "v2rayn://http/{}",
             base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(payload.to_string())
         );
-        let links = format!(
-            "vless://uuid@example.invalid:443#standard\n{internal}"
-        );
+        let links = format!("vless://uuid@example.invalid:443#standard\n{internal}");
         let encoded = base64::engine::general_purpose::STANDARD.encode(links);
-        let input = ImportInput { name: Some("mixed-subscription.txt"), bytes: encoded.as_bytes() };
-        let document = ShareLinkImporter.import(&input, &ImportOptions::default()).unwrap();
+        let input = ImportInput {
+            name: Some("mixed-subscription.txt"),
+            bytes: encoded.as_bytes(),
+        };
+        let document = ShareLinkImporter
+            .import(&input, &ImportOptions::default())
+            .unwrap();
         assert_eq!(document.nodes.len(), 2);
         assert_eq!(document.nodes[0].protocol, Protocol::Vless);
         assert_eq!(document.nodes[1].protocol, Protocol::Http);
@@ -996,37 +1285,64 @@ mod tests {
 
     #[test]
     fn accepts_url_safe_unpadded_base64_subscription_payloads() {
-        let links = "vless://uuid@example.invalid:443#one\ntrojan://password@example.invalid:443#two";
+        let links =
+            "vless://uuid@example.invalid:443#one\ntrojan://password@example.invalid:443#two";
         let encoded = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(links);
-        let input = ImportInput { name: Some("subscription.list"), bytes: encoded.as_bytes() };
-        let document = ShareLinkImporter.import(&input, &ImportOptions::default()).unwrap();
+        let input = ImportInput {
+            name: Some("subscription.list"),
+            bytes: encoded.as_bytes(),
+        };
+        let document = ShareLinkImporter
+            .import(&input, &ImportOptions::default())
+            .unwrap();
         assert_eq!(document.nodes.len(), 2);
-        assert_eq!(document.source.as_ref().unwrap().format, "share-link-base64-subscription");
+        assert_eq!(
+            document.source.as_ref().unwrap().format,
+            "share-link-base64-subscription"
+        );
     }
 
     #[test]
     fn keeps_plain_share_link_lists_on_the_direct_path() {
-        let links = "vless://uuid@example.invalid:443#one\ntrojan://password@example.invalid:443#two";
-        let input = ImportInput { name: Some("links.txt"), bytes: links.as_bytes() };
-        let document = ShareLinkImporter.import(&input, &ImportOptions::default()).unwrap();
+        let links =
+            "vless://uuid@example.invalid:443#one\ntrojan://password@example.invalid:443#two";
+        let input = ImportInput {
+            name: Some("links.txt"),
+            bytes: links.as_bytes(),
+        };
+        let document = ShareLinkImporter
+            .import(&input, &ImportOptions::default())
+            .unwrap();
         assert_eq!(document.nodes.len(), 2);
         assert_eq!(document.source.as_ref().unwrap().format, "share-link-list");
     }
 
     #[test]
     fn does_not_treat_arbitrary_base64_text_as_a_subscription() {
-        let encoded = base64::engine::general_purpose::STANDARD.encode("ordinary text without links");
-        let input = ImportInput { name: Some("text.txt"), bytes: encoded.as_bytes() };
-        assert_eq!(ShareLinkImporter.detect(&input).certainty, proxy_import_api::DetectionConfidence::None);
+        let encoded =
+            base64::engine::general_purpose::STANDARD.encode("ordinary text without links");
+        let input = ImportInput {
+            name: Some("text.txt"),
+            bytes: encoded.as_bytes(),
+        };
+        assert_eq!(
+            ShareLinkImporter.detect(&input).certainty,
+            proxy_import_api::DetectionConfidence::None
+        );
     }
 
     #[test]
     fn reports_hysteria2_port_hopping_as_source_native_compatibility_data() {
         let link = "hysteria2://password@example.invalid:1234,5000-6000#hopping";
-        let document = ShareLinkImporter.import(
-            &ImportInput { name: Some("hysteria2-hopping.txt"), bytes: link.as_bytes() },
-            &ImportOptions::default(),
-        ).unwrap();
+        let document = ShareLinkImporter
+            .import(
+                &ImportInput {
+                    name: Some("hysteria2-hopping.txt"),
+                    bytes: link.as_bytes(),
+                },
+                &ImportOptions::default(),
+            )
+            .unwrap();
 
         assert_eq!(document.nodes.len(), 1);
         assert_eq!(document.nodes[0].port, 1234);
@@ -1034,9 +1350,13 @@ mod tests {
             document.nodes[0].option("uri_server_ports"),
             Some(&serde_json::json!("1234,5000-6000"))
         );
-        assert!(document.report.warnings.iter().any(|warning| {
-            warning.message.contains("multi-port range was preserved")
-        }));
+        assert!(
+            document
+                .report
+                .warnings
+                .iter()
+                .any(|warning| { warning.message.contains("multi-port range was preserved") })
+        );
     }
 
     #[test]

@@ -12,7 +12,10 @@ pub fn parse_with_warnings(input: &str) -> Result<(ProxyNode, Option<&'static st
     if !scheme.eq_ignore_ascii_case("vmess") {
         return Err(ParseError::MalformedUrl);
     }
-    if payload.split('#').next().is_some_and(|authority| authority.contains('@'))
+    if payload
+        .split('#')
+        .next()
+        .is_some_and(|authority| authority.contains('@'))
         && let Ok(node) = parse_standard_vmess(input)
     {
         return Ok((node, None));
@@ -116,7 +119,6 @@ pub fn parse_with_warnings(input: &str) -> Result<(ProxyNode, Option<&'static st
     ))
 }
 
-
 fn parse_standard_vmess(input: &str) -> Result<ProxyNode, ParseError> {
     let url = url::Url::parse(input).map_err(|error| match error {
         url::ParseError::InvalidPort => ParseError::InvalidPort,
@@ -126,14 +128,21 @@ fn parse_standard_vmess(input: &str) -> Result<ProxyNode, ParseError> {
     if !url.scheme().eq_ignore_ascii_case("vmess") || url.password().is_some() {
         return Err(ParseError::InvalidCredentials);
     }
-    let server = url.host_str()
+    let server = url
+        .host_str()
         .filter(|server| !server.is_empty())
         .ok_or(ParseError::MissingServerOrPort)?
         .to_ascii_lowercase();
-    if server.chars().any(|character| character.is_whitespace() || character.is_control()) {
+    if server
+        .chars()
+        .any(|character| character.is_whitespace() || character.is_control())
+    {
         return Err(ParseError::MissingServerOrPort);
     }
-    let port = url.port().filter(|port| *port != 0).ok_or(ParseError::MissingServerOrPort)?;
+    let port = url
+        .port()
+        .filter(|port| *port != 0)
+        .ok_or(ParseError::MissingServerOrPort)?;
     let identity = percent_encoding::percent_decode_str(url.username())
         .decode_utf8()
         .map_err(|_| ParseError::InvalidCredentials)?
@@ -142,7 +151,9 @@ fn parse_standard_vmess(input: &str) -> Result<ProxyNode, ParseError> {
         return Err(ParseError::InvalidCredentials);
     }
     let mut entries = parse_vmess_query(url.query().unwrap_or_default())?;
-    let encryption = entries.iter().rev()
+    let encryption = entries
+        .iter()
+        .rev()
         .find(|entry| entry.key == "encryption")
         .and_then(|entry| entry.value.as_str())
         .unwrap_or_default()
@@ -160,8 +171,13 @@ fn parse_standard_vmess(input: &str) -> Result<ProxyNode, ParseError> {
             value: Value::String("auto".into()),
         });
     }
-    let name = url.fragment()
-        .and_then(|fragment| percent_encoding::percent_decode_str(fragment).decode_utf8().ok())
+    let name = url
+        .fragment()
+        .and_then(|fragment| {
+            percent_encoding::percent_decode_str(fragment)
+                .decode_utf8()
+                .ok()
+        })
         .map(|fragment| fragment.into_owned())
         .filter(|name| !name.is_empty());
     let mut options = BTreeMap::new();
@@ -181,19 +197,28 @@ fn parse_standard_vmess(input: &str) -> Result<ProxyNode, ParseError> {
         None,
         options,
         SecretString::new(input),
-    ).with_option_entries(entries))
+    )
+    .with_option_entries(entries))
 }
 
 fn parse_vmess_query(query: &str) -> Result<Vec<OptionEntry>, ParseError> {
-    query.split('&')
+    query
+        .split('&')
         .filter(|part| !part.is_empty())
         .map(|part| {
             let (key, value) = part.split_once('=').unwrap_or((part, ""));
             let key = percent_encoding::percent_decode_str(key)
-                .decode_utf8().map_err(|_| ParseError::InvalidCredentials)?.into_owned();
+                .decode_utf8()
+                .map_err(|_| ParseError::InvalidCredentials)?
+                .into_owned();
             let value = percent_encoding::percent_decode_str(value)
-                .decode_utf8().map_err(|_| ParseError::InvalidCredentials)?.into_owned();
-            Ok(OptionEntry { key, value: Value::String(value) })
+                .decode_utf8()
+                .map_err(|_| ParseError::InvalidCredentials)?
+                .into_owned();
+            Ok(OptionEntry {
+                key,
+                value: Value::String(value),
+            })
         })
         .collect()
 }
@@ -329,7 +354,10 @@ mod tests {
             ("", "auto"),
             ("?encryption=none", "none"),
             ("?encryption=aes-128-gcm", "aes-128-gcm"),
-            ("?encryption=chacha20-poly1305&security=tls", "chacha20-poly1305"),
+            (
+                "?encryption=chacha20-poly1305&security=tls",
+                "chacha20-poly1305",
+            ),
         ];
         for (query, expected) in cases {
             let uri = format!(
@@ -339,29 +367,40 @@ mod tests {
             assert_eq!(node.protocol, Protocol::Vmess);
             assert_eq!(node.server, "qv2ray.net");
             assert_eq!(node.port, 31415);
-            assert_eq!(node.identity.as_ref().map(SecretString::expose), Some("99c80931-f3f1-4f84-bffd-6eed6030f53d"));
+            assert_eq!(
+                node.identity.as_ref().map(SecretString::expose),
+                Some("99c80931-f3f1-4f84-bffd-6eed6030f53d")
+            );
             assert_eq!(node.name.as_deref(), Some("VMess standard"));
-            assert_eq!(node.option("encryption"), Some(&serde_json::json!(expected)));
+            assert_eq!(
+                node.option("encryption"),
+                Some(&serde_json::json!(expected))
+            );
         }
     }
 
     #[test]
     fn standard_vmess_unknown_encryption_falls_back_but_is_preserved() {
-        let node = parse(
-            "vmess://uuid@vmess.example:443?encryption=AES-128-GCM&security=tls",
-        ).unwrap();
+        let node =
+            parse("vmess://uuid@vmess.example:443?encryption=AES-128-GCM&security=tls").unwrap();
         assert_eq!(node.option("encryption"), Some(&serde_json::json!("auto")));
-        assert_eq!(node.option("source_encryption"), Some(&serde_json::json!("AES-128-GCM")));
+        assert_eq!(
+            node.option("source_encryption"),
+            Some(&serde_json::json!("AES-128-GCM"))
+        );
         assert_eq!(node.option("security"), Some(&serde_json::json!("tls")));
     }
 
     #[test]
     fn standard_vmess_preserves_query_plus_and_ipv6() {
-        let node = parse(
-            "vmess://uuid@[2001:db8::1]:443?host=cdn%2Bedge.example&path=%2Fws%2Btls#ipv6",
-        ).unwrap();
+        let node =
+            parse("vmess://uuid@[2001:db8::1]:443?host=cdn%2Bedge.example&path=%2Fws%2Btls#ipv6")
+                .unwrap();
         assert_eq!(node.server, "[2001:db8::1]");
-        assert_eq!(node.option("host"), Some(&serde_json::json!("cdn+edge.example")));
+        assert_eq!(
+            node.option("host"),
+            Some(&serde_json::json!("cdn+edge.example"))
+        );
         assert_eq!(node.option("path"), Some(&serde_json::json!("/ws+tls")));
     }
 

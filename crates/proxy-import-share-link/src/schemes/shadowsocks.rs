@@ -43,7 +43,8 @@ pub fn parse(input: &str) -> Result<ProxyNode, ParseError> {
     }
 
     let mut entries = query.map(parse_uri_query).transpose()?.unwrap_or_default();
-    let plugin_values = entries.iter()
+    let plugin_values = entries
+        .iter()
         .filter(|entry| entry.key == "plugin")
         .filter_map(|entry| entry.value.as_str())
         .map(parse_plugin_options)
@@ -91,9 +92,9 @@ pub fn parse(input: &str) -> Result<ProxyNode, ParseError> {
     .with_option_entries(entries))
 }
 
-
 fn parse_uri_query(query: &str) -> Result<Vec<OptionEntry>, ParseError> {
-    query.split('&')
+    query
+        .split('&')
         .filter(|part| !part.is_empty())
         .map(|part| {
             let (key, value) = part.split_once('=').unwrap_or((part, ""));
@@ -256,11 +257,15 @@ mod tests {
 
     #[test]
     fn supports_case_insensitive_ss_scheme_and_ipv6_authority() {
-        let credentials = general_purpose::URL_SAFE_NO_PAD.encode("chacha20-ietf-poly1305:password:with:colons");
+        let credentials =
+            general_purpose::URL_SAFE_NO_PAD.encode("chacha20-ietf-poly1305:password:with:colons");
         let node = parse(&format!("SS://{credentials}@[2001:db8::1]:8388#plus+name")).unwrap();
         assert_eq!(node.server, "[2001:db8::1]");
         assert_eq!(node.port, 8388);
-        assert_eq!(node.secret.as_ref().map(SecretString::expose), Some("password:with:colons"));
+        assert_eq!(
+            node.secret.as_ref().map(SecretString::expose),
+            Some("password:with:colons")
+        );
         assert_eq!(node.name.as_deref(), Some("plus+name"));
     }
 
@@ -314,12 +319,20 @@ mod tests {
 
     #[test]
     fn parses_sip003_plugin_name_and_escaped_options() {
-        let credentials = general_purpose::STANDARD_NO_PAD.encode("chacha20-ietf-poly1305:password");
+        let credentials =
+            general_purpose::STANDARD_NO_PAD.encode("chacha20-ietf-poly1305:password");
         let plugin = "obfs-local;obfs=http;obfs-host=cdn.example.com;header=a\\;b;equals=x\\=y;colon=x\\:y;backslash=x\\\\y;tls";
-        let encoded_plugin = url::form_urlencoded::byte_serialize(plugin.as_bytes()).collect::<String>();
-        let node = parse(&format!("ss://{credentials}@ss.example:8388/?plugin={encoded_plugin}")).unwrap();
+        let encoded_plugin =
+            url::form_urlencoded::byte_serialize(plugin.as_bytes()).collect::<String>();
+        let node = parse(&format!(
+            "ss://{credentials}@ss.example:8388/?plugin={encoded_plugin}"
+        ))
+        .unwrap();
 
-        assert_eq!(node.option("plugin_name"), Some(&serde_json::json!("obfs-local")));
+        assert_eq!(
+            node.option("plugin_name"),
+            Some(&serde_json::json!("obfs-local"))
+        );
         let options = node.option("plugin_options").unwrap().as_array().unwrap();
         assert_eq!(options[0]["key"], "obfs");
         assert_eq!(options[0]["value"], "http");
@@ -334,17 +347,27 @@ mod tests {
 
     #[test]
     fn preserves_literal_plus_in_sip002_query_values() {
-        let credentials = general_purpose::STANDARD_NO_PAD.encode("chacha20-ietf-poly1305:password");
-        let node = parse(&format!("ss://{credentials}@ss.example:8388/?plugin=plugin;arg=a+b")).unwrap();
+        let credentials =
+            general_purpose::STANDARD_NO_PAD.encode("chacha20-ietf-poly1305:password");
+        let node = parse(&format!(
+            "ss://{credentials}@ss.example:8388/?plugin=plugin;arg=a+b"
+        ))
+        .unwrap();
         let options = node.option("plugin_options").unwrap().as_array().unwrap();
         assert_eq!(options[0]["value"], "a+b");
     }
 
     #[test]
     fn rejects_malformed_sip003_plugin_escapes() {
-        let credentials = general_purpose::STANDARD_NO_PAD.encode("chacha20-ietf-poly1305:password");
-        for plugin in ["plugin;arg=trailing\\", "plugin;arg=bad\\q", "plugin;=empty-key"] {
-            let encoded_plugin = url::form_urlencoded::byte_serialize(plugin.as_bytes()).collect::<String>();
+        let credentials =
+            general_purpose::STANDARD_NO_PAD.encode("chacha20-ietf-poly1305:password");
+        for plugin in [
+            "plugin;arg=trailing\\",
+            "plugin;arg=bad\\q",
+            "plugin;=empty-key",
+        ] {
+            let encoded_plugin =
+                url::form_urlencoded::byte_serialize(plugin.as_bytes()).collect::<String>();
             let uri = format!("ss://{credentials}@ss.example:8388/?plugin={encoded_plugin}");
             assert_eq!(parse(&uri), Err(ParseError::InvalidCredentials));
         }

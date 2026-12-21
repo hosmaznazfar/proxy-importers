@@ -206,22 +206,25 @@ pub fn parse_profile_detailed(input: &str) -> Result<ParsedProfile, ProfileError
             if provider.get("tag").is_some_and(|tag| !tag.is_string()) {
                 return true;
             }
-            let tag = provider.get("tag").and_then(Value::as_str)
-                .filter(|tag| !tag.is_empty()).map(str::to_owned)
+            let tag = provider
+                .get("tag")
+                .and_then(Value::as_str)
+                .filter(|tag| !tag.is_empty())
+                .map(str::to_owned)
                 .unwrap_or_else(|| index.to_string());
             if !provider_tags.insert(tag) {
                 return true;
             }
             match provider_type {
-                "cloudflare-origin-ca" => {
-                    !sing_box::valid_singbox_cloudflare_origin_ca_provider(&Value::Object(provider.clone()))
-                }
-                "acme" => {
-                    !sing_box::valid_singbox_acme_certificate_provider(&Value::Object(provider.clone()))
-                }
-                "tailscale" => {
-                    !sing_box::valid_singbox_tailscale_certificate_provider(&Value::Object(provider.clone()))
-                }
+                "cloudflare-origin-ca" => !sing_box::valid_singbox_cloudflare_origin_ca_provider(
+                    &Value::Object(provider.clone()),
+                ),
+                "acme" => !sing_box::valid_singbox_acme_certificate_provider(&Value::Object(
+                    provider.clone(),
+                )),
+                "tailscale" => !sing_box::valid_singbox_tailscale_certificate_provider(
+                    &Value::Object(provider.clone()),
+                ),
                 _ => true,
             }
         }) {
@@ -230,7 +233,9 @@ pub fn parse_profile_detailed(input: &str) -> Result<ParsedProfile, ProfileError
     }
     #[cfg(feature = "sing-box")]
     if let Some(clients) = root.get("http_clients") {
-        let clients = clients.as_array().ok_or(ProfileError::InvalidProfileSection)?;
+        let clients = clients
+            .as_array()
+            .ok_or(ProfileError::InvalidProfileSection)?;
         let mut client_tags = std::collections::BTreeSet::new();
         if clients.iter().any(|client| {
             let Some(tag) = client.get("tag").and_then(Value::as_str) else {
@@ -246,34 +251,46 @@ pub fn parse_profile_detailed(input: &str) -> Result<ParsedProfile, ProfileError
     }
     #[cfg(feature = "sing-box")]
     if root.get("certificate").is_some_and(|value| {
-        value.as_object().is_none_or(|value| !sing_box::valid_singbox_certificate_options(&Value::Object(value.clone())))
+        value.as_object().is_none_or(|value| {
+            !sing_box::valid_singbox_certificate_options(&Value::Object(value.clone()))
+        })
     }) {
         return Err(ProfileError::InvalidProfileSection);
     }
     #[cfg(feature = "sing-box")]
     if root.get("log").is_some_and(|value| {
-        value.as_object().is_none_or(|value| !sing_box::valid_singbox_log_options(&Value::Object(value.clone())))
+        value
+            .as_object()
+            .is_none_or(|value| !sing_box::valid_singbox_log_options(&Value::Object(value.clone())))
     }) {
         return Err(ProfileError::InvalidProfileSection);
     }
     #[cfg(feature = "sing-box")]
     if root.get("ntp").is_some_and(|value| {
-        value.as_object().is_none_or(|value| !sing_box::valid_singbox_ntp_options(&Value::Object(value.clone())))
+        value
+            .as_object()
+            .is_none_or(|value| !sing_box::valid_singbox_ntp_options(&Value::Object(value.clone())))
     }) {
         return Err(ProfileError::InvalidProfileSection);
     }
     #[cfg(feature = "sing-box")]
     if root.get("experimental").is_some_and(|value| {
-        value.as_object().is_none_or(|value| !sing_box::valid_singbox_experimental_options(&Value::Object(value.clone())))
+        value.as_object().is_none_or(|value| {
+            !sing_box::valid_singbox_experimental_options(&Value::Object(value.clone()))
+        })
     }) {
         return Err(ProfileError::InvalidProfileSection);
     }
     #[cfg(feature = "sing-box")]
     if let Some(namespaces) = root.get("network_namespaces") {
-        let namespaces = namespaces.as_array().ok_or(ProfileError::InvalidProfileSection)?;
+        let namespaces = namespaces
+            .as_array()
+            .ok_or(ProfileError::InvalidProfileSection)?;
         let mut tags = std::collections::BTreeSet::new();
         if namespaces.iter().any(|namespace| {
-            let Some(tag) = namespace.get("tag").and_then(Value::as_str) else { return true; };
+            let Some(tag) = namespace.get("tag").and_then(Value::as_str) else {
+                return true;
+            };
             !tags.insert(tag.to_owned()) || !sing_box::valid_singbox_network_namespace(namespace)
         }) {
             return Err(ProfileError::InvalidProfileSection);
@@ -281,32 +298,53 @@ pub fn parse_profile_detailed(input: &str) -> Result<ParsedProfile, ProfileError
     }
     #[cfg(feature = "sing-box")]
     if let Some(services) = root.get("services") {
-        let services = services.as_array().ok_or(ProfileError::InvalidProfileSection)?;
-        if services.len() > MAX_OUTBOUND_ENTRIES || services.iter().any(|service| {
-            let Some(service) = service.as_object() else { return true; };
-            if service.keys().any(|key| !["type", "tag"].contains(&key.as_str())) {
-                return true;
-            }
-            if service.get("tag").is_some_and(|tag| !tag.is_string()) {
-                return true;
-            }
-            !matches!(
-                service.get("type").and_then(Value::as_str),
-                Some("api" | "resolved" | "ssm-api" | "hysteria-realm" | "derp" | "oom-killer" | "usbip-server" | "usbip-client")
-            )
-        }) {
+        let services = services
+            .as_array()
+            .ok_or(ProfileError::InvalidProfileSection)?;
+        if services.len() > MAX_OUTBOUND_ENTRIES
+            || services.iter().any(|service| {
+                let Some(service) = service.as_object() else {
+                    return true;
+                };
+                if service
+                    .keys()
+                    .any(|key| !["type", "tag"].contains(&key.as_str()))
+                {
+                    return true;
+                }
+                if service.get("tag").is_some_and(|tag| !tag.is_string()) {
+                    return true;
+                }
+                !matches!(
+                    service.get("type").and_then(Value::as_str),
+                    Some(
+                        "api"
+                            | "resolved"
+                            | "ssm-api"
+                            | "hysteria-realm"
+                            | "derp"
+                            | "oom-killer"
+                            | "usbip-server"
+                            | "usbip-client"
+                    )
+                )
+            })
+        {
             return Err(ProfileError::InvalidProfileSection);
         }
     }
     #[cfg(feature = "sing-box")]
     if root.get("dns").is_some_and(|dns| {
-        dns.as_object().is_none_or(|dns| !sing_box::valid_singbox_dns_options(&Value::Object(dns.clone())))
+        dns.as_object()
+            .is_none_or(|dns| !sing_box::valid_singbox_dns_options(&Value::Object(dns.clone())))
     }) {
         return Err(ProfileError::InvalidProfileSection);
     }
     #[cfg(feature = "sing-box")]
     if root.get("route").is_some_and(|route| {
-        route.as_object().is_none_or(|route| !sing_box::valid_singbox_route_options(&Value::Object(route.clone())))
+        route.as_object().is_none_or(|route| {
+            !sing_box::valid_singbox_route_options(&Value::Object(route.clone()))
+        })
     }) {
         return Err(ProfileError::InvalidProfileSection);
     }
@@ -623,7 +661,8 @@ fn sip008_profile_metadata(input: &str) -> Option<proxy_import_model::ImportedPr
     let root: Value = serde_json::from_str(input).ok()?;
     let object = root.as_object()?;
     let servers = object.get("servers")?.as_array()?;
-    let mut fields = object.iter()
+    let mut fields = object
+        .iter()
         .map(|(key, value)| (key.clone(), value.clone()))
         .collect::<BTreeMap<_, _>>();
 
@@ -780,9 +819,14 @@ impl Importer for StructuredJsonImporter {
                 source.format = "sip008".into();
                 source.format_version = profile.format_version.clone();
             }
-            if let Some(fields) = profile.sections.get("sip008").map(|section| &section.fields) {
+            if let Some(fields) = profile
+                .sections
+                .get("sip008")
+                .map(|section| &section.fields)
+            {
                 for (key, value) in fields {
-                    if key.ends_with("_servers") && key != "servers"
+                    if key.ends_with("_servers")
+                        && key != "servers"
                         && value.as_array().is_some_and(|servers| !servers.is_empty())
                     {
                         doc.report.skipped.push(SkippedEntry {
@@ -2297,27 +2341,41 @@ mod tests {
             }]
         }"#;
         let importer = StructuredJsonImporter;
-        let input = ImportInput { name: Some("sip008-extension.json"), bytes: input.as_bytes() };
+        let input = ImportInput {
+            name: Some("sip008-extension.json"),
+            bytes: input.as_bytes(),
+        };
         let document = importer.import(&input, &ImportOptions::default()).unwrap();
 
         assert_eq!(document.nodes.len(), 1);
         assert_eq!(document.nodes[0].name.as_deref(), Some("sip008-custom"));
         assert_eq!(document.source.as_ref().unwrap().format, "sip008");
-        let profile = document.profile.expect("SIP008 source document should be archived");
+        let profile = document
+            .profile
+            .expect("SIP008 source document should be archived");
         let fields = &profile.sections["sip008"].fields;
         assert_eq!(fields["protocols"][1], "vmess");
         assert_eq!(fields["custom_provider_field"]["region"], "fixture-region");
         assert_eq!(fields["servers"][0]["provider_extension"]["priority"], 7);
-        assert_eq!(fields["vmess_servers"][0]["address"], "vmess.fixture.invalid");
+        assert_eq!(
+            fields["vmess_servers"][0]["address"],
+            "vmess.fixture.invalid"
+        );
         assert!(document.report.skipped.iter().any(|entry| {
-            entry.location.as_ref().and_then(|location| location.path.as_deref()) == Some("vmess_servers")
+            entry
+                .location
+                .as_ref()
+                .and_then(|location| location.path.as_deref())
+                == Some("vmess_servers")
         }));
     }
 
     #[cfg(feature = "sip008")]
     #[test]
     fn sip008_bytes_remaining_requires_bytes_used_and_ids_are_case_insensitive() {
-        assert!(parse_profile_detailed(r#"{"version":1,"bytes_remaining":100,"servers":[]}"#).is_err());
+        assert!(
+            parse_profile_detailed(r#"{"version":1,"bytes_remaining":100,"servers":[]}"#).is_err()
+        );
         let duplicate = r#"{
             "version": 1,
             "servers": [
@@ -3030,8 +3088,13 @@ mod tests {
             }
         }"#;
         let importer = StructuredJsonImporter;
-        let input = ImportInput { name: Some("sing-box-route.json"), bytes: valid.as_bytes() };
-        let document = importer.import(&input, &ImportOptions::default()).expect("route root should be archived");
+        let input = ImportInput {
+            name: Some("sing-box-route.json"),
+            bytes: valid.as_bytes(),
+        };
+        let document = importer
+            .import(&input, &ImportOptions::default())
+            .expect("route root should be archived");
         let profile = document.profile.expect("profile should be archived");
         let route = &profile.sections["sing-box"].fields["route"];
         assert_eq!(route["final"], "direct");
@@ -3051,10 +3114,16 @@ mod tests {
             r#"{"outbounds":[],"route":{"geoip":{"path":1}}}"#,
             r#"{"outbounds":[],"route":{"rules":{}}}"#,
             r#"{"outbounds":[],"route":{"rule_set":[null]}}"#,
-            r#"{"outbounds":[],"route":{"unexpected":true}}"#
+            r#"{"outbounds":[],"route":{"unexpected":true}}"#,
         ] {
-            let input = ImportInput { name: Some("invalid-sing-box-route.json"), bytes: malformed.as_bytes() };
-            assert!(importer.import(&input, &ImportOptions::default()).is_err(), "unexpectedly accepted: {malformed}");
+            let input = ImportInput {
+                name: Some("invalid-sing-box-route.json"),
+                bytes: malformed.as_bytes(),
+            };
+            assert!(
+                importer.import(&input, &ImportOptions::default()).is_err(),
+                "unexpectedly accepted: {malformed}"
+            );
         }
     }
 
@@ -3091,8 +3160,13 @@ mod tests {
             }
         }"#;
         let importer = StructuredJsonImporter;
-        let input = ImportInput { name: Some("sing-box-dns.json"), bytes: valid.as_bytes() };
-        let document = importer.import(&input, &ImportOptions::default()).expect("DNS registry envelope should be archived");
+        let input = ImportInput {
+            name: Some("sing-box-dns.json"),
+            bytes: valid.as_bytes(),
+        };
+        let document = importer
+            .import(&input, &ImportOptions::default())
+            .expect("DNS registry envelope should be archived");
         let profile = document.profile.expect("profile should be archived");
         let dns = &profile.sections["sing-box"].fields["dns"];
         assert_eq!(dns["servers"].as_array().unwrap().len(), 11);
@@ -3112,10 +3186,16 @@ mod tests {
             r#"{"outbounds":[],"dns":{"optimistic":{"enabled":"yes"}}}"#,
             r#"{"outbounds":[],"dns":{"rules":{}}}"#,
             r#"{"outbounds":[],"dns":{"reverse_mapping":"yes"}}"#,
-            r#"{"outbounds":[],"dns":{"unexpected":true}}"#
+            r#"{"outbounds":[],"dns":{"unexpected":true}}"#,
         ] {
-            let input = ImportInput { name: Some("invalid-sing-box-dns.json"), bytes: malformed.as_bytes() };
-            assert!(importer.import(&input, &ImportOptions::default()).is_err(), "unexpectedly accepted: {malformed}");
+            let input = ImportInput {
+                name: Some("invalid-sing-box-dns.json"),
+                bytes: malformed.as_bytes(),
+            };
+            assert!(
+                importer.import(&input, &ImportOptions::default()).is_err(),
+                "unexpectedly accepted: {malformed}"
+            );
         }
     }
 
@@ -3166,13 +3246,21 @@ mod tests {
             }
         }"#;
         let importer = StructuredJsonImporter;
-        let input = ImportInput { name: Some("sing-box-experimental.json"), bytes: valid.as_bytes() };
-        let document = importer.import(&input, &ImportOptions::default()).expect("experimental sections should be archived");
+        let input = ImportInput {
+            name: Some("sing-box-experimental.json"),
+            bytes: valid.as_bytes(),
+        };
+        let document = importer
+            .import(&input, &ImportOptions::default())
+            .expect("experimental sections should be archived");
         let profile = document.profile.expect("profile should be archived");
         let experimental = &profile.sections["sing-box"].fields["experimental"];
         assert_eq!(experimental["cache_file"]["store_dns"], true);
         assert_eq!(experimental["clash_api"]["default_mode"], "Rule");
-        assert_eq!(experimental["v2ray_api"]["stats"]["outbounds"][0], "proxy-out");
+        assert_eq!(
+            experimental["v2ray_api"]["stats"]["outbounds"][0],
+            "proxy-out"
+        );
         assert_eq!(experimental["debug"]["max_threads"], 1000);
 
         for malformed in [
@@ -3186,10 +3274,16 @@ mod tests {
             r#"{"outbounds":[],"experimental":{"v2ray_api":{"stats":{"users":[1]}}}}"#,
             r#"{"outbounds":[],"experimental":{"debug":{"max_threads":"many"}}}"#,
             r#"{"outbounds":[],"experimental":{"debug":{"memory_limit":-1}}}"#,
-            r#"{"outbounds":[],"experimental":{"unknown":true}}"#
+            r#"{"outbounds":[],"experimental":{"unknown":true}}"#,
         ] {
-            let input = ImportInput { name: Some("invalid-sing-box-experimental.json"), bytes: malformed.as_bytes() };
-            assert!(importer.import(&input, &ImportOptions::default()).is_err(), "unexpectedly accepted: {malformed}");
+            let input = ImportInput {
+                name: Some("invalid-sing-box-experimental.json"),
+                bytes: malformed.as_bytes(),
+            };
+            assert!(
+                importer.import(&input, &ImportOptions::default()).is_err(),
+                "unexpectedly accepted: {malformed}"
+            );
         }
     }
 
@@ -3210,10 +3304,17 @@ mod tests {
             ]
         }"#;
         let importer = StructuredJsonImporter;
-        let input = ImportInput { name: Some("sing-box-services.json"), bytes: valid.as_bytes() };
-        let document = importer.import(&input, &ImportOptions::default()).expect("registered service envelopes should be archived");
+        let input = ImportInput {
+            name: Some("sing-box-services.json"),
+            bytes: valid.as_bytes(),
+        };
+        let document = importer
+            .import(&input, &ImportOptions::default())
+            .expect("registered service envelopes should be archived");
         let profile = document.profile.expect("profile should be archived");
-        let services = profile.sections["sing-box"].fields["services"].as_array().unwrap();
+        let services = profile.sections["sing-box"].fields["services"]
+            .as_array()
+            .unwrap();
         assert_eq!(services.len(), 8);
         assert_eq!(services[0]["type"], "api");
         assert_eq!(services[2]["servers"]["server-a"], "secret-redacted");
@@ -3225,10 +3326,16 @@ mod tests {
             r#"{"outbounds":[],"services":[{"type":"ccm"}]}"#,
             r#"{"outbounds":[],"services":[{"type":"ocm"}]}"#,
             r#"{"outbounds":[],"services":[{"type":"api","tag":1}]}"#,
-            r#"{"outbounds":[],"services":[{"type":"api","tag":"api","unexpected":true}]}"#
+            r#"{"outbounds":[],"services":[{"type":"api","tag":"api","unexpected":true}]}"#,
         ] {
-            let input = ImportInput { name: Some("invalid-sing-box-services.json"), bytes: malformed.as_bytes() };
-            assert!(importer.import(&input, &ImportOptions::default()).is_err(), "unexpectedly accepted: {malformed}");
+            let input = ImportInput {
+                name: Some("invalid-sing-box-services.json"),
+                bytes: malformed.as_bytes(),
+            };
+            assert!(
+                importer.import(&input, &ImportOptions::default()).is_err(),
+                "unexpectedly accepted: {malformed}"
+            );
         }
     }
 
@@ -3259,8 +3366,13 @@ mod tests {
             ]
         }"#;
         let importer = StructuredJsonImporter;
-        let input = ImportInput { name: Some("sing-box-root-sections.json"), bytes: valid.as_bytes() };
-        let document = importer.import(&input, &ImportOptions::default()).expect("root sections should be archived");
+        let input = ImportInput {
+            name: Some("sing-box-root-sections.json"),
+            bytes: valid.as_bytes(),
+        };
+        let document = importer
+            .import(&input, &ImportOptions::default())
+            .expect("root sections should be archived");
         let profile = document.profile.expect("profile should be archived");
         let fields = &profile.sections["sing-box"].fields;
         assert_eq!(fields["certificate"]["store"], "mozilla");
@@ -3280,10 +3392,16 @@ mod tests {
             r#"{"outbounds":[],"network_namespaces":[{"tag":"ns"}]}"#,
             r#"{"outbounds":[],"network_namespaces":[{"tag":"ns","path":"/run/netns/a"},{"tag":"ns","path":"/run/netns/b"}]}"#,
             r#"{"outbounds":[],"network_namespaces":[{"type":"unknown","tag":"ns"}]}"#,
-            r#"{"outbounds":[],"network_namespaces":[{"type":"unshare","tag":"ns","path":"/run/netns/a"}]}"#
+            r#"{"outbounds":[],"network_namespaces":[{"type":"unshare","tag":"ns","path":"/run/netns/a"}]}"#,
         ] {
-            let input = ImportInput { name: Some("invalid-sing-box-root-sections.json"), bytes: malformed.as_bytes() };
-            assert!(importer.import(&input, &ImportOptions::default()).is_err(), "unexpectedly accepted: {malformed}");
+            let input = ImportInput {
+                name: Some("invalid-sing-box-root-sections.json"),
+                bytes: malformed.as_bytes(),
+            };
+            assert!(
+                importer.import(&input, &ImportOptions::default()).is_err(),
+                "unexpectedly accepted: {malformed}"
+            );
         }
     }
 
@@ -3338,10 +3456,17 @@ mod tests {
             ]
         }"#;
         let importer = StructuredJsonImporter;
-        let input = ImportInput { name: Some("sing-box-http-clients.json"), bytes: input.as_bytes() };
-        let document = importer.import(&input, &ImportOptions::default()).expect("shared HTTP clients should be archived");
+        let input = ImportInput {
+            name: Some("sing-box-http-clients.json"),
+            bytes: input.as_bytes(),
+        };
+        let document = importer
+            .import(&input, &ImportOptions::default())
+            .expect("shared HTTP clients should be archived");
         let profile = document.profile.expect("profile should be archived");
-        let clients = profile.sections["sing-box"].fields["http_clients"].as_array().unwrap();
+        let clients = profile.sections["sing-box"].fields["http_clients"]
+            .as_array()
+            .unwrap();
         assert_eq!(clients.len(), 4);
         assert_eq!(clients[0]["max_concurrent_streams"], 64);
         assert_eq!(clients[1]["max_concurrent_streams"], 32);
@@ -3357,10 +3482,16 @@ mod tests {
             r#"{"outbounds":[],"http_clients":[{"tag":"bad","headers":{"X-Test":[1]}}]}"#,
             r#"{"outbounds":[],"http_clients":[{"tag":"bad","tls":{"engine":"invalid"}}]}"#,
             r#"{"outbounds":[],"http_clients":[{"tag":"bad","unexpected":true}]}"#,
-            r#"{"outbounds":[],"certificate_providers":[{"type":"tailscale","tag":"same","endpoint":"ts"},{"type":"acme","tag":"same","domain":"example.invalid"}]}"#
+            r#"{"outbounds":[],"certificate_providers":[{"type":"tailscale","tag":"same","endpoint":"ts"},{"type":"acme","tag":"same","domain":"example.invalid"}]}"#,
         ] {
-            let input = ImportInput { name: Some("invalid-sing-box-http-clients.json"), bytes: malformed.as_bytes() };
-            assert!(importer.import(&input, &ImportOptions::default()).is_err(), "unexpectedly accepted: {malformed}");
+            let input = ImportInput {
+                name: Some("invalid-sing-box-http-clients.json"),
+                bytes: malformed.as_bytes(),
+            };
+            assert!(
+                importer.import(&input, &ImportOptions::default()).is_err(),
+                "unexpectedly accepted: {malformed}"
+            );
         }
     }
 
@@ -3415,11 +3546,18 @@ mod tests {
             ]
         }"#;
         let importer = StructuredJsonImporter;
-        let input = ImportInput { name: Some("sing-box-certificate-providers.json"), bytes: input.as_bytes() };
-        let document = importer.import(&input, &ImportOptions::default()).expect("certificate providers should be archived");
+        let input = ImportInput {
+            name: Some("sing-box-certificate-providers.json"),
+            bytes: input.as_bytes(),
+        };
+        let document = importer
+            .import(&input, &ImportOptions::default())
+            .expect("certificate providers should be archived");
         assert!(document.nodes.is_empty());
         let profile = document.profile.expect("profile should be archived");
-        let providers = profile.sections["sing-box"].fields["certificate_providers"].as_array().unwrap();
+        let providers = profile.sections["sing-box"].fields["certificate_providers"]
+            .as_array()
+            .unwrap();
         assert_eq!(providers.len(), 3);
         assert_eq!(providers[0]["dns01_challenge"]["provider"], "cloudflare");
         assert_eq!(providers[0]["http_client"]["initial_packet_size"], 1200);
@@ -3442,11 +3580,17 @@ mod tests {
             r#"{"type":"tailscale","tag":"ts-cert"}"#,
             r#"{"type":"tailscale","endpoint":""}"#,
             r#"{"type":"tailscale","endpoint":"ts-ep","unexpected":true}"#,
-            r#"{"type":"unknown-provider"}"#
+            r#"{"type":"unknown-provider"}"#,
         ] {
             let invalid = format!(r#"{{"outbounds":[],"certificate_providers":[{malformed}]}}"#);
-            let input = ImportInput { name: Some("invalid-certificate-provider.json"), bytes: invalid.as_bytes() };
-            assert!(importer.import(&input, &ImportOptions::default()).is_err(), "unexpectedly accepted: {malformed}");
+            let input = ImportInput {
+                name: Some("invalid-certificate-provider.json"),
+                bytes: invalid.as_bytes(),
+            };
+            assert!(
+                importer.import(&input, &ImportOptions::default()).is_err(),
+                "unexpectedly accepted: {malformed}"
+            );
         }
     }
 
@@ -3506,7 +3650,10 @@ mod tests {
         assert_eq!(providers.len(), 3);
         assert_eq!(providers[0]["type"], "cloudflare-origin-ca");
         assert_eq!(providers[0]["requested_validity"], 730);
-        assert_eq!(providers[0]["http_client"]["headers"]["X-Fixture"][1], "two");
+        assert_eq!(
+            providers[0]["http_client"]["headers"]["X-Fixture"][1],
+            "two"
+        );
         assert_eq!(providers[1]["type"], "acme");
         assert_eq!(providers[2]["type"], "tailscale");
 
@@ -3522,7 +3669,7 @@ mod tests {
             r#"{"type":"cloudflare-origin-ca","domain":["example.invalid"],"api_token":"token","http_client":{"version":4}}"#,
             r#"{"type":"cloudflare-origin-ca","domain":["example.invalid"],"api_token":"token","http_client":{"version":1,"idle_timeout":"1s"}}"#,
             r#"{"type":"cloudflare-origin-ca","domain":["example.invalid"],"api_token":"token","http_client":{"version":3,"max_concurrent_streams":5}}"#,
-            r#"{"type":"unknown-provider"}"#
+            r#"{"type":"unknown-provider"}"#,
         ] {
             let invalid = format!(r#"{{"outbounds":[],"certificate_providers":[{malformed}]}}"#);
             let input = ImportInput {
@@ -3695,5 +3842,4 @@ mod tests {
             );
         }
     }
-
 }
