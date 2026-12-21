@@ -1049,6 +1049,21 @@ mod tests {
         let parsed = parse_profile_detailed(valid).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
+        let disabled_realm = r#"proxies:
+  - name: hysteria2-disabled-realm-tls
+    type: hysteria2
+    server: hy2.fixture.invalid
+    port: 443
+    password: synthetic-password
+    realm-opts:
+      enable: false
+      fingerprint: chrome
+      certificate: only-certificate
+"#;
+        let parsed = parse_profile_detailed(disabled_realm).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
         let node = &parsed.nodes[0];
         assert_eq!(node.option("ports").unwrap(), "443-8443");
         assert_eq!(node.option("hop-interval").unwrap(), "15-30");
@@ -1112,7 +1127,7 @@ mod tests {
             "fingerprint: 0123",
             "ca: synthetic-ca",
             "ca-str: synthetic-ca",
-            "realm-opts: { fingerprint: chrome }",
+            "realm-opts: { enable: true, fingerprint: chrome }",
             "ports: 0",
             "ports: 443-0",
             "ports: 8443-443",
