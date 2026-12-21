@@ -3264,6 +3264,51 @@ mod tests {
         let parsed = parse_profile_detailed(&options_path).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
+
+        let ipv6_host = valid.replace("example.com:8443", "[2001:db8::1]:8443");
+        let parsed = parse_profile_detailed(&ipv6_host).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
+        let many_steps = (0..257)
+            .map(|_| "          - host: example.com\n")
+            .collect::<String>();
+        let many_steps_yaml = format!(
+            "proxies:\n  - name: too-many-steps\n    type: vmess\n    server: tlsmirror.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    tls: true\n    tlsmirror-opts:\n      primary-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=\n      embedded-traffic-generator:\n        steps:\n{many_steps}"
+        );
+        let parsed = parse_profile_detailed(&many_steps_yaml).unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
+
+        let many_headers = (0..257)
+            .map(|_| "              - name: X-Test\n                value: x\n")
+            .collect::<String>();
+        let many_headers_yaml = format!(
+            "proxies:\n  - name: too-many-headers\n    type: vmess\n    server: tlsmirror.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    tls: true\n    tlsmirror-opts:\n      primary-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=\n      embedded-traffic-generator:\n        steps:\n          - host: example.com\n            headers:\n{many_headers}"
+        );
+        let parsed = parse_profile_detailed(&many_headers_yaml).unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
+
+        let many_values = (0..257)
+            .map(|_| "                  - value\n")
+            .collect::<String>();
+        let many_values_yaml = format!(
+            "proxies:\n  - name: too-many-header-values\n    type: vmess\n    server: tlsmirror.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    tls: true\n    tlsmirror-opts:\n      primary-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=\n      embedded-traffic-generator:\n        steps:\n          - host: example.com\n            headers:\n              - name: X-Test\n                values:\n{many_values}"
+        );
+        let parsed = parse_profile_detailed(&many_values_yaml).unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
+
+        let many_candidates = (0..257)
+            .map(|_| "              - weight: 1\n                goto-location: 0\n")
+            .collect::<String>();
+        let many_candidates_yaml = format!(
+            "proxies:\n  - name: too-many-next-steps\n    type: vmess\n    server: tlsmirror.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    tls: true\n    tlsmirror-opts:\n      primary-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=\n      embedded-traffic-generator:\n        steps:\n          - host: example.com\n            next-step:\n{many_candidates}"
+        );
+        let parsed = parse_profile_detailed(&many_candidates_yaml).unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
     }
 
     #[test]
