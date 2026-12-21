@@ -2383,7 +2383,7 @@ mod tests {
                 {"id":"ABCDEF00-0000-4000-8000-000000000008","server":"b.fixture.invalid","server_port":8388,"method":"aes-128-gcm","password":"secret"}
             ]
         }"#;
-        assert!(parse_profile_detailed(&duplicate).is_err());
+        assert!(parse_profile_detailed(duplicate).is_err());
         let legacy = r#"{"servers":[{"server":"legacy.fixture.invalid","server_port":8388,"method":"aes-128-gcm","password":"secret"}]}"#;
         assert!(parse_profile_detailed(legacy).is_ok());
     }
