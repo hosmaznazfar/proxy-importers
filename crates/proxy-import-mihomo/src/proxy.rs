@@ -669,6 +669,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         let primary_key_valid = options
             .get("primary-key")
             .and_then(Value::as_str)
+            .filter(|key| key.len() <= 256)
             .and_then(|key| STANDARD.decode(key.replace('\r', "").replace('\n', "")).ok())
             .is_some_and(|decoded| decoded.len() == 32);
         if protocol != Protocol::Vmess
@@ -1736,6 +1737,7 @@ fn valid_tlsmirror_http_host(value: &str) -> bool {
 
 fn valid_http_token(value: &str) -> bool {
     !value.is_empty()
+        && value.len() <= 256
         && value.bytes().all(|byte| {
             matches!(
                 byte,
