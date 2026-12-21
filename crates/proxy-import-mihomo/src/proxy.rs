@@ -654,7 +654,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     let vmess_security_mode_count = usize::from(reality_enabled)
         + ["shadow-tls-opts", "restls-opts", "jls-opts"]
             .into_iter()
-            .filter(|key| v.get(key).is_some())
+            .filter(|key| v.get(*key).is_some())
             .count()
         + usize::from(
             v.get("tlsmirror-opts")
