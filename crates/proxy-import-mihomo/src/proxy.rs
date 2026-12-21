@@ -1550,8 +1550,27 @@ fn valid_allowed_ip(value: &Value) -> bool {
         .is_some_and(|value| valid_ip_prefix(value, None))
 }
 
+fn valid_wireguard_key(value: &str) -> bool {
+    if value.is_empty() {
+        return false;
+    }
+    let encoded = value.replace('\r', "").replace('\n', "");
+    STANDARD
+        .decode(encoded)
+        .is_ok_and(|decoded| decoded.len() == 32)
+}
+
 fn valid_wireguard_fields(v: &Value) -> Option<()> {
-    if v.get("private-key").is_some_and(|value| !value.is_string())
+    if v
+        .get("private-key")
+        .and_then(Value::as_str)
+        .is_none_or(|key| !valid_wireguard_key(key))
+        || v.get("pre-shared-key").is_some_and(|value| {
+            value
+                .as_str()
+                .is_none_or(|key| !key.is_empty() && !valid_wireguard_key(key))
+        })
+        || v.get("private-key").is_some_and(|value| !value.is_string())
         || v.get("ip").is_some_and(|value| {
             value
                 .as_str()
@@ -1569,6 +1588,13 @@ fn valid_wireguard_fields(v: &Value) -> Option<()> {
         return None;
     }
     let Some(peers) = v.get("peers") else {
+        if v
+            .get("public-key")
+            .and_then(Value::as_str)
+            .is_none_or(|key| !valid_wireguard_key(key))
+        {
+            return None;
+        }
         for key in ["server", "public-key", "allowed-ips"] {
             if v.get(key)
                 .is_some_and(|value| !value.is_string() && !value.is_sequence())
@@ -1600,7 +1626,9 @@ fn valid_wireguard_fields(v: &Value) -> Option<()> {
         let server = peer.get("server")?.as_str()?;
         let public_key = peer.get("public-key")?.as_str()?;
         let port = peer.get("port")?.as_u64()?;
-        if server.trim().is_empty() || public_key.trim().is_empty() || !(1..=65535).contains(&port)
+        if server.trim().is_empty()
+            || !valid_wireguard_key(public_key)
+            || !(1..=65535).contains(&port)
         {
             return None;
         }
@@ -1612,10 +1640,11 @@ fn valid_wireguard_fields(v: &Value) -> Option<()> {
         if !allowed_ip_sets.insert(canonical) {
             return None;
         }
-        if peer
-            .get("pre-shared-key")
-            .is_some_and(|value| value.as_str().is_none_or(str::is_empty))
-        {
+        if peer.get("pre-shared-key").is_some_and(|value| {
+            value
+                .as_str()
+                .is_none_or(|key| !key.is_empty() && !valid_wireguard_key(key))
+        }) {
             return None;
         }
         if let Some(reserved) = peer.get("reserved") {
