@@ -509,6 +509,49 @@ Corrected test data for SHA-256 pin preservation, WebSocket header control-chara
 
 The maintainer reports all checks passed after the Mihomo preservation, sing-box pin/header/ECH fixture, and assertion follow-ups. Steps 51–80 are now locally verified: focused regressions, package checks, workspace tests, formatting and warning-denied Clippy. This closes the planned 30-step cycle without implying complete source-schema or destination-core parity.
 
+## Step 5 — Mihomo-only core schema completion (Steps 81–110)
+
+**Active stage:** Mihomo v1.19.34 only. Do not start sing-box implementation until the Mihomo field/schema audit and adapter-disposition review are complete. Do not start Xray, VPN-format expansion, or mobile work during this batch.
+
+The preceding Steps 51–80 were reported locally verified by the maintainer. Their grouping mixed Mihomo, sing-box and OpenVPN tasks; this new cycle restores the required core-first order and assigns a Mihomo-only 30-step batch.
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 81 | REALITY public-key encoding | Validate tagged Mihomo Raw URL-safe Base64 decoding and exact 32-byte key length; preserve valid key. |
+| 82 | REALITY short-ID and empty-option semantics | Match the tagged parser's optional/empty behavior and the 8-byte decoded maximum; do not activate an empty REALITY object. |
+| 83 | REALITY TLS dependency | Match VLESS/VMess/Trojan constructor requirements for TLS-enabled REALITY. |
+| 84 | REALITY security-mode exclusivity | Reject REALITY combined with ShadowTLS, Restls, or JLS where the tagged constructor rejects multiple modes. |
+| 85 | REALITY protocol admission | Verify exact v1.19.34 outbound types that expose RealityOptions; reject unsupported protocol placement. |
+| 86 | Nested XHTTP REALITY | Apply the same key/short-ID validation to XHTTP download-settings proxy fields. |
+| 87 | ECH configuration decoding | Compare Base64 acceptance and ECHConfigList parsing expectations with the tagged ECH parser; avoid claiming handshake validation. |
+| 88 | ECH TLS dependency | Match source constructor behavior for ECH when TLS is disabled or omitted. |
+| 89 | ECH query-server-name | Validate source hostname constraints and preserve DNS-discovery semantics. |
+| 90 | VLESS Encryption schema | Compare importer string acceptance with tagged `encryption.NewClient`; add valid/invalid synthetic cases without decoding secrets in diagnostics. |
+| 91 | Hysteria v1 `auth` | Validate standard Base64 semantics and preserve the source encoding expected by the consumer. |
+| 92 | Hysteria v1 `auth-str` | Preserve raw text semantics, bounded length and control-character rules. |
+| 93 | Hysteria v1 authentication aliases | Verify mutual exclusion and exact precedence against the tagged constructor. |
+| 94 | Hysteria v1 `obfs-protocol` | Validate Stash compatibility alias and its precedence over `protocol`; preserve effective protocol. |
+| 95 | Hysteria v1 `up-speed` | Validate the tagged integer field, units and override semantics. |
+| 96 | Hysteria v1 `down-speed` | Validate the tagged integer field, units and override semantics. |
+| 97 | Hysteria v1 speed requirements | Match required `up`/`down` parsing and reject zero/invalid effective rates. |
+| 98 | Hysteria v1 port hopping | Validate the complete tagged ports grammar and port bounds. |
+| 99 | Hysteria v1 hop interval | Match default and explicit integer interval semantics, including non-positive values. |
+| 100 | Hysteria v1 receive windows | Match signed Go-int bounds and prevent negative values from becoming huge unsigned QUIC windows. |
+| 101 | Hysteria v1 fast-open/MTU flags | Validate and preserve the exact booleans consumed by the tagged constructor. |
+| 102 | Hysteria v1 ALPN | Validate string-list shape and distinguish absent/default from explicitly empty values. |
+| 103 | Hysteria v1 client certificate | Validate paired certificate/key semantics and bounded PEM/path representation. |
+| 104 | Hysteria v1 CA material | Compare `ca` path and `ca-str` inline certificate handling with the tagged CA loader. |
+| 105 | WireGuard simplified key material | Validate private/public/preshared key encodings and exact key lengths according to v1.19.34. |
+| 106 | WireGuard simplified AllowedIPs | Validate address-family/CIDR lists and preserve order and repeated values. |
+| 107 | WireGuard simplified peer fields | Validate server, port, public key and optional peer fields with the same constraints as the peers-array form. |
+| 108 | WireGuard peer reserved bytes | Match the tagged weakly typed string/byte-array forms and the exact three-byte limit. |
+| 109 | WireGuard IP stack and worker controls | Validate `ip-stack`, `workers`, keepalive and refresh interval types/ranges and preserve them. |
+| 110 | AmneziaWG nested schema baseline | Add exact key allowlist, version-specific field admission, type/range validation and structured preservation for `amnezia-wg-option`. |
+
+**Step 81 implementation:** the importer now validates a supplied REALITY public key using Raw URL-safe Base64 and requires exactly 32 decoded bytes. Existing synthetic REALITY and nested XHTTP fixtures were changed to valid redacted test material; malformed alphabet and wrong-length regressions were added. Commits: `46723372`, `fd8da808`, `675d9b43`, `8ad44749`. Local verification is pending.
+
+**Upstream evidence:** pinned source files in MetaCubeX/mihomo tag `v1.19.34`, including `adapter/outbound/reality.go`, `adapter/outbound/vless.go`, `adapter/outbound/hysteria.go`, and `adapter/outbound/wireguard.go`. Official docs: [VLESS](https://wiki.metacubex.one/en/config/proxies/vless/), [Hysteria](https://wiki.metacubex.one/en/config/proxies/hysteria/), [TLS](https://wiki.metacubex.one/en/config/proxies/tls/), and [WireGuard](https://wiki.metacubex.one/en/config/proxies/wg/).
+
 ## Step 5 — sing-box TLS engine and ECH correctness (Steps 81–82)
 
 | Step | Scope | Acceptance focus |
