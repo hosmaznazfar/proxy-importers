@@ -2143,6 +2143,36 @@ mod tests {
             "chrome"
         );
 
+        let weakly_typed_bools = format!(
+            r#"proxies:
+  - name: ss-v2ray-weak-bools
+    type: ss
+    server: v2ray.fixture.invalid
+    port: 443
+    cipher: aes-128-gcm
+    password: synthetic-password
+    plugin: v2ray-plugin
+    plugin-opts:
+      mode: websocket
+      tls: 1
+      mux: 0
+      skip-cert-verify: 1
+      fingerprint: {fingerprint}
+      ech-opts:
+        enable: 1
+        config: AQID
+      v2ray-http-upgrade: -1
+      v2ray-http-upgrade-fast-open: 0
+"#,
+        );
+        let parsed = parse_profile_detailed(&weakly_typed_bools).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(
+            parsed.nodes[0].option("plugin").and_then(serde_json::Value::as_str),
+            Some("v2ray-plugin;mode=websocket;tls;host=bing.com;mux=false")
+        );
+
         for (plugin, fields) in [
             ("v2ray-plugin", "tls: true"),
             ("v2ray-plugin", "mode: quic"),
