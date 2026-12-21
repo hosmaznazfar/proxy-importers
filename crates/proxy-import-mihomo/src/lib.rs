@@ -4362,11 +4362,14 @@ mod tests {
         }
 
         let multi_protocol = format!(
-            "proxies:\n  - name: vmess-pin\n    type: vmess\n    server: tls.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    tls: true\n    fingerprint: {fingerprint}\n  - name: trojan-pin\n    type: trojan\n    server: tls.fixture.invalid\n    port: 443\n    password: synthetic-password\n    fingerprint: {fingerprint}\n  - name: anytls-pin\n    type: anytls\n    server: tls.fixture.invalid\n    port: 443\n    password: synthetic-password\n    fingerprint: {fingerprint}\n  - name: tuic-pin\n    type: tuic\n    server: tls.fixture.invalid\n    port: 443\n    token: synthetic-token\n    fingerprint: {fingerprint}\n  - name: trusttunnel-pin\n    type: trusttunnel\n    server: tls.fixture.invalid\n    port: 443\n    username: synthetic-user\n    password: synthetic-password\n    fingerprint: {fingerprint}\n"
+            "proxies:\n  - name: vmess-pin\n    type: vmess\n    server: tls.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    tls: true\n    fingerprint: {fingerprint}\n  - name: trojan-pin\n    type: trojan\n    server: tls.fixture.invalid\n    port: 443\n    password: synthetic-password\n    fingerprint: {fingerprint}\n    client-fingerprint: chrome\n  - name: anytls-pin\n    type: anytls\n    server: tls.fixture.invalid\n    port: 443\n    password: synthetic-password\n    fingerprint: {fingerprint}\n    client-fingerprint: chrome\n  - name: tuic-pin\n    type: tuic\n    server: tls.fixture.invalid\n    port: 443\n    token: synthetic-token\n    fingerprint: {fingerprint}\n  - name: trusttunnel-pin\n    type: trusttunnel\n    server: tls.fixture.invalid\n    port: 443\n    username: synthetic-user\n    password: synthetic-password\n    fingerprint: {fingerprint}\n    client-fingerprint: chrome\n"
         );
         let parsed = parse_profile_detailed(&multi_protocol).unwrap();
         assert_eq!(parsed.nodes.len(), 5);
         assert!(parsed.skipped.is_empty());
+        assert_eq!(parsed.nodes[1].option("fp").unwrap(), "chrome");
+        assert_eq!(parsed.nodes[2].option("fp").unwrap(), "chrome");
+        assert_eq!(parsed.nodes[4].option("fp").unwrap(), "chrome");
 
         let tls_disabled = r#"proxies:
   - name: tls-disabled-pin-fields
