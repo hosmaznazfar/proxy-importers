@@ -1,7 +1,7 @@
 # Importer protocol and field coverage matrix
 
 **Status:** Preliminary evidence matrix — review required  
-**Evidence date:** 2026-12-19  
+**Evidence date:** 2026-12-21  
 **Companion plan:** [IMPORTER_COVERAGE_PLAN.md](IMPORTER_COVERAGE_PLAN.md)  
 **Purpose:** Separate source-runtime capabilities, importer parser behavior, normalized-model preservation, and destination-core compatibility. This is not a blanket compatibility promise.
 
@@ -10,7 +10,7 @@
 | Source/runtime | Version baseline | Evidence and scope | Confidence / caveat |
 |---|---|---|---|
 | sing-box | **1.14.10 stable** (2026-12-18) | [Official changelog](https://sing-box.sagernet.org/changelog/), [outbound types](https://sing-box.sagernet.org/configuration/outbound/), [endpoint types](https://sing-box.sagernet.org/configuration/endpoint/) | Official stable docs. No official LTS designation established; call it latest stable, not LTS. |
-| sing-box prerelease | 1.15.0-beta.2 observed 2026-12-19 | [GitHub releases](https://github.com/SagerNet/sing-box/releases) | Keep beta/alpha capabilities in a separate prerelease column; never count them as 1.14.10 stable. |
+| sing-box prerelease | 1.15.0-beta.4 observed 2026-12-19 | [GitHub releases](https://github.com/SagerNet/sing-box/releases) | Keep beta/alpha capabilities in a separate prerelease column; never count them as 1.14.10 stable. |
 | Xray-core | **v26.11.9** (2026-11-09) | [Official releases](https://github.com/XTLS/Xray-core/releases), [outbound protocols](https://xtls.github.io/en/config/outbounds/), [transport matrix](https://xtls.github.io/en/config/transport.html) | Official docs list protocols and transport combinations; verify exact version behavior with its native validator. |
 | Mihomo | **v1.19.34** Proxyctl-managed; **v1.19.29** v2rayN-bundled comparison | [Official docs](https://wiki.metacubex.one/en/config/proxies/); local differential validation already recorded in [FORMAT_STATUS.md](FORMAT_STATUS.md) | Two locally checked versions; not proof for every release or every field. |
 | Concord | **v0.1.0+3** | [Upstream repository](https://github.com/concord-net/concord); see Proxyctl [CORE_EXPANSION_PLAN.md](https://github.com/hosmaznazfar/proxyctl/blob/main/docs/CORE_EXPANSION_PLAN.md) | Upstream type inventory is candidate-only; field support and native validation are separate. |
