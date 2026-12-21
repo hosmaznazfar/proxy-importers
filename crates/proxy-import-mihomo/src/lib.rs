@@ -1606,6 +1606,39 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_vless_encryption_matches_tagged_client_parser() {
+        for encryption in [
+            "none",
+            "mlkem768x25519plus.native.1rtt.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "mlkem768x25519plus.xorpub.0rtt.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.100-35-35",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: vless-encryption\n    type: vless\n    server: vless.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    encryption: '{encryption}'\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert_eq!(parsed.nodes.len(), 1, "{encryption}");
+            assert!(parsed.skipped.is_empty(), "{encryption}");
+        }
+
+        for encryption in [
+            "aes-128-gcm",
+            "mlkem768x25519plus.bad.1rtt.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "mlkem768x25519plus.native.bad.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "mlkem768x25519plus.native.1rtt.100-35-35",
+            "mlkem768x25519plus.native.1rtt.AQID",
+            "mlkem768x25519plus.native.1rtt.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.100-34-35",
+            "mlkem768x25519plus.native.1rtt.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.100-65554-65554",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-vless-encryption\n    type: vless\n    server: vless.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    encryption: '{encryption}'\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{encryption}");
+            assert_eq!(parsed.skipped.len(), 1, "{encryption}");
+        }
+    }
+
+    #[test]
     fn mihomo_reality_mlkem_and_ech_options_are_typed_and_preserved() {
         let valid = r#"proxies:
   - name: reality-mlkem
