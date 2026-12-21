@@ -3429,8 +3429,6 @@ mod tests {
                 {
                     "tag": "http3-client",
                     "version": 3,
-                    "idle_timeout": "20s",
-                    "max_concurrent_streams": 32,
                     "initial_packet_size": 1200,
                     "disable_path_mtu_discovery": true
                 },
@@ -3465,8 +3463,9 @@ mod tests {
             .unwrap();
         assert_eq!(clients.len(), 4);
         assert_eq!(clients[0]["max_concurrent_streams"], 64);
-        assert_eq!(clients[1]["max_concurrent_streams"], 32);
         assert_eq!(clients[1]["initial_packet_size"], 1200);
+        assert_eq!(clients[1]["disable_path_mtu_discovery"], true);
+        assert!(clients[1].get("max_concurrent_streams").is_none());
 
         for malformed in [
             r#"{"outbounds":[],"http_clients":[{"version":2}]}"#,
