@@ -182,7 +182,7 @@ fn valid_mihomo_websocket_plugin_options(options: &Value, v2ray: bool) -> Option
     ] {
         if options
             .get(key)
-            .is_some_and(|value| !value.is_null() && !value.is_bool())
+            .is_some_and(|value| mihomo_weak_bool(Some(value), false).is_none())
         {
             return None;
         }
@@ -412,14 +412,8 @@ fn mihomo_plugin_option(v: &Value) -> Option<OptionEntry> {
                 .get(Value::String("path".into()))
                 .and_then(Value::as_str)
                 .unwrap_or_default();
-            let mux = options
-                .get(Value::String("mux".into()))
-                .and_then(Value::as_bool)
-                .unwrap_or(true);
-            let tls = options
-                .get(Value::String("tls".into()))
-                .and_then(Value::as_bool)
-                == Some(true);
+            let mux = mihomo_weak_bool(options.get("mux"), true)?;
+            let tls = mihomo_weak_bool(options.get("tls"), false)?;
             let mut value = format!("{plugin};mode=websocket");
             if tls {
                 value.push_str(";tls");
@@ -437,6 +431,18 @@ fn mihomo_plugin_option(v: &Value) -> Option<OptionEntry> {
         key: "plugin".into(),
         value: JsonValue::String(value),
     })
+}
+
+fn mihomo_weak_bool(value: Option<&Value>, default: bool) -> Option<bool> {
+    match value {
+        None | Some(Value::Null) => Some(default),
+        Some(Value::Bool(value)) => Some(*value),
+        Some(Value::Number(value)) => value
+            .as_i64()
+            .map(|number| number != 0)
+            .or_else(|| value.as_u64().map(|number| number != 0)),
+        _ => None,
+    }
 }
 
 fn valid_tls_name(value: Option<&Value>) -> bool {
@@ -1242,7 +1248,7 @@ fn valid_ech_opts_shape(v: &Value) -> Option<()> {
         || !has_only_keys(ech, &["enable", "config", "query-server-name"])
         || ech
             .get("enable")
-            .is_some_and(|value| !value.is_null() && !value.is_bool())
+            .is_some_and(|value| mihomo_weak_bool(Some(value), false).is_none())
         || ech
             .get("config")
             .is_some_and(|value| !value.is_null() && !value.is_string())
@@ -1260,7 +1266,7 @@ fn valid_ech_opts(v: &Value) -> Option<()> {
     let Some(ech) = v.get("ech-opts").filter(|value| !value.is_null()) else {
         return Some(());
     };
-    let enabled = ech.get("enable").and_then(Value::as_bool) == Some(true);
+    let enabled = mihomo_weak_bool(ech.get("enable"), false)?;
     let config = ech.get("config").and_then(Value::as_str).unwrap_or_default();
     if enabled && !config.is_empty() {
         let config = config.replace('\r', "").replace('\n', "");
