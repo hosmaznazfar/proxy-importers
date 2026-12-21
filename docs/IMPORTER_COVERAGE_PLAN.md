@@ -2452,7 +2452,7 @@ Scope: complete a source-backed audit of the existing NapsternetV NPVS Gen-1/Gen
 | 1502 | Generation marker | Validate supported NPVS generation markers independently of file extensions. |
 | 1503 | Header length | Enforce bounded, overflow-safe header framing. |
 | 1504 | Gen-1 metadata | Validate the JSON header and creator-passphrase metadata shape. |
-| 1505 | Gen-1 KDF | Validate PBKDF2-HMAC-SHA256 name and iteration bounds. |
+| 1505 | Gen-1/Gen-2 KDF | Validate PBKDF2-HMAC-SHA256 and enforce a documented importer work ceiling distinct from source-format validity. |
 | 1506 | Gen-1 salt | Require the documented 16-byte salt. |
 | 1507 | Gen-1 wrapped key | Validate nonce plus authenticated wrapped-DEK length. |
 | 1508 | Gen-1 body | Validate nonce, declared ciphertext length and exact trailer boundary. |
@@ -2485,3 +2485,8 @@ The audit must distinguish format facts from implementation assumptions. Any unr
 ### Step 52 progress — NPVS unlock-method distinction (2026-12-21)
 
 Pinned the maintained MIT NPVS developer guide at commit `7c2c37460eef62aa3ead5c8b5025eb577d816be4`. Its Gen-2 v5 method byte is 0 for recipient-private-key, 1 for creator passphrase, and 2 for AppKey. The importer supports method 1 only; method 0 and 2 now have distinct diagnostics and cannot trigger password fallback. Implementation/test commit: `4f1669a5`. This is one targeted increment in Steps 1501–1530; remaining structural and cryptographic audit checks are still in progress.
+
+
+### Step 52 progress — bounded NPVS passphrase KDF (2026-12-21)
+
+The importer keeps a 2,000,000-iteration local PBKDF2 work ceiling (below the maintained reference inspector's 10,000,000 structural ceiling). Exceeding the importer limit now returns `ResourceLimitExceeded` during password-method preflight instead of being mislabeled as malformed/unsupported; zero iterations remain invalid. Added a synthetic Gen-2 preflight and helper-boundary regression. Commits: `e2db3da4`, `ae0d480a`. Local focused/workspace verification pending.
