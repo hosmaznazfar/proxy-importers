@@ -618,3 +618,16 @@ Batch-3 implementation commits are recorded in the format status log. The 256-en
 
 
 Batch-3 follow-up: the entire validated `tlsmirror-opts` mapping is now preserved under the node option key `tlsmirror_opts`; a regression inspects nested steps and confirms a header can carry both `value` and `values`. VMess security-mode exclusivity is enforced across ShadowTLS, Restls, JLS, REALITY and TLSMirror even when REALITY/TLSMirror are not present together. Additional resource limits cover ALPN lists (32 entries), primary-key text (256 bytes), HTTP token/header names (256 bytes), and nested traffic strings. Local verification remains pending.
+
+
+## Mihomo v1.19.34 common transports — batch 4
+
+| Transport | Upstream contract | Importer disposition | Verification |
+|---|---|---|---|
+| HTTP | Method defaults to GET; empty path list defaults to /; path and header value slices are selected at runtime; Host header can override endpoint host | Typed method/path/header validation, Host/IDN checks, preserve full object and arrays; null/empty values follow zero/default semantics | Local tests pending |
+| HTTP/2 | Host is a string list; an empty list is replaced with www.example.com; runtime selects a host from the list | Require network h2; preserve raw h2_opts and ordered h2_hosts; keep normalized compatibility host projection | Local tests pending |
+| WebSocket | Requires the WS network; path query ed overrides configured max early data and selects Sec-WebSocket-Protocol; Host header can override host/SNI | Preserve raw ws_opts; normalize successful ed overrides and remove all ed query pairs using Go-compatible query encoding; validate headers/host/path | Local tests pending |
+| gRPC | Service name maps to a path; ping interval is seconds; max-connections/min-streams take precedence when max-connections is positive, otherwise max-streams is used; all-zero pool settings default to one connection | Remove unsupported grpc-mode; validate strings/numbers; allow all three pool fields together and preserve raw grpc_opts | Local tests pending |
+| Unsupported fields | v1.19.34 VMess option structs contain no http-upgrade-opts or grpc-mode field | Keep unknown http-upgrade-opts opaque without setting a fake transport; reject grpc-mode as an unknown nested gRPC field | Local tests pending |
+
+Explicit null struct fields are treated as zero/default values where the upstream Go decoder does so. M4 implementation commits are recorded in the coverage plan.
