@@ -1636,7 +1636,7 @@ fn parse_allowed_ip_list(value: &Value) -> Option<Vec<String>> {
     };
     values
         .iter()
-        .all(|value| valid_ip_prefix(value, None))
+        .all(|value| value.contains('/') && valid_ip_prefix(value, None))
         .then_some(values)
 }
 
@@ -1837,6 +1837,12 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
 fn valid_wireguard_fields(v: &Value) -> Option<()> {
     if let Some(amnezia) = v.get("amnezia-wg-option") {
         valid_amnezia_wg_option(amnezia)?;
+    }
+    if v
+        .get("reserved")
+        .is_some_and(|reserved| !valid_wireguard_reserved(reserved))
+    {
+        return None;
     }
     if v
         .get("private-key")
