@@ -1139,3 +1139,8 @@ The parser validates UUID userinfo plus non-empty password, requires an explicit
 ## Share-link list BOM/CRLF and Base64 subscription robustness — Steps 1471–1500
 
 The share-link importer now strips UTF-8 BOM markers at the beginning of each candidate line, not only the whole file, and does so during scheme detection, parseability checks, Base64 subscription detection, and import. CRLF handling remains line-oriented; blank/comment lines are ignored without changing subsequent entry numbering. Base64 subscription decoding continues to remove ASCII whitespace, supports standard/URL-safe padded/unpadded Base64, and now recognizes decoded content with a BOM. No remote subscription fetch is performed.
+
+
+## URI source-entry preservation and normalized options (2026-12-21)
+
+The share-link URI parser retains decoded query parameters as ordered `OptionEntry` records, including repeated keys, empty values, and literal plus signs. Protocol normalization may append derived defaults/aliases after those source entries; tests therefore assert source-key sequences rather than assuming the complete `option_entries` vector contains query data only. The compatibility `options` map remains last-value-wins. Hysteria v1's explicit `insecure=0` remains present as a source string and is not promoted to an enabled boolean. Shadowsocks SIP002 repeated `plugin` parameters remain separate source entries even though the importer also derives plugin convenience metadata. These distinctions preserve source fidelity without asserting that every destination adapter consumes repeated values.
