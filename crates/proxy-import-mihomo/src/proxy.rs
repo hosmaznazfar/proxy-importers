@@ -1659,9 +1659,34 @@ fn valid_wireguard_reserved(value: &Value) -> bool {
 }
 
 fn valid_wireguard_host(value: &str) -> bool {
-    !value.trim().is_empty()
-        && value.len() <= 253
-        && !value.chars().any(|character| character.is_control() || character.is_whitespace())
+    if value.trim().is_empty() || value.len() > 253 {
+        return false;
+    }
+    if value.parse::<std::net::IpAddr>().is_ok() {
+        return true;
+    }
+    if let Some((address, zone)) = value.split_once('%') {
+        return address.parse::<std::net::Ipv6Addr>().is_ok()
+            && !zone.is_empty()
+            && zone
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b'.'));
+    }
+    if value.contains(':')
+        || value
+            .bytes()
+            .any(|byte| !(byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-')))
+    {
+        return false;
+    }
+    let hostname = value.strip_suffix('.').unwrap_or(value);
+    !hostname.is_empty()
+        && hostname.split('.').all(|label| {
+            !label.is_empty()
+                && label.len() <= 63
+                && label.as_bytes()[0].is_ascii_alphanumeric()
+                && label.as_bytes()[label.len() - 1].is_ascii_alphanumeric()
+        })
 }
 
 fn valid_wireguard_key(value: &str) -> bool {
