@@ -646,3 +646,17 @@ Explicit null option objects and struct fields are treated as zero/default value
 | XHTTP download settings | Download TLS fields are used only when DownloadSettings.TLS is true | Validate fingerprint, client-fingerprint and certificate pair only when TLS is enabled | Local tests pending |
 | Client certificate | Empty/null certificate and key mean no client certificate; one-sided material is invalid when the TLS context is active | Accept null/empty pairs, reject one-sided active pairs, do not read local paths or parse PEM | Local tests pending |
 | Hysteria2 CA fields | Hysteria2Option has no per-proxy ca or ca-str fields | Reject these unsupported fields, consistent with the Hysteria v1 source schema | Local tests pending |
+
+
+## Mihomo v1.19.34 Shadowsocks websocket plugins — batch 6
+
+| Plugin/context | Upstream contract | Importer disposition | Verification |
+|---|---|---|---|
+| v2ray-plugin | Mode must be websocket; Host defaults to bing.com; Mux defaults true; TLS defaults false | Require explicit websocket mode; project host/path/mux/tls into plugin string with source defaults | Local tests pending |
+| gost-plugin | Same websocket mode, Host and Mux defaults as v2ray-plugin | Add gost-plugin support using its own field allowlist; reject v2ray-only upgrade flags | Local tests pending |
+| TLS fields | Fingerprint, client certificate, ECH, SkipCertVerify and NameCertVerify are consumed only when plugin TLS is enabled | Validate TLS shape always; validate pin, pair, name and ECH semantics only when TLS is active | Local tests pending |
+| Headers | Map of HTTP header names to values | Validate token names, reject controls/CRLF, and cap count/value/aggregate size | Local tests pending |
+| Boolean fields | Mihomo structure decoder weakly converts integer/unsigned values to bool; zero is false and nonzero true | Mirror integer/unsigned conversion; reject string and floating-point boolean coercion | Local tests pending |
+| v2ray HTTP upgrade | V2rayHttpUpgrade and V2rayHttpUpgradeFastOpen exist only on v2ray-plugin options | Validate booleans and reject these keys on gost-plugin | Local tests pending |
+| Plugin option preservation | Mihomo plugin options are structured source data, not just the normalized SIP003 string | Preserve original plugin-opts as plugin_opts alongside plugin | Local tests pending |
+| Text fields | Upstream weak decoder can coerce numeric scalars to strings | Importer intentionally requires canonical string values for host/path/header/fingerprint text fields; this stricter boundary is documented | Local tests pending |
