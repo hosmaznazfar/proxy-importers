@@ -2409,3 +2409,8 @@ These are compile/API/style corrections only; no format acceptance rules were re
 The next local run exposed assertions that treated `option_entries` as query-only even though URI normalization intentionally appends derived defaults and convenience aliases. Updated those regressions to select and verify the original source keys while retaining their repeated values and order. The scheme-alias fixtures now provide the required Realm path and authentication instead of using incomplete Realm URLs. The Hysteria v1 fixture explicitly verifies that the source `insecure=0` value remains preserved. Shadowsocks repeated-plugin coverage now asserts the two original `plugin` entries independently of the derived plugin metadata.
 
 Clippy follow-up: moved `DetectionConfidence` into the test module, adopted char-array patterns, simplified the sing-box OpenVPN DNS predicate, collapsed the nested route-data check, removed an unused origin-CA TLS validator, simplified the ACME/Tailscale boolean expressions, and removed a needless SIP008 test borrow. Commits: 701da90e, eb7b830e, 90eeee0b, ac88fc11, 22d21716, 3faab92a. No source query entries are discarded and no sing-box validation constraints were relaxed. Maintainer verification remains pending.
+
+
+### 2026-12-21 URI path preservation correction
+
+The maintainer's focused run showed that `url::Url::path()` reports `/` even when an authority-only URI omits a path. Source-native path retention now inspects the original URI text, stores only non-root paths exactly as supplied (including percent-encoding), and leaves both omitted and explicit root paths absent. Added regression coverage for the explicit-root case. Commits: `7c0fa039` and `c30e37d4`. Maintainer verification is pending.
