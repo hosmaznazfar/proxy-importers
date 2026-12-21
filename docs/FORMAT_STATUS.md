@@ -738,3 +738,12 @@ The 256-item and string-size ceilings are importer resource policy. Local focuse
 Fixed a silent-loss issue: validated `tlsmirror-opts` is now preserved as `tlsmirror_opts` on the imported node, including the embedded traffic generator. Expanded regression coverage for simultaneous header `value` and `values`, empty-step disablement, IPv6/port hosts, OPTIONS `*`, collection/string limits and VMess security-mode conflicts. Enforced mutual exclusivity across the full VMess security-mode set and bounded active-generator ALPN lists to 32 entries. Commits: `2af3d2cb`, `efaad056`, `38f6a83f`, `3b83d2ee`, `25f96f83`, `c9d29219`, `9ebb3e56`, `3701bb56`, `cbabd3da`, `a773837e`, `42a9410f`, `8b1dfae3`.
 
 M3 implementation is complete at code/documentation level. Maintainer-side focused tests, fmt, full workspace tests, warning-denied Clippy and native Mihomo validation are still required.
+
+
+## Mihomo common transport coverage — batch 4 — 2026-12-21
+
+Implemented source-aware HTTP, HTTP/2, WebSocket and gRPC validation/preservation. HTTP now handles empty method/path defaults, token methods, path lists, OPTIONS *, header map/value-list bounds, Host/IDN/port checks, and CR/LF rejection. H2 now preserves its raw host list, applies Mihomo's www.example.com empty-list default, and validates the path/network selector. WebSocket now requires network: ws, preserves full ws_opts, validates Host/headers/path/early-data fields, and reproduces the source query-ed override including duplicate removal, percent decoding, sorted re-encoding, and invalid-value fallback. gRPC now rejects unsupported grpc-mode, preserves all supported fields, and allows max-connections/min-streams/max-streams to coexist according to upstream selection precedence. Unsupported http-upgrade-opts is archived without setting a fake transport. Explicit null fields use source zero/default semantics.
+
+Implementation commits: 342db88d, 303010bf, bca12e39, 2f36aad5, e6d7b5ba, 9cbca7a0, 14b9483b, a943ce5a, 1f62dd4e, 268d463e, 887ec344, 866bd7f1, 739ca3c3, 5ecb4b54, ed56acd9, 414f6546, 23fb5a44, c3ebfa2d, 9a8393a5, 7e1fdcb3, 15c39f77, 6b33d68e, 24e3684a, 87cc6600.
+
+M4 implementation is complete at code/documentation level. Maintainer-side focused tests, formatting, full workspace tests, warning-denied Clippy and native Mihomo validation remain pending.
