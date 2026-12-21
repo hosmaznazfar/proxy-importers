@@ -1322,9 +1322,7 @@ fn valid_hysteria2_fields(v: &Value) -> Option<()> {
 fn valid_hysteria_fields(v: &Value) -> Option<()> {
     valid_client_certificate_pair(v)?;
     valid_ech_opts(v)?;
-    if v.get("auth").is_some() && v.get("auth-str").is_some() {
-        return None;
-    }
+    // The tagged constructor gives non-empty Base64 auth precedence over auth-str.
     for key in [
         "ports",
         "up",
