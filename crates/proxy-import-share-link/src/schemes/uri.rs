@@ -365,7 +365,9 @@ fn source_uri_path(input: &str) -> Option<&str> {
         return None;
     }
     let path_and_suffix = &remainder[boundary..];
-    let path_end = path_and_suffix.find(['?', '#']).unwrap_or(path_and_suffix.len());
+    let path_end = path_and_suffix
+        .find(['?', '#'])
+        .unwrap_or(path_and_suffix.len());
     Some(&path_and_suffix[..path_end])
 }
 
@@ -389,9 +391,7 @@ fn parse_url_with_hysteria_ports(
     if !matches!(scheme.to_ascii_lowercase().as_str(), "hysteria2" | "hy2") {
         return parse(input).map(|url| (url, None));
     }
-    let authority_end = remainder
-        .find(['/', '?', '#'])
-        .unwrap_or(remainder.len());
+    let authority_end = remainder.find(['/', '?', '#']).unwrap_or(remainder.len());
     let authority = &remainder[..authority_end];
     let suffix = &remainder[authority_end..];
     let (userinfo, host_port) = authority
@@ -1394,8 +1394,11 @@ mod tests {
             parse("vless://uuid@example.com:443?mode=fixture", Protocol::Vless).unwrap();
         assert!(authority_only.option("uri_path").is_none());
 
-        let explicit_root =
-            parse("vless://uuid@example.com:443/?mode=fixture", Protocol::Vless).unwrap();
+        let explicit_root = parse(
+            "vless://uuid@example.com:443/?mode=fixture",
+            Protocol::Vless,
+        )
+        .unwrap();
         assert!(explicit_root.option("uri_path").is_none());
     }
 
@@ -1461,12 +1464,12 @@ mod tests {
             ("wg", Protocol::WireGuard),
         ] {
             let url = match scheme {
-                "hysteria2+realm" => format!(
-                    "{scheme}://user@example.com:443/realm?auth=pass&mode=fixture"
-                ),
-                "hysteria2+realm+http" => format!(
-                    "{scheme}://user@example.com:443/realm?auth=pass&mode=fixture"
-                ),
+                "hysteria2+realm" => {
+                    format!("{scheme}://user@example.com:443/realm?auth=pass&mode=fixture")
+                }
+                "hysteria2+realm+http" => {
+                    format!("{scheme}://user@example.com:443/realm?auth=pass&mode=fixture")
+                }
                 _ => format!("{scheme}://user:pass@example.com:443?mode=fixture"),
             };
             let node = parse(&url, expected).unwrap_or_else(|error| panic!("{scheme}: {error:?}"));
@@ -1557,7 +1560,9 @@ mod tests {
         )
         .unwrap();
 
-        let source_entries = node.option_entries.iter()
+        let source_entries = node
+            .option_entries
+            .iter()
             .filter(|entry| ["flag", "empty", "alpn"].contains(&entry.key.as_str()))
             .collect::<Vec<_>>();
         assert_eq!(source_entries.len(), 4);
@@ -1576,7 +1581,9 @@ mod tests {
         )
         .unwrap();
 
-        let alpn_entries = node.option_entries.iter()
+        let alpn_entries = node
+            .option_entries
+            .iter()
             .filter(|entry| entry.key == "alpn")
             .collect::<Vec<_>>();
         assert_eq!(alpn_entries.len(), 2);

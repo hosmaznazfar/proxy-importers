@@ -241,7 +241,9 @@ fn parse_v2rayn_legacy_socks(input: &str) -> Result<ProxyNode, ParseError> {
     }
     let (payload, fragment) = payload
         .split_once('#')
-        .map_or((payload, None), |(payload, fragment)| (payload, Some(fragment)));
+        .map_or((payload, None), |(payload, fragment)| {
+            (payload, Some(fragment))
+        });
     if payload.contains('?') || payload.is_empty() {
         return Err(ParseError::MalformedUrl);
     }
@@ -308,10 +310,7 @@ fn parse_v2rayn_legacy_socks(input: &str) -> Result<ProxyNode, ParseError> {
 fn parse_v2rayn_internal_url(input: &str) -> Result<(ProxyNode, Option<&'static str>), ParseError> {
     let (_, payload) = input.split_once("://").ok_or(ParseError::MalformedUrl)?;
     let (type_name, encoded) = payload.split_once('/').ok_or(ParseError::MalformedUrl)?;
-    if type_name.is_empty()
-        || encoded.is_empty()
-        || encoded.contains(['?', '#', '/'])
-    {
+    if type_name.is_empty() || encoded.is_empty() || encoded.contains(['?', '#', '/']) {
         return Err(ParseError::MalformedUrl);
     }
     let decoded = base64::engine::general_purpose::URL_SAFE_NO_PAD
