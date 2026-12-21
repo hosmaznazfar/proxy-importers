@@ -1373,7 +1373,7 @@ mod tests {
       - server: peer-one.fixture.invalid
         port: 51820
         public-key: AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=
-        allowed-ips: [0.0.0.0/1, 128.0.0.0/1]
+        allowed-ips: "0.0.0.0/1,128.0.0.0/1"
         pre-shared-key: AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=
         reserved: [1, 2, 3]
       - server: peer-two.fixture.invalid
@@ -1408,6 +1408,7 @@ mod tests {
             "public-key: invalid-base64!",
             "pre-shared-key: invalid-base64!",
             "allowed-ips: []",
+            "allowed-ips: '0.0.0.0/0,not-a-prefix'",
             "reserved: [1, 2]",
             "reserved: [1, 2, 256]",
             "unexpected: true",
@@ -2290,6 +2291,7 @@ mod tests {
     private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
     public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
     ip: 10.0.0.2/32
+    allowed-ips: "0.0.0.0/0,::/0"
     remote-dns-resolve: true
     dns: [1.1.1.1, tls://1.0.0.1]
 "#;
@@ -2299,6 +2301,10 @@ mod tests {
         assert_eq!(
             parsed.nodes[0].option("remote-dns-resolve"),
             Some(&serde_json::Value::Bool(true))
+        );
+        assert_eq!(
+            parsed.nodes[0].option("allowed-ips"),
+            Some(&serde_json::Value::String("0.0.0.0/0,::/0".into()))
         );
         assert_eq!(
             parsed.nodes[0].option("dns"),
