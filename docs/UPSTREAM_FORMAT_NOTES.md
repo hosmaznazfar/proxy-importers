@@ -1370,3 +1370,22 @@ Top-level ClientFingerprint is consumed by VMess/VLESS when TLS is enabled, by T
 The source TLS key-pair loader uses a certificate/key pair only when material is supplied. Both empty/null values mean no client certificate; one-sided material is invalid when the TLS context is active. Values may be file paths or inline PEM. The importer checks pairing and types but deliberately does not read local paths or attempt certificate/key parsing.
 
 Hysteria2Option has no per-proxy ca or ca-str fields in v1.19.34, just as HysteriaOption does not. These fields are rejected rather than presented as working per-proxy CA configuration.
+
+
+## 46. Mihomo v1.19.34 Shadowsocks v2ray-plugin and gost-plugin schemas
+
+Pinned sources:
+
+- https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/shadowsocks.go
+- https://github.com/MetaCubeX/mihomo/blob/v1.19.34/common/structure/structure.go
+- https://wiki.metacubex.one/config/proxies/ss/
+
+The v2rayObfsOption and gostObfsOption structs share Mode, Host, Path, Mux, TLS, ECHOpts, Fingerprint, Certificate, PrivateKey, Headers, SkipCertVerify and NameCertVerify. v2rayObfsOption additionally has V2rayHttpUpgrade and V2rayHttpUpgradeFastOpen. The constructor initializes Host to bing.com and Mux to true, but leaves Mode empty; it rejects every mode other than websocket. Therefore the importer no longer invents a websocket mode when plugin-opts or mode is absent.
+
+TLS configuration is constructed only when the plugin TLS boolean is true. In that branch Mihomo parses ECH options and builds its TLS config from fingerprint, certificate/key, skip-cert-verify and name-cert-verify. When TLS is false, the importer still validates field shapes/types but does not treat fingerprint, client certificate pairing or ECH contents as active TLS configuration.
+
+Headers is a string map. The importer validates header-token names and header values, rejects control/CRLF injection, and applies bounded entry/value/aggregate sizes. Host and path are checked before serialization into the semicolon-delimited plugin option. The structured plugin_opts value is preserved in addition to the normalized plugin string, so TLS and other source fields are not lost merely because they do not fit that string representation.
+
+The tagged common/structure decoder uses weak boolean conversion for integer and unsigned integer values: zero becomes false and nonzero becomes true. It does not convert string or floating-point values to booleans. The importer mirrors the integer/unsigned behavior for plugin flags and ECH enable. It intentionally keeps text fields canonical-string-only rather than coercing numeric host/path/header/fingerprint values, even though the upstream decoder can coerce some numeric scalars to strings.
+
+The v2ray HTTP-upgrade flags are specific to v2rayObfsOption and are rejected on gost-plugin. The official proxy documentation identifies websocket as the supported mode for both plugin types.
