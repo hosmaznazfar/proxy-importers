@@ -599,7 +599,7 @@ mod tests {
     fn gen2_metadata_and_field_records_require_valid_aead_tags() {
         let mut metadata_tampered = gen2_fixture();
         let header_len = read_u32(&metadata_tampered, 5).unwrap() as usize;
-        let metadata_offset = 9 + 53 + 80 + 4;
+        let metadata_offset = 53 + 80 + 4;
         assert!(header_len > metadata_offset);
         metadata_tampered[9 + metadata_offset] ^= 1;
         assert_eq!(
@@ -629,8 +629,8 @@ mod tests {
             u16::from_be_bytes([duplicate[body_offset + 42], duplicate[body_offset + 43]])
                 as usize;
         let second_record = body_offset + 38 + 6 + first_sealed_len;
-        duplicate[second_record..second_record + 2]
-            .copy_from_slice(&duplicate[body_offset + 38..body_offset + 40].to_vec());
+        let first_sequence = duplicate[body_offset + 38..body_offset + 40].to_vec();
+        duplicate[second_record..second_record + 2].copy_from_slice(&first_sequence);
         assert!(decrypt(&duplicate, PASSWORD).is_err());
     }
 
