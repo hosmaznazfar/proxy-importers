@@ -3165,6 +3165,7 @@ mod tests {
               - name: User-Agent
                 value: mihomo
               - name: Accept
+                value: text/plain
                 values:
                   - text/html
                   - application/xhtml+xml
@@ -3181,6 +3182,24 @@ mod tests {
         let parsed = parse_profile_detailed(valid).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
+        let tlsmirror = parsed.nodes[0].option("tlsmirror_opts").unwrap();
+        let steps = tlsmirror
+            .get("embedded-traffic-generator")
+            .and_then(serde_json::Value::as_object)
+            .and_then(|generator| generator.get("steps"))
+            .and_then(serde_json::Value::as_array)
+            .unwrap();
+        assert_eq!(steps.len(), 1);
+        let headers = steps[0]
+            .get("headers")
+            .and_then(serde_json::Value::as_array)
+            .unwrap();
+        assert_eq!(headers.len(), 2);
+        assert_eq!(headers[1].get("value"), Some(&serde_json::json!("text/plain")));
+        assert_eq!(
+            headers[1].get("values"),
+            Some(&serde_json::json!(["text/html", "application/xhtml+xml"]))
+        );
 
         let invalid_generators = [
             "        unknown: true",
