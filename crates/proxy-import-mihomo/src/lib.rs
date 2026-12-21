@@ -4280,6 +4280,68 @@ mod tests {
 
 
     #[test]
+    fn mihomo_certificate_fingerprint_is_a_sha256_pin_not_a_client_profile() {
+        let fingerprint = "0123456789abcdef".repeat(4);
+        let colon_separated = fingerprint
+            .as_bytes()
+            .chunks(2)
+            .map(|pair| std::str::from_utf8(pair).unwrap())
+            .collect::<Vec<_>>()
+            .join(":");
+        let valid_values = [
+            fingerprint.clone(),
+            fingerprint.to_ascii_uppercase(),
+            colon_separated.clone(),
+            format!("  {colon_separated}  "),
+        ];
+        for value in valid_values {
+            let yaml = format!(
+                "proxies:\n  - name: certificate-pin\n    type: vless\n    server: tls.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    fingerprint: \"{value}\"\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert_eq!(parsed.nodes.len(), 1, "{value}");
+            assert!(parsed.skipped.is_empty(), "{value}");
+        }
+
+        for value in [
+            "chrome".to_owned(),
+            "0123".to_owned(),
+            "g".repeat(64),
+            "0".repeat(66),
+            "   ".to_owned(),
+            ":".to_owned(),
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-certificate-pin\n    type: vless\n    server: tls.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    fingerprint: \"{value}\"\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{value}");
+            assert_eq!(parsed.skipped.len(), 1, "{value}");
+        }
+
+        for fingerprint in ["", "null"] {
+            let yaml = format!(
+                "proxies:\n  - name: disabled-certificate-pin\n    type: vless\n    server: tls.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    fingerprint: {fingerprint}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert_eq!(parsed.nodes.len(), 1, "{fingerprint}");
+            assert!(parsed.skipped.is_empty(), "{fingerprint}");
+        }
+
+        let numeric = r#"proxies:
+  - name: numeric-certificate-pin
+    type: vless
+    server: tls.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    fingerprint: 123
+"#;
+        let parsed = parse_profile_detailed(numeric).unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
+    }
+
+    #[test]
     fn mihomo_common_tls_name_and_client_certificate_pair_are_validated() {
         let valid = r#"proxies:
   - name: tls-client-cert
