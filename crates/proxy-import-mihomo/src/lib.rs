@@ -2947,7 +2947,7 @@ mod tests {
     ws-opts:
       path: /socket?token=abc&ed=4096&ed=1024#fragment
       headers:
-        Host: ws.fixture.invalid
+        Host: "例子.测试:443"
         User-Agent: synthetic-agent
         X-Custom: value
       max-early-data: 2048
@@ -2962,7 +2962,7 @@ mod tests {
             parsed.nodes[0]
                 .option("host")
                 .and_then(serde_json::Value::as_str),
-            Some("ws.fixture.invalid")
+            Some("例子.测试:443")
         );
         assert_eq!(
             parsed.nodes[0].option("ws_opts").unwrap()["path"],
@@ -2983,6 +2983,25 @@ mod tests {
         assert_eq!(
             parsed.nodes[0].option("eh").and_then(serde_json::Value::as_str),
             Some("Sec-WebSocket-Protocol")
+        );
+
+        let invalid_ed = valid.replace(
+            "ed=4096&ed=1024",
+            "ed=not-a-number",
+        );
+        let parsed = parse_profile_detailed(&invalid_ed).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert_eq!(
+            parsed.nodes[0].option("path").and_then(serde_json::Value::as_str),
+            Some("/socket?token=abc&ed=not-a-number#fragment")
+        );
+        assert_eq!(
+            parsed.nodes[0].option("ed").and_then(serde_json::Value::as_i64),
+            Some(2048)
+        );
+        assert_eq!(
+            parsed.nodes[0].option("eh").and_then(serde_json::Value::as_str),
+            Some("X-Custom-Early")
         );
         assert_eq!(
             parsed.nodes[0].option("ws_headers").unwrap()["User-Agent"],
@@ -3193,6 +3212,21 @@ mod tests {
         Host: ["例子.测试:443"]
 "#;
         let parsed = parse_profile_detailed(idn_host).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
+        let options_asterisk = r#"proxies:
+  - name: http-options-asterisk
+    type: vmess
+    server: http.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    network: http
+    http-opts:
+      method: OPTIONS
+      path: ["*"]
+"#;
+        let parsed = parse_profile_detailed(options_asterisk).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
     }
