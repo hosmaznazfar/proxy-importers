@@ -3144,6 +3144,110 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_tlsmirror_embedded_traffic_generator_is_validated() {
+        let valid = r#"proxies:
+  - name: vmess-tlsmirror-traffic
+    type: vmess
+    server: tlsmirror.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    tls: true
+    alpn: [h2, http/1.1]
+    tlsmirror-opts:
+      primary-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+      embedded-traffic-generator:
+        steps:
+          - name: carrier
+            host: example.com:8443
+            path: /carrier
+            method: GET
+            headers:
+              - name: User-Agent
+                value: mihomo
+              - name: Accept
+                values:
+                  - text/html
+                  - application/xhtml+xml
+            connection-ready: true
+            connection-recall-exit: true
+            h2-do-not-wait-for-download-finish: false
+            wait-time:
+              base-nanoseconds: 1000000000
+              uniform-random-multiplier-nanoseconds: 1000
+            next-step:
+              - weight: 1
+                goto-location: 0
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
+        let invalid_generators = [
+            "        unknown: true",
+            "        steps: not-a-list",
+            "        steps:\n          - path: /missing-host",
+            "        steps:\n          - host: 'bad host'",
+            "        steps:\n          - host: example.com:0",
+            "        steps:\n          - host: example.com:65536",
+            "        steps:\n          - host: example.com\n            path: relative",
+            "        steps:\n          - host: example.com\n            path: \"bad\\r\\npath\"",
+            "        steps:\n          - host: example.com\n            method: 'BAD METHOD'",
+            "        steps:\n          - host: example.com\n            name: 42",
+            "        steps:\n          - host: example.com\n            headers: { name: User-Agent }",
+            "        steps:\n          - host: example.com\n            headers:\n              - name: 'Bad Header'\n                value: x",
+            "        steps:\n          - host: example.com\n            headers:\n              - name: X-Test\n                value: \"bad\\r\\nvalue\"",
+            "        steps:\n          - host: example.com\n            headers:\n              - name: X-Test\n                values: not-a-list",
+            "        steps:\n          - host: example.com\n            headers:\n              - name: X-Test\n                values: [ok, 42]",
+            "        steps:\n          - host: example.com\n            headers:\n              - name: X-Test\n                value: x\n                unknown: y",
+            "        steps:\n          - host: example.com\n            connection-ready: 'true'",
+            "        steps:\n          - host: example.com\n            wait-time: { base-nanoseconds: -1 }",
+            "        steps:\n          - host: example.com\n            wait-time: { base-nanoseconds: 9223372036854775807, uniform-random-multiplier-nanoseconds: 2 }",
+            "        steps:\n          - host: example.com\n            next-step: not-a-list",
+            "        steps:\n          - host: example.com\n            next-step: [{ weight: 0, goto-location: 0 }]",
+            "        steps:\n          - host: example.com\n            next-step: [{ weight: -1, goto-location: 0 }]",
+            "        steps:\n          - host: example.com\n            next-step: [{ weight: 1, goto-location: 1 }]",
+            "        steps:\n          - host: example.com\n            next-step: [{ weight: 1, goto-location: 0, extra: true }]",
+            "        steps:\n          - host: example.com\n            next-step: [{ weight: 2147483647, goto-location: 0 }, { weight: 1, goto-location: 0 }]",
+        ];
+
+        for generator in invalid_generators {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-tlsmirror-traffic\n    type: vmess\n    server: tlsmirror.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    tls: true\n    alpn: [h2]\n    tlsmirror-opts:\n      primary-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=\n      embedded-traffic-generator:\n{generator}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{generator}");
+            assert_eq!(parsed.skipped.len(), 1, "{generator}");
+        }
+
+        let unsupported_alpn = valid.replace("alpn: [h2, http/1.1]", "alpn: [h3]");
+        let parsed = parse_profile_detailed(&unsupported_alpn).unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
+
+        let nested_alpn = valid
+            .replace("    tls: true", "    tls:\n      enabled: true\n      alpn: [h3]")
+            .replace("    alpn: [h2, http/1.1]\n", "");
+        let parsed = parse_profile_detailed(&nested_alpn).unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
+
+        let empty_steps = valid
+            .replace("    alpn: [h2, http/1.1]", "    alpn: [h3]")
+            .replace(
+                "        steps:\n          - name: carrier\n            host: example.com:8443\n            path: /carrier\n            method: GET\n            headers:\n              - name: User-Agent\n                value: mihomo\n              - name: Accept\n                values:\n                  - text/html\n                  - application/xhtml+xml\n            connection-ready: true\n            connection-recall-exit: true\n            h2-do-not-wait-for-download-finish: false\n            wait-time:\n              base-nanoseconds: 1000000000\n              uniform-random-multiplier-nanoseconds: 1000\n            next-step:\n              - weight: 1\n                goto-location: 0",
+                "        steps: []",
+            );
+        let parsed = parse_profile_detailed(&empty_steps).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
+        let options_path = valid.replace("path: /carrier", "path: '*'").replace("method: GET", "method: OPTIONS");
+        let parsed = parse_profile_detailed(&options_path).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+    }
+
+    #[test]
     fn mihomo_tlsmirror_cipher_suite_list_and_watermark_flag_are_typed() {
         let valid = r#"proxies:
   - name: vmess-tlsmirror-ciphers
