@@ -4312,6 +4312,13 @@ mod tests {
             assert!(parsed.skipped.is_empty(), "{value}");
         }
 
+        let multi_protocol = format!(
+            "proxies:\n  - name: vmess-pin\n    type: vmess\n    server: tls.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    fingerprint: {fingerprint}\n  - name: trojan-pin\n    type: trojan\n    server: tls.fixture.invalid\n    port: 443\n    password: synthetic-password\n    fingerprint: {fingerprint}\n  - name: anytls-pin\n    type: anytls\n    server: tls.fixture.invalid\n    port: 443\n    password: synthetic-password\n    fingerprint: {fingerprint}\n  - name: tuic-pin\n    type: tuic\n    server: tls.fixture.invalid\n    port: 443\n    token: synthetic-token\n    fingerprint: {fingerprint}\n  - name: trusttunnel-pin\n    type: trusttunnel\n    server: tls.fixture.invalid\n    port: 443\n    username: synthetic-user\n    password: synthetic-password\n    fingerprint: {fingerprint}\n"
+        );
+        let parsed = parse_profile_detailed(&multi_protocol).unwrap();
+        assert_eq!(parsed.nodes.len(), 5);
+        assert!(parsed.skipped.is_empty());
+
         for value in [
             "chrome".to_owned(),
             "0123".to_owned(),
