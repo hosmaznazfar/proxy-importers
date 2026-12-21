@@ -3855,12 +3855,21 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
                 value: serde_json::Value::String(local),
             });
         }
-        for (source, target) in [
-            ("pre-shared-key", "pre_shared_key"),
+        let peers_nonempty = v
+            .get("peers")
+            .and_then(Value::as_sequence)
+            .is_some_and(|peers| !peers.is_empty());
+        let mut wireguard_fields = vec![
             ("persistent-keepalive", "persistent_keepalive_interval"),
             ("mtu", "mtu"),
-            ("reserved", "reserved"),
-        ] {
+        ];
+        if !peers_nonempty {
+            wireguard_fields.extend([
+                ("pre-shared-key", "pre_shared_key"),
+                ("reserved", "reserved"),
+            ]);
+        }
+        for (source, target) in wireguard_fields {
             if let Some(value) = v.get(source) {
                 let value = if let Some(values) = value.as_sequence() {
                     values
