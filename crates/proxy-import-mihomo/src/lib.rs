@@ -2708,12 +2708,12 @@ mod tests {
         for version in [1_i64, 3_i64] {
             cases.push((
                 version,
-                format!("jc: {max_junk_count}\\n      jmin: 0\\n      jmax: {max_junk_size}"),
+                format!("jc: {max_junk_count}\n      jmin: 0\n      jmax: {max_junk_size}"),
                 true,
             ));
             cases.push((
                 version,
-                format!("jc: {}\\n      jmin: 0\\n      jmax: {max_junk_size}", max_junk_count + 1),
+                format!("jc: {}\n      jmin: 0\n      jmax: {max_junk_size}", max_junk_count + 1),
                 false,
             ));
         }
