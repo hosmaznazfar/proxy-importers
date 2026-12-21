@@ -1380,7 +1380,7 @@ mod tests {
         port: 51821
         public-key: AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=
         allowed-ips: [2000::/3]
-        reserved: AQID
+        reserved: '4,5,6'
     udp: true
     mtu: 1408
 "#;
@@ -1411,6 +1411,9 @@ mod tests {
             "allowed-ips: '0.0.0.0/0,not-a-prefix'",
             "reserved: [1, 2]",
             "reserved: [1, 2, 256]",
+            "reserved: AQID",
+            "reserved: '1,2'",
+            "reserved: '1,2,256'",
             "unexpected: true",
         ] {
             let port = if peer_fields.starts_with("port:") {
