@@ -1746,6 +1746,20 @@ mod tests {
                 .any(|entry| entry.key == "ech-opts")
         );
 
+        let no_tls = r#"proxies:
+  - name: ech-without-tls
+    type: vless
+    server: ech.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    ech-opts:
+      enable: true
+      config: Y29uZmln
+"#;
+        let parsed = parse_profile_detailed(no_tls).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
         for ech_fields in [
             "enable: true\n      config: not-base64!",
             "enable: true\n      query-server-name: 'bad host'",
