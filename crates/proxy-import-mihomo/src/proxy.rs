@@ -712,7 +712,11 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
                         })
             })
             || options.get("embedded-traffic-generator").is_some_and(|value| {
-                !valid_tlsmirror_traffic_generator(value, v.get("alpn"))
+                !valid_tlsmirror_traffic_generator(
+                    value,
+                    v.get("alpn")
+                        .or_else(|| v.get("tls").and_then(|tls| tls.get("alpn"))),
+                )
             })
             || ["shadow-tls-opts", "restls-opts", "jls-opts"]
                 .into_iter()
@@ -1813,7 +1817,10 @@ fn valid_tlsmirror_traffic_generator(value: &Value, alpn: Option<&Value>) -> boo
                 path.as_str().is_none_or(|path| {
                     path.len() > 4096
                         || path.chars().any(char::is_control)
-                        || (!path.is_empty() && !path.starts_with('/'))
+                        || (!path.is_empty()
+                            && !path.starts_with('/')
+                            && !(path == "*"
+                                && step.get("method").and_then(Value::as_str) == Some("OPTIONS")))
                 })
             })
             || step.get("method").is_some_and(|method| {
