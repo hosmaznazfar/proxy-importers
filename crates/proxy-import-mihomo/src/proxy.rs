@@ -1795,10 +1795,7 @@ fn ws_path_early_data_override(path: &str) -> Option<(String, i64)> {
 }
 
 
-fn valid_ws_path(value: &str) -> bool {
-    if value.len() > 4096 || value.chars().any(char::is_control) {
-        return false;
-    }
+fn valid_percent_escapes(value: &str) -> bool {
     let bytes = value.as_bytes();
     let mut index = 0;
     while index < bytes.len() {
@@ -1815,6 +1812,19 @@ fn valid_ws_path(value: &str) -> bool {
         }
     }
     true
+}
+
+fn valid_ws_path(value: &str) -> bool {
+    if value.len() > 4096 || value.chars().any(char::is_control) {
+        return false;
+    }
+    let (without_fragment, fragment) = value
+        .split_once('#')
+        .map_or((value, ""), |(before, after)| (before, after));
+    let (path, _) = without_fragment
+        .split_once('?')
+        .map_or((without_fragment, ""), |(path, query)| (path, query));
+    valid_percent_escapes(path) && valid_percent_escapes(fragment)
 }
 
 fn valid_http_options(value: &Value) -> bool {
