@@ -1273,3 +1273,26 @@ Additional implementation edge cases:
 - V3 header-protection enablement is based on whether the decoded 32-byte key is nonzero, not merely whether the YAML string is nonempty. The pinned UAPI checks `!HeaderProtectionKey.IsZero()` before enforcing the 12-byte minimum for each S padding. Therefore an all-zero 32-byte key does not activate that minimum.
 - The importer applies a 1 MiB budget to `Jc × effective Jmax`, including the legacy equal-bound increment. This is a local memory/traffic resource ceiling layered on top of the per-count and per-packet limits; it is not an upstream protocol maximum.
 - Boundary tests derive the segment ceiling from the build target: 65,535 bytes for default/Android, 2,016 for Windows and 1,700 for iOS. This avoids baking Linux's limit into tests intended to run on other targets.
+
+
+## 43. Mihomo v1.19.34 TLSMirror embedded traffic generator
+
+Pinned sources:
+
+- https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/tlsmirror.go
+- https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/vmess.go
+- https://github.com/MetaCubeX/mihomo/blob/v1.19.34/transport/tlsmirror/config.go
+- https://github.com/MetaCubeX/mihomo/blob/v1.19.34/transport/tlsmirror/traffic.go
+- https://github.com/MetaCubeX/mihomo/blob/v1.19.34/transport/tlsmirror/conn.go
+
+The adapter maps the documented fields directly into `tlsmirror.Config`, `TrafficGenerator`, `TrafficStep`, `TrafficHeader` and `TrafficTransferCandidate`. `TrafficGenerator.Build()` returns nil if `steps` is absent or empty, so an empty generator is inert and should not impose carrier-ALPN restrictions.
+
+When steps are present, the runtime selects an HTTP transport using the negotiated ALPN. `newTrafficHTTPTransport` accepts only `h2`, `http/1.1` or the empty ALPN (HTTP/1.1 fallback); other values close/fail the carrier. The host is used as `url.URL.Host`; the runtime sets the HTTP Host header to `URL.Hostname()`, so a configured `example.com:8443` yields URL.Host with the port but Host header `example.com`. The upstream test explicitly asserts this behavior. Path is assigned to `url.URL.Path`; method is assigned to the HTTP request. Headers are appended in list order, with `value` and every item in `values` both appended when both are present.
+
+Each step's `wait-time` is the same two-field `TimeSpec` as top-level `defer-instance-derived-write-time`: unsigned `base-nanoseconds` and `uniform-random-multiplier-nanoseconds`. Runtime computes base plus a random value below the multiplier, then casts the uint64 result to signed `time.Duration`. The importer checks the maximum possible sum to prevent uint64 addition or signed-duration overflow.
+
+A `next-step` list contains int32 weights and zero-based `goto-location` indices. Runtime sums weights into int32, errors if the total is nonpositive, and terminates if the selected index is outside the steps array. The importer requires each weight to be positive, checks the sum against int32::MAX and bounds every target. This also avoids the upstream selection loop's problematic behavior with zero-weight candidates.
+
+VMess collects ShadowTLS, Restls, JLS, REALITY and TLSMirror as security modes and rejects more than one. TLSMirror itself requires TLS and is VMess-only. The importer now enforces those mutual exclusions rather than merely validating each option object independently.
+
+The importer applies 256-entry collection bounds and string-size limits to avoid unbounded nested allocations. These are importer resource policies, not upstream schema maxima. HTTP token, host, path and header validation is intentionally stricter than the Go structs' passive field types because malformed values otherwise fail or become unsafe only when the traffic generator writes the request.
