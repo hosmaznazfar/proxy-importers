@@ -591,6 +591,9 @@ Regression tests have been committed for these increments, but all batch-1 local
 | Static bytes | Legacy accepts `0x`/`0X` and pads odd hex digit counts; v3 accepts lowercase `0x`, nonempty even-length hex only | Version-specific decoding grammar | Local tests pending |
 | Counter/timestamp | Legacy counter and timestamp tags are unique; legacy timestamp/counter output is 8 bytes; v3 timestamp is 4 bytes | Duplicate and version-width checks | Local tests pending |
 | Random and dynamic tags | Legacy `r`/`rc`/`rd`/ `wt`; v3 `r`/`rc`/`rd`/`d`/`ds`/`dz`; v3 has no legacy counter/wait tag | Unknown/unsupported tags and malformed specs rejected; bounded resource policy | Local tests pending |
-| Jc/Jmin/Jmax and S1-S4 | Exact integer widths, ranges, packet-size limits and collision behavior are the remaining M2 checks | Pending | Not implemented |
+| Jc/Jmin/Jmax and S1-S4 | Legacy nonnegative Jc, Jmin/Jmax order and equal-range increment; v3 uint32 junk values; v3 uint16 S1-S4 and 12-byte minimum with header protection; effective message-size ceilings and legacy size-collision rejection. MaxSegmentSize is 65,535 default/Android, 2,016 Windows, 1,700 iOS. | Target-specific segment bound plus explicit 4,096 junk-count/size resource ceilings; reversed ranges and unsafe effective packet sizes rejected | Implemented; local verification pending |
 
 The parser changes and regression matrix are committed in `be4bcdd1`, `878680ab`, `1dda899f`, `da637fd8` and `f4e12042`. No batch-2 verification is claimed until local test results are supplied.
+
+
+Numeric follow-up commits: `f5773431`, `2d5f4aea`, `89794c30`, `5b46e128`, `6f9027e1`. The 4,096 junk count/packet-size limits are importer resource policy, not upstream protocol maxima. All batch-2 verification remains pending.
