@@ -656,3 +656,8 @@ BOM handling now applies per line and inside decoded Base64 subscriptions. CRLF/
 ### 2026-12-21 compiler-feedback follow-up
 
 The latest local compiler feedback was addressed without changing format acceptance: legacy SOCKS fragment typing and DetectionResult API usage were corrected in the share-link crate; the sing-box HTTP-client version/engine predicate was grouped correctly and an unused ACME DNS-01 local was removed. Commits: 99bed0eb and 4a50819a. These fixes await maintainer-side formatting, focused tests, workspace tests and warning-denied Clippy; affected format rows are not yet promoted to verified.
+
+
+### 2026-12-21 URI and Clippy maintainer follow-up
+
+URI regression assertions now distinguish original query entries from appended normalized options, preserving repeated source values and order. Realm alias fixtures include their required path and auth field; explicit Hysteria `insecure=0` remains source-preserved. Shadowsocks repeated-plugin tests now inspect source plugin entries independently of derived plugin metadata. Clippy cleanup covers share-link imports/patterns, sing-box validation expressions and the SIP008 test borrow. Commits: 701da90e, eb7b830e, 90eeee0b, ac88fc11, 22d21716. Awaiting maintainer verification; this does not change the documented coverage boundary or imply runtime compatibility.
