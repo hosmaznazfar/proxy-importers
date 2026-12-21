@@ -1252,10 +1252,14 @@ mod tests {
     port: 443
     auth: YXV0aA==
     auth-str: plaintext
+    up: "10 Mbps"
+    down: "20 Mbps"
 "#;
         let parsed = parse_profile_detailed(conflicting_auth).unwrap();
-        assert!(parsed.nodes.is_empty());
-        assert_eq!(parsed.skipped.len(), 1);
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(parsed.nodes[0].secret.as_ref().unwrap().expose(), "YXV0aA==");
+        assert_eq!(parsed.nodes[0].option("auth_str").unwrap(), "plaintext");
     }
 
     #[test]
