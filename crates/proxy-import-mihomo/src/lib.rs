@@ -2357,6 +2357,99 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_amnezia_wireguard_options_are_versioned_and_typed() {
+        let version_one = r#"proxies:
+  - name: wg-awg-v15
+    type: wireguard
+    server: wg.fixture.invalid
+    port: 51820
+    private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    ip: 10.0.0.2/32
+    amnezia-wg-option:
+      version: 1
+      jc: 5
+      jmin: 50
+      jmax: 1000
+      s1: 0
+      s2: 0
+      s3: 10
+      s4: 20
+      h1: 1
+      h2: 2
+      itime: 15
+"#;
+        let parsed = parse_profile_detailed(version_one).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert!(
+            parsed.nodes[0]
+                .option_entries
+                .iter()
+                .any(|entry| entry.key == "amnezia-wg-option")
+        );
+
+        let version_two = r#"proxies:
+  - name: wg-awg-v2
+    type: wireguard
+    server: wg.fixture.invalid
+    port: 51820
+    private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    ip: 10.0.0.2/32
+    amnezia-wg-option:
+      version: 2
+      h1: "100-200"
+      h2: 300
+      s3: 10
+      i1: "synthetic-i1"
+"#;
+        let parsed = parse_profile_detailed(version_two).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
+        let version_three = r#"proxies:
+  - name: wg-awg-v3
+    type: wireguard
+    server: wg.fixture.invalid
+    port: 51820
+    private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    ip: 10.0.0.2/32
+    amnezia-wg-option:
+      version: 3
+      header-protection-key: AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=
+      content-padding-addition: "1-4"
+      rekey-after-time: "120-180"
+      random-trailers: true
+      disable-cookies: false
+"#;
+        let parsed = parse_profile_detailed(version_three).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
+        for fields in [
+            "version: 4",
+            "version: 0\n      s3: 10",
+            "version: 2\n      j1: synthetic-junk",
+            "version: 3\n      itime: 15",
+            "version: 1\n      h1: '100-200'",
+            "version: 2\n      h1: '200-100'",
+            "version: 3\n      header-protection-key: invalid-base64!",
+            "version: 3\n      content-padding-addition: '4-1'",
+            "version: 3\n      random-trailers: yes",
+            "version: 1\n      unknown-option: true",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-awg-schema\n    type: wireguard\n    server: wg.fixture.invalid\n    port: 51820\n    private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n    public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n    ip: 10.0.0.2/32\n    amnezia-wg-option:\n      {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+    }
+
+    #[test]
     fn mihomo_wireguard_runtime_options_are_typed_and_bounded() {
         let valid = r#"proxies:
   - name: wg-runtime-options
