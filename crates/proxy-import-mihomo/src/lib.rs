@@ -3331,6 +3331,85 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_common_transport_null_fields_use_source_defaults() {
+        let http = r#"proxies:
+  - name: http-null-defaults
+    type: vmess
+    server: http.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    network: http
+    http-opts:
+      method: null
+      path: null
+      headers: null
+"#;
+        let parsed = parse_profile_detailed(http).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
+        let ws = r#"proxies:
+  - name: ws-null-defaults
+    type: vmess
+    server: ws.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    network: ws
+    ws-opts:
+      path: null
+      headers: null
+      max-early-data: null
+      early-data-header-name: null
+      v2ray-http-upgrade: null
+      v2ray-http-upgrade-fast-open: null
+"#;
+        let parsed = parse_profile_detailed(ws).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert!(parsed.nodes[0].option("ed").is_none());
+        assert!(parsed.nodes[0].option("eh").is_none());
+
+        let grpc = r#"proxies:
+  - name: grpc-null-defaults
+    type: vmess
+    server: grpc.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    network: grpc
+    grpc-opts:
+      grpc-service-name: null
+      grpc-user-agent: null
+      ping-interval: null
+      max-connections: null
+      min-streams: null
+      max-streams: null
+"#;
+        let parsed = parse_profile_detailed(grpc).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert!(parsed.nodes[0].option("serviceName").is_none());
+
+        let h2 = r#"proxies:
+  - name: h2-null-defaults
+    type: vmess
+    server: h2.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    network: h2
+    h2-opts:
+      host: null
+      path: null
+"#;
+        let parsed = parse_profile_detailed(h2).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(
+            parsed.nodes[0].option("h2_hosts").unwrap(),
+            &serde_json::json!(["www.example.com"])
+        );
+    }
+
+    #[test]
     fn mihomo_http_upgrade_extension_is_archived_without_fake_transport() {
         let profile = r#"proxies:
   - name: opaque-http-upgrade-extension
