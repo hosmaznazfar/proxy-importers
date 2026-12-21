@@ -1,5 +1,5 @@
 //! Mihomo protocol, plugin, TLS, and transport conversion into normalized proxy nodes.
-use base64::{Engine as _, engine::general_purpose::STANDARD};
+use base64::{Engine as _, engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD}};
 use proxy_import_model::{OptionEntry, Protocol, ProxyNode, SecretString};
 use serde_json::Value as JsonValue;
 use serde_yaml::Value;
@@ -1084,6 +1084,15 @@ fn valid_reality_opts(v: &Value) -> Option<()> {
         return Some(());
     };
     if !optional_string(reality.get("public-key"))
+        || reality
+            .get("public-key")
+            .and_then(Value::as_str)
+            .is_some_and(|key| {
+                !key.is_empty()
+                    && URL_SAFE_NO_PAD
+                        .decode(key)
+                        .is_err_or(|decoded| decoded.len() != 32)
+            })
         || !optional_string(reality.get("short-id"))
         || reality
             .get("short-id")
