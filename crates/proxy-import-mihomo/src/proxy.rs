@@ -1991,11 +1991,14 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
     {
         return None;
     }
+    let header_protection_enabled = value
+        .get("header-protection-key")
+        .and_then(Value::as_str)
+        .filter(|key| !key.is_empty())
+        .and_then(|key| STANDARD.decode(key.replace('\r', "").replace('\n', "")).ok())
+        .is_some_and(|decoded| decoded.iter().any(|byte| *byte != 0));
     if version == 3
-        && value
-            .get("header-protection-key")
-            .and_then(Value::as_str)
-            .is_some_and(|key| !key.is_empty())
+        && header_protection_enabled
         && paddings.iter().any(|padding| *padding < 12)
     {
         return None;
