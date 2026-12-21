@@ -1409,6 +1409,7 @@ mod tests {
             "pre-shared-key: invalid-base64!",
             "allowed-ips: []",
             "allowed-ips: '0.0.0.0/0,not-a-prefix'",
+            "allowed-ips: '10.0.0.1'",
             "reserved: [1, 2]",
             "reserved: [1, 2, 256]",
             "reserved: AQID",
@@ -2519,6 +2520,8 @@ mod tests {
             "ip-stack: { mode: invalid }",
             "ip-stack: { congestion-controller: bbrx }",
             "workers: '2'",
+            "reserved: '1,2'",
+            "reserved: '1,2,256'",
         ] {
             let yaml = format!(
                 "proxies:\n  - name: invalid-wg-runtime\n    type: wireguard\n    server: wg.fixture.invalid\n    port: 51820\n    private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n    public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n    ip: 10.0.0.2/32\n    {field}\n"
