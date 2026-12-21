@@ -615,3 +615,6 @@ Additional M2 safeguards: total generated default junk is capped at 1 MiB per co
 | ALPN/security modes | Carrier transport accepts only `h2`, `http/1.1` or empty ALPN; VMess security modes are mutually exclusive. | Validate effective ALPN from top-level or nested TLS config; reject TLSMirror combined with ShadowTLS, Restls, JLS or REALITY | Local tests pending |
 
 Batch-3 implementation commits are recorded in the format status log. The 256-entry collection limits and per-string bounds are importer safety policy, not Mihomo protocol maxima.
+
+
+Batch-3 follow-up: the entire validated `tlsmirror-opts` mapping is now preserved under the node option key `tlsmirror_opts`; a regression inspects nested steps and confirms a header can carry both `value` and `values`. VMess security-mode exclusivity is enforced across ShadowTLS, Restls, JLS, REALITY and TLSMirror even when REALITY/TLSMirror are not present together. Additional resource limits cover ALPN lists (32 entries), primary-key text (256 bytes), HTTP token/header names (256 bytes), and nested traffic strings. Local verification remains pending.
