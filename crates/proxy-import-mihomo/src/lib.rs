@@ -4320,6 +4320,21 @@ mod tests {
         assert_eq!(parsed.nodes.len(), 5);
         assert!(parsed.skipped.is_empty());
 
+        let tls_disabled = r#"proxies:
+  - name: tls-disabled-pin-fields
+    type: vless
+    server: tls.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    tls: false
+    fingerprint: chrome
+    client-fingerprint: not-a-client-profile
+"#;
+        let parsed = parse_profile_detailed(tls_disabled).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert!(parsed.nodes[0].option("fp").is_none());
+
         for value in [
             "chrome".to_owned(),
             "0123".to_owned(),
