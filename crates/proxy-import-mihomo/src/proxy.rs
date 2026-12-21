@@ -877,7 +877,29 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
             return None;
         }
         set_transport_type(&mut entries, protocol, "ws")?;
-        push_string_option(&mut entries, "path", ws.get("path"));
+        if let Some(path) = ws.get("path").and_then(Value::as_str) {
+            if let Some((path, early_data)) = ws_path_early_data_override(path) {
+                entries.push(OptionEntry {
+                    key: "path".into(),
+                    value: JsonValue::String(path),
+                });
+                entries.push(OptionEntry {
+                    key: "ed".into(),
+                    value: JsonValue::Number(early_data.into()),
+                });
+                entries.push(OptionEntry {
+                    key: "eh".into(),
+                    value: JsonValue::String("Sec-WebSocket-Protocol".into()),
+                });
+            } else {
+                push_string_option(&mut entries, "path", ws.get("path"));
+                push_string_option(&mut entries, "ed", ws.get("max-early-data"));
+                push_string_option(&mut entries, "eh", ws.get("early-data-header-name"));
+            }
+        } else {
+            push_string_option(&mut entries, "ed", ws.get("max-early-data"));
+            push_string_option(&mut entries, "eh", ws.get("early-data-header-name"));
+        }
         if let Some(headers) = ws.get("headers") {
             let headers = headers.as_mapping()?;
             if let Some(host) = headers
@@ -893,8 +915,6 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
             let headers = Value::Mapping(headers.clone());
             push_option(&mut entries, "ws_headers", &headers);
         }
-        push_string_option(&mut entries, "ed", ws.get("max-early-data"));
-        push_string_option(&mut entries, "eh", ws.get("early-data-header-name"));
         for (source, target) in [
             ("v2ray-http-upgrade", "v2ray-http-upgrade"),
             (
@@ -1698,6 +1718,68 @@ fn valid_http_request_path(value: &str, method: &str) -> bool {
         && (value.is_empty()
             || value.starts_with('/')
             || (value == "*" && method == "OPTIONS"))
+}
+
+fn decode_form_component(value: &str) -> Option<String> {
+    let bytes = value.as_bytes();
+    let mut decoded = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        match bytes[index] {
+            b'+' => {
+                decoded.push(b' ');
+                index += 1;
+            }
+            b'%' => {
+                if index + 2 >= bytes.len() {
+                    return None;
+                }
+                let high = (bytes[index + 1] as char).to_digit(16)?;
+                let low = (bytes[index + 2] as char).to_digit(16)?;
+                decoded.push(((high << 4) | low) as u8);
+                index += 3;
+            }
+            byte => {
+                decoded.push(byte);
+                index += 1;
+            }
+        }
+    }
+    String::from_utf8(decoded).ok()
+}
+
+fn ws_path_early_data_override(path: &str) -> Option<(String, i64)> {
+    let (without_fragment, fragment) = path
+        .split_once('#')
+        .map_or((path, ""), |(before, after)| (before, after));
+    let (path_part, query) = without_fragment.split_once('?')?;
+    let mut first_early_data = None;
+    let mut remaining_pairs = Vec::new();
+    for pair in query.split('&') {
+        let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
+        if decode_form_component(key).as_deref() == Some("ed") {
+            if first_early_data.is_none() {
+                first_early_data = Some(decode_form_component(value)?);
+            }
+        } else {
+            remaining_pairs.push(pair);
+        }
+    }
+    let early_data = first_early_data?;
+    if early_data.is_empty() {
+        return None;
+    }
+    let early_data = early_data.parse::<i64>().ok()?;
+    let mut normalized_path = path_part.to_owned();
+    if !remaining_pairs.is_empty() {
+        normalized_path.push('?');
+        normalized_path.push_str(&remaining_pairs.join("&"));
+    }
+    if !fragment.is_empty() {
+        normalized_path.push('#');
+        normalized_path.push_str(fragment);
+    }
+    Some((normalized_path, early_data))
 }
 
 fn valid_ws_path(value: &str) -> bool {
