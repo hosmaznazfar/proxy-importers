@@ -1621,35 +1621,7 @@ fn valid_tlsmirror_time_spec(value: &Value) -> bool {
 }
 
 fn valid_tlsmirror_http_host(value: &str) -> bool {
-    if value.is_empty()
-        || value.len() > 300
-        || value.chars().any(char::is_control)
-        || value.bytes().any(|byte| byte.is_ascii_whitespace())
-    {
-        return false;
-    }
-    if let Some(bracketed) = value.strip_prefix('[') {
-        let Some((address, suffix)) = bracketed.split_once(']') else {
-            return false;
-        };
-        if address.parse::<std::net::Ipv6Addr>().is_err() {
-            return false;
-        }
-        return suffix.is_empty()
-            || suffix
-                .strip_prefix(':')
-                .is_some_and(|port| port.parse::<u16>().is_ok_and(|port| port > 0));
-    }
-    if value.parse::<std::net::Ipv6Addr>().is_ok() {
-        return false;
-    }
-    if let Some((host, port)) = value.rsplit_once(':') {
-        return !port.is_empty()
-            && port.bytes().all(|byte| byte.is_ascii_digit())
-            && port.parse::<u16>().is_ok_and(|port| port > 0)
-            && valid_wireguard_host(host);
-    }
-    valid_wireguard_host(value)
+    valid_http_host_header(value)
 }
 
 fn valid_http_token(value: &str) -> bool {
