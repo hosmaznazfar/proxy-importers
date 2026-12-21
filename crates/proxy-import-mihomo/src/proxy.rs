@@ -1357,6 +1357,13 @@ fn valid_hysteria_fields(v: &Value) -> Option<()> {
     {
         return None;
     }
+    if let Some(auth) = v.get("auth").and_then(Value::as_str)
+        && !auth.is_empty()
+    {
+        // Go's base64.StdEncoding ignores CR/LF while decoding.
+        let encoded = auth.replace('\r', "").replace('\n', "");
+        STANDARD.decode(encoded).ok()?;
+    }
     for key in ["disable-mtu-discovery", "fast-open"] {
         if v.get(key).is_some_and(|value| !value.is_bool()) {
             return None;
