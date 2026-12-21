@@ -1194,7 +1194,7 @@ Primary reference: MetaCubeX/mihomo tag v1.19.34, adapter/outbound/reality.go (R
 - A non-empty REALITY public key is decoded with Base64 RawURLEncoding and must decode to exactly 32 bytes before it is passed to X25519 public-key construction. Standard Base64 and padded URL-safe forms are not interchangeable with this tagged contract.
 - The short ID is hex-decoded into the fixed REALITY short-ID buffer; the importer already enforces even-length hexadecimal text and the eight-byte maximum.
 - The importer now applies the 32-byte Raw URL-safe Base64 check to both top-level reality-opts and nested XHTTP download-settings reality-opts. This is structural validation only; it does not prove that the key corresponds to a server or that a handshake succeeds.
-- Empty public-key behavior, TLS dependency and mutual exclusion with ShadowTLS/Restls/JLS remain separate open checks against the VLESS constructor.
+- An empty public key causes Parse() to return no REALITY config; short ID/server name/ML-KEM alone therefore do not activate REALITY. The importer preserves this inert object as structured source metadata and does not emit active REALITY security options. VLESS and VMess require TLS for an active security mode and reject combinations of REALITY with ShadowTLS, Restls, JLS or (VMess) TLSMirror. Trojan has implicit TLS and rejects multiple active security modes. The importer now enforces these source-constructor relationships for the supported protocol set.
 
 ## 20. Mihomo v1.19.34 Hysteria v1 and WireGuard source audit targets
 
