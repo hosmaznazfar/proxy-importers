@@ -1220,7 +1220,11 @@ fn valid_hysteria2_realm_opts(v: &Value) -> Option<()> {
         "private-key",
     ] {
         if realm.get(key).is_some_and(|value| {
-            !value.is_string() && !(key == "fingerprint" && value.is_null())
+            !value.is_string()
+                && !(
+                    (key == "fingerprint" || key == "certificate" || key == "private-key")
+                        && value.is_null()
+                )
         }) {
             return None;
         }
@@ -1271,7 +1275,11 @@ fn valid_hysteria2_fields(v: &Value) -> Option<()> {
         "bbr-profile",
     ] {
         if v.get(key).is_some_and(|value| {
-            !value.is_string() && !(key == "fingerprint" && value.is_null())
+            !value.is_string()
+                && !(
+                    (key == "fingerprint" || key == "certificate" || key == "private-key")
+                        && value.is_null()
+                )
         }) {
             return None;
         }
@@ -1433,7 +1441,11 @@ fn valid_hysteria_fields(v: &Value) -> Option<()> {
         "private-key",
     ] {
         if v.get(key).is_some_and(|value| {
-            !value.is_string() && !(key == "fingerprint" && value.is_null())
+            !value.is_string()
+                && !(
+                    (key == "fingerprint" || key == "certificate" || key == "private-key")
+                        && value.is_null()
+                )
         }) {
             return None;
         }
@@ -2991,7 +3003,11 @@ fn valid_tuic_fields(v: &Value) -> Option<()> {
         "sni",
     ] {
         if v.get(key).is_some_and(|value| {
-            !value.is_string() && !(key == "fingerprint" && value.is_null())
+            !value.is_string()
+                && !(
+                    (key == "fingerprint" || key == "certificate" || key == "private-key")
+                        && value.is_null()
+                )
         }) {
             return None;
         }
@@ -3862,7 +3878,10 @@ fn valid_xhttp_download_settings(value: &Value) -> Option<()> {
     ] {
         if value.get(key).is_some_and(|item| {
             !item.is_string()
-                && !(key == "fingerprint" && item.is_null())
+                && !(
+                    (key == "fingerprint" || key == "certificate" || key == "private-key")
+                        && item.is_null()
+                )
                 && !(key == "client-fingerprint"
                     && (item.is_null()
                         || item.as_u64() == Some(360)
@@ -3874,7 +3893,8 @@ fn valid_xhttp_download_settings(value: &Value) -> Option<()> {
     let download_tls_enabled = value.get("tls").and_then(Value::as_bool) == Some(true);
     if (download_tls_enabled
         && (!valid_tls_certificate_fingerprint(value.get("fingerprint"))
-            || !valid_client_fingerprint_value(value.get("client-fingerprint"))))
+            || !valid_client_fingerprint_value(value.get("client-fingerprint"))
+            || valid_client_certificate_pair(value).is_none()))
         || value
         .get("max-receive-buffer-per-stream")
         .is_some_and(|item| item.as_u64().is_none_or(|number| number > i32::MAX as u64))
