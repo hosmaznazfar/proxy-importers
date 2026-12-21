@@ -523,7 +523,7 @@ mod tests {
         bytes[4] = 5;
         bytes[5..9].copy_from_slice(&53u32.to_be_bytes());
         bytes[9] = 1;
-        bytes[59 - 9] = 0;
+        bytes[9 + 50] = 0;
         assert!(
             unsupported_creator_key_reason(&bytes)
                 .unwrap()
