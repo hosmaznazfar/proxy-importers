@@ -284,6 +284,11 @@ The importer must support both schema generations in the same Cargo workspace, b
 The upstream changelog and release page currently identify 1.15.0-beta.4 as a prerelease. No official LTS designation for 1.15 was found in the checked release/changelog material. Do not label it LTS until upstream explicitly does so. Sources: [sing-box releases](https://github.com/SagerNet/sing-box/releases), [official changelog](https://sing-box.sagernet.org/en/docs/changelog/).
 
 Cargo design requirement: expose version-specific features (proposed names: sing-box-1-14, sing-box-1-15) and keep sing-box as a backwards-compatible facade. Provide version-aware parsing/validation selection. The crate must not depend on either runtime binary/library; these are source-schema profiles. The facade may compile both validators, but the caller must identify the target schema. Test each feature alone, both together, facade defaults, and no-default-feature combinations. Never accept a 1.15-only field under 1.14.10 validation.
+### Exact-source gaps to close before core completion
+
+- **Mihomo v1.19.34:** audit VLESS encryption and TLS/REALITY fields; Hysteria v1 auth/protocol/obfs and bandwidth aliases; and WireGuard/AmneziaWG nested fields including amnezia-wg-option, ip-stack, workers and refresh-server-ip-interval. Record whether each field is typed, generically preserved, rejected, or runtime-supported. Generic OptionEntry retention is not schema validation.
+- **sing-box:** maintain separate 1.14.10 and 1.15.0-beta.4 schema tracks. The current importer does not yet expose version-specific Cargo features or a version-aware public parse entry point; these are required implementation work, not an already completed capability. Correct the 1.14.10 TLS allowlist so certificate_sha256 cannot pass as a 1.14 alias.
+- **Xray v26.11.9:** reconcile upstream StreamConfig splithttpSettings, masqueSettings and xdriveSettings with the parser's allowlist and transport normalization. For each, classify parser support, preservation-only behavior, and runtime adapter support separately.
 ## sing-box
 - [1.14 changelog](https://sing-box.sagernet.org/changelog/)
 - [Outbound type list](https://sing-box.sagernet.org/configuration/outbound/)
