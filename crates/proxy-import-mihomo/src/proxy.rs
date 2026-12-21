@@ -1368,6 +1368,10 @@ fn hysteria_speed_bps(value: &str) -> u64 {
 fn valid_hysteria_fields(v: &Value) -> Option<()> {
     valid_client_certificate_pair(v)?;
     valid_ech_opts(v)?;
+    // v1.19.34 HysteriaOption does not expose CA/CA-string fields.
+    if v.get("ca").is_some() || v.get("ca-str").is_some() {
+        return None;
+    }
     // The tagged constructor gives non-empty Base64 auth precedence over auth-str.
     for key in [
         "ports",
@@ -1381,8 +1385,6 @@ fn valid_hysteria_fields(v: &Value) -> Option<()> {
         "sni",
         "name-cert-verify",
         "fingerprint",
-        "ca",
-        "ca-str",
         "certificate",
         "private-key",
     ] {
