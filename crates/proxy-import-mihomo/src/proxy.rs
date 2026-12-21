@@ -520,7 +520,23 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     {
         return None;
     }
-    if v.get("client-fingerprint").is_some_and(|value| {
+    let supports_certificate_fingerprint = matches!(
+        protocol,
+        Protocol::Vless
+            | Protocol::Vmess
+            | Protocol::Trojan
+            | Protocol::Hysteria
+            | Protocol::Hysteria2
+            | Protocol::Tuic
+            | Protocol::AnyTls
+            | Protocol::TrustTunnel
+    );
+    if supports_certificate_fingerprint
+        && !valid_tls_certificate_fingerprint(v.get("fingerprint"))
+    {
+        return None;
+    }
+    if let Some(value) = v.get("client-fingerprint").filter(|value| !value.is_null()) {
         let supported_protocol = matches!(
             protocol,
             Protocol::Vless
@@ -533,23 +549,9 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
             && v.get("plugin")
                 .and_then(Value::as_str)
                 .is_some_and(|plugin| matches!(plugin, "shadow-tls" | "restls" | "jls")));
-        !supported_protocol
-            || !(value.as_str().is_some_and(|fingerprint| {
-                matches!(
-                    fingerprint,
-                    "chrome"
-                        | "firefox"
-                        | "safari"
-                        | "iOS"
-                        | "android"
-                        | "edge"
-                        | "360"
-                        | "qq"
-                        | "random"
-                )
-            }) || value.as_u64() == Some(360))
-    }) {
-        return None;
+        if !supported_protocol || !valid_client_fingerprint_value(Some(value)) {
+            return None;
+        }
     }
     if !valid_tls_name(v.get("name-cert-verify"))
         || !valid_tls_name(v.get("servername"))
@@ -672,7 +674,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
                     tls.get("servername").or_else(|| tls.get("server-name")),
                 );
                 push_string_option(&mut entries, "alpn", tls.get("alpn"));
-                push_string_option(&mut entries, "fp", tls.get("client-fingerprint"));
+                push_client_fingerprint(&mut entries, tls.get("client-fingerprint"));
             }
             _ => return None,
         }
@@ -684,7 +686,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         push_string_option(&mut entries, "alpn", v.get("alpn"));
     }
     if !entries.iter().any(|entry| entry.key == "fp") {
-        push_string_option(&mut entries, "fp", v.get("client-fingerprint"));
+        push_client_fingerprint(&mut entries, v.get("client-fingerprint"));
     }
     if let Some(value) = v.get("skip-cert-verify") {
         push_string_option(&mut entries, "insecure", Some(value));
