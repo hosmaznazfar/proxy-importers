@@ -4070,25 +4070,31 @@ pub(super) fn valid_singbox_service(value: &Value) -> bool {
         "api" | "resolved" => {
             has_only_keys(value, &["type", "tag", "listen", "listen_port"])
                 && optional_string(value.get("listen"))
-                && value.get("listen_port").is_none_or(|port| {
-                    port.as_u64().is_some_and(|port| port <= u16::MAX as u64)
-                })
+                && value
+                    .get("listen_port")
+                    .is_none_or(|port| port.as_u64().is_some_and(|port| port <= u16::MAX as u64))
         }
         "ssm-api" => {
             has_only_keys(
                 value,
-                &["type", "tag", "listen", "listen_port", "servers", "cache_path"],
+                &[
+                    "type",
+                    "tag",
+                    "listen",
+                    "listen_port",
+                    "servers",
+                    "cache_path",
+                ],
             ) && optional_string(value.get("listen"))
-                && value.get("listen_port").is_none_or(|port| {
-                    port.as_u64().is_some_and(|port| port <= u16::MAX as u64)
-                })
+                && value
+                    .get("listen_port")
+                    .is_none_or(|port| port.as_u64().is_some_and(|port| port <= u16::MAX as u64))
                 && optional_string(value.get("cache_path"))
                 && value.get("servers").is_some_and(|servers| {
                     servers.as_object().is_some_and(|servers| {
                         !servers.is_empty()
                             && servers.iter().all(|(path, tag)| {
-                                !path.is_empty()
-                                    && tag.as_str().is_some_and(|tag| !tag.is_empty())
+                                !path.is_empty() && tag.as_str().is_some_and(|tag| !tag.is_empty())
                             })
                     })
                 })
