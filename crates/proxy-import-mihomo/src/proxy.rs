@@ -3866,8 +3866,10 @@ fn valid_xhttp_download_settings(value: &Value) -> Option<()> {
             return None;
         }
     }
-    if !valid_tls_certificate_fingerprint(value.get("fingerprint"))
-        || !valid_client_fingerprint_value(value.get("client-fingerprint"))
+    let download_tls_enabled = value.get("tls").and_then(Value::as_bool) == Some(true);
+    if (download_tls_enabled
+        && (!valid_tls_certificate_fingerprint(value.get("fingerprint"))
+            || !valid_client_fingerprint_value(value.get("client-fingerprint"))))
         || value
         .get("max-receive-buffer-per-stream")
         .is_some_and(|item| item.as_u64().is_none_or(|number| number > i32::MAX as u64))
