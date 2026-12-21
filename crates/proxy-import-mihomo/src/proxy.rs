@@ -1591,7 +1591,166 @@ fn valid_wireguard_key(value: &str) -> bool {
         .is_ok_and(|decoded| decoded.len() == 32)
 }
 
+fn parse_amnezia_u32_range(value: &str, allow_range: bool) -> Option<(u32, u32)> {
+    if let Some((minimum, maximum)) = value.split_once('-') {
+        if !allow_range {
+            return None;
+        }
+        let minimum = minimum.parse::<u32>().ok()?;
+        let maximum = maximum.parse::<u32>().ok()?;
+        (minimum <= maximum).then_some((minimum, maximum))
+    } else {
+        let value = value.parse::<u32>().ok()?;
+        Some((value, value))
+    }
+}
+
+fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
+    const ALLOWED: &[&str] = &[
+        "version",
+        "jc",
+        "jmin",
+        "jmax",
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "i1",
+        "i2",
+        "i3",
+        "i4",
+        "i5",
+        "j1",
+        "j2",
+        "j3",
+        "itime",
+        "header-protection-key",
+        "content-padding-addition",
+        "rekey-after-time",
+        "rekey-timeout",
+        "reject-after-time",
+        "keepalive-timeout",
+        "max-handshake-attempts",
+        "random-trailers",
+        "disable-cookies",
+    ];
+    if !has_only_keys(value, ALLOWED) {
+        return None;
+    }
+    let version = value
+        .get("version")
+        .map(Value::as_i64)
+        .transpose()?
+        .unwrap_or(0);
+    if !(0..=3).contains(&version) {
+        return None;
+    }
+
+    for key in ["jc", "jmin", "jmax", "s1", "s2", "s3", "s4"] {
+        if value.get(key).is_some_and(|item| {
+            item.as_i64()
+                .or_else(|| item.as_u64().and_then(|number| i64::try_from(number).ok()))
+                .is_none_or(|number| number < 0)
+        }) {
+            return None;
+        }
+    }
+    if value.get("itime").is_some_and(|item| {
+        item.as_i64()
+            .is_none_or(|seconds| seconds < 0 || seconds > i64::MAX / 1_000_000_000)
+    }) {
+        return None;
+    }
+    let jmin = value.get("jmin").and_then(Value::as_i64).unwrap_or(0);
+    let jmax = value.get("jmax").and_then(Value::as_i64).unwrap_or(0);
+    if jmin > 0 && jmax > 0 && jmin > jmax {
+        return None;
+    }
+
+    for key in ["h1", "h2", "h3", "h4"] {
+        if let Some(item) = value.get(key) {
+            let text = item
+                .as_str()
+                .map(str::to_owned)
+                .or_else(|| item.as_u64().map(|number| number.to_string()))?;
+            parse_amnezia_u32_range(&text, version >= 2)?;
+        }
+    }
+    for key in ["s3", "s4", "i1", "i2", "i3", "i4", "i5"] {
+        if version < 1 && value.get(key).is_some() {
+            return None;
+        }
+    }
+    for key in ["j1", "j2", "j3", "itime"] {
+        if value.get(key).is_some() && version != 1 {
+            return None;
+        }
+    }
+    for key in ["i1", "i2", "i3", "i4", "i5", "j1", "j2", "j3"] {
+        if value.get(key).is_some_and(|item| {
+            item.as_str().is_none_or(|text| {
+                text.len() > 4096 || text.chars().any(char::is_control)
+            })
+        }) {
+            return None;
+        }
+    }
+
+    let v3_only = [
+        "header-protection-key",
+        "content-padding-addition",
+        "rekey-after-time",
+        "rekey-timeout",
+        "reject-after-time",
+        "keepalive-timeout",
+        "max-handshake-attempts",
+        "random-trailers",
+        "disable-cookies",
+    ];
+    if version != 3 && v3_only.iter().any(|key| value.get(key).is_some()) {
+        return None;
+    }
+    if value
+        .get("header-protection-key")
+        .is_some_and(|item| {
+            item.as_str().is_none_or(|key| {
+                STANDARD
+                    .decode(key)
+                    .is_err()
+            })
+        })
+        || ["random-trailers", "disable-cookies"]
+            .iter()
+            .any(|key| value.get(key).is_some_and(|item| !item.is_bool()))
+    {
+        return None;
+    }
+    for key in [
+        "content-padding-addition",
+        "rekey-after-time",
+        "rekey-timeout",
+        "reject-after-time",
+        "keepalive-timeout",
+        "max-handshake-attempts",
+    ] {
+        if value.get(key).is_some_and(|item| {
+            item.as_str()
+                .is_none_or(|text| parse_amnezia_u32_range(text, true).is_none())
+        }) {
+            return None;
+        }
+    }
+    Some(())
+}
+
 fn valid_wireguard_fields(v: &Value) -> Option<()> {
+    if let Some(amnezia) = v.get("amnezia-wg-option") {
+        valid_amnezia_wg_option(amnezia)?;
+    }
     if v
         .get("private-key")
         .and_then(Value::as_str)
