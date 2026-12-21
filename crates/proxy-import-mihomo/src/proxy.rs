@@ -1756,7 +1756,7 @@ fn ws_path_early_data_override(path: &str) -> Option<(String, i64)> {
         let Some(value) = decode_form_component(raw_value) else {
             continue;
         };
-        if key == b"ed" {
+        if key.as_slice() == b"ed" {
             if first_early_data.is_none() {
                 first_early_data = Some(value);
             }
