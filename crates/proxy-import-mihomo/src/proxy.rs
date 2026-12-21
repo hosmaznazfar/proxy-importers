@@ -1369,6 +1369,18 @@ fn valid_hysteria_fields(v: &Value) -> Option<()> {
             return None;
         }
     }
+    for key in ["up-speed", "down-speed"] {
+        if v.get(key).is_some_and(|value| {
+            let speed = value
+                .as_i64()
+                .or_else(|| value.as_u64().and_then(|number| i64::try_from(number).ok()));
+            speed.is_none_or(|speed| {
+                speed < 0 || speed > i64::MAX / 125_000
+            })
+        }) {
+            return None;
+        }
+    }
     if ["up", "down", "auth", "auth-str", "obfs", "obfs-protocol"]
         .into_iter()
         .any(|key| {
