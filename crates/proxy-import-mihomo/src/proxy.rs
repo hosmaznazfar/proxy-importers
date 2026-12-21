@@ -326,6 +326,66 @@ fn valid_tls_name(value: Option<&Value>) -> bool {
     })
 }
 
+fn valid_tls_certificate_fingerprint(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| {
+        value.is_null()
+            || value.as_str().is_some_and(|fingerprint| {
+                if fingerprint.is_empty() {
+                    return true;
+                }
+                let normalized = fingerprint.replace(':', "");
+                let normalized = normalized.trim();
+                normalized.len() == 64
+                    && normalized.bytes().all(|byte| byte.is_ascii_hexdigit())
+            })
+    })
+}
+
+fn valid_client_fingerprint_value(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| {
+        value.is_null()
+            || value.as_str().is_some_and(|fingerprint| {
+                matches!(
+                    fingerprint,
+                    ""
+                        | "none"
+                        | "chrome"
+                        | "firefox"
+                        | "safari"
+                        | "ios"
+                        | "android"
+                        | "edge"
+                        | "360"
+                        | "qq"
+                        | "random"
+                        | "chrome120"
+                        | "firefox120"
+                        | "safari16"
+                        | "chrome_psk"
+                        | "chrome_psk_shuffle"
+                        | "chrome_padding_psk_shuffle"
+                        | "chrome_pq"
+                        | "chrome_pq_psk"
+                        | "randomized"
+                )
+            })
+            || value.as_u64() == Some(360)
+            || value.as_f64() == Some(360.0)
+    })
+}
+
+fn push_client_fingerprint(entries: &mut Vec<OptionEntry>, value: Option<&Value>) {
+    if value.is_some_and(|value| {
+        value.is_null()
+            || value
+                .as_str()
+                .is_some_and(|fingerprint| fingerprint.is_empty() || fingerprint == "none")
+    }) {
+        return;
+    }
+    push_string_option(entries, "fp", value);
+}
+
 fn optional_string(value: Option<&Value>) -> bool {
     value.is_none_or(Value::is_string)
 }
