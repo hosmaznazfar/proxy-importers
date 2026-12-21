@@ -3243,6 +3243,15 @@ mod tests {
         assert!(parsed.nodes.is_empty());
         assert_eq!(parsed.skipped.len(), 1);
 
+        let many_alpn = format!(
+            "alpn: [{}]",
+            std::iter::repeat_n("h2", 33).collect::<Vec<_>>().join(", ")
+        );
+        let many_alpn_yaml = valid.replace("alpn: [h2, http/1.1]", &many_alpn);
+        let parsed = parse_profile_detailed(&many_alpn_yaml).unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
+
         let nested_alpn = valid
             .replace("    tls: true", "    tls:\n      enabled: true\n      alpn: [h3]")
             .replace("    alpn: [h2, http/1.1]\n", "");
