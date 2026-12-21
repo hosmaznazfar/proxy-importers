@@ -3281,6 +3281,55 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_tlsmirror_time_key_and_security_mode_edges_are_validated() {
+        let valid_key_and_time = r#"proxies:
+  - name: vmess-tlsmirror-time
+    type: vmess
+    server: tlsmirror.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    tls: true
+    tlsmirror-opts:
+      primary-key: |
+        MDEyMzQ1Njc4
+        OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+      defer-instance-derived-write-time:
+        base-nanoseconds: 9223372036854775807
+        uniform-random-multiplier-nanoseconds: 1
+"#;
+        let parsed = parse_profile_detailed(valid_key_and_time).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
+        for time in [
+            "base-nanoseconds: 9223372036854775807\n        uniform-random-multiplier-nanoseconds: 2",
+            "base-nanoseconds: 18446744073709551615\n        uniform-random-multiplier-nanoseconds: 0",
+            "base-nanoseconds: 0\n        uniform-random-multiplier-nanoseconds: 18446744073709551615",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-tlsmirror-time\n    type: vmess\n    server: tlsmirror.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    tls: true\n    tlsmirror-opts:\n      primary-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=\n      defer-instance-derived-write-time:\n        {time}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{time}");
+            assert_eq!(parsed.skipped.len(), 1, "{time}");
+        }
+
+        for security_mode in [
+            "shadow-tls-opts:\n      version: 3\n      password: shadow-secret",
+            "restls-opts:\n      password: restls-secret",
+            "jls-opts:\n      username: jls-user\n      password: jls-secret",
+            "reality-opts:\n      public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: conflicting-tlsmirror-mode\n    type: vmess\n    server: tlsmirror.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    tls: true\n    tlsmirror-opts:\n      primary-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=\n    {security_mode}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{security_mode}");
+            assert_eq!(parsed.skipped.len(), 1, "{security_mode}");
+        }
+    }
+
+    #[test]
     fn mihomo_tlsmirror_requires_vmess_tls_and_32_byte_primary_key() {
         let valid = r#"proxies:
   - name: vmess-tlsmirror
