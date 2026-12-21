@@ -2651,6 +2651,65 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_amnezia_junk_and_padding_bounds_match_source_contracts() {
+        let cases = [
+            (1, "jc: 4096", true),
+            (1, "jc: 4097", false),
+            (3, "jc: 4294967295", false),
+            (1, "jmin: 1", false),
+            (1, "jmin: 2\n      jmax: 1", false),
+            (1, "jc: 1\n      jmin: 1\n      jmax: 1", true),
+            (
+                1,
+                "jc: 1\n      jmin: 4096\n      jmax: 4096",
+                false,
+            ),
+            (3, "jmin: 1\n      jmax: 1", true),
+            (3, "jmin: 2\n      jmax: 1", false),
+            (1, "s1: 65386", true),
+            (1, "s1: 65387", false),
+            (1, "s2: 65442", true),
+            (1, "s2: 65443", false),
+            (1, "s3: 65470", true),
+            (1, "s3: 65471", false),
+            (1, "s4: 65502", true),
+            (1, "s4: 65503", false),
+            (1, "s1: 0\n      s2: 56", false),
+            (3, "s1: 65386", true),
+            (3, "s1: 65387", false),
+            (3, "s1: 65536", false),
+            (
+                3,
+                "header-protection-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n      s1: 12\n      s2: 12\n      s3: 12\n      s4: 12",
+                true,
+            ),
+            (
+                3,
+                "header-protection-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n      s1: 12\n      s2: 12\n      s3: 11\n      s4: 12",
+                false,
+            ),
+            (3, "s1: 0\n      s2: 0\n      s3: 0\n      s4: 0", true),
+        ];
+
+        for (version, fields, accepted) in cases {
+            let yaml = format!(
+                "proxies:\n  - name: awg-bounds\n    type: wireguard\n    server: wg.fixture.invalid\n    port: 51820\n    private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n    public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n    ip: 10.0.0.2/32\n    amnezia-wg-option:\n      version: {version}\n      {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert_eq!(
+                parsed.nodes.len(),
+                usize::from(accepted),
+                "version={version}, fields={fields}"
+            );
+            assert_eq!(
+                parsed.skipped.len(),
+                usize::from(!accepted),
+                "version={version}, fields={fields}"
+            );
+        }
+    }
+
+    #[test]
     fn mihomo_wireguard_empty_peers_uses_simplified_endpoint() {
         for peers in ["[]", "null"] {
             let yaml = format!(
