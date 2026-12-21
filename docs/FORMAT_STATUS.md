@@ -717,3 +717,8 @@ The numeric audit of Jc/Jmin/Jmax/S1-S4 remains open. These commits are implemen
 Completed the Jc/Jmin/Jmax/S1-S4 audit. The importer now bounds Jc to 4,096 packets and each junk packet to the smaller of 4,096 bytes or the target's MaxSegmentSize minus one; checks Jmin <= Jmax; handles the legacy equal-bound/Jc increment edge; enforces uint16 S1-S4 values; applies target-specific effective-message-size ceilings; rejects legacy effective-size collisions; and requires S1-S4 >= 12 when a nonempty v3 header-protection key is configured. The target-specific MaxSegmentSize values are 65,535 (default/Android), 2,016 (Windows) and 1,700 (iOS). Commits: `f5773431`, `2d5f4aea`, `89794c30`, `5b46e128`, `6f9027e1`.
 
 The 4,096 limits are importer resource policy, not upstream protocol maxima. M2 implementation is now complete at the code/documentation level, but local focused tests, formatting, full workspace tests, warning-denied Clippy and native Mihomo validation are still pending.
+
+
+### Mihomo AmneziaWG safety-boundary follow-up — 2026-12-21
+
+Added a 1 MiB Jc-by-Jmax generation budget (including the legacy equal-range increment), made S1-S4 boundary tests target-aware, and corrected v3 header-protection gating so an all-zero decoded key remains disabled and does not spuriously require 12-byte padding. Commits: `af304ded`, `3d7216ba`, `a7621a19`, `f2bfe5d2`, `e8f77d75`, `7791f283`. M2 is implemented but still awaits local focused tests, formatting, workspace tests, warning-denied Clippy and native Mihomo validation.
