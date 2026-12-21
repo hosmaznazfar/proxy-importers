@@ -676,3 +676,8 @@ Corrected malformed root-section fixtures without loosening their validators: ro
 ## HTTP/3 client regression follow-up — 2026-12-21
 
 Maintainer's failing negative case exposed that the shared HTTP client validator accepted HTTP/2 tuning fields with `version: 3`. Upstream defines HTTP/3 as replacing HTTP/2 fields with QUIC fields. Validation now rejects HTTP/2 fields for version 3; the Cloudflare Origin CA fixture was corrected to use QUIC-only fields. Commits: `333117b9`, `7a4ddfbe`. Local focused/workspace verification pending.
+
+
+## HTTP/3 client fixture correction — 2026-12-21
+
+The maintainer's next workspace run exposed an invalid shared-registry fixture: its `version: 3` client combined HTTP/2 `idle_timeout` / `max_concurrent_streams` with QUIC fields. The fixture now uses QUIC-only fields, asserts the archived QUIC setting, and includes a negative case rejecting HTTP/2 fields for version 3. The upstream notes were corrected to state that HTTP/3 replaces HTTP/2 fields. Commits: `994a2180`, `9bf48d8d`, `22c17606`. Local focused/workspace verification pending.
