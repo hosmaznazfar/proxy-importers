@@ -1319,6 +1319,52 @@ fn valid_hysteria2_fields(v: &Value) -> Option<()> {
     Some(())
 }
 
+fn hysteria_speed_bps(value: &str) -> u64 {
+    if let Ok(number) = value.parse::<i64>() {
+        if number <= 0 {
+            return 0;
+        }
+        return (number as u64).wrapping_mul(1_000_000) / 8;
+    }
+
+    let digits_end = value
+        .find(|character: char| !character.is_ascii_digit())
+        .unwrap_or(value.len());
+    if digits_end == 0 {
+        return 0;
+    }
+    let Ok(number) = value[..digits_end].parse::<u64>() else {
+        return 0;
+    };
+    let suffix = value[digits_end..].trim_start_matches(' ');
+    let (unit, measure) = match suffix.as_bytes() {
+        [measure, b'p', b's'] if matches!(measure, b'B' | b'b') => (None, *measure),
+        [unit @ (b'K' | b'M' | b'G' | b'T'), measure, b'p', b's']
+            if matches!(measure, b'B' | b'b') =>
+        {
+            (Some(*unit), *measure)
+        }
+        _ => return 0,
+    };
+    let mut multiplier = 1_u64;
+    let exponent = match unit {
+        Some(b'K') => 1,
+        Some(b'M') => 2,
+        Some(b'G') => 3,
+        Some(b'T') => 4,
+        _ => 0,
+    };
+    for _ in 0..exponent {
+        multiplier = multiplier.wrapping_mul(1_000);
+    }
+    let bytes_per_second = number.wrapping_mul(multiplier);
+    if measure == b'b' {
+        bytes_per_second / 8
+    } else {
+        bytes_per_second
+    }
+}
+
 fn valid_hysteria_fields(v: &Value) -> Option<()> {
     valid_client_certificate_pair(v)?;
     valid_ech_opts(v)?;
@@ -1378,6 +1424,15 @@ fn valid_hysteria_fields(v: &Value) -> Option<()> {
                 speed < 0 || speed > i64::MAX / 125_000
             })
         }) {
+            return None;
+        }
+    }
+    for key in ["up", "down"] {
+        if v
+            .get(key)
+            .and_then(Value::as_str)
+            .is_none_or(|value| hysteria_speed_bps(value) == 0)
+        {
             return None;
         }
     }
