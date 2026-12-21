@@ -671,3 +671,8 @@ Authority-only URLs were incorrectly treated as carrying a root path because `ur
 ## sing-box v1.14.10 root-section fixture and validation follow-up — 2026-12-21
 
 Corrected malformed root-section fixtures without loosening their validators: route defaults no longer conflict; DNS uses the current HTTPS server shape; ACME, HTTP-client, namespace and Tailscale fixtures now include their required fields. Added the documented ACME DNS-01 `propagation_timeout: "-1"` sentinel as a narrow exception, leaving all other duration checks unchanged. Service registry validation now has a first nested-schema slice for API/Resolved listen fields and SSM API server mappings, with strict per-type keys, typed ports, unique tags and rejection of unknown types/fields. Hysteria Realm, DERP, OOM killer and USB/IP remain envelope-only. Commits: `2f3c3320`, `44424060`, `e2d6b5ba`. Local maintainer verification pending.
+
+
+## HTTP/3 client regression follow-up — 2026-12-21
+
+Maintainer's failing negative case exposed that the shared HTTP client validator accepted HTTP/2 tuning fields with `version: 3`. Upstream defines HTTP/3 as replacing HTTP/2 fields with QUIC fields. Validation now rejects HTTP/2 fields for version 3; the Cloudflare Origin CA fixture was corrected to use QUIC-only fields. Commits: `333117b9`, `7a4ddfbe`. Local focused/workspace verification pending.
