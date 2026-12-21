@@ -3515,6 +3515,11 @@ mod tests {
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
 
+        let idn_host = valid.replace("example.com:8443", "例子.测试:8443");
+        let parsed = parse_profile_detailed(&idn_host).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
         let many_steps = (0..257)
             .map(|_| "          - host: example.com\n")
             .collect::<String>();
