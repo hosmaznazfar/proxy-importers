@@ -2428,3 +2428,8 @@ The six workspace failures were traced to a mixture of invalid fixtures and one 
 - Service validation now checks type-specific allowlists and field types for the currently covered API, Resolved and SSM API subset, while retaining type/tag-only envelopes for Hysteria Realm, DERP, OOM killer and USB/IP services. Duplicate tags and unknown fields remain rejected. This is a partial nested-schema increment, not complete service coverage.
 
 Implementation and regression commits: `2f3c3320`, `44424060`, `e2d6b5ba`. External schema references: [Route](https://sing-box.sagernet.org/configuration/route/), [DNS Server](https://sing-box.sagernet.org/configuration/dns/server/), [ACME DNS-01 Challenge](https://sing-box.sagernet.org/configuration/shared/dns01_challenge/), [API service](https://sing-box.sagernet.org/configuration/service/api/), [Resolved service](https://sing-box.sagernet.org/configuration/service/resolved/), and [SSM API service](https://sing-box.sagernet.org/configuration/service/ssm-api/). Maintainer formatting, focused tests, workspace tests and warning-denied Clippy are pending; do not mark the affected steps verified until the maintainer reports clean local results.
+
+
+## HTTP/3 client regression follow-up — 2026-12-21
+
+Maintainer's failing negative case exposed that the shared HTTP client validator accepted HTTP/2 tuning fields with `version: 3`. Upstream defines HTTP/3 as replacing HTTP/2 fields with QUIC fields. Validation now rejects HTTP/2 fields for version 3; the Cloudflare Origin CA fixture was corrected to use QUIC-only fields. Commits: `333117b9`, `7a4ddfbe`. Local focused/workspace verification pending.
