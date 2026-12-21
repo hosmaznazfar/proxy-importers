@@ -1240,12 +1240,16 @@ mod tests {
             "up: ''",
             "recv-window: 4294967296",
             "auth-str: 123",
+            "up: invalid",
+            "down: '0 Mbps'",
+            "up: '30.5 Mbps'",
+            "up: '30 mbps'",
             "up-speed: -1",
             "down-speed: '200'",
             "up-speed: 73786976294839",
         ] {
             let yaml = format!(
-                "proxies:\n  - name: invalid-hy1\n    type: hysteria\n    server: hy1.fixture.invalid\n    port: 443\n    {fields}\n"
+                "proxies:\n  - name: invalid-hy1\n    type: hysteria\n    server: hy1.fixture.invalid\n    port: 443\n    up: '10 Mbps'\n    down: '20 Mbps'\n    {fields}\n"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert!(parsed.nodes.is_empty(), "{fields}");
