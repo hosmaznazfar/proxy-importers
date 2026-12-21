@@ -2437,4 +2437,46 @@ Maintainer's failing negative case exposed that the shared HTTP client validator
 
 ## HTTP/3 client fixture correction — 2026-12-21
 
-The maintainer's next workspace run exposed an invalid shared-registry fixture: its `version: 3` client combined HTTP/2 `idle_timeout` / `max_concurrent_streams` with QUIC fields. The fixture now uses QUIC-only fields, asserts the archived QUIC setting, and includes a negative case rejecting HTTP/2 fields for version 3. The upstream notes were corrected to state that HTTP/3 replaces HTTP/2 fields. Commits: `994a2180`, `9bf48d8d`, `22c17606`. Local focused/workspace verification pending.
+The maintainer's next workspace run exposed an invalid shared-registry fixture: its `version: 3` client combined HTTP/2 `idle_timeout` / `max_concurrent_streams` with QUIC fields. The fixture now uses QUIC-only fields, asserts the archived QUIC setting, and includes a negative case rejecting HTTP/2 fields for version 3. The upstream notes were corrected to state that HTTP/3 replaces HTTP/2 fields. Commits: `994a2180`, `9bf48d8d`, `22c17606`. The maintainer reports the focused structured test, full workspace all-target/all-feature tests, formatting and warning-denied Clippy passed.
+
+
+## Next mobile-format batch — Step 52 (Steps 1501–1530)
+
+**Status:** research and implementation in progress; no completion claim yet.
+
+Scope: complete a source-backed audit of the existing NapsternetV NPVS Gen-1/Gen-2 creator-passphrase decoder before widening mobile-format claims. Preserve the current fail-closed boundary: no AppKey recovery, recipient-private-key unlock, producer-signature bypass, or device-lock bypass. The 30 acceptance checks are:
+
+| Step | Scope | Acceptance focus |
+|---:|---|---|
+| 1501 | Evidence pin | Reconfirm the maintained MIT NPVS format reference and exact documented generations. |
+| 1502 | Generation marker | Validate supported NPVS generation markers independently of file extensions. |
+| 1503 | Header length | Enforce bounded, overflow-safe header framing. |
+| 1504 | Gen-1 metadata | Validate the JSON header and creator-passphrase metadata shape. |
+| 1505 | Gen-1 KDF | Validate PBKDF2-HMAC-SHA256 name and iteration bounds. |
+| 1506 | Gen-1 salt | Require the documented 16-byte salt. |
+| 1507 | Gen-1 wrapped key | Validate nonce plus authenticated wrapped-DEK length. |
+| 1508 | Gen-1 body | Validate nonce, declared ciphertext length and exact trailer boundary. |
+| 1509 | Gen-1 AAD | Confirm header bytes are authenticated as associated data. |
+| 1510 | Gen-1 password | Cover wrong-password and authentication failure behavior without exposing secrets. |
+| 1511 | Gen-2 metadata version | Reject unknown metadata versions before key derivation. |
+| 1512 | Gen-2 key method | Support only creator-passphrase method 1 with a specific diagnostic for method 2. |
+| 1513 | Recipient table | Validate count, fixed record size and all offset arithmetic. |
+| 1514 | Gen-2 KDF | Validate PBKDF2 iteration and salt constraints. |
+| 1515 | Gen-2 wrapped key | Validate wrapped DEK framing and authentication. |
+| 1516 | Metadata length | Enforce minimum and exact header metadata boundary. |
+| 1517 | Metadata AAD | Verify the exact prefix is authenticated as metadata AAD. |
+| 1518 | Content identifier | Validate the field-table content identifier boundary. |
+| 1519 | Field table count | Enforce bounded record count and complete consumption. |
+| 1520 | Field flags | Reject unknown record flags. |
+| 1521 | Field sequence | Reject duplicate sequence IDs. |
+| 1522 | Field ciphertext | Validate sealed length and per-field authentication. |
+| 1523 | Field KDF | Confirm per-field HKDF context and sequence binding. |
+| 1524 | Field AAD | Confirm content ID, sequence and plaintext length binding. |
+| 1525 | Config sentinel | Require and validate the designated configuration record. |
+| 1526 | Substitution | Bound recursion and prevent reserved numeric config fields being substituted. |
+| 1527 | Marker decoding | Validate `npvs1:` Base64/UTF-8 decoding and length limits. |
+| 1528 | Metadata archive | Preserve decrypted policy/lock metadata without treating it as enforceable runtime policy. |
+| 1529 | Trailing data | Verify documented optional trailer semantics; reject all other trailing bytes. |
+| 1530 | Regression/docs | Add missing synthetic positive/negative/boundary tests and update matrix/status/research notes. |
+
+The audit must distinguish format facts from implementation assumptions. Any unresolved signature/digest semantics remain explicitly unsupported; do not silently discard or claim verification of them.
