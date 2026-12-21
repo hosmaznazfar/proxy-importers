@@ -1546,6 +1546,20 @@ mod tests {
             assert_eq!(parsed.nodes[0].secret.as_ref().unwrap().expose(), expected);
         }
 
+        let empty_auth = r#"proxies:
+  - name: hysteria-empty-auth
+    type: hysteria
+    server: hy1.fixture.invalid
+    port: 443
+    auth: ''
+    auth-str: plaintext
+    up: "10 Mbps"
+    down: "20 Mbps"
+"#;
+        let parsed = parse_profile_detailed(empty_auth).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert_eq!(parsed.nodes[0].secret.as_ref().unwrap().expose(), "plaintext");
+
         let invalid = "proxies:\n  - name: invalid-auth\n    type: hysteria\n    server: hy1.fixture.invalid\n    port: 443\n    auth: not-base64!\n    up: '10 Mbps'\n    down: '20 Mbps'\n";
         let parsed = parse_profile_detailed(invalid).unwrap();
         assert!(parsed.nodes.is_empty());
