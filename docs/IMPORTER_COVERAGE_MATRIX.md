@@ -227,7 +227,7 @@ Therefore:
 |---|---|---|---|
 | NapsternetV NPVO1 | Documented open JSON-style export; strict marker and URI mapping. | Synthetic/reference-converter fixtures; real device fixture not yet established. | Validate with authorized sanitized export and retain source generation marker. |
 | NapsternetV NPVT1 | Three-chunk legacy container decoder with a bounded unauthenticated transform; lock metadata is parsed and fail-closed. | Deterministic reference-converter fixture; genuine device-produced fixture not independently validated. | Keep integrity warning and obtain a real unlocked fixture before promoting confidence. |
-| NapsternetV NPVS Gen-1 v0/1 and Gen-2 v5 | Creator-passphrase decoding paths; documented unlock constraints. | Synthetic/reference evidence; Gen-2 key method 2, AppKey, recipient-private-key and signature/digest checks remain unsupported. | Do not expand unlock methods without documented rights and authorized fixtures; keep unsupported methods explicit. |
+| NapsternetV NPVS Gen-1 v0/1 and Gen-2 v5 | Creator-passphrase decoding paths only. Gen-2 method byte 0 (recipient-private-key) and 2 (AppKey) are separately diagnosed and unsupported; method 1 is creator passphrase. A 2,000,000-iteration PBKDF2 importer work ceiling is enforced separately from source-format validity. | Synthetic authenticated fixtures; wrong-password, metadata/field AEAD tampering, duplicate field IDs, nonzero flags, truncation and 0/32-byte trailer boundaries are covered. The outer 64-byte creator signature and 32-byte trailer semantics remain unverified; no genuine device-produced fixture. | Keep AppKey/recipient unlock and signature verification unsupported; retain the explicit KDF work limit and seek authorized real-device fixtures. |
 | NapsternetV NPVTSUB1 | Marker detection only; framing unknown. | No dedicated compatibility fixture or complete public format guide. | Keep fail-closed; do not assume NPVT1 equivalence. |
 | NapsternetV NPV4 / INPV | Detection only. | Reference implementation licensing/algorithm boundary and genuine fixture unresolved. | Keep detection-only until licensed, versioned evidence exists. |
 | HA Tunnel Plus | Passphrase-based decoder for embedded Xray/V2Ray JSON and share links; active lock metadata rejected. | Public app description + synthetic tests; no genuine device-produced fixture. | Require an authorized real export before claiming broad version support; SSH/payload remains unmapped. |
@@ -550,3 +550,8 @@ Juicity links now validate UUID/password and port, default congestion to bbr, no
 ### Share-link subscription robustness update (2026-12-20)
 
 Share-link lists now handle BOM markers on individual lines and in decoded Base64 subscriptions, CRLF/LF, comments and blank lines. Base64 subscription support remains local decoding only; no subscription URL is fetched.
+
+
+### NPVS Gen-2 audit progress (2026-12-21)
+
+The maintained MIT reference pins Gen-2 method byte values as 0=recipient-private-key, 1=creator passphrase, 2=AppKey. The importer supports only method 1 and now reports methods 0/2 distinctly. It also distinguishes its 2,000,000-iteration PBKDF2 work ceiling from the source-format structural ceiling. Synthetic tests cover AEAD tampering, field-table flags/duplicates and 0/32-byte trailer boundaries. See [MOBILE_FORMAT_RESEARCH.md](MOBILE_FORMAT_RESEARCH.md); local verification remains pending.
