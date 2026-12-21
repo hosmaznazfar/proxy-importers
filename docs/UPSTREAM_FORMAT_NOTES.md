@@ -1237,3 +1237,22 @@ Primary reference: MetaCubeX/mihomo tag v1.19.34, adapter/outbound/wireguard.go;
 
 - The AmneziaWG option object has a fixed allowlist. Version 3 selects the v3 implementation; versions 0/1/2 use the legacy implementation, and omitted/version 0 is treated as the legacy default. S3/S4 and I1-I5 are v1.5+ fields; J1/J2/J3/itime are v1.5-only and removed starting in v2+. H1-H4 are decimal uint32 values in v1.x and may use min-max ranges in v2+. Version 3 requires the v3-specific key/range/boolean fields and cannot be combined with the v1.5-only J/itime group.
 - The importer now validates the nested allowlist, version gates, integer/nonnegative basics, H1-H4 decimal/range syntax, default-header substitution (values with Min <= 4 use default message types 1/2/3/4), non-overlapping effective header ranges, v3 uint32 ranges, 32-byte Base64 header-protection key and v3 booleans. Empty optional v3 strings are treated as unset. Full semantic parsing of I1-I5/J1-J3 tag-junk generators and every JC/JMin/JMax/S1-S4 protocol-specific bound remains open; this batch is explicitly a schema baseline, not native AWG validator parity.
+
+
+## 42. Mihomo v1.19.34 AmneziaWG generator parser contracts
+
+Pinned sources:
+
+- Mihomo `adapter/outbound/wireguard.go` at tag `v1.19.34`: https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/wireguard.go
+- The exact AmneziaWG dependency in that tag's `go.mod`: `github.com/metacubex/amneziawg-go v0.0.0-20260908071407-0c1c6f40ecd7`.
+- Legacy parser: https://github.com/MetaCubeX/amneziawg-go/blob/0c1c6f40ecd7/device_v1/awg/tag_parser.go and `tag_generator.go`.
+- v3 parser: https://github.com/MetaCubeX/amneziawg-go/blob/0c1c6f40ecd7/device/obf.go and the `obf_*.go` files.
+
+Mihomo selects the v3 device only when `amnezia-wg-option.version == 3`; every other integer version uses the legacy device. This makes the two I1-I5 grammars materially different.
+
+- Legacy `ParseTagJunkGenerator` supports `b`, `c`, `t`, `r`, `rc`, `rd`, and `wt`. The `wr` creator is commented out and therefore unsupported. Counter and timestamp tags are each unique within a packet spec. Random generator sizes above 1,000 are rejected by upstream; the source does not reject negative sizes before later slice allocation, so the importer rejects negative values. Legacy byte tags accept `0x` and `0X`; odd hex digit counts are normalized by adding a leading zero. The legacy timestamp and counter generators each produce 8 bytes. I1-I5 and J1-J3 are collected into separate generator groups whose indices must be consecutive from 1.
+- The v3 `newObfChain` parser supports `b`, `t`, `r`, `rc`, `rd`, `d`, `ds`, and `dz`. It does not support the legacy `c` or `wt` tags. V3 static bytes require lowercase `0x`, nonempty even-length hex. The v3 timestamp is 4 bytes. I1-I5 are stored in a five-slot array and sent in slot order; unlike legacy, gaps are allowed. J1-J3 are not part of the v3 parser.
+- The upstream v3 random/data-size constructors do not impose nonnegative or upper bounds before later slicing/allocation. The importer therefore imposes an explicit bounded resource policy on generated lengths and aggregate packet size. This is an importer safety limit, not a claim about the source protocol's numeric type.
+- Both upstream parsers are permissive in places (for example, ignored trailing text/extra tokens); the importer intentionally rejects malformed delimiters, extra arguments, unknown tags, and non-whitespace text outside tag brackets rather than silently discarding user input.
+
+Mihomo's tagged `wireguard.go` forwards I/J strings to the selected device UAPI and does not itself parse their generator grammar. Native parity therefore depends on the pinned dependency parser, not merely on the Mihomo YAML struct's string fields. Jc/Jmin/Jmax/S1-S4 numeric boundaries are tracked separately in coverage batch M2-28 through M2-30.
