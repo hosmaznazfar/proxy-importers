@@ -722,3 +722,12 @@ The 4,096 limits are importer resource policy, not upstream protocol maxima. M2 
 ### Mihomo AmneziaWG safety-boundary follow-up — 2026-12-21
 
 Added a 1 MiB Jc-by-Jmax generation budget (including the legacy equal-range increment), made S1-S4 boundary tests target-aware, and corrected v3 header-protection gating so an all-zero decoded key remains disabled and does not spuriously require 12-byte padding. Commits: `af304ded`, `3d7216ba`, `a7621a19`, `f2bfe5d2`, `e8f77d75`, `7791f283`. M2 is implemented but still awaits local focused tests, formatting, workspace tests, warning-denied Clippy and native Mihomo validation.
+
+
+## Mihomo TLSMirror embedded traffic generator progress — 2026-12-21
+
+Implemented source-aware validation for TLSMirror primary-key CR/LF decoding, top-level and per-step TimeSpec overflow, the complete embedded traffic generator schema, HTTP hosts/ports/paths/methods/headers, step flags, weighted transitions, target indices, effective carrier ALPN, and VMess security-mode exclusivity. Added valid/invalid regression cases including the upstream host-with-port behavior, OPTIONS asterisk-form, empty-step disablement, unsupported ALPN, timing overflow, candidate-weight overflow and mode conflicts.
+
+Implementation commits: `25fd8763`, `570f7e46`, `51b6d312`, `809a8aba`, `ea097a81`, `dfd82f37`.
+
+The 256-item and string-size ceilings are importer resource policy. Local focused tests, formatting, workspace tests, warning-denied Clippy and native Mihomo validation remain pending maintainer execution.
