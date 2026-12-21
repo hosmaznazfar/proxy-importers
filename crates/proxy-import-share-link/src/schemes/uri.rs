@@ -1393,6 +1393,10 @@ mod tests {
         let authority_only =
             parse("vless://uuid@example.com:443?mode=fixture", Protocol::Vless).unwrap();
         assert!(authority_only.option("uri_path").is_none());
+
+        let explicit_root =
+            parse("vless://uuid@example.com:443/?mode=fixture", Protocol::Vless).unwrap();
+        assert!(explicit_root.option("uri_path").is_none());
     }
 
     #[test]
