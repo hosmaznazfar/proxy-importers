@@ -2043,6 +2043,140 @@ mod tests {
     }
 
     #[test]
+    fn shadowsocks_v2ray_and_gost_plugins_follow_tagged_option_schema() {
+        let fingerprint = "0123456789abcdef".repeat(4);
+        let valid = format!(
+            r#"proxies:
+  - name: ss-v2ray-plugin
+    type: ss
+    server: v2ray.fixture.invalid
+    port: 443
+    cipher: aes-128-gcm
+    password: synthetic-password
+    plugin: v2ray-plugin
+    plugin-opts:
+      mode: websocket
+      tls: true
+      host: v2ray.fixture.invalid
+      path: /v2ray
+      mux: false
+      headers:
+        X-Test: accepted
+        Host: header.fixture.invalid
+      fingerprint: {fingerprint}
+      skip-cert-verify: true
+      name-cert-verify: verify.fixture.invalid
+      certificate: /tmp/client.crt
+      private-key: /tmp/client.key
+      ech-opts:
+        enable: true
+        config: AQID
+      v2ray-http-upgrade: true
+      v2ray-http-upgrade-fast-open: true
+  - name: ss-gost-plugin
+    type: ss
+    server: gost.fixture.invalid
+    port: 443
+    cipher: aes-128-gcm
+    password: synthetic-password
+    plugin: gost-plugin
+    plugin-opts:
+      mode: websocket
+      tls: true
+      fingerprint: {fingerprint}
+      headers:
+        X-Gost: accepted
+"#,
+        );
+        let parsed = parse_profile_detailed(&valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 2);
+        assert!(parsed.skipped.is_empty());
+
+        let v2ray = &parsed.nodes[0];
+        assert_eq!(
+            v2ray.option("plugin").and_then(serde_json::Value::as_str),
+            Some("v2ray-plugin;mode=websocket;tls;host=v2ray.fixture.invalid;path=/v2ray;mux=false")
+        );
+        let v2ray_opts = v2ray.option("plugin_opts").unwrap();
+        assert_eq!(v2ray_opts["fingerprint"], fingerprint);
+        assert_eq!(v2ray_opts["headers"]["X-Test"], "accepted");
+        assert_eq!(v2ray_opts["ech-opts"]["config"], "AQID");
+        assert_eq!(v2ray_opts["v2ray-http-upgrade"], true);
+        assert_eq!(v2ray_opts["v2ray-http-upgrade-fast-open"], true);
+
+        let gost = &parsed.nodes[1];
+        assert_eq!(
+            gost.option("plugin").and_then(serde_json::Value::as_str),
+            Some("gost-plugin;mode=websocket;host=bing.com;mux=true")
+        );
+        assert_eq!(
+            gost.option("plugin_opts").unwrap()["headers"]["X-Gost"],
+            "accepted"
+        );
+
+        let inactive_tls = r#"proxies:
+  - name: ss-v2ray-inactive-tls
+    type: ss
+    server: v2ray.fixture.invalid
+    port: 443
+    cipher: aes-128-gcm
+    password: synthetic-password
+    plugin: v2ray-plugin
+    plugin-opts:
+      mode: websocket
+      tls: false
+      fingerprint: chrome
+      certificate: only-certificate
+      ech-opts:
+        enable: true
+        config: not-base64
+"#;
+        let parsed = parse_profile_detailed(inactive_tls).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(
+            parsed.nodes[0].option("plugin").and_then(serde_json::Value::as_str),
+            Some("v2ray-plugin;mode=websocket;host=bing.com;mux=true")
+        );
+        assert_eq!(
+            parsed.nodes[0].option("plugin_opts").unwrap()["fingerprint"],
+            "chrome"
+        );
+
+        for (plugin, fields) in [
+            ("v2ray-plugin", "tls: true"),
+            ("v2ray-plugin", "mode: quic"),
+            ("v2ray-plugin", "mode: websocket\n      headers: { 'Bad Header': value }"),
+            ("v2ray-plugin", "mode: websocket\n      headers: { X-Test: \"bad\\r\\nvalue\" }"),
+            ("v2ray-plugin", "mode: websocket\n      host: 'bad;host'"),
+            ("v2ray-plugin", "mode: websocket\n      path: '/path;host=inject'"),
+            ("v2ray-plugin", "mode: websocket\n      tls: true\n      fingerprint: chrome"),
+            ("v2ray-plugin", "mode: websocket\n      tls: true\n      certificate: only-certificate"),
+            ("v2ray-plugin", "mode: websocket\n      tls: true\n      ech-opts: { enable: true, config: not-base64 }"),
+            ("v2ray-plugin", "mode: websocket\n      v2ray-http-upgrade: 'true'"),
+            ("gost-plugin", "tls: true"),
+            ("gost-plugin", "mode: quic"),
+            ("gost-plugin", "mode: websocket\n      unsupported: true"),
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-websocket-plugin\n    type: ss\n    server: plugin.fixture.invalid\n    port: 443\n    cipher: aes-128-gcm\n    password: synthetic-password\n    plugin: {plugin}\n    plugin-opts:\n      {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{plugin}: {fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{plugin}: {fields}");
+        }
+
+        for plugin in ["v2ray-plugin", "gost-plugin"] {
+            let yaml = format!(
+                "proxies:\n  - name: missing-websocket-plugin-options\n    type: ss\n    server: plugin.fixture.invalid\n    port: 443\n    cipher: aes-128-gcm\n    password: synthetic-password\n    plugin: {plugin}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{plugin}");
+            assert_eq!(parsed.skipped.len(), 1, "{plugin}");
+        }
+    }
+
+    #[test]
     fn vless_xhttp_extended_options_are_typed_and_preserved() {
         let valid = r#"proxies:
   - name: vless-xhttp-extended
