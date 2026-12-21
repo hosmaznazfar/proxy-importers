@@ -194,11 +194,9 @@ pub(super) fn supports_creator_password(bytes: &[u8]) -> Result<bool, ImportErro
                     "NPVS passphrase KDF exceeds the importer work limit".into(),
                 ));
             }
-            Ok(
-                iterations.is_some_and(|value| value > 0)
-                    && salt.is_some_and(|value| value.len() == 16)
-                    && wrap.is_some_and(|value| value.len() == 60),
-            )
+            Ok(iterations.is_some_and(|value| value > 0)
+                && salt.is_some_and(|value| value.len() == 16)
+                && wrap.is_some_and(|value| value.len() == 60))
         }
         5 => {
             if header.len() < 135 || header[0] != 1 || header[50] != 1 {
@@ -626,8 +624,7 @@ mod tests {
 
         let mut duplicate = gen2_fixture();
         let first_sealed_len =
-            u16::from_be_bytes([duplicate[body_offset + 42], duplicate[body_offset + 43]])
-                as usize;
+            u16::from_be_bytes([duplicate[body_offset + 42], duplicate[body_offset + 43]]) as usize;
         let second_record = body_offset + 38 + 6 + first_sealed_len;
         let first_sequence = duplicate[body_offset + 38..body_offset + 40].to_vec();
         duplicate[second_record..second_record + 2].copy_from_slice(&first_sequence);
