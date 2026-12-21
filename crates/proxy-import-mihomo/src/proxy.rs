@@ -1828,6 +1828,9 @@ fn valid_ws_path(value: &str) -> bool {
 }
 
 fn valid_http_options(value: &Value) -> bool {
+    if value.is_null() {
+        return true;
+    }
     if value.as_mapping().is_none()
         || !has_only_keys(value, &["method", "path", "headers"])
     {
@@ -1903,6 +1906,9 @@ fn valid_http_options(value: &Value) -> bool {
 }
 
 fn valid_ws_options(value: &Value) -> bool {
+    if value.is_null() {
+        return true;
+    }
     if value.as_mapping().is_none()
         || !has_only_keys(
             value,
@@ -1966,7 +1972,8 @@ fn valid_ws_options(value: &Value) -> bool {
 }
 
 fn valid_grpc_options(value: &Value) -> bool {
-    value.as_mapping().is_some()
+    value.is_null()
+        || (value.as_mapping().is_some()
         && has_only_keys(
             value,
             &[
@@ -2004,10 +2011,13 @@ fn valid_grpc_options(value: &Value) -> bool {
                         .as_u64()
                         .is_some_and(|number| number <= u32::MAX as u64)
             })
-        })
+        }))
 }
 
 fn valid_h2_options(value: &Value) -> Option<Vec<String>> {
+    if value.is_null() {
+        return Some(vec!["www.example.com".to_owned()]);
+    }
     if value.as_mapping().is_none()
         || !has_only_keys(value, &["path", "host"])
         || value.get("path").is_some_and(|path| {
