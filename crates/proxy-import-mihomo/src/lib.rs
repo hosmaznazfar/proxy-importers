@@ -1168,6 +1168,8 @@ mod tests {
     protocol: wechat-video
     up: "30 Mbps"
     down: "200 Mbps"
+    up-speed: 30
+    down-speed: 200
     sni: hy1.fixture.invalid
     skip-cert-verify: false
     name-cert-verify: verify.fixture.invalid
@@ -1196,6 +1198,8 @@ mod tests {
         assert_eq!(node.option("protocol").unwrap(), "wechat-video");
         assert_eq!(node.option("up_mbps").unwrap(), "30 Mbps");
         assert_eq!(node.option("down_mbps").unwrap(), "200 Mbps");
+        assert_eq!(node.option("up-speed").unwrap(), 30);
+        assert_eq!(node.option("down-speed").unwrap(), 200);
         assert_eq!(node.option("fast_open").unwrap(), "true");
         assert_eq!(node.option("hop_interval").unwrap(), "17");
         assert_eq!(node.option("recv_window_conn").unwrap(), "12582912");
@@ -1236,6 +1240,9 @@ mod tests {
             "up: ''",
             "recv-window: 4294967296",
             "auth-str: 123",
+            "up-speed: -1",
+            "down-speed: '200'",
+            "up-speed: 73786976294839",
         ] {
             let yaml = format!(
                 "proxies:\n  - name: invalid-hy1\n    type: hysteria\n    server: hy1.fixture.invalid\n    port: 443\n    {fields}\n"
