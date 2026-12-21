@@ -2419,7 +2419,7 @@ Primary references: MetaCubeX/mihomo tag v1.19.34, transport/vless/encryption/fa
 
 ## 22. Mihomo v1.19.34 ECH parsing
 
-Primary reference: MetaCubeX/mihomo tag v1.19.34, adapter/outbound/tls.go (ECHOptions.Parse).
+Primary reference: MetaCubeX/mihomo tag v1.19.34, adapter/outbound/ech.go (ECHOptions.Parse).
 
 - `enable` defaults false. When false, Parse returns without decoding config or resolving query-server-name; the importer preserves the source object but does not reject ignored config contents on that basis.
 - When enabled with a non-empty config, Mihomo uses standard Base64 decoding (CR/LF ignored). The importer mirrors this and does not claim to parse the decoded ECHConfigList; the tagged parser only decodes it at this stage.
