@@ -1196,7 +1196,7 @@ Primary reference: MetaCubeX/mihomo tag v1.19.34, adapter/outbound/reality.go (R
 - The importer now applies the 32-byte Raw URL-safe Base64 check to both top-level reality-opts and nested XHTTP download-settings reality-opts. This is structural validation only; it does not prove that the key corresponds to a server or that a handshake succeeds.
 - An empty public key causes Parse() to return no REALITY config; short ID/server name/ML-KEM alone therefore do not activate REALITY. The importer preserves this inert object as structured source metadata and does not emit active REALITY security options. VLESS and VMess require TLS for an active security mode and reject combinations of REALITY with ShadowTLS, Restls, JLS or (VMess) TLSMirror. Trojan has implicit TLS and rejects multiple active security modes. The importer now enforces these source-constructor relationships for the supported protocol set.
 
-## 37. Mihomo v1.19.34 Hysteria v1 and WireGuard source audit targets
+## 37. Mihomo v1.19.34 Hysteria v1 and WireGuard source contract
 
 Primary references: MetaCubeX/mihomo tag v1.19.34, adapter/outbound/hysteria.go and adapter/outbound/wireguard.go; official [Hysteria](https://wiki.metacubex.one/en/config/proxies/hysteria/) and [WireGuard](https://wiki.metacubex.one/en/config/proxies/wg/) documentation.
 
@@ -1235,6 +1235,5 @@ Primary reference: MetaCubeX/mihomo tag v1.19.34, adapter/outbound/ech.go (ECHOp
 
 Primary reference: MetaCubeX/mihomo tag v1.19.34, adapter/outbound/wireguard.go; AmneziaWG v1/v3 device UAPI implementations at the exact dependency revision in the tagged go.mod.
 
-- The AmneziaWG option object has a fixed allowlist. Version 3 selects the v3 implementation; versions 0/1/2 use the legacy implementation. Version 0 (omitted) is treated as the legacy default; S3/S4 and I1-I5 are accepted as legacy v1.5+ fields. H1-H4 are single decimal uint32 values in v1.x and may use min-max ranges in v2+; J1/J2/J3/itime are removed starting in v2+. Version 3 requires the v3-specific key/range/boolean fields.
-- S3/S4 and I1-I5 are v1.5+ fields; J1/J2/J3/itime are v1.5-only; H1-H4 are numeric strings in v1.x and numeric-or-range values in v2+; v3 fields cannot be combined with the v1.5-only J/itime group.
+- The AmneziaWG option object has a fixed allowlist. Version 3 selects the v3 implementation; versions 0/1/2 use the legacy implementation, and omitted/version 0 is treated as the legacy default. S3/S4 and I1-I5 are v1.5+ fields; J1/J2/J3/itime are v1.5-only and removed starting in v2+. H1-H4 are decimal uint32 values in v1.x and may use min-max ranges in v2+. Version 3 requires the v3-specific key/range/boolean fields and cannot be combined with the v1.5-only J/itime group.
 - The importer now validates the nested allowlist, version gates, integer/nonnegative basics, H1-H4 decimal/range syntax, default-header substitution (values with Min <= 4 use default message types 1/2/3/4), non-overlapping effective header ranges, v3 uint32 ranges, 32-byte Base64 header-protection key and v3 booleans. Empty optional v3 strings are treated as unset. Full semantic parsing of I1-I5/J1-J3 tag-junk generators and every JC/JMin/JMax/S1-S4 protocol-specific bound remains open; this batch is explicitly a schema baseline, not native AWG validator parity.
