@@ -63,7 +63,7 @@ These are retained from the current format status and prior implementation notes
 4. **Cross-core structured regression** — compare equivalent profiles, field preservation, version gates and adapter outcomes for the three core importers.
 5. **OpenVPN, WireGuard and AmneziaWG** — complete their dedicated format/version coverage.
 6. **Mobile formats** — resume only after the three core importers and the preceding VPN-format stage are complete.
-7. **Cross-format integration and release acceptance.
+7. **Cross-format integration and release acceptance.**
 
 The share-link work already completed in Steps 721–1500 remains valid completed work; it does not satisfy or bypass the core structured coverage gate. NPVS Steps 1501–1530 are retained as preliminary completed work but are not the active next stage.
 
@@ -2460,7 +2460,7 @@ The maintainer's next workspace run exposed an invalid shared-registry fixture: 
 
 ## Deferred preliminary mobile work — Step 52 (Steps 1501–1530)
 
-**Status:** implementation and regression work completed; locally verified by maintainer. Deferred from the active roadmap until Mihomo, sing-box (both version tracks), and Xray core coverage is complete. This does not mean the mobile-format roadmap is complete.
+**Status:** implementation and regression work completed; the maintainer confirmed focused tests, full-workspace tests, formatting and warning-denied Clippy passed. Deferred from the active roadmap until Mihomo, sing-box (both version tracks), and Xray core coverage is complete. This does not mean the mobile-format roadmap is complete.
 
 Scope: complete a source-backed audit of the existing NapsternetV NPVS Gen-1/Gen-2 creator-passphrase decoder before widening mobile-format claims. Preserve the current fail-closed boundary: no AppKey recovery, recipient-private-key unlock, producer-signature bypass, or device-lock bypass. The 30 acceptance checks are:
 
@@ -2507,9 +2507,9 @@ Pinned the maintained MIT NPVS developer guide at commit `7c2c37460eef62aa3ead5c
 
 ### Step 52 progress — bounded NPVS passphrase KDF (2026-12-21)
 
-The importer keeps a 2,000,000-iteration local PBKDF2 work ceiling (below the maintained reference inspector's 10,000,000 structural ceiling). Exceeding the importer limit now returns `ResourceLimitExceeded` during password-method preflight instead of being mislabeled as malformed/unsupported; zero iterations remain invalid. Added a synthetic Gen-2 preflight and helper-boundary regression. Commits: `e2db3da4`, `ae0d480a`. Local focused/workspace verification pending.
+The importer keeps a 2,000,000-iteration local PBKDF2 work ceiling (below the maintained reference inspector's 10,000,000 structural ceiling). Exceeding the importer limit now returns `ResourceLimitExceeded` during password-method preflight instead of being mislabeled as malformed/unsupported; zero iterations remain invalid. Added a synthetic Gen-2 preflight and helper-boundary regression. Commits: `e2db3da4`, `ae0d480a`. The maintainer subsequently confirmed focused and full-workspace tests passed.
 
 
 ### Step 52 progress — NPVS Gen-2 authentication and framing tests (2026-12-21)
 
-Added synthetic regressions for metadata and per-field AEAD tampering, nonzero NPF flags, duplicate sequence IDs, and post-record trailer lengths (0 and 32 accepted; 31 rejected). The 32-byte trailer's semantics remain unverified. Commits: `abd9824d`, `8013664f`. Local verification pending.
+Added synthetic regressions for metadata and per-field AEAD tampering, nonzero NPF flags, duplicate sequence IDs, and post-record trailer lengths (0 and 32 accepted; 31 rejected). The 32-byte trailer's semantics remain unverified. Commits: `abd9824d`, `8013664f`. The maintainer subsequently confirmed focused and full-workspace tests, formatting and warning-denied Clippy passed.
