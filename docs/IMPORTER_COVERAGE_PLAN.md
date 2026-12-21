@@ -1232,7 +1232,7 @@ No certificate store is loaded, NTP service is started, namespace is opened/crea
 
 ## Step 22 — sing-box v1.14.10 service registry envelope (Steps 601–630, 2026-12-20)
 
-**Status:** implementation and regression coverage committed; local maintainer verification pending. This batch validates only service registry identity/envelope; nested service option schemas remain explicitly unaudited.
+**Status:** service registry identity plus a bounded first slice of API, Resolved and SSM API options implemented; broader nested service schemas remain open. Local maintainer verification pending. The initial local workspace failures exposed fixtures that violated the already-audited schemas; those fixtures were corrected rather than weakening validation.
 
 | Step | Scope | Acceptance focus |
 |---:|---|---|
@@ -2414,3 +2414,17 @@ Clippy follow-up: moved `DetectionConfidence` into the test module, adopted char
 ### 2026-12-21 URI path preservation correction
 
 The maintainer's focused run showed that `url::Url::path()` reports `/` even when an authority-only URI omits a path. Source-native path retention now inspects the original URI text, stores only non-root paths exactly as supplied (including percent-encoding), and leaves both omitted and explicit root paths absent. Added regression coverage for the explicit-root case. Commits: `7c0fa039` and `c30e37d4`. Maintainer verification is pending.
+
+
+## Maintainer feedback follow-up — sing-box root-section validation (2026-12-21)
+
+The six workspace failures were traced to a mixture of invalid fixtures and one missing documented sentinel:
+
+- Route fixture no longer combines `default_interface` with `default_network_strategy`; the v1.14.10 documentation explicitly marks them conflicting.
+- DNS fixture now uses the current HTTPS server form rather than an incomplete legacy address-only shape.
+- Root archive fixture now supplies the required ACME domain, HTTP-client tag, and supported network-namespace tag/path fields.
+- Certificate-provider archive fixture now supplies the ACME domain and Tailscale endpoint required by their respective schemas.
+- ACME DNS-01 propagation timeout accepts the documented exact string `-1` sentinel; other duration fields retain strict Go-duration validation.
+- Service validation now checks type-specific allowlists and field types for the currently covered API, Resolved and SSM API subset, while retaining type/tag-only envelopes for Hysteria Realm, DERP, OOM killer and USB/IP services. Duplicate tags and unknown fields remain rejected. This is a partial nested-schema increment, not complete service coverage.
+
+Implementation commits: `2f3c3320`, `44424060`. External schema references: [Route](https://sing-box.sagernet.org/configuration/route/), [DNS Server](https://sing-box.sagernet.org/configuration/dns/server/), [ACME DNS-01 Challenge](https://sing-box.sagernet.org/configuration/shared/dns01_challenge/), [API service](https://sing-box.sagernet.org/configuration/service/api/), [Resolved service](https://sing-box.sagernet.org/configuration/service/resolved/), and [SSM API service](https://sing-box.sagernet.org/configuration/service/ssm-api/). Maintainer formatting, focused tests, workspace tests and warning-denied Clippy are pending; do not mark the affected steps verified until the maintainer reports clean local results.
