@@ -2,6 +2,8 @@
 
 > Coverage audit: this page records the current implementation baseline and known limits. sing-box is tracked against both v1.14.10 (stable baseline) and v1.15.0-beta.4 (prerelease audit track); 1.15 is not labelled stable or LTS until upstream confirms that status. The dated protocol/field evidence matrix and completion sequence are maintained in [IMPORTER_COVERAGE_MATRIX.md](IMPORTER_COVERAGE_MATRIX.md) and [IMPORTER_COVERAGE_PLAN.md](IMPORTER_COVERAGE_PLAN.md). Matrix classifications are preliminary until their fixtures and native-validation evidence are complete.
 
+**Core-first gate (2026-12-21):** the next active coverage work is Mihomo v1.19.34, then dual-version sing-box 1.14.10/1.15, then Xray v26.11.9. OpenVPN/WireGuard/AmneziaWG and mobile-format coverage remain blocked until those three core structured importers are complete. NPVS Steps 1501–1530 are preliminary work already completed and locally verified, not the next active stage.
+
 | Format | Status | Notes |
 |---|---|---|
 | Share links / subscriptions | Implemented | URI parser and Base64 text subscription support |
@@ -695,4 +697,4 @@ A local 2,000,000-iteration PBKDF2 work ceiling is now reported as `ResourceLimi
 
 ## NPVS Gen-2 authentication and record framing regressions — 2026-12-21
 
-Tests now require metadata and NPF field AEAD tampering to fail, reject unknown field flags and duplicate sequence IDs, and cover the reference-documented 0/32-byte post-record trailer boundary (31 rejected). Trailer semantics remain unverified. Commits: `abd9824d`, `8013664f`. Local verification pending.
+Tests now require metadata and NPF field AEAD tampering to fail, reject unknown field flags and duplicate sequence IDs, and cover the reference-documented 0/32-byte post-record trailer boundary (31 rejected). Trailer semantics remain unverified. Commits: `abd9824d`, `8013664f`. The maintainer subsequently confirmed focused and full-workspace tests, formatting and warning-denied Clippy passed.
