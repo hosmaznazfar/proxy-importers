@@ -2945,7 +2945,7 @@ mod tests {
     uuid: synthetic-id
     network: ws
     ws-opts:
-      path: /socket
+      path: /socket?ed=4096
       headers:
         Host: ws.fixture.invalid
         User-Agent: synthetic-agent
@@ -2965,6 +2965,14 @@ mod tests {
             Some("ws.fixture.invalid")
         );
         assert_eq!(
+            parsed.nodes[0].option("ws_opts").unwrap()["path"],
+            "/socket?ed=4096"
+        );
+        assert_eq!(
+            parsed.nodes[0].option("ws_opts").unwrap()["max-early-data"],
+            2048
+        );
+        assert_eq!(
             parsed.nodes[0].option("ws_headers").unwrap()["User-Agent"],
             "synthetic-agent"
         );
@@ -2979,8 +2987,15 @@ mod tests {
 
         for fields in [
             "headers: { Host: 123 }",
+            "headers: { 'Bad Header': value }",
+            "headers: { Host: 'bad host' }",
+            "headers: { X-Test: \"bad\\r\\nvalue\" }",
             "max-early-data: -1",
+            "max-early-data: 4294967296",
+            "early-data-header-name: 'Bad Header'",
+            "path: /bad%zz",
             "v2ray-http-upgrade: 'true'",
+            "v2ray-http-upgrade-fast-open: 'true'",
             "unexpected: true",
         ] {
             let yaml = format!(
@@ -3007,6 +3022,7 @@ mod tests {
       ping-interval: 0
       max-connections: 4
       min-streams: 2
+      max-streams: 8
 "#;
         let parsed = parse_profile_detailed(valid).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
@@ -3019,12 +3035,19 @@ mod tests {
             parsed.nodes[0].option("grpc_opts").unwrap()["ping-interval"],
             0
         );
+        assert_eq!(
+            parsed.nodes[0].option("grpc_opts").unwrap()["max-streams"],
+            8
+        );
 
         for fields in [
             "ping-interval: -1",
             "max-connections: 4294967296",
-            "max-streams: 10\n      max-connections: 2",
+            "max-streams: 4294967296",
+            "grpc-mode: gun",
             "grpc-user-agent: [bad]",
+            "grpc-user-agent: \"bad\\r\\nvalue\"",
+            "grpc-service-name: \"bad\\r\\nservice\"",
             "unexpected: true",
         ] {
             let yaml = format!(
@@ -3078,8 +3101,14 @@ mod tests {
 
         for fields in [
             "method: []",
+            "method: 'BAD METHOD'",
             "path: [/, 123]",
+            "path: [relative]",
             "headers: { Connection: [keep-alive, 123] }",
+            "headers: { 'Bad Header': [value] }",
+            "headers: { X-Test: [\"bad\\r\\nvalue\"] }",
+            "headers: { Host: [''] }",
+            "headers: { Host: ['bad host'] }",
             "unexpected: true",
         ] {
             let yaml = format!(
@@ -3102,6 +3131,141 @@ mod tests {
         let parsed = parse_profile_detailed(wrong_transport).unwrap();
         assert!(parsed.nodes.is_empty());
         assert_eq!(parsed.skipped.len(), 1);
+    }
+
+    #[test]
+    fn mihomo_http_transport_empty_defaults_and_host_semantics_are_preserved() {
+        let defaults = r#"proxies:
+  - name: http-transport-defaults
+    type: vmess
+    server: http.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    network: http
+    http-opts:
+      method: ""
+      path: []
+      headers:
+        Connection: []
+"#;
+        let parsed = parse_profile_detailed(defaults).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(
+            parsed.nodes[0].option("http_opts").unwrap()["path"],
+            serde_json::json!([])
+        );
+
+        let idn_host = r#"proxies:
+  - name: http-idn-host
+    type: vmess
+    server: http.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    network: http
+    http-opts:
+      headers:
+        Host: ["例子.测试:443"]
+"#;
+        let parsed = parse_profile_detailed(idn_host).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+    }
+
+    #[test]
+    fn mihomo_h2_host_list_and_default_are_preserved() {
+        let valid = r#"proxies:
+  - name: h2-host-list
+    type: vmess
+    server: h2.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    network: h2
+    h2-opts:
+      host: [h2-a.fixture.invalid, h2-b.fixture.invalid:8443]
+      path: /h2
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(
+            parsed.nodes[0].option("h2_hosts").unwrap(),
+            &serde_json::json!(["h2-a.fixture.invalid", "h2-b.fixture.invalid:8443"])
+        );
+        assert_eq!(
+            parsed.nodes[0].option("h2_opts").unwrap()["host"],
+            serde_json::json!(["h2-a.fixture.invalid", "h2-b.fixture.invalid:8443"])
+        );
+
+        let defaults = r#"proxies:
+  - name: h2-default-host
+    type: vmess
+    server: h2.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    network: h2
+    h2-opts:
+      host: []
+"#;
+        let parsed = parse_profile_detailed(defaults).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(
+            parsed.nodes[0].option("h2_hosts").unwrap(),
+            &serde_json::json!(["www.example.com"])
+        );
+
+        for fields in [
+            "host: [123]",
+            "host: ['bad host']",
+            "path: relative",
+            "unexpected: true",
+        ] {
+            let yaml = format!(
+                "proxies:\\n  - name: invalid-h2\\n    type: vmess\\n    server: h2.fixture.invalid\\n    port: 443\\n    uuid: synthetic-id\\n    network: h2\\n    h2-opts:\\n      {fields}\\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+        let wrong_network = r#"proxies:
+  - name: invalid-h2-network
+    type: vmess
+    server: h2.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    network: ws
+    h2-opts:
+      host: [h2.fixture.invalid]
+"#;
+        let parsed = parse_profile_detailed(wrong_network).unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
+    }
+
+    #[test]
+    fn mihomo_http_upgrade_extension_is_archived_without_fake_transport() {
+        let profile = r#"proxies:
+  - name: opaque-http-upgrade-extension
+    type: vmess
+    server: upgrade.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    http-upgrade-opts:
+      host: upgrade.fixture.invalid
+      path: /upgrade
+"#;
+        let parsed = parse_profile_detailed(profile).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(
+            parsed.nodes[0].option("http-upgrade-opts").unwrap()["path"],
+            "/upgrade"
+        );
+        assert_ne!(
+            parsed.nodes[0].option("transport"),
+            Some(&serde_json::json!("httpupgrade"))
+        );
     }
 
     #[test]
