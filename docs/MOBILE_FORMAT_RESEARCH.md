@@ -87,3 +87,8 @@ The official HTTP Injector listing documents provider-mode encryption and lock o
 ### HTTP Custom version and resource boundaries
 
 The pinned MIT decoder reference identifies specific targets: legacy 7.10.12 Patch 2 build 810, modern 7.11.28 Patch 1 build 899 (n11/container 10), 8.0.22 Patch 2 build 934 (n15/container 12), and 8.1.5 build 942 (n19/container 14). These are explicit compatibility targets, not a guarantee for every HC release. The official listing confirms the current app also supports SSH, OpenVPN, UDP Custom, Psiphon/SlowDNS, DNS/SNI, per-app VPN, routing, MTU/IPv6, and modern V2Ray transports; these app-level features must not be inferred as imported runtime behavior from decoded profile JSON alone. The importer now caps modern sections at 2,000 before decoding and refuses an empty manual legacy key.
+
+
+### NPVS Gen-2 unlock-method distinction (2026-12-21)
+
+The maintained MIT NPVS reference defines Gen-2 v5 method byte values as `0` recipient-private-key, `1` creator passphrase, and `2` AppKey. The importer supports only method 1. Method 0 and method 2 are now diagnosed distinctly; neither falls back to a password attempt or an alternate key-recovery path. This corrects the previous diagnostic wording, which grouped AppKey and recipient-private-key together. The 33-byte creator-key field, 125-byte recipient records, 80-byte passphrase wrap block, authenticated metadata/NPF records, 64-byte signature-like trailer, and optional 32-byte post-record trailer remain subject to the separate evidence and verification boundaries below. The outer creator signature and 32-byte trailer semantics remain unverified. Reference: https://github.com/TheLouisMahdi/npvt-terminal-converter/blob/7c2c37460eef62aa3ead5c8b5025eb577d816be4/docs/NPVS.md .
