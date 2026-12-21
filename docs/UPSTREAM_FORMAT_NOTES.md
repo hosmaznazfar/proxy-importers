@@ -1,6 +1,6 @@
 # WireGuard and mobile importer upstream clarification notes
 
-**Reviewed:** 2026-12-20  
+**Reviewed:** 2026-12-21  
 **Purpose:** Record source-backed boundaries before the next importer implementation batches. These notes distinguish official format behavior from third-party reverse-engineering evidence and from this repository's parser coverage.
 
 ## sing-box 1.14.10 and 1.15 schema/version boundary
