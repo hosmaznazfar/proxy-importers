@@ -320,9 +320,11 @@ fn mihomo_plugin_option(v: &Value) -> Option<OptionEntry> {
 
 fn valid_tls_name(value: Option<&Value>) -> bool {
     value.is_none_or(|value| {
-        value.as_str().is_some_and(|name| {
-            name.len() <= 253 && !name.chars().any(|ch| ch.is_control() || ch.is_whitespace())
-        })
+        value.is_null()
+            || value.as_str().is_some_and(|name| {
+                name.len() <= 253
+                    && !name.chars().any(|ch| ch.is_control() || ch.is_whitespace())
+            })
     })
 }
 
@@ -1111,19 +1113,32 @@ fn valid_client_certificate_pair(v: &Value) -> Option<()> {
     (certificate_set == private_key_set).then_some(())
 }
 
-fn valid_ech_opts(v: &Value) -> Option<()> {
-    let Some(ech) = v.get("ech-opts") else {
+fn valid_ech_opts_shape(v: &Value) -> Option<()> {
+    let Some(ech) = v.get("ech-opts").filter(|value| !value.is_null()) else {
         return Some(());
     };
-    if !has_only_keys(ech, &["enable", "config", "query-server-name"])
-        || ech.get("enable").is_some_and(|value| !value.is_bool())
-        || ech.get("config").is_some_and(|value| !value.is_string())
+    if ech.as_mapping().is_none()
+        || !has_only_keys(ech, &["enable", "config", "query-server-name"])
+        || ech
+            .get("enable")
+            .is_some_and(|value| !value.is_null() && !value.is_bool())
+        || ech
+            .get("config")
+            .is_some_and(|value| !value.is_null() && !value.is_string())
         || ech
             .get("query-server-name")
-            .is_some_and(|value| !value.is_string())
+            .is_some_and(|value| !value.is_null() && !value.is_string())
     {
         return None;
     }
+    Some(())
+}
+
+fn valid_ech_opts(v: &Value) -> Option<()> {
+    valid_ech_opts_shape(v)?;
+    let Some(ech) = v.get("ech-opts").filter(|value| !value.is_null()) else {
+        return Some(());
+    };
     let enabled = ech.get("enable").and_then(Value::as_bool) == Some(true);
     let config = ech.get("config").and_then(Value::as_str).unwrap_or_default();
     if enabled && !config.is_empty() {
