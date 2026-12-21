@@ -1266,3 +1266,10 @@ Numeric source contract:
 - The importer intentionally rejects negative random lengths even where the legacy Go constructors fail to reject them before later slice allocation. This avoids allowing a profile that can panic when its generator runs.
 
 References: https://github.com/MetaCubeX/amneziawg-go/blob/0c1c6f40ecd7/device_v1/device.go, https://github.com/MetaCubeX/amneziawg-go/blob/0c1c6f40ecd7/device_v1/uapi.go, https://github.com/MetaCubeX/amneziawg-go/blob/0c1c6f40ecd7/device/uapi.go, and https://github.com/MetaCubeX/amneziawg-go/tree/0c1c6f40ecd7/device/queueconstants_default.go.
+
+
+Additional implementation edge cases:
+
+- V3 header-protection enablement is based on whether the decoded 32-byte key is nonzero, not merely whether the YAML string is nonempty. The pinned UAPI checks `!HeaderProtectionKey.IsZero()` before enforcing the 12-byte minimum for each S padding. Therefore an all-zero 32-byte key does not activate that minimum.
+- The importer applies a 1 MiB budget to `Jc × effective Jmax`, including the legacy equal-bound increment. This is a local memory/traffic resource ceiling layered on top of the per-count and per-packet limits; it is not an upstream protocol maximum.
+- Boundary tests derive the segment ceiling from the build target: 65,535 bytes for default/Android, 2,016 for Windows and 1,700 for iOS. This avoids baking Linux's limit into tests intended to run on other targets.
