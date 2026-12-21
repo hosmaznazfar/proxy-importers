@@ -1794,10 +1794,13 @@ fn valid_tlsmirror_traffic_generator(value: &Value, alpn: Option<&Value>) -> boo
     let supported_alpn = |protocol: &str| matches!(protocol, "" | "h2" | "http/1.1");
     let alpn_supported = match alpn {
         None => true,
-        Some(Value::String(protocol)) => supported_alpn(protocol),
-        Some(Value::Sequence(protocols)) => protocols
-            .iter()
-            .all(|protocol| protocol.as_str().is_some_and(supported_alpn)),
+        Some(Value::String(protocol)) => protocol.len() <= 32 && supported_alpn(protocol),
+        Some(Value::Sequence(protocols)) => {
+            protocols.len() <= 32
+                && protocols
+                    .iter()
+                    .all(|protocol| protocol.as_str().is_some_and(supported_alpn))
+        }
         _ => false,
     };
     if !alpn_supported {
