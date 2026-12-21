@@ -3,6 +3,30 @@
 **Reviewed:** 2026-12-20  
 **Purpose:** Record source-backed boundaries before the next importer implementation batches. These notes distinguish official format behavior from third-party reverse-engineering evidence and from this repository's parser coverage.
 
+## sing-box 1.14.10 and 1.15 schema/version boundary
+
+Reviewed: 2026-12-21.
+
+Authoritative references:
+- [sing-box releases](https://github.com/SagerNet/sing-box/releases)
+- [official sing-box 1.15 changelog](https://sing-box.sagernet.org/en/docs/changelog/)
+- [sing-box v1.14.10 TLS source](https://github.com/SagerNet/sing-box/blob/v1.14.10/option/tls.go)
+
+Version evidence:
+- v1.14.10 remains the established stable compatibility baseline for this importer audit.
+- Upstream currently publishes v1.15.0-beta.4 (2026-12-19) as a prerelease. The checked official release/changelog material does not designate 1.15 as stable or LTS. Treat the expected upcoming LTS as a planning target, not a current upstream fact.
+- Maintain two source-schema tracks in the same importer Cargo workspace. Do not add a dependency on the sing-box runtime itself.
+
+Confirmed TLS boundary:
+- sing-box v1.14.10 OutboundTLSOptions contains certificate_public_key_sha256.
+- certificate_sha256 is documented as a newer 1.15-era field; it must not be described as a legacy alias or accepted by the 1.14.10 validator.
+- Keep 1.14.10 and 1.15 fixtures, allowlists and version-gate regressions separate. A 1.15-only field must be rejected or diagnosed under the 1.14.10 schema and accepted only under the 1.15 schema after its exact beta/stable source contract is confirmed.
+
+Planned Cargo/API shape:
+- Add version-specific importer features (proposed: sing-box-1-14, sing-box-1-15) and preserve sing-box as a backwards-compatible facade.
+- Add an explicit version-aware parse/validation entry point so callers select the schema profile. If both features are compiled, do not infer the version from the feature union; require explicit selection.
+- Test each version feature alone, both together, facade/default builds, and no-default-feature builds. Ensure proxy-import facade features forward the selected version features to proxy-import-structured.
+- When upstream publishes stable 1.15 and explicitly confirms LTS status, promote the pinned target and update this note; do not remove 1.14 support without a separate compatibility decision.
 ## 1. WireGuard configuration
 
 Primary reference: [wireguard-tools wg(8)](https://github.com/WireGuard/wireguard-tools/blob/master/src/man/wg.8).
