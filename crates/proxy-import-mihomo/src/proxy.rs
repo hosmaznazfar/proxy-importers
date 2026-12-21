@@ -1089,7 +1089,7 @@ fn valid_reality_opts(v: &Value) -> Option<()> {
             .and_then(Value::as_str)
             .is_some_and(|key| {
                 !key.is_empty()
-                    && URL_SAFE_NO_PAD
+                    && !URL_SAFE_NO_PAD
                         .decode(key)
                         .is_ok_and(|decoded| decoded.len() == 32)
             })
