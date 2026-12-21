@@ -1,7 +1,7 @@
 # Importer coverage completion plan
 
 **Status:** Audit and coverage implementation in progress  
-**Last reviewed:** 2026-12-20  
+**Last reviewed:** 2026-12-21  
 **Scope:** `proxy-importers` format parsing, core-neutral normalization, diagnostics, fixtures, and published crate releases. Proxyctl owns runtime-core compatibility, native configuration, validation, activation, and lifecycle.
 
 This document is the working plan for completing and accurately documenting importer coverage across the source formats and runtime ecosystems relevant to Proxyctl. It supplements the existing importer implementation/status documents; it does not replace their history or declare every listed protocol universally supported.
@@ -55,11 +55,25 @@ These are retained from the current format status and prior implementation notes
 
 ## 3. Coverage audit and implementation sequence
 
+## Active roadmap order (corrected 2026-12-21)
+
+1. **Mihomo v1.19.34** — finish protocol, field, nested-object, adapter-disposition and native-validator evidence.
+2. **sing-box 1.14.10 + 1.15** — maintain two independently tested schema tracks in the same importer Cargo workspace. 1.14.10 remains the established stable baseline; 1.15 is prerelease until upstream declares a stable release and LTS status. No 1.15-only field may leak into 1.14 validation.
+3. **Xray v26.11.9** — finish outbound, transport, TLS/REALITY, nested options and native-validator evidence.
+4. **Cross-core structured regression** — compare equivalent profiles, field preservation, version gates and adapter outcomes for the three core importers.
+5. **OpenVPN, WireGuard and AmneziaWG** — complete their dedicated format/version coverage.
+6. **Mobile formats** — resume only after the three core importers and the preceding VPN-format stage are complete.
+7. **Cross-format integration and release acceptance.
+
+The share-link work already completed in Steps 721–1500 remains valid completed work; it does not satisfy or bypass the core structured coverage gate. NPVS Steps 1501–1530 are retained as preliminary completed work but are not the active next stage.
+
 ### Step 0 — Establish a versioned evidence baseline
 
 - [x] Record the initial source applications/formats and upstream runtime versions in scope, with checked date and authoritative documentation/release links; mobile-exporter generation versions remain explicitly unknown/pending.
-- [x] Treat sing-box 1.14.10 as the current stable version audited on 2026-12-19. Do not label it LTS unless the upstream project explicitly does so.
-- [x] Keep sing-box 1.15 prerelease features in a separate forward-looking column; do not mark them stable 1.14 capabilities.
+- [x] Keep sing-box 1.14.10 as the established stable compatibility baseline.
+- [x] Add a parallel sing-box 1.15 prerelease audit track, pinned to the exact beta tag/commit; do not call 1.15 stable or LTS until upstream publishes that status.
+- [ ] Design and implement version-aware sing-box importer support so the same crate can validate 1.14.x and 1.15.x schemas independently. The default sing-box Cargo feature must retain compatibility; explicit version features/API entry points must make each schema selectable without accepting 1.15-only fields under 1.14 rules.
+- [ ] Keep the 1.14.10 and 1.15 schema fixtures, negative version-gate tests, and source references separate. When 1.15 becomes stable/LTS, promote its pinned release to the supported baseline without removing 1.14 compatibility.
 - [x] Record Xray v26.11.9 and distinguish Xray JSON from v2rayN share-link/source-format behavior. Do not use “V2Ray” as a synonym for every Xray or v2rayN feature.
 - [x] Record Mihomo v1.19.34 and v1.19.29 version-specific evidence separately; never infer one version's acceptance from another.
 - [ ] For each source format, complete the distinction between official schema support, parser implementation, fixture coverage, and successful native validation; the preliminary matrix identifies where evidence is still missing.
@@ -94,9 +108,13 @@ These are retained from the current format status and prior implementation notes
 
 ### Step 3 — Close structured importer gaps
 
+**Required order:** (1) finish Mihomo v1.19.34, (2) finish sing-box with parallel 1.14.10 and 1.15 schema tracks, (3) finish Xray v26.11.9. Do not begin OpenVPN/WireGuard/AmneziaWG or mobile-format coverage until all three core structured importers meet the completion criteria. Preliminary NPVS work already landed is retained but deferred from the active roadmap.
+
+**sing-box dual-version requirement:** the importer remains core-neutral and must not link to or execute sing-box. Version selection refers to the source/destination schema profile being validated, not a runtime dependency. Plan explicit Cargo features (proposed names: sing-box-1-14 and sing-box-1-15) plus a backward-compatible sing-box facade feature, and version-aware parse/validation entry points. The facade may enable both schema tracks, but callers must select the intended schema version; never silently treat a 1.15-only field as valid for 1.14. Cargo feature combinations and no-default-feature builds must be tested. The 1.15 track remains prerelease/experimental until upstream release status changes.
+
 Work from the coverage matrix, in small format-specific increments:
 
-- [ ] **sing-box JSON:** verify the complete stable 1.14.10 outbound schema against the parser. A narrow standalone ShadowTLS outbound path is implemented and maintainer-verified for versions 1–3, optional v2/v3 password and nested TLS; remaining dial-field/outer-proxy variants are not claimed. A dedicated SSH parser path is implemented and maintainer-verified for password/private-key authentication, host-key and algorithm preferences, with strict root-field validation; targeted tests, workspace tests and Clippy passed. The Mihomo Snell schema audit is complete and maintainer-verified. Subsequent endpoint work starts with the sing-box v1.14.10 OpenVPN client endpoint; other endpoint types remain envelope-only until individually audited. Continue auditing OpenVPN, OpenConnect, dial fields and other stable protocol/config fields against upstream docs. The sing-box 1.14.10 outbound TLS audit found that client `certificate_sha256` pins were preserved opaquely without a dedicated type check; they are now validated as a string or string array while remaining preserved as `tls_certificate_sha256`, with focused positive/negative tests pending maintainer verification. Keep MASQUE and Tailcat/other prerelease-only capabilities out of the 1.14.10 stable claim unless the version evidence changes. Treat Tor/internal/service outbounds separately if they do not fit the standalone-node model.
+- [ ] **sing-box JSON:** verify the complete 1.14.10 schema and independently audit 1.15.0-beta.4 (or the latest pinned 1.15 prerelease) against the parser. Build both version tracks into the importer Cargo feature model; preserve the existing sing-box feature as a compatibility facade. The current 1.14.10 TLS allowlist must not accept 1.15-only certificate_sha256; add a separate 1.15 schema path and version-gate regressions. A narrow standalone ShadowTLS outbound path is implemented and maintainer-verified for versions 1–3, optional v2/v3 password and nested TLS; remaining dial-field/outer-proxy variants are not claimed. A dedicated SSH parser path is implemented and maintainer-verified for password/private-key authentication, host-key and algorithm preferences, with strict root-field validation; targeted tests, workspace tests and Clippy passed. The Mihomo Snell schema audit is complete and maintainer-verified. Subsequent endpoint work starts with the sing-box v1.14.10 OpenVPN client endpoint; other endpoint types remain envelope-only until individually audited. Continue auditing OpenVPN, OpenConnect, dial fields and other stable protocol/config fields against upstream docs. The prior TLS implementation incorrectly mixed the 1.15-only certificate_sha256 field into the 1.14.10 path; correct this by separating the versioned schemas rather than treating it as a 1.14 alias. Keep certificate_public_key_sha256 in the 1.14.10 schema and test certificate_sha256 only in the 1.15 schema. Keep MASQUE and Tailcat/other prerelease-only capabilities out of the 1.14.10 stable claim unless the version evidence changes. Treat Tor/internal/service outbounds separately if they do not fit the standalone-node model.
 - [ ] **Xray JSON:** compare all documented outbound protocols and stream settings with the parser. Audit Hysteria, WireGuard, and MASQUE gaps identified in the initial review; confirm Trojan and Shadowsocks handling; explicitly classify unsupported protocols such as SSR rather than inferring them from other clients. Audit RAW/TCP, XHTTP, mKCP, gRPC, WebSocket, HTTPUpgrade, Hysteria/MASQUE transports, TLS, REALITY, FinalMask, and socket options field by field. The TLS/REALITY audit against Xray v26.11.9 is now complete for the implemented subset: comma-separated scalar pin/name fields, removed `allowInsecure: true`, opaque advanced TLS fields, and compatibility-only opaque `show`; the maintainer reports the focused regressions, embedded NapsternetV import, structured tests, formatting, full workspace tests and warning-denied Clippy passed. The XHTTP and FinalMask audit is pinned to the exact v26.11.9 source schema. `xhttpSettings` normalizes host/path/mode and accepts the documented direct fields (headers, XPadding, uplink HTTP/data placement and chunking, session/sequence placement, no-GRPC/no-SSE flags, stream-up limits, server header limits, xmux, nested downloadSettings and h2Params), validating their supported types/ranges and retaining the complete object as `xrayXhttpSettings`. The maintainer reports focused, structured, formatting, workspace and warning-denied Clippy checks passed. FinalMask validates root keys, TCP/UDP arrays, direction-specific registered mask types, and QUIC parameter keys/types, congestion/BBR enums, decimal bandwidth units/minimums, and source-defined numeric ranges. Nested settings schemas now cover every registered v26.11.9 mask type with field allowlists, structural types and selected builder constraints; remaining semantic gaps are explicitly tracked (Lua/noise-expression compilation, custom packet/transform decoding, full XDNS IDNA/domain/resolver URL parsing, and XMC texture-signature verification). The complete source object remains preserved. This is not runtime support. The source audit is pinned to `infra/conf/transport_finalmask.go`, `infra/conf/common.go`, `infra/conf/transport_security.go`, and the relevant FinalMask package schemas at tag `v26.11.9`. No Proxyctl runtime support is implied. The FinalMask envelope and QUIC numeric-bound regressions are maintainer-verified; the focused test, formatting, full workspace tests and warning-denied Clippy passed. The bandwidth parser/boundary regressions are maintainer-verified; the maintainer reports the focused regression, formatting, full workspace all-target/all-feature tests and warning-denied Clippy passed. Nested per-mask settings validation for all registered types is maintainer-verified: the focused FinalMask regression, formatting, full workspace all-target/all-feature tests and warning-denied Clippy passed. A follow-up Clippy-only correction (`1982bc5c`) replaced manual prefix slicing and `map(...).flatten()`; the maintainer reran the full check set successfully.
 
 | 2026-12-19 | Step 3 | Added Xray FinalMask QUIC receive-window, idle-timeout, keepalive and incoming-stream numeric bounds from the v26.11.9 `QuicParamsConfig.Build()` implementation, plus force-brutal's required-up check and boundary regressions | `36cbeea4` | Maintainer reports the focused FinalMask regression, formatting, full workspace tests and warning-denied Clippy passed. Bandwidth grammar/minimums and nested mask settings remain open. |
@@ -512,7 +530,7 @@ The maintainer reports all checks passed after the Mihomo preservation, sing-box
 | 86 | WebSocket early data | Enforce the upstream uint32 max_early_data type and range. |
 | 87 | Verification fixture consolidation | Add positive/negative coverage for PEM ECH string and line-array forms, malformed PEM envelopes, and transport timer errors. |
 
-**Evidence:** official sing-box shared TLS and V2Ray transport docs plus tagged v1.14.10 Go option structs and the shared duration decoder were reviewed before changes. Local verification pending.
+**Evidence:** official sing-box shared TLS and V2Ray transport docs plus tagged v1.14.10 Go option structs and the shared duration decoder were reviewed before changes. Maintainer reports focused and full-workspace tests, formatting and warning-denied Clippy passed.
 
 ## Step 6 — sing-box TLS/profile and Mihomo XHTTP schema completion (Steps 81–110)
 
@@ -2432,7 +2450,7 @@ Implementation and regression commits: `2f3c3320`, `44424060`, `e2d6b5ba`. Exter
 
 ## HTTP/3 client regression follow-up — 2026-12-21
 
-Maintainer's failing negative case exposed that the shared HTTP client validator accepted HTTP/2 tuning fields with `version: 3`. Upstream defines HTTP/3 as replacing HTTP/2 fields with QUIC fields. Validation now rejects HTTP/2 fields for version 3; the Cloudflare Origin CA fixture was corrected to use QUIC-only fields. Commits: `333117b9`, `7a4ddfbe`. Local focused/workspace verification pending.
+Maintainer's failing negative case exposed that the shared HTTP client validator accepted HTTP/2 tuning fields with `version: 3`. Upstream defines HTTP/3 as replacing HTTP/2 fields with QUIC fields. Validation now rejects HTTP/2 fields for version 3; the Cloudflare Origin CA fixture was corrected to use QUIC-only fields. Commits: `333117b9`, `7a4ddfbe`. Maintainer reports focused and full-workspace tests passed.
 
 
 ## HTTP/3 client fixture correction — 2026-12-21
@@ -2440,9 +2458,9 @@ Maintainer's failing negative case exposed that the shared HTTP client validator
 The maintainer's next workspace run exposed an invalid shared-registry fixture: its `version: 3` client combined HTTP/2 `idle_timeout` / `max_concurrent_streams` with QUIC fields. The fixture now uses QUIC-only fields, asserts the archived QUIC setting, and includes a negative case rejecting HTTP/2 fields for version 3. The upstream notes were corrected to state that HTTP/3 replaces HTTP/2 fields. Commits: `994a2180`, `9bf48d8d`, `22c17606`. The maintainer reports the focused structured test, full workspace all-target/all-feature tests, formatting and warning-denied Clippy passed.
 
 
-## Next mobile-format batch — Step 52 (Steps 1501–1530)
+## Deferred preliminary mobile work — Step 52 (Steps 1501–1530)
 
-**Status:** research and implementation in progress; no completion claim yet.
+**Status:** implementation and regression work completed; locally verified by maintainer. Deferred from the active roadmap until Mihomo, sing-box (both version tracks), and Xray core coverage is complete. This does not mean the mobile-format roadmap is complete.
 
 Scope: complete a source-backed audit of the existing NapsternetV NPVS Gen-1/Gen-2 creator-passphrase decoder before widening mobile-format claims. Preserve the current fail-closed boundary: no AppKey recovery, recipient-private-key unlock, producer-signature bypass, or device-lock bypass. The 30 acceptance checks are:
 
