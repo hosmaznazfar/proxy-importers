@@ -3140,6 +3140,7 @@ mod tests {
 
         for fields in [
             "ping-interval: -1",
+            "ping-interval: 4294967296",
             "max-connections: 4294967296",
             "max-streams: 4294967296",
             "grpc-mode: gun",
@@ -3168,6 +3169,18 @@ mod tests {
         let parsed = parse_profile_detailed(wrong_transport).unwrap();
         assert!(parsed.nodes.is_empty());
         assert_eq!(parsed.skipped.len(), 1);
+
+        for (fields, name) in [
+            (format!("grpc-service-name: {}", "s".repeat(4097)), "long-service-name"),
+            (format!("grpc-user-agent: {}", "u".repeat(8193)), "long-user-agent"),
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: {name}\n    type: vmess\n    server: grpc.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    network: grpc\n    grpc-opts:\n      {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{name}");
+            assert_eq!(parsed.skipped.len(), 1, "{name}");
+        }
     }
 
     #[test]
