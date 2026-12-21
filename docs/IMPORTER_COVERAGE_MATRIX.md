@@ -572,3 +572,8 @@ Share-link lists now handle BOM markers on individual lines and in decoded Base6
 ### NPVS Gen-2 audit progress (2026-12-21)
 
 The maintained MIT reference pins Gen-2 method byte values as 0=recipient-private-key, 1=creator passphrase, 2=AppKey. The importer supports only method 1 and now reports methods 0/2 distinctly. It also distinguishes its 2,000,000-iteration PBKDF2 work ceiling from the source-format structural ceiling. Synthetic tests cover AEAD tampering, field-table flags/duplicates and 0/32-byte trailer boundaries. See [MOBILE_FORMAT_RESEARCH.md](MOBILE_FORMAT_RESEARCH.md); local verification remains pending.
+## Mihomo v1.19.34 field-level completion batch 1
+
+The active batch is limited to Mihomo; sing-box, Xray, VPN-format expansion and mobile formats remain deferred. The first implementation increment validates a supplied REALITY public key against the exact v1.19.34 RealityOptions.Parse() contract: Raw URL-safe Base64 and exactly 32 decoded bytes. The same validator is applied to nested VLESS XHTTP download-settings. Existing synthetic fixtures now use valid 32-byte test material, with malformed alphabet and wrong-length negative cases.
+
+**Still open in this batch:** REALITY empty/inert configuration and TLS/security-mode relationships; VLESS Encryption parsing; Hysteria v1 Base64 auth, raw auth-str, Stash aliases (obfs-protocol, up-speed, down-speed), speed/window/hopping semantics; and WireGuard simplified key/AllowedIPs validation, IP-stack/worker/refresh fields, and versioned nested AmneziaWG options. These items are not covered merely because a generic OptionEntry currently retains their YAML values.
