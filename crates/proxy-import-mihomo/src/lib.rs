@@ -1508,6 +1508,23 @@ mod tests {
     }
 
     #[test]
+    fn hysteria_v1_auth_matches_standard_base64_decoder() {
+        for auth in ["YXV0aA==", "YXV0aA\\n=="] {
+            let yaml = format!(
+                "proxies:\\n  - name: hysteria-auth\\n    type: hysteria\\n    server: hy1.fixture.invalid\\n    port: 443\\n    auth: \"{auth}\"\\n    up: '10 Mbps'\\n    down: '20 Mbps'\\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert_eq!(parsed.nodes.len(), 1, "{auth}");
+            assert_eq!(parsed.nodes[0].secret.as_ref().unwrap().expose(), auth);
+        }
+
+        let invalid = "proxies:\\n  - name: invalid-auth\\n    type: hysteria\\n    server: hy1.fixture.invalid\\n    port: 443\\n    auth: not-base64!\\n    up: '10 Mbps'\\n    down: '20 Mbps'\\n";
+        let parsed = parse_profile_detailed(invalid).unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
+    }
+
+    #[test]
     fn mihomo_reality_mlkem_and_ech_options_are_typed_and_preserved() {
         let valid = r#"proxies:
   - name: reality-mlkem
