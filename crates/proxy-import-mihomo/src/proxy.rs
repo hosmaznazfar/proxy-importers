@@ -1195,9 +1195,14 @@ fn valid_hysteria2_realm_opts(v: &Value) -> Option<()> {
         "certificate",
         "private-key",
     ] {
-        if realm.get(key).is_some_and(|value| !value.is_string()) {
+        if realm.get(key).is_some_and(|value| {
+            !value.is_string() && !(key == "fingerprint" && value.is_null())
+        }) {
             return None;
         }
+    }
+    if !valid_tls_certificate_fingerprint(realm.get("fingerprint")) {
+        return None;
     }
     if realm.get("enable").is_some_and(|value| !value.is_bool())
         || realm
@@ -1224,6 +1229,9 @@ fn valid_hysteria2_fields(v: &Value) -> Option<()> {
     valid_client_certificate_pair(v)?;
     valid_ech_opts(v)?;
     valid_hysteria2_realm_opts(v)?;
+    if v.get("ca").is_some() || v.get("ca-str").is_some() {
+        return None;
+    }
     for key in [
         "ports",
         "up",
@@ -1233,11 +1241,11 @@ fn valid_hysteria2_fields(v: &Value) -> Option<()> {
         "sni",
         "name-cert-verify",
         "fingerprint",
-        "ca",
-        "ca-str",
         "bbr-profile",
     ] {
-        if v.get(key).is_some_and(|value| !value.is_string()) {
+        if v.get(key).is_some_and(|value| {
+            !value.is_string() && !(key == "fingerprint" && value.is_null())
+        }) {
             return None;
         }
     }
@@ -1397,7 +1405,9 @@ fn valid_hysteria_fields(v: &Value) -> Option<()> {
         "certificate",
         "private-key",
     ] {
-        if v.get(key).is_some_and(|value| !value.is_string()) {
+        if v.get(key).is_some_and(|value| {
+            !value.is_string() && !(key == "fingerprint" && value.is_null())
+        }) {
             return None;
         }
     }
@@ -2953,7 +2963,9 @@ fn valid_tuic_fields(v: &Value) -> Option<()> {
         "private-key",
         "sni",
     ] {
-        if v.get(key).is_some_and(|value| !value.is_string()) {
+        if v.get(key).is_some_and(|value| {
+            !value.is_string() && !(key == "fingerprint" && value.is_null())
+        }) {
             return None;
         }
     }
@@ -3821,11 +3833,16 @@ fn valid_xhttp_download_settings(value: &Value) -> Option<()> {
         "servername",
         "client-fingerprint",
     ] {
-        if value.get(key).is_some_and(|item| !item.is_string()) {
+        if value.get(key).is_some_and(|item| {
+            !item.is_string()
+                && !((key == "fingerprint" || key == "client-fingerprint") && item.is_null())
+        }) {
             return None;
         }
     }
-    if value
+    if !valid_tls_certificate_fingerprint(value.get("fingerprint"))
+        || !valid_client_fingerprint_value(value.get("client-fingerprint"))
+        || value
         .get("max-receive-buffer-per-stream")
         .is_some_and(|item| item.as_u64().is_none_or(|number| number > i32::MAX as u64))
         || value.get("port").is_some_and(|item| {
