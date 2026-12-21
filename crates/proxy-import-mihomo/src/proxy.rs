@@ -1832,9 +1832,10 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
         .get("header-protection-key")
         .is_some_and(|item| {
             item.as_str().is_none_or(|key| {
-                !STANDARD
-                    .decode(key)
-                    .is_ok_and(|decoded| decoded.len() == 32)
+                !key.is_empty()
+                    && !STANDARD
+                        .decode(key)
+                        .is_ok_and(|decoded| decoded.len() == 32)
             })
         })
         || ["random-trailers", "disable-cookies"]
@@ -1853,7 +1854,7 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
     ] {
         if value.get(key).is_some_and(|item| {
             item.as_str()
-                .is_none_or(|text| parse_amnezia_u32_range(text, true).is_none())
+                .is_none_or(|text| !text.is_empty() && parse_amnezia_u32_range(text, true).is_none())
         }) {
             return None;
         }
