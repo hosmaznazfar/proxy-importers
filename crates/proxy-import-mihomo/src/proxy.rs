@@ -666,7 +666,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
                 if !valid_tls_name(tls.get("servername"))
                     || !valid_tls_name(tls.get("server-name"))
                     || !optional_string_or_sequence(tls.get("alpn"))
-                    || !optional_string(tls.get("client-fingerprint"))
+                    || !valid_client_fingerprint_value(tls.get("client-fingerprint"))
                     || tls.get("enabled").is_some_and(|enabled| !enabled.is_bool())
                     || values_conflict(tls.get("servername"), tls.get("server-name"))
                     || values_conflict(
