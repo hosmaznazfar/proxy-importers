@@ -1181,7 +1181,7 @@ mod tests {
       query-server-name: ech.fixture.invalid
     certificate: synthetic-cert
     private-key: synthetic-key
-    recv-window-conn: 12582912
+    recv-window-conn: 4294967296
     recv-window: 52428800
     disable-mtu-discovery: true
     fast-open: true
@@ -1202,7 +1202,7 @@ mod tests {
         assert_eq!(node.option("down-speed").unwrap(), 200);
         assert_eq!(node.option("fast_open").unwrap(), "true");
         assert_eq!(node.option("hop_interval").unwrap(), "17");
-        assert_eq!(node.option("recv_window_conn").unwrap(), "12582912");
+        assert_eq!(node.option("recv_window_conn").unwrap(), "4294967296");
         assert_eq!(node.option("recv_window").unwrap(), "52428800");
         assert_eq!(node.option("disable_mtu_discovery").unwrap(), "true");
         assert_eq!(
@@ -1240,7 +1240,8 @@ mod tests {
             "hop-interval: -1",
             "hop-interval: 9223372037",
             "up: ''",
-            "recv-window: 4294967296",
+            "recv-window: -1",
+            "recv-window: 9223372036854775808",
             "auth-str: 123",
             "up: invalid",
             "down: '0 Mbps'",
