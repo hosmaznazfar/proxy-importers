@@ -1441,8 +1441,12 @@ mod tests {
             ("wg", Protocol::WireGuard),
         ] {
             let url = match scheme {
-                "hysteria2+realm" => format!("{scheme}://user@example.com:443/realm?auth=pass&mode=fixture"),
-                "hysteria2+realm+http" => format!("{scheme}://user@example.com:443/realm?auth=pass&mode=fixture"),
+                "hysteria2+realm" => format!(
+                    "{scheme}://user@example.com:443/realm?auth=pass&mode=fixture"
+                ),
+                "hysteria2+realm+http" => format!(
+                    "{scheme}://user@example.com:443/realm?auth=pass&mode=fixture"
+                ),
                 _ => format!("{scheme}://user:pass@example.com:443?mode=fixture"),
             };
             let node = parse(&url, expected).unwrap_or_else(|error| panic!("{scheme}: {error:?}"));
