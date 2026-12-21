@@ -666,3 +666,8 @@ URI regression assertions now distinguish original query entries from appended n
 ### 2026-12-21 URI path preservation correction
 
 Authority-only URLs were incorrectly treated as carrying a root path because `url::Url::path()` canonicalizes the missing component to `/`. The parser now extracts the source path from the original URI, preserving non-root path spelling and percent-encoding while omitting absent/root paths. Added an explicit-root regression alongside the authority-only assertion. Commits: `7c0fa039` and `c30e37d4`. Awaiting maintainer verification.
+
+
+## sing-box v1.14.10 root-section fixture and validation follow-up — 2026-12-21
+
+Corrected malformed root-section fixtures without loosening their validators: route defaults no longer conflict; DNS uses the current HTTPS server shape; ACME, HTTP-client, namespace and Tailscale fixtures now include their required fields. Added the documented ACME DNS-01 `propagation_timeout: "-1"` sentinel as a narrow exception, leaving all other duration checks unchanged. Service registry validation now has a first nested-schema slice for API/Resolved listen fields and SSM API server mappings, with strict per-type keys, typed ports, unique tags and rejection of unknown types/fields. Hysteria Realm, DERP, OOM killer and USB/IP remain envelope-only. Commits: `2f3c3320`, `44424060`. Local maintainer verification pending.
