@@ -3383,6 +3383,16 @@ mod tests {
         let parsed = parse_profile_detailed(wrong_network).unwrap();
         assert!(parsed.nodes.is_empty());
         assert_eq!(parsed.skipped.len(), 1);
+
+        let many_hosts = (0..257)
+            .map(|index| format!("        - h{index}.fixture.invalid\n"))
+            .collect::<String>();
+        let many_hosts_yaml = format!(
+            "proxies:\n  - name: too-many-h2-hosts\n    type: vmess\n    server: h2.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    network: h2\n    h2-opts:\n      host:\n{many_hosts}"
+        );
+        let parsed = parse_profile_detailed(&many_hosts_yaml).unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
     }
 
     #[test]
