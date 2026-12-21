@@ -2357,6 +2357,54 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_wireguard_runtime_options_are_typed_and_bounded() {
+        let valid = r#"proxies:
+  - name: wg-runtime-options
+    type: wireguard
+    server: wg.fixture.invalid
+    port: 51820
+    private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    ip: 10.0.0.2/32
+    mtu: 0
+    workers: 0
+    persistent-keepalive: 25
+    refresh-server-ip-interval: 60
+    ip-stack:
+      mode: MIPS
+      congestion-controller: BBR3
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(parsed.nodes[0].option("mtu").unwrap(), 0);
+        assert_eq!(parsed.nodes[0].option("workers").unwrap(), 0);
+        assert_eq!(parsed.nodes[0].option("persistent-keepalive").unwrap(), 25);
+        assert_eq!(parsed.nodes[0].option("refresh-server-ip-interval").unwrap(), 60);
+
+        for field in [
+            "workers: -1",
+            "persistent-keepalive: -1",
+            "persistent-keepalive: 65536",
+            "refresh-server-ip-interval: -1",
+            "refresh-server-ip-interval: 9223372037",
+            "mtu: -1",
+            "mtu: 65536",
+            "ip-stack: []",
+            "ip-stack: { mode: invalid }",
+            "ip-stack: { congestion-controller: bbrx }",
+            "workers: '2'",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-wg-runtime\n    type: wireguard\n    server: wg.fixture.invalid\n    port: 51820\n    private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n    public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n    ip: 10.0.0.2/32\n    {field}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{field}");
+            assert_eq!(parsed.skipped.len(), 1, "{field}");
+        }
+    }
+
+    #[test]
     fn mihomo_common_dialer_proxy_reference_is_validated_and_preserved() {
         let valid = r#"proxies:
   - name: chained
