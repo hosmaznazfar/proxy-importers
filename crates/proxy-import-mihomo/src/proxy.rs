@@ -1547,7 +1547,8 @@ fn valid_vless_encryption(value: &str) -> bool {
             padding.push(*part);
             continue;
         }
-        let Ok(decoded) = URL_SAFE_NO_PAD.decode(part) else {
+        let encoded = part.replace('\\r', "").replace('\\n', "");
+        let Ok(decoded) = URL_SAFE_NO_PAD.decode(encoded) else {
             return false;
         };
         if !matches!(decoded.len(), 32 | 1184) {
@@ -1843,7 +1844,7 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
             item.as_str().is_none_or(|key| {
                 !key.is_empty()
                     && !STANDARD
-                        .decode(key)
+                        .decode(key.replace('\\r', "").replace('\\n', ""))
                         .is_ok_and(|decoded| decoded.len() == 32)
             })
         })
