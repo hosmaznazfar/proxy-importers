@@ -1509,7 +1509,7 @@ mod tests {
 
     #[test]
     fn hysteria_v1_auth_matches_standard_base64_decoder() {
-        for auth in ["YXV0aA==", "YXV0aA\\n=="] {
+        for auth in ["YXV0aA==", "YXV0aA\n=="] {
             let yaml = format!(
                 "proxies:\\n  - name: hysteria-auth\\n    type: hysteria\\n    server: hy1.fixture.invalid\\n    port: 443\\n    auth: \"{auth}\"\\n    up: '10 Mbps'\\n    down: '20 Mbps'\\n"
             );
