@@ -864,34 +864,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     }
     if let Some(http) = v.get("http-opts") {
         if v.get("network").and_then(Value::as_str) != Some("http")
-            || !has_only_keys(http, &["method", "path", "headers"])
-            || http.as_mapping().is_none()
-            || http.get("method").is_some_and(|value| {
-                value
-                    .as_str()
-                    .is_none_or(|method| method.is_empty() || method.chars().any(char::is_control))
-            })
-            || http.get("path").is_some_and(|value| {
-                !(value.is_string()
-                    || value.as_sequence().is_some_and(|items| {
-                        !items.is_empty()
-                            && items
-                                .iter()
-                                .all(|item| item.as_str().is_some_and(|text| !text.is_empty()))
-                    }))
-            })
-            || http.get("headers").is_some_and(|value| {
-                value.as_mapping().is_none_or(|headers| {
-                    headers.iter().any(|(key, item)| {
-                        key.as_str().is_none_or(|name| {
-                            name.is_empty() || name.chars().any(char::is_control)
-                        }) || !(item.is_string()
-                            || item.as_sequence().is_some_and(|items| {
-                                !items.is_empty() && items.iter().all(Value::is_string)
-                            }))
-                    })
-                })
-            })
+            || !valid_http_options(http)
         {
             return None;
         }
@@ -901,25 +874,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         if v.get("network")
             .and_then(Value::as_str)
             .is_some_and(|network| network != "ws")
-            || !optional_string(ws.get("path"))
-            || !optional_string(ws.get("early-data-header-name"))
-            || ws
-                .get("max-early-data")
-                .is_some_and(|value| value.as_u64().is_none_or(|number| number > u32::MAX as u64))
-            || ["v2ray-http-upgrade", "v2ray-http-upgrade-fast-open"]
-                .into_iter()
-                .any(|key| ws.get(key).is_some_and(|value| !value.is_bool()))
-            || !has_only_keys(
-                ws,
-                &[
-                    "path",
-                    "headers",
-                    "max-early-data",
-                    "early-data-header-name",
-                    "v2ray-http-upgrade",
-                    "v2ray-http-upgrade-fast-open",
-                ],
-            )
+            || !valid_ws_options(ws)
         {
             return None;
         }
@@ -927,15 +882,6 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         push_string_option(&mut entries, "path", ws.get("path"));
         if let Some(headers) = ws.get("headers") {
             let headers = headers.as_mapping()?;
-            if headers.iter().any(|(key, value)| {
-                key.as_str()
-                    .is_none_or(|name| name.is_empty() || name.chars().any(char::is_control))
-                    || value
-                        .as_str()
-                        .is_none_or(|text| text.chars().any(char::is_control))
-            }) {
-                return None;
-            }
             if let Some(host) = headers
                 .iter()
                 .find(|(key, _)| {
@@ -962,81 +908,37 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
                 push_option(&mut entries, target, value);
             }
         }
+        push_option(&mut entries, "ws_opts", ws);
     }
     if let Some(grpc) = v.get("grpc-opts") {
         if v.get("network").and_then(Value::as_str) != Some("grpc")
-            || !optional_string(grpc.get("grpc-service-name"))
-            || !optional_string(grpc.get("grpc-mode"))
-            || !optional_string(grpc.get("grpc-user-agent"))
-            || !has_only_keys(
-                grpc,
-                &[
-                    "grpc-service-name",
-                    "grpc-mode",
-                    "grpc-user-agent",
-                    "ping-interval",
-                    "max-connections",
-                    "min-streams",
-                    "max-streams",
-                ],
-            )
-            || [
-                "ping-interval",
-                "max-connections",
-                "min-streams",
-                "max-streams",
-            ]
-            .into_iter()
-            .any(|key| {
-                grpc.get(key).is_some_and(|value| {
-                    value.as_u64().is_none_or(|number| number > u32::MAX as u64)
-                })
-            })
-            || (grpc.get("max-streams").is_some()
-                && (grpc.get("max-connections").is_some() || grpc.get("min-streams").is_some()))
+            || !valid_grpc_options(grpc)
         {
             return None;
         }
         set_transport_type(&mut entries, protocol, "grpc")?;
         push_string_option(&mut entries, "serviceName", grpc.get("grpc-service-name"));
-        push_string_option(&mut entries, "mode", grpc.get("grpc-mode"));
         push_option(&mut entries, "grpc_opts", grpc);
     }
     if let Some(h2) = v.get("h2-opts") {
-        if !optional_string(h2.get("path"))
-            || !optional_string_or_sequence(h2.get("host"))
-            || !has_only_keys(h2, &["path", "host"])
+        if v.get("network")
+            .and_then(Value::as_str)
+            .is_some_and(|network| network != "h2")
         {
             return None;
         }
+        let hosts = valid_h2_options(h2)?;
         set_transport_type(&mut entries, protocol, "http")?;
         push_string_option(&mut entries, "path", h2.get("path"));
-        if let Some(hosts) = h2.get("host") {
-            let host = match hosts {
-                Value::Sequence(values) => values
-                    .iter()
-                    .map(Value::as_str)
-                    .collect::<Option<Vec<_>>>()?
-                    .join(","),
-                Value::String(value) => value.clone(),
-                _ => return None,
-            };
-            entries.push(OptionEntry {
-                key: "host".into(),
-                value: JsonValue::String(host),
-            });
-        }
-    }
-    if let Some(upgrade) = v.get("http-upgrade-opts") {
-        if !optional_string(upgrade.get("host"))
-            || !optional_string(upgrade.get("path"))
-            || !has_only_keys(upgrade, &["host", "path"])
-        {
-            return None;
-        }
-        set_transport_type(&mut entries, protocol, "httpupgrade")?;
-        push_string_option(&mut entries, "host", upgrade.get("host"));
-        push_string_option(&mut entries, "path", upgrade.get("path"));
+        entries.push(OptionEntry {
+            key: "host".into(),
+            value: JsonValue::String(hosts.join(",")),
+        });
+        entries.push(OptionEntry {
+            key: "h2_hosts".into(),
+            value: JsonValue::Array(hosts.iter().cloned().map(JsonValue::String).collect()),
+        });
+        push_option(&mut entries, "h2_opts", h2);
     }
     if let Some(xhttp) = v.get("xhttp-opts") {
         if protocol != Protocol::Vless {
@@ -4174,7 +4076,6 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
         "ws-opts",
         "grpc-opts",
         "h2-opts",
-        "http-upgrade-opts",
         "xhttp-opts",
         "mkcp-opts",
         "mekya-opts",
