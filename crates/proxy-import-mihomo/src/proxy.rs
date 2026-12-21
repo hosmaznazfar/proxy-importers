@@ -1338,9 +1338,9 @@ fn hysteria_speed_bps(value: &str) -> u64 {
     };
     let suffix = value[digits_end..].trim_start_matches(' ');
     let (unit, measure) = match suffix.as_bytes() {
-        [measure, b'p', b's'] if matches!(measure, b'B' | b'b') => (None, *measure),
+        [measure, b'p', b's'] if matches!(*measure, b'B' | b'b') => (None, *measure),
         [unit @ (b'K' | b'M' | b'G' | b'T'), measure, b'p', b's']
-            if matches!(measure, b'B' | b'b') =>
+            if matches!(*measure, b'B' | b'b') =>
         {
             (Some(*unit), *measure)
         }
