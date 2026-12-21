@@ -731,3 +731,10 @@ Implemented source-aware validation for TLSMirror primary-key CR/LF decoding, to
 Implementation commits: `25fd8763`, `570f7e46`, `51b6d312`, `809a8aba`, `ea097a81`, `dfd82f37`.
 
 The 256-item and string-size ceilings are importer resource policy. Local focused tests, formatting, workspace tests, warning-denied Clippy and native Mihomo validation remain pending maintainer execution.
+
+
+### Mihomo TLSMirror preservation and VMess mode follow-up — 2026-12-21
+
+Fixed a silent-loss issue: validated `tlsmirror-opts` is now preserved as `tlsmirror_opts` on the imported node, including the embedded traffic generator. Expanded regression coverage for simultaneous header `value` and `values`, empty-step disablement, IPv6/port hosts, OPTIONS `*`, collection/string limits and VMess security-mode conflicts. Enforced mutual exclusivity across the full VMess security-mode set and bounded active-generator ALPN lists to 32 entries. Commits: `2af3d2cb`, `efaad056`, `38f6a83f`, `3b83d2ee`, `25f96f83`, `c9d29219`, `9ebb3e56`, `3701bb56`, `cbabd3da`, `a773837e`, `42a9410f`, `8b1dfae3`.
+
+M3 implementation is complete at code/documentation level. Maintainer-side focused tests, fmt, full workspace tests, warning-denied Clippy and native Mihomo validation are still required.
