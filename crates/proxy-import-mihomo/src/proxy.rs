@@ -1105,10 +1105,7 @@ fn valid_ech_opts(v: &Value) -> Option<()> {
     if enabled && !config.is_empty() {
         let config = config.replace('\r', "").replace('\n', "");
         STANDARD.decode(config).ok()?;
-    } else if enabled
-        && !config.is_empty()
-        && !valid_tls_name(ech.get("query-server-name"))
-    {
+    } else if enabled && !valid_tls_name(ech.get("query-server-name")) {
         return None;
     }
     Some(())
