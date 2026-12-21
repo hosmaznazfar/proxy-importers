@@ -1980,6 +1980,8 @@ mod tests {
         let parsed = parse_profile_detailed(valid).unwrap();
         assert_eq!(parsed.nodes.len(), 2);
         assert!(parsed.skipped.is_empty());
+        assert_eq!(parsed.nodes[0].option("fp").unwrap(), "chrome");
+        assert_eq!(parsed.nodes[1].option("fp").unwrap(), "chrome");
         assert!(
             parsed.nodes[0]
                 .option("plugin")
