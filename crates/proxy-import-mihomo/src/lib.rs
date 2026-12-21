@@ -2195,6 +2195,7 @@ mod tests {
             ("gost-plugin", "tls: true"),
             ("gost-plugin", "mode: quic"),
             ("gost-plugin", "mode: websocket\n      unsupported: true"),
+            ("gost-plugin", "mode: websocket\n      v2ray-http-upgrade: true"),
         ] {
             let yaml = format!(
                 "proxies:\n  - name: invalid-websocket-plugin\n    type: ss\n    server: plugin.fixture.invalid\n    port: 443\n    cipher: aes-128-gcm\n    password: synthetic-password\n    plugin: {plugin}\n    plugin-opts:\n      {fields}\n"
@@ -2203,6 +2204,17 @@ mod tests {
             assert!(parsed.nodes.is_empty(), "{plugin}: {fields}");
             assert_eq!(parsed.skipped.len(), 1, "{plugin}: {fields}");
         }
+
+        let header_lines = (0..129)
+            .map(|index| format!("        X-Header-{index}: value"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let too_many_headers = format!(
+            "proxies:\n  - name: too-many-plugin-headers\n    type: ss\n    server: plugin.fixture.invalid\n    port: 443\n    cipher: aes-128-gcm\n    password: synthetic-password\n    plugin: v2ray-plugin\n    plugin-opts:\n      mode: websocket\n      headers:\n{header_lines}\n"
+        );
+        let parsed = parse_profile_detailed(&too_many_headers).unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
 
         for plugin in ["v2ray-plugin", "gost-plugin"] {
             let yaml = format!(
