@@ -133,7 +133,7 @@ pub fn parse_proxy_url_with_warnings(
 }
 
 use proxy_import_api::{
-    DetectionResult, ImportDocument, ImportError, ImportInput, ImportOptions, Importer,
+    DetectionConfidence, DetectionResult, ImportDocument, ImportError, ImportInput, ImportOptions, Importer,
     ImporterMetadata,
 };
 use proxy_import_report::{
@@ -241,7 +241,7 @@ fn parse_v2rayn_legacy_socks(input: &str) -> Result<ProxyNode, ParseError> {
     }
     let (payload, fragment) = payload
         .split_once('#')
-        .map_or((payload, None), |parts| parts);
+        .map_or((payload, None), |(payload, fragment)| (payload, Some(fragment)));
     if payload.contains('?') || payload.is_empty() {
         return Err(ParseError::MalformedUrl);
     }
@@ -1326,7 +1326,7 @@ mod tests {
             bytes: encoded.as_bytes(),
         };
         assert_eq!(
-            ShareLinkImporter.detect(&input).certainty,
+            ShareLinkImporter.detect(&input).confidence,
             proxy_import_api::DetectionConfidence::None
         );
     }
