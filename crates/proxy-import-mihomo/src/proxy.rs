@@ -1613,10 +1613,58 @@ fn valid_wireguard_fields(v: &Value) -> Option<()> {
                 .is_none_or(|address| !valid_ip_prefix(address, Some(true)))
         })
         || v.get("udp").is_some_and(|value| !value.is_bool())
-        || v.get("mtu")
-            .is_some_and(|value| value.as_u64().is_none_or(|mtu| !(1..=65535).contains(&mtu)))
+        || v.get("mtu").is_some_and(|value| {
+            let mtu = value
+                .as_i64()
+                .or_else(|| value.as_u64().and_then(|number| i64::try_from(number).ok()));
+            mtu.is_none_or(|mtu| !(0..=65535).contains(&mtu))
+        })
+        || v.get("workers").is_some_and(|value| {
+            let workers = value
+                .as_i64()
+                .or_else(|| value.as_u64().and_then(|number| i64::try_from(number).ok()));
+            workers.is_none_or(|workers| workers < 0)
+        })
+        || v.get("persistent-keepalive").is_some_and(|value| {
+            let seconds = value
+                .as_i64()
+                .or_else(|| value.as_u64().and_then(|number| i64::try_from(number).ok()));
+            seconds.is_none_or(|seconds| !(0..=65535).contains(&seconds))
+        })
+        || v.get("refresh-server-ip-interval").is_some_and(|value| {
+            let seconds = value
+                .as_i64()
+                .or_else(|| value.as_u64().and_then(|number| i64::try_from(number).ok()));
+            seconds.is_none_or(|seconds| {
+                seconds < 0 || seconds > i64::MAX / 1_000_000_000
+            })
+        })
     {
         return None;
+    }
+    if let Some(ip_stack) = v.get("ip-stack") {
+        if !has_only_keys(ip_stack, &["mode", "congestion-controller"]) {
+            return None;
+        }
+        let mode = ip_stack
+            .get("mode")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_ascii_lowercase();
+        let congestion = ip_stack
+            .get("congestion-controller")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_ascii_lowercase();
+        if ip_stack.get("mode").is_some_and(|value| !value.is_string())
+            || ip_stack
+                .get("congestion-controller")
+                .is_some_and(|value| !value.is_string())
+            || !matches!(mode.as_str(), "" | "auto" | "mips" | "gvisor")
+            || !matches!(congestion.as_str(), "" | "cubic" | "reno" | "bbr" | "bbr3")
+        {
+            return None;
+        }
     }
     let Some(peers) = v.get("peers") else {
         let server = v.get("server")?.as_str()?;
