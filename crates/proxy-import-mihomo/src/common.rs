@@ -20,7 +20,7 @@ pub(super) fn push_option(entries: &mut Vec<OptionEntry>, key: &str, value: &Val
 }
 
 pub(super) fn push_string_option(entries: &mut Vec<OptionEntry>, key: &str, value: Option<&Value>) {
-    if let Some(value) = value {
+    if let Some(value) = value.filter(|value| !value.is_null()) {
         let value = match value {
             Value::String(_) => value.clone(),
             Value::Bool(value) => Value::String(value.to_string()),
