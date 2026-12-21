@@ -631,3 +631,18 @@ Batch-3 follow-up: the entire validated `tlsmirror-opts` mapping is now preserve
 | Unsupported fields | v1.19.34 VMess option structs contain no http-upgrade-opts or grpc-mode field | Keep unknown http-upgrade-opts opaque without setting a fake transport; reject grpc-mode as an unknown nested gRPC field | Local tests pending |
 
 Explicit null option objects and struct fields are treated as zero/default values where the upstream Go decoder does so. M4 implementation commits are recorded in the coverage plan.
+
+
+## Mihomo v1.19.34 TLS identity and client certificates — batch 5
+
+| Field/context | Upstream contract | Importer disposition | Verification |
+|---|---|---|---|
+| fingerprint | SHA-256 certificate pin: remove colon separators, trim outer whitespace, hex-decode exactly 32 bytes | Validate active pins; allow empty/null as no pin; reject malformed length/hex and browser-profile labels | Local tests pending |
+| client-fingerprint | Separate uTLS ClientHello profile; empty/none disables; random is special; remaining names are exact, case-sensitive registry keys | Match the v1.19.34 registry including modern and deprecated map entries; normalize weakly typed 360/360.0 to string 360 | Local tests pending |
+| VLESS/VMess TLS | Certificate/client fingerprints are only used when the TLS option is enabled | Dormant fields remain preserved but are not validated or projected as active TLS settings | Local tests pending |
+| Always-TLS protocols | Trojan, Hysteria, Hysteria2, TUIC, AnyTLS and TrustTunnel construct TLS | Validate their active certificate pins; validate client-fingerprint only where the source struct supports and consumes it | Local tests pending |
+| Snell / Shadowsocks | ClientFingerprint is consumed by Snell shadow-tls/restls/jls obfs modes and Shadowsocks shadow-tls/restls/jls plugins | Project fp only for active modes; preserve inactive source values without activating a TLS profile | Local tests pending |
+| Hysteria2 realm | Realm TLS is gated by RealmOpts.Enable | Validate pin and client-certificate pair only when enabled; preserve disabled options | Local tests pending |
+| XHTTP download settings | Download TLS fields are used only when DownloadSettings.TLS is true | Validate fingerprint, client-fingerprint and certificate pair only when TLS is enabled | Local tests pending |
+| Client certificate | Empty/null certificate and key mean no client certificate; one-sided material is invalid when the TLS context is active | Accept null/empty pairs, reject one-sided active pairs, do not read local paths or parse PEM | Local tests pending |
+| Hysteria2 CA fields | Hysteria2Option has no per-proxy ca or ca-str fields | Reject these unsupported fields, consistent with the Hysteria v1 source schema | Local tests pending |
