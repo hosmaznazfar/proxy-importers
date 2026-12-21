@@ -2482,6 +2482,22 @@ mod tests {
                 .any(|entry| entry.key == "amnezia-wg-option")
         );
 
+        let default_headers = r#"proxies:
+  - name: wg-awg-default-headers
+    type: wireguard
+    server: wg.fixture.invalid
+    port: 51820
+    private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    ip: 10.0.0.2/32
+    amnezia-wg-option:
+      version: 2
+      h1: "1-10"
+"#;
+        let parsed = parse_profile_detailed(default_headers).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
         let version_two = r#"proxies:
   - name: wg-awg-v2
     type: wireguard
@@ -2526,7 +2542,6 @@ mod tests {
             "version: 3\n      itime: 15",
             "version: 1\n      h1: '100-200'",
             "version: 2\n      h1: '200-100'",
-            "version: 2\n      h1: '1-10'",
             "version: 2\n      h1: '100-200'\n      h2: '150-250'",
             "version: 3\n      header-protection-key: invalid-base64!",
             "version: 3\n      content-padding-addition: '4-1'",
