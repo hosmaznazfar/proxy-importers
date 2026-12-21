@@ -1100,9 +1100,14 @@ fn valid_ech_opts(v: &Value) -> Option<()> {
     {
         return None;
     }
-    if let Some(config) = ech.get("config").and_then(Value::as_str)
+    let enabled = ech.get("enable").and_then(Value::as_bool) == Some(true);
+    let config = ech.get("config").and_then(Value::as_str).unwrap_or_default();
+    if enabled && !config.is_empty() {
+        let config = config.replace('\r', "").replace('\n', "");
+        STANDARD.decode(config).ok()?;
+    } else if enabled
         && !config.is_empty()
-        && STANDARD.decode(config).is_err()
+        && !valid_tls_name(ech.get("query-server-name"))
     {
         return None;
     }
