@@ -2562,6 +2562,76 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_amnezia_packet_generators_match_versioned_schemas() {
+        let cases = [
+            (
+                1,
+                "i1: '<b 0X1><r 1000><rc 0><rd 4><t><c>'",
+                true,
+            ),
+            (
+                2,
+                "i1: '<b 0x1><r 8><rc 4><rd 3><t><c>'",
+                true,
+            ),
+            (
+                1,
+                "i1: '<t>'\n      j1: '<b 0X0102><wt 5000>'",
+                true,
+            ),
+            (
+                3,
+                "i1: '<b 0x0102><r 8><rc 4><rd 3><t><d><ds><dz 4>'",
+                true,
+            ),
+            (3, "i1: ''", true),
+            (1, "i2: '<r 8>'", false),
+            (1, "i1: '<r 8>'\n      i3: '<r 8>'", false),
+            (1, "i1: '<c><c>'", false),
+            (1, "i1: '<t><t>'", false),
+            (1, "i1: '<wr>'", false),
+            (1, "i1: '<r -1>'", false),
+            (1, "i1: '<r 1001>'", false),
+            (1, "i1: '<wt 5001>'", false),
+            (1, "i1: '<unknown 4>'", false),
+            (1, "i1: '<b not-hex>'", false),
+            (1, "j2: '<r 8>'", false),
+            (3, "i1: '<c>'", false),
+            (3, "i1: '<wt 10>'", false),
+            (3, "i1: '<b 0X0102>'", false),
+            (3, "i1: '<b 0x1>'", false),
+            (3, "i1: '<r -1>'", false),
+            (3, "i1: '<r 4097>'", false),
+            (3, "i1: '<r 4>trailing-text'", false),
+            (
+                3,
+                "i1: '<r 1000><r 1000><r 1000><r 1000><r 1000>'",
+                false,
+            ),
+            (3, "i2: '<r 8>'", false),
+            (3, "i1: '<r 8>'\n      i3: '<r 8>'", false),
+            (3, "i1: '<r 8><unknown>'", false),
+        ];
+
+        for (version, fields, accepted) in cases {
+            let yaml = format!(
+                "proxies:\n  - name: awg-generator\n    type: wireguard\n    server: wg.fixture.invalid\n    port: 51820\n    private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n    public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n    ip: 10.0.0.2/32\n    amnezia-wg-option:\n      version: {version}\n      {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert_eq!(
+                parsed.nodes.len(),
+                usize::from(accepted),
+                "version={version}, fields={fields}"
+            );
+            assert_eq!(
+                parsed.skipped.len(),
+                usize::from(!accepted),
+                "version={version}, fields={fields}"
+            );
+        }
+    }
+
+    #[test]
     fn mihomo_wireguard_empty_peers_uses_simplified_endpoint() {
         for peers in ["[]", "null"] {
             let yaml = format!(
