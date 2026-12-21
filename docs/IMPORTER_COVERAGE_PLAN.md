@@ -428,10 +428,10 @@ Append one entry for each meaningful implementation commit. Record the repositor
 | 2026-12-20 | Step 48 | Add Mihomo `http-opts` schema validation for method/path/header types, enforce `network: http`, and preserve the structured object | `2221acd4`, `e7158d12` | Based on official transport configuration examples; destination transport behavior is not implied. Maintainer verification pending. |
 
 
-| 2026-12-20 | Step 49 | Extend Mihomo gRPC options with user-agent, ping interval and bounded connection/stream counts; enforce max-streams conflicts and require network grpc | `5431eefe`, `2f2acf03` | Based on official transport configuration docs. The complete object is preserved; no gRPC runtime behavior implied. Maintainer verification pending. |
+| 2026-12-20 | Step 49 | Extend Mihomo gRPC options with user-agent, ping interval and bounded connection/stream counts; preserve source max-connections/min-streams/max-streams precedence and require network grpc | `5431eefe`, `2f2acf03` | Based on official transport configuration docs. The complete object is preserved; max-streams is selected only when max-connections is not positive; no gRPC runtime behavior implied. Maintainer verification pending. |
 
 
-| 2026-12-20 | Step 50 | Expand Mihomo WebSocket schema: preserve arbitrary typed headers, normalize Host, validate early-data bounds and header name, and retain both HTTP-upgrade booleans | `19b4022b`, `537f7b6f` | Based on official transport configuration docs; transport negotiation is not tested. Maintainer verification pending. |
+| 2026-12-20 | Step 50 | Expand Mihomo WebSocket schema: preserve arbitrary typed headers, normalize Host, mirror path-query ed override; validate early-data bounds and header name, and retain both HTTP-upgrade booleans | `19b4022b`, `537f7b6f` | Based on official transport configuration docs; transport negotiation is not tested. Maintainer verification pending. |
 
 
 | 2026-12-20 | Step 26 | Mihomo VLESS-only XHTTP schema: typed mode, receive-buffer and headers; reject VMess XHTTP | `13f1a529`, `06e0988d`, `5f9285f9`, `4f3368dc` | Maintainer reports focused regression, structured importer tests, formatting, full workspace tests and warning-denied Clippy passed. Verified. |
@@ -2661,7 +2661,7 @@ This batch closes the explicit Step 45 nested TLSMirror traffic-generator gap ag
 | M3-06 | Step-count resource bound | Implemented; local verification pending |
 | M3-07 | Step field allowlist and optional name validation | Implemented; local verification pending |
 | M3-08 | Required non-empty request host | Implemented; local verification pending |
-| M3-09 | Domain, IPv4, bracketed IPv6 host validation | Implemented; local verification pending |
+| M3-09 | Domain, IPv4, bracketed IPv6 and IDN host validation | Implemented; local verification pending |
 | M3-10 | Host-with-port semantics and port bounds | Implemented; local verification pending |
 | M3-11 | Path type, length, control characters and origin-form constraints | Implemented; local verification pending |
 | M3-12 | OPTIONS asterisk-form request target | Implemented; local verification pending |
@@ -2690,3 +2690,45 @@ The 256-item collection limits and string-size limits are importer resource poli
 Batch 3 code commits: `25fd8763`, `570f7e46`, `51b6d312`, `809a8aba`, `ea097a81`, `dfd82f37`, `2af3d2cb`, `efaad056`, `38f6a83f`, `3b83d2ee`, `25f96f83`, `c9d29219`, `9ebb3e56`, `3701bb56`, `cbabd3da`, `a773837e`, `42a9410f`, `8b1dfae3`.
 
 The complete validated `tlsmirror-opts` object is now stored as `tlsmirror_opts` on the imported node; validation no longer silently drops it. VMess security-mode counting now rejects any combination of ShadowTLS, Restls, JLS, REALITY and TLSMirror, not only combinations involving TLSMirror. Active traffic generators also cap ALPN lists at 32 entries and TLSMirror primary-key strings at 256 bytes. These are importer limits. M3 is implementation-complete but unverified locally.
+
+
+## Mihomo-only completion batch 4 — 30 common transport checks
+
+This batch audits the v1.19.34 HTTP, HTTP/2, gRPC and WebSocket option structs and their transport construction paths. It corrects importer behavior where the source runtime has defaults or precedence rules that differ from the earlier validator.
+
+| Check | Coverage | Status |
+|---|---|---|
+| M4-01 | Empty HTTP method follows source GET default | Implemented; local verification pending |
+| M4-02 | Non-empty HTTP method must be a bounded HTTP token | Implemented; local verification pending |
+| M4-03 | HTTP path scalar and string-sequence input forms | Implemented; local verification pending |
+| M4-04 | Empty/null HTTP path list follows source / default | Implemented; local verification pending |
+| M4-05 | HTTP path count and string-size bounds | Implemented; local verification pending |
+| M4-06 | HTTP * request target is admitted only with OPTIONS | Implemented; local verification pending |
+| M4-07 | HTTP header-map count and token-name validation | Implemented; local verification pending |
+| M4-08 | HTTP header scalar and string-sequence value forms | Implemented; local verification pending |
+| M4-09 | Empty header value lists are inert; null maps/lists use source defaults | Implemented; local verification pending |
+| M4-10 | HTTP header values reject CR/LF/control injection and oversized values | Implemented; local verification pending |
+| M4-11 | HTTP Host values validate host/port syntax while allowing IDN | Implemented; local verification pending |
+| M4-12 | Preserve complete HTTP options and ordered path/header value arrays | Implemented; local verification pending |
+| M4-13 | WebSocket options require network: ws; omitted network defaults to TCP upstream | Implemented; local verification pending |
+| M4-14 | WebSocket path size/control and URL path/fragment escape validation | Implemented; local verification pending |
+| M4-15 | Parse WebSocket path-query ed override using form decoding | Implemented; local verification pending |
+| M4-16 | First ed value wins; successful override removes every ed pair | Implemented; local verification pending |
+| M4-17 | Percent-encoded ed keys/values and Go-compatible sorted query re-encoding | Implemented; local verification pending |
+| M4-18 | Invalid/empty ed values retain the original path and configured early-data fields | Implemented; local verification pending |
+| M4-19 | WebSocket header names/values, count and size validation | Implemented; local verification pending |
+| M4-20 | WebSocket Host override supports IDN and valid port forms | Implemented; local verification pending |
+| M4-21 | Early-data header name is a token; configured max-early-data is bounded | Implemented; local verification pending |
+| M4-22 | Both HTTP-upgrade flags are typed; FastOpen remains preserved even when source runtime ignores it without upgrade | Implemented; local verification pending |
+| M4-23 | Preserve full raw ws-opts while emitting normalized path/ed/eh projections | Implemented; local verification pending |
+| M4-24 | gRPC options require network: grpc | Implemented; local verification pending |
+| M4-25 | gRPC service name is bounded/control-free and retains source path semantics | Implemented; local verification pending |
+| M4-26 | gRPC user-agent is a bounded safe HTTP header value | Implemented; local verification pending |
+| M4-27 | Ping interval is bounded to a safe unsigned seconds range before duration conversion | Implemented; local verification pending |
+| M4-28 | Max-connections/min-streams/max-streams may coexist; preserve source runtime precedence | Implemented; local verification pending |
+| M4-29 | Reject unsupported grpc-mode; archive http-upgrade-opts without inventing a Mihomo transport | Implemented; local verification pending |
+| M4-30 | Require network: h2; preserve H2 host list/order, apply www.example.com empty-list default and validate path | Implemented; local verification pending |
+
+Explicit null values for these struct fields are treated as their Go zero values where the source does so. The complete raw HTTP/WS/gRPC/H2 option objects are retained, while normalized projections omit null scalar values. Batch 4 implementation commits: 342db88d, 303010bf, bca12e39, 2f36aad5, e6d7b5ba, 9cbca7a0, 14b9483b, a943ce5a, 1f62dd4e, 268d463e, 887ec344, 866bd7f1, 739ca3c3, 5ecb4b54, ed56acd9, 414f6546, 23fb5a44, c3ebfa2d, 9a8393a5, 7e1fdcb3, 15c39f77, 6b33d68e, 24e3684a, 87cc6600.
+
+M4 implementation is complete at code/documentation level. Focused tests, fmt, full workspace tests, warning-denied Clippy and native Mihomo validation remain pending maintainer execution.
