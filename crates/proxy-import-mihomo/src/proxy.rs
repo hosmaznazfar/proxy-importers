@@ -885,7 +885,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
                 });
                 entries.push(OptionEntry {
                     key: "ed".into(),
-                    value: JsonValue::Number(early_data.into()),
+                    value: JsonValue::String(early_data.to_string()),
                 });
                 entries.push(OptionEntry {
                     key: "eh".into(),
@@ -922,7 +922,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
                 "v2ray-http-upgrade-fast-open",
             ),
         ] {
-            if let Some(value) = ws.get(source) {
+            if let Some(value) = ws.get(source).filter(|value| !value.is_null()) {
                 push_option(&mut entries, target, value);
             }
         }
