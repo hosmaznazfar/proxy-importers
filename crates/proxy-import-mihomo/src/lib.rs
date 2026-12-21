@@ -1517,7 +1517,7 @@ mod tests {
     uuid: synthetic-id
     tls: true
     reality-opts:
-      public-key: synthetic-public-key
+      public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
       short-id: a1b2
       support-x25519mlkem768: true
     ech-opts:
@@ -1540,6 +1540,8 @@ mod tests {
         assert!(ech.is_some());
 
         for fields in [
+            "public-key: invalid-base64!",
+            "public-key: AQID",
             "support-x25519mlkem768: yes",
             "support-x25519mlkem768: 1",
             "short-id: xyz",
@@ -1548,7 +1550,7 @@ mod tests {
             "unknown: true",
         ] {
             let yaml = format!(
-                "proxies:\n  - name: invalid-reality\n    type: vless\n    server: reality.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    reality-opts:\n      public-key: synthetic-public-key\n      {fields}\n"
+                "proxies:\n  - name: invalid-reality\n    type: vless\n    server: reality.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    reality-opts:\n      public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n      {fields}\n"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert!(parsed.nodes.is_empty(), "{fields}");
@@ -1791,7 +1793,7 @@ mod tests {
         servername: download.fixture.invalid
         client-fingerprint: chrome
         reality-opts:
-          public-key: synthetic-public-key
+          public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
           short-id: a1b2
           servername: download.fixture.invalid
           support-x25519mlkem768: true
@@ -2084,7 +2086,7 @@ mod tests {
     server: wg.fixture.invalid
     port: 51820
     private-key: synthetic-private-key
-    public-key: synthetic-public-key
+    public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
     ip: 10.0.0.2/32
     remote-dns-resolve: true
     dns: [1.1.1.1, tls://1.0.0.1]
@@ -2108,7 +2110,7 @@ mod tests {
             "dns: []",
         ] {
             let yaml = format!(
-                "proxies:\n  - name: invalid-wg-dns\n    type: wireguard\n    server: wg.fixture.invalid\n    port: 51820\n    private-key: synthetic-private-key\n    public-key: synthetic-public-key\n    ip: 10.0.0.2/32\n    {fields}\n"
+                "proxies:\n  - name: invalid-wg-dns\n    type: wireguard\n    server: wg.fixture.invalid\n    port: 51820\n    private-key: synthetic-private-key\n    public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n    ip: 10.0.0.2/32\n    {fields}\n"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert!(parsed.nodes.is_empty(), "{fields}");
