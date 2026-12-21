@@ -3869,7 +3869,11 @@ fn valid_xhttp_download_settings(value: &Value) -> Option<()> {
     ] {
         if value.get(key).is_some_and(|item| {
             !item.is_string()
-                && !((key == "fingerprint" || key == "client-fingerprint") && item.is_null())
+                && !(key == "fingerprint" && item.is_null())
+                && !(key == "client-fingerprint"
+                    && (item.is_null()
+                        || item.as_u64() == Some(360)
+                        || item.as_f64() == Some(360.0)))
         }) {
             return None;
         }
