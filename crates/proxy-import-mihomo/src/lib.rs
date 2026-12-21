@@ -868,7 +868,7 @@ mod tests {
     server: ssh-key.fixture.invalid
     port: 22
     username: synthetic-user
-    private-key: synthetic-private-key
+    private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
     private-key-passphrase: synthetic-passphrase
 "#;
         let parsed = parse_profile_detailed(valid).unwrap();
@@ -1368,17 +1368,17 @@ mod tests {
     type: wireguard
     ip: 10.0.0.2/32
     ipv6: fd00::2/128
-    private-key: synthetic-private-key
+    private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
     peers:
       - server: peer-one.fixture.invalid
         port: 51820
-        public-key: synthetic-peer-one
+        public-key: AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=
         allowed-ips: [0.0.0.0/1, 128.0.0.0/1]
-        pre-shared-key: synthetic-psk-one
+        pre-shared-key: AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=
         reserved: [1, 2, 3]
       - server: peer-two.fixture.invalid
         port: 51821
-        public-key: synthetic-peer-two
+        public-key: AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=
         allowed-ips: [2000::/3]
         reserved: AQID
     udp: true
@@ -1391,7 +1391,7 @@ mod tests {
         assert_eq!(parsed.nodes[0].port, 51820);
         assert_eq!(
             parsed.nodes[0].identity.as_ref().unwrap().expose(),
-            "synthetic-peer-one"
+            "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
         );
         let peers = parsed.nodes[0]
             .option_entries
@@ -1418,7 +1418,7 @@ mod tests {
             let public_key = if peer_fields.starts_with("public-key:") {
                 ""
             } else {
-                "        public-key: synthetic-peer\n"
+                "        public-key: AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=\n"
             };
             let allowed_ips = if peer_fields.starts_with("allowed-ips:") {
                 ""
@@ -1426,7 +1426,7 @@ mod tests {
                 "        allowed-ips: [0.0.0.0/0]\n"
             };
             let yaml = format!(
-                "proxies:\n  - name: invalid-wg\n    type: wireguard\n    ip: 10.0.0.2/32\n    private-key: synthetic-private-key\n    peers:\n      - server: peer.fixture.invalid\n{port}{public_key}{allowed_ips}        {peer_fields}\n"
+                "proxies:\n  - name: invalid-wg\n    type: wireguard\n    ip: 10.0.0.2/32\n    private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n    peers:\n      - server: peer.fixture.invalid\n{port}{public_key}{allowed_ips}        {peer_fields}\n"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert!(parsed.nodes.is_empty(), "{peer_fields}");
@@ -1437,15 +1437,15 @@ mod tests {
   - name: duplicate-wg-routes
     type: wireguard
     ip: 10.0.0.2/32
-    private-key: synthetic-private-key
+    private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
     peers:
       - server: peer-one.fixture.invalid
         port: 51820
-        public-key: synthetic-peer-one
+        public-key: AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=
         allowed-ips: [0.0.0.0/0]
       - server: peer-two.fixture.invalid
         port: 51821
-        public-key: synthetic-peer-two
+        public-key: AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=
         allowed-ips: [0.0.0.0/0]
 "#;
         let parsed = parse_profile_detailed(duplicate).unwrap();
@@ -1989,7 +1989,7 @@ mod tests {
         name-cert-verify: download.fixture.invalid
         fingerprint: chrome
         certificate: synthetic-certificate
-        private-key: synthetic-private-key
+        private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
         servername: download.fixture.invalid
         client-fingerprint: chrome
         reality-opts:
@@ -2285,7 +2285,7 @@ mod tests {
     type: wireguard
     server: wg.fixture.invalid
     port: 51820
-    private-key: synthetic-private-key
+    private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
     public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
     ip: 10.0.0.2/32
     remote-dns-resolve: true
@@ -2310,7 +2310,7 @@ mod tests {
             "dns: []",
         ] {
             let yaml = format!(
-                "proxies:\n  - name: invalid-wg-dns\n    type: wireguard\n    server: wg.fixture.invalid\n    port: 51820\n    private-key: synthetic-private-key\n    public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n    ip: 10.0.0.2/32\n    {fields}\n"
+                "proxies:\n  - name: invalid-wg-dns\n    type: wireguard\n    server: wg.fixture.invalid\n    port: 51820\n    private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n    public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n    ip: 10.0.0.2/32\n    {fields}\n"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert!(parsed.nodes.is_empty(), "{fields}");
@@ -3219,7 +3219,7 @@ mod tests {
                 "    ip: 10.0.0.2/32\n"
             };
             let yaml = format!(
-                "proxies:\n  - name: invalid-wg-address\n    type: wireguard\n{interface_ip}    private-key: synthetic-private-key\n    peers:\n      - server: peer.fixture.invalid\n        port: 51820\n        public-key: synthetic-peer\n        allowed-ips: [0.0.0.0/0]\n    {fields}\n"
+                "proxies:\n  - name: invalid-wg-address\n    type: wireguard\n{interface_ip}    private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n    peers:\n      - server: peer.fixture.invalid\n        port: 51820\n        public-key: AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=\n        allowed-ips: [0.0.0.0/0]\n    {fields}\n"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert!(parsed.nodes.is_empty(), "{fields}");
@@ -3228,7 +3228,7 @@ mod tests {
 
         for allowed in ["not-a-cidr", "10.0.0.0/33", "2001:db8::/129", "10.0.0.0/x"] {
             let yaml = format!(
-                "proxies:\n  - name: invalid-wg-route\n    type: wireguard\n    ip: 10.0.0.2/32\n    private-key: synthetic-private-key\n    peers:\n      - server: peer.fixture.invalid\n        port: 51820\n        public-key: synthetic-peer\n        allowed-ips: [{allowed}]\n"
+                "proxies:\n  - name: invalid-wg-route\n    type: wireguard\n    ip: 10.0.0.2/32\n    private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n    peers:\n      - server: peer.fixture.invalid\n        port: 51820\n        public-key: AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=\n        allowed-ips: [{allowed}]\n"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert!(parsed.nodes.is_empty(), "{allowed}");
