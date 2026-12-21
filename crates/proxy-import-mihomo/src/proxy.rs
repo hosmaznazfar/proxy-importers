@@ -1882,6 +1882,9 @@ fn valid_wireguard_simple(v: &Value) -> Option<()> {
             .and_then(Value::as_str)
             .is_none_or(|key| !valid_wireguard_key(key))
         || v.get("allowed-ips").is_some_and(|value| parse_allowed_ip_list(value).is_none())
+        || v
+            .get("reserved")
+            .is_some_and(|reserved| !valid_wireguard_reserved(reserved))
     {
         return None;
     }
@@ -1898,12 +1901,6 @@ fn valid_wireguard_simple(v: &Value) -> Option<()> {
 fn valid_wireguard_fields(v: &Value) -> Option<()> {
     if let Some(amnezia) = v.get("amnezia-wg-option").filter(|value| !value.is_null()) {
         valid_amnezia_wg_option(amnezia)?;
-    }
-    if v
-        .get("reserved")
-        .is_some_and(|reserved| !valid_wireguard_reserved(reserved))
-    {
-        return None;
     }
     if v
         .get("private-key")
