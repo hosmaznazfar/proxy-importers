@@ -596,6 +596,25 @@ mod tests {
     }
 
     #[test]
+    fn rejects_npvs_kdf_work_above_the_local_limit_before_password_derivation() {
+        let mut file = gen2_fixture();
+        let header_len = read_u32(&file, 5).unwrap() as usize;
+        assert!(header_len >= 53);
+        let iterations_offset = 9 + 53;
+        file[iterations_offset..iterations_offset + 4]
+            .copy_from_slice(&(MAX_ITERATIONS + 1).to_be_bytes());
+        assert!(matches!(
+            supports_creator_password(&file),
+            Err(ImportError::ResourceLimitExceeded(_))
+        ));
+        assert!(matches!(
+            pbkdf2_key(PASSWORD, &[1u8; 16], MAX_ITERATIONS + 1),
+            Err(ImportError::ResourceLimitExceeded(_))
+        ));
+        assert!(pbkdf2_key(PASSWORD, &[1u8; 16], 0).is_err());
+    }
+
+    #[test]
     fn gen1_creator_passphrase_decrypts_authenticated_config_and_rejects_wrong_password() {
         let file = gen1_fixture();
         assert_eq!(
