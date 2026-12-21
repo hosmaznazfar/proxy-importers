@@ -2645,3 +2645,43 @@ The numeric implementation was tightened after checking the exact UAPI paths:
 - Target-specific segment sizes are taken from the pinned dependency's build-tagged constants; boundary tests calculate limits for the actual Rust test target.
 
 Follow-up commits: `af304ded`, `3d7216ba`, `a7621a19`, `f2bfe5d2`, `e8f77d75`, `7791f283`. M2 remains locally unverified.
+
+
+## Mihomo-only completion batch 3 — 30 TLSMirror traffic-generator checks
+
+This batch closes the explicit Step 45 nested TLSMirror traffic-generator gap against Mihomo v1.19.34. The pinned source is `adapter/outbound/tlsmirror.go`, `adapter/outbound/vmess.go`, and `transport/tlsmirror/{config,traffic,conn}.go`.
+
+| Check | Coverage | Status |
+|---|---|---|
+| M3-01 | TLSMirror primary-key standard Base64 CR/LF compatibility and exact 32-byte length | Implemented; local verification pending |
+| M3-02 | Top-level defer time fields as unsigned 64-bit nanoseconds | Implemented; local verification pending |
+| M3-03 | Top-level time maximum-duration and addition-overflow safety | Implemented; local verification pending |
+| M3-04 | Embedded traffic generator object/steps schema and unknown-key rejection | Implemented; local verification pending |
+| M3-05 | Missing/empty steps disable the generator without imposing carrier ALPN constraints | Implemented; local verification pending |
+| M3-06 | Step-count resource bound | Implemented; local verification pending |
+| M3-07 | Step field allowlist and optional name validation | Implemented; local verification pending |
+| M3-08 | Required non-empty request host | Implemented; local verification pending |
+| M3-09 | Domain, IPv4, bracketed IPv6 host validation | Implemented; local verification pending |
+| M3-10 | Host-with-port semantics and port bounds | Implemented; local verification pending |
+| M3-11 | Path type, length, control characters and origin-form constraints | Implemented; local verification pending |
+| M3-12 | OPTIONS asterisk-form request target | Implemented; local verification pending |
+| M3-13 | HTTP method token validation and empty-method default | Implemented; local verification pending |
+| M3-14 | Header-list shape and count bound | Implemented; local verification pending |
+| M3-15 | Header item allowlist and HTTP token names | Implemented; local verification pending |
+| M3-16 | Single-value and multi-value header shapes | Implemented; local verification pending |
+| M3-17 | Header value control-character/injection rejection | Implemented; local verification pending |
+| M3-18 | Preserve simultaneous value and values fields and header order | Covered by typed model preservation; local verification pending |
+| M3-19 | Connection-ready, connection-recall-exit and H2 download flags as booleans | Implemented; local verification pending |
+| M3-20 | Per-step wait-time schema and duration overflow | Implemented; local verification pending |
+| M3-21 | Next-step sequence shape and candidate-count bound | Implemented; local verification pending |
+| M3-22 | Candidate field allowlist | Implemented; local verification pending |
+| M3-23 | Positive int32 candidate weights | Implemented; local verification pending |
+| M3-24 | int32 total-weight overflow prevention | Implemented; local verification pending |
+| M3-25 | Zero-based goto-location bounds | Implemented; local verification pending |
+| M3-26 | Sequential fallback, valid self-loop and empty next-step behavior | Covered by source-compatible acceptance; local verification pending |
+| M3-27 | Carrier ALPN restricted to empty, h2 or http/1.1 when steps are active | Implemented; local verification pending |
+| M3-28 | Resolve effective ALPN from top-level or nested TLS options | Implemented; local verification pending |
+| M3-29 | TLSMirror mutual exclusion with ShadowTLS, Restls, JLS and REALITY | Implemented; local verification pending |
+| M3-30 | Resource ceilings for steps, headers, header values, candidates and string sizes | Implemented; local verification pending |
+
+The 256-item collection limits and string-size limits are importer resource policy, not upstream schema maxima. The runtime accepts empty `steps` by building no traffic generator. A configured generator only supports the selected ALPN values `h2`, `http/1.1`, or no ALPN; other negotiated protocols make the runtime transport fail. Weighted candidates must be positive and target an existing zero-based step. All M3 changes await maintainer-side focused tests, formatting, workspace tests, warning-denied Clippy and native Mihomo validation.
