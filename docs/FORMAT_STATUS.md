@@ -661,3 +661,8 @@ The latest local compiler feedback was addressed without changing format accepta
 ### 2026-12-21 URI and Clippy maintainer follow-up
 
 URI regression assertions now distinguish original query entries from appended normalized options, preserving repeated source values and order. Realm alias fixtures include their required path and auth field; explicit Hysteria `insecure=0` remains source-preserved. Shadowsocks repeated-plugin tests now inspect source plugin entries independently of derived plugin metadata. Clippy cleanup covers share-link imports/patterns, sing-box validation expressions and the SIP008 test borrow. Commits: 701da90e, eb7b830e, 90eeee0b, ac88fc11, 22d21716, 3faab92a. Awaiting maintainer verification; this does not change the documented coverage boundary or imply runtime compatibility.
+
+
+### 2026-12-21 URI path preservation correction
+
+Authority-only URLs were incorrectly treated as carrying a root path because `url::Url::path()` canonicalizes the missing component to `/`. The parser now extracts the source path from the original URI, preserving non-root path spelling and percent-encoding while omitting absent/root paths. Added an explicit-root regression alongside the authority-only assertion. Commits: `7c0fa039` and `c30e37d4`. Awaiting maintainer verification.
