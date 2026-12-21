@@ -2670,7 +2670,7 @@ This batch closes the explicit Step 45 nested TLSMirror traffic-generator gap ag
 | M3-15 | Header item allowlist and HTTP token names | Implemented; local verification pending |
 | M3-16 | Single-value and multi-value header shapes | Implemented; local verification pending |
 | M3-17 | Header value control-character/injection rejection | Implemented; local verification pending |
-| M3-18 | Preserve simultaneous value and values fields and header order | Covered by typed model preservation; local verification pending |
+| M3-18 | Preserve the complete TLSMirror object, simultaneous value/values fields and header order in the imported node | Implemented; local verification pending |
 | M3-19 | Connection-ready, connection-recall-exit and H2 download flags as booleans | Implemented; local verification pending |
 | M3-20 | Per-step wait-time schema and duration overflow | Implemented; local verification pending |
 | M3-21 | Next-step sequence shape and candidate-count bound | Implemented; local verification pending |
@@ -2681,7 +2681,12 @@ This batch closes the explicit Step 45 nested TLSMirror traffic-generator gap ag
 | M3-26 | Sequential fallback, valid self-loop and empty next-step behavior | Covered by source-compatible acceptance; local verification pending |
 | M3-27 | Carrier ALPN restricted to empty, h2 or http/1.1 when steps are active | Implemented; local verification pending |
 | M3-28 | Resolve effective ALPN from top-level or nested TLS options | Implemented; local verification pending |
-| M3-29 | TLSMirror mutual exclusion with ShadowTLS, Restls, JLS and REALITY | Implemented; local verification pending |
-| M3-30 | Resource ceilings for steps, headers, header values, candidates and string sizes | Implemented; local verification pending |
+| M3-29 | VMess security-mode exclusivity across ShadowTLS, Restls, JLS, REALITY and TLSMirror | Implemented; local verification pending |
+| M3-30 | Resource ceilings for steps, headers, header values, candidates, ALPN entries and nested strings | Implemented; local verification pending |
 
 The 256-item collection limits and string-size limits are importer resource policy, not upstream schema maxima. The runtime accepts empty `steps` by building no traffic generator. A configured generator only supports the selected ALPN values `h2`, `http/1.1`, or no ALPN; other negotiated protocols make the runtime transport fail. Weighted candidates must be positive and target an existing zero-based step. All M3 changes await maintainer-side focused tests, formatting, workspace tests, warning-denied Clippy and native Mihomo validation.
+
+
+Batch 3 code commits: `25fd8763`, `570f7e46`, `51b6d312`, `809a8aba`, `ea097a81`, `dfd82f37`, `2af3d2cb`, `efaad056`, `38f6a83f`, `3b83d2ee`, `25f96f83`, `c9d29219`, `9ebb3e56`, `3701bb56`, `cbabd3da`, `a773837e`, `42a9410f`, `8b1dfae3`.
+
+The complete validated `tlsmirror-opts` object is now stored as `tlsmirror_opts` on the imported node; validation no longer silently drops it. VMess security-mode counting now rejects any combination of ShadowTLS, Restls, JLS, REALITY and TLSMirror, not only combinations involving TLSMirror. Active traffic generators also cap ALPN lists at 32 entries and TLSMirror primary-key strings at 256 bytes. These are importer limits. M3 is implementation-complete but unverified locally.
