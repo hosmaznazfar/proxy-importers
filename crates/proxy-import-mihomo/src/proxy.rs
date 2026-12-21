@@ -1059,6 +1059,7 @@ fn parse_port(value: &Value) -> Option<u16> {
 
 fn valid_port_ranges(value: &str) -> bool {
     !value.is_empty()
+        && value.len() <= 4096
         && value.split(',').all(|range| {
             if range.is_empty() {
                 return false;
