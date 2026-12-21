@@ -4227,6 +4227,7 @@ mod tests {
             ("android", "android", Some("android")),
             ("edge", "edge", Some("edge")),
             ("360", "360", Some("360")),
+            ("float-360", "360.0", Some("360")),
             ("qq", "qq", Some("qq")),
             ("random", "random", Some("random")),
             ("chrome120", "chrome120", Some("chrome120")),
