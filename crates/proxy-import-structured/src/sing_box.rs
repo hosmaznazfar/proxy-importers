@@ -3591,7 +3591,7 @@ fn valid_singbox_http_client_options(value: Option<&Value>) -> bool {
     (match version {
         1 => !has_http2_fields && !has_quic_fields,
         2 => !has_quic_fields,
-        3 => true,
+        3 => !has_http2_fields,
         _ => false,
     }) && if value.get("engine").and_then(Value::as_str) == Some("apple") {
         value.get("version").is_none()
