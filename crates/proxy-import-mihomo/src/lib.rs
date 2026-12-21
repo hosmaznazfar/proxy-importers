@@ -2286,7 +2286,7 @@ mod tests {
     server: wg.fixture.invalid
     port: 51820
     private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
-    public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+    public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
     ip: 10.0.0.2/32
     remote-dns-resolve: true
     dns: [1.1.1.1, tls://1.0.0.1]
