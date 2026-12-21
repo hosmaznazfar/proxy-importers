@@ -133,10 +133,136 @@ fn valid_mekya_options(value: &Value) -> Option<()> {
     Some(())
 }
 
+fn valid_mihomo_websocket_plugin_options(options: &Value, v2ray: bool) -> Option<()> {
+    let allowed = if v2ray {
+        &[
+            "mode",
+            "tls",
+            "host",
+            "path",
+            "mux",
+            "headers",
+            "fingerprint",
+            "certificate",
+            "private-key",
+            "skip-cert-verify",
+            "name-cert-verify",
+            "ech-opts",
+            "v2ray-http-upgrade",
+            "v2ray-http-upgrade-fast-open",
+        ][..]
+    } else {
+        &[
+            "mode",
+            "tls",
+            "host",
+            "path",
+            "mux",
+            "headers",
+            "fingerprint",
+            "certificate",
+            "private-key",
+            "skip-cert-verify",
+            "name-cert-verify",
+            "ech-opts",
+        ][..]
+    };
+    if options.as_mapping().is_none() || !has_only_keys(options, allowed) {
+        return None;
+    }
+    if options.get("mode").and_then(Value::as_str) != Some("websocket") {
+        return None;
+    }
+    for key in [
+        "tls",
+        "mux",
+        "skip-cert-verify",
+        "v2ray-http-upgrade",
+        "v2ray-http-upgrade-fast-open",
+    ] {
+        if options
+            .get(key)
+            .is_some_and(|value| !value.is_null() && !value.is_bool())
+        {
+            return None;
+        }
+    }
+    for key in [
+        "host",
+        "path",
+        "fingerprint",
+        "certificate",
+        "private-key",
+        "name-cert-verify",
+    ] {
+        if options
+            .get(key)
+            .is_some_and(|value| !value.is_null() && !value.is_string())
+        {
+            return None;
+        }
+    }
+    let host = options
+        .get("host")
+        .and_then(Value::as_str)
+        .unwrap_or("bing.com");
+    let path = options
+        .get("path")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    if host.is_empty()
+        || !valid_http_host_header(host)
+        || !valid_http_request_path(path, "GET")
+    {
+        return None;
+    }
+    if let Some(headers) = options.get("headers").filter(|value| !value.is_null()) {
+        let headers = headers.as_mapping()?;
+        if headers.len() > 128 {
+            return None;
+        }
+        let mut total_bytes = 0usize;
+        for (name, value) in headers {
+            let name = name.as_str()?;
+            let value = value.as_str().or_else(|| value.is_null().then_some(""))?;
+            if !valid_http_token(name)
+                || value.len() > 8192
+                || !valid_http_header_value(value)
+            {
+                return None;
+            }
+            total_bytes = total_bytes.checked_add(name.len() + value.len())?;
+            if total_bytes > 32_768 {
+                return None;
+            }
+        }
+    }
+    valid_ech_opts_shape(options)?;
+    let tls = options.get("tls").and_then(Value::as_bool) == Some(true);
+    if tls {
+        if !valid_tls_certificate_fingerprint(options.get("fingerprint"))
+            || valid_client_certificate_pair(options).is_none()
+            || !valid_tls_name(options.get("name-cert-verify"))
+        {
+            return None;
+        }
+        if options
+            .get("ech-opts")
+            .is_some_and(|value| !value.is_null())
+        {
+            valid_ech_opts(options)?;
+        }
+    }
+    Some(())
+}
+
 fn mihomo_plugin_option(v: &Value) -> Option<OptionEntry> {
     let plugin = v.get("plugin")?.as_str()?;
     let options = v.get("plugin-opts");
     let Some(options) = options else {
+        if matches!(plugin, "v2ray-plugin" | "gost-plugin") {
+            return None;
+        }
         return Some(OptionEntry {
             key: "plugin".into(),
             value: JsonValue::String(plugin.into()),
@@ -273,41 +399,34 @@ fn mihomo_plugin_option(v: &Value) -> Option<OptionEntry> {
             }
             value
         }
-        "v2ray-plugin" => {
-            if !options.keys().all(|key| {
-                key.as_str()
-                    .is_some_and(|key| ["mode", "tls", "host", "path", "mux"].contains(&key))
-            }) {
-                return None;
-            }
-            let mode = options
-                .get(Value::String("mode".into()))
+        "v2ray-plugin" | "gost-plugin" => {
+            let v2ray = plugin == "v2ray-plugin";
+            valid_mihomo_websocket_plugin_options(&Value::Mapping(options.clone()), v2ray)?;
+            let host = options
+                .get(Value::String("host".into()))
                 .and_then(Value::as_str)
-                .unwrap_or("websocket");
-            if mode != "websocket" {
-                return None;
-            }
-            let mut value = "v2ray-plugin;mode=websocket".to_owned();
-            if let Some(tls) = options.get(Value::String("tls".into()))
-                && tls.as_bool()?
-            {
+                .unwrap_or("bing.com");
+            let path = options
+                .get(Value::String("path".into()))
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            let mux = options
+                .get(Value::String("mux".into()))
+                .and_then(Value::as_bool)
+                .unwrap_or(true);
+            let tls = options
+                .get(Value::String("tls".into()))
+                .and_then(Value::as_bool)
+                == Some(true);
+            let mut value = format!("{plugin};mode=websocket");
+            if tls {
                 value.push_str(";tls");
             }
-            for key in ["host", "path"] {
-                if let Some(item) = options.get(Value::String(key.into())) {
-                    let item = item.as_str()?;
-                    if item
-                        .chars()
-                        .any(|ch| ch.is_control() || ch == ';' || ch == '\\')
-                    {
-                        return None;
-                    }
-                    value.push_str(&format!(";{key}={item}"));
-                }
+            value.push_str(&format!(";host={host}"));
+            if !path.is_empty() {
+                value.push_str(&format!(";path={path}"));
             }
-            if let Some(mux) = options.get(Value::String("mux".into())) {
-                value.push_str(&format!(";mux={}", mux.as_bool()?));
-            }
+            value.push_str(&format!(";mux={mux}"));
             value
         }
         _ => return None,
