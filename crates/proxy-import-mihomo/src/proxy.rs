@@ -1694,7 +1694,7 @@ fn valid_http_request_path(value: &str, method: &str) -> bool {
             || (value == "*" && method == "OPTIONS"))
 }
 
-fn decode_form_component(value: &str) -> Option<String> {
+fn decode_form_component(value: &str) -> Option<Vec<u8>> {
     let bytes = value.as_bytes();
     let mut decoded = Vec::with_capacity(bytes.len());
     let mut index = 0;
@@ -1719,14 +1719,14 @@ fn decode_form_component(value: &str) -> Option<String> {
             }
         }
     }
-    String::from_utf8(decoded).ok()
+    Some(decoded)
 }
 
-fn encode_form_component(value: &str) -> String {
+fn encode_form_component(value: &[u8]) -> String {
     use std::fmt::Write as _;
 
     let mut encoded = String::with_capacity(value.len());
-    for byte in value.bytes() {
+    for byte in value.iter().copied() {
         if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~') {
             encoded.push(char::from(byte));
         } else if byte == b' ' {
@@ -1744,15 +1744,19 @@ fn ws_path_early_data_override(path: &str) -> Option<(String, i64)> {
         .map_or((path, ""), |(before, after)| (before, after));
     let (path_part, query) = without_fragment.split_once('?')?;
     let mut first_early_data = None;
-    let mut remaining_pairs = BTreeMap::<String, Vec<String>>::new();
+    let mut remaining_pairs = BTreeMap::<Vec<u8>, Vec<Vec<u8>>>::new();
     for pair in query.split('&').filter(|pair| !pair.is_empty()) {
         if pair.contains(';') {
-            return None;
+            continue;
         }
         let (raw_key, raw_value) = pair.split_once('=').unwrap_or((pair, ""));
-        let key = decode_form_component(raw_key)?;
-        let value = decode_form_component(raw_value)?;
-        if key == "ed" {
+        let Some(key) = decode_form_component(raw_key) else {
+            continue;
+        };
+        let Some(value) = decode_form_component(raw_value) else {
+            continue;
+        };
+        if key == b"ed" {
             if first_early_data.is_none() {
                 first_early_data = Some(value);
             }
@@ -1764,13 +1768,17 @@ fn ws_path_early_data_override(path: &str) -> Option<(String, i64)> {
     if early_data.is_empty() {
         return None;
     }
-    let early_data = early_data.parse::<i64>().ok()?;
+    let early_data = std::str::from_utf8(&early_data).ok()?.parse::<i64>().ok()?;
     let encoded_query = remaining_pairs
         .into_iter()
         .flat_map(|(key, values)| {
-            values
-                .into_iter()
-                .map(move |value| format!("{}={}", encode_form_component(&key), encode_form_component(&value)))
+            values.into_iter().map(move |value| {
+                format!(
+                    "{}={}",
+                    encode_form_component(&key),
+                    encode_form_component(&value)
+                )
+            })
         })
         .collect::<Vec<_>>()
         .join("&");
