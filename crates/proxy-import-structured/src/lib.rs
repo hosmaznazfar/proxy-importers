@@ -3319,6 +3319,10 @@ mod tests {
             r#"{"outbounds":[],"services":[{"type":"ocm"}]}"#,
             r#"{"outbounds":[],"services":[{"type":"api","tag":1}]}"#,
             r#"{"outbounds":[],"services":[{"type":"api","tag":"api","unexpected":true}]}"#,
+            r#"{"outbounds":[],"services":[{"type":"api","tag":"api","listen":7}]}"#,
+            r#"{"outbounds":[],"services":[{"type":"resolved","tag":"resolved","listen_port":70000}]}"#,
+            r#"{"outbounds":[],"services":[{"type":"ssm-api","tag":"ssm","servers":{"/":7}}]}"#,
+            r#"{"outbounds":[],"services":[{"type":"api","tag":"duplicate"},{"type":"resolved","tag":"duplicate"}]}"#,
         ] {
             let input = ImportInput {
                 name: Some("invalid-sing-box-services.json"),
@@ -3564,6 +3568,7 @@ mod tests {
             r#"{"type":"acme","domain":"example.invalid","dns01_challenge":{"provider":"unknown"}}"#,
             r#"{"type":"acme","domain":"example.invalid","dns01_challenge":{"provider":"cloudflare","api_token":true}}"#,
             r#"{"type":"acme","domain":"example.invalid","dns01_challenge":{"provider":"alidns","api_token":"wrong-provider-field"}}"#,
+            r#"{"type":"acme","domain":"example.invalid","dns01_challenge":{"provider":"cloudflare","api_token":"token","propagation_timeout":"-2"}}"#,
             r#"{"type":"acme","domain":"example.invalid","http_client":{"version":2,"initial_packet_size":1200}}"#,
             r#"{"type":"acme","domain":"example.invalid","http_client":{"version":1,"idle_timeout":"1s"}}"#,
             r#"{"type":"acme","domain":"example.invalid","http_client":{"engine":"apple","version":2}}"#,
