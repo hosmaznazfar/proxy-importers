@@ -2945,13 +2945,13 @@ mod tests {
     uuid: synthetic-id
     network: ws
     ws-opts:
-      path: /socket?ed=4096
+      path: /socket?token=abc&ed=4096&ed=1024#fragment
       headers:
         Host: ws.fixture.invalid
         User-Agent: synthetic-agent
         X-Custom: value
       max-early-data: 2048
-      early-data-header-name: Sec-WebSocket-Protocol
+      early-data-header-name: X-Custom-Early
       v2ray-http-upgrade: true
       v2ray-http-upgrade-fast-open: false
 "#;
@@ -2966,11 +2966,23 @@ mod tests {
         );
         assert_eq!(
             parsed.nodes[0].option("ws_opts").unwrap()["path"],
-            "/socket?ed=4096"
+            "/socket?token=abc&ed=4096&ed=1024#fragment"
         );
         assert_eq!(
             parsed.nodes[0].option("ws_opts").unwrap()["max-early-data"],
             2048
+        );
+        assert_eq!(
+            parsed.nodes[0].option("path").and_then(serde_json::Value::as_str),
+            Some("/socket?token=abc#fragment")
+        );
+        assert_eq!(
+            parsed.nodes[0].option("ed").and_then(serde_json::Value::as_i64),
+            Some(4096)
+        );
+        assert_eq!(
+            parsed.nodes[0].option("eh").and_then(serde_json::Value::as_str),
+            Some("Sec-WebSocket-Protocol")
         );
         assert_eq!(
             parsed.nodes[0].option("ws_headers").unwrap()["User-Agent"],
