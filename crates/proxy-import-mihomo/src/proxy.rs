@@ -583,15 +583,8 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         || (!matches!(
             protocol,
             Protocol::WireGuard | Protocol::Ssh | Protocol::Masque
-        ) && (v.get("certificate").is_some_and(|value| !value.is_string())
-            || v.get("private-key").is_some_and(|value| !value.is_string())
-            || v.get("certificate").is_some() != v.get("private-key").is_some()
-            || v.get("certificate")
-                .and_then(Value::as_str)
-                .is_some_and(|value| value.trim().is_empty())
-            || v.get("private-key")
-                .and_then(Value::as_str)
-                .is_some_and(|value| value.trim().is_empty())))
+        ) && (!matches!(protocol, Protocol::Vless | Protocol::Vmess) || tls_enabled)
+            && valid_client_certificate_pair(v).is_none())
     {
         return None;
     }
@@ -1107,7 +1100,7 @@ fn valid_port_ranges(value: &str) -> bool {
 
 fn valid_client_certificate_pair(v: &Value) -> Option<()> {
     for key in ["certificate", "private-key"] {
-        if v.get(key).is_some_and(|value| !value.is_string()) {
+        if v.get(key).is_some_and(|value| !value.is_null() && !value.is_string()) {
             return None;
         }
     }
