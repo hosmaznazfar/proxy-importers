@@ -2582,3 +2582,43 @@ Added synthetic regressions for metadata and per-field AEAD tampering, nonzero N
 ### Mihomo batch 1 compiler correction — 2026-12-21
 
 Corrected three Rust character-literal mistakes in the CR/LF compatibility paths for Hysteria auth control-character handling, VLESS encryption key decoding, and AmneziaWG v3 header-protection-key decoding. The intended behavior is unchanged: accept CR and LF exactly where the pinned Go Base64 decoder ignores them; do not broaden acceptance to spaces or other whitespace. Commit: `bafc42994da62066b648196ff4208ce2c65f40cc`. This is a compile correction only. Focused tests, formatting, full workspace tests, warning-denied Clippy and native Mihomo validation remain pending maintainer execution.
+
+
+## Mihomo-only completion batch 2 — 30 AmneziaWG field-level checks
+
+This batch continues the Mihomo v1.19.34 audit. It must be completed before moving to sing-box. Source pins: Mihomo tag `v1.19.34`; its `go.mod` pins `github.com/metacubex/amneziawg-go v0.0.0-20260908071407-0c1c6f40ecd7`. The legacy and v3 generators are different parsers and must not be merged into one grammar.
+
+| Check | Coverage | Status |
+|---|---|---|
+| M2-01 | Legacy I1 tag parsing and empty-value behavior | Implemented; local verification pending |
+| M2-02 | Legacy I2 tag parsing | Implemented; local verification pending |
+| M2-03 | Legacy I3 tag parsing | Implemented; local verification pending |
+| M2-04 | Legacy I4 tag parsing | Implemented; local verification pending |
+| M2-05 | Legacy I5 tag parsing | Implemented; local verification pending |
+| M2-06 | v3 I1 obfuscation-chain grammar | Implemented; local verification pending |
+| M2-07 | v3 I2 obfuscation-chain grammar | Implemented; local verification pending |
+| M2-08 | v3 I3 obfuscation-chain grammar | Implemented; local verification pending |
+| M2-09 | v3 I4 obfuscation-chain grammar | Implemented; local verification pending |
+| M2-10 | v3 I5 obfuscation-chain grammar | Implemented; local verification pending |
+| M2-11 | Legacy I1-I5 contiguous numbering and gap rejection | Implemented; local verification pending |
+| M2-12 | v3 I1-I5 sparse slot preservation | Implemented; local verification pending |
+| M2-13 | Legacy J1 tag parsing | Implemented; local verification pending |
+| M2-14 | Legacy J2 tag parsing | Implemented; local verification pending |
+| M2-15 | Legacy J3 tag parsing | Implemented; local verification pending |
+| M2-16 | Legacy J1-J3 contiguous numbering and gap rejection | Implemented; local verification pending |
+| M2-17 | Legacy static-byte tag: 0x/0X and odd-hex normalization | Implemented; local verification pending |
+| M2-18 | v3 static-byte tag: lowercase 0x, nonempty even-length hex | Implemented; local verification pending |
+| M2-19 | Legacy packet-counter tag: no argument and uniqueness | Implemented; local verification pending |
+| M2-20 | Timestamp tag: uniqueness and legacy/v3 output widths | Implemented; local verification pending |
+| M2-21 | Random-byte tag and per-generator size bounds | Implemented; local verification pending |
+| M2-22 | Random-character tag and source alphabet semantics | Implemented; local verification pending |
+| M2-23 | Random-digit tag and decimal output semantics | Implemented; local verification pending |
+| M2-24 | Legacy wait-timeout tag and 5,000 ms boundary | Implemented; local verification pending |
+| M2-25 | v3 dynamic data, Base64 data-string and data-size tags | Implemented; local verification pending |
+| M2-26 | Unsupported tags, malformed delimiters, extra arguments and ignored trailing text | Implemented; local verification pending |
+| M2-27 | Tag-count, per-tag and aggregate generated-size resource limits | Implemented; local verification pending |
+| M2-28 | Jc source integer width, nonnegative behavior and importer resource policy | Pending source audit/implementation |
+| M2-29 | Jmin/Jmax source bounds, ordering, equal-range and zero-count edges | Pending source audit/implementation |
+| M2-30 | S1-S4 uint16 bounds, message-size ceilings and effective-size collisions | Pending source audit/implementation |
+
+The generator parser work is in commits `be4bcdd1`, `878680ab`, `1dda899f`, `da637fd8` and `f4e12042`. It deliberately applies bounded, strict parsing rather than inheriting upstream panic/ignored-input behavior: negative lengths, unsupported tags, malformed syntax, excess arguments, non-whitespace trailing text and oversized aggregate generated packets are rejected. Legacy I/J packet indices must be consecutive; v3 I packet slots are independent and may be sparse. Do not mark M2 verified until the maintainer runs focused tests, formatting, workspace tests, warning-denied Clippy and native Mihomo validation.
