@@ -655,7 +655,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         let primary_key_valid = options
             .get("primary-key")
             .and_then(Value::as_str)
-            .and_then(|key| STANDARD.decode(key).ok())
+            .and_then(|key| STANDARD.decode(key.replace('\r', "").replace('\n', "")).ok())
             .is_some_and(|decoded| decoded.len() == 32);
         if protocol != Protocol::Vmess
             || !tls_enabled
@@ -688,19 +688,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
                 .is_some_and(|value| !value.is_bool())
             || options
                 .get("defer-instance-derived-write-time")
-                .is_some_and(|value| {
-                    !has_only_keys(
-                        value,
-                        &["base-nanoseconds", "uniform-random-multiplier-nanoseconds"],
-                    ) || value.as_mapping().is_none()
-                        || ["base-nanoseconds", "uniform-random-multiplier-nanoseconds"]
-                            .into_iter()
-                            .any(|key| {
-                                value
-                                    .get(key)
-                                    .is_some_and(|number| number.as_u64().is_none())
-                            })
-                })
+                .is_some_and(|value| !valid_tlsmirror_time_spec(value))
             || options.get("transport-layer-padding").is_some_and(|value| {
                 !has_only_keys(value, &["enabled"])
                     || value.as_mapping().is_none()
@@ -715,8 +703,20 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
                 ) || value.as_mapping().is_none()
                     || ["primary-ingress-outbound", "primary-egress-outbound"]
                         .into_iter()
-                        .any(|key| value.get(key).is_some_and(|name| name.as_str().is_none()))
+                        .any(|key| {
+                            value.get(key).is_some_and(|name| {
+                                name.as_str().is_none_or(|name| {
+                                    name.len() > 256 || name.chars().any(char::is_control)
+                                })
+                            })
+                        })
             })
+            || options.get("embedded-traffic-generator").is_some_and(|value| {
+                !valid_tlsmirror_traffic_generator(value, v.get("alpn"))
+            })
+            || ["shadow-tls-opts", "restls-opts", "jls-opts"]
+                .into_iter()
+                .any(|key| v.get(key).is_some())
         {
             return None;
         }
@@ -1687,7 +1687,7 @@ fn valid_tlsmirror_http_host(value: &str) -> bool {
     if value.is_empty()
         || value.len() > 300
         || value.chars().any(char::is_control)
-        || value.bytes().any(u8::is_ascii_whitespace)
+        || value.bytes().any(|byte| byte.is_ascii_whitespace())
     {
         return false;
     }
