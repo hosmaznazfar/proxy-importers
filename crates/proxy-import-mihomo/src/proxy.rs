@@ -1789,11 +1789,15 @@ fn valid_amnezia_tag_spec(value: &str, version: i64) -> bool {
                 8
             }
             "t" => {
-                if parts.len() != 1 || saw_timestamp {
+                if parts.len() != 1 || (legacy && saw_timestamp) {
                     return false;
                 }
-                saw_timestamp = true;
-                if legacy { 8 } else { 4 }
+                if legacy {
+                    saw_timestamp = true;
+                    8
+                } else {
+                    4
+                }
             }
             "r" | "rc" | "rd" => {
                 if parts.len() != 2 {
