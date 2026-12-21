@@ -1144,3 +1144,12 @@ The share-link importer now strips UTF-8 BOM markers at the beginning of each ca
 ## URI source-entry preservation and normalized options (2026-12-21)
 
 The share-link URI parser retains decoded query parameters as ordered `OptionEntry` records, including repeated keys, empty values, and literal plus signs. Protocol normalization may append derived defaults/aliases after those source entries; tests therefore assert source-key sequences rather than assuming the complete `option_entries` vector contains query data only. The compatibility `options` map remains last-value-wins. Hysteria v1's explicit `insecure=0` remains present as a source string and is not promoted to an enabled boolean. Shadowsocks SIP002 repeated `plugin` parameters remain separate source entries even though the importer also derives plugin convenience metadata. These distinctions preserve source fidelity without asserting that every destination adapter consumes repeated values.
+
+
+## sing-box v1.14.10 schema corrections — maintainer feedback (2026-12-21)
+
+The Route documentation states that `default_network_strategy` conflicts with `default_interface`; the route regression fixture now exercises the strategy without the conflicting interface. DNS fixtures use the current typed HTTPS server shape. The DNS Server documentation still describes an empty type as legacy, so this fixture update does not imply that legacy server formats are universally unsupported.
+
+ACME DNS-01 `propagation_timeout` is a Go duration except for the documented exact `-1` sentinel, which disables propagation checks. The importer accepts that sentinel only for this field; generic duration parsing remains unchanged.
+
+The service registry root page lists the registered service types, while the API, Resolved and SSM API pages document nested fields. The importer now validates a limited subset: API/Resolved listen address and port; SSM API listen address/port, required non-empty server mapping and optional cache path. It rejects unknown keys in these subsets. Other registered services remain type/tag envelope-only; this is not complete nested-service schema validation. The root schema remains profile archival only and never starts a service.
