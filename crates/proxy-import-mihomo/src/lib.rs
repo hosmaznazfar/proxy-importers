@@ -1683,7 +1683,7 @@ mod tests {
             .iter()
             .find(|entry| entry.key == "alpn")
             .map(|entry| &entry.value);
-        assert!(alpn.is_some_and(|value| value.as_array().is_some_and(Vec::is_empty)));
+        assert!(alpn.is_some_and(|value| value.as_array().is_some_and(|values| values.is_empty())));
     }
 
     #[test]
