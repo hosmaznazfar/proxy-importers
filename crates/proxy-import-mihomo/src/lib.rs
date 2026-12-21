@@ -2985,6 +2985,19 @@ mod tests {
             Some(&serde_json::Value::Bool(false))
         );
 
+        let missing_network = r#"proxies:
+  - name: ws-without-network
+    type: vmess
+    server: ws.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    ws-opts:
+      path: /socket
+"#;
+        let parsed = parse_profile_detailed(missing_network).unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
+
         for fields in [
             "headers: { Host: 123 }",
             "headers: { 'Bad Header': value }",
@@ -3228,6 +3241,19 @@ mod tests {
             assert!(parsed.nodes.is_empty(), "{fields}");
             assert_eq!(parsed.skipped.len(), 1, "{fields}");
         }
+        let missing_network = r#"proxies:
+  - name: h2-without-network
+    type: vmess
+    server: h2.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    h2-opts:
+      host: [h2.fixture.invalid]
+"#;
+        let parsed = parse_profile_detailed(missing_network).unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
+
         let wrong_network = r#"proxies:
   - name: invalid-h2-network
     type: vmess
