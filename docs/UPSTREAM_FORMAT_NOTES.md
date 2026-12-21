@@ -2409,3 +2409,36 @@ Primary references: MetaCubeX/mihomo tag v1.19.34, adapter/outbound/hysteria.go 
 - WireGuardOption includes simplified peer fields, a peers list, ip-stack, workers, MTU, UDP, persistent-keepalive, remote DNS, refresh-server-ip-interval and nested amnezia-wg-option. The current importer has a dedicated multi-peer validator but does not yet validate the complete simplified key/AllowedIPs shape or every field in this option struct.
 - AmneziaWGOption is versioned: v1.5-era S3/S4 and I1-I5 fields, v1.5-only J1/J2/J3/itime, v3-only header-protection/content-padding/rekey fields, and v3.1 random-trailers/disable-cookies. The v3 fields require version 3 and cannot be combined with the v1.5-only group. Exact semantic ranges and the tagged constructor's validator must be followed before these options are marked covered.
 - A WireGuard node projection remains a convenience representation; multi-peer arrays and interface/profile semantics must remain preserved as structured source data and must not be described as a complete profile executor.
+## 21. Mihomo v1.19.34 VLESS Encryption
+
+Primary references: MetaCubeX/mihomo tag v1.19.34, transport/vless/encryption/factory.go and common.go.
+
+- Empty string and `none` disable encryption. Otherwise the value is dot-delimited: `mlkem768x25519plus.<native|xorpub|random>.<1rtt|0rtt>.<key-or-padding>...` with at least one key segment.
+- Key segments use Base64 Raw URL encoding without padding. Decoded keys are either 32 bytes (X25519 public key) or 1184 bytes (ML-KEM-768 encapsulation key). The importer validates encoding and length but does not independently verify ML-KEM key contents or handshake compatibility.
+- Segments shorter than 20 characters are treated as padding fragments. Padding fragments are joined and parsed as dot-delimited triples. The first length fragment must have both size bounds at least 35; total padding length is capped at 65,553 bytes; gap values are millisecond durations. The importer bounds numeric parsing and duration multiplication to avoid overflow.
+
+## 22. Mihomo v1.19.34 ECH parsing
+
+Primary reference: MetaCubeX/mihomo tag v1.19.34, adapter/outbound/tls.go (ECHOptions.Parse).
+
+- `enable` defaults false. When false, Parse returns without decoding config or resolving query-server-name; the importer preserves the source object but does not reject ignored config contents on that basis.
+- When enabled with a non-empty config, Mihomo uses standard Base64 decoding (CR/LF ignored). The importer mirrors this and does not claim to parse the decoded ECHConfigList; the tagged parser only decodes it at this stage.
+- When enabled with empty config, query-server-name is used for DNS discovery and must be a usable TLS/DNS name. ECH parsing itself is not gated on the outbound TLS boolean; the resulting ECH config is only applied if a TLS transport is actually constructed.
+
+## 23. Mihomo v1.19.34 Hysteria v1 and WireGuard clarifications
+
+- Hysteria v1's `auth` is standard Base64; if non-empty it overrides `auth-str`. If empty, `auth-str` is used as raw bytes. The importer now mirrors this precedence and empty fallback, preserves the encoded `auth` secret, and retains `auth-str` separately.
+- `ports` is a comma-separated list of individual decimal ports or `start-end` ranges. The tagged parser accepts reversed range endpoints by swapping them; slash/stride syntax is not accepted. The importer rejects zero and out-of-range ports, whitespace, empty segments and slash syntax.
+- `hop-interval` is a Go int in seconds; zero selects the constructor's 10-second default. The importer accepts zero, rejects negative values and rejects duration multiplication overflow.
+- `recv-window` and `recv-window-conn` are Go int values converted to unsigned QUIC window fields. The importer rejects negative values but does not impose an arbitrary u32 ceiling; values above u32 are structurally valid on the tagged 64-bit target.
+- Hysteria v1 exposes `certificate` and `private-key` as a pair, but does not expose CA/CA-string fields in its tagged option struct. Those CA keys are not treated as supported Hysteria settings.
+- WireGuard private/public/preshared keys are parsed as standard Base64 32-byte keys. Peer AllowedIPs are CIDR prefixes, endpoint server/port are required, and reserved bytes are exactly three uint8 values; the importer accepts the source's weakly typed comma-separated decimal string or array form.
+- WireGuard `MTU` zero selects the source default; workers must not be negative; persistent keepalive is bounded by the UAPI uint16 field; refresh-server-IP-interval is seconds converted to time.Duration. IP stack modes are auto/mips/gvisor and congestion controllers are cubic/reno/bbr/bbr3; gvisor requires the with_gvisor build tag.
+
+## 24. Mihomo v1.19.34 AmneziaWG nested option schema
+
+Primary reference: MetaCubeX/mihomo tag v1.19.34, adapter/outbound/wireguard.go; AmneziaWG v1/v3 device UAPI implementations at the exact dependency revision in the tagged go.mod.
+
+- The AmneziaWG option object has a fixed allowlist. Version 3 selects the v3 implementation; other versions use the legacy implementation. Version 1 represents the v1.5 field family, version 2 permits H1-H4 ranges and removes J1-J3/itime, and version 3 requires the v3-specific key/range/boolean fields.
+- S3/S4 and I1-I5 are v1.5+ fields; J1/J2/J3/itime are v1.5-only; H1-H4 are numeric strings in v1.x and numeric-or-range values in v2+; v3 fields cannot be combined with the v1.5-only J/itime group.
+- The importer now validates the nested allowlist, version gates, integer/nonnegative basics, H1-H4 and v3 uint32 ranges, 32-byte Base64 header-protection key and v3 booleans. Full semantic parsing of I1-I5/J1-J3 tag-junk generators and every JC/JMin/JMax/S1-S4 protocol-specific bound remains open; this batch is explicitly a schema baseline, not native AWG validator parity.
