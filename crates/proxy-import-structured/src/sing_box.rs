@@ -4054,6 +4054,52 @@ pub(super) fn valid_singbox_http_client_definition(value: &Value) -> bool {
         && valid_singbox_http_client_options(Some(value))
 }
 
+pub(super) fn valid_singbox_service(value: &Value) -> bool {
+    let Some(kind) = value.get("type").and_then(Value::as_str) else {
+        return false;
+    };
+    if kind.is_empty()
+        || value
+            .get("tag")
+            .is_some_and(|tag| tag.as_str().is_none_or(str::is_empty))
+    {
+        return false;
+    }
+
+    match kind {
+        "api" | "resolved" => {
+            has_only_keys(value, &["type", "tag", "listen", "listen_port"])
+                && optional_string(value.get("listen"))
+                && value.get("listen_port").is_none_or(|port| {
+                    port.as_u64().is_some_and(|port| port <= u16::MAX as u64)
+                })
+        }
+        "ssm-api" => {
+            has_only_keys(
+                value,
+                &["type", "tag", "listen", "listen_port", "servers", "cache_path"],
+            ) && optional_string(value.get("listen"))
+                && value.get("listen_port").is_none_or(|port| {
+                    port.as_u64().is_some_and(|port| port <= u16::MAX as u64)
+                })
+                && optional_string(value.get("cache_path"))
+                && value.get("servers").is_some_and(|servers| {
+                    servers.as_object().is_some_and(|servers| {
+                        !servers.is_empty()
+                            && servers.iter().all(|(path, tag)| {
+                                !path.is_empty()
+                                    && tag.as_str().is_some_and(|tag| !tag.is_empty())
+                            })
+                    })
+                })
+        }
+        "hysteria-realm" | "derp" | "oom-killer" | "usbip-server" | "usbip-client" => {
+            has_only_keys(value, &["type", "tag"])
+        }
+        _ => false,
+    }
+}
+
 pub(super) fn valid_singbox_acme_certificate_provider(value: &Value) -> bool {
     let allowed = [
         "type",
@@ -4150,7 +4196,15 @@ fn valid_singbox_acme_dns01(value: Option<&Value>) -> bool {
     let provider = value.get("provider").and_then(Value::as_str);
     let common_valid = ["ttl", "propagation_delay", "propagation_timeout"]
         .iter()
-        .all(|key| valid_go_duration(value.get(*key)))
+        .all(|key| {
+            if *key == "propagation_timeout"
+                && value.get(*key).and_then(Value::as_str) == Some("-1")
+            {
+                true
+            } else {
+                valid_go_duration(value.get(*key))
+            }
+        })
         && valid_singbox_listable_strings(value.get("resolvers"))
         && optional_string(value.get("override_domain"));
     if !common_valid {
