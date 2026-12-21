@@ -3014,8 +3014,22 @@ mod tests {
             Some("/socket?a=1&z=2#fragment")
         );
         assert_eq!(
-            parsed.nodes[0].option("ed").and_then(serde_json::Value::as_i64),
-            Some(4096)
+            parsed.nodes[0].option("ed").and_then(serde_json::Value::as_str),
+            Some("4096")
+        );
+
+        let invalid_query_escape = valid.replace(
+            "token=abc&ed=4096&ed=1024",
+            "bad=%zz&ed=4096",
+        );
+        let parsed = parse_profile_detailed(&invalid_query_escape).unwrap();
+        assert_eq!(
+            parsed.nodes[0].option("path").and_then(serde_json::Value::as_str),
+            Some("/socket#fragment")
+        );
+        assert_eq!(
+            parsed.nodes[0].option("ed").and_then(serde_json::Value::as_str),
+            Some("4096")
         );
 
         assert_eq!(
