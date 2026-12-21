@@ -2634,3 +2634,14 @@ Completed M2-28 through M2-30 against the pinned v1.19.34 dependency:
 - MaxSegmentSize is target-dependent in the pinned dependency: 65,535 bytes for default/Android, 2,016 for Windows, and 1,700 for iOS. The importer now uses the corresponding compile target value, also applies its generated-junk resource ceilings, and bounds effective packet sizes for v3 as a safety rule.
 
 Implementation commits: `f5773431`, `2d5f4aea`, `89794c30`, `5b46e128`, `6f9027e1`. Verification remains pending maintainer execution.
+
+
+### Mihomo batch 2 edge-case follow-up — 2026-12-21
+
+The numeric implementation was tightened after checking the exact UAPI paths:
+
+- The importer applies a 1 MiB upper bound to `Jc × effective Jmax` (including the legacy equal-bound increment) in addition to the 4,096 count and per-packet ceilings.
+- V3 header-protection padding enforcement is activated only when the decoded 32-byte key is nonzero. An all-zero key is treated as disabled by the pinned device implementation and does not require S1-S4 >= 12.
+- Target-specific segment sizes are taken from the pinned dependency's build-tagged constants; boundary tests calculate limits for the actual Rust test target.
+
+Follow-up commits: `af304ded`, `3d7216ba`, `a7621a19`, `f2bfe5d2`, `e8f77d75`, `7791f283`. M2 remains locally unverified.
