@@ -1785,14 +1785,23 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
         return None;
     }
 
-    for key in ["h1", "h2", "h3", "h4"] {
+    let mut magic_headers = [(1_u32, 1_u32), (2, 2), (3, 3), (4, 4)];
+    for (index, key) in ["h1", "h2", "h3", "h4"].into_iter().enumerate() {
         if let Some(item) = value.get(key) {
             let text = item
                 .as_str()
                 .map(str::to_owned)
                 .or_else(|| item.as_u64().map(|number| number.to_string()))?;
-            parse_amnezia_u32_range(&text, version >= 2)?;
+            magic_headers[index] = parse_amnezia_u32_range(&text, version >= 2)?;
         }
+    }
+    let mut sorted_headers = magic_headers;
+    sorted_headers.sort_unstable_by_key(|header| header.0);
+    if sorted_headers
+        .windows(2)
+        .any(|headers| headers[0].1 >= headers[1].0)
+    {
+        return None;
     }
     // The legacy implementation is used for versions 0, 1 and 2.
     // J1/J2/J3/itime were removed starting with AmneziaWG v2.
