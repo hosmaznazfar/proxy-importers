@@ -1458,7 +1458,7 @@ fn valid_hysteria_fields(v: &Value) -> Option<()> {
                             character.is_control()
                                 && !((matches!(key, "up" | "down")
                                     && character.is_ascii_whitespace())
-                                    || (key == "auth" && matches!(character, '\\r' | '\\n')))
+                                    || (key == "auth" && matches!(character, '\r' | '\n')))
                         })
                         || (matches!(key, "up" | "down") && text.trim().is_empty())
                 })
@@ -1547,7 +1547,7 @@ fn valid_vless_encryption(value: &str) -> bool {
             padding.push(*part);
             continue;
         }
-        let encoded = part.replace('\\r', "").replace('\\n', "");
+        let encoded = part.replace('\r', "").replace('\n', "");
         let Ok(decoded) = URL_SAFE_NO_PAD.decode(encoded) else {
             return false;
         };
@@ -1844,7 +1844,7 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
             item.as_str().is_none_or(|key| {
                 !key.is_empty()
                     && !STANDARD
-                        .decode(key.replace('\\r', "").replace('\\n', ""))
+                        .decode(key.replace('\r', "").replace('\n', ""))
                         .is_ok_and(|decoded| decoded.len() == 32)
             })
         })
