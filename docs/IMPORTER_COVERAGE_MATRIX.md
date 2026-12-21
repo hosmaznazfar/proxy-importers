@@ -600,3 +600,18 @@ Numeric follow-up commits: `f5773431`, `2d5f4aea`, `89794c30`, `5b46e128`, `6f90
 
 
 Additional M2 safeguards: total generated default junk is capped at 1 MiB per configured generation (`Jc × effective Jmax`); the legacy equal-Jmin/Jmax increment is included in that calculation. V3's 12-byte S1-S4 minimum applies only when the decoded HeaderProtectionKey is nonzero; an all-zero key disables header protection in the pinned device implementation. Target-boundary tests are compile-target aware. Commits: `af304ded`, `3d7216ba`, `a7621a19`, `f2bfe5d2`, `e8f77d75`, `7791f283`. Verification pending.
+
+
+## Mihomo v1.19.34 TLSMirror embedded traffic generator — batch 3
+
+| Area | Pinned runtime contract | Importer behavior | Verification |
+|---|---|---|---|
+| Key/time | Standard Base64 key decode ignores CR/LF; primary key is 32 bytes. TimeSpec uses uint64 nanoseconds and converts to signed time.Duration. | CR/LF-tolerant decode; exact key length; checked maximum delay for top-level and per-step time specs | Local tests pending |
+| Generator lifecycle | Build returns nil when steps is absent/empty. | Empty steps accepted and do not restrict ALPN; nonempty steps validated | Local tests pending |
+| HTTP request | Host may include a port; runtime uses URL.Host but sets HTTP Host to URL.Hostname(). Method/path are written as HTTP request fields. | Valid domain/IP with optional valid port; HTTP token method; origin-form path, plus OPTIONS `*` | Local tests pending |
+| Headers | Ordered list of name/value/values; both value and values are appended by runtime. | Strict mapping, token header names, typed value(s), control-character rejection; preserve order and both forms | Local tests pending |
+| Flow control | Next-step candidates carry int32 weights and zero-based target indices; runtime total is int32 and out-of-range targets terminate the generator. | Positive weights, bounded sum, target index within steps | Local tests pending |
+| Wait/flags | WaitTime shares top-level TimeSpec; three step flags are booleans. | Checked uint64 arithmetic/duration conversion and strict boolean typing | Local tests pending |
+| ALPN/security modes | Carrier transport accepts only `h2`, `http/1.1` or empty ALPN; VMess security modes are mutually exclusive. | Validate effective ALPN from top-level or nested TLS config; reject TLSMirror combined with ShadowTLS, Restls, JLS or REALITY | Local tests pending |
+
+Batch-3 implementation commits are recorded in the format status log. The 256-entry collection limits and per-string bounds are importer safety policy, not Mihomo protocol maxima.
