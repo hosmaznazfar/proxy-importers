@@ -3108,7 +3108,9 @@ mod tests {
                 false,
             ),
             (3, "jmin: 1\n      jmax: 1".to_owned(), true),
-            (3, "jmin: 2\n      jmax: 1".to_owned(), false),
+            // V3 does not consume the range when jc is zero.
+            (3, "jc: 0\n      jmin: 2\n      jmax: 1".to_owned(), true),
+            (3, "jc: 1\n      jmin: 2\n      jmax: 1".to_owned(), false),
             (1, "s1: 65536".to_owned(), false),
             (1, "s1: 0\n      s2: 56".to_owned(), false),
             (3, "s1: 65536".to_owned(), false),
