@@ -6759,6 +6759,30 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_tuic_empty_token_falls_back_to_uuid_password_auth() {
+        let yaml = r#"proxies:
+  - name: tuic-empty-token
+    type: tuic
+    server: tuic.fixture.invalid
+    port: 443
+    token: ""
+    uuid: synthetic-uuid
+    password: synthetic-password
+"#;
+        let parsed = parse_profile_detailed(yaml).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty(), "{:?}", parsed.skipped);
+        assert_eq!(
+            parsed.nodes[0].identity.as_ref().map(SecretString::expose),
+            Some("synthetic-uuid")
+        );
+        assert_eq!(
+            parsed.nodes[0].secret.as_ref().map(SecretString::expose),
+            Some("synthetic-password")
+        );
+    }
+
+    #[test]
     fn mihomo_trusttunnel_quic_and_reuse_options_are_typed_and_preserved() {
         let valid = r#"proxies:
   - name: trusttunnel-quic
