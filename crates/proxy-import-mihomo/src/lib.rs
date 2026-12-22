@@ -6584,7 +6584,8 @@ mod tests {
         // AnyTLS has no structured tls field in its pinned source option
         // type. Null is inert; scalar values are preserved opaquely above.
         // Do not infer support for an undocumented nested tls mapping.
-        for inert_tls in ["tls: null"] {
+        {
+            let inert_tls = "tls: null";
             let parsed = parse_anytls(&format!("sni: explicit.fixture.invalid\n    {inert_tls}"));
             assert_eq!(parsed.nodes.len(), 1, "{inert_tls}");
             assert!(parsed.skipped.is_empty(), "{inert_tls}");
