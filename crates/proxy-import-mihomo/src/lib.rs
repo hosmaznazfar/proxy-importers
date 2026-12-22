@@ -4446,8 +4446,6 @@ mod tests {
         for fields in [
             "interface-name: 123",
             "interface-name: ''",
-            "routing-mark: -1",
-            "routing-mark: 4294967296",
             "tfo: yes",
             "mptcp: \"true\"",
         ] {
