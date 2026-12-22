@@ -902,3 +902,19 @@ M14-B8 aliases: Mihomo's decoder normalizes underscores to hyphens and matches f
 M14-B9 inheritance inventory: source review of the exact v1.19.34 option structs confirms every outbound currently accepted by this importer embeds BasicOption: VLESS, VMess, Trojan, Shadowsocks, ShadowsocksR, WireGuard, Snell, SSH, Mieru, TrustTunnel, MASQUE, ShadowQUIC, Sudoku, OpenVPN, Hysteria, Hysteria2, TUIC, AnyTLS, SOCKS5 and HTTP. DialerForAPI, TunnelForAPI and ProviderName remain internal-only fields excluded by the `proxy:"-"` tags; no YAML provider-name override is admitted. Shared validation is centralized in normalized_options, which runs for every accepted node. The importer archives the named dialer-proxy reference but does not resolve group/proxy graphs or create a dialer. This inventory closes the source-struct inheritance question; it does not certify native runtime activation. Source pin: Mihomo v1.19.34 adapter/outbound/*.go and adapter/parser.go.
 
 M14-B4 test-fixture correction: the first authored regression fixture had over-escaped Rust newline/quoted-scalar literals; corrected the source literals so YAML receives actual line breaks and quoted base-0 integer strings. Test-only commit: 5cab10ec3f0eb6d27df3cbb269cc7cf8de1bf498. Maintainer verification pending.
+
+## M14 shared-field disposition matrix — 2026-12-22
+
+| Field | Mihomo v1.19.34 source behavior | Importer disposition |
+|---|---|---|
+| `udp` | Per-outbound bool field; weak integer conversion; null leaves zero/default; constructor may copy, force true/false, or omit the field entirely | Validate field presence against the exact outbound option struct; weak bool integer inputs accepted; original scalar/null archived; reject unknown-field use |
+| `tfo`, `mptcp` | BasicOption bool; weak integer conversion; only true adds dial options | Accept bool and signed/unsigned integer scalars; reject strings/floats; preserve source representation |
+| `interface-name` | BasicOption string; weak numeric-to-string conversion; empty means no interface option | Require non-empty control-free string; null accepted; reject numeric coercion intentionally |
+| `routing-mark` | BasicOption Go int; weak signed/unsigned/float/base-0 string conversion; only nonzero adds dial option | Validate Go-int scalar forms and preserve original source value; OS/kernel semantics remain outside importer |
+| `ip-version` | BasicOption DNSPrefer TextUnmarshaler; case-insensitive recognized values; unknown text defaults to dual | Accept five explicit values case-insensitively; reject unknown and numeric values instead of silently defaulting |
+| `dialer-proxy` | BasicOption string; weak numeric-to-string conversion; non-empty value selects named proxy dialer; empty selects ordinary dialer | Require non-empty control-free string; null accepted; preserve reference; never resolve graph or activate dialer |
+| `name`, `server` | String fields; weak numeric-to-string conversion | Require canonical strings; reject non-string name/server rather than dropping or reinterpreting endpoint identity |
+| `port` | Outbound-specific unsigned integer field, decoded with weak conversion | Require positive decimal integer/string or integral float in 1..=65535; reject wrapping/truncation and base-prefixed strings |
+| `ProviderName`, `DialerForAPI`, `TunnelForAPI` | Internal fields tagged `proxy:"-"`; supplied by API options, not YAML | Never parse as user YAML fields or expose as importer settings |
+
+This table describes importer parsing/preservation only. It does not assert that a parsed option is activated by Proxyctl or that the host OS/kernel supports the corresponding dial option. M14 implementation and regression slices remain maintainer-verification pending.
