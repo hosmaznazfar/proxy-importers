@@ -5407,6 +5407,114 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_trojan_shadowsocks_fallback_matches_pinned_cipher_constructor() {
+        let base = "proxies:\n  - name: trojan-ss-fallback\n    type: trojan\n    server: trojan.fixture.invalid\n    port: 443\n    password: synthetic-trojan-password\n";
+        for fields in [
+            "",
+            "    ss-opts: null\n",
+            "    ss-opts: {}\n",
+            "    ss-opts:\n      enabled: false\n",
+            "    ss-opts:\n      enabled: null\n      method: unknown\n      password: ''\n",
+            "    ss-opts:\n      enabled: 0\n      method: unknown\n",
+            "    ss-opts:\n      enabled: -1\n      password: synthetic-ss-password\n",
+            "    ss-opts:\n      enabled: true\n      password: synthetic-ss-password\n",
+            "    ss-opts:\n      enabled: true\n      method: ''\n      password: synthetic-ss-password\n",
+            "    ss-opts:\n      enabled: false\n      method: unknown\n      password: ''\n",
+        ] {
+            let parsed = parse_profile_detailed(&format!("{base}{fields}")).unwrap();
+            assert_eq!(parsed.nodes.len(), 1, "{fields}");
+            assert!(parsed.skipped.is_empty(), "{fields}");
+        }
+
+        let supported_methods = [
+            "DUMMY",
+            "AEAD_AES_128_GCM",
+            "AEAD_AES_192_GCM",
+            "AEAD_AES_256_GCM",
+            "AEAD_CHACHA20_POLY1305",
+            "AEAD_XCHACHA20_POLY1305",
+            "AEAD_CHACHA8_POLY1305",
+            "AEAD_XCHACHA8_POLY1305",
+            "AEAD_AES_128_CCM",
+            "AEAD_AES_192_CCM",
+            "AEAD_AES_256_CCM",
+            "CHACHA20-IETF-POLY1305",
+            "XCHACHA20-IETF-POLY1305",
+            "CHACHA8-IETF-POLY1305",
+            "XCHACHA8-IETF-POLY1305",
+            "AES-128-GCM",
+            "AES-192-GCM",
+            "AES-256-GCM",
+            "AES-128-CCM",
+            "AES-192-CCM",
+            "AES-256-CCM",
+            "RC4-MD5",
+            "AES-128-CTR",
+            "AES-192-CTR",
+            "AES-256-CTR",
+            "AES-128-CFB",
+            "AES-192-CFB",
+            "AES-256-CFB",
+            "CHACHA20",
+            "CHACHA20-IETF",
+            "XCHACHA20",
+        ];
+        for method in supported_methods {
+            let yaml = format!(
+                "{base}    ss-opts:\n      enabled: true\n      method: {method}\n      password: synthetic-ss-password\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert_eq!(parsed.nodes.len(), 1, "{method}");
+            assert!(parsed.skipped.is_empty(), "{method}");
+            assert_eq!(
+                parsed.nodes[0].option("ss-opts").unwrap()["method"],
+                method,
+                "{method}"
+            );
+        }
+
+        let case_insensitive = format!(
+            "{base}    ss-opts:\n      enabled: true\n      method: aes-128-gcm\n      password: synthetic-ss-password\n"
+        );
+        let parsed = parse_profile_detailed(&case_insensitive).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
+        for fields in [
+            "    ss-opts: true\n",
+            "    ss-opts: []\n",
+            "    ss-opts:\n      enabled: 'true'\n",
+            "    ss-opts:\n      enabled: 1.0\n      password: synthetic-ss-password\n",
+            "    ss-opts:\n      enabled: true\n",
+            "    ss-opts:\n      enabled: true\n      password: null\n",
+            "    ss-opts:\n      enabled: true\n      password: ''\n",
+            "    ss-opts:\n      enabled: true\n      method: unsupported\n      password: synthetic-ss-password\n",
+            "    ss-opts:\n      enabled: true\n      method: ' AES-128-GCM'\n      password: synthetic-ss-password\n",
+            "    ss-opts:\n      enabled: 'false'\n",
+            "    ss-opts:\n      enabled: true\n      method: 123\n      password: synthetic-ss-password\n",
+            "    ss-opts:\n      enabled: true\n      method: AES-128-GCM\n      password: 123\n",
+            "    ss-opts:\n      enabled: true\n      password: synthetic-ss-password\n      cipher: AES-128-GCM\n",
+        ] {
+            let parsed = parse_profile_detailed(&format!("{base}{fields}")).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+
+        let secret_yaml = format!(
+            "{base}    ss-opts:\n      enabled: true\n      method: AES-128-GCM\n      password: nested-private-password\n"
+        );
+        let parsed = parse_profile_detailed(&secret_yaml).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        let debug = format!("{:?}", parsed.nodes[0]);
+        assert!(!debug.contains("nested-private-password"));
+        assert!(!debug.contains("synthetic-trojan-password"));
+        assert_eq!(
+            parsed.nodes[0].option("ss-opts").unwrap()["password"],
+            "nested-private-password"
+        );
+    }
+
+    #[test]
     fn mihomo_client_tls_fingerprint_values_match_upstream_utls_map() {
         let valid = [
             ("chrome", "chrome", Some("chrome")),
