@@ -306,28 +306,88 @@ fn mihomo_plugin_option(v: &Value) -> Option<OptionEntry> {
             value
         }
         "shadow-tls" => {
-            if !options.keys().all(|key| {
-                key.as_str()
-                    .is_some_and(|key| ["host", "password", "version"].contains(&key))
-            }) {
+            const ALLOWED: &[&str] = &[
+                "host", "password", "version", "fingerprint", "certificate",
+                "private-key", "skip-cert-verify", "name-cert-verify", "alpn",
+            ];
+            if !options.keys().all(|key| key.as_str().is_some_and(|key| ALLOWED.contains(&key))) {
                 return None;
             }
             let host = options.get(Value::String("host".into()))?.as_str()?;
-            let password = options.get(Value::String("password".into()))?.as_str()?;
-            let version = options
-                .get(Value::String("version".into()))
-                .and_then(Value::as_u64)
-                .unwrap_or(2);
-            if host.is_empty()
-                || host
-                    .chars()
-                    .any(|ch| ch.is_control() || ch == ';' || ch == '\\')
-                || password.is_empty()
-                || ![1, 2, 3].contains(&version)
+            let password = options.get(Value::String("password".into())).and_then(Value::as_str).unwrap_or_default();
+            let version = options.get(Value::String("version".into())).and_then(Value::as_i64).unwrap_or(2);
+            let unsafe_atom = |value: &str| value.chars().any(|ch| ch.is_control() || ch == ';' || ch == '\\');
+            if host.is_empty() || unsafe_atom(host) || unsafe_atom(password) || !(1..=3).contains(&version) {
+                return None;
+            }
+            for key in ["fingerprint", "certificate", "private-key", "name-cert-verify"] {
+                if options.get(key).is_some_and(|value| !value.is_null() && !value.is_string()) {
+                    return None;
+                }
+            }
+            if options.get("fingerprint").is_some_and(|value| !valid_tls_certificate_fingerprint(Some(value))) {
+                return None;
+            }
+            if options.get("name-cert-verify").is_some_and(|value| !valid_tls_name(Some(value))) {
+                return None;
+            }
+            if mihomo_weak_bool(options.get("skip-cert-verify"), false).is_none()
+                || valid_client_certificate_pair(&Value::Mapping(options.clone())).is_none()
             {
                 return None;
             }
-            format!("shadow-tls;host={host};password={password};version={version}")
+            if let Some(alpn) = options.get("alpn").filter(|value| !value.is_null()) {
+                let protocols = alpn.as_sequence()?;
+                if protocols.iter().any(|item| item.as_str().is_none()) {
+                    return None;
+                }
+            }
+            let mut value = format!("shadow-tls;host={host};version={version}");
+            if !password.is_empty() {
+                value.push_str(&format!(";password={password}"));
+            }
+            value
+        }
+        "kcptun" => {
+            const ALLOWED: &[&str] = &[
+                "key", "crypt", "mode", "conn", "autoexpire", "scavengettl", "mtu",
+                "ratelimit", "sndwnd", "rcvwnd", "datashard", "parityshard", "dscp",
+                "nocomp", "acknodelay", "nodelay", "interval", "resend", "nc",
+                "sockbuf", "smuxver", "smuxbuf", "framesize", "streambuf", "keepalive",
+            ];
+            if !options.keys().all(|key| key.as_str().is_some_and(|key| ALLOWED.contains(&key))) {
+                return None;
+            }
+            for key in ["key", "crypt", "mode"] {
+                if options.get(key).is_some_and(|value| !value.is_null() && !value.is_string()) {
+                    return None;
+                }
+            }
+            for key in ["nocomp", "acknodelay"] {
+                if mihomo_weak_bool(options.get(key), false).is_none() {
+                    return None;
+                }
+            }
+            for key in [
+                "conn", "autoexpire", "scavengettl", "mtu", "ratelimit", "sndwnd",
+                "rcvwnd", "datashard", "parityshard", "dscp", "nodelay", "interval",
+                "resend", "nc", "sockbuf", "smuxver", "smuxbuf", "framesize",
+                "streambuf", "keepalive",
+            ] {
+                if options.get(key).is_some_and(|value| {
+                    !value.is_null() && value.as_i64().is_none() && value.as_str().and_then(|s| s.parse::<i64>().ok()).is_none()
+                }) {
+                    return None;
+                }
+            }
+            if options.get("mode").and_then(Value::as_str).is_some_and(|mode| {
+                !["normal", "fast", "fast2", "fast3"].contains(&mode)
+            }) {
+                return None;
+            }
+            // Mihomo forces UDP-over-TCP on for kcptun; preserve plugin options
+            // separately instead of flattening its secret key into the plugin string.
+            "kcptun".to_owned()
         }
         "restls" => {
             if !options.keys().all(|key| {
