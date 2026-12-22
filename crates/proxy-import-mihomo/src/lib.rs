@@ -1080,6 +1080,22 @@ mod tests {
 
         let node = &valid_parsed.nodes[0];
         assert_eq!(node.option("ports").unwrap(), "443-8443");
+
+        let descending_ports = r#"proxies:
+  - name: hysteria2-descending-ports
+    type: hysteria2
+    server: hy2.fixture.invalid
+    port: 443
+    password: synthetic-password
+    ports: 8443-443
+"#;
+        let descending_parsed = parse_profile_detailed(descending_ports).unwrap();
+        assert_eq!(descending_parsed.nodes.len(), 1);
+        assert!(descending_parsed.skipped.is_empty());
+        assert_eq!(
+            descending_parsed.nodes[0].option("ports").unwrap(),
+            "8443-443"
+        );
         assert_eq!(node.option("hop-interval").unwrap(), "15-30");
         assert_eq!(node.option("up").unwrap(), "30 Mbps");
         assert_eq!(node.option("down").unwrap(), "200 Mbps");
@@ -1144,7 +1160,6 @@ mod tests {
             "realm-opts: { enable: true, fingerprint: chrome }",
             "ports: 0",
             "ports: 443-0",
-            "ports: 8443-443",
             "ports: 65536",
             "hop-interval: 0",
             "hop-interval: 0-30",
@@ -1288,8 +1303,18 @@ mod tests {
             "down-speed: '200'",
             "up-speed: 73786976294839",
         ] {
+            let up = if fields.starts_with("up:") {
+                ""
+            } else {
+                "    up: '10 Mbps'\n"
+            };
+            let down = if fields.starts_with("down:") {
+                ""
+            } else {
+                "    down: '20 Mbps'\n"
+            };
             let yaml = format!(
-                "proxies:\n  - name: invalid-hy1\n    type: hysteria\n    server: hy1.fixture.invalid\n    port: 443\n    up: '10 Mbps'\n    down: '20 Mbps'\n    {fields}\n"
+                "proxies:\n  - name: invalid-hy1\n    type: hysteria\n    server: hy1.fixture.invalid\n    port: 443\n{up}{down}    {fields}\n"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert!(parsed.nodes.is_empty(), "{fields}");
@@ -4639,14 +4664,18 @@ mod tests {
             assert_eq!(parsed.skipped.len(), 1, "{value}");
         }
 
-        for fingerprint in [""] {
-            let yaml = format!(
-                "proxies:\n  - name: disabled-certificate-pin\n    type: vless\n    server: tls.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    tls: true\n    fingerprint: \"{fingerprint}\"\n"
-            );
-            let parsed = parse_profile_detailed(&yaml).unwrap();
-            assert_eq!(parsed.nodes.len(), 1, "{fingerprint}");
-            assert!(parsed.skipped.is_empty(), "{fingerprint}");
-        }
+        let empty_fingerprint = r#"proxies:
+  - name: disabled-certificate-pin
+    type: vless
+    server: tls.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    tls: true
+    fingerprint: ""
+"#;
+        let parsed = parse_profile_detailed(empty_fingerprint).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
 
         let numeric = r#"proxies:
   - name: numeric-certificate-pin
