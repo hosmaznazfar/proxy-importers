@@ -5213,7 +5213,7 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
         }
         // Mihomo's SSR constructor accepts an empty/absent password; cipher,
         // protocol and obfs admission is handled by the pinned schema validator.
-        Protocol::ShadowsocksR => true
+        Protocol::ShadowsocksR => true,
         Protocol::Socks | Protocol::Http => true,
         Protocol::Snell => secret.is_some_and(|value| !value.trim().is_empty()),
         Protocol::Ssh => {
