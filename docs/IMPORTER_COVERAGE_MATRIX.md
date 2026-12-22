@@ -826,3 +826,6 @@ M11 UDP scalar follow-up: integer zero/nonzero values normalize to boolean false
 
 
 M11 follow-up commits — 2026-12-22: `aa37a239` fixes the SSR credential match-arm syntax; `4ea93c5a` normalizes non-null weakly decoded UDP values to bool while retaining explicit null; `6ad9be89` and `af65cab1` apply formatting to the validator and regression assertions. These changes are included in the pending maintainer verification set.
+
+
+M11 null UDP fixture correction (2026-12-22): the maintainer's first run exposed an overbroad test assumption. The pinned SSR field is a Go bool and the importer decoder does not admit explicit YAML null for `udp`; null parameter strings remain accepted as zero-value strings. The fixture now tests null protocol/obfs parameters with UDP omitted, and separately expects `udp: null` to be skipped. This is a decoder admission distinction, not a change to the SSR constructor. Regression correction: `cc702625`. Maintainer rerun pending.
