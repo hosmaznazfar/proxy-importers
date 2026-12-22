@@ -2200,12 +2200,13 @@ mod tests {
 
     #[test]
     fn mihomo_shadowsocksr_preserves_constructor_defaults_and_parameter_shapes() {
-        for password in ["", "null"] {
-            let yaml = format!(
-                "proxies:\n  - name: ssr-empty-password\n    type: ssr\n    server: ssr.fixture.invalid\n    port: 8388\n    cipher: none\n    password: {password}\n    protocol: origin\n    obfs: plain\n"
-            );
-            let parsed = parse_profile_detailed(&yaml).unwrap();
-            assert_eq!(parsed.nodes.len(), 1, "{password}");
+        for yaml in [
+            "proxies:\n  - name: ssr-empty-password\n    type: ssr\n    server: ssr.fixture.invalid\n    port: 8388\n    cipher: none\n    password: ''\n    protocol: origin\n    obfs: plain\n",
+            "proxies:\n  - name: ssr-null-password\n    type: ssr\n    server: ssr.fixture.invalid\n    port: 8388\n    cipher: none\n    password: null\n    protocol: origin\n    obfs: plain\n",
+            "proxies:\n  - name: ssr-omitted-password\n    type: ssr\n    server: ssr.fixture.invalid\n    port: 8388\n    cipher: none\n    protocol: origin\n    obfs: plain\n",
+        ] {
+            let parsed = parse_profile_detailed(yaml).unwrap();
+            assert_eq!(parsed.nodes.len(), 1, "{yaml}");
         }
 
         let valid = r#"proxies:
@@ -2224,6 +2225,13 @@ mod tests {
         let parsed = parse_profile_detailed(valid).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
+        assert_eq!(
+            parsed.nodes[0].option("protocol-param").and_then(serde_json::Value::as_str),
+            Some("12345:synthetic-protocol-key")
+        );
+        let debug = format!("{:?}", parsed.nodes[0]);
+        assert!(!debug.contains("synthetic"));
+        assert!(!debug.contains("protocol-key"));
 
         for field in [
             "password: [not, a, string]",
