@@ -5303,6 +5303,25 @@ mod tests {
         let parsed = parse_profile_detailed(invalid_ech).unwrap();
         assert!(parsed.nodes.is_empty());
         assert_eq!(parsed.skipped.len(), 1);
+        let null_defaults = r#"proxies:
+  - name: anytls-null-defaults
+    type: anytls
+    server: anytls.fixture.invalid
+    port: 443
+    password: synthetic-password
+    sni: null
+    alpn: null
+    skip-cert-verify: null
+    udp: null
+    disable-reuse: null
+    client-metadata: null
+    idle-session-check-interval: null
+    idle-session-timeout: null
+    min-idle-session: null
+"#;
+        let parsed = parse_profile_detailed(null_defaults).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
         let inactive_security = r#"proxies:
   - name: anytls-inactive-security
     type: anytls
