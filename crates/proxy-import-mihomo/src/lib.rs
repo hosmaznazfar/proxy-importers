@@ -2229,9 +2229,47 @@ mod tests {
             parsed.nodes[0].option("protocol-param").and_then(serde_json::Value::as_str),
             Some("12345:synthetic-protocol-key")
         );
+        assert_eq!(
+            parsed.nodes[0].option("udp").and_then(serde_json::Value::as_bool),
+            Some(true)
+        );
         let debug = format!("{:?}", parsed.nodes[0]);
         assert!(!debug.contains("synthetic"));
         assert!(!debug.contains("protocol-key"));
+
+        let null_params = r#"proxies:
+  - name: ssr-null-params
+    type: ssr
+    server: ssr.fixture.invalid
+    port: 8388
+    cipher: none
+    protocol: origin
+    protocol-param: null
+    obfs: plain
+    obfs-param: null
+    udp: false
+"#;
+        let parsed = parse_profile_detailed(null_params).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.nodes[0].option("protocol-param").is_some_and(serde_json::Value::is_null));
+        assert!(parsed.nodes[0].option("obfs-param").is_some_and(serde_json::Value::is_null));
+        assert_eq!(
+            parsed.nodes[0].option("udp").and_then(serde_json::Value::as_bool),
+            Some(false)
+        );
+
+        for (udp, expected) in [("0", false), ("1", true), ("-1", true)] {
+            let yaml = format!(
+                "proxies:\n  - name: ssr-udp-{udp}\n    type: ssr\n    server: ssr.fixture.invalid\n    port: 8388\n    cipher: none\n    protocol: origin\n    obfs: plain\n    udp: {udp}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert_eq!(parsed.nodes.len(), 1, "{udp}");
+            assert_eq!(
+                parsed.nodes[0].option("udp").and_then(serde_json::Value::as_bool),
+                Some(expected),
+                "{udp}"
+            );
+        }
 
         for field in [
             "password: [not, a, string]",
