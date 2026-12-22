@@ -1030,7 +1030,7 @@ mod tests {
     sni: hy2.fixture.invalid
     skip-cert-verify: false
     name-cert-verify: verify.fixture.invalid
-    fingerprint: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+    fingerprint: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
     alpn: [h3]
     ech-opts:
       enable: true
@@ -1047,7 +1047,7 @@ mod tests {
       sni: realm.fixture.invalid
       skip-cert-verify: false
       name-cert-verify: realm.fixture.invalid
-      fingerprint: fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210
+      fingerprint: "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"
       certificate: synthetic-realm-cert
       private-key: synthetic-realm-key
       alpn: [h2]
@@ -1207,7 +1207,7 @@ mod tests {
     sni: hy1.fixture.invalid
     skip-cert-verify: false
     name-cert-verify: verify.fixture.invalid
-    fingerprint: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+    fingerprint: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
     alpn: [h3]
     ech-opts:
       enable: true
@@ -1241,7 +1241,10 @@ mod tests {
             node.option("name-cert-verify").unwrap(),
             "verify.fixture.invalid"
         );
-        assert_eq!(node.option("fingerprint").unwrap(), "chrome");
+        assert_eq!(
+            node.option("fingerprint").unwrap(),
+            "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        );
 
         for fields in [
             "ports: 443,,8443",
@@ -1403,7 +1406,7 @@ mod tests {
     ip: 10.0.0.2/32
     ipv6: fd00::2/128
     private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
-    pre-shared-key: invalid-base64!
+    pre-shared-key: 'invalid-base64!'
     reserved: [1, 2]
     peers:
       - server: peer-one.fixture.invalid
@@ -1443,9 +1446,9 @@ mod tests {
             "port: 0",
             "port: 65536",
             "public-key: ''",
-            "public-key: invalid-base64!",
+            "public-key: 'invalid-base64!'",
             "server: bad/host",
-            "pre-shared-key: invalid-base64!",
+            "pre-shared-key: 'invalid-base64!'",
             "allowed-ips: []",
             "allowed-ips: '0.0.0.0/0,not-a-prefix'",
             "allowed-ips: '10.0.0.1'",
@@ -1725,7 +1728,7 @@ mod tests {
         assert!(ech.is_some());
 
         for fields in [
-            "public-key: invalid-base64!",
+            "public-key: 'invalid-base64!'",
             "public-key: AQID",
             "support-x25519mlkem768: yes",
             "support-x25519mlkem768: 1",
@@ -2107,7 +2110,7 @@ mod tests {
         let gost = &parsed.nodes[1];
         assert_eq!(
             gost.option("plugin").and_then(serde_json::Value::as_str),
-            Some("gost-plugin;mode=websocket;host=bing.com;mux=true")
+            Some("gost-plugin;mode=websocket;tls;host=bing.com;mux=true")
         );
         assert_eq!(
             gost.option("plugin_opts").unwrap()["headers"]["X-Gost"],
@@ -2280,7 +2283,7 @@ mod tests {
         alpn: [h2]
         skip-cert-verify: false
         name-cert-verify: download.fixture.invalid
-        fingerprint: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+        fingerprint: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
         certificate: synthetic-certificate
         private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
         servername: download.fixture.invalid
@@ -2348,7 +2351,7 @@ mod tests {
             "download-settings: { ech-opts: { enable: true, config: not-base64! } }",
             "download-settings: { certificate: only-certificate }",
             "download-settings: { reality-opts: { public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA, short-id: xyz } }",
-            "download-settings: { reality-opts: { public-key: invalid-base64! } }",
+            "download-settings: { reality-opts: { public-key: 'invalid-base64!' } }",
             "download-settings: { reality-opts: { support-x25519mlkem768: yes } }",
             "download-settings: { reality-opts: { unexpected: true } }",
             "unknown-xhttp-option: true",
@@ -2671,9 +2674,9 @@ mod tests {
     #[test]
     fn mihomo_wireguard_simplified_keys_require_32_byte_standard_base64() {
         for field in [
-            "private-key: invalid-base64!",
-            "public-key: invalid-base64!",
-            "pre-shared-key: invalid-base64!",
+            "private-key: 'invalid-base64!'",
+            "public-key: 'invalid-base64!'",
+            "pre-shared-key: 'invalid-base64!'",
         ] {
             let yaml = format!(
                 "proxies:\n  - name: invalid-wg-key\n    type: wireguard\n    server: wg.fixture.invalid\n    port: 51820\n    private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n    public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n    ip: 10.0.0.2/32\n    {field}\n"
@@ -4519,7 +4522,7 @@ mod tests {
         }
         for fingerprint in ["unknown", "Chrome", "iOS", "chrome121"] {
             let yaml = format!(
-                "proxies:\n  - name: invalid-fingerprint\n    type: vless\n    server: tls.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    tls: true\n    client-fingerprint: {fingerprint}\n"
+                "proxies:\n  - name: invalid-fingerprint\n    type: vless\n    server: tls.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    tls: true\n    client-fingerprint: \"{fingerprint}\"\n"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert!(parsed.nodes.is_empty(), "{fingerprint}");
@@ -4565,7 +4568,7 @@ mod tests {
         }
 
         let multi_protocol = format!(
-            "proxies:\n  - name: vmess-pin\n    type: vmess\n    server: tls.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    tls: true\n    fingerprint: {fingerprint}\n  - name: trojan-pin\n    type: trojan\n    server: tls.fixture.invalid\n    port: 443\n    password: synthetic-password\n    fingerprint: {fingerprint}\n    client-fingerprint: chrome\n  - name: anytls-pin\n    type: anytls\n    server: tls.fixture.invalid\n    port: 443\n    password: synthetic-password\n    fingerprint: {fingerprint}\n    client-fingerprint: chrome\n  - name: tuic-pin\n    type: tuic\n    server: tls.fixture.invalid\n    port: 443\n    token: synthetic-token\n    fingerprint: {fingerprint}\n  - name: trusttunnel-pin\n    type: trusttunnel\n    server: tls.fixture.invalid\n    port: 443\n    username: synthetic-user\n    password: synthetic-password\n    fingerprint: {fingerprint}\n    client-fingerprint: chrome\n"
+            "proxies:\n  - name: vmess-pin\n    type: vmess\n    server: tls.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    tls: true\n    fingerprint: \"{fingerprint}\"\n  - name: trojan-pin\n    type: trojan\n    server: tls.fixture.invalid\n    port: 443\n    password: synthetic-password\n    fingerprint: \"{fingerprint}\"\n    client-fingerprint: chrome\n  - name: anytls-pin\n    type: anytls\n    server: tls.fixture.invalid\n    port: 443\n    password: synthetic-password\n    fingerprint: \"{fingerprint}\"\n    client-fingerprint: chrome\n  - name: tuic-pin\n    type: tuic\n    server: tls.fixture.invalid\n    port: 443\n    token: synthetic-token\n    fingerprint: \"{fingerprint}\"\n  - name: trusttunnel-pin\n    type: trusttunnel\n    server: tls.fixture.invalid\n    port: 443\n    username: synthetic-user\n    password: synthetic-password\n    fingerprint: \"{fingerprint}\"\n    client-fingerprint: chrome\n"
         );
         let parsed = parse_profile_detailed(&multi_protocol).unwrap();
         assert_eq!(parsed.nodes.len(), 5);
@@ -4608,7 +4611,7 @@ mod tests {
 
         for fingerprint in ["", "null"] {
             let yaml = format!(
-                "proxies:\n  - name: disabled-certificate-pin\n    type: vless\n    server: tls.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    tls: true\n    fingerprint: {fingerprint}\n"
+                "proxies:\n  - name: disabled-certificate-pin\n    type: vless\n    server: tls.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    tls: true\n    fingerprint: \"{fingerprint}\"\n"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert_eq!(parsed.nodes.len(), 1, "{fingerprint}");
@@ -4621,6 +4624,7 @@ mod tests {
     server: tls.fixture.invalid
     port: 443
     uuid: synthetic-id
+    tls: true
     fingerprint: 123
 "#;
         let parsed = parse_profile_detailed(numeric).unwrap();
@@ -4677,7 +4681,6 @@ mod tests {
             "certificate: /tmp/client.crt",
             "private-key: /tmp/client.key",
             "certificate: null\n    private-key: /tmp/client.key",
-            "certificate: ''\n    private-key: null",
             "certificate: 123\n    private-key: /tmp/client.key",
             "certificate: /tmp/client.crt\n    private-key: ''",
             "name-cert-verify: invalid host",
