@@ -850,7 +850,7 @@ M12 follow-up: SOCKS5/HTTP bool fields use Mihomo's weak bool conversion for `tl
 
 | Slice | v1.19.34 source families | Existing importer entry points | Status |
 |---|---|---|---|
-| M13-A | Trojan, Hysteria v1/v2, TUIC | valid_trojan_fields, valid_hysteria_fields, valid_hysteria2_fields, valid_tuic_fields | Implemented increment maintainer-verified (focused regression, formatting, crate/workspace tests, Clippy); full field-level reconciliation remains open |
+| M13-A | Trojan, Hysteria v1/v2, TUIC | valid_trojan_fields, valid_hysteria_fields, valid_hysteria2_fields, valid_tuic_fields | Earlier increment maintainer-verified; additional source-parity fixes for Hysteria2 hop intervals and empty-token TUIC fallback are committed and await maintainer verification; full field-level reconciliation remains open |
 | M13-B | Snell, Mieru, SSH | valid_snell_fields, valid_mieru_fields, valid_ssh_fields | Audit pending |
 | M13-C | OpenVPN, WireGuard/AmneziaWG | valid_openvpn_fields, valid_wireguard_fields, Amnezia validators | Audit pending |
 | M13-D | AnyTLS, MASQUE | valid_anytls_fields, valid_masque_fields | Audit pending |
