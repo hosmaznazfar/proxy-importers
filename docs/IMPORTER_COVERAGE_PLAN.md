@@ -2664,7 +2664,7 @@ The generator parser work is in commits `be4bcdd1`, `878680ab`, `1dda899f`, `da6
 Completed M2-28 through M2-30 against the pinned v1.19.34 dependency:
 
 - Jc is an integer count (legacy UAPI parses an int and rejects negative counts; v3 parses uint32). The importer applies a 4,096-packet resource ceiling.
-- Jmin/Jmax are checked as an ordered range. Legacy equality with a nonzero Jc causes upstream to increment Jmax before range generation; the importer accounts for that edge at its configured size ceiling. The v3 UAPI parses uint32 values but does not validate min/max ordering, so the importer rejects reversed ranges before they reach the runtime.
+- Jmin/Jmax are checked as an ordered range. Legacy equality with a nonzero Jc causes upstream to increment Jmax before range generation; the importer accounts for that edge at its configured size ceiling. The v3 UAPI parses uint32 values but does not validate min/max ordering; the importer rejects reversed ranges when `jc > 0`, but accepts them when `jc == 0` because `JunkPackets` does not read either bound when the generation count is zero.
 - S1-S4 are uint16 in v3. When a nonzero header-protection key is configured, every padding must be at least 12 bytes. Legacy validation checks the effective packet lengths (148+S1, 92+S2, 64+S3, 32+S4) against MaxSegmentSize and requires those four lengths to be distinct.
 - MaxSegmentSize is target-dependent in the pinned dependency: 65,535 bytes for default/Android, 2,016 for Windows, and 1,700 for iOS. The importer now uses the corresponding compile target value, also applies its generated-junk resource ceilings, and bounds effective packet sizes for v3 as a safety rule.
 
@@ -2871,3 +2871,6 @@ M6 implementation is complete at code/documentation level. Focused tests, fmt, f
 
 
 A further null-default audit (2026-12-22) followed the pinned Mihomo `common/structure/structure.go` decoder: `isNil(data)` returns without assigning, leaving each struct field at its Go zero value. Therefore explicit nulls in AmneziaWG's optional integer, string, and boolean fields are inert defaults, including v3-only fields when a non-v3 version is selected. The importer now treats null as absent for Version, JC/JMin/JMax, S1-S4, H1-H4, I/J generator fields, itime, HeaderProtectionKey, v3 timing strings, RandomTrailers and DisableCookies. Added legacy and v3 null-field regression fixtures. Source: https://github.com/MetaCubeX/mihomo/blob/v1.19.34/common/structure/structure.go. Commits: `d5fb141f`, `472ebdb3`, `141b2969`. Maintainer verification pending.
+
+
+M2 v3 inactive-junk edge correction (2026-12-22): pinned `device/noise-protocol.go` loops over `JunkPacketCount` before evaluating `max-min`. Therefore reversed v3 `jmin`/`jmax` values are harmless and unused when `jc == 0`; the importer now accepts that case and still rejects reversed ranges when `jc > 0`. Legacy retains unconditional ordering validation because its `handlePostConfig` checks the pair regardless of `jc`. Regression cases cover both v3 branches. Commits: `c9f167eb`, `de284e09`. Maintainer verification pending.
