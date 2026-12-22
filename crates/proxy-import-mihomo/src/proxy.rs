@@ -5819,9 +5819,14 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
         ] {
             if let Some(value) = v.get(key) {
                 entries.retain(|entry| entry.key != key);
+                let value = if key == "udp" && !value.is_null() {
+                    JsonValue::Bool(mihomo_weak_bool(Some(value), false)?)
+                } else {
+                    serde_json::to_value(value).ok()?
+                };
                 entries.push(OptionEntry {
                     key: key.into(),
-                    value: serde_json::to_value(value).ok()?,
+                    value,
                 });
             }
         }
