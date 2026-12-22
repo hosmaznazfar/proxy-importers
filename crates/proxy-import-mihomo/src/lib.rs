@@ -2485,6 +2485,117 @@ mod tests {
     }
 
     #[test]
+    fn vless_xhttp_download_tls_inherits_parent_settings() {
+        let inherited_invalid_fingerprint = r#"proxies:
+  - name: xhttp-inherited-invalid-fingerprint
+    type: vless
+    server: xhttp.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    tls: true
+    fingerprint: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    network: xhttp
+    xhttp-opts:
+      download-settings:
+        fingerprint: chrome
+"#;
+        let parsed = parse_profile_detailed(inherited_invalid_fingerprint).unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
+
+        let inherited_one_sided_certificate = r#"proxies:
+  - name: xhttp-inherited-one-sided-certificate
+    type: vless
+    server: xhttp.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    tls: true
+    network: xhttp
+    xhttp-opts:
+      download-settings:
+        certificate: /tmp/download-only.crt
+"#;
+        let parsed = parse_profile_detailed(inherited_one_sided_certificate).unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
+
+        let inherited_parent_private_key = r#"proxies:
+  - name: xhttp-inherited-parent-private-key
+    type: vless
+    server: xhttp.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    tls: false
+    certificate: /tmp/parent.crt
+    private-key: /tmp/parent.key
+    network: xhttp
+    xhttp-opts:
+      download-settings:
+        tls: true
+        certificate: /tmp/download.crt
+"#;
+        let parsed = parse_profile_detailed(inherited_parent_private_key).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
+        let inherited_invalid_client_fingerprint = r#"proxies:
+  - name: xhttp-inherited-invalid-client-fingerprint
+    type: vless
+    server: xhttp.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    tls: false
+    client-fingerprint: unknown-profile
+    network: xhttp
+    xhttp-opts:
+      download-settings:
+        tls: true
+"#;
+        let parsed = parse_profile_detailed(inherited_invalid_client_fingerprint).unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
+
+        let null_pointer_fields_inherit = r#"proxies:
+  - name: xhttp-null-pointer-fields-inherit
+    type: vless
+    server: xhttp.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    tls: true
+    fingerprint: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    client-fingerprint: chrome
+    certificate: /tmp/parent.crt
+    private-key: /tmp/parent.key
+    network: xhttp
+    xhttp-opts:
+      download-settings:
+        tls: null
+        path: null
+        host: null
+        headers: null
+        reuse-settings: null
+        server: null
+        port: null
+        alpn: null
+        ech-opts: null
+        shadow-tls-opts: null
+        restls-opts: null
+        jls-opts: null
+        reality-opts: null
+        skip-cert-verify: null
+        name-cert-verify: null
+        fingerprint: null
+        certificate: null
+        private-key: null
+        servername: null
+        client-fingerprint: null
+"#;
+        let parsed = parse_profile_detailed(null_pointer_fields_inherit).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+    }
+
+    #[test]
     fn vless_xhttp_session_id_space_obeys_table_capacity() {
         for (table, length, expected) in [
             ("number", "9-12", false),
