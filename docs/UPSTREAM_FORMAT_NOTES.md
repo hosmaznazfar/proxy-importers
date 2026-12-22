@@ -1606,3 +1606,6 @@ Password, protocol-param and obfs-param are strings. The constructor does not re
 ### M11 implementation note — typed source preservation
 
 The importer validates string/null shapes for SSR password and parameters and uses the pinned weak-bool helper for UDP. When producing `OptionEntry`, it now serializes the original YAML value directly: protocol/obfs and parameters remain strings, UDP remains a boolean, and explicit nulls remain JSON null. The legacy `uot` key is retained as opaque extension data only; it is not part of `ShadowSocksROption`. Synthetic regressions cover empty/null/absent/whitespace passwords, weak integer UDP conversion, parameter fallback, typed preservation and redacted Debug output. Commits: `b510bde0`, `59527d96`, `2457503d`. Maintainer verification pending.
+
+
+SSR UDP normalization follow-up: `udp` is a Go bool decoded with weak integer conversion. The importer converts non-null bool/integer values to a normalized JSON boolean; explicit null is retained as null source data, and omission remains absent/default false. Commit: `4ea93c5a`.
