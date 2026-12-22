@@ -2066,7 +2066,7 @@ mod tests {
       headers:
         X-Test: accepted
         Host: header.fixture.invalid
-      fingerprint: {fingerprint}
+      fingerprint: "{fingerprint}"
       skip-cert-verify: true
       name-cert-verify: verify.fixture.invalid
       certificate: /tmp/client.crt
@@ -2086,7 +2086,7 @@ mod tests {
     plugin-opts:
       mode: websocket
       tls: true
-      fingerprint: {fingerprint}
+      fingerprint: "{fingerprint}"
       headers:
         X-Gost: accepted
 "#,
@@ -2168,7 +2168,7 @@ mod tests {
       tls: 1
       mux: 0
       skip-cert-verify: 1
-      fingerprint: {fingerprint}
+      fingerprint: "{fingerprint}"
       ech-opts:
         enable: 1
         config: AQID
@@ -2794,6 +2794,10 @@ mod tests {
     amnezia-wg-option:
       version: 3
       header-protection-key: AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=
+      s1: 12
+      s2: 12
+      s3: 12
+      s4: 12
       content-padding-addition: "1-4"
       rekey-after-time: "120-180"
       random-trailers: true
@@ -2810,7 +2814,7 @@ mod tests {
             "version: 1\n      h1: '100-200'",
             "version: 2\n      h1: '200-100'",
             "version: 2\n      h1: '100-200'\n      h2: '150-250'",
-            "version: 3\n      header-protection-key: invalid-base64!",
+            "version: 3\n      header-protection-key: 'invalid-base64!'",
             "version: 3\n      content-padding-addition: '4-1'",
             "version: 3\n      random-trailers: 'yes'",
             "version: 1\n      unknown-option: true",
