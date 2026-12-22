@@ -3422,7 +3422,8 @@ fn valid_trojan_ss_cipher(value: &str) -> bool {
         "CHACHA20-IETF",
         "XCHACHA20",
     ];
-    METHODS.contains(&value.to_ascii_uppercase().as_str())
+    let normalized = value.to_ascii_uppercase();
+    METHODS.contains(&normalized.as_str())
 }
 
 fn valid_trojan_fields(v: &Value) -> Option<()> {
