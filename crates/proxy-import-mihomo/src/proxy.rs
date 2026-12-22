@@ -664,10 +664,15 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     {
         return None;
     }
-    let tls_enabled = matches!(v.get("tls"), Some(Value::Bool(true)))
-        || v.get("tls").is_some_and(|tls| {
-            tls.as_mapping().is_some() && tls.get("enabled").and_then(Value::as_bool) != Some(false)
-        });
+    // AnyTLS has inherent TLS and no tls selector in AnyTLSOption. Keep
+    // an unknown source tls value opaque; it must not activate VLESS/VMess
+    // TLS-specific validation or change AnyTLS security-mode semantics.
+    let tls_enabled = protocol != Protocol::AnyTls
+        && (matches!(v.get("tls"), Some(Value::Bool(true)))
+            || v.get("tls").is_some_and(|tls| {
+                tls.as_mapping().is_some()
+                    && tls.get("enabled").and_then(Value::as_bool) != Some(false)
+            }));
     let shadowsocks_tls_plugin = protocol == Protocol::Shadowsocks
         && v.get("plugin")
             .and_then(Value::as_str)
