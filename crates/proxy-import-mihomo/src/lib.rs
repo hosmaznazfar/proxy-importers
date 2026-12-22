@@ -2921,8 +2921,8 @@ mod tests {
 
         for fields in [
             "shadow-tls-opts: { password: active }",
-            "restls-opts: { version-hint: active }",
-            "jls-opts: { username: active }",
+            "restls-opts: { password: active, version-hint: tls13 }",
+            "jls-opts: { username: active, password: active }",
             "tlsmirror-opts: { primary-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY= }",
         ] {
             let yaml = format!(
