@@ -3028,3 +3028,81 @@ TLSMirror null-ALPN common-validator correction — 2026-12-22: the TLSMirror-sp
 | M8-30 | Preservation and redaction | Retain the complete `ss-opts` object, including its independent password, while ensuring ProxyNode Debug output reveals neither Trojan nor fallback credentials. |
 
 **Verification status — maintainer confirmed passed (2026-12-22):** the maintainer reports M8 focused Mihomo tests, formatting, full workspace tests, and warning-denied Clippy passed. M8 is closed for importer implementation and local Rust verification.  The validator mirrors integer weak-bool activation, exact-empty password semantics, the default cipher, case-insensitive lookup, and the complete v1.19.34 `PickCipher` registry. It deliberately rejects non-string method/password values and unknown nested fields as importer strictness boundaries; it does not perform key derivation, instantiate a cipher, or validate a live connection. Native Mihomo validation remains separate and unverified.
+
+## Phase MH-FINAL — Mihomo v1.19.34 completion and acceptance
+
+**Phase status:** active; M1–M8 implementation batches are complete and maintainer-verified for importer tests/formatting/workspace tests/Clippy as recorded in the latest checkpoints. Native Mihomo validation and the remaining protocol/field audit are still open. This phase is the only active structured-core phase until its exit criteria are met.
+
+**Scope lock:** Mihomo tag `v1.19.34`. Do not mix later Mihomo fields into this schema. Keep source parsing and source-constructor validation distinct from Proxyctl runtime-core compatibility. A preserved option is not automatically normalized, executable, or accepted by another core.
+
+### Phase exit criteria
+
+- Every outbound protocol accepted by the Mihomo importer has a documented disposition: schema-validated and normalized; schema-validated and preserved source-native; preserved with a specific warning; or explicitly rejected/skipped with a reason.
+- Every declared field in the pinned outbound option structs and relevant nested option structs has been classified. Unknown fields must not be silently discarded.
+- Shared `BasicOption`/dialer fields, protocol-specific fields, plugin registries, aliases, defaults, weak decoding, null semantics, and constructor activation rules have source-backed tests.
+- Secrets remain redacted in Debug output and diagnostics; no tests contain real credentials.
+- The normalized output and structured `OptionEntry` archive preserve all meaningful supported source data without relying on the lossy convenience map.
+- Differential/native validation is recorded against an exact Mihomo v1.19.34 binary for representative valid and invalid profiles. A missing binary or unavailable feature/build tag is recorded as unverified, never inferred from Rust tests.
+- The final matrix distinguishes importer validation, native Mihomo validation, and Proxyctl runtime adapter support.
+- Maintainer runs: `cargo fmt --all -- --check`, `cargo test -p proxy-import-mihomo --all-features -q`, `cargo test --workspace --all-targets --all-features -q`, and `cargo clippy --workspace --all-targets --all-features -- -D warnings`.
+
+### Remaining batch sequence
+
+The batch numbers continue from M8. Each implementation batch targets up to 30 source-backed checks; 30 is a planning ceiling, not a reason to invent unsupported checks. Every batch must update this plan, `FORMAT_STATUS.md`, the coverage matrix, and upstream notes when new source contracts are established.
+
+| Batch | Planned focus | Main evidence / acceptance |
+|---|---|---|
+| **M9** | Shadowsocks outbound core schema | `ShadowSocksOption`, `NewShadowSocks`, cipher registry and defaults; required endpoint/credential/cipher semantics, aliases, UDP/UOT/version behavior, null/weak decoding, common fields, structured preservation and redaction. |
+| **M10** | Remaining Shadowsocks plugin families and dispatch | Audit simple-obfs, ShadowTLS, Restls, JLS and kcptun plugin schemas/defaults/activation; verify plugin-specific allowlists, TLS/ECH/certificate semantics, client-fingerprint scope, unsupported plugin behavior and constructor-only constraints. M6 already covers v2ray-plugin/gost-plugin; avoid duplicating it except for cross-plugin interactions. |
+| **M11** | ShadowsocksR outbound | `ShadowSocksROption`, cipher restrictions, `none`→`dummy` compatibility, protocol and obfs registries, parameter semantics, UDP behavior, stream-cipher requirements and common dial fields. |
+| **M12** | SOCKS and HTTP(S) outbound | Dedicated option structs/constructors, auth defaults, TLS activation, UDP/UDP-over-TCP behavior, remote DNS semantics, credential preservation and invalid-type handling. |
+| **M13** | Remaining protocol-specific outbound schemas | Reconcile every accepted protocol against its exact option struct and constructor; prioritize Trojan follow-ups, Hysteria/Hysteria2, TUIC, Snell, Mieru, SSH, OpenVPN, WireGuard/AmneziaWG, AnyTLS, MASQUE, TrustTunnel, ShadowQUIC and Sudoku. Only add checks where the current matrix/source comparison identifies a real gap. |
+| **M14** | Shared BasicOption and dialer/socket fields | Audit name/provider, UDP, TFO/MPTCP, interface, routing mark, IP preference, dialer-proxy references, address/port coercion, defaulting and invalid combinations across all relevant outbounds. |
+| **M15** | Cross-protocol TLS, transport and nested-option consistency | Reconcile TLS/ECH/pins/client certificates/fingerprints and transport headers/paths/service names/mux/UOT across protocols; test activation, mutual exclusion, inheritance, null defaults and source-specific preservation. |
+| **M16** | Protocol registry and unsupported/overlay disposition | Compare importer admission with v1.19.34 outbound registrations and constructors. Explicitly classify overlay/service outbounds, unsupported protocols, plugin aliases and entries that cannot safely become standalone `ProxyNode` records. |
+| **M17** | Native differential validation and final matrix closure | Run representative valid/invalid YAML against the exact v1.19.34 `-t` validator; reconcile every matrix row, record build-tag/dependency limits, close or explicitly defer every known gap, and publish the Mihomo phase acceptance checkpoint. |
+
+### M9 execution checklist — Shadowsocks core
+
+The first implementation batch must start with source review, not assumptions from SIP003 share-link behavior. Pin and inspect `adapter/outbound/shadowsocks.go`, `transport/shadowsocks/core/cipher.go`, the actual cipher implementation selected by the tag, `common/structure/structure.go`, and the embedded `BasicOption`/dialer declarations.
+
+1. Compare every `ShadowSocksOption` field with the importer allowlist and normalized output.
+2. Establish required versus optional endpoint, password and cipher fields from the tagged decoder/constructor.
+3. Match exact host/port scalar coercion and bounds.
+4. Enumerate `PickCipher` aliases and canonical names from v1.19.34, including DUMMY and AEAD/stream families.
+5. Distinguish constructor-accepted cipher names from ciphers that can actually initialize with the selected dependency/build.
+6. Verify password byte preservation and exact-empty versus whitespace behavior without exposing secrets.
+7. Verify cipher case normalization and alias normalization.
+8. Verify UDP default and explicit false/true semantics.
+9. Verify `udp-over-tcp` activation and its relationship to plugin behavior.
+10. Verify accepted `udp-over-tcp-version` values and zero/default behavior.
+11. Verify unknown UOT versions are rejected by the source constructor.
+12. Verify client-fingerprint is only meaningful for plugin modes that consume it.
+13. Verify absent/null `plugin` and `plugin-opts` behavior.
+14. Verify plugin options are not accidentally interpreted as core Shadowsocks fields.
+15. Mirror the pinned structure decoder's supported weak boolean conversions.
+16. Preserve explicit null/default semantics for value fields.
+17. Reject wrong scalar/container types that the pinned decoder cannot decode.
+18. Preserve source-native plugin options as structured data where supported.
+19. Preserve repeated/structured options without relying on the convenience map.
+20. Verify common BasicOption fields are retained and not shadowed by protocol-specific fields.
+21. Verify name/provider metadata behavior.
+22. Verify dialer-proxy and interface/routing metadata disposition.
+23. Verify no source field is silently dropped during normalization.
+24. Verify cipher/password/plugin secrets are redacted from Debug output.
+25. Add positive fixtures for representative AEAD and stream cipher names.
+26. Add negative fixtures for unknown/unsupported cipher names.
+27. Add alias/case regression fixtures.
+28. Add UOT default, supported-version and unsupported-version fixtures.
+29. Add absent/null/false/zero and wrong-type fixtures for optional fields.
+30. Reconcile M9 findings in the matrix and status log; keep native validation explicitly pending until run.
+
+**M9 non-goals:** do not implement or claim a Shadowsocks client, derive/verify live credentials, connect to a server, validate plugin binaries, or infer destination-core support. Plugin-family schemas belong to M10.
+
+### Working rules for this phase
+
+- Research the exact tagged source and dependency behavior before each code change; record file paths and commit/tag links.
+- Implement directly on the repository's default branch in reviewable commits; do not introduce CI workflows or `gh` automation.
+- Do not mark a batch verified based on code review or an agent's report alone. Record maintainer-reported checks accurately and distinguish them from independently observed output.
+- After each batch, wait for the maintainer's local test result before marking it passed and starting the next batch.
+- Do not begin sing-box, Xray, VPN-format expansion or mobile formats until M17 phase acceptance is complete.
