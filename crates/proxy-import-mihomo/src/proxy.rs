@@ -2633,17 +2633,23 @@ fn valid_tlsmirror_traffic_generator(value: &Value, alpn: Option<&Value>) -> boo
             for header in headers {
                 if header.as_mapping().is_none()
                     || !has_only_keys(header, &["name", "value", "values"])
-                    || header
-                        .get("name")
-                        .and_then(Value::as_str)
-                        .is_none_or(|name| !valid_http_token(name))
                 {
                     return false;
                 }
+                let Some(name) = header.get("name").and_then(Value::as_str) else {
+                    return false;
+                };
+                if !valid_http_token(name) {
+                    return false;
+                }
                 if let Some(value) = header.get("value").filter(|value| !value.is_null())
-                    && value
-                        .as_str()
-                        .is_none_or(|value| value.len() > 8192 || !valid_http_header_value(value))
+                    && value.as_str().is_none_or(|value| {
+                        value.len() > 8192
+                            || !valid_http_header_value(value)
+                            || (name.eq_ignore_ascii_case("host")
+                                && !value.is_empty()
+                                && !valid_http_host_header(value))
+                    })
                 {
                     return false;
                 }
@@ -2655,7 +2661,11 @@ fn valid_tlsmirror_traffic_generator(value: &Value, alpn: Option<&Value>) -> boo
                         || values.iter().any(|value| {
                             !value.is_null()
                                 && value.as_str().is_none_or(|value| {
-                                    value.len() > 8192 || !valid_http_header_value(value)
+                                    value.len() > 8192
+                                        || !valid_http_header_value(value)
+                                        || (name.eq_ignore_ascii_case("host")
+                                            && !value.is_empty()
+                                            && !valid_http_host_header(value))
                                 })
                         })
                     {
