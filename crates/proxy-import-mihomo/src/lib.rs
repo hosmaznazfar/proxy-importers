@@ -2206,7 +2206,7 @@ mod tests {
             ("http", "headers: [invalid]"),
             ("http", "headers: { X-Test: null }"),
             ("http", "headers: { 'Bad Header': value }"),
-            ("http", "headers: { X-Test: 'bad\\r\\nvalue' }"),
+            ("http", "headers: { X-Test: \"bad\\r\\nvalue\" }"),
             ("http", "fingerprint: chrome\n    tls: true"),
             ("http", "private-key: one-sided\n    tls: true"),
         ] {
