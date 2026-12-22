@@ -1585,3 +1585,19 @@ The importer preserves the source plugin-opts mapping independently from the nor
 ### M10 follow-up — ShadowTLS decoder parity (2026-12-22)
 
 A follow-up corrected two source-parity details found during review: ShadowTLS host is optional in the pinned option struct/constructor and is no longer required by the importer; version accepts absent/null as the constructor default (2), and weakly typed numeric strings are parsed while malformed containers are rejected. Added a regression for omitted host and a quoted numeric version. Commits: adbf4562 (implementation), 702af8d8 (test). These are still pending maintainer execution.
+
+
+## 48. Mihomo v1.19.34 ShadowsocksR constructor schema
+
+Pinned source files:
+- [`adapter/outbound/shadowsocksr.go`](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/shadowsocksr.go)
+- [`transport/shadowsocks/core/cipher.go`](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/transport/shadowsocks/core/cipher.go)
+- [`transport/ssr/protocol/protocol.go`](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/transport/ssr/protocol/protocol.go)
+- [`transport/ssr/obfs/obfs.go`](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/transport/ssr/obfs/obfs.go)
+- [`adapter/outbound/base.go`](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/base.go)
+
+The constructor's cipher behavior is not equivalent to the regular Shadowsocks outbound. It rewrites exact lowercase `none` to `dummy`, calls `core.PickCipher`, then requires the resulting cipher to be a stream cipher unless it is the dummy implementation. The exact stream registry is `RC4-MD5`, `AES-128/192/256-CTR`, `AES-128/192/256-CFB`, `CHACHA20`, `CHACHA20-IETF`, and `XCHACHA20`. Normal cipher lookup is case-insensitive through uppercasing; `none` rewrite is not. AEAD methods are rejected by the SSR stream-cipher assertion.
+
+The exact protocol registry is `origin`, `auth_sha1_v4`, `auth_aes128_md5`, `auth_aes128_sha1`, `auth_chain_a`, and `auth_chain_b`. The exact obfs registry is `plain`, `http_simple`, `http_post`, `random_head`, `tls1.2_ticket_auth`, and `tls1.2_ticket_fastauth`. Both are case-sensitive and have no empty-name fallback.
+
+Password, protocol-param and obfs-param are strings. The constructor does not require a nonempty password; empty bytes are used by the KDF without a source-side rejection. The auth-aes128 and auth-chain constructors split their protocol parameter on colon and only use a numeric uint32 prefix plus the following key when valid; otherwise they log a warning and fall back to the cipher key/random user ID. The importer preserves the exact parameter rather than trying to normalize it. UDP is an explicit bool consumed by the base adapter; omitted/null values use false. UOT is not declared by the SSR option struct and must not be represented as a native SSR capability.
