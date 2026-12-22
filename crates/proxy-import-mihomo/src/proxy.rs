@@ -4267,6 +4267,32 @@ fn valid_xhttp_download_settings(
         effective_tls_string(value.get("certificate"), parent.get("certificate"))?;
     let effective_private_key =
         effective_tls_string(value.get("private-key"), parent.get("private-key"))?;
+    let effective_shadow_tls = value
+        .get("shadow-tls-opts")
+        .filter(|item| !item.is_null())
+        .or_else(|| parent.get("shadow-tls-opts").filter(|item| !item.is_null()));
+    let effective_restls = value
+        .get("restls-opts")
+        .filter(|item| !item.is_null())
+        .or_else(|| parent.get("restls-opts").filter(|item| !item.is_null()));
+    let effective_jls = value
+        .get("jls-opts")
+        .filter(|item| !item.is_null())
+        .or_else(|| parent.get("jls-opts").filter(|item| !item.is_null()));
+    let effective_reality = value
+        .get("reality-opts")
+        .filter(|item| !item.is_null())
+        .or_else(|| parent.get("reality-opts").filter(|item| !item.is_null()));
+    let download_security_mode_count = usize::from(shadow_tls_options_active(effective_shadow_tls))
+        + usize::from(restls_options_active(effective_restls))
+        + usize::from(jls_options_active(effective_jls))
+        + usize::from(reality_options_active(effective_reality));
+
+    if download_security_mode_count > 1
+        || (download_security_mode_count > 0 && !download_tls_enabled)
+    {
+        return None;
+    }
 
     if download_tls_enabled
         && (!valid_tls_certificate_fingerprint(effective_fingerprint)
@@ -4302,13 +4328,16 @@ fn valid_xhttp_download_settings(
     if let Some(reuse) = value.get("reuse-settings").filter(|item| !item.is_null()) {
         valid_xhttp_reuse_settings(reuse)?;
     }
-    for key in [
-        "ech-opts",
-        "shadow-tls-opts",
-        "restls-opts",
-        "jls-opts",
-        "reality-opts",
-    ] {
+    if let Some(shadow_tls) = value.get("shadow-tls-opts").filter(|item| !item.is_null()) {
+        valid_shadow_tls_options(shadow_tls)?;
+    }
+    if let Some(restls) = value.get("restls-opts").filter(|item| !item.is_null()) {
+        valid_restls_options(restls)?;
+    }
+    if let Some(jls) = value.get("jls-opts").filter(|item| !item.is_null()) {
+        valid_jls_options(jls)?;
+    }
+    for key in ["ech-opts", "reality-opts"] {
         if value
             .get(key)
             .is_some_and(|item| !item.is_null() && !item.is_mapping())
