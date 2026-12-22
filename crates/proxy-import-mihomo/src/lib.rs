@@ -312,7 +312,7 @@ mod tests {
     use proxy_import_model::Protocol;
 
     #[test]
-    fn skips_protocol_types_not_registered_by_pinned_mihomo_version() {
+    fn skips_unsupported_and_non_standalone_mihomo_types() {
         for kind in [
             "naive",
             "shadowsocks",
@@ -329,6 +329,11 @@ mod tests {
             "pingtunnel",
             "ping",
             "chain",
+            "gost-relay",
+            "direct",
+            "dns",
+            "reject",
+            "rematch",
         ] {
             let yaml = format!(
                 "proxies:\n  - name: unsupported\n    type: {kind}\n    server: fixture.invalid\n    port: 443\n    username: synthetic-user\n    password: synthetic-password\n",
@@ -339,7 +344,9 @@ mod tests {
             assert!(
                 parsed.skipped[0].reason.contains("do not support")
                     || parsed.skipped[0].reason.contains("does not support")
-                    || parsed.skipped[0].reason.contains("requires chained"),
+                    || parsed.skipped[0].reason.contains("requires chained")
+                    || parsed.skipped[0].reason.contains("not representable")
+                    || parsed.skipped[0].reason.contains("standalone")
                 "{}: {}",
                 kind,
                 parsed.skipped[0].reason
