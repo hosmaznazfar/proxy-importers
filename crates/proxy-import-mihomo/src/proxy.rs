@@ -5653,6 +5653,18 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
                 });
             }
         }
+        for (source, target) in [
+            ("udp-over-stream", "udp_over_stream"),
+            ("udp-over-stream-version", "udp_over_stream_version"),
+        ] {
+            if let Some(value) = v.get(source) {
+                entries.retain(|entry| entry.key != target);
+                entries.push(OptionEntry {
+                    key: target.into(),
+                    value: serde_json::to_value(value).ok()?,
+                });
+            }
+        }
         if let Some(value) = v.get("fast-open") {
             entries.push(OptionEntry {
                 key: "zero_rtt_handshake".into(),
