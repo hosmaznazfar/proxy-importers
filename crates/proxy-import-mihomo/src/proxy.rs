@@ -3808,6 +3808,23 @@ fn valid_tuic_fields(v: &Value) -> Option<()> {
     {
         return None;
     }
+    // These signed Go-int values are passed into QUIC configuration or
+    // duration/packet-size calculations. Negative values can wrap when
+    // receive windows are converted to uint64 or produce invalid limits.
+    // Zero remains meaningful because the constructor applies defaults.
+    for key in [
+        "request-timeout",
+        "max-udp-relay-packet-size",
+        "max-open-streams",
+        "cwnd",
+        "recv-window-conn",
+        "recv-window",
+        "max-datagram-frame-size",
+    ] {
+        if v.get(key).and_then(Value::as_i64).is_some_and(|value| value < 0) {
+            return None;
+        }
+    }
     if v.get("udp-relay-mode")
         .and_then(Value::as_str)
         .is_some_and(|mode| !matches!(mode, "native" | "quic"))
