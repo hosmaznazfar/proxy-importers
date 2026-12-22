@@ -2208,6 +2208,32 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_shadowsocks_plugin_activation_requires_constructor_options() {
+        for plugin in ["obfs", "v2ray-plugin", "gost-plugin", "shadow-tls", "restls", "jls"] {
+            let yaml = format!(
+                "proxies:\n  - name: missing-plugin-options\n    type: ss\n    server: ss.fixture.invalid\n    port: 443\n    cipher: aes-128-gcm\n    password: synthetic\n    plugin: {plugin}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{plugin}");
+            assert_eq!(parsed.skipped.len(), 1, "{plugin}");
+        }
+
+        for plugin in ["obfs-local", "simple-obfs"] {
+            let yaml = format!(
+                "proxies:\n  - name: unsupported-plugin-alias\n    type: ss\n    server: ss.fixture.invalid\n    port: 443\n    cipher: aes-128-gcm\n    password: synthetic\n    plugin: {plugin}\n    plugin-opts:\n      mode: http\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{plugin}");
+            assert_eq!(parsed.skipped.len(), 1, "{plugin}");
+        }
+
+        let kcptun_without_options = "proxies:\n  - name: kcptun-defaults\n    type: ss\n    server: ss.fixture.invalid\n    port: 443\n    cipher: aes-128-gcm\n    password: synthetic\n    plugin: kcptun\n";
+        let parsed = parse_profile_detailed(kcptun_without_options).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert_eq!(parsed.nodes[0].option("udp-over-tcp"), Some(&serde_json::Value::Bool(true)));
+    }
+
+    #[test]
     fn shadowsocks_restls_and_jls_plugins_validate_and_preserve_options() {
         let valid = r#"proxies:
   - name: ss-restls
