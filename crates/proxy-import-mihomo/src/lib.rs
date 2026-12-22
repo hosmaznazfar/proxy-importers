@@ -2180,6 +2180,32 @@ mod tests {
         assert!(!debug.contains("synthetic-http-password"));
         assert!(!debug.contains("synthetic-header"));
 
+        let auth_defaults = r#"proxies:
+  - name: socks-password-only
+    type: socks5
+    server: socks.fixture.invalid
+    port: 1080
+    password: ignored-without-username
+  - name: http-username-only
+    type: http
+    server: http.fixture.invalid
+    port: 8080
+    username: no-basic-auth-without-password
+"#;
+        let parsed = parse_profile_detailed(auth_defaults).unwrap();
+        assert_eq!(parsed.nodes.len(), 2);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(parsed.nodes[0].identity, None);
+        assert_eq!(
+            parsed.nodes[0].secret.as_ref().map(SecretString::expose),
+            Some("ignored-without-username")
+        );
+        assert_eq!(
+            parsed.nodes[1].identity.as_ref().map(SecretString::expose),
+            Some("no-basic-auth-without-password")
+        );
+        assert_eq!(parsed.nodes[1].secret, None);
+
         // The constructor ignores HTTP UDP because HttpOption has no UDP field;
         // it remains opaque source data rather than enabling UDP support.
         let http_udp = r#"proxies:
@@ -2198,7 +2224,7 @@ mod tests {
     fn mihomo_socks_http_outbounds_reject_invalid_active_fields() {
         for (protocol, fields) in [
             ("socks5", "tls: 'true'"),
-            ("socks5", "udp: yes"),
+            ("socks5", "udp: 'not-bool'"),
             ("socks5", "fingerprint: chrome\n    tls: true"),
             ("socks5", "certificate: one-sided\n    tls: true"),
             ("http", "tls: 'true'"),
