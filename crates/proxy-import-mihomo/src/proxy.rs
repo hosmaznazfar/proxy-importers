@@ -4767,6 +4767,44 @@ fn valid_xhttp_options(value: &Value, parent: &Value, parent_tls_enabled: bool) 
     Some(())
 }
 
+fn valid_mihomo_shadowsocks_fields(value: &Value) -> Option<()> {
+    // Mihomo v1.19.34 delegates cipher lookup to sing-shadowsocks2 v0.2.8.
+    // Its method registry is case-sensitive and includes classic AEAD,
+    // stream, and Shadowsocks 2022 methods.
+    const CIPHERS: &[&str] = &[
+        "aes-128-gcm", "aes-192-gcm", "aes-256-gcm",
+        "chacha20-ietf-poly1305", "xchacha20-ietf-poly1305",
+        "chacha8-ietf-poly1305", "xchacha8-ietf-poly1305", "rabbit128-poly1305",
+        "aes-128-ccm", "aes-192-ccm", "aes-256-ccm",
+        "aes-128-gcm-siv", "aes-256-gcm-siv", "aegis-128l", "aegis-256",
+        "aez-384", "deoxys-ii-256-128", "lea-128-gcm", "lea-192-gcm",
+        "lea-256-gcm", "ascon128", "ascon128a",
+        "2022-blake3-aes-128-gcm", "2022-blake3-aes-256-gcm",
+        "2022-blake3-chacha20-poly1305", "2022-blake3-chacha8-poly1305",
+        "2022-blake3-aes-128-ccm", "2022-blake3-aes-256-ccm",
+        "aes-128-ctr", "aes-192-ctr", "aes-256-ctr",
+        "aes-128-cfb", "aes-192-cfb", "aes-256-cfb",
+        "rc4-md5", "chacha20-ietf", "xchacha20", "chacha20",
+    ];
+    let cipher = value.get("cipher")?.as_str()?;
+    if !CIPHERS.contains(&cipher) || value.get("password")?.as_str()?.is_empty() {
+        return None;
+    }
+    for key in ["udp", "udp-over-tcp"] {
+        if value.get(key).is_some_and(|item| {
+            !item.is_null() && mihomo_weak_bool(Some(item), false).is_none()
+        }) {
+            return None;
+        }
+    }
+    if value.get("udp-over-tcp-version").is_some_and(|item| {
+        !item.is_null() && item.as_i64().is_none()
+    }) {
+        return None;
+    }
+    Some(())
+}
+
 pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
     if v.get("network")
         .and_then(Value::as_str)
@@ -4808,6 +4846,9 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
     }
     if p == Protocol::Trojan {
         valid_trojan_fields(v)?;
+    }
+    if p == Protocol::Shadowsocks {
+        valid_mihomo_shadowsocks_fields(v)?;
     }
     let (server, port): (String, u16) = if p == Protocol::WireGuard {
         wireguard_endpoint(v)?
@@ -4932,7 +4973,11 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
     // protocols the credential is part of the source node's identity.
     let credentials_valid = match p {
         Protocol::Vless | Protocol::Vmess => identity.is_some_and(|value| !value.trim().is_empty()),
-        Protocol::Shadowsocks | Protocol::ShadowsocksR => {
+        Protocol::Shadowsocks => {
+            identity.is_some_and(|value| !value.trim().is_empty())
+                && secret.is_some_and(|value| !value.is_empty())
+        }
+        Protocol::ShadowsocksR => {
             identity.is_some_and(|value| !value.trim().is_empty())
                 && secret.is_some_and(|value| !value.trim().is_empty())
         }
