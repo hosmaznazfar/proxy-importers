@@ -3328,7 +3328,7 @@ Primary source references:
 
 **M12 non-goals:** no live SOCKS/HTTP authentication, TLS handshake, UDP relay, remote-DNS behavior invention, native runtime support claim, or duplication of M14 shared dialer validation. Native Mihomo `-t` validation remains part of M17.
 
-**M12 status:** source audit recorded and the first importer validator/regression slice is on main. The validators cover SOCKS5/HTTP field shapes, weak boolean activation, active certificate-pin validation, client-certificate pairing, HTTP CONNECT header maps and header safety limits. Maintainer focused/workspace verification is pending; further auth/default/decoder-parity and preservation checks remain open.
+**M12 status — maintainer-verified (2026-12-22):** the 50-check audit and implementation/regression slice are complete for the scoped SOCKS5/HTTP fields. The maintainer reports focused SOCKS5/HTTP regressions, `cargo fmt --all -- --check`, the full workspace all-target/all-feature test suite, and warning-denied workspace Clippy all passed. Coverage includes credential activation distinctions, secret redaction, weak bool normalization, active/inactive TLS semantics, certificate pins and client-certificate pairing, SNI defaults, HTTP CONNECT header validation/precedence, and SOCKS-only UDP semantics. Native Mihomo `-t` validation remains M17; shared BasicOption/dialer fields remain M14.
 
 
 ### M12 TLS pin and client-certificate clarification
