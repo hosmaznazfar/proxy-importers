@@ -2514,8 +2514,9 @@ mod tests {
     udp: null
 "#;
         let parsed = parse_profile_detailed(null_udp).unwrap();
-        assert!(parsed.nodes.is_empty());
-        assert_eq!(parsed.skipped.len(), 1);
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert!(parsed.nodes[0].option("udp").is_none());
 
         for (udp, expected) in [("false", false), ("true", true)] {
             let yaml = format!(
@@ -4391,7 +4392,7 @@ mod tests {
             Some("relay-group")
         );
 
-        for value in ["''", "[]", "true", "null"] {
+        for value in ["''", "[]", "true"] {
             let yaml = format!(
                 "proxies:\n  - name: invalid-dialer\n    type: vless\n    server: chained.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    dialer-proxy: {value}\n"
             );
@@ -4399,6 +4400,12 @@ mod tests {
             assert!(parsed.nodes.is_empty(), "{value}");
             assert_eq!(parsed.skipped.len(), 1, "{value}");
         }
+
+        let null_dialer = valid.replace("dialer-proxy: relay-group", "dialer-proxy: null");
+        let parsed = parse_profile_detailed(&null_dialer).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert!(parsed.nodes[0].option("dialer-proxy").is_none());
     }
 
     #[test]
@@ -4481,7 +4488,7 @@ mod tests {
             Some(&serde_json::Value::Bool(false))
         );
 
-        for value in ["'true'", "1", "null", "[]"] {
+        for value in ["'true'", "[]"] {
             let yaml = format!(
                 "proxies:\n  - name: invalid-udp\n    type: vless\n    server: udp.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    udp: {value}\n"
             );
@@ -4489,6 +4496,12 @@ mod tests {
             assert!(parsed.nodes.is_empty(), "{value}");
             assert_eq!(parsed.skipped.len(), 1, "{value}");
         }
+
+        let numeric = valid.replace("udp: true", "udp: 1");
+        let parsed = parse_profile_detailed(&numeric).unwrap();
+        assert_eq!(parsed.nodes.len(), 2);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(parsed.nodes[0].option("udp"), Some(&serde_json::Value::Bool(true)));
     }
 
     #[test]
