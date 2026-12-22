@@ -6710,6 +6710,25 @@ mod tests {
             Some(&serde_json::json!(2))
         );
 
+        // Mihomo stores these as signed ints, but negative values are unsafe
+        // for QUIC receive-window casts and invalid for packet/stream limits.
+        for (field, value) in [
+            ("request-timeout", -1),
+            ("max-udp-relay-packet-size", -1),
+            ("max-open-streams", -1),
+            ("cwnd", -1),
+            ("recv-window-conn", -1),
+            ("recv-window", -1),
+            ("max-datagram-frame-size", -1),
+        ] {
+            let yaml = format!(
+                "proxies:\\n  - name: invalid-tuic-{field}\\n    type: tuic\\n    server: tuic.fixture.invalid\\n    port: 443\\n    token: synthetic-token\\n    {field}: {value}\\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{field}");
+            assert_eq!(parsed.skipped.len(), 1, "{field}");
+        }
+
         for (kind, fields) in [
             ("hysteria", "up: 10 Mbps\n    down: 50 Mbps\n    auth: not-base64!\n"),
             ("hysteria2", "password: synthetic-password\n    obfs: salamander\n"),
