@@ -3386,7 +3386,7 @@ fn wireguard_endpoint(v: &Value) -> Option<(String, u16)> {
 fn valid_anytls_fields(v: &Value) -> Option<()> {
     if v.get("password")
         .and_then(Value::as_str)
-        .is_none_or(|password| password.trim().is_empty())
+        .is_none_or(str::is_empty)
     {
         return None;
     }
@@ -4891,9 +4891,11 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
             }
         }
         Protocol::Hysteria => true,
-        Protocol::Trojan | Protocol::Hysteria2 | Protocol::AnyTls => {
+        Protocol::Trojan | Protocol::Hysteria2 => {
             secret.is_some_and(|value| !value.trim().is_empty())
         }
+        // Mihomo hashes AnyTLS password bytes directly; it does not trim them.
+        Protocol::AnyTls => secret.is_some_and(|value| !value.is_empty()),
     };
     if !credentials_valid {
         return None;
