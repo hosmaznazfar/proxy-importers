@@ -825,3 +825,6 @@ XHTTP download-settings inheritance and security-mode follow-up — 2026-12-22: 
 
 
 REALITY null-default correction — 2026-12-22: Mihomo's `RealityOptions` is a value struct; explicit null `public-key`, `short-id`, `servername` and `support-x25519mlkem768` fields leave their zero values. The importer now accepts these null defaults both for inert REALITY objects and alongside an active public key. Added regression coverage. Commits: `ef67f480`, `d136e443`. Maintainer verification pending.
+
+
+XHTTP parent/reuse null-default correction — 2026-12-22: the pinned `XHTTPOptions` is a value struct, so a null options object and null scalar/map fields leave zero values. Its nested `XHTTPReuseSettings` fields likewise default when null; `DownloadSettings` is a pointer and null means no override. The importer now accepts null parent XHTTP options, null string/range/bool/receive-buffer fields, null header values, and null reuse settings fields while preserving validation for non-null values. Added regression coverage. Commits: `e7325044`, `07b10b87`, `08670f83`. Maintainer verification pending.
