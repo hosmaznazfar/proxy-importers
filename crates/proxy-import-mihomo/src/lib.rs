@@ -2397,6 +2397,40 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_http_and_ws_header_null_values_use_zero_strings() {
+        let http_headers = r#"proxies:
+  - name: http-null-header-values
+    type: vmess
+    server: http.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    network: http
+    http-opts:
+      headers:
+        X-Null: null
+        X-Null-List: [null]
+"#;
+        let parsed = parse_profile_detailed(http_headers).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
+        let ws_headers = r#"proxies:
+  - name: ws-null-header-values
+    type: vmess
+    server: ws.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    network: ws
+    ws-opts:
+      headers:
+        X-Null: null
+"#;
+        let parsed = parse_profile_detailed(ws_headers).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+    }
+
+    #[test]
     fn vless_xhttp_null_fields_use_source_defaults() {
         let null_options = r#"proxies:
   - name: xhttp-null-options
@@ -4438,7 +4472,7 @@ mod tests {
             headers:
               - name: X-Empty
                 value: null
-                values: null
+                values: [null]
             next-step: null
             connection-ready: null
             connection-recall-exit: null
