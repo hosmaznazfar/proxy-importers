@@ -2886,7 +2886,7 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
     {
         return None;
     }
-    // The legacy implementation is used for versions 0, 1 and 2.
+    // Every version other than exactly 3 selects the legacy implementation.
     // J1/J2/J3/itime were removed starting with AmneziaWG v2.
     for key in ["j1", "j2", "j3", "itime"] {
         if value.get(key).is_some_and(|item| !item.is_null()) && version >= 2 {
