@@ -1242,10 +1242,7 @@ mod tests {
             "ports: 0",
             "ports: 443-0",
             "ports: 65536",
-            "hop-interval: 0",
-            "hop-interval: 0-30",
             "hop-interval: 15-30,45-60",
-            "hop-interval: 30-15",
             "ports: 443-",
             "certificate: synthetic-cert",
             "private-key: [invalid]",
@@ -1282,6 +1279,18 @@ mod tests {
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert!(parsed.nodes.is_empty(), "{fields}");
             assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+    }
+
+    #[test]
+    fn hysteria2_hop_interval_matches_upstream_zero_and_range_normalization() {
+        for interval in ["0", "0-30", "30-15", "15-30", ""] {
+            let yaml = format!(
+                "proxies:\\n  - name: hy2-hop-interval\\n    type: hysteria2\\n    server: hy2.fixture.invalid\\n    port: 443\\n    password: synthetic-password\\n    hop-interval: '{interval}'\\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert_eq!(parsed.nodes.len(), 1, "{interval}");
+            assert!(parsed.skipped.is_empty(), "{interval}: {:?}", parsed.skipped);
         }
     }
 
