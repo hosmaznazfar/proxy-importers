@@ -1,6 +1,6 @@
 //! Structured JSON profile traversal and safe skipped-entry reporting.
 mod common;
-#[cfg(feature = "sing-box")]
+#[cfg(feature = "sing-box-core")]
 mod sing_box;
 #[cfg(feature = "xray")]
 mod xray;
@@ -117,7 +117,7 @@ pub fn parse_profile_detailed_with_singbox_version(
     let root: Value = serde_json::from_str(input).map_err(|_| ProfileError::InvalidJson)?;
     #[cfg(feature = "sip008")]
     validate_sip008_root(&root)?;
-    #[cfg(feature = "sing-box")]
+    #[cfg(feature = "sing-box-core")]
     if let Some(outbounds) = root.get("outbounds") {
         let outbounds = outbounds
             .as_array()
@@ -139,7 +139,7 @@ pub fn parse_profile_detailed_with_singbox_version(
             return Err(ProfileError::InvalidProfileSection);
         }
     }
-    #[cfg(feature = "sing-box")]
+    #[cfg(feature = "sing-box-core")]
     if let Some(endpoints) = root.get("endpoints") {
         let endpoints = endpoints
             .as_array()
@@ -179,14 +179,14 @@ pub fn parse_profile_detailed_with_singbox_version(
             return Err(ProfileError::InvalidProfileSection);
         }
     }
-    #[cfg(feature = "sing-box")]
+    #[cfg(feature = "sing-box-core")]
     if root
         .get("experimental")
         .is_some_and(|experimental| !experimental.is_object())
     {
         return Err(ProfileError::InvalidProfileSection);
     }
-    #[cfg(feature = "sing-box")]
+    #[cfg(feature = "sing-box-core")]
     if ["log", "ntp", "certificate"]
         .into_iter()
         .any(|key| root.get(key).is_some_and(|value| !value.is_object()))
@@ -207,7 +207,7 @@ pub fn parse_profile_detailed_with_singbox_version(
     {
         return Err(ProfileError::InvalidProfileSection);
     }
-    #[cfg(feature = "sing-box")]
+    #[cfg(feature = "sing-box-core")]
     if let Some(providers) = root.get("certificate_providers") {
         let providers = providers
             .as_array()
@@ -248,7 +248,7 @@ pub fn parse_profile_detailed_with_singbox_version(
             return Err(ProfileError::InvalidProfileSection);
         }
     }
-    #[cfg(feature = "sing-box")]
+    #[cfg(feature = "sing-box-core")]
     if let Some(clients) = root.get("http_clients") {
         let clients = clients
             .as_array()
@@ -266,7 +266,7 @@ pub fn parse_profile_detailed_with_singbox_version(
             return Err(ProfileError::InvalidProfileSection);
         }
     }
-    #[cfg(feature = "sing-box")]
+    #[cfg(feature = "sing-box-core")]
     if root.get("certificate").is_some_and(|value| {
         value.as_object().is_none_or(|value| {
             !sing_box::valid_singbox_certificate_options(&Value::Object(value.clone()))
@@ -274,7 +274,7 @@ pub fn parse_profile_detailed_with_singbox_version(
     }) {
         return Err(ProfileError::InvalidProfileSection);
     }
-    #[cfg(feature = "sing-box")]
+    #[cfg(feature = "sing-box-core")]
     if root.get("log").is_some_and(|value| {
         value
             .as_object()
@@ -282,7 +282,7 @@ pub fn parse_profile_detailed_with_singbox_version(
     }) {
         return Err(ProfileError::InvalidProfileSection);
     }
-    #[cfg(feature = "sing-box")]
+    #[cfg(feature = "sing-box-core")]
     if root.get("ntp").is_some_and(|value| {
         value
             .as_object()
@@ -290,7 +290,7 @@ pub fn parse_profile_detailed_with_singbox_version(
     }) {
         return Err(ProfileError::InvalidProfileSection);
     }
-    #[cfg(feature = "sing-box")]
+    #[cfg(feature = "sing-box-core")]
     if root.get("experimental").is_some_and(|value| {
         value.as_object().is_none_or(|value| {
             !sing_box::valid_singbox_experimental_options(&Value::Object(value.clone()))
@@ -298,7 +298,7 @@ pub fn parse_profile_detailed_with_singbox_version(
     }) {
         return Err(ProfileError::InvalidProfileSection);
     }
-    #[cfg(feature = "sing-box")]
+    #[cfg(feature = "sing-box-core")]
     if let Some(namespaces) = root.get("network_namespaces") {
         let namespaces = namespaces
             .as_array()
@@ -313,7 +313,7 @@ pub fn parse_profile_detailed_with_singbox_version(
             return Err(ProfileError::InvalidProfileSection);
         }
     }
-    #[cfg(feature = "sing-box")]
+    #[cfg(feature = "sing-box-core")]
     if let Some(services) = root.get("services") {
         let services = services
             .as_array()
@@ -337,14 +337,14 @@ pub fn parse_profile_detailed_with_singbox_version(
             return Err(ProfileError::InvalidProfileSection);
         }
     }
-    #[cfg(feature = "sing-box")]
+    #[cfg(feature = "sing-box-core")]
     if root.get("dns").is_some_and(|dns| {
         dns.as_object()
             .is_none_or(|dns| !sing_box::valid_singbox_dns_options(&Value::Object(dns.clone())))
     }) {
         return Err(ProfileError::InvalidProfileSection);
     }
-    #[cfg(feature = "sing-box")]
+    #[cfg(feature = "sing-box-core")]
     if root.get("route").is_some_and(|route| {
         route.as_object().is_none_or(|route| {
             !sing_box::valid_singbox_route_options(&Value::Object(route.clone()))
@@ -352,7 +352,7 @@ pub fn parse_profile_detailed_with_singbox_version(
     }) {
         return Err(ProfileError::InvalidProfileSection);
     }
-    #[cfg(feature = "sing-box")]
+    #[cfg(feature = "sing-box-core")]
     if let Some(inbounds) = root.get("inbounds") {
         let inbounds = inbounds
             .as_array()
@@ -478,12 +478,13 @@ fn skip_reason(value: &Value) -> &'static str {
     "outbound entry is missing valid endpoint or credential fields"
 }
 fn parse_outbound(v: &Value, sing_box_version: SingBoxVersion) -> Option<ProxyNode> {
+    let _ = sing_box_version;
     if v.get("type").and_then(Value::as_str).is_some() {
-        #[cfg(feature = "sing-box")]
+        #[cfg(feature = "sing-box-core")]
         {
             sing_box::parse_singbox_with_version(v, sing_box_version)
         }
-        #[cfg(not(feature = "sing-box"))]
+        #[cfg(not(feature = "sing-box-core"))]
         {
             None
         }
@@ -610,7 +611,7 @@ fn report_nodes(nodes: &[ProxyNode], report: &mut proxy_import_report::ImportRep
     }
 }
 
-#[cfg(feature = "sing-box")]
+#[cfg(feature = "sing-box-core")]
 fn singbox_profile_metadata(input: &str) -> Option<proxy_import_model::ImportedProfile> {
     use std::collections::BTreeMap;
 
@@ -711,7 +712,7 @@ impl Importer for StructuredJsonImporter {
             extensions: vec!["json".into()],
             mime_types: vec!["application/json".into()],
             formats: [
-                #[cfg(feature = "sing-box")]
+                #[cfg(feature = "sing-box-core")]
                 "sing-box",
                 #[cfg(feature = "xray")]
                 "xray",
@@ -782,7 +783,7 @@ impl Importer for StructuredJsonImporter {
             ..ImportDocument::default()
         };
         doc.nodes = parsed.nodes;
-        #[cfg(feature = "sing-box")]
+        #[cfg(feature = "sing-box-core")]
         if let Some(profile) = singbox_profile_metadata(t) {
             if let Some(source) = doc.source.as_mut() {
                 source.format = "sing-box".into();
@@ -863,7 +864,7 @@ impl Importer for StructuredJsonImporter {
 mod tests {
     use super::*;
 
-    #[cfg(feature = "sing-box")]
+    #[cfg(feature = "sing-box-core")]
     #[test]
     fn singbox_openconnect_endpoint_schema_is_validated_and_archived() {
         let input = r#"{
@@ -1007,7 +1008,7 @@ mod tests {
         }
     }
 
-    #[cfg(feature = "sing-box")]
+    #[cfg(feature = "sing-box-core")]
     #[test]
     fn singbox_tailscale_endpoint_schema_is_validated_and_archived() {
         let input = r#"{
@@ -1094,7 +1095,7 @@ mod tests {
         }
     }
 
-    #[cfg(feature = "sing-box")]
+    #[cfg(feature = "sing-box-core")]
     #[test]
     fn singbox_wireguard_endpoint_schema_is_validated_and_archived() {
         let input = r#"{
@@ -1181,7 +1182,7 @@ mod tests {
         }
     }
 
-    #[cfg(feature = "sing-box")]
+    #[cfg(feature = "sing-box-core")]
     #[test]
     fn singbox_endpoint_only_profiles_are_archived_without_flattening() {
         let input = r#"{
@@ -1316,7 +1317,7 @@ mod tests {
         }
     }
 
-    #[cfg(feature = "sing-box")]
+    #[cfg(feature = "sing-box-core")]
     #[test]
     fn singbox_inbound_only_profiles_are_archived_without_activation() {
         let input = r#"{
@@ -1371,7 +1372,7 @@ mod tests {
         }
     }
 
-    #[cfg(feature = "sing-box")]
+    #[cfg(feature = "sing-box-core")]
     #[test]
     fn singbox_route_only_profiles_are_archived_without_activation() {
         let input = r#"{
@@ -1412,7 +1413,7 @@ mod tests {
         assert!(importer.import(&input, &ImportOptions::default()).is_err());
     }
 
-    #[cfg(feature = "sing-box")]
+    #[cfg(feature = "sing-box-core")]
     #[test]
     fn singbox_dns_only_profiles_are_archived_without_activation() {
         let input = r#"{
@@ -1459,7 +1460,7 @@ mod tests {
         assert!(importer.import(&input, &ImportOptions::default()).is_err());
     }
 
-    #[cfg(feature = "sing-box")]
+    #[cfg(feature = "sing-box-core")]
     #[test]
     fn singbox_experimental_only_profiles_are_archived_without_activation() {
         let input = r#"{
@@ -3068,7 +3069,7 @@ mod tests {
         }
     }
 
-    #[cfg(feature = "sing-box")]
+    #[cfg(feature = "sing-box-core")]
     #[test]
     fn singbox_route_root_schema_is_validated_and_archived() {
         let valid = r#"{
@@ -3136,7 +3137,7 @@ mod tests {
         }
     }
 
-    #[cfg(feature = "sing-box")]
+    #[cfg(feature = "sing-box-core")]
     #[test]
     fn singbox_dns_root_and_transport_registry_are_validated() {
         let valid = r#"{
@@ -3208,7 +3209,7 @@ mod tests {
         }
     }
 
-    #[cfg(feature = "sing-box")]
+    #[cfg(feature = "sing-box-core")]
     #[test]
     fn singbox_experimental_options_are_validated_and_archived() {
         let valid = r#"{
@@ -3296,7 +3297,7 @@ mod tests {
         }
     }
 
-    #[cfg(feature = "sing-box")]
+    #[cfg(feature = "sing-box-core")]
     #[test]
     fn singbox_service_registry_is_versioned_and_archived() {
         let valid = r#"{
@@ -3352,7 +3353,7 @@ mod tests {
         }
     }
 
-    #[cfg(feature = "sing-box")]
+    #[cfg(feature = "sing-box-core")]
     #[test]
     fn singbox_root_certificate_log_ntp_and_namespace_sections_are_validated() {
         let valid = r#"{
@@ -3418,7 +3419,7 @@ mod tests {
         }
     }
 
-    #[cfg(feature = "sing-box")]
+    #[cfg(feature = "sing-box-core")]
     #[test]
     fn singbox_shared_http_client_registry_is_validated_and_archived() {
         let input = r#"{
@@ -3508,7 +3509,7 @@ mod tests {
         }
     }
 
-    #[cfg(feature = "sing-box")]
+    #[cfg(feature = "sing-box-core")]
     #[test]
     fn singbox_acme_and_tailscale_certificate_providers_are_validated_and_archived() {
         let input = r#"{
@@ -3603,7 +3604,7 @@ mod tests {
         }
     }
 
-    #[cfg(feature = "sing-box")]
+    #[cfg(feature = "sing-box-core")]
     #[test]
     fn singbox_cloudflare_origin_ca_provider_schema_is_validated_and_archived() {
         let input = r#"{
@@ -3694,7 +3695,7 @@ mod tests {
         }
     }
 
-    #[cfg(feature = "sing-box")]
+    #[cfg(feature = "sing-box-core")]
     #[test]
     fn singbox_openvpn_server_endpoint_schema_is_validated_and_archived() {
         let input = r#"{
