@@ -4059,4 +4059,17 @@ mod tests {
         assert_eq!(document.source.as_ref().unwrap().format, "sing-box");
     }
 
+    #[cfg(all(feature = "sing-box-1-14", feature = "sing-box-1-15"))]
+    #[test]
+    fn legacy_structured_importer_stays_on_stable_singbox_schema() {
+        let input_text = r#"{"outbounds":[{"type":"vless","server":"legacy-version.fixture.invalid","server_port":443,"uuid":"synthetic-legacy-version","tls":{"enabled":true,"certificate_sha256":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}}]}"#;
+        let input = ImportInput {
+            name: Some("sing-box-legacy.json"),
+            bytes: input_text.as_bytes(),
+        };
+        let document = StructuredJsonImporter.import(&input, &ImportOptions::default()).unwrap();
+        assert!(document.nodes.is_empty());
+        assert_eq!(document.report.rejected_entries, 1);
+    }
+
 }
