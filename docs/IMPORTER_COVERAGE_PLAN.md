@@ -3243,3 +3243,6 @@ Commits: `09c07ca1`, `9c77a443`, `d8021c14`, `b510bde0`, `59527d96`, `2457503d`.
 
 
 M11 UDP normalization correction — 2026-12-22: the SSR `udp` option now uses Mihomo's weak-bool conversion when it is a non-null scalar, so integer zero/nonzero values are normalized to boolean false/true. Explicit null remains null in the preserved source option entry, while omitted UDP remains absent (the source struct's false zero value). Regression commit: `4ea93c5a`. Maintainer verification pending.
+
+
+M11 follow-up commits — 2026-12-22: `aa37a239` fixes the SSR credential match-arm syntax; `4ea93c5a` normalizes non-null weakly decoded UDP values to bool while retaining explicit null; `6ad9be89` and `af65cab1` apply formatting to the validator and regression assertions. These changes are included in the pending maintainer verification set.
