@@ -5348,9 +5348,7 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
         Protocol::Vless | Protocol::Vmess | Protocol::Juicity => v.get("uuid"),
         Protocol::Tuic => v
             .get("token")
-            .and_then(Value::as_str)
-            .filter(|token| !token.is_empty())
-            .map(|_| v.get("token").unwrap())
+            .filter(|value| value.as_str().is_some_and(|token| !token.is_empty()))
             .or_else(|| v.get("uuid")),
         Protocol::ShadowsocksR => v.get("cipher"),
         Protocol::WireGuard => v
