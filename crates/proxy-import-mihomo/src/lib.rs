@@ -122,6 +122,9 @@ fn skip_reason(value: &Value) -> &'static str {
         return "XDRIVE requires VLESS Encryption, Mux and remote-storage configuration; it is not representable as a standalone server/port proxy node";
     }
     let kind_lower = kind.to_ascii_lowercase();
+    if kind != kind_lower {
+        return "Mihomo outbound type identifiers are case-sensitive; use the exact registered type name";
+    }
     let no_fixed_port = mapping.get(Value::String("port".into())).is_none()
         || mapping
             .get(Value::String("port".into()))
@@ -319,6 +322,9 @@ mod tests {
             "shadowsocks",
             "hy2",
             "socks",
+            "VLESS",
+            "SS",
+            "SOCKS5",
             "juicity",
             "openconnect",
             "shadowtls",
@@ -349,7 +355,8 @@ mod tests {
                     || parsed.skipped[0].reason.contains("not representable")
                     || parsed.skipped[0].reason.contains("standalone")
                     || parsed.skipped[0].reason.contains("not supported")
-                    || parsed.skipped[0].reason.contains("not represented"),
+                    || parsed.skipped[0].reason.contains("not represented")
+                    || parsed.skipped[0].reason.contains("case-sensitive"),
                 "{}: {}",
                 kind,
                 parsed.skipped[0].reason
