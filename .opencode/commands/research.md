@@ -1,12 +1,12 @@
 ---
-description: Research exact upstream format behavior and record source-backed findings
-agent: researcher
+description: Research upstream format behavior and implementation evidence
 ---
-
 Research the requested importer topic: $ARGUMENTS
 
-Follow repository `AGENTS.md`. Before source exploration, use Graphify if `graphify-out/graph.json` exists; use Serena/LSP for exact symbols and references where available. Research exact pinned upstream tags/commits, official documentation, release notes, and implementation code. Use Context7 for relevant library documentation when it materially helps.
+Start with root `AGENTS.md` and the coverage plan/status/matrix to establish the exact source application, core, and pinned version. The full core scope is Mihomo, sing-box, and Xray; never generalize one core's schema to another. For sing-box, keep 1.14.10 and 1.15 evidence strictly separate.
 
-For every finding, record: upstream project and exact version/tag/commit, source URL, file/symbol/field, observed behavior, importer implication, positive and negative cases, version-specific caveats, and checked date. Distinguish documented schema from implementation behavior and native-validator evidence. Check null/default behavior, omitted fields, weak decoding/coercion, aliases, ranges, nested structures, and constructor activation when relevant. Do not infer from a newer or older version.
+For architecture, use Graphify first when its graph exists, then Serena for exact symbols/references, then inspect the relevant source. Consult official version-tagged documentation, source code, release notes, and Context7 where appropriate. Prefer exact tags/commits over moving branches. Record URL, version/tag, source location, accepted types/defaults/ranges, null/omission/inactive-field behavior, and conflicts.
 
-Do not modify source code. Return a concise evidence table, proposed regression cases, unresolved questions, and exact plan sections affected. Only update `docs/UPSTREAM_FORMAT_NOTES.md` if the user explicitly asks to record the research.
+Compare upstream behavior with importer code, normalized-model preservation, fixtures, and existing diagnostics. Explicitly identify what belongs to Proxyctl runtime adapters rather than this source importer. Do not assume native-core acceptance from docs alone.
+
+Deliver an evidence table, implementation gaps, proposed positive/negative regression cases, uncertainty, and source links. Research only: do not edit code or claim tests were run.
