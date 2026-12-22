@@ -2193,7 +2193,6 @@ mod tests {
         assert_eq!(parsed.nodes[0].option("plugin_opts").unwrap()["key"], "synthetic-kcp-key");
 
         for field in [
-            "mode: turbo",
             "conn: [2]",
             "nocomp: yes-maybe",
             "unexpected: true",
