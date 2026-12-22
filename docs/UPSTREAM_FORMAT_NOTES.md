@@ -1652,3 +1652,6 @@ M14-B1 implementation: case-insensitive validation for the five recognized IP-ve
 
 
 M14-B2 null semantics: the v1.19.34 structure.Decoder checks isNil(data) before field-kind or TextUnmarshaler decoding and returns without changing the destination. Explicit null therefore leaves BasicOption/BaseOption fields at their pre-existing zero/default values. Importer regression covers UDP, dialer-proxy, interface-name, routing-mark, tfo, mptcp and ip-version null values, preserving those source nulls in the archival option entries while accepting the node. Commits: 67534ae1b676f72f8074e73ff6659bbc1d7e00cd, b8f7c443928b39886ee74d6e6b2ae13706369a7e. Maintainer verification pending.
+
+
+M14-B3 weak bool decoding: adapter/parser.go creates structure.NewDecoder with WeaklyTypedInput=true for all outbound adapters. The decoder's bool path accepts bool and signed/unsigned integer kinds (zero maps false, nonzero maps true); it does not accept strings or floats. Importer shared UDP/TFO/MPTCP validation now matches this conversion contract while retaining original scalar types in OptionEntry. Regression coverage includes integer 1/0 and rejects quoted/string bools. Commits: 72b8155dea5adfadadaa72e1fd11c2f2d3015010, 94f9af6528665b302a99fb15b9e4fb18c00a105d. Maintainer verification pending.
