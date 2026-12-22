@@ -2118,6 +2118,137 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_shadowsocksr_matches_pinned_constructor_registries() {
+        let ciphers = [
+            "none",
+            "dummy",
+            "DUMMY",
+            "rc4-md5",
+            "aes-128-ctr",
+            "aes-192-ctr",
+            "aes-256-ctr",
+            "aes-128-cfb",
+            "aes-192-cfb",
+            "aes-256-cfb",
+            "chacha20",
+            "chacha20-ietf",
+            "xchacha20",
+            "AES-128-CTR",
+        ];
+        for cipher in ciphers {
+            let yaml = format!(
+                "proxies:\n  - name: ssr-{cipher}\n    type: ssr\n    server: ssr.fixture.invalid\n    port: 8388\n    cipher: '{cipher}'\n    password: synthetic\n    protocol: origin\n    obfs: plain\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert_eq!(parsed.nodes.len(), 1, "{cipher}");
+            assert!(parsed.skipped.is_empty(), "{cipher}");
+        }
+
+        for cipher in ["aes-128-gcm", "chacha20-ietf-poly1305", "unknown", "NONE"] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-ssr-cipher\n    type: ssr\n    server: ssr.fixture.invalid\n    port: 8388\n    cipher: '{cipher}'\n    password: synthetic\n    protocol: origin\n    obfs: plain\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{cipher}");
+            assert_eq!(parsed.skipped.len(), 1, "{cipher}");
+        }
+
+        for protocol in [
+            "origin",
+            "auth_sha1_v4",
+            "auth_aes128_md5",
+            "auth_aes128_sha1",
+            "auth_chain_a",
+            "auth_chain_b",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: ssr-{protocol}\n    type: ssr\n    server: ssr.fixture.invalid\n    port: 8388\n    cipher: aes-128-ctr\n    password: synthetic\n    protocol: {protocol}\n    obfs: plain\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert_eq!(parsed.nodes.len(), 1, "{protocol}");
+        }
+        for protocol in ["Origin", "auth_chain_c", "unknown"] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-ssr-protocol\n    type: ssr\n    server: ssr.fixture.invalid\n    port: 8388\n    cipher: aes-128-ctr\n    password: synthetic\n    protocol: '{protocol}'\n    obfs: plain\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{protocol}");
+        }
+
+        for obfs in [
+            "plain",
+            "http_simple",
+            "http_post",
+            "random_head",
+            "tls1.2_ticket_auth",
+            "tls1.2_ticket_fastauth",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: ssr-{obfs}\n    type: ssr\n    server: ssr.fixture.invalid\n    port: 8388\n    cipher: aes-128-ctr\n    password: synthetic\n    protocol: origin\n    obfs: {obfs}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert_eq!(parsed.nodes.len(), 1, "{obfs}");
+        }
+        for obfs in ["Plain", "tls1.2_ticket_auth_fake", "unknown"] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-ssr-obfs\n    type: ssr\n    server: ssr.fixture.invalid\n    port: 8388\n    cipher: aes-128-ctr\n    password: synthetic\n    protocol: origin\n    obfs: '{obfs}'\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{obfs}");
+        }
+    }
+
+    #[test]
+    fn mihomo_shadowsocksr_preserves_constructor_defaults_and_parameter_shapes() {
+        for password in ["", "null"] {
+            let yaml = format!(
+                "proxies:\n  - name: ssr-empty-password\n    type: ssr\n    server: ssr.fixture.invalid\n    port: 8388\n    cipher: none\n    password: {password}\n    protocol: origin\n    obfs: plain\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert_eq!(parsed.nodes.len(), 1, "{password}");
+        }
+
+        let valid = r#"proxies:
+  - name: ssr-params
+    type: ssr
+    server: ssr.fixture.invalid
+    port: 8388
+    cipher: aes-128-ctr
+    password: synthetic
+    protocol: auth_aes128_sha1
+    protocol-param: "12345:synthetic-protocol-key"
+    obfs: tls1.2_ticket_auth
+    obfs-param: "host=ssr.fixture.invalid"
+    udp: true
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
+        for field in [
+            "password: [not, a, string]",
+            "protocol-param: {bad: shape}",
+            "obfs-param: [bad, shape]",
+            "udp: not-a-bool",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-ssr-option\n    type: ssr\n    server: ssr.fixture.invalid\n    port: 8388\n    cipher: aes-128-ctr\n    password: synthetic\n    protocol: origin\n    obfs: plain\n    {field}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{field}");
+            assert_eq!(parsed.skipped.len(), 1, "{field}");
+        }
+
+        for field in ["protocol: null", "obfs: null", "protocol: missing"] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-ssr-required-option\n    type: ssr\n    server: ssr.fixture.invalid\n    port: 8388\n    cipher: aes-128-ctr\n    password: synthetic\n    protocol: origin\n    obfs: plain\n    {field}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{field}");
+        }
+    }
+
+    #[test]
     fn mihomo_shadowsocks_shadowtls_plugin_matches_full_option_schema() {
         let valid = r#"proxies:
   - name: ss-shadow-tls
