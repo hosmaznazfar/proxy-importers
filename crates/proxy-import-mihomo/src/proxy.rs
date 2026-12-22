@@ -230,6 +230,9 @@ fn valid_mihomo_websocket_plugin_options(options: &Value, v2ray: bool) -> Option
             if !valid_http_token(name)
                 || value.len() > 8192
                 || !valid_http_header_value(value)
+                || (name.eq_ignore_ascii_case("host")
+                    && !value.is_empty()
+                    && !valid_http_host_header(value))
             {
                 return None;
             }
@@ -2409,16 +2412,20 @@ fn valid_ws_options(value: &Value) -> bool {
             let Some(name) = key.as_str() else {
                 return false;
             };
+            if !valid_http_token(name) {
+                return false;
+            }
             if item.is_null() {
                 continue;
             }
             let Some(text) = item.as_str() else {
                 return false;
             };
-            if !valid_http_token(name)
-                || text.len() > 8192
+            if text.len() > 8192
                 || !valid_http_header_value(text)
-                || (name.eq_ignore_ascii_case("host") && !valid_http_host_header(text))
+                || (name.eq_ignore_ascii_case("host")
+                    && !text.is_empty()
+                    && !valid_http_host_header(text))
             {
                 return false;
             }
@@ -4038,7 +4045,9 @@ fn valid_xhttp_headers(value: Option<&Value>) -> bool {
                         || value.as_str().is_some_and(|text| {
                             !text.chars().any(|character| {
                                 character == '\r' || character == '\n' || character == '\0'
-                            })
+                            }) && (!name.eq_ignore_ascii_case("host")
+                                || text.is_empty()
+                                || valid_http_host_header(text))
                         }))
             })
         })
