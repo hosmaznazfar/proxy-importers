@@ -2713,7 +2713,7 @@ fn valid_amnezia_tag_spec(value: &str, version: i64) -> bool {
 
 fn valid_amnezia_generator_group(value: &Value, keys: &[&str], version: i64) -> Option<()> {
     for key in keys {
-        if let Some(item) = value.get(*key) {
+        if let Some(item) = value.get(*key).filter(|item| !item.is_null()) {
             let text = item.as_str()?;
             if !text.is_empty() {
                 if !valid_amnezia_tag_spec(text, version) {
@@ -2730,6 +2730,7 @@ fn valid_amnezia_generator_group(value: &Value, keys: &[&str], version: i64) -> 
 
 fn optional_amnezia_integer(value: &Value, key: &str) -> Option<i64> {
     match value.get(key) {
+        Some(item) if item.is_null() => Some(0),
         Some(item) => item
             .as_i64()
             .or_else(|| item.as_u64().and_then(|number| i64::try_from(number).ok())),
@@ -2773,10 +2774,9 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
     if !has_only_keys(value, ALLOWED) {
         return None;
     }
-    let version = if let Some(version) = value.get("version") {
-        version.as_i64()?
-    } else {
-        0
+    let version = match value.get("version") {
+        Some(version) if !version.is_null() => version.as_i64()?,
+        _ => 0,
     };
     // Mihomo selects the v3 implementation only for exactly version 3;
     // every other integer selects the legacy implementation.
@@ -2859,7 +2859,7 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
     {
         return None;
     }
-    if value.get("itime").is_some_and(|item| {
+    if value.get("itime").filter(|item| !item.is_null()).is_some_and(|item| {
         item.as_i64()
             .is_none_or(|seconds| !(0..=i64::MAX / 1_000_000_000).contains(&seconds))
     }) {
@@ -2867,7 +2867,7 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
     }
     let mut magic_headers = [(1_u32, 1_u32), (2, 2), (3, 3), (4, 4)];
     for (index, key) in ["h1", "h2", "h3", "h4"].into_iter().enumerate() {
-        if let Some(item) = value.get(key) {
+        if let Some(item) = value.get(key).filter(|item| !item.is_null()) {
             let text = item
                 .as_str()
                 .map(str::to_owned)
@@ -2889,7 +2889,7 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
     // The legacy implementation is used for versions 0, 1 and 2.
     // J1/J2/J3/itime were removed starting with AmneziaWG v2.
     for key in ["j1", "j2", "j3", "itime"] {
-        if value.get(key).is_some() && version >= 2 {
+        if value.get(key).is_some_and(|item| !item.is_null()) && version >= 2 {
             return None;
         }
     }
@@ -2907,11 +2907,16 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
         "random-trailers",
         "disable-cookies",
     ];
-    if version != 3 && v3_only.iter().any(|key| value.get(key).is_some()) {
+    if version != 3
+        && v3_only
+            .iter()
+            .any(|key| value.get(key).is_some_and(|item| !item.is_null()))
+    {
         return None;
     }
     if value
         .get("header-protection-key")
+        .filter(|item| !item.is_null())
         .is_some_and(|item| {
             item.as_str().is_none_or(|key| {
                 !key.is_empty()
@@ -2922,7 +2927,7 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
         })
         || ["random-trailers", "disable-cookies"]
             .iter()
-            .any(|key| value.get(key).is_some_and(|item| !item.is_bool()))
+            .any(|key| value.get(key).is_some_and(|item| !item.is_null() && !item.is_bool()))
     {
         return None;
     }
@@ -2934,7 +2939,7 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
         "keepalive-timeout",
         "max-handshake-attempts",
     ] {
-        if value.get(key).is_some_and(|item| {
+        if value.get(key).is_some_and(|item| !item.is_null() && {
             item.as_str()
                 .is_none_or(|text| !text.is_empty() && parse_amnezia_u32_range(text, true).is_none())
         }) {
