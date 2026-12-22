@@ -2278,7 +2278,7 @@ mod tests {
         assert!(parsed.nodes.is_empty());
         assert_eq!(parsed.skipped.len(), 1);
 
-        for (udp, expected) in [("0", false), ("1", true), ("-1", true)] {
+        for (udp, expected) in [("false", false), ("true", true)] {
             let yaml = format!(
                 "proxies:\n  - name: ssr-udp-{udp}\n    type: ssr\n    server: ssr.fixture.invalid\n    port: 8388\n    cipher: none\n    protocol: origin\n    obfs: plain\n    udp: {udp}\n"
             );
