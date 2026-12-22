@@ -1371,7 +1371,10 @@ mod tests {
         let parsed = parse_profile_detailed(conflicting_auth).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
-        assert_eq!(parsed.nodes[0].secret.as_ref().unwrap().expose(), "YXV0aA==");
+        assert_eq!(
+            parsed.nodes[0].secret.as_ref().unwrap().expose(),
+            "YXV0aA=="
+        );
         assert_eq!(parsed.nodes[0].option("auth_str").unwrap(), "plaintext");
     }
 
@@ -1667,7 +1670,10 @@ mod tests {
 "#;
         let parsed = parse_profile_detailed(empty_auth).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
-        assert_eq!(parsed.nodes[0].secret.as_ref().unwrap().expose(), "plaintext");
+        assert_eq!(
+            parsed.nodes[0].secret.as_ref().unwrap().expose(),
+            "plaintext"
+        );
 
         let invalid = "proxies:\n  - name: invalid-auth\n    type: hysteria\n    server: hy1.fixture.invalid\n    port: 443\n    auth: not-base64!\n    up: '10 Mbps'\n    down: '20 Mbps'\n";
         let parsed = parse_profile_detailed(invalid).unwrap();
@@ -1817,11 +1823,7 @@ mod tests {
             assert_eq!(parsed.skipped.len(), 1, "{fields}");
         }
 
-        for fields in [
-            "enable: yes",
-            "query-server-name: 123",
-            "unexpected: true",
-        ] {
+        for fields in ["enable: yes", "query-server-name: 123", "unexpected: true"] {
             let yaml = format!(
                 "proxies:\n  - name: invalid-ech\n    type: vless\n    server: ech.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    ech-opts:\n      {fields}\n"
             );
@@ -1903,19 +1905,28 @@ mod tests {
 
     #[test]
     fn mihomo_empty_reality_options_are_preserved_without_enabling_reality() {
-        for reality in ["{}", "{ short-id: a1b2 }", "{ short-id: zz }", "{ public-key: '' }"] {
+        for reality in [
+            "{}",
+            "{ short-id: a1b2 }",
+            "{ short-id: zz }",
+            "{ public-key: '' }",
+        ] {
             let yaml = format!(
                 "proxies:\n  - name: inert-reality\n    type: vless\n    server: reality.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    tls: true\n    reality-opts: {reality}\n"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert_eq!(parsed.nodes.len(), 1, "{reality}");
             let node = &parsed.nodes[0];
-            assert_eq!(node.option("security").and_then(serde_json::Value::as_str), Some("tls"), "{reality}");
+            assert_eq!(
+                node.option("security").and_then(serde_json::Value::as_str),
+                Some("tls"),
+                "{reality}"
+            );
             assert!(node.option("pbk").is_none(), "{reality}");
             assert!(
-                node.option_entries.iter().any(|entry| {
-                    entry.key == "reality_opts" && entry.value.is_object()
-                }),
+                node.option_entries
+                    .iter()
+                    .any(|entry| { entry.key == "reality_opts" && entry.value.is_object() }),
                 "{reality}"
             );
         }
@@ -2170,7 +2181,9 @@ mod tests {
         let v2ray = &parsed.nodes[0];
         assert_eq!(
             v2ray.option("plugin").and_then(serde_json::Value::as_str),
-            Some("v2ray-plugin;mode=websocket;tls;host=v2ray.fixture.invalid;path=/v2ray;mux=false")
+            Some(
+                "v2ray-plugin;mode=websocket;tls;host=v2ray.fixture.invalid;path=/v2ray;mux=false"
+            )
         );
         let v2ray_opts = v2ray.option("plugin_opts").unwrap();
         assert_eq!(v2ray_opts["fingerprint"], fingerprint);
@@ -2211,7 +2224,9 @@ mod tests {
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
         assert_eq!(
-            parsed.nodes[0].option("plugin").and_then(serde_json::Value::as_str),
+            parsed.nodes[0]
+                .option("plugin")
+                .and_then(serde_json::Value::as_str),
             Some("v2ray-plugin;mode=websocket;host=bing.com;mux=true")
         );
         assert_eq!(
@@ -2252,27 +2267,59 @@ mod tests {
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
         assert_eq!(
-            parsed.nodes[0].option("plugin").and_then(serde_json::Value::as_str),
+            parsed.nodes[0]
+                .option("plugin")
+                .and_then(serde_json::Value::as_str),
             Some("v2ray-plugin;mode=websocket;tls;host=bing.com;mux=false")
         );
 
         for (plugin, fields) in [
             ("v2ray-plugin", "tls: true"),
             ("v2ray-plugin", "mode: quic"),
-            ("v2ray-plugin", "mode: websocket\n      headers: { 'Bad Header': value }"),
-            ("v2ray-plugin", "mode: websocket\n      headers: { X-Test: \"bad\\r\\nvalue\" }"),
+            (
+                "v2ray-plugin",
+                "mode: websocket\n      headers: { 'Bad Header': value }",
+            ),
+            (
+                "v2ray-plugin",
+                "mode: websocket\n      headers: { X-Test: \"bad\\r\\nvalue\" }",
+            ),
             ("v2ray-plugin", "mode: websocket\n      host: 'bad;host'"),
-            ("v2ray-plugin", "mode: websocket\n      path: '/path;host=inject'"),
-            ("v2ray-plugin", "mode: websocket\n      tls: true\n      fingerprint: chrome"),
-            ("v2ray-plugin", "mode: websocket\n      tls: 1\n      fingerprint: chrome"),
-            ("v2ray-plugin", "mode: websocket\n      tls: -1\n      certificate: only-certificate"),
-            ("v2ray-plugin", "mode: websocket\n      tls: true\n      certificate: only-certificate"),
-            ("v2ray-plugin", "mode: websocket\n      tls: true\n      ech-opts: { enable: true, config: not-base64 }"),
-            ("v2ray-plugin", "mode: websocket\n      v2ray-http-upgrade: 'true'"),
+            (
+                "v2ray-plugin",
+                "mode: websocket\n      path: '/path;host=inject'",
+            ),
+            (
+                "v2ray-plugin",
+                "mode: websocket\n      tls: true\n      fingerprint: chrome",
+            ),
+            (
+                "v2ray-plugin",
+                "mode: websocket\n      tls: 1\n      fingerprint: chrome",
+            ),
+            (
+                "v2ray-plugin",
+                "mode: websocket\n      tls: -1\n      certificate: only-certificate",
+            ),
+            (
+                "v2ray-plugin",
+                "mode: websocket\n      tls: true\n      certificate: only-certificate",
+            ),
+            (
+                "v2ray-plugin",
+                "mode: websocket\n      tls: true\n      ech-opts: { enable: true, config: not-base64 }",
+            ),
+            (
+                "v2ray-plugin",
+                "mode: websocket\n      v2ray-http-upgrade: 'true'",
+            ),
             ("gost-plugin", "tls: true"),
             ("gost-plugin", "mode: quic"),
             ("gost-plugin", "mode: websocket\n      unsupported: true"),
-            ("gost-plugin", "mode: websocket\n      v2ray-http-upgrade: true"),
+            (
+                "gost-plugin",
+                "mode: websocket\n      v2ray-http-upgrade: true",
+            ),
         ] {
             let yaml = format!(
                 "proxies:\n  - name: invalid-websocket-plugin\n    type: ss\n    server: plugin.fixture.invalid\n    port: 443\n    cipher: aes-128-gcm\n    password: synthetic-password\n    plugin: {plugin}\n    plugin-opts:\n      {fields}\n"
@@ -3364,26 +3411,10 @@ mod tests {
     #[test]
     fn mihomo_amnezia_packet_generators_match_versioned_schemas() {
         let cases = [
-            (
-                1,
-                "i1: '<b 0X1><r 1000><rc 0><rd 4><t><c>'",
-                true,
-            ),
-            (
-                2,
-                "i1: '<b 0x1><r 8><rc 4><rd 3><t><c>'",
-                true,
-            ),
-            (
-                1,
-                "i1: '<t>'\n      j1: '<b 0X0102><wt 5000>'",
-                true,
-            ),
-            (
-                3,
-                "i1: '<b 0x0102><r 8><rc 4><rd 3><t><d><ds><dz 4>'",
-                true,
-            ),
+            (1, "i1: '<b 0X1><r 1000><rc 0><rd 4><t><c>'", true),
+            (2, "i1: '<b 0x1><r 8><rc 4><rd 3><t><c>'", true),
+            (1, "i1: '<t>'\n      j1: '<b 0X0102><wt 5000>'", true),
+            (3, "i1: '<b 0x0102><r 8><rc 4><rd 3><t><d><ds><dz 4>'", true),
             (3, "i1: ''", true),
             (3, "i1: '<t><t>'", true),
             (
@@ -3423,11 +3454,7 @@ mod tests {
             (3, "i1: '<r -1>'", false),
             (3, "i1: '<r 4097>'", false),
             (3, "i1: '<r 4>trailing-text'", false),
-            (
-                3,
-                "i1: '<r 1000><r 1000><r 1000><r 1000><r 1000>'",
-                false,
-            ),
+            (3, "i1: '<r 1000><r 1000><r 1000><r 1000><r 1000>'", false),
             (3, "i2: '<r 8>'", true),
             (3, "i1: '<r 8>'\n      i3: '<r 8>'", true),
             (3, "i1: '<r 8><unknown>'", false),
@@ -3515,7 +3542,10 @@ mod tests {
             ));
             cases.push((
                 version,
-                format!("jc: {}\n      jmin: 0\n      jmax: {max_junk_size}", max_junk_count + 1),
+                format!(
+                    "jc: {}\n      jmin: 0\n      jmax: {max_junk_size}",
+                    max_junk_count + 1
+                ),
                 false,
             ));
         }
@@ -3587,8 +3617,18 @@ mod tests {
         assert!(parsed.skipped.is_empty());
         assert_eq!(parsed.nodes[0].option("mtu").unwrap(), 0);
         assert_eq!(parsed.nodes[0].option("workers").unwrap(), 0);
-        assert_eq!(parsed.nodes[0].option("persistent_keepalive_interval").unwrap(), 25);
-        assert_eq!(parsed.nodes[0].option("refresh-server-ip-interval").unwrap(), 60);
+        assert_eq!(
+            parsed.nodes[0]
+                .option("persistent_keepalive_interval")
+                .unwrap(),
+            25
+        );
+        assert_eq!(
+            parsed.nodes[0]
+                .option("refresh-server-ip-interval")
+                .unwrap(),
+            60
+        );
 
         for field in [
             "workers: -1",
@@ -3780,62 +3820,73 @@ mod tests {
             2048
         );
         assert_eq!(
-            parsed.nodes[0].option("path").and_then(serde_json::Value::as_str),
+            parsed.nodes[0]
+                .option("path")
+                .and_then(serde_json::Value::as_str),
             Some("/socket?token=abc#fragment")
         );
         assert_eq!(
-            parsed.nodes[0].option("ed").and_then(serde_json::Value::as_str),
+            parsed.nodes[0]
+                .option("ed")
+                .and_then(serde_json::Value::as_str),
             Some("4096")
         );
         assert_eq!(
-            parsed.nodes[0].option("eh").and_then(serde_json::Value::as_str),
+            parsed.nodes[0]
+                .option("eh")
+                .and_then(serde_json::Value::as_str),
             Some("Sec-WebSocket-Protocol")
         );
 
-        let invalid_ed = valid.replace(
-            "ed=4096&ed=1024",
-            "ed=not-a-number",
-        );
+        let invalid_ed = valid.replace("ed=4096&ed=1024", "ed=not-a-number");
         let parsed = parse_profile_detailed(&invalid_ed).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert_eq!(
-            parsed.nodes[0].option("path").and_then(serde_json::Value::as_str),
+            parsed.nodes[0]
+                .option("path")
+                .and_then(serde_json::Value::as_str),
             Some("/socket?token=abc&ed=not-a-number#fragment")
         );
         assert_eq!(
-            parsed.nodes[0].option("ed").and_then(serde_json::Value::as_str),
+            parsed.nodes[0]
+                .option("ed")
+                .and_then(serde_json::Value::as_str),
             Some("2048")
         );
         assert_eq!(
-            parsed.nodes[0].option("eh").and_then(serde_json::Value::as_str),
+            parsed.nodes[0]
+                .option("eh")
+                .and_then(serde_json::Value::as_str),
             Some("X-Custom-Early")
         );
 
-        let encoded_ed = valid.replace(
-            "token=abc&ed=4096&ed=1024",
-            "%65d=%34%30%39%36&z=2&a=1",
-        );
+        let encoded_ed = valid.replace("token=abc&ed=4096&ed=1024", "%65d=%34%30%39%36&z=2&a=1");
         let parsed = parse_profile_detailed(&encoded_ed).unwrap();
         assert_eq!(
-            parsed.nodes[0].option("path").and_then(serde_json::Value::as_str),
+            parsed.nodes[0]
+                .option("path")
+                .and_then(serde_json::Value::as_str),
             Some("/socket?a=1&z=2#fragment")
         );
         assert_eq!(
-            parsed.nodes[0].option("ed").and_then(serde_json::Value::as_str),
+            parsed.nodes[0]
+                .option("ed")
+                .and_then(serde_json::Value::as_str),
             Some("4096")
         );
 
-        let invalid_query_escape = valid.replace(
-            "token=abc&ed=4096&ed=1024",
-            "bad=%zz&ed=4096",
-        );
+        let invalid_query_escape = valid.replace("token=abc&ed=4096&ed=1024", "bad=%zz&ed=4096");
         let parsed = parse_profile_detailed(&invalid_query_escape).unwrap();
         assert_eq!(
-            parsed.nodes[0].option("path").and_then(serde_json::Value::as_str),
+            parsed.nodes[0]
+                .option("path")
+                .and_then(serde_json::Value::as_str),
             Some("/socket#fragment")
         );
         assert_eq!(
-            parsed.nodes[0].option("ed").and_then(serde_json::Value::as_str),
+            parsed.nodes[0]
+                .option("ed")
+                .and_then(serde_json::Value::as_str),
             Some("4096")
         );
 
@@ -3893,10 +3944,7 @@ mod tests {
             .map(|index| format!("        X-Test-{index}: value\n"))
             .collect::<String>();
         let long_path = format!("      path: /{}\n", "x".repeat(4096));
-        let long_header_value = format!(
-            "      headers:\n        X-Test: {}\n",
-            "x".repeat(8193)
-        );
+        let long_header_value = format!("      headers:\n        X-Test: {}\n", "x".repeat(8193));
         let cases = [
             ("many-ws-headers", format!("      headers:\n{many_headers}")),
             ("long-ws-path", long_path),
@@ -3978,8 +4026,14 @@ mod tests {
         assert_eq!(parsed.skipped.len(), 1);
 
         for (fields, name) in [
-            (format!("grpc-service-name: {}", "s".repeat(4097)), "long-service-name"),
-            (format!("grpc-user-agent: {}", "u".repeat(8193)), "long-user-agent"),
+            (
+                format!("grpc-service-name: {}", "s".repeat(4097)),
+                "long-service-name",
+            ),
+            (
+                format!("grpc-user-agent: {}", "u".repeat(8193)),
+                "long-user-agent",
+            ),
         ] {
             let yaml = format!(
                 "proxies:\n  - name: {name}\n    type: vmess\n    server: grpc.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    network: grpc\n    grpc-opts:\n      {fields}\n"
@@ -4053,24 +4107,14 @@ mod tests {
 
     #[test]
     fn mihomo_http_transport_resource_limits_are_enforced() {
-        let many_paths = (0..257)
-            .map(|_| "        - /path\n")
-            .collect::<String>();
+        let many_paths = (0..257).map(|_| "        - /path\n").collect::<String>();
         let many_headers = (0..257)
             .map(|index| format!("        X-Test-{index}: value\n"))
             .collect::<String>();
-        let many_values = (0..257)
-            .map(|_| "          - value\n")
-            .collect::<String>();
+        let many_values = (0..257).map(|_| "          - value\n").collect::<String>();
         let long_path = format!("      path: /{}\n", "x".repeat(4096));
-        let long_header_value = format!(
-            "      headers:\n        X-Test: {}\n",
-            "x".repeat(8193)
-        );
-        let long_header_name = format!(
-            "      headers:\n        {}: x\n",
-            "X".repeat(257)
-        );
+        let long_header_value = format!("      headers:\n        X-Test: {}\n", "x".repeat(8193));
+        let long_header_name = format!("      headers:\n        {}: x\n", "X".repeat(257));
         let cases = [
             ("many-paths", format!("      path:\n{many_paths}")),
             ("many-headers", format!("      headers:\n{many_headers}")),
@@ -4538,7 +4582,10 @@ mod tests {
             .and_then(serde_json::Value::as_array)
             .unwrap();
         assert_eq!(headers.len(), 2);
-        assert_eq!(headers[1].get("value"), Some(&serde_json::json!("text/plain")));
+        assert_eq!(
+            headers[1].get("value"),
+            Some(&serde_json::json!("text/plain"))
+        );
         assert_eq!(
             headers[1].get("values"),
             Some(&serde_json::json!(["text/html", "application/xhtml+xml"]))
@@ -4620,7 +4667,10 @@ mod tests {
         assert_eq!(parsed.skipped.len(), 1);
 
         let nested_alpn = valid
-            .replace("    tls: true", "    tls:\n      enabled: true\n      alpn: [h3]")
+            .replace(
+                "    tls: true",
+                "    tls:\n      enabled: true\n      alpn: [h3]",
+            )
             .replace("    alpn: [h2, http/1.1]\n", "");
         let parsed = parse_profile_detailed(&nested_alpn).unwrap();
         assert!(parsed.nodes.is_empty());
@@ -4646,7 +4696,9 @@ mod tests {
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
 
-        let options_path = valid .replace("path: /carrier", "path: \"*\"").replace("method: GET", "method: OPTIONS");
+        let options_path = valid
+            .replace("path: /carrier", "path: \"*\"")
+            .replace("method: GET", "method: OPTIONS");
         let parsed = parse_profile_detailed(&options_path).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
@@ -5208,7 +5260,6 @@ mod tests {
         assert!(parsed.nodes.is_empty());
         assert_eq!(parsed.skipped.len(), 1);
     }
-
 
     #[test]
     fn mihomo_certificate_fingerprint_is_a_sha256_pin_not_a_client_profile() {

@@ -1,5 +1,8 @@
 //! Mihomo protocol, plugin, TLS, and transport conversion into normalized proxy nodes.
-use base64::{Engine as _, engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD}};
+use base64::{
+    Engine as _,
+    engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
+};
 use proxy_import_model::{OptionEntry, Protocol, ProxyNode, SecretString};
 use serde_json::Value as JsonValue;
 use serde_yaml::Value;
@@ -214,7 +217,9 @@ fn valid_mihomo_websocket_plugin_options(options: &Value, v2ray: bool) -> Option
         || host.contains(';')
         || !valid_http_host_header(host)
         || !valid_http_request_path(path, "GET")
-        || path.chars().any(|character| matches!(character, ';' | '\\'))
+        || path
+            .chars()
+            .any(|character| matches!(character, ';' | '\\'))
     {
         return None;
     }
@@ -452,8 +457,7 @@ fn valid_tls_name(value: Option<&Value>) -> bool {
     value.is_none_or(|value| {
         value.is_null()
             || value.as_str().is_some_and(|name| {
-                name.len() <= 253
-                    && !name.chars().any(|ch| ch.is_control() || ch.is_whitespace())
+                name.len() <= 253 && !name.chars().any(|ch| ch.is_control() || ch.is_whitespace())
             })
     })
 }
@@ -467,8 +471,7 @@ fn valid_tls_certificate_fingerprint(value: Option<&Value>) -> bool {
                 }
                 let normalized = fingerprint.replace(':', "");
                 let normalized = normalized.trim();
-                normalized.len() == 64
-                    && normalized.bytes().all(|byte| byte.is_ascii_hexdigit())
+                normalized.len() == 64 && normalized.bytes().all(|byte| byte.is_ascii_hexdigit())
             })
     })
 }
@@ -479,8 +482,7 @@ fn valid_client_fingerprint_value(value: Option<&Value>) -> bool {
             || value.as_str().is_some_and(|fingerprint| {
                 matches!(
                     fingerprint,
-                    ""
-                        | "none"
+                    "" | "none"
                         | "chrome"
                         | "firefox"
                         | "safari"
@@ -690,18 +692,17 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         Protocol::Shadowsocks => shadowsocks_tls_plugin,
         _ => false,
     };
-    let certificate_fingerprint_active = matches!(
-        protocol,
-        Protocol::Trojan
-            | Protocol::Hysteria
-            | Protocol::Hysteria2
-            | Protocol::Tuic
-            | Protocol::AnyTls
-            | Protocol::TrustTunnel
-    ) || (matches!(protocol, Protocol::Vless | Protocol::Vmess) && tls_enabled);
-    if certificate_fingerprint_active
-        && !valid_tls_certificate_fingerprint(v.get("fingerprint"))
-    {
+    let certificate_fingerprint_active =
+        matches!(
+            protocol,
+            Protocol::Trojan
+                | Protocol::Hysteria
+                | Protocol::Hysteria2
+                | Protocol::Tuic
+                | Protocol::AnyTls
+                | Protocol::TrustTunnel
+        ) || (matches!(protocol, Protocol::Vless | Protocol::Vmess) && tls_enabled);
+    if certificate_fingerprint_active && !valid_tls_certificate_fingerprint(v.get("fingerprint")) {
         return None;
     }
     if let Some(value) = v.get("client-fingerprint").filter(|value| !value.is_null())
@@ -843,9 +844,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     }
     if client_fingerprint_active && !entries.iter().any(|entry| entry.key == "fp") {
         push_client_fingerprint(&mut entries, v.get("client-fingerprint"));
-    } else if !client_fingerprint_active
-        && let Some(value) = v.get("client-fingerprint")
-    {
+    } else if !client_fingerprint_active && let Some(value) = v.get("client-fingerprint") {
         push_option(&mut entries, "client-fingerprint", value);
     }
     if let Some(value) = v.get("skip-cert-verify") {
@@ -865,11 +864,8 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     let restls_active = restls_options_active(v.get("restls-opts"));
     let jls_active = jls_options_active(v.get("jls-opts"));
     let tlsmirror_active = tlsmirror_options_active(v.get("tlsmirror-opts"));
-    let other_security_mode =
-        shadow_tls_active || restls_active || jls_active || tlsmirror_active;
-    if reality_enabled
-        && ((protocol != Protocol::Trojan && !tls_enabled) || other_security_mode)
-    {
+    let other_security_mode = shadow_tls_active || restls_active || jls_active || tlsmirror_active;
+    if reality_enabled && ((protocol != Protocol::Trojan && !tls_enabled) || other_security_mode) {
         return None;
     }
     let vmess_security_mode_count = usize::from(reality_enabled)
@@ -925,44 +921,48 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
             || options
                 .get("defer-instance-derived-write-time")
                 .is_some_and(|value| !value.is_null() && !valid_tlsmirror_time_spec(value))
-            || options
-                .get("transport-layer-padding")
-                .is_some_and(|value| !value.is_null() && (
-                !has_only_keys(value, &["enabled"])
-                    || value.as_mapping().is_none()
-                    || value
-                        .get("enabled")
-                        .is_some_and(|enabled| !enabled.is_null() && !enabled.is_bool())
-            ))
-            || options.get("connection-enrolment").is_some_and(|value| !value.is_null() && {
-                !has_only_keys(
-                    value,
-                    &["primary-ingress-outbound", "primary-egress-outbound"],
-                ) || value.as_mapping().is_none()
-                    || ["primary-ingress-outbound", "primary-egress-outbound"]
-                        .into_iter()
-                        .any(|key| {
-                            value.get(key).is_some_and(|name| !name.is_null() && {
-                                name.as_str().is_none_or(|name| {
-                                    name.len() > 256 || name.chars().any(char::is_control)
+            || options.get("transport-layer-padding").is_some_and(|value| {
+                !value.is_null()
+                    && (!has_only_keys(value, &["enabled"])
+                        || value.as_mapping().is_none()
+                        || value
+                            .get("enabled")
+                            .is_some_and(|enabled| !enabled.is_null() && !enabled.is_bool()))
+            })
+            || options.get("connection-enrolment").is_some_and(|value| {
+                !value.is_null() && {
+                    !has_only_keys(
+                        value,
+                        &["primary-ingress-outbound", "primary-egress-outbound"],
+                    ) || value.as_mapping().is_none()
+                        || ["primary-ingress-outbound", "primary-egress-outbound"]
+                            .into_iter()
+                            .any(|key| {
+                                value.get(key).is_some_and(|name| {
+                                    !name.is_null() && {
+                                        name.as_str().is_none_or(|name| {
+                                            name.len() > 256 || name.chars().any(char::is_control)
+                                        })
+                                    }
                                 })
                             })
-                        })
+                }
             })
-            || options.get("embedded-traffic-generator").is_some_and(|value| {
-                !value.is_null()
-                    && !valid_tlsmirror_traffic_generator(
-                        value,
-                        if tlsmirror_active {
-                            v.get("alpn")
-                                .filter(|value| !value.is_null())
-                                .or_else(|| v.get("tls").and_then(|tls| tls.get("alpn")))
-                        } else {
-                            None
-                        },
-                    )
-            })
-
+            || options
+                .get("embedded-traffic-generator")
+                .is_some_and(|value| {
+                    !value.is_null()
+                        && !valid_tlsmirror_traffic_generator(
+                            value,
+                            if tlsmirror_active {
+                                v.get("alpn")
+                                    .filter(|value| !value.is_null())
+                                    .or_else(|| v.get("tls").and_then(|tls| tls.get("alpn")))
+                            } else {
+                                None
+                            },
+                        )
+                })
         {
             return None;
         }
@@ -1052,17 +1052,13 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         }
     }
     if let Some(http) = v.get("http-opts") {
-        if v.get("network").and_then(Value::as_str) != Some("http")
-            || !valid_http_options(http)
-        {
+        if v.get("network").and_then(Value::as_str) != Some("http") || !valid_http_options(http) {
             return None;
         }
         push_option(&mut entries, "http_opts", http);
     }
     if let Some(ws) = v.get("ws-opts") {
-        if v.get("network").and_then(Value::as_str) != Some("ws")
-            || !valid_ws_options(ws)
-        {
+        if v.get("network").and_then(Value::as_str) != Some("ws") || !valid_ws_options(ws) {
             return None;
         }
         set_transport_type(&mut entries, protocol, "ws")?;
@@ -1118,9 +1114,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         push_option(&mut entries, "ws_opts", ws);
     }
     if let Some(grpc) = v.get("grpc-opts") {
-        if v.get("network").and_then(Value::as_str) != Some("grpc")
-            || !valid_grpc_options(grpc)
-        {
+        if v.get("network").and_then(Value::as_str) != Some("grpc") || !valid_grpc_options(grpc) {
             return None;
         }
         set_transport_type(&mut entries, protocol, "grpc")?;
@@ -1231,7 +1225,9 @@ fn valid_hysteria2_port_ranges(value: &str) -> bool {
 
 fn valid_client_certificate_pair(v: &Value) -> Option<()> {
     for key in ["certificate", "private-key"] {
-        if v.get(key).is_some_and(|value| !value.is_null() && !value.is_string()) {
+        if v.get(key)
+            .is_some_and(|value| !value.is_null() && !value.is_string())
+        {
             return None;
         }
     }
@@ -1271,7 +1267,10 @@ fn valid_ech_opts(v: &Value) -> Option<()> {
         return Some(());
     };
     let enabled = mihomo_weak_bool(ech.get("enable"), false)?;
-    let config = ech.get("config").and_then(Value::as_str).unwrap_or_default();
+    let config = ech
+        .get("config")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
     if enabled && !config.is_empty() {
         let config = config.replace(['\r', '\n'], "");
         STANDARD.decode(config).ok()?;
@@ -1326,9 +1325,7 @@ fn valid_reality_opts(v: &Value) -> Option<()> {
         .get("short-id")
         .and_then(Value::as_str)
         .is_some_and(|id| {
-            id.len() > 16
-                || id.len() % 2 != 0
-                || !id.bytes().all(|byte| byte.is_ascii_hexdigit())
+            id.len() > 16 || id.len() % 2 != 0 || !id.bytes().all(|byte| byte.is_ascii_hexdigit())
         })
     {
         return None;
@@ -1532,10 +1529,8 @@ fn valid_hysteria2_realm_opts(v: &Value) -> Option<()> {
     ] {
         if realm.get(key).is_some_and(|value| {
             !value.is_string()
-                && !(
-                    (key == "fingerprint" || key == "certificate" || key == "private-key")
-                        && value.is_null()
-                )
+                && !((key == "fingerprint" || key == "certificate" || key == "private-key")
+                    && value.is_null())
         }) {
             return None;
         }
@@ -1587,10 +1582,8 @@ fn valid_hysteria2_fields(v: &Value) -> Option<()> {
     ] {
         if v.get(key).is_some_and(|value| {
             !value.is_string()
-                && !(
-                    (key == "fingerprint" || key == "certificate" || key == "private-key")
-                        && value.is_null()
-                )
+                && !((key == "fingerprint" || key == "certificate" || key == "private-key")
+                    && value.is_null())
         }) {
             return None;
         }
@@ -1699,7 +1692,8 @@ fn hysteria_speed_bps(value: &str) -> u64 {
     let Ok(number) = value[..digits_end].parse::<u64>() else {
         return 0;
     };
-    let suffix = value[digits_end..].trim_start_matches(|character: char| character.is_ascii_whitespace());
+    let suffix =
+        value[digits_end..].trim_start_matches(|character: char| character.is_ascii_whitespace());
     let (unit, measure) = match suffix.as_bytes() {
         [measure, b'p', b's'] if matches!(*measure, b'B' | b'b') => (None, *measure),
         [unit @ (b'K' | b'M' | b'G' | b'T'), measure, b'p', b's']
@@ -1753,10 +1747,8 @@ fn valid_hysteria_fields(v: &Value) -> Option<()> {
     ] {
         if v.get(key).is_some_and(|value| {
             !value.is_string()
-                && !(
-                    (key == "fingerprint" || key == "certificate" || key == "private-key")
-                        && value.is_null()
-                )
+                && !((key == "fingerprint" || key == "certificate" || key == "private-key")
+                    && value.is_null())
         }) {
             return None;
         }
@@ -1791,16 +1783,13 @@ fn valid_hysteria_fields(v: &Value) -> Option<()> {
             let speed = value
                 .as_i64()
                 .or_else(|| value.as_u64().and_then(|number| i64::try_from(number).ok()));
-            speed.is_none_or(|speed| {
-                !(0..=i64::MAX / 125_000).contains(&speed)
-            })
+            speed.is_none_or(|speed| !(0..=i64::MAX / 125_000).contains(&speed))
         }) {
             return None;
         }
     }
     for key in ["up", "down"] {
-        if v
-            .get(key)
+        if v.get(key)
             .and_then(Value::as_str)
             .is_none_or(|value| hysteria_speed_bps(value) == 0)
         {
@@ -1830,9 +1819,7 @@ fn valid_hysteria_fields(v: &Value) -> Option<()> {
         let seconds = value
             .as_i64()
             .or_else(|| value.as_u64().and_then(|number| i64::try_from(number).ok()));
-        seconds.is_none_or(|seconds| {
-            !(0..=i64::MAX / 1_000_000_000).contains(&seconds)
-        })
+        seconds.is_none_or(|seconds| !(0..=i64::MAX / 1_000_000_000).contains(&seconds))
     }) {
         return None;
     }
@@ -2058,9 +2045,7 @@ fn valid_tlsmirror_http_host(value: &str) -> bool {
         return address.parse::<std::net::Ipv6Addr>().is_ok();
     }
 
-    let host = value
-        .rsplit_once(':')
-        .map_or(value, |(host, _port)| host);
+    let host = value.rsplit_once(':').map_or(value, |(host, _port)| host);
     if host.parse::<std::net::IpAddr>().is_ok() {
         return true;
     }
@@ -2072,9 +2057,9 @@ fn valid_tlsmirror_http_host(value: &str) -> bool {
                 && label.len() <= 63
                 && label.chars().next().is_some_and(char::is_alphanumeric)
                 && label.chars().last().is_some_and(char::is_alphanumeric)
-                && label.chars().all(|character| {
-                    character.is_alphanumeric() || character == '-'
-                })
+                && label
+                    .chars()
+                    .all(|character| character.is_alphanumeric() || character == '-')
         })
 }
 
@@ -2143,9 +2128,7 @@ fn valid_http_host_header(value: &str) -> bool {
 fn valid_http_request_path(value: &str, method: &str) -> bool {
     value.len() <= 4096
         && !value.chars().any(char::is_control)
-        && (value.is_empty()
-            || value.starts_with('/')
-            || (value == "*" && method == "OPTIONS"))
+        && (value.is_empty() || value.starts_with('/') || (value == "*" && method == "OPTIONS"))
 }
 
 fn decode_form_component(value: &str) -> Option<Vec<u8>> {
@@ -2248,7 +2231,6 @@ fn ws_path_early_data_override(path: &str) -> Option<(String, i64)> {
     Some((normalized_path, early_data))
 }
 
-
 fn valid_percent_escapes(value: &str) -> bool {
     let bytes = value.as_bytes();
     let mut index = 0;
@@ -2285,9 +2267,7 @@ fn valid_http_options(value: &Value) -> bool {
     if value.is_null() {
         return true;
     }
-    if value.as_mapping().is_none()
-        || !has_only_keys(value, &["method", "path", "headers"])
-    {
+    if value.as_mapping().is_none() || !has_only_keys(value, &["method", "path", "headers"]) {
         return false;
     }
     let method = value
@@ -2392,12 +2372,13 @@ fn valid_ws_options(value: &Value) -> bool {
                     .as_u64()
                     .is_none_or(|early_data| early_data > u32::MAX as u64)
         })
-        || [
-            "v2ray-http-upgrade",
-            "v2ray-http-upgrade-fast-open",
-        ]
-        .into_iter()
-        .any(|key| value.get(key).is_some_and(|flag| !flag.is_null() && !flag.is_bool()))
+        || ["v2ray-http-upgrade", "v2ray-http-upgrade-fast-open"]
+            .into_iter()
+            .any(|key| {
+                value
+                    .get(key)
+                    .is_some_and(|flag| !flag.is_null() && !flag.is_bool())
+            })
     {
         return false;
     }
@@ -2437,44 +2418,44 @@ fn valid_ws_options(value: &Value) -> bool {
 fn valid_grpc_options(value: &Value) -> bool {
     value.is_null()
         || (value.as_mapping().is_some()
-        && has_only_keys(
-            value,
-            &[
-                "grpc-service-name",
-                "grpc-user-agent",
+            && has_only_keys(
+                value,
+                &[
+                    "grpc-service-name",
+                    "grpc-user-agent",
+                    "ping-interval",
+                    "max-connections",
+                    "min-streams",
+                    "max-streams",
+                ],
+            )
+            && value.get("grpc-service-name").is_none_or(|name| {
+                name.is_null()
+                    || name.as_str().is_some_and(|name| {
+                        name.len() <= 4096 && !name.chars().any(char::is_control)
+                    })
+            })
+            && value.get("grpc-user-agent").is_none_or(|agent| {
+                agent.is_null()
+                    || agent
+                        .as_str()
+                        .is_some_and(|agent| agent.len() <= 8192 && valid_http_header_value(agent))
+            })
+            && [
                 "ping-interval",
                 "max-connections",
                 "min-streams",
                 "max-streams",
-            ],
-        )
-        && value.get("grpc-service-name").is_none_or(|name| {
-            name.is_null()
-                || name.as_str().is_some_and(|name| {
-                    name.len() <= 4096 && !name.chars().any(char::is_control)
+            ]
+            .into_iter()
+            .all(|key| {
+                value.get(key).is_none_or(|number| {
+                    number.is_null()
+                        || number
+                            .as_u64()
+                            .is_some_and(|number| number <= u32::MAX as u64)
                 })
-        })
-        && value.get("grpc-user-agent").is_none_or(|agent| {
-            agent.is_null()
-                || agent.as_str().is_some_and(|agent| {
-                    agent.len() <= 8192 && valid_http_header_value(agent)
-                })
-        })
-        && [
-            "ping-interval",
-            "max-connections",
-            "min-streams",
-            "max-streams",
-        ]
-        .into_iter()
-        .all(|key| {
-            value.get(key).is_none_or(|number| {
-                number.is_null()
-                    || number
-                        .as_u64()
-                        .is_some_and(|number| number <= u32::MAX as u64)
-            })
-        }))
+            }))
 }
 
 fn valid_h2_options(value: &Value) -> Option<Vec<String>> {
@@ -2589,25 +2570,31 @@ fn valid_tlsmirror_traffic_generator(value: &Value, alpn: Option<&Value>) -> boo
                 .get("host")
                 .and_then(Value::as_str)
                 .is_none_or(|host| !valid_tlsmirror_http_host(host))
-            || step.get("name").is_some_and(|name| !name.is_null() && {
-                name.as_str().is_none_or(|name| {
-                    name.len() > 256 || name.chars().any(char::is_control)
-                })
+            || step.get("name").is_some_and(|name| {
+                !name.is_null() && {
+                    name.as_str()
+                        .is_none_or(|name| name.len() > 256 || name.chars().any(char::is_control))
+                }
             })
-            || step.get("path").is_some_and(|path| !path.is_null() && {
-                path.as_str().is_none_or(|path| {
-                    path.len() > 4096
-                        || path.chars().any(char::is_control)
-                        || (!path.is_empty()
-                            && !path.starts_with('/')
-                            && !(path == "*"
-                                && step.get("method").and_then(Value::as_str) == Some("OPTIONS")))
-                })
+            || step.get("path").is_some_and(|path| {
+                !path.is_null() && {
+                    path.as_str().is_none_or(|path| {
+                        path.len() > 4096
+                            || path.chars().any(char::is_control)
+                            || (!path.is_empty()
+                                && !path.starts_with('/')
+                                && !(path == "*"
+                                    && step.get("method").and_then(Value::as_str)
+                                        == Some("OPTIONS")))
+                    })
+                }
             })
-            || step.get("method").is_some_and(|method| !method.is_null() && {
-                method.as_str().is_none_or(|method| {
-                    method.len() > 32 || (!method.is_empty() && !valid_http_token(method))
-                })
+            || step.get("method").is_some_and(|method| {
+                !method.is_null() && {
+                    method.as_str().is_none_or(|method| {
+                        method.len() > 32 || (!method.is_empty() && !valid_http_token(method))
+                    })
+                }
             })
             || [
                 "connection-ready",
@@ -2615,7 +2602,10 @@ fn valid_tlsmirror_traffic_generator(value: &Value, alpn: Option<&Value>) -> boo
                 "h2-do-not-wait-for-download-finish",
             ]
             .into_iter()
-            .any(|key| step.get(key).is_some_and(|flag| !flag.is_null() && !flag.is_bool()))
+            .any(|key| {
+                step.get(key)
+                    .is_some_and(|flag| !flag.is_null() && !flag.is_bool())
+            })
             || step
                 .get("wait-time")
                 .is_some_and(|wait| !wait.is_null() && !valid_tlsmirror_time_spec(wait))
@@ -2775,7 +2765,9 @@ fn parse_amnezia_u32_range(value: &str, allow_range: bool) -> Option<(u32, u32)>
 
 fn valid_amnezia_hex_payload(value: &str, legacy: bool) -> Option<usize> {
     let value = if legacy {
-        value.strip_prefix("0x").or_else(|| value.strip_prefix("0X"))?
+        value
+            .strip_prefix("0x")
+            .or_else(|| value.strip_prefix("0X"))?
     } else {
         value.strip_prefix("0x")?
     };
@@ -2989,12 +2981,11 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
     } else {
         65_535
     };
-    const MAX_AMNEZIA_JUNK_PACKET_SIZE: i64 =
-        if MAX_AMNEZIA_SEGMENT_SIZE - 1 < 4096 {
-            MAX_AMNEZIA_SEGMENT_SIZE - 1
-        } else {
-            4096
-        };
+    const MAX_AMNEZIA_JUNK_PACKET_SIZE: i64 = if MAX_AMNEZIA_SEGMENT_SIZE - 1 < 4096 {
+        MAX_AMNEZIA_SEGMENT_SIZE - 1
+    } else {
+        4096
+    };
 
     let junk_count = optional_amnezia_integer(value, "jc")?;
     let junk_min = optional_amnezia_integer(value, "jmin")?;
@@ -3027,7 +3018,10 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
         optional_amnezia_integer(value, "s3")?,
         optional_amnezia_integer(value, "s4")?,
     ];
-    if paddings.iter().any(|padding| !(0..=u16::MAX as i64).contains(padding)) {
+    if paddings
+        .iter()
+        .any(|padding| !(0..=u16::MAX as i64).contains(padding))
+    {
         return None;
     }
     let message_sizes = [
@@ -3053,16 +3047,17 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
         .filter(|key| !key.is_empty())
         .and_then(|key| STANDARD.decode(key.replace(['\r', '\n'], "")).ok())
         .is_some_and(|decoded| decoded.iter().any(|byte| *byte != 0));
-    if version == 3
-        && header_protection_enabled
-        && paddings.iter().any(|padding| *padding < 12)
-    {
+    if version == 3 && header_protection_enabled && paddings.iter().any(|padding| *padding < 12) {
         return None;
     }
-    if value.get("itime").filter(|item| !item.is_null()).is_some_and(|item| {
-        item.as_i64()
-            .is_none_or(|seconds| !(0..=i64::MAX / 1_000_000_000).contains(&seconds))
-    }) {
+    if value
+        .get("itime")
+        .filter(|item| !item.is_null())
+        .is_some_and(|item| {
+            item.as_i64()
+                .is_none_or(|seconds| !(0..=i64::MAX / 1_000_000_000).contains(&seconds))
+        })
+    {
         return None;
     }
     let mut magic_headers = [(1_u32, 1_u32), (2, 2), (3, 3), (4, 4)];
@@ -3125,9 +3120,11 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
                         .is_ok_and(|decoded| decoded.len() == 32)
             })
         })
-        || ["random-trailers", "disable-cookies"]
-            .iter()
-            .any(|key| value.get(key).is_some_and(|item| !item.is_null() && !item.is_bool()))
+        || ["random-trailers", "disable-cookies"].iter().any(|key| {
+            value
+                .get(key)
+                .is_some_and(|item| !item.is_null() && !item.is_bool())
+        })
     {
         return None;
     }
@@ -3139,9 +3136,12 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
         "keepalive-timeout",
         "max-handshake-attempts",
     ] {
-        if value.get(key).is_some_and(|item| !item.is_null() && {
-            item.as_str()
-                .is_none_or(|text| !text.is_empty() && parse_amnezia_u32_range(text, true).is_none())
+        if value.get(key).is_some_and(|item| {
+            !item.is_null() && {
+                item.as_str().is_none_or(|text| {
+                    !text.is_empty() && parse_amnezia_u32_range(text, true).is_none()
+                })
+            }
         }) {
             return None;
         }
@@ -3154,8 +3154,7 @@ fn valid_wireguard_simple(v: &Value) -> Option<()> {
     let port = parse_port(v.get("port")?)?;
     if !valid_wireguard_host(server)
         || port == 0
-        || v
-            .get("public-key")
+        || v.get("public-key")
             .and_then(Value::as_str)
             .is_none_or(|key| !valid_wireguard_key(key))
         || v.get("pre-shared-key").is_some_and(|value| {
@@ -3163,9 +3162,9 @@ fn valid_wireguard_simple(v: &Value) -> Option<()> {
                 .as_str()
                 .is_none_or(|key| !key.is_empty() && !valid_wireguard_key(key))
         })
-        || v.get("allowed-ips").is_some_and(|value| parse_allowed_ip_list(value).is_none())
-        || v
-            .get("reserved")
+        || v.get("allowed-ips")
+            .is_some_and(|value| parse_allowed_ip_list(value).is_none())
+        || v.get("reserved")
             .is_some_and(|reserved| !valid_wireguard_reserved(reserved))
     {
         return None;
@@ -3184,8 +3183,7 @@ fn valid_wireguard_fields(v: &Value) -> Option<()> {
     if let Some(amnezia) = v.get("amnezia-wg-option").filter(|value| !value.is_null()) {
         valid_amnezia_wg_option(amnezia)?;
     }
-    if v
-        .get("private-key")
+    if v.get("private-key")
         .and_then(Value::as_str)
         .is_none_or(|key| !valid_wireguard_key(key))
         || v.get("private-key").is_some_and(|value| !value.is_string())
@@ -3222,9 +3220,7 @@ fn valid_wireguard_fields(v: &Value) -> Option<()> {
             let seconds = value
                 .as_i64()
                 .or_else(|| value.as_u64().and_then(|number| i64::try_from(number).ok()));
-            seconds.is_none_or(|seconds| {
-                !(0..=i64::MAX / 1_000_000_000).contains(&seconds)
-            })
+            seconds.is_none_or(|seconds| !(0..=i64::MAX / 1_000_000_000).contains(&seconds))
         })
     {
         return None;
@@ -3284,10 +3280,7 @@ fn valid_wireguard_fields(v: &Value) -> Option<()> {
         let server = peer.get("server")?.as_str()?;
         let public_key = peer.get("public-key")?.as_str()?;
         let port = parse_port(peer.get("port")?)?;
-        if !valid_wireguard_host(server)
-            || !valid_wireguard_key(public_key)
-            || port == 0
-        {
+        if !valid_wireguard_host(server) || !valid_wireguard_key(public_key) || port == 0 {
             return None;
         }
         let allowed = parse_allowed_ip_list(peer.get("allowed-ips")?)?;
@@ -3365,10 +3358,8 @@ fn valid_tuic_fields(v: &Value) -> Option<()> {
     ] {
         if v.get(key).is_some_and(|value| {
             !value.is_string()
-                && !(
-                    (key == "fingerprint" || key == "certificate" || key == "private-key")
-                        && value.is_null()
-                )
+                && !((key == "fingerprint" || key == "certificate" || key == "private-key")
+                    && value.is_null())
         }) {
             return None;
         }
@@ -4045,24 +4036,25 @@ fn valid_openvpn_fields(v: &Value) -> Option<()> {
 
 fn valid_xhttp_headers(value: Option<&Value>) -> bool {
     value.is_none_or(|value| {
-        value.is_null() || value.as_mapping().is_some_and(|headers| {
-            headers.iter().all(|(key, value)| {
-                let Some(name) = key.as_str() else {
-                    return false;
-                };
-                if name.is_empty() || name.chars().any(char::is_control) {
-                    return false;
-                }
-                value.is_null()
-                    || value.as_str().is_some_and(|text| {
-                        !text.chars().any(|character| {
-                            character == '\r' || character == '\n' || character == '\0'
-                        }) && (!name.eq_ignore_ascii_case("host")
-                            || text.is_empty()
-                            || valid_http_host_header(text))
-                    })
+        value.is_null()
+            || value.as_mapping().is_some_and(|headers| {
+                headers.iter().all(|(key, value)| {
+                    let Some(name) = key.as_str() else {
+                        return false;
+                    };
+                    if name.is_empty() || name.chars().any(char::is_control) {
+                        return false;
+                    }
+                    value.is_null()
+                        || value.as_str().is_some_and(|text| {
+                            !text.chars().any(|character| {
+                                character == '\r' || character == '\n' || character == '\0'
+                            }) && (!name.eq_ignore_ascii_case("host")
+                                || text.is_empty()
+                                || valid_http_host_header(text))
+                        })
+                })
             })
-        })
     })
 }
 
@@ -4442,7 +4434,10 @@ fn valid_xhttp_options(value: &Value, parent: &Value, parent_tls_enabled: bool) 
         "sc-max-each-post-bytes",
         "sc-min-posts-interval-ms",
     ] {
-        if value.get(key).is_some_and(|item| !item.is_null() && !item.is_string()) {
+        if value
+            .get(key)
+            .is_some_and(|item| !item.is_null() && !item.is_string())
+        {
             return None;
         }
     }
@@ -4464,7 +4459,9 @@ fn valid_xhttp_options(value: &Value, parent: &Value, parent_tls_enabled: bool) 
     valid_xhttp_session_id_space(value)?;
     if value
         .get("max-receive-buffer-per-stream")
-        .is_some_and(|item| !item.is_null() && item.as_u64().is_none_or(|number| number > i32::MAX as u64))
+        .is_some_and(|item| {
+            !item.is_null() && item.as_u64().is_none_or(|number| number > i32::MAX as u64)
+        })
         || value
             .get("no-grpc-header")
             .is_some_and(|item| !item.is_null() && !item.is_bool())
