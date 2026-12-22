@@ -2264,6 +2264,8 @@ mod tests {
             ("v2ray-plugin", "mode: websocket\n      host: 'bad;host'"),
             ("v2ray-plugin", "mode: websocket\n      path: '/path;host=inject'"),
             ("v2ray-plugin", "mode: websocket\n      tls: true\n      fingerprint: chrome"),
+            ("v2ray-plugin", "mode: websocket\n      tls: 1\n      fingerprint: chrome"),
+            ("v2ray-plugin", "mode: websocket\n      tls: -1\n      certificate: only-certificate"),
             ("v2ray-plugin", "mode: websocket\n      tls: true\n      certificate: only-certificate"),
             ("v2ray-plugin", "mode: websocket\n      tls: true\n      ech-opts: { enable: true, config: not-base64 }"),
             ("v2ray-plugin", "mode: websocket\n      v2ray-http-upgrade: 'true'"),
