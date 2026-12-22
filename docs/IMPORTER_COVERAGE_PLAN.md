@@ -3337,3 +3337,39 @@ The SOCKS5 and HTTP `fingerprint` fields are certificate SHA-256 pins, not brows
 
 
 M12 importer type-policy note: Mihomo's generic weak string decoder can coerce numeric username/password/SNI/certificate/key and HTTP header map values to strings. This importer intentionally requires canonical YAML strings for credentials, TLS names/material and header names/values rather than silently converting numbers into secrets or wire headers. Boolean fields retain the constructor decoder's bool/integer compatibility and are normalized to booleans. This is a deliberate stricter importer admission policy, not a claim that Mihomo's decoder rejects numeric strings or numbers for string-typed fields.
+
+
+## Mihomo M13 source audit baseline — remaining protocol-specific outbounds (2026-12-22)
+
+Pinned source: MetaCubeX Mihomo v1.19.34. This is a source-schema audit, not a claim that every field is fully validated or supported by Proxyctl adapters.
+
+The first pass confirmed that the importer already has dedicated validators and regression tests for most M13 protocol families. Existing validator entry points include Trojan fallback options; Hysteria v1/v2; TUIC; Snell; Mieru; SSH; OpenVPN; WireGuard/AmneziaWG; AnyTLS; MASQUE; TrustTunnel; ShadowQUIC; and Sudoku. Their existence is not sufficient evidence of field-complete parity: M13 must reconcile every YAML tag and constructor default against normalization, secret handling, nested values, null/weak-decoder behavior, and tests.
+
+Authoritative v1.19.34 option-struct sources:
+- [TrojanOption](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/trojan.go)
+- [HysteriaOption](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/hysteria.go) and [Hysteria2Option](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/hysteria2.go)
+- [TuicOption](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/tuic.go)
+- [SnellOption](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/snell.go)
+- [MieruOption](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/mieru.go)
+- [SshOption](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/ssh.go)
+- [OpenVPNOption](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/openvpn.go)
+- [WireGuardOption and WireGuardPeerOption](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/wireguard.go)
+- [AnyTLSOption](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/anytls.go)
+- [MasqueOption](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/masque.go)
+- [TrustTunnelOption](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/trusttunnel.go)
+- [ShadowQuicOption](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/shadowquic.go)
+- [SudokuOption](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/sudoku.go)
+- [Adapter registration and protocol identifiers](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/constant/adapters.go)
+
+### M13 execution slices
+
+1. **M13-A — Trojan, Hysteria v1/v2, TUIC:** compare all option tags, auth/credential activation, speed/port-hop parsing, QUIC/UDP modes, TLS/ECH/certificate semantics, constructor defaults and preservation.
+2. **M13-B — Snell, Mieru, SSH:** compare version-gated Snell obfs/PSK behavior, Mieru transport/port-range/traffic-pattern defaults, SSH auth/key/host-key behavior and secret redaction.
+3. **M13-C — OpenVPN and WireGuard/AmneziaWG:** compare OpenVPN credential/certificate/TLS-key alternatives, peer-info/IP-stack/DNS options, WireGuard simplified-vs-peer forms, peer field isolation, key formats, Amnezia generations and runtime-only fields.
+4. **M13-D — AnyTLS and MASQUE:** reconcile nested TLS/obfs/session fields, key/address families, network modes, IP-stack, DNS and fields that represent a tunnel lifecycle rather than a standalone node.
+5. **M13-E — TrustTunnel, ShadowQUIC and Sudoku:** reconcile optional auth, QUIC/reuse options, HTTP-mask generations, multiplexing and constructor-only constraints.
+6. **M13-F — cross-protocol reconciliation:** compare every M13 field against generic exclusion/preservation lists and normalized_options; add positive, negative, default/null, round-trip and Debug-redaction tests only for evidenced gaps.
+
+For each slice, keep three dispositions separate: (a) accepted and normalized, (b) accepted and preserved source-native, and (c) rejected/diagnosed because unsupported or unsafe to flatten. Do not silently drop a field and do not infer runtime support from parser acceptance. Shared BasicOption/dialer fields remain M14; cross-protocol TLS/transport interactions remain M15; exact Mihomo native validation remains M17.
+
+**M13 status:** source inventory and initial parser/test map recorded. Dedicated validators already exist for the protocol families above; field-by-field audit and maintainer verification have not yet been completed. First implementation slice is M13-A.
