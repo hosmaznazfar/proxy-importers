@@ -947,7 +947,14 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         valid_mekya_options(mekya)?;
         push_option(&mut entries, "mekya_opts", mekya);
     }
-    if let Some(tls) = v.get("tls").filter(|_| protocol != Protocol::AnyTls) {
+    if matches!(protocol, Protocol::Socks | Protocol::Http) {
+        if tls_enabled {
+            entries.push(OptionEntry {
+                key: "security".into(),
+                value: JsonValue::String("tls".into()),
+            });
+        }
+    } else if let Some(tls) = v.get("tls").filter(|_| protocol != Protocol::AnyTls) {
         match tls {
             Value::Bool(true) => entries.push(OptionEntry {
                 key: "security".into(),
@@ -1014,11 +1021,25 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         push_option(&mut entries, "client-fingerprint", value);
     }
     if let Some(value) = v.get("skip-cert-verify") {
-        push_string_option(&mut entries, "insecure", Some(value));
+        if matches!(protocol, Protocol::Socks | Protocol::Http) {
+            if !value.is_null() {
+                let normalized = Value::Bool(mihomo_weak_bool(Some(value), false)?);
+                push_string_option(&mut entries, "insecure", Some(&normalized));
+            }
+        } else {
+            push_string_option(&mut entries, "insecure", Some(value));
+        }
     }
     for key in ["udp", "remote-dns-resolve", "dns"] {
         if let Some(value) = v.get(key) {
-            push_option(&mut entries, key, value);
+            if key == "udp" && protocol == Protocol::Socks && !value.is_null() {
+                entries.push(OptionEntry {
+                    key: key.into(),
+                    value: JsonValue::Bool(mihomo_weak_bool(Some(value), false)?),
+                });
+            } else {
+                push_option(&mut entries, key, value);
+            }
         }
     }
     let reality_enabled = v
