@@ -6705,6 +6705,10 @@ mod tests {
             parsed.nodes[0].option("udp_over_stream"),
             Some(&serde_json::json!(true))
         );
+        assert_eq!(
+            parsed.nodes[0].option("udp_over_stream_version"),
+            Some(&serde_json::json!(2))
+        );
 
         for (kind, fields) in [
             ("hysteria", "up: 10 Mbps\n    down: 50 Mbps\n    auth: not-base64!\n"),
