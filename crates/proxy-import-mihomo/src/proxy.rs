@@ -582,6 +582,22 @@ fn mihomo_plugin_option(v: &Value) -> Option<OptionEntry> {
     })
 }
 
+fn mihomo_field<'a>(value: &'a Value, field: &str) -> Option<Option<&'a Value>> {
+    let mapping = value.as_mapping()?;
+    let mut matched = None;
+    for (key, value) in mapping {
+        let Some(key) = key.as_str() else {
+            continue;
+        };
+        if key.replace('_', "-").eq_ignore_ascii_case(field) {
+            if matched.replace(value).is_some() {
+                return None;
+            }
+        }
+    }
+    Some(matched)
+}
+
 fn mihomo_weak_bool(value: Option<&Value>, default: bool) -> Option<bool> {
     match value {
         None | Some(Value::Null) => Some(default),
@@ -740,7 +756,8 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     }) {
         return None;
     }
-    if v.get("udp").is_some()
+    let udp = mihomo_field(v, "udp")?;
+    if udp.is_some()
         && !matches!(
             protocol,
             Protocol::Vless
@@ -760,13 +777,11 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     {
         return None;
     }
-    if v
-        .get("udp")
-        .is_some_and(|value| mihomo_weak_bool(Some(value), false).is_none())
+    if udp.is_some_and(|value| mihomo_weak_bool(Some(value), false).is_none())
     {
         return None;
     }
-    if v.get("dialer-proxy").is_some_and(|value| {
+    if mihomo_field(v, "dialer-proxy")?.is_some_and(|value| {
         !value.is_null()
             && value
                 .as_str()
@@ -848,16 +863,19 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     {
         return None;
     }
-    if v.get("interface-name").is_some_and(|value| {
+    let interface_name = mihomo_field(v, "interface-name")?;
+    let routing_mark = mihomo_field(v, "routing-mark")?;
+    let tfo = mihomo_field(v, "tfo")?;
+    let mptcp = mihomo_field(v, "mptcp")?;
+    if interface_name.is_some_and(|value| {
         !value.is_null()
             && value
                 .as_str()
                 .is_none_or(|name| name.trim().is_empty() || name.chars().any(char::is_control))
-    }) || (v.get("routing-mark").is_some_and(|value| !value.is_null())
-        && mihomo_weak_int(v.get("routing-mark")).is_none())
-        || ["tfo", "mptcp"]
-            .into_iter()
-            .any(|key| mihomo_weak_bool(v.get(key), false).is_none())
+    }) || (routing_mark.is_some_and(|value| !value.is_null())
+        && mihomo_weak_int(routing_mark).is_none())
+        || mihomo_weak_bool(tfo, false).is_none()
+        || mihomo_weak_bool(mptcp, false).is_none()
     {
         return None;
     }
@@ -934,7 +952,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     {
         return None;
     }
-    if v.get("ip-version").is_some_and(|value| {
+    if mihomo_field(v, "ip-version")?.is_some_and(|value| {
         !value.is_null()
             && value.as_str().is_none_or(|version| {
                 !["dual", "ipv4", "ipv6", "ipv4-prefer", "ipv6-prefer"]
