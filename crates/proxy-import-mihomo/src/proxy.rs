@@ -4926,7 +4926,9 @@ fn valid_mihomo_shadowsocksr_fields(value: &Value) -> Option<()> {
     let cipher = value.get("cipher")?.as_str()?;
     if cipher != "none"
         && !cipher.eq_ignore_ascii_case("dummy")
-        && !STREAM_CIPHERS.iter().any(|name| cipher.eq_ignore_ascii_case(name))
+        && !STREAM_CIPHERS
+            .iter()
+            .any(|name| cipher.eq_ignore_ascii_case(name))
     {
         return None;
     }
