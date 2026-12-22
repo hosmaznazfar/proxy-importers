@@ -939,9 +939,9 @@ M11 follow-up commits — 2026-12-22: `aa37a239` fixes the SSR credential match-
 M11 null UDP fixture correction (2026-12-22): the maintainer's first run exposed an overbroad test assumption. The pinned SSR field is a Go bool and the importer decoder does not admit explicit YAML null for `udp`; null parameter strings remain accepted as zero-value strings. The fixture now tests null protocol/obfs parameters with UDP omitted, and separately expects `udp: null` to be skipped. This is a decoder admission distinction, not a change to the SSR constructor. Regression correction: `cc702625`. Maintainer rerun pending.
 
 
-## Mihomo M11 maintainer verification — 2026-12-22
+## Mihomo M11 maintainer checkpoint — 2026-12-22
 
-The maintainer reports the corrected SSR focused regression passed after the final fixture corrections. M11 is accepted for importer implementation and local verification. This covers the v1.19.34 SSR cipher/protocol/obfs registries, constructor defaults, parameter preservation, typed UDP handling and secret redaction. Native Mihomo differential validation remains unverified and is still reserved for M17.
+The maintainer reports the corrected SSR focused regression passed after the final fixture corrections. This confirms the targeted regression only; a fresh full Mihomo crate/workspace/formatting/Clippy result was not included in that confirmation and remains unreported. The M11 implementation slice is therefore advanced to M12 at the maintainer's direction, but do not claim a clean full-workspace verification result from the focused test alone. Native Mihomo differential validation remains unverified and is reserved for M17.
 
 ## Mihomo M12 — SOCKS5 and HTTP(S) outbound audit opened — 2026-12-22
 
