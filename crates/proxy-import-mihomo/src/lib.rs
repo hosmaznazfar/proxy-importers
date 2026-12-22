@@ -4485,6 +4485,40 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_common_endpoint_name_and_port_coercion_are_explicit() {
+        for (port, expected) in [
+            ("443", serde_json::json!(443)),
+            ("'443'", serde_json::json!("443")),
+            ("443.0", serde_json::json!(443.0)),
+        ] {
+            let yaml = format!(
+                "proxies:\\n  - name: endpoint-coercion\\n    type: vless\\n    server: endpoint.fixture.invalid\\n    port: {port}\\n    uuid: synthetic-id\\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert_eq!(parsed.nodes.len(), 1, "{port}");
+            assert!(parsed.skipped.is_empty(), "{port}");
+            assert_eq!(parsed.nodes[0].option("port"), Some(&expected), "{port}");
+        }
+
+        for fields in [
+            "name: 123",
+            "server: 123",
+            "port: -1",
+            "port: 0",
+            "port: 65536",
+            "port: 443.5",
+            "port: '0x1bb'",
+        ] {
+            let yaml = format!(
+                "proxies:\\n  - name: endpoint-invalid\\n    type: vless\\n    server: endpoint.fixture.invalid\\n    port: 443\\n    uuid: synthetic-id\\n    {fields}\\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+    }
+
+    #[test]
     fn mihomo_common_udp_flag_requires_boolean_and_is_preserved() {
         let valid = r#"proxies:
   - name: udp-enabled
