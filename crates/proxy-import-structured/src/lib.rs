@@ -8,6 +8,14 @@ mod xray;
 use proxy_import_model::{OptionEntry, Protocol, ProxyNode};
 use serde_json::Value;
 
+#[derive(Debug, Clone, Copy, Eq, PartialEq)]
+pub enum SingBoxVersion {
+    /// Stable sing-box 1.14 schema track (currently pinned to 1.14.10).
+    V1_14_10,
+    /// Prerelease sing-box 1.15 schema track (currently pinned to 1.15.0-beta.4).
+    V1_15_0Beta4,
+}
+
 #[derive(Debug, Clone, Eq, PartialEq)]
 pub enum ProfileError {
     InvalidJson,
@@ -93,6 +101,15 @@ fn validate_sip008_root(root: &Value) -> Result<(), ProfileError> {
 }
 
 pub fn parse_profile_detailed(input: &str) -> Result<ParsedProfile, ProfileError> {
+    parse_profile_detailed_with_singbox_version(input, SingBoxVersion::V1_14_10)
+}
+
+/// Parse a structured profile using an explicitly selected sing-box source schema.
+/// The legacy parse APIs remain pinned to the stable 1.14.10 schema.
+pub fn parse_profile_detailed_with_singbox_version(
+    input: &str,
+    sing_box_version: SingBoxVersion,
+) -> Result<ParsedProfile, ProfileError> {
     let input = input.strip_prefix('\u{feff}').unwrap_or(input);
     if input.len() > MAX_JSON_INPUT_BYTES {
         return Err(ProfileError::ResourceLimitExceeded);
@@ -406,7 +423,7 @@ pub fn parse_profile_detailed(input: &str) -> Result<ParsedProfile, ProfileError
     let mut nodes = Vec::with_capacity(outbounds.len());
     let mut skipped = Vec::new();
     for (index, value) in outbounds.into_iter().enumerate() {
-        match parse_outbound(value) {
+        match parse_outbound(value, sing_box_version) {
             Some(node) => nodes.push(node),
             None => skipped.push(SkippedOutbound {
                 index: index + 1,
@@ -460,11 +477,11 @@ fn skip_reason(value: &Value) -> &'static str {
     }
     "outbound entry is missing valid endpoint or credential fields"
 }
-fn parse_outbound(v: &Value) -> Option<ProxyNode> {
+fn parse_outbound(v: &Value, sing_box_version: SingBoxVersion) -> Option<ProxyNode> {
     if v.get("type").and_then(Value::as_str).is_some() {
         #[cfg(feature = "sing-box")]
         {
-            sing_box::parse_singbox(v)
+            sing_box::parse_singbox_with_version(v, sing_box_version)
         }
         #[cfg(not(feature = "sing-box"))]
         {
