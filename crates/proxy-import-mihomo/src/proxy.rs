@@ -865,7 +865,11 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     let jls_active = jls_options_active(v.get("jls-opts"));
     let tlsmirror_active = tlsmirror_options_active(v.get("tlsmirror-opts"));
     let other_security_mode = shadow_tls_active || restls_active || jls_active || tlsmirror_active;
-    if reality_enabled && ((protocol != Protocol::Trojan && !tls_enabled) || other_security_mode) {
+    if reality_enabled
+        && (protocol == Protocol::AnyTls
+            || (protocol != Protocol::Trojan && !tls_enabled)
+            || other_security_mode)
+    {
         return None;
     }
     let vmess_security_mode_count = usize::from(reality_enabled)
@@ -990,9 +994,9 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         if let Some(options) = v.get(key).filter(|options| !options.is_null())
             && (!matches!(
                 protocol,
-                Protocol::Vless | Protocol::Vmess | Protocol::Trojan
+                Protocol::Vless | Protocol::Vmess | Protocol::Trojan | Protocol::AnyTls
             ) || validate(options).is_none()
-                || (options_active && !tls_enabled))
+                || (options_active && !tls_enabled && protocol != Protocol::AnyTls))
         {
             return None;
         }
@@ -1013,7 +1017,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         if let Some(options) = v.get(source).filter(|options| !options.is_null()) {
             if !matches!(
                 protocol,
-                Protocol::Vless | Protocol::Vmess | Protocol::Trojan
+                Protocol::Vless | Protocol::Vmess | Protocol::Trojan | Protocol::AnyTls
             ) || !has_only_keys(options, allowed)
             {
                 return None;
@@ -3325,6 +3329,80 @@ fn wireguard_endpoint(v: &Value) -> Option<(String, u16)> {
     }
 }
 
+fn valid_anytls_fields(v: &Value) -> Option<()> {
+    if v.get("password")
+        .and_then(Value::as_str)
+        .is_none_or(|password| password.trim().is_empty())
+    {
+        return None;
+    }
+    valid_ech_opts(v)?;
+    valid_reality_opts(v)?;
+    valid_client_certificate_pair(v)?;
+
+    if v.get("alpn").is_some_and(|value| {
+        !value.is_null()
+            && value.as_sequence().is_none_or(|items| {
+                items.len() > 32
+                    || items.iter().any(|item| {
+                        item.as_str().is_none_or(|protocol| {
+                            protocol.len() > 255 || protocol.chars().any(char::is_control)
+                        })
+                    })
+            })
+    }) || v.get("sni").is_some_and(|value| !value.is_null() && !value.is_string())
+        || v.get("skip-cert-verify").is_some_and(|value| !value.is_bool())
+        || v.get("udp").is_some_and(|value| !value.is_bool())
+        || v.get("disable-reuse").is_some_and(|value| !value.is_bool())
+        || v.get("client-metadata").is_some_and(|value| {
+            !value.is_null()
+                && value.as_str().is_none_or(|metadata| {
+                    metadata.len() > 1024 || metadata.chars().any(char::is_control)
+                })
+        })
+        || !valid_tls_name(v.get("sni"))
+        || !valid_tls_name(v.get("name-cert-verify"))
+        || !valid_tls_certificate_fingerprint(v.get("fingerprint"))
+        || !valid_client_fingerprint_value(v.get("client-fingerprint"))
+    {
+        return None;
+    }
+
+    for key in ["idle-session-check-interval", "idle-session-timeout"] {
+        if let Some(value) = v.get(key) {
+            let seconds = value.as_i64().or_else(|| {
+                value.as_u64().and_then(|number| i64::try_from(number).ok())
+            })?;
+            seconds.checked_mul(1_000_000_000)?;
+        }
+    }
+    if v.get("min-idle-session").is_some_and(|value| {
+        value.as_i64().is_none_or(|count| !(0..=4096).contains(&count))
+            && value.as_u64().is_none_or(|count| count > 4096)
+    }) {
+        return None;
+    }
+
+    if let Some(options) = v.get("shadow-tls-opts") {
+        valid_shadow_tls_options(options)?;
+    }
+    if let Some(options) = v.get("restls-opts") {
+        valid_restls_options(options)?;
+    }
+    if let Some(options) = v.get("jls-opts") {
+        valid_jls_options(options)?;
+    }
+    let shadow_tls = shadow_tls_options_active(v.get("shadow-tls-opts"));
+    let restls = restls_options_active(v.get("restls-opts"));
+    let jls = jls_options_active(v.get("jls-opts"));
+    if usize::from(shadow_tls) + usize::from(restls) + usize::from(jls) > 1
+        || reality_options_active(v.get("reality-opts"))
+    {
+        return None;
+    }
+    Some(())
+}
+
 fn valid_tuic_fields(v: &Value) -> Option<()> {
     valid_client_certificate_pair(v)?;
     valid_ech_opts(v)?;
@@ -4582,6 +4660,9 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
     }
     if p == Protocol::WireGuard {
         valid_wireguard_fields(v)?;
+    }
+    if p == Protocol::AnyTls {
+        valid_anytls_fields(v)?;
     }
     let (server, port): (String, u16) = if p == Protocol::WireGuard {
         wireguard_endpoint(v)?
