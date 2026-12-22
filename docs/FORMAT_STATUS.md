@@ -911,3 +911,8 @@ The first M10 implementation slice is on main. The importer now validates the fu
 Plugin dispatch was audited against adapter/outbound/shadowsocks.go. The importer no longer treats obfs-local/simple-obfs as aliases for obfs, and it requires plugin-opts for constructors that decode required option structs. It deliberately does not reject arbitrary kcptun mode/crypt strings where the pinned constructor itself falls back or proceeds rather than rejecting them.
 
 Implementation commits: fd14d63e, a1ec6e34, 2a278ced, 7caa646e, c788d54e, 4dedbccc, a40617bb. Maintainer local verification is pending. Remaining M10 work includes simple-obfs null/default parity, exact weak decoder conversion boundaries and any cross-plugin/client-fingerprint gaps. Native Mihomo validation is not claimed.
+
+
+### M10 follow-up — ShadowTLS decoder parity (2026-12-22)
+
+A follow-up corrected two source-parity details found during review: ShadowTLS host is optional in the pinned option struct/constructor and is no longer required by the importer; version accepts absent/null as the constructor default (2), and weakly typed numeric strings are parsed while malformed containers are rejected. Added a regression for omitted host and a quoted numeric version. Commits: adbf4562 (implementation), 702af8d8 (test). These are still pending maintainer execution.
