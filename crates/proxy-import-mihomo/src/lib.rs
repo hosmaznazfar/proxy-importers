@@ -122,6 +122,20 @@ fn skip_reason(value: &Value) -> &'static str {
         return "XDRIVE requires VLESS Encryption, Mux and remote-storage configuration; it is not representable as a standalone server/port proxy node";
     }
     let kind_lower = kind.to_ascii_lowercase();
+    let no_fixed_port = mapping.get(Value::String("port".into())).is_none()
+        || mapping
+            .get(Value::String("port".into()))
+            .is_some_and(|port| port.as_i64() == Some(0) || port.as_u64() == Some(0));
+    let has_port_hopping = mapping
+        .get(Value::String("ports".into()))
+        .and_then(Value::as_str)
+        .is_some_and(|ports| !ports.trim().is_empty());
+    if matches!(kind_lower.as_str(), "hysteria" | "hysteria2" | "hy2")
+        && no_fixed_port
+        && has_port_hopping
+    {
+        return "Mihomo Hysteria port hopping has no single fixed endpoint port; the source entry cannot be represented as a standalone ProxyNode without inventing one";
+    }
     if matches!(
         kind_lower.as_str(),
         "naive"
@@ -401,6 +415,34 @@ mod tests {
             assert!(
                 parsed.skipped[0].reason.contains("overlay outbound"),
                 "{kind}"
+            );
+        }
+    }
+
+    #[test]
+    fn explains_hysteria_port_hopping_without_a_fixed_node_port() {
+        for (kind, fields) in [
+            (
+                "hysteria",
+                "ports: 20000-20010\n    up: 10 Mbps\n    down: 20 Mbps\n    auth-str: synthetic-auth\n",
+            ),
+            (
+                "hysteria2",
+                "ports: 20000-20010\n    password: synthetic-password\n",
+            ),
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: port-hop-only\n    type: {kind}\n    server: fixture.invalid\n    {fields}"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{kind}");
+            assert_eq!(parsed.skipped.len(), 1, "{kind}");
+            assert!(
+                parsed.skipped[0].reason.contains("port hopping")
+                    && parsed.skipped[0].reason.contains("standalone ProxyNode"),
+                "{}: {}",
+                kind,
+                parsed.skipped[0].reason
             );
         }
     }
