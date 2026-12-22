@@ -4224,6 +4224,11 @@ mod tests {
         assert!(parsed.nodes.is_empty());
         assert_eq!(parsed.skipped.len(), 1);
 
+        let null_alpn = valid.replace("alpn: [h2, http/1.1]", "alpn: null");
+        let parsed = parse_profile_detailed(&null_alpn).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
         let many_alpn = format!(
             "alpn: [{}]",
             std::iter::repeat_n("h2", 33).collect::<Vec<_>>().join(", ")
