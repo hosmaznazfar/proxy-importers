@@ -980,6 +980,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
                         value,
                         if tlsmirror_active {
                             v.get("alpn")
+                                .filter(|value| !value.is_null())
                                 .or_else(|| v.get("tls").and_then(|tls| tls.get("alpn")))
                         } else {
                             None
