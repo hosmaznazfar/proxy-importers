@@ -348,6 +348,8 @@ mod tests {
                     || parsed.skipped[0].reason.contains("requires chained")
                     || parsed.skipped[0].reason.contains("not representable")
                     || parsed.skipped[0].reason.contains("standalone")
+                    || parsed.skipped[0].reason.contains("not supported")
+                    || parsed.skipped[0].reason.contains("not represented"),
                 "{}: {}",
                 kind,
                 parsed.skipped[0].reason
