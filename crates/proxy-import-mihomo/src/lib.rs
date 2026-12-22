@@ -2128,6 +2128,7 @@ mod tests {
     password: ""
     tls: 1
     udp: -1
+    skip-cert-verify: -1
     fingerprint: "0000000000000000000000000000000000000000000000000000000000000000"
     name-cert-verify: socks-cert.fixture.invalid
 "#;
@@ -2140,8 +2141,9 @@ mod tests {
             Some("synthetic-user")
         );
         assert_eq!(node.secret.as_ref().map(SecretString::expose), Some(""));
-        assert_eq!(node.option("tls"), Some(&serde_json::json!(1)));
-        assert_eq!(node.option("udp"), Some(&serde_json::json!(-1)));
+        assert_eq!(node.option("security"), Some(&serde_json::json!("tls")));
+        assert_eq!(node.option("udp"), Some(&serde_json::json!(true)));
+        assert_eq!(node.option("insecure"), Some(&serde_json::json!("true")));
         let debug = format!("{node:?}");
         assert!(!debug.contains("synthetic-user"));
 
