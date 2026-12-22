@@ -1580,3 +1580,8 @@ Pinned implementation:
 - transport/simple-obfs/http.go and tls.go: simple-obfs transport behavior; the outbound constructor only dispatches the plugin identifier "obfs".
 
 The importer preserves the source plugin-opts mapping independently from the normalized plugin field. This avoids flattening kcptun's key or discarding plugin-native TLS data. This work validates schema and constructor-level semantics only; it does not instantiate the plugin transports, validate certificates against a server, or execute handshakes.
+
+
+### M10 follow-up — ShadowTLS decoder parity (2026-12-22)
+
+A follow-up corrected two source-parity details found during review: ShadowTLS host is optional in the pinned option struct/constructor and is no longer required by the importer; version accepts absent/null as the constructor default (2), and weakly typed numeric strings are parsed while malformed containers are rejected. Added a regression for omitted host and a quoted numeric version. Commits: adbf4562 (implementation), 702af8d8 (test). These are still pending maintainer execution.
