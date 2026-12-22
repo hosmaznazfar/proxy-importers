@@ -2865,6 +2865,39 @@ mod tests {
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
 
+        // The pinned Mihomo adapter selects v3 only for exactly 3;
+        // every other integer value is dispatched to the legacy device.
+        let version_four = r#"proxies:
+  - name: wg-awg-version-four-legacy
+    type: wireguard
+    server: wg.fixture.invalid
+    port: 51820
+    private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    ip: 10.0.0.2/32
+    amnezia-wg-option:
+      version: 4
+      h1: "100-200"
+"#;
+        let parsed = parse_profile_detailed(version_four).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
+        let negative_version_legacy = r#"proxies:
+  - name: wg-awg-negative-version-legacy
+    type: wireguard
+    server: wg.fixture.invalid
+    port: 51820
+    private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    ip: 10.0.0.2/32
+    amnezia-wg-option:
+      version: -1
+"#;
+        let parsed = parse_profile_detailed(negative_version_legacy).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
         let version_three = r#"proxies:
   - name: wg-awg-v3
     type: wireguard
@@ -2890,7 +2923,6 @@ mod tests {
         assert!(parsed.skipped.is_empty());
 
         for fields in [
-            "version: 4",
             "version: 2\n      j1: synthetic-junk",
             "version: 3\n      itime: 15",
             "version: 1\n      h1: '100-200'",
