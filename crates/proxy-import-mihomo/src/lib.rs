@@ -122,7 +122,7 @@ fn skip_reason(value: &Value) -> &'static str {
         return "XDRIVE requires VLESS Encryption, Mux and remote-storage configuration; it is not representable as a standalone server/port proxy node";
     }
     let kind_lower = kind.to_ascii_lowercase();
-    if kind != kind_lower {
+    if kind != kind_lower.as_str() {
         return "Mihomo outbound type identifiers are case-sensitive; use the exact registered type name";
     }
     let no_fixed_port = mapping.get(Value::String("port".into())).is_none()
