@@ -1,14 +1,16 @@
 ---
-description: Run the appropriate local verification suite and report exact outcomes
+description: Run and record importer verification without overstating results
 ---
+Verify the requested stage/batch: $ARGUMENTS
 
-Verify the requested scope: $ARGUMENTS
+Read root `AGENTS.md`, the plan, FORMAT_STATUS.md, and matrix. Identify the exact core/version and acceptance gate. Keep the three core tracks distinct: Mihomo v1.19.34; sing-box 1.14.10 and separately gated 1.15; Xray v26.11.9.
 
-Read `AGENTS.md` and the relevant crate/workspace test instructions. Inspect the diff and working tree first. Run focused tests for changed behavior before broader checks. At a phase/release gate, use the documented commands:
+Inspect `git status --short` first and preserve unrelated changes. Run the focused crate tests and formatting check, then the required workspace checks:
+- `cargo test -p proxy-import-mihomo` (for Mihomo)
 - `cargo fmt --all -- --check`
 - `cargo test --workspace --all-targets --all-features`
 - `cargo clippy --workspace --all-targets --all-features -- -D warnings`
 
-Also exercise no-default-feature and independently selectable importer feature combinations relevant to the change. Use native upstream validators only when available and report them separately from Rust tests. Never imply destination-core runtime compatibility from parser tests.
+Use the relevant focused crate/schema-version tests for sing-box and Xray, and explicitly verify both sing-box schema tracks independently. Run native-core validation only against the exact installed/pinned runtime and a generated test profile; record the binary version and exact result. Native validation is separate from Rust tests and must not be implied by them.
 
-Do not modify implementation code to make a check pass unless the user explicitly asks you to fix failures; report failures with exact output and likely owning test/crate. Update progress docs only if explicitly requested. Do not push or publish. End with a table of command, result, and scope, plus unverified items.
+Only record commands actually executed and observed. If a check cannot run, label it NOT RUN with the reason. Distinguish local execution from maintainer-reported verification. Update the plan/status/matrix only when evidence is complete; do not mark a gate passed because a subagent says so. Fish-compatible commands only.
