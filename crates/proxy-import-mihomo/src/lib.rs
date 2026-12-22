@@ -5242,7 +5242,7 @@ mod tests {
             "min-idle-session: 4097",
             "shadow-tls-opts:\n      version: 3",
             "shadow-tls-opts:\n      version: 3\n      password: secret\n    restls-opts:\n      password: secret",
-            "reality-opts:\n      public-key: synthetic-public-key",
+            "reality-opts:\n      public-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
         ] {
             let yaml = format!(
                 "proxies:\n  - name: invalid-anytls\n    type: anytls\n    server: anytls.fixture.invalid\n    port: 443\n    password: synthetic-password\n    {fields}\n"
@@ -5252,6 +5252,33 @@ mod tests {
             assert_eq!(parsed.skipped.len(), 1, "{fields}");
         }
 
+        let ech = r#"proxies:
+  - name: anytls-ech
+    type: anytls
+    server: anytls.fixture.invalid
+    port: 443
+    password: synthetic-password
+    ech-opts:
+      enable: true
+      config: AA==
+"#;
+        let parsed = parse_profile_detailed(ech).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
+        let invalid_ech = r#"proxies:
+  - name: anytls-invalid-ech
+    type: anytls
+    server: anytls.fixture.invalid
+    port: 443
+    password: synthetic-password
+    ech-opts:
+      enable: true
+      config: "not base64!"
+"#;
+        let parsed = parse_profile_detailed(invalid_ech).unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
         let inactive_security = r#"proxies:
   - name: anytls-inactive-security
     type: anytls
