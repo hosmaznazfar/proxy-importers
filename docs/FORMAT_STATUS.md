@@ -795,3 +795,6 @@ Mihomo TLSMirror null/inactive-field audit — 2026-12-22: the tagged `TLSMirror
 
 
 TLSMirror inactive-generator follow-up — 2026-12-22: semantic ALPN selection is now applied only when the TLSMirror primary key is nonempty; when inactive, the importer still checks the generator's mapping/list/field validity but does not impose carrier-ALPN restrictions. A null or empty steps field disables the generator and permits otherwise unsupported ALPN, matching `TLSMirrorTrafficGenerator.Build()` returning nil for zero steps. Commits: `912cf9cb`, `cb1e2eb8`. Maintainer verification pending.
+
+
+TLSMirror ALPN null edge — 2026-12-22: a null ALPN slice decodes to nil in Mihomo's structure decoder and therefore selects the same empty-ALPN HTTP/1.1 fallback as an absent ALPN list. The importer now treats null as supported rather than rejecting an otherwise valid active generator. Added an active TLSMirror regression with null ALPN. Commits: `91b17521`, `d38d495b`. Maintainer verification pending.
