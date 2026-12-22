@@ -5620,7 +5620,8 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
             "cwnd",
             "handshake-timeout",
         ],
-        Protocol::AnyTls | Protocol::Socks | Protocol::Http => &["private-key"],
+        Protocol::AnyTls => &["private-key", "tls"],
+        Protocol::Socks | Protocol::Http => &["private-key"],
         _ => &[],
     };
     for key in preserved_fields {
