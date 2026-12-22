@@ -3117,3 +3117,50 @@ The first implementation batch must start with source review, not assumptions fr
 - [ ] Maintainer local tests and formatting/Clippy/workspace verification; native Mihomo validation remains separate.
 
 Commits: 3c2dba7f (validator), 103d33d6 (regressions). This checkpoint is not M9 closure.
+
+
+### M10 execution checklist — remaining Shadowsocks plugins
+
+1. Re-read the pinned Shadowsocks constructor dispatch and all plugin option structs.
+2. Keep M6 v2ray-plugin/gost-plugin schema work separate; test only shared activation interactions here.
+3. Confirm exact supported plugin identifiers; do not silently alias unknown plugin names.
+4. Match absent plugin-opts behavior for every plugin constructor.
+5. Match null plugin-opts behavior separately from absent plugin-opts.
+6. Validate simple-obfs mode as a required string.
+7. Validate simple-obfs host shape and default behavior.
+8. Preserve simple-obfs host/mode without delimiter injection.
+9. Confirm simple-obfs constructor accepts only http and tls.
+10. Audit shadow-tls host optionality and normalized representation.
+11. Match shadow-tls password optional/default behavior.
+12. Match shadow-tls version zero/default and supported range 1–3.
+13. Validate shadow-tls fingerprint field shape and pinned CA semantics.
+14. Validate shadow-tls certificate/private-key pair semantics.
+15. Validate shadow-tls skip-cert-verify weak boolean conversion.
+16. Validate shadow-tls name-cert-verify type and hostname constraints.
+17. Validate shadow-tls ALPN sequence shape, including explicit empty arrays.
+18. Preserve plugin-native TLS fields in structured plugin_opts.
+19. Ensure client-fingerprint is only promoted for plugins that consume it.
+20. Validate kcptun's complete option-key allowlist from kcpTunOption.
+21. Validate kcptun string fields key/crypt/mode without inventing unsupported enum rejection.
+22. Validate kcptun weak integer conversion for every integer field.
+23. Validate kcptun weak boolean conversion for nocomp and acknodelay.
+24. Preserve kcptun secrets only in structured options and keep Debug redaction.
+25. Match kcptun omitted plugin-opts defaults.
+26. Force UDP-over-TCP on for kcptun regardless of the source udp-over-tcp flag.
+27. Preserve kcptun mode/crypt fallback behavior from Config.FillDefaults/NewBlock.
+28. Reject unknown plugin option keys rather than silently dropping them.
+29. Add positive/negative fixtures for each remaining plugin family and activation edge.
+30. Reconcile M10 dispositions and leave native Mihomo validation explicitly pending.
+
+### M10 implementation checkpoint — partial slice landed (2026-12-22)
+
+- [x] Add full ShadowTLS plugin option allowlist and typed validation for version, ALPN, TLS verification, fingerprint and client certificate fields.
+- [x] Add kcptun option allowlist and scalar validation for its string, integer and boolean fields.
+- [x] Preserve kcptun plugin options as structured data and force normalized udp-over-tcp to true as Mihomo does.
+- [x] Require plugin-opts for plugins whose constructors require meaningful option structs; retain kcptun's zero-value/default path.
+- [x] Remove simple-obfs aliases not dispatched by the pinned constructor.
+- [x] Add regression fixtures for ShadowTLS, kcptun, absent options, unsupported aliases and malformed fields.
+- [ ] Complete null/weak scalar parity and simple-obfs host/default audit.
+- [ ] Maintainer local test/format/Clippy/workspace verification; native Mihomo validation remains separate.
+
+Commits: fd14d63e, a1ec6e34, 2a278ced, 7caa646e, c788d54e, 4dedbccc, a40617bb. This checkpoint is not M10 closure.
