@@ -4219,6 +4219,11 @@ mod tests {
             assert_eq!(parsed.skipped.len(), 1, "{generator}");
         }
 
+        let scalar_alpn = valid.replace("alpn: [h2, http/1.1]", "alpn: h2");
+        let parsed = parse_profile_detailed(&scalar_alpn).unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
+
         let unsupported_alpn = valid.replace("alpn: [h2, http/1.1]", "alpn: [h3]");
         let parsed = parse_profile_detailed(&unsupported_alpn).unwrap();
         assert!(parsed.nodes.is_empty());
