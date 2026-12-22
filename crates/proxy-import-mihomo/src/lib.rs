@@ -312,9 +312,12 @@ mod tests {
     use proxy_import_model::Protocol;
 
     #[test]
-    fn skips_protocol_types_rejected_by_installed_mihomo_version() {
+    fn skips_protocol_types_not_registered_by_pinned_mihomo_version() {
         for kind in [
             "naive",
+            "shadowsocks",
+            "hy2",
+            "socks",
             "juicity",
             "openconnect",
             "shadowtls",
@@ -345,7 +348,7 @@ mod tests {
     }
 
     #[test]
-    fn parses_additional_proxy_types_confirmed_by_installed_mihomo_core() {
+    fn parses_additional_proxy_types_confirmed_by_pinned_mihomo_core() {
         let yaml = r#"proxies:
   - name: ssh
     type: ssh
