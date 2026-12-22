@@ -4908,6 +4908,69 @@ fn valid_xhttp_options(value: &Value, parent: &Value, parent_tls_enabled: bool) 
     Some(())
 }
 
+fn valid_mihomo_shadowsocksr_fields(value: &Value) -> Option<()> {
+    // Mihomo v1.19.34 rewrites the exact spelling "none" to "dummy",
+    // then requires either DUMMY or one of the registered stream ciphers.
+    const STREAM_CIPHERS: &[&str] = &[
+        "RC4-MD5",
+        "AES-128-CTR",
+        "AES-192-CTR",
+        "AES-256-CTR",
+        "AES-128-CFB",
+        "AES-192-CFB",
+        "AES-256-CFB",
+        "CHACHA20",
+        "CHACHA20-IETF",
+        "XCHACHA20",
+    ];
+    let cipher = value.get("cipher")?.as_str()?;
+    if cipher != "none"
+        && !cipher.eq_ignore_ascii_case("dummy")
+        && !STREAM_CIPHERS.iter().any(|name| cipher.eq_ignore_ascii_case(name))
+    {
+        return None;
+    }
+
+    // These are exact, case-sensitive constructor registry keys.
+    const PROTOCOLS: &[&str] = &[
+        "origin",
+        "auth_sha1_v4",
+        "auth_aes128_md5",
+        "auth_aes128_sha1",
+        "auth_chain_a",
+        "auth_chain_b",
+    ];
+    const OBFS: &[&str] = &[
+        "plain",
+        "http_simple",
+        "http_post",
+        "random_head",
+        "tls1.2_ticket_auth",
+        "tls1.2_ticket_fastauth",
+    ];
+    if !PROTOCOLS.contains(&value.get("protocol")?.as_str()?)
+        || !OBFS.contains(&value.get("obfs")?.as_str()?)
+    {
+        return None;
+    }
+
+    // Empty and null password/parameter values decode to Go string zero values.
+    // Protocol-specific parameter grammars are deliberately not reimplemented:
+    // constructors preserve/fallback on malformed auth user-id prefixes.
+    for key in ["password", "protocol-param", "obfs-param"] {
+        if value.get(key).is_some_and(|item| !item.is_null() && !item.is_string()) {
+            return None;
+        }
+    }
+    if value
+        .get("udp")
+        .is_some_and(|item| !item.is_null() && mihomo_weak_bool(Some(item), false).is_none())
+    {
+        return None;
+    }
+    Some(())
+}
+
 fn valid_mihomo_shadowsocks_fields(value: &Value) -> Option<()> {
     // Mihomo v1.19.34 delegates cipher lookup to sing-shadowsocks2 v0.2.8.
     // Its method registry is case-sensitive and includes classic AEAD,
@@ -5017,6 +5080,9 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
     }
     if p == Protocol::Shadowsocks {
         valid_mihomo_shadowsocks_fields(v)?;
+    }
+    if p == Protocol::ShadowsocksR {
+        valid_mihomo_shadowsocksr_fields(v)?;
     }
     let (server, port): (String, u16) = if p == Protocol::WireGuard {
         wireguard_endpoint(v)?
@@ -5145,10 +5211,9 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
             identity.is_some_and(|value| !value.trim().is_empty())
                 && secret.is_some_and(|value| !value.is_empty())
         }
-        Protocol::ShadowsocksR => {
-            identity.is_some_and(|value| !value.trim().is_empty())
-                && secret.is_some_and(|value| !value.trim().is_empty())
-        }
+        // Mihomo's SSR constructor accepts an empty/absent password; cipher,
+        // protocol and obfs admission is handled by the pinned schema validator.
+        Protocol::ShadowsocksR => true
         Protocol::Socks | Protocol::Http => true,
         Protocol::Snell => secret.is_some_and(|value| !value.trim().is_empty()),
         Protocol::Ssh => {
