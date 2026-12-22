@@ -2802,7 +2802,7 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
     if !(0..=MAX_AMNEZIA_JUNK_COUNT).contains(&junk_count)
         || !(0..=MAX_AMNEZIA_JUNK_PACKET_SIZE).contains(&junk_min)
         || !(0..=MAX_AMNEZIA_JUNK_PACKET_SIZE).contains(&junk_max)
-        || junk_min > junk_max
+        || ((version != 3 || junk_count > 0) && junk_min > junk_max)
         || (version != 3
             && junk_count > 0
             && junk_min == junk_max
