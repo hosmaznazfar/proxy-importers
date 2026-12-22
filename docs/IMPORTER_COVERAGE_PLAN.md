@@ -3169,3 +3169,60 @@ Commits: fd14d63e, a1ec6e34, 2a278ced, 7caa646e, c788d54e, 4dedbccc, a40617bb. T
 ### M10 follow-up — ShadowTLS decoder parity (2026-12-22)
 
 A follow-up corrected two source-parity details found during review: ShadowTLS host is optional in the pinned option struct/constructor and is no longer required by the importer; version accepts absent/null as the constructor default (2), and weakly typed numeric strings are parsed while malformed containers are rejected. Added a regression for omitted host and a quoted numeric version. Commits: adbf4562 (implementation), 702af8d8 (test). These are still pending maintainer execution.
+
+
+### M10 maintainer verification and carry-forward — 2026-12-22
+
+The maintainer reports that the M10 focused Mihomo tests, workspace tests, formatting and warning-denied Clippy all pass, including the follow-up ShadowTLS decoder-parity cases and the Clippy correction in commit `59b417a5`. This verifies the landed M10 implementation slice. It does not erase the remaining source-audit item for simple-obfs null/host defaults; retain that item for the cross-plugin consistency review in M15 rather than claiming the entire plugin family audit is closed. Native Mihomo validation remains separate.
+
+### M11 source baseline — ShadowsocksR outbound
+
+Pinned to MetaCubeX Mihomo tag `v1.19.34`.
+
+Primary source references:
+- [`adapter/outbound/shadowsocksr.go`](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/shadowsocksr.go)
+- [`transport/shadowsocks/core/cipher.go`](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/transport/shadowsocks/core/cipher.go)
+- [`transport/ssr/protocol/protocol.go`](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/transport/ssr/protocol/protocol.go)
+- [`transport/ssr/obfs/obfs.go`](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/transport/ssr/obfs/obfs.go)
+- [`adapter/outbound/base.go`](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/base.go)
+
+The v1.19.34 `ShadowSocksROption` embeds `BasicOption` and declares `name`, `server`, `port`, `password`, `cipher`, `obfs`, `obfs-param`, `protocol`, `protocol-param`, and `udp`. The constructor rewrites only the exact cipher spelling `none` to `dummy`, delegates cipher lookup to `core.PickCipher`, and rejects any resulting cipher that is not `*core.StreamCipher` unless it is the dummy cipher. Consequently, the effective SSR cipher set is DUMMY plus the ten registered stream ciphers; AEAD methods are not accepted. `PickCipher` uppercases normal cipher names, but the pre-lookup `none` rewrite is case-sensitive.
+
+The protocol registry is exact/case-sensitive: `origin`, `auth_sha1_v4`, `auth_aes128_md5`, `auth_aes128_sha1`, `auth_chain_a`, and `auth_chain_b`. The obfuscation registry is exact/case-sensitive: `plain`, `http_simple`, `http_post`, `random_head`, `tls1.2_ticket_auth`, and `tls1.2_ticket_fastauth`. Empty or unknown protocol/obfs names fail constructor selection; there is no constructor default for either field.
+
+Password is a Go string with no explicit nonempty check in `NewShadowSocksR`; the dummy path derives a key from the supplied bytes, and stream-cipher key derivation likewise does not trim. The importer therefore must preserve absent/null/empty and whitespace password bytes rather than imposing a nonempty credential rule. The optional protocol/obfs parameters are passed through as strings. For the auth-aes128 and auth-chain families, malformed user-id prefixes produce a warning and fall back to the cipher key/random user ID; do not reject or rewrite the parameter string based on a speculative grammar. UDP is a Go bool and controls the adapter's UDP capability. UOT is not a field in `ShadowSocksROption`; preserving a source-side `uot` extension is not evidence that Mihomo's SSR constructor consumes it.
+
+### M11 execution checklist — ShadowsocksR
+
+1. Compare every `ShadowSocksROption` field with the importer mapping and preserved option entries.
+2. Confirm `BasicOption` inheritance and defer shared dialer semantics to M14 without dropping the fields.
+3. Require a string cipher and reject unsupported cipher/container types.
+4. Mirror exact `none` → `dummy` compatibility (not a case-insensitive alias).
+5. Accept `dummy` through the constructor's cipher registry.
+6. Enumerate the complete v1.19.34 stream cipher registry.
+7. Match `PickCipher` case normalization for normal cipher names.
+8. Reject AEAD and Shadowsocks-2022 ciphers for SSR after the constructor's stream-cipher assertion.
+9. Keep cipher validation distinct from key derivation/cryptographic initialization.
+10. Require a protocol name and match the exact protocol registry.
+11. Test all six registered protocol names.
+12. Reject unknown and differently cased protocol names.
+13. Require an obfs name and match the exact obfs registry.
+14. Test all six registered obfs names.
+15. Reject unknown and differently cased obfs names.
+16. Preserve absent/null/empty password behavior from the Go string zero value.
+17. Preserve whitespace password bytes without trimming.
+18. Do not claim server-side credential validity or perform a handshake.
+19. Validate optional `protocol-param` as string/null and preserve its exact bytes.
+20. Validate optional `obfs-param` as string/null and preserve its exact bytes.
+21. Audit auth-aes128/auth-chain parameter parsing, including malformed-prefix warning/fallback behavior.
+22. Do not invent a universal parameter grammar for protocol families that ignore the field.
+23. Validate `udp` using the pinned weak-bool decoder semantics.
+24. Preserve omitted/null UDP as the Go false zero value.
+25. Verify explicit true/false UDP values remain typed and preserved.
+26. Keep UDP capability separate from UOT; SSR has no `uot` member in its option struct.
+27. Preserve unknown source extensions only as opaque data and do not claim constructor activation.
+28. Verify password and parameter values remain redacted in Debug output.
+29. Add positive/negative fixtures for ciphers, protocols, obfs, parameters and UDP scalar types.
+30. Reconcile SSR matrix/status dispositions and keep native Mihomo validation explicitly pending.
+
+**M11 non-goals:** do not implement an SSR transport, derive keys for live use, validate remote credentials, connect to a server, or infer destination-core support from importer parsing.
