@@ -5249,10 +5249,16 @@ mod tests {
         let parsed = parse_profile_detailed(inherent_tls).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
+        for password in ["''", "null", "123"] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-anytls-password\n    type: anytls\n    server: anytls.fixture.invalid\n    port: 443\n    password: {password}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{password}");
+            assert_eq!(parsed.skipped.len(), 1, "{password}");
+        }
+
         for fields in [
-            "password: ''",
-            "password: null",
-            "password: 123",
             "alpn: h2",
             "alpn: [h2, 1]",
             "skip-cert-verify: maybe",
