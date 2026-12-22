@@ -1609,3 +1609,6 @@ The importer validates string/null shapes for SSR password and parameters and us
 
 
 SSR UDP normalization follow-up: `udp` is a Go bool decoded with weak integer conversion. The importer converts non-null bool/integer values to a normalized JSON boolean; explicit null is retained as null source data, and omission remains absent/default false. Commit: `4ea93c5a`.
+
+
+M11 follow-up commits — 2026-12-22: `aa37a239` fixes the SSR credential match-arm syntax; `4ea93c5a` normalizes non-null weakly decoded UDP values to bool while retaining explicit null; `6ad9be89` and `af65cab1` apply formatting to the validator and regression assertions. These changes are included in the pending maintainer verification set.
