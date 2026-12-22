@@ -11,7 +11,7 @@ pub use proxy_import_openvpn as openvpn;
 pub use proxy_import_report as report;
 #[cfg(feature = "share-link")]
 pub use proxy_import_share_link as share_link;
-#[cfg(any(feature = "sing-box", feature = "xray", feature = "sip008"))]
+#[cfg(any(feature = "sing-box", feature = "sing-box-1-14", feature = "sing-box-1-15", feature = "xray", feature = "sip008"))]
 pub use proxy_import_structured as structured;
 #[cfg(any(feature = "wireguard", feature = "amneziawg"))]
 pub use proxy_import_wireguard as wireguard;
@@ -20,7 +20,7 @@ pub fn default_registry() -> ImporterRegistry {
     let mut registry = ImporterRegistry::new();
     #[cfg(feature = "share-link")]
     registry.register(proxy_import_share_link::ShareLinkImporter);
-    #[cfg(any(feature = "sing-box", feature = "xray", feature = "sip008"))]
+    #[cfg(any(feature = "sing-box", feature = "sing-box-1-14", feature = "sing-box-1-15", feature = "xray", feature = "sip008"))]
     registry.register(proxy_import_structured::StructuredJsonImporter);
     #[cfg(feature = "mihomo")]
     registry.register(proxy_import_mihomo::MihomoImporter);
@@ -45,7 +45,9 @@ mod tests {
             + cfg!(any(
                 feature = "sing-box",
                 feature = "xray",
-                feature = "sip008"
+                feature = "sip008",
+                feature = "sing-box-1-14",
+                feature = "sing-box-1-15"
             )) as usize
             + cfg!(feature = "mihomo") as usize
             + cfg!(feature = "ovpn") as usize
