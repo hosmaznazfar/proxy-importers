@@ -565,7 +565,9 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     }) {
         return None;
     }
-    if v.get("udp").is_some_and(|value| !value.is_null() && !value.is_bool()) {
+    if v.get("udp")
+        .is_some_and(|value| !value.is_null() && !value.is_bool())
+    {
         return None;
     }
     if v.get("dialer-proxy").is_some_and(|value| {
