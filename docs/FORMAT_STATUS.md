@@ -851,3 +851,6 @@ XHTTP header Host validation compile correction — 2026-12-22: `valid_xhttp_hea
 
 
 2026-12-22: Corrected the XHTTP invalid-Host regression fixture's Rust quoting. The YAML scalar is now expressed with a raw Rust string literal, fixing `E0762` without changing the test case or importer behavior. Commit: `010f1e40`. Maintainer verification pending.
+
+
+2026-12-22: Fixed the final TLSMirror null-ALPN import-path regression: shared VMess ALPN validation now accepts YAML null as the nil `[]string` default, while retaining rejection of scalar ALPN and empty protocol IDs. Also fixed two Rust 1.100 Clippy `collapsible_if` warnings. Commit: `21c3728f`. Maintainer verification pending.
