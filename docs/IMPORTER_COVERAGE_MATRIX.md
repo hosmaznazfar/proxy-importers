@@ -850,7 +850,7 @@ M12 follow-up: SOCKS5/HTTP bool fields use Mihomo's weak bool conversion for `tl
 
 | Slice | v1.19.34 source families | Existing importer entry points | Status |
 |---|---|---|---|
-| M13-A | Trojan, Hysteria v1/v2, TUIC | valid_trojan_fields, valid_hysteria_fields, valid_hysteria2_fields, valid_tuic_fields | Earlier increment maintainer-verified; additional source-parity fixes for Hysteria2 hop intervals and empty-token TUIC fallback are committed and await maintainer verification; full field-level reconciliation remains open |
+| M13-A | Trojan, Hysteria v1/v2, TUIC | valid_trojan_fields, valid_hysteria_fields, valid_hysteria2_fields, valid_tuic_fields | Current implementation increment maintainer-verified on 2026-12-22: Hysteria2 hop-interval normalization and TUIC empty-token UUID/password fallback focused regressions, full Mihomo all-feature tests, workspace all-target/all-feature tests and warning-denied Clippy passed; full Trojan/Hysteria/TUIC field-level reconciliation remains open |
 | M13-B | Snell, Mieru, SSH | valid_snell_fields, valid_mieru_fields, valid_ssh_fields | Audit pending |
 | M13-C | OpenVPN, WireGuard/AmneziaWG | valid_openvpn_fields, valid_wireguard_fields, Amnezia validators | Audit pending |
 | M13-D | AnyTLS, MASQUE | valid_anytls_fields, valid_masque_fields | Audit pending |
@@ -866,3 +866,10 @@ M13-A implementation note: Hysteria v1/v2 and TUIC constructor-contract regressi
 M13-A Hysteria2 `hop-interval` was corrected against v1.19.34 `common/utils/range.go` and `adapter/outbound/hysteria2.go`: zero selects the constructor default, reversed endpoints normalize, and single-range parsing trims bracket/space wrappers. Regression now covers zero, zero-start, reversed, ordinary and empty/default values; malformed/multi-range input remains rejected. Commits: `a330774e`, `453081a8`, `496fa2e3`; maintainer verification pending.
 
 M13-A TUIC credential selection now matches the v1.19.34 constructor's non-empty-token branch: empty/null token falls back to UUID/password, while non-empty token is exclusive. Regression asserts the UUID identity and password secret survive. Commits: `9e32b24c`, `f0852ed5`, `48e60822`; maintainer verification pending.
+
+
+### M13-A verification checkpoint and M14 shared-option audit — 2026-12-22
+
+M13-A current implementation increment is maintainer-verified: the focused Hysteria2 hop-interval normalization and TUIC empty-token fallback regressions passed, followed by the full Mihomo all-feature suite, workspace all-target/all-feature suite and warning-denied Clippy. The stale test fixture that classified a reversed Hysteria2 hop range as invalid was corrected to match Mihomo's range normalization. This checkpoint does not close the complete M13-A field audit or M13-B through M13-F. Native binary validation remains M17.
+
+M14 source facts (Mihomo v1.19.34 adapter/outbound/base.go): BasicOption embeds tfo bool, mptcp bool, interface-name string, routing-mark int, ip-version DNSPrefer and dialer-proxy string. DialerForAPI, TunnelForAPI and ProviderName are excluded from YAML structure decoding. BaseOption consumes name/address/type/provider name/UDP; Base.DialOptions applies interface, nonzero routing mark, IPv4/IPv6 preference, TFO and MPTCP. NewDialer chooses the internal API dialer first, then a named proxy dialer for non-empty dialer-proxy, otherwise a direct dialer. Existing importer tests cover only part of these semantics (dialer-proxy, interface/routing/TCP flags and IP-version). M14 must audit all accepted outbounds, source decoder weak/null behavior, UDP defaults/field presence, name/provider/address/port coercion, and preservation. The importer must not resolve proxy references or instantiate/activate dialers.
