@@ -1414,3 +1414,6 @@ TLSMirror inactive-generator follow-up — 2026-12-22: semantic ALPN selection i
 
 
 TLSMirror ALPN null edge — 2026-12-22: a null ALPN slice decodes to nil in Mihomo's structure decoder and therefore selects the same empty-ALPN HTTP/1.1 fallback as an absent ALPN list. The importer now treats null as supported rather than rejecting an otherwise valid active generator. Added an active TLSMirror regression with null ALPN. Commits: `91b17521`, `d38d495b`. Maintainer verification pending.
+
+
+TLSMirror explicit empty ALPN ID correction — 2026-12-22: no negotiated ALPN is represented by an absent/null/empty ALPN list, not by an empty string entry. The runtime fallback accepts negotiated ALPN `""`, `h2` and `http/1.1`; an explicit empty protocol ID in the configured list is invalid. The importer now rejects `alpn: [""]` while retaining absent/null/empty-list fallback behavior. Commits: `48a49582`, `c20e85d3`. Maintainer verification pending.
