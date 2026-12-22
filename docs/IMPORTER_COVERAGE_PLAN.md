@@ -3240,3 +3240,6 @@ Password is a Go string with no explicit nonempty check in `NewShadowSocksR`; th
 - [ ] Native Mihomo v1.19.34 differential validation remains a separate M17 requirement.
 
 Commits: `09c07ca1`, `9c77a443`, `d8021c14`, `b510bde0`, `59527d96`, `2457503d`. This checkpoint is not M11 closure.
+
+
+M11 UDP normalization correction — 2026-12-22: the SSR `udp` option now uses Mihomo's weak-bool conversion when it is a non-null scalar, so integer zero/nonzero values are normalized to boolean false/true. Explicit null remains null in the preserved source option entry, while omitted UDP remains absent (the source struct's false zero value). Regression commit: `4ea93c5a`. Maintainer verification pending.
