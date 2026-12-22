@@ -965,3 +965,6 @@ Follow-up commits: `ab2a2ed4`, `d7f7eb4a`, `73c4f15c`, `05fc5e51`, `da94d0f5`, `
 
 
 M12 additional correction: the shared normalized-options path now treats SOCKS5/HTTP TLS activation and certificate pins as active only under their own weakly decoded `tls` bool; it normalizes SOCKS5 integer UDP values and skip-cert-verify values, and retains private-key material in the sensitive option archive. HTTP CONNECT SNI and inactive TLS metadata are covered by explicit preservation assertions. Follow-up commits: `ab2a2ed4`, `d7f7eb4a`, `73c4f15c`, `05fc5e51`, `22ed636e`, `da94d0f5`, `28160c41`, `e8e6d5ad`, `99a42277`, `6cbfa287`. Focused and workspace maintainer verification is still pending.
+
+
+**Mihomo M13 (2026-12-22):** source audit started against the exact v1.19.34 outbound option structs. Dedicated importer validators/tests already exist for Trojan fallback, Hysteria/Hysteria2, TUIC, Snell, Mieru, SSH, OpenVPN, WireGuard/AmneziaWG, AnyTLS, MASQUE, TrustTunnel, ShadowQUIC and Sudoku. This is an initial inventory only; M13 field-by-field constructor/default/decoder/preservation audit is pending. Work is split into protocol families, beginning with Trojan, Hysteria v1/v2 and TUIC. Shared BasicOption remains M14; native Mihomo validation remains M17.
