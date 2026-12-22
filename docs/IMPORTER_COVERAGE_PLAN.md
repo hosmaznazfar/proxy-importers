@@ -3164,3 +3164,8 @@ Commits: 3c2dba7f (validator), 103d33d6 (regressions). This checkpoint is not M9
 - [ ] Maintainer local test/format/Clippy/workspace verification; native Mihomo validation remains separate.
 
 Commits: fd14d63e, a1ec6e34, 2a278ced, 7caa646e, c788d54e, 4dedbccc, a40617bb. This checkpoint is not M10 closure.
+
+
+### M10 follow-up — ShadowTLS decoder parity (2026-12-22)
+
+A follow-up corrected two source-parity details found during review: ShadowTLS host is optional in the pinned option struct/constructor and is no longer required by the importer; version accepts absent/null as the constructor default (2), and weakly typed numeric strings are parsed while malformed containers are rejected. Added a regression for omitted host and a quoted numeric version. Commits: adbf4562 (implementation), 702af8d8 (test). These are still pending maintainer execution.
