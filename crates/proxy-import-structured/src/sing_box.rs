@@ -3,6 +3,8 @@ use base64::{Engine as _, engine::general_purpose::STANDARD};
 use proxy_import_model::{OptionEntry, Protocol, ProxyNode};
 use serde_json::Value;
 
+use super::SingBoxVersion;
+
 use super::common::{
     credentials_valid, entries, has_only_keys, node, optional_bool, optional_string,
     optional_string_or_array, proto, push_option, push_string_option,
@@ -195,7 +197,10 @@ fn valid_singbox_reality(value: Option<&Value>) -> bool {
             .all(|key| ["enabled", "public_key", "short_id", "server_name"].contains(&key.as_str()))
 }
 
-fn valid_singbox_tls_system_engine_fields(object: &serde_json::Map<String, Value>) -> bool {
+fn valid_singbox_tls_system_engine_fields(
+    object: &serde_json::Map<String, Value>,
+    version: SingBoxVersion,
+) -> bool {
     if object.get("enabled").and_then(Value::as_bool) != Some(true) {
         return true;
     }
@@ -225,6 +230,10 @@ fn valid_singbox_tls_system_engine_fields(object: &serde_json::Map<String, Value
             .and_then(Value::as_str)
             .is_some_and(|path| !path.is_empty())
     };
+    let fragment_enabled = match version {
+        SingBoxVersion::V1_14_10 => enabled("fragment"),
+        SingBoxVersion::V1_15_0Beta4 => enabled("fragment") || object.get("fragment").and_then(Value::as_str).is_some_and(|value| !value.is_empty()),
+    };
     if enabled("disable_sni")
         || list_nonempty("cipher_suites")
         || list_nonempty("curve_preferences")
@@ -232,7 +241,7 @@ fn valid_singbox_tls_system_engine_fields(object: &serde_json::Map<String, Value
         || path_nonempty("client_certificate_path")
         || list_nonempty("client_key")
         || path_nonempty("client_key_path")
-        || enabled("fragment")
+        || fragment_enabled
         || enabled("record_fragment")
         || enabled("kernel_tx")
         || enabled("kernel_rx")
@@ -2518,11 +2527,29 @@ pub(super) fn valid_singbox_tailscale_endpoint(value: &Value) -> bool {
     !advertises_default_route && !(advertises_exit_node && uses_exit_node)
 }
 
-fn parse_singbox_tls(value: Option<&Value>) -> Option<Vec<OptionEntry>> {
+fn parse_singbox_tls(value: Option<&Value>, version: SingBoxVersion) -> Option<Vec<OptionEntry>> {
     let Some(tls) = value else {
         return Some(Vec::new());
     };
     let object = tls.as_object()?;
+    let allowed_keys: &[&str] = match version {
+        SingBoxVersion::V1_14_10 => &[
+            "enabled", "server_name", "insecure", "disable_sni", "alpn", "utls", "reality",
+            "engine", "min_version", "max_version", "cipher_suites", "curve_preferences",
+            "certificate", "certificate_path", "certificate_public_key_sha256",
+            "client_certificate", "client_certificate_path", "client_key", "client_key_path",
+            "fragment", "fragment_fallback_delay", "record_fragment", "kernel_tx", "kernel_rx",
+            "handshake_timeout", "ech", "spoof", "spoof_method",
+        ],
+        SingBoxVersion::V1_15_0Beta4 => &[
+            "enabled", "server_name", "insecure", "disable_sni", "alpn", "utls", "reality",
+            "engine", "min_version", "max_version", "cipher_suites", "curve_preferences",
+            "certificate", "certificate_path", "certificate_sha256", "certificate_public_key_sha256",
+            "client_certificate", "client_certificate_path", "client_key", "client_key_path",
+            "fragment", "fragment_fallback_delay", "record_fragment", "kernel_tx", "kernel_rx",
+            "handshake_timeout", "ech", "spoof", "spoof_method",
+        ],
+    };
     if !valid_singbox_utls(object.get("utls"))
         || !valid_singbox_reality(object.get("reality"))
         || !optional_bool(object.get("enabled"))
@@ -2530,49 +2557,28 @@ fn parse_singbox_tls(value: Option<&Value>) -> Option<Vec<OptionEntry>> {
         || !optional_bool(object.get("disable_sni"))
         || !optional_string(object.get("server_name"))
         || !optional_string_or_array(object.get("alpn"))
-        || !has_only_keys(
-            tls,
-            &[
-                "enabled",
-                "server_name",
-                "insecure",
-                "disable_sni",
-                "alpn",
-                "utls",
-                "reality",
-                "engine",
-                "min_version",
-                "max_version",
-                "cipher_suites",
-                "curve_preferences",
-                "certificate",
-                "certificate_path",
-                "certificate_sha256",
-                "certificate_public_key_sha256",
-                "client_certificate",
-                "client_certificate_path",
-                "client_key",
-                "client_key_path",
-                "fragment",
-                "fragment_fallback_delay",
-                "record_fragment",
-                "kernel_tx",
-                "kernel_rx",
-                "handshake_timeout",
-                "ech",
-                "spoof",
-                "spoof_method",
-            ],
-        )
+        || !has_only_keys(tls, allowed_keys)
     {
         return None;
     }
     // Apple and Windows expose the common TLS subset, with unsupported
     // options rejected only when they would activate the unsupported feature.
-    if !valid_singbox_tls_system_engine_fields(object) {
+    if !valid_singbox_tls_system_engine_fields(object, version) {
         return None;
     }
-    if !valid_singbox_sha256_pins(object.get("certificate_sha256"))
+    let certificate_sha256_valid = match version {
+        SingBoxVersion::V1_14_10 => object.get("certificate_sha256").is_none(),
+        SingBoxVersion::V1_15_0Beta4 => valid_singbox_sha256_pins(object.get("certificate_sha256")),
+    };
+    let fragment_valid = match version {
+        SingBoxVersion::V1_14_10 => optional_bool(object.get("fragment")),
+        SingBoxVersion::V1_15_0Beta4 => object.get("fragment").is_none_or(|value| value.as_bool().is_some() || value.as_str().is_some_and(|method| ["", "segment", "disorder", "record"].contains(&method))),
+    };
+    let record_fragment_valid = optional_bool(object.get("record_fragment"))
+        && !(version == SingBoxVersion::V1_15_0Beta4
+            && object.get("record_fragment").and_then(Value::as_bool) == Some(true)
+            && object.get("fragment").is_some_and(|fragment| fragment.as_bool() == Some(true) || fragment.as_str().is_some_and(|method| !method.is_empty())));
+    if !certificate_sha256_valid
         || !valid_singbox_sha256_pins(object.get("certificate_public_key_sha256"))
         || !valid_singbox_tls_list(
             object.get("cipher_suites"),
@@ -2602,9 +2608,9 @@ fn parse_singbox_tls(value: Option<&Value>) -> Option<Vec<OptionEntry>> {
         || !optional_string(object.get("client_certificate_path"))
         || !valid_singbox_tls_string_list(object.get("client_key"))
         || !optional_string(object.get("client_key_path"))
-        || !optional_bool(object.get("fragment"))
+        || !fragment_valid
         || !valid_go_duration(object.get("fragment_fallback_delay"))
-        || !optional_bool(object.get("record_fragment"))
+        || !record_fragment_valid
         || !optional_bool(object.get("kernel_tx"))
         || !optional_bool(object.get("kernel_rx"))
         || !valid_go_duration(object.get("handshake_timeout"))
@@ -2953,6 +2959,10 @@ fn parse_singbox_transport(value: Option<&Value>, protocol: Protocol) -> Option<
 }
 
 pub(super) fn parse_singbox(v: &Value) -> Option<ProxyNode> {
+    parse_singbox_with_version(v, SingBoxVersion::V1_14_10)
+}
+
+pub(super) fn parse_singbox_with_version(v: &Value, version: SingBoxVersion) -> Option<ProxyNode> {
     if !valid_singbox_dial_fields(v) {
         return None;
     }
@@ -3290,7 +3300,7 @@ pub(super) fn parse_singbox(v: &Value) -> Option<ProxyNode> {
             value: Value::String(value.to_string()),
         });
     }
-    e.extend(parse_singbox_tls(v.get("tls"))?);
+    e.extend(parse_singbox_tls(v.get("tls"), version)?);
     e.extend(parse_singbox_transport(v.get("transport"), p)?);
     if p == Protocol::Vmess {
         push_string_option(&mut e, "aid", v.get("alter_id"));
@@ -3569,6 +3579,7 @@ fn valid_singbox_http_client_options(value: Option<&Value>) -> bool {
         || !valid_singbox_http_client_tls(
             value.get("engine").and_then(Value::as_str),
             value.get("tls"),
+            version,
         )
     {
         return false;
@@ -3603,8 +3614,8 @@ fn valid_singbox_http_client_options(value: Option<&Value>) -> bool {
     }
 }
 
-fn valid_singbox_http_client_tls(engine: Option<&str>, value: Option<&Value>) -> bool {
-    if parse_singbox_tls(value).is_none() {
+fn valid_singbox_http_client_tls(engine: Option<&str>, value: Option<&Value>, version: SingBoxVersion) -> bool {
+    if parse_singbox_tls(value, version).is_none() {
         return false;
     }
     if engine != Some("apple") {
@@ -4046,7 +4057,7 @@ pub(super) fn valid_singbox_network_namespace(value: &Value) -> bool {
     }
 }
 
-pub(super) fn valid_singbox_http_client_definition(value: &Value) -> bool {
+pub(super) fn valid_singbox_http_client_definition(value: &Value, version: SingBoxVersion) -> bool {
     value
         .get("tag")
         .and_then(Value::as_str)
