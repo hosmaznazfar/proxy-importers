@@ -806,6 +806,9 @@ impl Importer for StructuredJsonImporter {
             ProfileError::InvalidProfileSection => ImportError::InvalidInput(
                 "structured profile section is malformed or exceeds importer limits".into(),
             ),
+            ProfileError::UnsupportedSingBoxVersion => ImportError::InvalidInput(
+                "the requested sing-box schema version is not enabled in this build".into(),
+            ),
         })?;
         let mut doc = ImportDocument {
             source: Some(proxy_import_model::ImportSource {
