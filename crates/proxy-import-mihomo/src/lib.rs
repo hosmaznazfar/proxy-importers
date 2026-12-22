@@ -4287,6 +4287,11 @@ mod tests {
         assert!(parsed.nodes.is_empty());
         assert_eq!(parsed.skipped.len(), 1);
 
+        let empty_alpn_list = valid.replace("alpn: [h2, http/1.1]", "alpn: []");
+        let parsed = parse_profile_detailed(&empty_alpn_list).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
         let null_alpn = valid.replace("alpn: [h2, http/1.1]", "alpn: null");
         let parsed = parse_profile_detailed(&null_alpn).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
