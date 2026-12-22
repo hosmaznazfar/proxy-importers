@@ -144,6 +144,7 @@ fn parse_profile_detailed_inner(
     input: &str,
     sing_box_version: SingBoxVersion,
 ) -> Result<ParsedProfile, ProfileError> {
+    let _ = sing_box_version;
     let input = input.strip_prefix('\u{feff}').unwrap_or(input);
     if input.len() > MAX_JSON_INPUT_BYTES {
         return Err(ProfileError::ResourceLimitExceeded);
@@ -3891,4 +3892,31 @@ mod tests {
             );
         }
     }
+    #[cfg(feature = "sing-box-1-14")]
+    #[test]
+    fn explicit_singbox_114_schema_rejects_115_certificate_pin() {
+        let input = r#"{"outbounds":[{"type":"vless","server":"version.fixture.invalid","server_port":443,"uuid":"synthetic-version","tls":{"enabled":true,"certificate_sha256":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}}]}"#;
+        let parsed = parse_profile_detailed_with_singbox_version(input, SingBoxVersion::V1_14_10).unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
+    }
+
+    #[cfg(feature = "sing-box-1-15")]
+    #[test]
+    fn explicit_singbox_115_schema_accepts_115_certificate_pin() {
+        let input = r#"{"outbounds":[{"type":"vless","server":"version.fixture.invalid","server_port":443,"uuid":"synthetic-version","tls":{"enabled":true,"certificate_sha256":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}}]}"#;
+        let parsed = parse_profile_detailed_with_singbox_version(input, SingBoxVersion::V1_15_0Beta4).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+    }
+
+    #[cfg(not(feature = "sing-box-1-15"))]
+    #[test]
+    fn explicit_singbox_115_schema_requires_its_feature() {
+        assert_eq!(
+            parse_profile_detailed_with_singbox_version("{}", SingBoxVersion::V1_15_0Beta4),
+            Err(ProfileError::UnsupportedSingBoxVersion)
+        );
+    }
+
 }
