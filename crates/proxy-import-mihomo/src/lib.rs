@@ -1163,6 +1163,17 @@ mod tests {
         assert_eq!(realm.value["server-url"], "https://realm.fixture.invalid");
         assert_eq!(realm.value["stun-servers"][0], "stun.fixture.invalid:3478");
 
+        let too_many_ranges = (1000..1029)
+            .map(|port| port.to_string())
+            .collect::<Vec<_>>()
+            .join(",");
+        let too_many_ranges_yaml = format!(
+            "proxies:\n  - name: too-many-hy2-ranges\n    type: hysteria2\n    server: hy2.fixture.invalid\n    port: 443\n    password: synthetic-password\n    ports: {too_many_ranges}\n"
+        );
+        let too_many_ranges_parsed = parse_profile_detailed(&too_many_ranges_yaml).unwrap();
+        assert!(too_many_ranges_parsed.nodes.is_empty());
+        assert_eq!(too_many_ranges_parsed.skipped.len(), 1);
+
         for fields in [
             "fingerprint: chrome",
             "fingerprint: 0123",
