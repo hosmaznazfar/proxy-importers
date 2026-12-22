@@ -823,3 +823,6 @@ M11 typed-preservation follow-up: SSR's structured option entries retain bool/nu
 
 
 M11 UDP scalar follow-up: integer zero/nonzero values normalize to boolean false/true, explicit null remains preserved as null, and omitted UDP retains the source false default. Commit: `4ea93c5a`.
+
+
+M11 follow-up commits — 2026-12-22: `aa37a239` fixes the SSR credential match-arm syntax; `4ea93c5a` normalizes non-null weakly decoded UDP values to bool while retaining explicit null; `6ad9be89` and `af65cab1` apply formatting to the validator and regression assertions. These changes are included in the pending maintainer verification set.
