@@ -5224,6 +5224,10 @@ mod tests {
             parsed.nodes[0].option("client-metadata").and_then(serde_json::Value::as_str),
             Some("synthetic-client")
         );
+        assert_eq!(
+            parsed.nodes[0].option("idle_session_check_interval"),
+            Some("30")
+        );
 
         for (field, nested) in [
             ("restls-opts", "restls-opts:\n      password: synthetic-restls-password\n      version-hint: tls13"),
@@ -5328,6 +5332,11 @@ mod tests {
         let parsed = parse_profile_detailed(null_defaults).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
+        assert!(
+            parsed.nodes[0]
+                .option("idle_session_check_interval")
+                .is_none()
+        );
         let inactive_security = r#"proxies:
   - name: anytls-inactive-security
     type: anytls
