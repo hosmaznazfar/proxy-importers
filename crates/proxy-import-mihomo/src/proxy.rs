@@ -857,9 +857,15 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         .and_then(|options| options.get("public-key"))
         .and_then(Value::as_str)
         .is_some_and(|key| !key.is_empty());
-    let other_security_mode = ["shadow-tls-opts", "restls-opts", "jls-opts", "tlsmirror-opts"]
+    let tlsmirror_active = v
+        .get("tlsmirror-opts")
+        .and_then(|options| options.get("primary-key"))
+        .and_then(Value::as_str)
+        .is_some_and(|key| !key.is_empty());
+    let other_security_mode = ["shadow-tls-opts", "restls-opts", "jls-opts"]
         .into_iter()
-        .any(|key| v.get(key).is_some());
+        .any(|key| v.get(key).is_some())
+        || tlsmirror_active;
     if reality_enabled
         && ((protocol != Protocol::Trojan && !tls_enabled) || other_security_mode)
     {
@@ -870,24 +876,24 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
             .into_iter()
             .filter(|key| v.get(*key).is_some())
             .count()
-        + usize::from(
-            v.get("tlsmirror-opts")
-                .and_then(|options| options.get("primary-key"))
-                .and_then(Value::as_str)
-                .is_some_and(|key| !key.is_empty()),
-        );
+        + usize::from(tlsmirror_active);
     if protocol == Protocol::Vmess && vmess_security_mode_count > 1 {
         return None;
     }
-    if let Some(options) = v.get("tlsmirror-opts") {
-        let primary_key_valid = options
-            .get("primary-key")
-            .and_then(Value::as_str)
-            .filter(|key| key.len() <= 256)
-            .and_then(|key| STANDARD.decode(key.replace(['\r', '\n'], "")).ok())
-            .is_some_and(|decoded| decoded.len() == 32);
+    if let Some(options) = v.get("tlsmirror-opts").filter(|options| !options.is_null()) {
+        let primary_key = match options.get("primary-key") {
+            None | Some(Value::Null) => "",
+            Some(Value::String(key)) => key.as_str(),
+            _ => return None,
+        };
+        let tlsmirror_active = !primary_key.is_empty();
+        let primary_key_valid = !tlsmirror_active
+            || (primary_key.len() <= 256
+                && STANDARD
+                    .decode(primary_key.replace(['\r', '\n'], ""))
+                    .is_ok_and(|decoded| decoded.len() == 32));
         if protocol != Protocol::Vmess
-            || !tls_enabled
+            || (tlsmirror_active && !tls_enabled)
             || !has_only_keys(
                 options,
                 &[
@@ -904,6 +910,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
             || !primary_key_valid
             || options
                 .get("explicit-nonce-ciphersuites")
+                .filter(|value| !value.is_null())
                 .is_some_and(|value| {
                     value.as_sequence().is_none_or(|items| {
                         items.len() > 256
@@ -914,18 +921,20 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
                 })
             || options
                 .get("sequence-watermarking-enabled")
-                .is_some_and(|value| !value.is_bool())
+                .is_some_and(|value| !value.is_null() && !value.is_bool())
             || options
                 .get("defer-instance-derived-write-time")
-                .is_some_and(|value| !valid_tlsmirror_time_spec(value))
-            || options.get("transport-layer-padding").is_some_and(|value| {
+                .is_some_and(|value| !value.is_null() && !valid_tlsmirror_time_spec(value))
+            || options
+                .get("transport-layer-padding")
+                .is_some_and(|value| !value.is_null() && (
                 !has_only_keys(value, &["enabled"])
                     || value.as_mapping().is_none()
                     || value
                         .get("enabled")
-                        .is_some_and(|enabled| !enabled.is_bool())
-            })
-            || options.get("connection-enrolment").is_some_and(|value| {
+                        .is_some_and(|enabled| !enabled.is_null() && !enabled.is_bool())
+            ))
+            || options.get("connection-enrolment").is_some_and(|value| !value.is_null() && {
                 !has_only_keys(
                     value,
                     &["primary-ingress-outbound", "primary-egress-outbound"],
@@ -933,20 +942,22 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
                     || ["primary-ingress-outbound", "primary-egress-outbound"]
                         .into_iter()
                         .any(|key| {
-                            value.get(key).is_some_and(|name| {
+                            value.get(key).is_some_and(|name| !name.is_null() && {
                                 name.as_str().is_none_or(|name| {
                                     name.len() > 256 || name.chars().any(char::is_control)
                                 })
                             })
                         })
             })
-            || options.get("embedded-traffic-generator").is_some_and(|value| {
-                !valid_tlsmirror_traffic_generator(
-                    value,
-                    v.get("alpn")
-                        .or_else(|| v.get("tls").and_then(|tls| tls.get("alpn"))),
-                )
-            })
+            || (tlsmirror_active
+                && options.get("embedded-traffic-generator").is_some_and(|value| {
+                    !value.is_null()
+                        && !valid_tlsmirror_traffic_generator(
+                            value,
+                            v.get("alpn")
+                                .or_else(|| v.get("tls").and_then(|tls| tls.get("alpn"))),
+                        )
+                }))
 
         {
             return None;
