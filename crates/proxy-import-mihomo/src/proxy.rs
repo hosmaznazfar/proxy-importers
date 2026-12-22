@@ -859,7 +859,9 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
             protocol,
             Protocol::Vless | Protocol::Vmess | Protocol::Socks | Protocol::Http
         ) && tls_enabled);
-    if certificate_fingerprint_active && !valid_tls_certificate_fingerprint(v.get("fingerprint")) {
+    if certificate_fingerprint_active
+        && !valid_tls_certificate_fingerprint(v.get("fingerprint"))
+    {
         return None;
     }
     if let Some(value) = v.get("client-fingerprint").filter(|value| !value.is_null())
