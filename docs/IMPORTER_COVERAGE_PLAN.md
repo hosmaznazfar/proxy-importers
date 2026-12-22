@@ -3373,3 +3373,8 @@ Authoritative v1.19.34 option-struct sources:
 For each slice, keep three dispositions separate: (a) accepted and normalized, (b) accepted and preserved source-native, and (c) rejected/diagnosed because unsupported or unsafe to flatten. Do not silently drop a field and do not infer runtime support from parser acceptance. Shared BasicOption/dialer fields remain M14; cross-protocol TLS/transport interactions remain M15; exact Mihomo native validation remains M17.
 
 **M13 status:** source inventory and initial parser/test map recorded. Dedicated validators already exist for the protocol families above; field-by-field audit and maintainer verification have not yet been completed. First implementation slice is M13-A.
+
+
+### M13-A finding — Hysteria port-hopping-only endpoints (2026-12-22)
+
+The pinned Hysteria v1 and Hysteria2 option structs both allow an optional fixed Port alongside a Ports hopping range. Hysteria2's constructor explicitly rejects only when Port is zero and no server port range was parsed; Hysteria v1 passes the range into its UDP hopping transport. The shared ProxyNode model requires one non-zero u16 port, so mapping a range-only source entry to a node would require inventing a fixed endpoint. The importer continues to skip these entries rather than fabricate a port, but now reports a protocol-specific explanation instead of the generic missing server/port/credential reason. Regression covers Hysteria v1 and Hysteria2 range-only entries. Implementation commit: 88fabd0890f5987dbd9c1f58e783887bf0652027. Maintainer verification pending.
