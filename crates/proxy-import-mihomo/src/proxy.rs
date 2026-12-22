@@ -1085,7 +1085,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         push_option(&mut entries, "http_opts", http);
     }
     if let Some(ws) = v.get("ws-opts") {
-        if v.get("network").and_then(Value::as_str).is_some_and(|network| network != "ws")
+        if v.get("network").and_then(Value::as_str) != Some("ws")
             || !valid_ws_options(ws)
         {
             return None;
