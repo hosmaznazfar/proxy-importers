@@ -551,6 +551,14 @@ Upstream source evidence (all pinned to MetaCubeX/mihomo `v1.19.34`): `adapter/o
 
 Follow-up commits: `de955f40` (test fixture and Clippy), `30f1d31d` (Hysteria2 source-compatible range validator), `7fee202b` (range syntax regression coverage), and `ba51918` (28-range boundary regression). Maintainer verification is still pending. The next run must include the focused Mihomo tests, formatting, full workspace tests, warning-denied Clippy, and native Mihomo validation; do not mark batches 4–6 verified until the clean rerun is reported.
 
+## Mihomo maintainer verification follow-up — 2026-12-22 (fourth run)
+
+The maintainer's fourth run reached 94/95 Mihomo tests passing; workspace Clippy was clean. The remaining Hysteria2 failure came from a negative fixture that expected `realm-opts: { certificate: ... }` to be rejected even when Realm was disabled. The pinned Mihomo v1.19.34 adapter constructs the Realm TLS client configuration only inside `if option.RealmOpts.Enable`; when disabled, certificate fields are inert and are not passed to TLS configuration. Corrected the negative case to set `enable: true`, so the one-sided certificate is tested only when its TLS context is active. Added a positive regression proving a lone certificate field is accepted when Realm is disabled. Production validation behavior was already correctly gated and was not weakened.
+
+Upstream source: `adapter/outbound/hysteria2.go` at v1.19.34, Realm TLS setup around the `if option.RealmOpts.Enable` branch.
+
+Follow-up commits: `7882d41a` (activate Realm in the negative certificate-pair fixture) and `0b7e28d6` (cover disabled Realm TLS fields). Maintainer verification remains pending; rerun focused Mihomo tests, formatting, full workspace tests, warning-denied Clippy, and native Mihomo validation before marking any batch verified.
+
 ## Mihomo-only completion batch 1 — 30 field-level checks
 
 **Active stage:** Mihomo v1.19.34 only. Do not start sing-box implementation until the Mihomo field/schema audit and adapter-disposition review are complete. Do not start Xray, VPN-format expansion, or mobile work during this batch.
