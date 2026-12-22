@@ -1462,3 +1462,22 @@ XHTTP Host regression fixture syntax correction — 2026-12-22: the negative YAM
 
 
 VMess/TLSMirror null ALPN decode correction — 2026-12-22: Mihomo v1.19.34 `VmessOption.ALPN` is `[]string`. A YAML null value decodes as a nil slice, not a scalar or malformed sequence. The shared optional string-or-sequence validator now treats null as absent, allowing the TLSMirror traffic-generator's existing no-negotiated-ALPN HTTP/1.1 fallback to apply. Explicit scalar ALPN and empty-string list entries remain invalid. Source schema: `adapter/outbound/vmess.go` (`VmessOption.ALPN []string`); `common/structure` decoding semantics. Commit: `21c3728f`. Maintainer verification pending.
+
+
+## 7. Mihomo v1.19.34 AnyTLS outbound schema
+
+Reviewed: 2026-12-22.
+
+Version-pinned references:
+- [Mihomo v1.19.34 outbound package and AnyTLSOption declaration](https://pkg.go.dev/github.com/metacubex/mihomo@v1.19.34/adapter/outbound#AnyTLSOption)
+- [MetaCubeX AnyTLS configuration documentation](https://wiki.metacubex.one/en/config/proxies/anytls/)
+
+The tagged AnyTLSOption embeds BasicOption and declares name, server, port, password, ALPN, SNI, ECH, ShadowTLS, ResTLS, JLS, client-fingerprint, skip-cert-verify, name-cert-verify, certificate fingerprint, client certificate/private-key, UDP, client-metadata, idle-session-check-interval, idle-session-timeout, min-idle-session and disable-reuse. It has no user-selectable plaintext/TLS switch: AnyTLS is TLS-based by protocol definition. It does not declare REALITY options, and the official docs explicitly state AnyTLS+REALITY is unsupported.
+
+Importer implications:
+- Keep AnyTLS source TLS semantics separate from VMess/VLESS/Trojan's optional tls flag. ECH, certificate pins, client fingerprints and client certificate pairing are active in the AnyTLS TLS context.
+- Reuse the version-pinned ShadowTLS, ResTLS and JLS nested validators, but permit them for AnyTLS and preserve the complete structured objects. Only constructor-active configurations count as enabled; empty/null option structs are inert. Reject simultaneous active modes and active REALITY.
+- The three idle-session controls are signed Go int fields. Preserve zero/default behavior and guard duration multiplication against overflow; any additional count/string caps are importer resource policy and must be documented as such, not presented as Mihomo limits.
+- Keep certificate fingerprint (SHA-256 certificate pin) distinct from client-fingerprint (uTLS profile selector). Keep certificate and private-key content/path opaque and secret-safe.
+- Do not infer native adapter support from schema acceptance. The importer only validates and preserves source data; Proxyctl owns runtime capability decisions.
+
