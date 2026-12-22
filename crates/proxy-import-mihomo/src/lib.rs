@@ -1096,6 +1096,18 @@ mod tests {
             descending_parsed.nodes[0].option("ports").unwrap(),
             "8443-443"
         );
+
+        let source_range_syntax = r#"proxies:
+  - name: hysteria2-source-range-syntax
+    type: hysteria2
+    server: hy2.fixture.invalid
+    port: 443
+    password: synthetic-password
+    ports: 443,,8443/9443
+"#;
+        let source_range_parsed = parse_profile_detailed(source_range_syntax).unwrap();
+        assert_eq!(source_range_parsed.nodes.len(), 1);
+        assert!(source_range_parsed.skipped.is_empty());
         assert_eq!(node.option("hop-interval").unwrap(), "15-30");
         assert_eq!(node.option("up").unwrap(), "30 Mbps");
         assert_eq!(node.option("down").unwrap(), "200 Mbps");
@@ -1152,7 +1164,6 @@ mod tests {
         assert_eq!(realm.value["stun-servers"][0], "stun.fixture.invalid:3478");
 
         for fields in [
-            "ports: 443,,8443",
             "fingerprint: chrome",
             "fingerprint: 0123",
             "ca: synthetic-ca",
