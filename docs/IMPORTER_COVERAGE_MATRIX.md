@@ -820,3 +820,6 @@ Mihomo v1.19.34 SSR importer validation now follows `ShadowSocksROption` and the
 
 
 M11 typed-preservation follow-up: SSR's structured option entries retain bool/null/string values without stringification. `uot` remains opaque source data and is not claimed as a Mihomo SSR constructor field. Commits: `b510bde0`, `59527d96`, `2457503d`.
+
+
+M11 UDP scalar follow-up: integer zero/nonzero values normalize to boolean false/true, explicit null remains preserved as null, and omitted UDP retains the source false default. Commit: `4ea93c5a`.
