@@ -920,3 +920,18 @@ M14-B4 test-fixture correction: the first authored regression fixture had over-e
 This table describes importer parsing/preservation only. It does not assert that a parsed option is activated by Proxyctl or that the host OS/kernel supports the corresponding dial option. M14 implementation and regression slices remain maintainer-verification pending.
 
 M14 maintainer verification update (2026-12-22): maintainer reports the Mihomo test suite (128 tests) and full workspace test suites passed, including the package/integration suites shown in the run. Workspace Clippy then found one `collapsible_if` lint in the shared normalized-key lookup; fixed on main in 476aef047c9863620720ca91126fdcffabcff359. Re-run formatting and warning-denied workspace Clippy after pulling this fix; M14 closure remains pending that final clean run.
+
+
+## Mihomo v1.19.34 outbound registry disposition — M16
+
+The authoritative dispatch list is the `switch proxyType` in [adapter/parser.go at v1.19.34](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/parser.go). It registers 28 canonical types:
+
+| Disposition | Types | Importer treatment |
+|---|---|---|
+| Standalone node mapping (20 protocol families) | `ss`, `ssr`, `socks5`, `http`, `vmess`, `vless`, `snell`, `trojan`, `hysteria`, `hysteria2`, `wireguard`, `tuic`, `shadowquic`, `ssh`, `mieru`, `anytls`, `sudoku`, `masque`, `trusttunnel`, `openvpn` | Parsed only when the required fields and source-specific constraints are satisfied. |
+| Registered, not a standalone server/port node | `gost-relay`, `direct`, `dns`, `reject`, `rematch` | Skipped with a specific non-standalone disposition; no fabricated endpoint. |
+| Registered overlay/service outbounds | `tailscale`, `zerotier`, `easytier` | Skipped because overlay identity, peer and route state do not fit a standalone `ProxyNode`. |
+
+The pinned parser does not register `shadowsocks`, `hy2`, or `socks` as type aliases; importer acceptance was removed for these names. The canonical types are `ss`, `hysteria2`, and `socks5`. Types absent from the switch—including Naive, Juicity, OpenConnect, standalone ShadowTLS, AmneziaWG, DNSTT, VayDNS, MasterDNS, ping-tunnel and chain labels—are not claimed as supported by this Mihomo version.
+
+This registry table is distinct from the shared model's protocol enum, other runtime cores' registries, and share-link URI schemes. Registration alone does not mean a type is a standalone importable node.
