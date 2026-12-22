@@ -1282,12 +1282,16 @@ fn valid_reality_opts(v: &Value) -> Option<()> {
     let Some(reality) = v.get("reality-opts").filter(|value| !value.is_null()) else {
         return Some(());
     };
-    if !optional_string(reality.get("public-key"))
-        || !optional_string(reality.get("short-id"))
-        || !optional_string(reality.get("servername"))
+    if ["public-key", "short-id", "servername"]
+        .into_iter()
+        .any(|key| {
+            reality
+                .get(key)
+                .is_some_and(|value| !value.is_null() && !value.is_string())
+        })
         || reality
             .get("support-x25519mlkem768")
-            .is_some_and(|value| !value.is_bool())
+            .is_some_and(|value| !value.is_null() && !value.is_bool())
         || !has_only_keys(
             reality,
             &[
