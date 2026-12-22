@@ -1,15 +1,15 @@
 ---
-description: Inspect repository state and identify the next safe importer task (read-only)
+description: Initialize a proxy-importers session and identify the correct next task
 ---
+Start a repository session. Treat the current checkout as authoritative for code and Git state.
 
-Start a new proxy-importers work session. Do not modify files.
+1. Read root `AGENTS.md` and any applicable project instructions first. Preserve their rules.
+2. Read, in this order, `docs/IMPORTER_COVERAGE_PLAN.md`, `docs/FORMAT_STATUS.md`, and `docs/IMPORTER_COVERAGE_MATRIX.md`. Do not assume a standalone PROGRESS.md exists; progress is maintained in the plan's progress log and FORMAT_STATUS.md.
+3. Report the complete core roadmap: Mihomo v1.19.34, sing-box 1.14.10 plus the separately gated 1.15 prerelease/stable track, and Xray v26.11.9. These three core importers are all in scope. Respect the sequence and gates recorded in the plan; do not skip or silently defer later cores.
+4. Identify the active core/stage and its exact pending maintainer-verification requirements from the latest dated entries. Distinguish implementation committed, maintainer-reported verification, independently observed verification, and native-validator evidence. Never infer a clean run from an earlier checkpoint.
+5. Inspect `git status --short` before any edit. Preserve unrelated user changes.
+6. For codebase architecture questions, if `graphify-out/graph.json` exists, use Graphify before grep/search/source reads. Use the installed Graphify skill when available. Then use Serena for exact symbol definitions/references and read only relevant source ranges. Follow root AGENTS.md graph rules.
+7. Use Context7 and authoritative upstream sources when version/schema behavior needs confirmation. Keep sing-box 1.14 and 1.15 evidence and fixtures separate.
+8. Do not modify files in this command. Summarize: current stage, all-core roadmap, verified work, pending work, blockers, local Git state, required checks, and one concrete next action.
 
-1. Read `AGENTS.md` and `.opencode/README.md`.
-2. Read the relevant current sections of `docs/IMPORTER_COVERAGE_PLAN.md`, `docs/FORMAT_STATUS.md`, and `docs/IMPORTER_COVERAGE_MATRIX.md`. Read `docs/UPSTREAM_FORMAT_NOTES.md` and `docs/IMPORTER_DEVELOPMENT.md` when the active task needs them. Use targeted headings/sections rather than dumping huge documents.
-3. Inspect `git status --short --branch`, recent commits, and any existing progress/verification notes. Do not clean, reset, stash, stage, or modify the working tree.
-4. If `graphify-out/graph.json` exists, follow the Graphify-first rule in `AGENTS.md`; use Graphify to map the active importer before source reads. Use Serena/LSP for exact symbols and references if available. Do not assume either tool is connected—check tool availability and report limitations.
-5. Identify the active roadmap stage and the exact next incomplete plan item. Respect the core-first gate: Mihomo → sing-box 1.14.10/1.15 → Xray → cross-core → VPN formats → mobile.
-6. Separate completed, committed-but-unverified, locally verified, and maintainer-verified work. Do not promote pending work to complete.
-7. Report: branch/working-tree state, active stage, latest relevant commits, next bounded batch, dependencies, risks, required upstream research, and proposed tests.
-
-Do not start implementation, update plans, commit, push, or publish. Ask only one question if an essential ambiguity blocks a safe next step. $ARGUMENTS
+Fish-compatible shell commands only. Never claim a test, Clippy, native validator, or build passed unless it was actually run and its result observed.
