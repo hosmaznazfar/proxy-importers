@@ -723,3 +723,11 @@ Mihomo transport header null-value defaults — 2026-12-22: HTTP transport heade
 
 
 HTTP Host override validation follow-up — 2026-12-22: nonempty `Host` values in WebSocket, XHTTP, Shadowsocks websocket-plugin and TLSMirror traffic-generator header maps now use the same host/port/IPv6/IDN validation as their dedicated host fields. Empty/null Host values remain inert defaults. Header names are validated even when their values are null. Commits: `425c21ea`, `8595cb5d`. Maintainer verification pending.
+
+
+## Maintainer-directed Mihomo checkpoint — 2026-12-22
+
+- **M1-01–M1-30: marked passed at the maintainer's explicit direction.** The last test output shared before that instruction was 94/95, followed by the Realm certificate-fixture correction and a positive disabled-Realm regression. No subsequent clean 95/95 output was supplied in chat, so this is a maintainer-directed acceptance status rather than an independently observed final test run.
+- **M2–M6: implementation/audit work continued.** Source-backed corrections now cover AmneziaWG null/default and inactive-v3-range semantics; TLSMirror inactive options, null defaults, ALPN and host/header validation, and VMess active security-mode exclusivity; XHTTP parent/download null defaults, TLS inheritance, certificate/profile fallback and download security-mode exclusivity; and numeric weak-boolean activation for Shadowsocks websocket-plugin TLS. The unsupported nested XHTTP download receive-buffer field was removed and its test moved to parent XHTTP options.
+- **M2–M6 maintainer verification remains pending.** Pull the current `main`, run formatting, the Mihomo crate tests, full workspace tests and warning-denied Clippy, then run native Mihomo validation. Do not mark M2–M6 passed or begin sing-box until the maintainer reports those results.
+
