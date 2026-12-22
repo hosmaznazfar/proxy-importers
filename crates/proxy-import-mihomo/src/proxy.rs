@@ -1888,6 +1888,9 @@ fn valid_wireguard_reserved(value: &Value) -> bool {
 }
 
 fn valid_tlsmirror_time_spec(value: &Value) -> bool {
+    if value.is_null() {
+        return true;
+    }
     if value.as_mapping().is_none()
         || !has_only_keys(
             value,
@@ -1898,10 +1901,12 @@ fn valid_tlsmirror_time_spec(value: &Value) -> bool {
     }
     let base = value
         .get("base-nanoseconds")
+        .filter(|item| !item.is_null())
         .map(Value::as_u64)
         .unwrap_or(Some(0));
     let multiplier = value
         .get("uniform-random-multiplier-nanoseconds")
+        .filter(|item| !item.is_null())
         .map(Value::as_u64)
         .unwrap_or(Some(0));
     let (Some(base), Some(multiplier)) = (base, multiplier) else {
@@ -2348,6 +2353,7 @@ fn valid_http_header_value(value: &str) -> bool {
 
 fn optional_tlsmirror_integer(value: &Value, key: &str, default: i64) -> Option<i64> {
     match value.get(key) {
+        Some(item) if item.is_null() => Some(default),
         Some(item) => item
             .as_i64()
             .or_else(|| item.as_u64().and_then(|number| i64::try_from(number).ok())),
@@ -2356,12 +2362,18 @@ fn optional_tlsmirror_integer(value: &Value, key: &str, default: i64) -> Option<
 }
 
 fn valid_tlsmirror_traffic_generator(value: &Value, alpn: Option<&Value>) -> bool {
+    if value.is_null() {
+        return true;
+    }
     if value.as_mapping().is_none() || !has_only_keys(value, &["steps"]) {
         return false;
     }
     let Some(steps_value) = value.get("steps") else {
         return true;
     };
+    if steps_value.is_null() {
+        return true;
+    }
     let Some(steps) = steps_value.as_sequence() else {
         return false;
     };
@@ -2409,12 +2421,12 @@ fn valid_tlsmirror_traffic_generator(value: &Value, alpn: Option<&Value>) -> boo
                 .get("host")
                 .and_then(Value::as_str)
                 .is_none_or(|host| !valid_tlsmirror_http_host(host))
-            || step.get("name").is_some_and(|name| {
+            || step.get("name").is_some_and(|name| !name.is_null() && {
                 name.as_str().is_none_or(|name| {
                     name.len() > 256 || name.chars().any(char::is_control)
                 })
             })
-            || step.get("path").is_some_and(|path| {
+            || step.get("path").is_some_and(|path| !path.is_null() && {
                 path.as_str().is_none_or(|path| {
                     path.len() > 4096
                         || path.chars().any(char::is_control)
@@ -2424,7 +2436,7 @@ fn valid_tlsmirror_traffic_generator(value: &Value, alpn: Option<&Value>) -> boo
                                 && step.get("method").and_then(Value::as_str) == Some("OPTIONS")))
                 })
             })
-            || step.get("method").is_some_and(|method| {
+            || step.get("method").is_some_and(|method| !method.is_null() && {
                 method.as_str().is_none_or(|method| {
                     method.len() > 32 || (!method.is_empty() && !valid_http_token(method))
                 })
@@ -2435,15 +2447,15 @@ fn valid_tlsmirror_traffic_generator(value: &Value, alpn: Option<&Value>) -> boo
                 "h2-do-not-wait-for-download-finish",
             ]
             .into_iter()
-            .any(|key| step.get(key).is_some_and(|flag| !flag.is_bool()))
+            .any(|key| step.get(key).is_some_and(|flag| !flag.is_null() && !flag.is_bool()))
             || step
                 .get("wait-time")
-                .is_some_and(|wait| !valid_tlsmirror_time_spec(wait))
+                .is_some_and(|wait| !wait.is_null() && !valid_tlsmirror_time_spec(wait))
         {
             return false;
         }
 
-        if let Some(headers_value) = step.get("headers") {
+        if let Some(headers_value) = step.get("headers").filter(|value| !value.is_null()) {
             let Some(headers) = headers_value.as_sequence() else {
                 return false;
             };
@@ -2460,14 +2472,14 @@ fn valid_tlsmirror_traffic_generator(value: &Value, alpn: Option<&Value>) -> boo
                 {
                     return false;
                 }
-                if let Some(value) = header.get("value")
+                if let Some(value) = header.get("value").filter(|value| !value.is_null())
                     && value
                         .as_str()
                         .is_none_or(|value| value.len() > 8192 || !valid_http_header_value(value))
                 {
                     return false;
                 }
-                if let Some(values_value) = header.get("values") {
+                if let Some(values_value) = header.get("values").filter(|value| !value.is_null()) {
                     let Some(values) = values_value.as_sequence() else {
                         return false;
                     };
@@ -2487,7 +2499,7 @@ fn valid_tlsmirror_traffic_generator(value: &Value, alpn: Option<&Value>) -> boo
             }
         }
 
-        if let Some(next_value) = step.get("next-step") {
+        if let Some(next_value) = step.get("next-step").filter(|value| !value.is_null()) {
             let Some(candidates) = next_value.as_sequence() else {
                 return false;
             };
