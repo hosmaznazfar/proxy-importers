@@ -4442,7 +4442,7 @@ mod tests {
             "routing-mark: -1",
             "routing-mark: 4294967296",
             "tfo: yes",
-            "mptcp: 1",
+            "mptcp: \"true\"",
         ] {
             let yaml = format!(
                 "proxies:\n  - name: invalid-common-options\n    type: vless\n    server: common.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    {fields}\n"
@@ -6459,6 +6459,39 @@ mod tests {
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert!(parsed.nodes.is_empty(), "{fields}");
             assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+    }
+
+    #[test]
+    fn mihomo_common_udp_and_tcp_flags_follow_weak_bool_decoding() {
+        let yaml = r#"proxies:
+  - name: weak-common-bools
+    type: vless
+    server: weak-bools.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    udp: 1
+    tfo: 1
+    mptcp: 0
+"#;
+        let parsed = parse_profile_detailed(yaml).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        for (field, expected) in [
+            ("udp", serde_json::json!(1)),
+            ("tfo", serde_json::json!(1)),
+            ("mptcp", serde_json::json!(0)),
+        ] {
+            assert_eq!(parsed.nodes[0].option(field), Some(&expected), "{field}");
+        }
+
+        for field in ["udp: \"true\"", "tfo: \"true\"", "mptcp: yes"] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-weak-bool\n    type: vless\n    server: weak-bools.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    {field}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{field}");
+            assert_eq!(parsed.skipped.len(), 1, "{field}");
         }
     }
 
