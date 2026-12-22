@@ -55,9 +55,9 @@
     "semantic_hash": "9774a480c05dde0120a2b7affa209866"
   },
   "crates/proxy-import-mihomo/src/proxy.rs": {
-    "mtime": 1797942189.9956737,
-    "seen": 1797942193.29636,
-    "ast_hash": "d1574481e450df979e54dfc3f92cf568",
+    "mtime": 1797942416.1761265,
+    "seen": 1797942418.8147943,
+    "ast_hash": "7ea3a6bb55377aef9f63cfef74e5e3a4",
     "semantic_hash": ""
   },
   "crates/proxy-import-mihomo/src/yaml.rs": {
@@ -374,9 +374,9 @@
     "semantic_hash": "57f7356879367c848d70190c7b8b7eef"
   },
   "AGENTS.md": {
-    "mtime": 1797939145.0979033,
-    "seen": 1797939291.5987234,
-    "ast_hash": "985c2e1d3d6b1b9d10b6521b4361a295",
+    "mtime": 1797943491.8411705,
+    "seen": 1797943495.9724803,
+    "ast_hash": "c54ed07e6432c02c403232065166fca7",
     "semantic_hash": ""
   },
   "README.fa.md": {
@@ -557,6 +557,96 @@
     "mtime": 1797940935.9405556,
     "seen": 1797942193.2962997,
     "ast_hash": "74f0536dd96137bc4eb2167359d0567f",
+    "semantic_hash": ""
+  },
+  ".opencode/README.md": {
+    "mtime": 1797943491.8371124,
+    "seen": 1797943495.9724038,
+    "ast_hash": "ac4402b6ca7736c69c43f63eb62aca32",
+    "semantic_hash": ""
+  },
+  ".opencode/agents/architect.md": {
+    "mtime": 1797943491.83737,
+    "seen": 1797943495.9724114,
+    "ast_hash": "907099d54970991a19bf1454991d007f",
+    "semantic_hash": ""
+  },
+  ".opencode/agents/researcher.md": {
+    "mtime": 1797943491.8376417,
+    "seen": 1797943495.9724174,
+    "ast_hash": "a80eebcff5a7be168f5759c653c97f1b",
+    "semantic_hash": ""
+  },
+  ".opencode/agents/reviewer.md": {
+    "mtime": 1797943491.8379788,
+    "seen": 1797943495.9724224,
+    "ast_hash": "b045b9d486be015eeeeaf7cb13d2117f",
+    "semantic_hash": ""
+  },
+  ".opencode/agents/rust-implementer.md": {
+    "mtime": 1797943491.8379788,
+    "seen": 1797943495.9724274,
+    "ast_hash": "37c6717c00971075cfdb253d86a301c8",
+    "semantic_hash": ""
+  },
+  ".opencode/agents/test-engineer.md": {
+    "mtime": 1797943491.8385048,
+    "seen": 1797943495.9724324,
+    "ast_hash": "60665837587369faea61ed9aa53c75b2",
+    "semantic_hash": ""
+  },
+  ".opencode/commands/debug.md": {
+    "mtime": 1797943491.8387883,
+    "seen": 1797943495.9724376,
+    "ast_hash": "7c6bbd5ed0e5982026160cd6d9b1b7aa",
+    "semantic_hash": ""
+  },
+  ".opencode/commands/handover.md": {
+    "mtime": 1797943491.839035,
+    "seen": 1797943495.972442,
+    "ast_hash": "40e6656ac481a2e0710dbcdfc2ccd1bc",
+    "semantic_hash": ""
+  },
+  ".opencode/commands/implement.md": {
+    "mtime": 1797943491.8393865,
+    "seen": 1797943495.9724462,
+    "ast_hash": "be422e6a469bffb511ea5c3eb4a74191",
+    "semantic_hash": ""
+  },
+  ".opencode/commands/plan.md": {
+    "mtime": 1797943491.8396807,
+    "seen": 1797943495.9724505,
+    "ast_hash": "37c7d7627a7fe007992e2d32125824d7",
+    "semantic_hash": ""
+  },
+  ".opencode/commands/research.md": {
+    "mtime": 1797943491.8396807,
+    "seen": 1797943495.9724545,
+    "ast_hash": "fa21f5ebc9c2deb29a7aae0138ecd043",
+    "semantic_hash": ""
+  },
+  ".opencode/commands/review.md": {
+    "mtime": 1797943491.8401458,
+    "seen": 1797943495.97246,
+    "ast_hash": "d1d5a6d21ecaa8866aebb7a6cfc91112",
+    "semantic_hash": ""
+  },
+  ".opencode/commands/start.md": {
+    "mtime": 1797943491.8403957,
+    "seen": 1797943495.9724646,
+    "ast_hash": "becc52607dba10cf14e2eb8f564d694d",
+    "semantic_hash": ""
+  },
+  ".opencode/commands/status.md": {
+    "mtime": 1797943491.840684,
+    "seen": 1797943495.9724693,
+    "ast_hash": "22bd1a41d6eb8edc955374c57fa6c6b1",
+    "semantic_hash": ""
+  },
+  ".opencode/commands/verify.md": {
+    "mtime": 1797943491.8409183,
+    "seen": 1797943495.972474,
+    "ast_hash": "c1067dd266863e3490c48b38ba2cf52a",
     "semantic_hash": ""
   }
 }
