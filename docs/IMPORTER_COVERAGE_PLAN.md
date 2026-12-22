@@ -2987,6 +2987,8 @@ TLSMirror null-ALPN common-validator correction — 2026-12-22: the TLSMirror-sp
 
 **Active stage:** Mihomo v1.19.34 Trojan outbound's nested `ss-opts` configuration only. Keep the primary Trojan password distinct from the optional Shadowsocks fallback password. Preserve the nested object as source data and keep both credentials redacted in Debug output. Do not infer native adapter or connection support from importer parsing.
 
+**Maintainer execution target (2026-12-22):** continue for 50 additional sequential Mihomo-only batches, beginning with M8 and provisionally numbered M8–M57. Each batch targets 30 source-backed field/behavior checks. The count is a work target, not permission to invent unsupported fields: if a batch finds fewer than 30 meaningful checks in its scoped source family, document the gap and choose the next evidence-backed family. Keep each batch independently testable and do not advance past an unverified batch.
+
 **Pinned evidence:**
 - Mihomo v1.19.34 `adapter/outbound/trojan.go`: `TrojanOption.SSOpts`, `TrojanSSOption`, and `NewTrojan()`.
 - Mihomo v1.19.34 `transport/shadowsocks/core/cipher.go`: `PickCipher()`, `aeadList`, and `streamList`.
