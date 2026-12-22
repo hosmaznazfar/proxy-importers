@@ -2712,7 +2712,7 @@ This batch audits the v1.19.34 HTTP, HTTP/2, gRPC and WebSocket option structs a
 | M4-10 | HTTP header values reject CR/LF/control injection and oversized values | Implemented; local verification pending |
 | M4-11 | HTTP Host values validate host/port syntax while allowing IDN | Implemented; local verification pending |
 | M4-12 | Preserve complete HTTP options and ordered path/header value arrays | Implemented; local verification pending |
-| M4-13 | Explicit network must be ws; when omitted, ws-opts still select the legacy WebSocket path; without ws-opts the source default remains TCP | Implemented; local verification pending |
+| M4-13 | WebSocket options require network: ws; omitted network defaults to TCP upstream | Implemented; local verification pending |
 | M4-14 | WebSocket path size/control and URL path/fragment escape validation | Implemented; local verification pending |
 | M4-15 | Parse WebSocket path-query ed override using form decoding | Implemented; local verification pending |
 | M4-16 | First ed value wins; successful override removes every ed pair | Implemented; local verification pending |
