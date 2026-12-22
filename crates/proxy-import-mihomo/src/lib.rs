@@ -2226,7 +2226,9 @@ mod tests {
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
         assert_eq!(
-            parsed.nodes[0].option("protocol-param").and_then(serde_json::Value::as_str),
+            parsed.nodes[0]
+                .option("protocol-param")
+                .and_then(serde_json::Value::as_str),
             Some("12345:synthetic-protocol-key")
         );
         assert_eq!(
@@ -2252,9 +2254,21 @@ mod tests {
 "#;
         let parsed = parse_profile_detailed(null_params).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
-        assert!(parsed.nodes[0].option("protocol-param").is_some_and(serde_json::Value::is_null));
-        assert!(parsed.nodes[0].option("obfs-param").is_some_and(serde_json::Value::is_null));
-        assert!(parsed.nodes[0].option("udp").is_some_and(serde_json::Value::is_null));
+        assert!(
+            parsed.nodes[0]
+                .option("protocol-param")
+                .is_some_and(serde_json::Value::is_null)
+        );
+        assert!(
+            parsed.nodes[0]
+                .option("obfs-param")
+                .is_some_and(serde_json::Value::is_null)
+        );
+        assert!(
+            parsed.nodes[0]
+                .option("udp")
+                .is_some_and(serde_json::Value::is_null)
+        );
         assert_eq!(
             parsed.nodes[0].option("uot").and_then(serde_json::Value::as_bool),
             Some(true)
@@ -2295,7 +2309,9 @@ mod tests {
         let parsed = parse_profile_detailed(malformed_auth_param).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert_eq!(
-            parsed.nodes[0].option("protocol-param").and_then(serde_json::Value::as_str),
+            parsed.nodes[0]
+                .option("protocol-param")
+                .and_then(serde_json::Value::as_str),
             Some("not-a-number:synthetic-key:extra")
         );
 
