@@ -1631,3 +1631,6 @@ TLS-related option fields are still decoded even when tls is false, but construc
 
 
 M12 TLS clarification: both option structs' `fingerprint` field is passed to `ca.GetTLSConfig` as a certificate SHA-256 pin, not a uTLS browser fingerprint. `component/ca/fingerprint.go` explicitly rejects browser labels (for example `chrome`) and directs users to the separate `client-fingerprint` setting; neither SOCKS5 nor HTTP option struct declares that setting. The active pin accepts colon-separated or plain 64-hex-character SHA-256. `NewTLSKeyPairLoader` is invoked when either certificate or private-key is nonempty; a one-sided pair fails parsing/path loading. These semantics only apply when the outbound's tls flag activates `ca.GetTLSConfig`.
+
+
+M12 importer type-policy note: Mihomo's generic weak string decoder can coerce numeric username/password/SNI/certificate/key and HTTP header map values to strings. This importer intentionally requires canonical YAML strings for credentials, TLS names/material and header names/values rather than silently converting numbers into secrets or wire headers. Boolean fields retain the constructor decoder's bool/integer compatibility and are normalized to booleans. This is a deliberate stricter importer admission policy, not a claim that Mihomo's decoder rejects numeric strings or numbers for string-typed fields.
