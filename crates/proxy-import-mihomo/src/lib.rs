@@ -4467,7 +4467,7 @@ mod tests {
             ("123.9", serde_json::json!(123.9)),
         ] {
             let yaml = format!(
-                "proxies:\\n  - name: weak-routing-mark\\n    type: vless\\n    server: weak-routing.fixture.invalid\\n    port: 443\\n    uuid: synthetic-id\\n    routing-mark: {value}\\n"
+                "proxies:\n  - name: weak-routing-mark\n    type: vless\n    server: weak-routing.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    routing-mark: {value}\n"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert_eq!(parsed.nodes.len(), 1, "{value}");
@@ -4477,7 +4477,7 @@ mod tests {
 
         for value in ["true", "[]", "not-an-integer", "0x"] {
             let yaml = format!(
-                "proxies:\\n  - name: invalid-weak-routing-mark\\n    type: vless\\n    server: weak-routing.fixture.invalid\\n    port: 443\\n    uuid: synthetic-id\\n    routing-mark: {value}\\n"
+                "proxies:\n  - name: invalid-weak-routing-mark\n    type: vless\n    server: weak-routing.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    routing-mark: {value}\n"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert!(parsed.nodes.is_empty(), "{value}");
@@ -4492,7 +4492,7 @@ mod tests {
             ("name: endpoint-invalid", "server: 123", "numeric server"),
         ] {
             let yaml = format!(
-                "proxies:\\n  - type: vless\\n    {name}\\n    {server}\\n    port: 443\\n    uuid: synthetic-id\\n"
+                "proxies:\n  - type: vless\n    {name}\n    {server}\n    port: 443\n    uuid: synthetic-id\n"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert!(parsed.nodes.is_empty(), "{description}");
