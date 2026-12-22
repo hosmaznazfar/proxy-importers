@@ -1420,3 +1420,6 @@ TLSMirror explicit empty ALPN ID correction — 2026-12-22: no negotiated ALPN i
 
 
 TLSMirror ALPN shape follow-up — 2026-12-22: Mihomo's VMess option declares ALPN as `[]string`; scalar strings are not weakly converted to a string slice by the pinned structure decoder. The TLSMirror validator now requires a sequence (or absent/null) and rejects both scalar `alpn: h2` and empty string list entries. Added regression coverage. Commits: `9ace4ee9`, `6a36f479`. Maintainer verification pending.
+
+
+VMess security-mode activation correction — 2026-12-22: pinned `NewVmess` counts parsed security configs, not the mere presence of their YAML objects. `ShadowTLSOptions.Parse` is inactive when password is empty and version is zero; Restls is inactive when password/version-hint/script are all empty; JLS is inactive when username/password are both empty; TLSMirror is inactive when primary-key is empty. The importer now counts only those active values when enforcing mutual exclusivity and REALITY conflicts. Regression tests cover empty/null option objects alongside REALITY and TLSMirror, plus each active conflicting mode. Commits: `fc994507`, `5356b73e`. Maintainer verification pending.
