@@ -2313,6 +2313,7 @@ mod tests {
     xhttp-opts:
       path: /proxy
       mode: stream-one
+      max-receive-buffer-per-stream: 8388608
       headers:
         X-Trace: synthetic
       no-grpc-header: true
@@ -2342,7 +2343,6 @@ mod tests {
         h-max-reusable-secs: "1800-3000"
         h-keep-alive-period: -1
       download-settings:
-        max-receive-buffer-per-stream: 8388608
         path: /download
         host: download.fixture.invalid
         headers:
@@ -2410,6 +2410,7 @@ mod tests {
             "reuse-settings: { unexpected: true }",
             r#"reuse-settings: { h-keep-alive-period: "fast" }"#,
             r#"download-settings: { port: "443" }"#,
+            "download-settings: { max-receive-buffer-per-stream: 8388608 }",
             r#"download-settings: { tls: "true" }"#,
             "download-settings: { tls: true, fingerprint: chrome }",
             "download-settings: { tls: true, fingerprint: 0123 }",
