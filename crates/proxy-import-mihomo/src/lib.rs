@@ -4,6 +4,8 @@ mod limits;
 mod proxy;
 mod yaml;
 use proxy_import_model::ProxyNode;
+#[cfg(test)]
+use proxy_import_model::SecretString;
 use serde_yaml::Value;
 
 #[derive(Debug, Clone, Eq, PartialEq)]
