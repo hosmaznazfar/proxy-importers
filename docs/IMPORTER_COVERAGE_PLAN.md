@@ -539,6 +539,18 @@ The maintainer's next workspace run reported 85/95 Mihomo tests passing (10 fail
 
 Follow-up test commits: `f94fa160` and `2c268b80`. These changes are not yet maintainer-verified. The next run must include the focused Mihomo tests, `cargo fmt --all -- --check`, full workspace all-target/all-feature tests, warning-denied Clippy, and native Mihomo validation. Do not mark batches 4–6 verified until the clean rerun is reported.
 
+## Mihomo maintainer verification follow-up — 2026-12-22 (third run)
+
+The maintainer's third run reached 93/95 Mihomo tests passing. Workspace Clippy reported one `single_element_loop` lint. The two remaining test failures were traced to source-contract/fixture issues:
+
+- Hysteria v1 invalid-field fixtures always emitted baseline `up` and `down`, then emitted a second mapping key when the field under test was itself `up` or `down`. The fixture builder now omits the corresponding baseline field so malformed values reach importer validation instead of failing YAML parsing.
+- Hysteria2's negative fixture incorrectly classified descending `ports` ranges (for example `8443-443`) as invalid. The pinned v1.19.34 constructor calls `utils.NewUnsignedRanges[uint16]`; its `NewRange` normalizes reversed endpoints. The same utility accepts comma/slash separators, ignores empty list entries, trims range whitespace/brackets, and limits the range list to 28 entries. Added source-backed positive cases and a dedicated validator mirroring that grammar while continuing to reject port zero and values outside the u16 port range.
+- Replaced the one-element empty-fingerprint loop with a direct YAML fixture to satisfy Rust 1.100 Clippy.
+
+Upstream source evidence (all pinned to MetaCubeX/mihomo `v1.19.34`): `adapter/outbound/hysteria2.go`, `common/utils/ranges.go`, `common/utils/range.go`, and `transport/hysteria/conns/udp/hop.go` (Hysteria v1's independent comma/range parser also normalizes reversed endpoints).
+
+Follow-up commits: `de955f40` (test fixture and Clippy), `30f1d31d` (Hysteria2 source-compatible range validator), and `7fee202b` (range regression coverage). Maintainer verification is still pending. The next run must include the focused Mihomo tests, formatting, full workspace tests, warning-denied Clippy, and native Mihomo validation; do not mark batches 4–6 verified until the clean rerun is reported.
+
 ## Mihomo-only completion batch 1 — 30 field-level checks
 
 **Active stage:** Mihomo v1.19.34 only. Do not start sing-box implementation until the Mihomo field/schema audit and adapter-disposition review are complete. Do not start Xray, VPN-format expansion, or mobile work during this batch.
