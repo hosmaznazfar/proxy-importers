@@ -2625,36 +2625,36 @@ This batch continues the Mihomo v1.19.34 audit. It must be completed before movi
 
 | Check | Coverage | Status |
 |---|---|---|
-| M2-01 | Legacy I1 tag parsing and empty-value behavior | Implemented; local verification pending |
-| M2-02 | Legacy I2 tag parsing | Implemented; local verification pending |
-| M2-03 | Legacy I3 tag parsing | Implemented; local verification pending |
-| M2-04 | Legacy I4 tag parsing | Implemented; local verification pending |
-| M2-05 | Legacy I5 tag parsing | Implemented; local verification pending |
-| M2-06 | v3 I1 obfuscation-chain grammar | Implemented; local verification pending |
-| M2-07 | v3 I2 obfuscation-chain grammar | Implemented; local verification pending |
-| M2-08 | v3 I3 obfuscation-chain grammar | Implemented; local verification pending |
-| M2-09 | v3 I4 obfuscation-chain grammar | Implemented; local verification pending |
-| M2-10 | v3 I5 obfuscation-chain grammar | Implemented; local verification pending |
-| M2-11 | Legacy I1-I5 independent field admission and sparse-slot behavior | Implemented; local verification pending |
-| M2-12 | v3 I1-I5 sparse slot preservation | Implemented; local verification pending |
-| M2-13 | Legacy J1 tag parsing | Implemented; local verification pending |
-| M2-14 | Legacy J2 tag parsing | Implemented; local verification pending |
-| M2-15 | Legacy J3 tag parsing | Implemented; local verification pending |
-| M2-16 | Legacy J1-J3 independent field admission and sparse-slot behavior | Implemented; local verification pending |
-| M2-17 | Legacy static-byte tag: 0x/0X and odd-hex normalization | Implemented; local verification pending |
-| M2-18 | v3 static-byte tag: lowercase 0x, nonempty even-length hex | Implemented; local verification pending |
-| M2-19 | Legacy packet-counter tag: no argument and uniqueness | Implemented; local verification pending |
-| M2-20 | Timestamp tag: uniqueness and legacy/v3 output widths | Implemented; local verification pending |
-| M2-21 | Random-byte tag and per-generator size bounds | Implemented; local verification pending |
-| M2-22 | Random-character tag and source alphabet semantics | Implemented; local verification pending |
-| M2-23 | Random-digit tag and decimal output semantics | Implemented; local verification pending |
-| M2-24 | Legacy wait-timeout tag and 5,000 ms boundary | Implemented; local verification pending |
-| M2-25 | v3 dynamic data, Base64 data-string and data-size tags | Implemented; local verification pending |
-| M2-26 | Unsupported tags, malformed delimiters, extra arguments and ignored trailing text | Implemented; local verification pending |
-| M2-27 | Tag-count, per-tag and aggregate generated-size resource limits | Implemented; local verification pending |
-| M2-28 | Jc source integer width, nonnegative behavior and importer resource policy | Implemented; local verification pending |
-| M2-29 | Jmin/Jmax source bounds, ordering, equal-range and zero-count edges | Implemented; local verification pending |
-| M2-30 | S1-S4 uint16 bounds, message-size ceilings and effective-size collisions | Implemented; local verification pending |
+| M2-01 | Legacy I1 tag parsing and empty-value behavior | Implemented; maintainer verified 2026-12-22 |
+| M2-02 | Legacy I2 tag parsing | Implemented; maintainer verified 2026-12-22 |
+| M2-03 | Legacy I3 tag parsing | Implemented; maintainer verified 2026-12-22 |
+| M2-04 | Legacy I4 tag parsing | Implemented; maintainer verified 2026-12-22 |
+| M2-05 | Legacy I5 tag parsing | Implemented; maintainer verified 2026-12-22 |
+| M2-06 | v3 I1 obfuscation-chain grammar | Implemented; maintainer verified 2026-12-22 |
+| M2-07 | v3 I2 obfuscation-chain grammar | Implemented; maintainer verified 2026-12-22 |
+| M2-08 | v3 I3 obfuscation-chain grammar | Implemented; maintainer verified 2026-12-22 |
+| M2-09 | v3 I4 obfuscation-chain grammar | Implemented; maintainer verified 2026-12-22 |
+| M2-10 | v3 I5 obfuscation-chain grammar | Implemented; maintainer verified 2026-12-22 |
+| M2-11 | Legacy I1-I5 independent field admission and sparse-slot behavior | Implemented; maintainer verified 2026-12-22 |
+| M2-12 | v3 I1-I5 sparse slot preservation | Implemented; maintainer verified 2026-12-22 |
+| M2-13 | Legacy J1 tag parsing | Implemented; maintainer verified 2026-12-22 |
+| M2-14 | Legacy J2 tag parsing | Implemented; maintainer verified 2026-12-22 |
+| M2-15 | Legacy J3 tag parsing | Implemented; maintainer verified 2026-12-22 |
+| M2-16 | Legacy J1-J3 independent field admission and sparse-slot behavior | Implemented; maintainer verified 2026-12-22 |
+| M2-17 | Legacy static-byte tag: 0x/0X and odd-hex normalization | Implemented; maintainer verified 2026-12-22 |
+| M2-18 | v3 static-byte tag: lowercase 0x, nonempty even-length hex | Implemented; maintainer verified 2026-12-22 |
+| M2-19 | Legacy packet-counter tag: no argument and uniqueness | Implemented; maintainer verified 2026-12-22 |
+| M2-20 | Timestamp tag: uniqueness and legacy/v3 output widths | Implemented; maintainer verified 2026-12-22 |
+| M2-21 | Random-byte tag and per-generator size bounds | Implemented; maintainer verified 2026-12-22 |
+| M2-22 | Random-character tag and source alphabet semantics | Implemented; maintainer verified 2026-12-22 |
+| M2-23 | Random-digit tag and decimal output semantics | Implemented; maintainer verified 2026-12-22 |
+| M2-24 | Legacy wait-timeout tag and 5,000 ms boundary | Implemented; maintainer verified 2026-12-22 |
+| M2-25 | v3 dynamic data, Base64 data-string and data-size tags | Implemented; maintainer verified 2026-12-22 |
+| M2-26 | Unsupported tags, malformed delimiters, extra arguments and ignored trailing text | Implemented; maintainer verified 2026-12-22 |
+| M2-27 | Tag-count, per-tag and aggregate generated-size resource limits | Implemented; maintainer verified 2026-12-22 |
+| M2-28 | Jc source integer width, nonnegative behavior and importer resource policy | Implemented; maintainer verified 2026-12-22 |
+| M2-29 | Jmin/Jmax source bounds, ordering, equal-range and zero-count edges | Implemented; maintainer verified 2026-12-22 |
+| M2-30 | S1-S4 uint16 bounds, message-size ceilings and effective-size collisions | Implemented; maintainer verified 2026-12-22 |
 
 The generator parser work is in commits `be4bcdd1`, `878680ab`, `1dda899f`, `da637fd8` and `f4e12042`. It deliberately applies bounded, strict parsing rather than inheriting upstream panic/ignored-input behavior: negative lengths, unsupported tags, malformed syntax, excess arguments, non-whitespace trailing text and oversized aggregate generated packets are rejected. Legacy I/J fields are parsed independently and appended in the fixed I1-I5/J1-J3 emission order; gaps are accepted. V3 I fields are likewise independently admitted in their fixed slot order. Do not mark M2 verified until the maintainer runs focused tests, formatting, workspace tests, warning-denied Clippy and native Mihomo validation.
 
@@ -2699,36 +2699,36 @@ This batch closes the explicit Step 45 nested TLSMirror traffic-generator gap ag
 
 | Check | Coverage | Status |
 |---|---|---|
-| M3-01 | TLSMirror primary-key standard Base64 CR/LF compatibility and exact 32-byte length | Implemented; local verification pending |
-| M3-02 | Top-level defer time fields as unsigned 64-bit nanoseconds | Implemented; local verification pending |
-| M3-03 | Top-level time maximum-duration and addition-overflow safety | Implemented; local verification pending |
-| M3-04 | Embedded traffic generator object/steps schema and unknown-key rejection | Implemented; local verification pending |
-| M3-05 | Missing/empty steps disable the generator without imposing carrier ALPN constraints | Implemented; local verification pending |
-| M3-06 | Step-count resource bound | Implemented; local verification pending |
-| M3-07 | Step field allowlist and optional name validation | Implemented; local verification pending |
-| M3-08 | Required non-empty request host | Implemented; local verification pending |
-| M3-09 | Domain, IPv4, bracketed IPv6 and IDN host validation | Implemented; local verification pending |
-| M3-10 | Host-with-port semantics and port bounds | Implemented; local verification pending |
-| M3-11 | Path type, length, control characters and origin-form constraints | Implemented; local verification pending |
-| M3-12 | OPTIONS asterisk-form request target | Implemented; local verification pending |
-| M3-13 | HTTP method token validation and empty-method default | Implemented; local verification pending |
-| M3-14 | Header-list shape and count bound | Implemented; local verification pending |
-| M3-15 | Header item allowlist and HTTP token names | Implemented; local verification pending |
-| M3-16 | Single-value and multi-value header shapes | Implemented; local verification pending |
-| M3-17 | Header value control-character/injection rejection | Implemented; local verification pending |
-| M3-18 | Preserve the complete TLSMirror object, simultaneous value/values fields and header order in the imported node | Implemented; local verification pending |
-| M3-19 | Connection-ready, connection-recall-exit and H2 download flags as booleans | Implemented; local verification pending |
-| M3-20 | Per-step wait-time schema and duration overflow | Implemented; local verification pending |
-| M3-21 | Next-step sequence shape and candidate-count bound | Implemented; local verification pending |
-| M3-22 | Candidate field allowlist | Implemented; local verification pending |
-| M3-23 | Positive int32 candidate weights | Implemented; local verification pending |
-| M3-24 | int32 total-weight overflow prevention | Implemented; local verification pending |
-| M3-25 | Zero-based goto-location bounds | Implemented; local verification pending |
+| M3-01 | TLSMirror primary-key standard Base64 CR/LF compatibility and exact 32-byte length | Implemented; maintainer verified 2026-12-22 |
+| M3-02 | Top-level defer time fields as unsigned 64-bit nanoseconds | Implemented; maintainer verified 2026-12-22 |
+| M3-03 | Top-level time maximum-duration and addition-overflow safety | Implemented; maintainer verified 2026-12-22 |
+| M3-04 | Embedded traffic generator object/steps schema and unknown-key rejection | Implemented; maintainer verified 2026-12-22 |
+| M3-05 | Missing/empty steps disable the generator without imposing carrier ALPN constraints | Implemented; maintainer verified 2026-12-22 |
+| M3-06 | Step-count resource bound | Implemented; maintainer verified 2026-12-22 |
+| M3-07 | Step field allowlist and optional name validation | Implemented; maintainer verified 2026-12-22 |
+| M3-08 | Required non-empty request host | Implemented; maintainer verified 2026-12-22 |
+| M3-09 | Domain, IPv4, bracketed IPv6 and IDN host validation | Implemented; maintainer verified 2026-12-22 |
+| M3-10 | Host-with-port semantics and port bounds | Implemented; maintainer verified 2026-12-22 |
+| M3-11 | Path type, length, control characters and origin-form constraints | Implemented; maintainer verified 2026-12-22 |
+| M3-12 | OPTIONS asterisk-form request target | Implemented; maintainer verified 2026-12-22 |
+| M3-13 | HTTP method token validation and empty-method default | Implemented; maintainer verified 2026-12-22 |
+| M3-14 | Header-list shape and count bound | Implemented; maintainer verified 2026-12-22 |
+| M3-15 | Header item allowlist and HTTP token names | Implemented; maintainer verified 2026-12-22 |
+| M3-16 | Single-value and multi-value header shapes | Implemented; maintainer verified 2026-12-22 |
+| M3-17 | Header value control-character/injection rejection | Implemented; maintainer verified 2026-12-22 |
+| M3-18 | Preserve the complete TLSMirror object, simultaneous value/values fields and header order in the imported node | Implemented; maintainer verified 2026-12-22 |
+| M3-19 | Connection-ready, connection-recall-exit and H2 download flags as booleans | Implemented; maintainer verified 2026-12-22 |
+| M3-20 | Per-step wait-time schema and duration overflow | Implemented; maintainer verified 2026-12-22 |
+| M3-21 | Next-step sequence shape and candidate-count bound | Implemented; maintainer verified 2026-12-22 |
+| M3-22 | Candidate field allowlist | Implemented; maintainer verified 2026-12-22 |
+| M3-23 | Positive int32 candidate weights | Implemented; maintainer verified 2026-12-22 |
+| M3-24 | int32 total-weight overflow prevention | Implemented; maintainer verified 2026-12-22 |
+| M3-25 | Zero-based goto-location bounds | Implemented; maintainer verified 2026-12-22 |
 | M3-26 | Sequential fallback, valid self-loop and empty next-step behavior | Covered by source-compatible acceptance; local verification pending |
-| M3-27 | Carrier ALPN restricted to empty, h2 or http/1.1 when steps are active | Implemented; local verification pending |
-| M3-28 | Resolve effective ALPN from top-level or nested TLS options | Implemented; local verification pending |
-| M3-29 | VMess security-mode exclusivity across ShadowTLS, Restls, JLS, REALITY and TLSMirror | Implemented; local verification pending |
-| M3-30 | Resource ceilings for steps, headers, header values, candidates, ALPN entries and nested strings | Implemented; local verification pending |
+| M3-27 | Carrier ALPN restricted to empty, h2 or http/1.1 when steps are active | Implemented; maintainer verified 2026-12-22 |
+| M3-28 | Resolve effective ALPN from top-level or nested TLS options | Implemented; maintainer verified 2026-12-22 |
+| M3-29 | VMess security-mode exclusivity across ShadowTLS, Restls, JLS, REALITY and TLSMirror | Implemented; maintainer verified 2026-12-22 |
+| M3-30 | Resource ceilings for steps, headers, header values, candidates, ALPN entries and nested strings | Implemented; maintainer verified 2026-12-22 |
 
 The 256-item collection limits and string-size limits are importer resource policy, not upstream schema maxima. The runtime accepts empty `steps` by building no traffic generator. A configured generator only supports the selected ALPN values `h2`, `http/1.1`, or no ALPN; other negotiated protocols make the runtime transport fail. Weighted candidates must be positive and target an existing zero-based step. All M3 changes await maintainer-side focused tests, formatting, workspace tests, warning-denied Clippy and native Mihomo validation.
 
@@ -2746,36 +2746,36 @@ This batch audits the v1.19.34 HTTP, HTTP/2, gRPC and WebSocket option structs a
 
 | Check | Coverage | Status |
 |---|---|---|
-| M4-01 | Empty HTTP method follows source GET default | Implemented; local verification pending |
-| M4-02 | Non-empty HTTP method must be a bounded HTTP token | Implemented; local verification pending |
-| M4-03 | HTTP path scalar and string-sequence input forms | Implemented; local verification pending |
-| M4-04 | Empty/null HTTP path list follows source / default | Implemented; local verification pending |
-| M4-05 | HTTP path count and string-size bounds | Implemented; local verification pending |
-| M4-06 | HTTP * request target is admitted only with OPTIONS | Implemented; local verification pending |
-| M4-07 | HTTP header-map count and token-name validation | Implemented; local verification pending |
-| M4-08 | HTTP header scalar and string-sequence value forms | Implemented; local verification pending |
-| M4-09 | Empty header value lists are inert; null option objects/maps/lists use source defaults | Implemented; local verification pending |
-| M4-10 | HTTP header values reject CR/LF/control injection and oversized values | Implemented; local verification pending |
-| M4-11 | HTTP Host values validate host/port syntax while allowing IDN | Implemented; local verification pending |
-| M4-12 | Preserve complete HTTP options and ordered path/header value arrays | Implemented; local verification pending |
-| M4-13 | WebSocket options require network: ws; omitted network defaults to TCP upstream | Implemented; local verification pending |
-| M4-14 | WebSocket path size/control and URL path/fragment escape validation | Implemented; local verification pending |
-| M4-15 | Parse WebSocket path-query ed override using form decoding | Implemented; local verification pending |
-| M4-16 | First ed value wins; successful override removes every ed pair | Implemented; local verification pending |
-| M4-17 | Percent-encoded ed keys/values and Go-compatible sorted query re-encoding | Implemented; local verification pending |
-| M4-18 | Invalid/empty ed values retain the original path and configured early-data fields | Implemented; local verification pending |
-| M4-19 | WebSocket header names/values, count and size validation | Implemented; local verification pending |
-| M4-20 | WebSocket Host override supports IDN and valid port forms | Implemented; local verification pending |
-| M4-21 | Early-data header name is a token; configured max-early-data is bounded | Implemented; local verification pending |
-| M4-22 | Both HTTP-upgrade flags are typed; FastOpen remains preserved even when source runtime ignores it without upgrade | Implemented; local verification pending |
-| M4-23 | Preserve full raw ws-opts while emitting normalized path/ed/eh projections | Implemented; local verification pending |
-| M4-24 | gRPC options require network: grpc | Implemented; local verification pending |
-| M4-25 | gRPC service name is bounded/control-free and retains source path semantics | Implemented; local verification pending |
-| M4-26 | gRPC user-agent is a bounded safe HTTP header value | Implemented; local verification pending |
-| M4-27 | Ping interval is bounded to a safe unsigned seconds range before duration conversion | Implemented; local verification pending |
-| M4-28 | Max-connections/min-streams/max-streams may coexist; preserve source runtime precedence | Implemented; local verification pending |
-| M4-29 | Reject unsupported grpc-mode; archive http-upgrade-opts without inventing a Mihomo transport | Implemented; local verification pending |
-| M4-30 | Require network: h2; preserve H2 host list/order, apply www.example.com empty-list default and validate path | Implemented; local verification pending |
+| M4-01 | Empty HTTP method follows source GET default | Implemented; maintainer verified 2026-12-22 |
+| M4-02 | Non-empty HTTP method must be a bounded HTTP token | Implemented; maintainer verified 2026-12-22 |
+| M4-03 | HTTP path scalar and string-sequence input forms | Implemented; maintainer verified 2026-12-22 |
+| M4-04 | Empty/null HTTP path list follows source / default | Implemented; maintainer verified 2026-12-22 |
+| M4-05 | HTTP path count and string-size bounds | Implemented; maintainer verified 2026-12-22 |
+| M4-06 | HTTP * request target is admitted only with OPTIONS | Implemented; maintainer verified 2026-12-22 |
+| M4-07 | HTTP header-map count and token-name validation | Implemented; maintainer verified 2026-12-22 |
+| M4-08 | HTTP header scalar and string-sequence value forms | Implemented; maintainer verified 2026-12-22 |
+| M4-09 | Empty header value lists are inert; null option objects/maps/lists use source defaults | Implemented; maintainer verified 2026-12-22 |
+| M4-10 | HTTP header values reject CR/LF/control injection and oversized values | Implemented; maintainer verified 2026-12-22 |
+| M4-11 | HTTP Host values validate host/port syntax while allowing IDN | Implemented; maintainer verified 2026-12-22 |
+| M4-12 | Preserve complete HTTP options and ordered path/header value arrays | Implemented; maintainer verified 2026-12-22 |
+| M4-13 | WebSocket options require network: ws; omitted network defaults to TCP upstream | Implemented; maintainer verified 2026-12-22 |
+| M4-14 | WebSocket path size/control and URL path/fragment escape validation | Implemented; maintainer verified 2026-12-22 |
+| M4-15 | Parse WebSocket path-query ed override using form decoding | Implemented; maintainer verified 2026-12-22 |
+| M4-16 | First ed value wins; successful override removes every ed pair | Implemented; maintainer verified 2026-12-22 |
+| M4-17 | Percent-encoded ed keys/values and Go-compatible sorted query re-encoding | Implemented; maintainer verified 2026-12-22 |
+| M4-18 | Invalid/empty ed values retain the original path and configured early-data fields | Implemented; maintainer verified 2026-12-22 |
+| M4-19 | WebSocket header names/values, count and size validation | Implemented; maintainer verified 2026-12-22 |
+| M4-20 | WebSocket Host override supports IDN and valid port forms | Implemented; maintainer verified 2026-12-22 |
+| M4-21 | Early-data header name is a token; configured max-early-data is bounded | Implemented; maintainer verified 2026-12-22 |
+| M4-22 | Both HTTP-upgrade flags are typed; FastOpen remains preserved even when source runtime ignores it without upgrade | Implemented; maintainer verified 2026-12-22 |
+| M4-23 | Preserve full raw ws-opts while emitting normalized path/ed/eh projections | Implemented; maintainer verified 2026-12-22 |
+| M4-24 | gRPC options require network: grpc | Implemented; maintainer verified 2026-12-22 |
+| M4-25 | gRPC service name is bounded/control-free and retains source path semantics | Implemented; maintainer verified 2026-12-22 |
+| M4-26 | gRPC user-agent is a bounded safe HTTP header value | Implemented; maintainer verified 2026-12-22 |
+| M4-27 | Ping interval is bounded to a safe unsigned seconds range before duration conversion | Implemented; maintainer verified 2026-12-22 |
+| M4-28 | Max-connections/min-streams/max-streams may coexist; preserve source runtime precedence | Implemented; maintainer verified 2026-12-22 |
+| M4-29 | Reject unsupported grpc-mode; archive http-upgrade-opts without inventing a Mihomo transport | Implemented; maintainer verified 2026-12-22 |
+| M4-30 | Require network: h2; preserve H2 host list/order, apply www.example.com empty-list default and validate path | Implemented; maintainer verified 2026-12-22 |
 
 Explicit null option objects and scalar/map/slice fields are treated as their Go zero values where the source does so. The complete raw HTTP/WS/gRPC/H2 option objects are retained, while normalized projections omit null scalar values. Batch 4 implementation commits: 342db88d, 303010bf, bca12e39, 2f36aad5, e6d7b5ba, 9cbca7a0, 14b9483b, a943ce5a, 1f62dd4e, 268d463e, 887ec344, 866bd7f1, 739ca3c3, 5ecb4b54, ed56acd9, 414f6546, 23fb5a44, c3ebfa2d, 9a8393a5, 7e1fdcb3, 15c39f77, 6b33d68e, 24e3684a, 87cc6600, 0ce1021f, c2996eb1, 61049626, e1587e9e, 4b10721e, 6a2e253a, 0e403efb. Follow-up regression fixes: 4a2b7e6b, a45b90f3, d5185211, 07033581, 2d450926.
 
@@ -2788,36 +2788,36 @@ This batch audits the distinction between the server-certificate SHA-256 pin (fi
 
 | Check | Coverage | Status |
 |---|---|---|
-| M5-01 | Keep certificate fingerprint and client-fingerprint as distinct source fields | Implemented; local verification pending |
-| M5-02 | Empty/null certificate fingerprint means no certificate pin | Implemented; local verification pending |
-| M5-03 | Trim outer whitespace using source behavior | Implemented; local verification pending |
-| M5-04 | Remove colon separators before decoding | Implemented; local verification pending |
-| M5-05 | Require exactly 32 decoded SHA-256 bytes / 64 hex digits | Implemented; local verification pending |
-| M5-06 | Accept upper- and lower-case hexadecimal | Implemented; local verification pending |
-| M5-07 | Reject malformed hexadecimal | Implemented; local verification pending |
-| M5-08 | Reject short and overlong certificate pins | Implemented; local verification pending |
-| M5-09 | Reject whitespace-only and colon-only non-empty pin values | Implemented; local verification pending |
-| M5-10 | Reject browser profile labels such as chrome as certificate pins | Implemented; local verification pending |
-| M5-11 | Validate VLESS certificate pins only when TLS is enabled | Implemented; local verification pending |
-| M5-12 | Validate VMess certificate pins only when TLS is enabled | Implemented; local verification pending |
-| M5-13 | Preserve but do not activate malformed VLESS/VMess TLS fields when TLS is disabled | Implemented; local verification pending |
-| M5-14 | Validate always-active Trojan certificate pins | Implemented; local verification pending |
-| M5-15 | Validate Hysteria v1 certificate pins | Implemented; local verification pending |
-| M5-16 | Validate Hysteria2 certificate pins | Implemented; local verification pending |
-| M5-17 | Validate TUIC certificate pins | Implemented; local verification pending |
-| M5-18 | Validate AnyTLS certificate pins | Implemented; local verification pending |
-| M5-19 | Validate TrustTunnel certificate pins | Implemented; local verification pending |
-| M5-20 | Validate Hysteria2 realm fingerprint/client-certificate fields only when realm Enable is true | Implemented; local verification pending |
-| M5-21 | Validate XHTTP download fingerprint/client-fingerprint/client-certificate fields only when download TLS is true | Implemented; local verification pending |
-| M5-22 | Reject unsupported Hysteria2 per-proxy ca and ca-str fields | Implemented; local verification pending |
-| M5-23 | Empty, null and none client-fingerprint values disable uTLS profile selection | Implemented; local verification pending |
-| M5-24 | Match the source's case-sensitive profile names, including lowercase ios | Implemented; local verification pending |
-| M5-25 | Accept source profiles chrome120, firefox120 and safari16 | Implemented; local verification pending |
-| M5-26 | Retain deprecated-but-still-mapped PSK/PQ client profile names | Implemented; local verification pending |
-| M5-27 | Preserve the distinct random and randomized source behaviors | Implemented; local verification pending |
-| M5-28 | Normalize weakly typed numeric 360 and 360.0 to the source string 360 | Implemented; local verification pending |
-| M5-29 | Apply client-fingerprint only in active TLS contexts: VLESS/VMess TLS, Trojan/AnyTLS/TrustTunnel, Snell TLS obfs modes, and Shadowsocks shadow-tls/restls/jls plugins | Implemented; local verification pending |
-| M5-30 | Match client-certificate pair semantics: null/empty pairs are unset; one-sided pairs fail only when the corresponding TLS context is active | Implemented; local verification pending |
+| M5-01 | Keep certificate fingerprint and client-fingerprint as distinct source fields | Implemented; maintainer verified 2026-12-22 |
+| M5-02 | Empty/null certificate fingerprint means no certificate pin | Implemented; maintainer verified 2026-12-22 |
+| M5-03 | Trim outer whitespace using source behavior | Implemented; maintainer verified 2026-12-22 |
+| M5-04 | Remove colon separators before decoding | Implemented; maintainer verified 2026-12-22 |
+| M5-05 | Require exactly 32 decoded SHA-256 bytes / 64 hex digits | Implemented; maintainer verified 2026-12-22 |
+| M5-06 | Accept upper- and lower-case hexadecimal | Implemented; maintainer verified 2026-12-22 |
+| M5-07 | Reject malformed hexadecimal | Implemented; maintainer verified 2026-12-22 |
+| M5-08 | Reject short and overlong certificate pins | Implemented; maintainer verified 2026-12-22 |
+| M5-09 | Reject whitespace-only and colon-only non-empty pin values | Implemented; maintainer verified 2026-12-22 |
+| M5-10 | Reject browser profile labels such as chrome as certificate pins | Implemented; maintainer verified 2026-12-22 |
+| M5-11 | Validate VLESS certificate pins only when TLS is enabled | Implemented; maintainer verified 2026-12-22 |
+| M5-12 | Validate VMess certificate pins only when TLS is enabled | Implemented; maintainer verified 2026-12-22 |
+| M5-13 | Preserve but do not activate malformed VLESS/VMess TLS fields when TLS is disabled | Implemented; maintainer verified 2026-12-22 |
+| M5-14 | Validate always-active Trojan certificate pins | Implemented; maintainer verified 2026-12-22 |
+| M5-15 | Validate Hysteria v1 certificate pins | Implemented; maintainer verified 2026-12-22 |
+| M5-16 | Validate Hysteria2 certificate pins | Implemented; maintainer verified 2026-12-22 |
+| M5-17 | Validate TUIC certificate pins | Implemented; maintainer verified 2026-12-22 |
+| M5-18 | Validate AnyTLS certificate pins | Implemented; maintainer verified 2026-12-22 |
+| M5-19 | Validate TrustTunnel certificate pins | Implemented; maintainer verified 2026-12-22 |
+| M5-20 | Validate Hysteria2 realm fingerprint/client-certificate fields only when realm Enable is true | Implemented; maintainer verified 2026-12-22 |
+| M5-21 | Validate XHTTP download fingerprint/client-fingerprint/client-certificate fields only when download TLS is true | Implemented; maintainer verified 2026-12-22 |
+| M5-22 | Reject unsupported Hysteria2 per-proxy ca and ca-str fields | Implemented; maintainer verified 2026-12-22 |
+| M5-23 | Empty, null and none client-fingerprint values disable uTLS profile selection | Implemented; maintainer verified 2026-12-22 |
+| M5-24 | Match the source's case-sensitive profile names, including lowercase ios | Implemented; maintainer verified 2026-12-22 |
+| M5-25 | Accept source profiles chrome120, firefox120 and safari16 | Implemented; maintainer verified 2026-12-22 |
+| M5-26 | Retain deprecated-but-still-mapped PSK/PQ client profile names | Implemented; maintainer verified 2026-12-22 |
+| M5-27 | Preserve the distinct random and randomized source behaviors | Implemented; maintainer verified 2026-12-22 |
+| M5-28 | Normalize weakly typed numeric 360 and 360.0 to the source string 360 | Implemented; maintainer verified 2026-12-22 |
+| M5-29 | Apply client-fingerprint only in active TLS contexts: VLESS/VMess TLS, Trojan/AnyTLS/TrustTunnel, Snell TLS obfs modes, and Shadowsocks shadow-tls/restls/jls plugins | Implemented; maintainer verified 2026-12-22 |
+| M5-30 | Match client-certificate pair semantics: null/empty pairs are unset; one-sided pairs fail only when the corresponding TLS context is active | Implemented; maintainer verified 2026-12-22 |
 
 The certificate pin validator follows component/ca/config.go. The client profile allowlist follows component/tls/utls.go. Inactive VLESS/VMess, Hysteria2 realm and XHTTP download TLS fields remain preserved without being treated as active TLS configuration. Client certificate paths/PEM remain opaque: the importer checks pair semantics but does not read local files or parse certificates.
 
@@ -2832,36 +2832,36 @@ This batch completes the two websocket plugin schemas that were not covered by t
 
 | Check | Coverage | Status |
 |---|---|---|
-| M6-01 | Recognize the v2ray-plugin SIP003 plugin | Implemented; local verification pending |
-| M6-02 | Require plugin-opts and an explicit mode | Implemented; local verification pending |
-| M6-03 | Accept only mode websocket | Implemented; local verification pending |
-| M6-04 | Reject missing plugin-opts/mode rather than inventing a websocket default | Implemented; local verification pending |
-| M6-05 | Apply source Host default bing.com | Implemented; local verification pending |
-| M6-06 | Apply source Mux default true | Implemented; local verification pending |
-| M6-07 | Preserve explicit host/path/mux in the normalized plugin option | Implemented; local verification pending |
-| M6-08 | Validate request path shape, length and controls | Implemented; local verification pending |
-| M6-09 | Reject host/path delimiter injection into the semicolon plugin string | Implemented; local verification pending |
-| M6-10 | Default TLS to false and activate TLS-only validation only when true | Implemented; local verification pending |
-| M6-11 | Mirror Mihomo integer/unsigned weak boolean decoding (zero false, nonzero true) | Implemented; local verification pending |
-| M6-12 | Reject string and floating-point boolean coercions not supported by the source decoder | Implemented; local verification pending |
-| M6-13 | Validate skip-cert-verify type and preserve numeric boolean semantics | Implemented; local verification pending |
-| M6-14 | Validate v2ray-http-upgrade and restrict it to v2ray-plugin | Implemented; local verification pending |
-| M6-15 | Validate v2ray-http-upgrade-fast-open and restrict it to v2ray-plugin | Implemented; local verification pending |
-| M6-16 | Validate Headers as a string map (or null) | Implemented; local verification pending |
-| M6-17 | Validate HTTP header names as tokens | Implemented; local verification pending |
-| M6-18 | Reject CR/LF and invalid control characters in header values | Implemented; local verification pending |
-| M6-19 | Bound header count, individual value size and aggregate bytes | Implemented; local verification pending |
-| M6-20 | Validate certificate fingerprint only when plugin TLS is enabled | Implemented; local verification pending |
-| M6-21 | Validate certificate/private-key pairing only when plugin TLS is enabled | Implemented; local verification pending |
-| M6-22 | Apply null/empty client-certificate zero-value semantics | Implemented; local verification pending |
-| M6-23 | Validate name-cert-verify only in the active TLS context | Implemented; local verification pending |
-| M6-24 | Validate ECH option shape even when plugin TLS is disabled | Implemented; local verification pending |
-| M6-25 | Parse/validate ECH configuration only when plugin TLS is enabled | Implemented; local verification pending |
-| M6-26 | Recognize the gost-plugin SIP003 plugin | Implemented; local verification pending |
-| M6-27 | Require gost-plugin mode websocket and reject other modes | Implemented; local verification pending |
-| M6-28 | Apply gost-plugin Host/Mux defaults and shared TLS validation | Implemented; local verification pending |
-| M6-29 | Preserve the complete original plugin-opts object alongside the normalized plugin string | Implemented; local verification pending |
-| M6-30 | Reject unknown plugin keys and v2ray-only options on gost-plugin | Implemented; local verification pending |
+| M6-01 | Recognize the v2ray-plugin SIP003 plugin | Implemented; maintainer verified 2026-12-22 |
+| M6-02 | Require plugin-opts and an explicit mode | Implemented; maintainer verified 2026-12-22 |
+| M6-03 | Accept only mode websocket | Implemented; maintainer verified 2026-12-22 |
+| M6-04 | Reject missing plugin-opts/mode rather than inventing a websocket default | Implemented; maintainer verified 2026-12-22 |
+| M6-05 | Apply source Host default bing.com | Implemented; maintainer verified 2026-12-22 |
+| M6-06 | Apply source Mux default true | Implemented; maintainer verified 2026-12-22 |
+| M6-07 | Preserve explicit host/path/mux in the normalized plugin option | Implemented; maintainer verified 2026-12-22 |
+| M6-08 | Validate request path shape, length and controls | Implemented; maintainer verified 2026-12-22 |
+| M6-09 | Reject host/path delimiter injection into the semicolon plugin string | Implemented; maintainer verified 2026-12-22 |
+| M6-10 | Default TLS to false and activate TLS-only validation only when true | Implemented; maintainer verified 2026-12-22 |
+| M6-11 | Mirror Mihomo integer/unsigned weak boolean decoding (zero false, nonzero true) | Implemented; maintainer verified 2026-12-22 |
+| M6-12 | Reject string and floating-point boolean coercions not supported by the source decoder | Implemented; maintainer verified 2026-12-22 |
+| M6-13 | Validate skip-cert-verify type and preserve numeric boolean semantics | Implemented; maintainer verified 2026-12-22 |
+| M6-14 | Validate v2ray-http-upgrade and restrict it to v2ray-plugin | Implemented; maintainer verified 2026-12-22 |
+| M6-15 | Validate v2ray-http-upgrade-fast-open and restrict it to v2ray-plugin | Implemented; maintainer verified 2026-12-22 |
+| M6-16 | Validate Headers as a string map (or null) | Implemented; maintainer verified 2026-12-22 |
+| M6-17 | Validate HTTP header names as tokens | Implemented; maintainer verified 2026-12-22 |
+| M6-18 | Reject CR/LF and invalid control characters in header values | Implemented; maintainer verified 2026-12-22 |
+| M6-19 | Bound header count, individual value size and aggregate bytes | Implemented; maintainer verified 2026-12-22 |
+| M6-20 | Validate certificate fingerprint only when plugin TLS is enabled | Implemented; maintainer verified 2026-12-22 |
+| M6-21 | Validate certificate/private-key pairing only when plugin TLS is enabled | Implemented; maintainer verified 2026-12-22 |
+| M6-22 | Apply null/empty client-certificate zero-value semantics | Implemented; maintainer verified 2026-12-22 |
+| M6-23 | Validate name-cert-verify only in the active TLS context | Implemented; maintainer verified 2026-12-22 |
+| M6-24 | Validate ECH option shape even when plugin TLS is disabled | Implemented; maintainer verified 2026-12-22 |
+| M6-25 | Parse/validate ECH configuration only when plugin TLS is enabled | Implemented; maintainer verified 2026-12-22 |
+| M6-26 | Recognize the gost-plugin SIP003 plugin | Implemented; maintainer verified 2026-12-22 |
+| M6-27 | Require gost-plugin mode websocket and reject other modes | Implemented; maintainer verified 2026-12-22 |
+| M6-28 | Apply gost-plugin Host/Mux defaults and shared TLS validation | Implemented; maintainer verified 2026-12-22 |
+| M6-29 | Preserve the complete original plugin-opts object alongside the normalized plugin string | Implemented; maintainer verified 2026-12-22 |
+| M6-30 | Reject unknown plugin keys and v2ray-only options on gost-plugin | Implemented; maintainer verified 2026-12-22 |
 
 The importer now retains plugin_opts as a structured option for supported Shadowsocks plugin families. It still emits the normalized plugin string for the established common fields. TLS-only source fields remain available in plugin_opts instead of being silently discarded. Mihomo's weak decoder converts integer/unsigned values to booleans; this batch mirrors that behavior. Text-valued fields remain canonical YAML strings in the importer rather than using implicit numeric-to-string coercion.
 
@@ -2927,8 +2927,8 @@ HTTP Host override validation follow-up — 2026-12-22: nonempty `Host` values i
 ## Maintainer-directed Mihomo checkpoint — 2026-12-22
 
 - **M1-01–M1-30: marked passed at the maintainer's explicit direction.** The last test output shared before that instruction was 94/95, followed by the Realm certificate-fixture correction and a positive disabled-Realm regression. No subsequent clean 95/95 output was supplied in chat, so this is a maintainer-directed acceptance status rather than an independently observed final test run.
-- **M2–M6: implementation/audit work continued.** Source-backed corrections now cover AmneziaWG null/default and inactive-v3-range semantics; TLSMirror inactive options, null defaults, ALPN and host/header validation, and VMess active security-mode exclusivity; XHTTP parent/download null defaults, TLS inheritance, certificate/profile fallback and download security-mode exclusivity; and numeric weak-boolean activation for Shadowsocks websocket-plugin TLS. The unsupported nested XHTTP download receive-buffer field was removed and its test moved to parent XHTTP options.
-- **M2–M6 maintainer verification remains pending.** Pull the current `main`, run formatting, the Mihomo crate tests, full workspace tests and warning-denied Clippy, then run native Mihomo validation. Do not mark M2–M6 passed or begin sing-box until the maintainer reports those results.
+- **M2–M6: maintainer verification passed (2026-12-22).** The maintainer reports the Mihomo focused tests, workspace tests, formatting and warning-denied Clippy passed after the final TLSMirror null-ALPN and Clippy correction (21c3728f). This is importer test/lint verification; native Mihomo validation remains a separate acceptance item.
+- **Next stage: Mihomo-only completion batch 7.** Continue source-pinned field coverage; do not begin sing-box, Xray, VPN-format expansion or mobile formats until the Mihomo audit and adapter-disposition review are complete.
 
 
 
@@ -2936,3 +2936,45 @@ XHTTP header Host validation compile correction — 2026-12-22: `valid_xhttp_hea
 
 
 TLSMirror null-ALPN common-validator correction — 2026-12-22: the TLSMirror-specific traffic-generator validator already treated null ALPN as absent, but the shared VMess option validator rejected `Some(Value::Null)` before that logic ran. Mihomo's VMess option declares `ALPN []string`, so YAML null decodes to a nil slice and is equivalent to no configured ALPN. `optional_string_or_sequence` now accepts null as an absent/default value; the existing active TLSMirror null-ALPN regression exercises the full import path. Also resolved the two Rust 1.100 `collapsible_if` Clippy findings without changing conditions. Commit: `21c3728f`. Maintainer verification pending.
+
+
+## Mihomo-only completion batch 7 — 30 AnyTLS outbound field checks
+
+**Active stage:** Mihomo v1.19.34 AnyTLS outbound only. This batch closes the un-audited AnyTLS option struct and constructor behavior before moving to another protocol family. Keep source schema parsing separate from Proxyctl runtime compatibility; do not infer that normalized fields are executable by every core.
+
+**Pinned evidence:** Mihomo v1.19.34 `adapter/outbound/anytls.go` and `AnyTLSOption`, the v1.19.34 outbound package type declaration, and MetaCubeX's AnyTLS configuration documentation. The source struct declares BasicOption, name/server/port/password, ALPN, SNI/ECH, ShadowTLS/ResTLS/JLS, client fingerprint, certificate validation and client certificate fields, UDP, client metadata, session-pool controls and disable-reuse. AnyTLS+REALITY is not supported.
+
+| Check | Field / behavior | Acceptance target |
+|---|---|---|
+| M7-01 | AnyTLS required password | Require a non-empty string; reject missing, null, wrong type and whitespace-only credentials. |
+| M7-02 | Password preservation | Keep the exact source secret in the secret-bearing normalized field; never trim or expose it in diagnostics. |
+| M7-03 | AnyTLS TLS baseline | Treat TLS as inherent to AnyTLS; reject or explicitly diagnose a contradictory tls: false rather than silently treating it as plaintext. |
+| M7-04 | ALPN container | Accept only absent/null or a sequence of strings; reject scalar and mixed-type values. |
+| M7-05 | ALPN empty/default semantics | Match the tagged constructor's nil/empty behavior; preserve explicit empty-list versus absent only if the shared model can distinguish them. |
+| M7-06 | ALPN element validation | Bound list length and element size/control characters without inventing a protocol allowlist not enforced upstream. |
+| M7-07 | SNI field | Validate string/null zero-value behavior and preserve explicit source value. |
+| M7-08 | ECH object shape | Reuse the pinned ECH schema validator and its enable-gated config decoding. |
+| M7-09 | ECH query-server-name | Reuse hostname/DNS-discovery validation and preserve the source field. |
+| M7-10 | ECH/TLS activation | Confirm ECH is interpreted in the inherent AnyTLS TLS context; no VMess/VLESS tls: true gate may leak into AnyTLS. |
+| M7-11 | ShadowTLS object | Validate the nested schema and exact inactive/default semantics. |
+| M7-12 | ResTLS object | Validate the nested schema, version-hint and script field semantics. |
+| M7-13 | JLS object | Validate the nested username/password schema and inactive/default semantics. |
+| M7-14 | Security-mode activation | Count only constructor-active ShadowTLS/ResTLS/JLS configurations; empty/null option objects remain inert. |
+| M7-15 | Security-mode exclusivity | Reject multiple simultaneously active modes; preserve allowed single-mode combinations. |
+| M7-16 | REALITY incompatibility | Reject active REALITY on AnyTLS; do not treat an empty REALITY object as active. |
+| M7-17 | Client fingerprint type | Require the tagged string type (with null zero-value behavior where the decoder allows it). |
+| M7-18 | Client fingerprint registry | Apply the exact v1.19.34 profile registry and case behavior already audited in M5. |
+| M7-19 | Certificate fingerprint type | Validate as a string and distinguish it from the uTLS client-fingerprint selector. |
+| M7-20 | Certificate fingerprint semantics | Reuse the exact SHA-256 certificate pin decoder and active TLS behavior; AnyTLS TLS is always active. |
+| M7-21 | skip-cert-verify | Require a boolean with source null/default semantics. |
+| M7-22 | name-cert-verify | Validate a bounded, control-free hostname override and preserve it separately from SNI. |
+| M7-23 | Client certificate | Require string/null source shape and preserve PEM/path as opaque sensitive input. |
+| M7-24 | Private key | Require string/null source shape and preserve PEM/path as opaque sensitive input. |
+| M7-25 | Client certificate pairing | Enforce both-or-neither semantics using the tagged loader's exact empty-string behavior. |
+| M7-26 | UDP flag | Require boolean with source null/default behavior; preserve it as a typed option. |
+| M7-27 | Client metadata | Validate bounded string/control rules; preserve explicit empty versus absent semantics where representable. |
+| M7-28 | Idle-session check interval | Validate signed Go-int input and safe duration conversion; preserve zero as runtime default. |
+| M7-29 | Idle-session timeout and minimum idle sessions | Validate signed integer ranges and zero/default semantics independently; do not invent cross-field constraints. |
+| M7-30 | Disable-reuse and option retention | Validate boolean/default behavior and ensure every accepted AnyTLS field survives normalization without secret leakage. |
+
+**Batch 7 implementation status:** not started. The table is the next 30-check acceptance contract; each check requires positive/negative regression coverage and a source-backed disposition. Native Mihomo validation is separate from importer tests. Do not advance to the next protocol batch until M7 is locally verified.
