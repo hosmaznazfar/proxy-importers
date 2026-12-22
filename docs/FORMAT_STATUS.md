@@ -1016,3 +1016,10 @@ M14-B9 inheritance inventory: source review of the exact v1.19.34 option structs
 M14-B4 test-fixture correction: the first authored regression fixture had over-escaped Rust newline/quoted-scalar literals; corrected the source literals so YAML receives actual line breaks and quoted base-0 integer strings. Test-only commit: 5cab10ec3f0eb6d27df3cbb269cc7cf8de1bf498. Maintainer verification pending.
 
 M14 maintainer verification update (2026-12-22): maintainer reports the Mihomo test suite (128 tests) and full workspace test suites passed, including the package/integration suites shown in the run. Workspace Clippy then found one `collapsible_if` lint in the shared normalized-key lookup; fixed on main in 476aef047c9863620720ca91126fdcffabcff359. Re-run formatting and warning-denied workspace Clippy after pulling this fix; M14 closure remains pending that final clean run.
+
+
+## Mihomo M15–M17 combined campaign — 2026-12-22
+
+The maintainer requested M15, M16 and M17 together. M15 cross-protocol TLS/transport consistency, M16 exact outbound registry disposition, and M17 native differential validation are being handled as one campaign in that order. The pinned v1.19.34 registry audit found and corrected three importer-only type aliases (`shadowsocks`, `hy2`, `socks`) that the upstream parser does not register; the test suite now covers those and registered-but-non-standalone outbounds. See [the coverage plan](IMPORTER_COVERAGE_PLAN.md), [the registry matrix](IMPORTER_COVERAGE_MATRIX.md), and [the native validation procedure](MIHOMO_NATIVE_VALIDATION.md).
+
+**Verification status:** the new changes are on GitHub main but have not yet been pulled and tested by the maintainer. Native M17 positive/negative config-test results are pending. Mihomo phase closure remains blocked on the focused tests, formatting, workspace all-target/all-feature tests, warning-denied Clippy, and exact v1.19.34 native validator results.
