@@ -13,7 +13,11 @@ description = "Structured sing-box, Xray and SIP008 JSON importers"
 
 [features]
 default = ["sing-box", "xray", "sip008"]
-sing-box = []
+# `sing-box` is the backwards-compatible stable 1.14 schema facade.
+sing-box = ["sing-box-core", "sing-box-1-14"]
+sing-box-core = []
+sing-box-1-14 = ["sing-box-core"]
+sing-box-1-15 = ["sing-box-core"]
 xray = []
 sip008 = []
 
