@@ -3351,9 +3351,12 @@ fn valid_anytls_fields(v: &Value) -> Option<()> {
                     })
             })
     }) || v.get("sni").is_some_and(|value| !value.is_null() && !value.is_string())
-        || v.get("skip-cert-verify").is_some_and(|value| !value.is_bool())
-        || v.get("udp").is_some_and(|value| !value.is_bool())
-        || v.get("disable-reuse").is_some_and(|value| !value.is_bool())
+        || v.get("skip-cert-verify")
+            .is_some_and(|value| !value.is_null() && !value.is_bool())
+        || v.get("udp")
+            .is_some_and(|value| !value.is_null() && !value.is_bool())
+        || v.get("disable-reuse")
+            .is_some_and(|value| !value.is_null() && !value.is_bool())
         || v.get("client-metadata").is_some_and(|value| {
             !value.is_null()
                 && value.as_str().is_none_or(|metadata| {
@@ -3369,18 +3372,22 @@ fn valid_anytls_fields(v: &Value) -> Option<()> {
     }
 
     for key in ["idle-session-check-interval", "idle-session-timeout"] {
-        if let Some(value) = v.get(key) {
+        if let Some(value) = v.get(key).filter(|value| !value.is_null()) {
             let seconds = value.as_i64().or_else(|| {
                 value.as_u64().and_then(|number| i64::try_from(number).ok())
             })?;
             seconds.checked_mul(1_000_000_000)?;
         }
     }
-    if v.get("min-idle-session").is_some_and(|value| {
-        value.as_i64().is_none_or(|count| !(0..=4096).contains(&count))
-            && value.as_u64().is_none_or(|count| count > 4096)
-    }) {
-        return None;
+    if let Some(value) = v.get("min-idle-session").filter(|value| !value.is_null()) {
+        let count = value.as_u64().or_else(|| {
+            value
+                .as_i64()
+                .and_then(|number| u64::try_from(number).ok())
+        })?;
+        if count > 4096 {
+            return None;
+        }
     }
 
     if let Some(options) = v.get("shadow-tls-opts") {
