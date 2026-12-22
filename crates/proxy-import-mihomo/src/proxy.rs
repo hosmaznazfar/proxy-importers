@@ -1885,22 +1885,28 @@ fn valid_hysteria2_fields(v: &Value) -> Option<()> {
         return None;
     }
     if v.get("hop-interval").is_some_and(|value| {
-        if let Some(seconds) = value.as_u64() {
-            seconds == 0
-        } else if let Some(range) = value.as_str() {
-            let Some((minimum, maximum)) = range.split_once('-') else {
-                return true;
-            };
-            let Ok(minimum) = minimum.parse::<u64>() else {
-                return true;
-            };
-            let Ok(maximum) = maximum.parse::<u64>() else {
-                return true;
-            };
-            minimum == 0 || maximum < minimum
-        } else {
-            true
+        if value.is_null() {
+            return false;
         }
+        let Some(range) = value
+            .as_u64()
+            .map(|seconds| seconds.to_string())
+            .or_else(|| value.as_str().map(str::to_owned))
+        else {
+            return true;
+        };
+        let range = range.trim();
+        if range.is_empty() {
+            return false;
+        }
+        let endpoints = range.split('-').collect::<Vec<_>>();
+        endpoints.len() > 2
+            || endpoints.iter().any(|endpoint| {
+                endpoint
+                    .trim_matches(|character| matches!(character, '[' | ']' | ' '))
+                    .parse::<u64>()
+                    .is_err()
+            })
     }) {
         return None;
     }
