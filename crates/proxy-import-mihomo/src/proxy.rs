@@ -1945,7 +1945,34 @@ fn valid_tlsmirror_time_spec(value: &Value) -> bool {
 }
 
 fn valid_tlsmirror_http_host(value: &str) -> bool {
-    valid_http_host_header(value)
+    if !valid_http_host_header(value) {
+        return false;
+    }
+    if let Some(bracketed) = value.strip_prefix('[') {
+        let Some((address, _suffix)) = bracketed.split_once(']') else {
+            return false;
+        };
+        return address.parse::<std::net::Ipv6Addr>().is_ok();
+    }
+
+    let host = value
+        .rsplit_once(':')
+        .map_or(value, |(host, _port)| host);
+    if host.parse::<std::net::IpAddr>().is_ok() {
+        return true;
+    }
+    let hostname = host.strip_suffix('.').unwrap_or(host);
+    !hostname.is_empty()
+        && hostname.len() <= 253
+        && hostname.split('.').all(|label| {
+            !label.is_empty()
+                && label.len() <= 63
+                && label.chars().next().is_some_and(char::is_alphanumeric)
+                && label.chars().last().is_some_and(char::is_alphanumeric)
+                && label.chars().all(|character| {
+                    character.is_alphanumeric() || character == '-'
+                })
+        })
 }
 
 fn valid_http_token(value: &str) -> bool {
