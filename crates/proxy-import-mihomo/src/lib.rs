@@ -595,7 +595,10 @@ mod tests {
         assert!(profile.nodes.is_empty());
         assert_eq!(profile.skipped.len(), 3);
         assert_eq!(profile.skipped[0].index, 1);
-        assert_eq!(profile.skipped[0].reason, "proxy protocol is not supported");
+        assert_eq!(
+            profile.skipped[0].reason,
+            "Mihomo registers this outbound type, but it is not represented as an independently importable server/port proxy node by this importer"
+        );
         assert_eq!(profile.skipped[1].index, 2);
         assert_eq!(profile.skipped[2].index, 3);
         let diagnostics = format!("{:?}", profile.skipped);
