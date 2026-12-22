@@ -4960,7 +4960,10 @@ fn valid_mihomo_shadowsocksr_fields(value: &Value) -> Option<()> {
     // Protocol-specific parameter grammars are deliberately not reimplemented:
     // constructors preserve/fallback on malformed auth user-id prefixes.
     for key in ["password", "protocol-param", "obfs-param"] {
-        if value.get(key).is_some_and(|item| !item.is_null() && !item.is_string()) {
+        if value
+            .get(key)
+            .is_some_and(|item| !item.is_null() && !item.is_string())
+        {
             return None;
         }
     }

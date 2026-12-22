@@ -2232,7 +2232,9 @@ mod tests {
             Some("12345:synthetic-protocol-key")
         );
         assert_eq!(
-            parsed.nodes[0].option("udp").and_then(serde_json::Value::as_bool),
+            parsed.nodes[0]
+                .option("udp")
+                .and_then(serde_json::Value::as_bool),
             Some(true)
         );
         let debug = format!("{:?}", parsed.nodes[0]);
@@ -2285,7 +2287,9 @@ mod tests {
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert_eq!(parsed.nodes.len(), 1, "{udp}");
             assert_eq!(
-                parsed.nodes[0].option("udp").and_then(serde_json::Value::as_bool),
+                parsed.nodes[0]
+                    .option("udp")
+                    .and_then(serde_json::Value::as_bool),
                 Some(expected),
                 "{udp}"
             );
