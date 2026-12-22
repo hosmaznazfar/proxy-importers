@@ -672,3 +672,6 @@ Mihomo batch-2 source-contract correction — 2026-12-22: exact pinned legacy UA
 
 
 A further null-default audit (2026-12-22) followed the pinned Mihomo `common/structure/structure.go` decoder: `isNil(data)` returns without assigning, leaving each struct field at its Go zero value. Therefore explicit nulls in AmneziaWG's optional integer, string, and boolean fields are inert defaults, including v3-only fields when a non-v3 version is selected. The importer now treats null as absent for Version, JC/JMin/JMax, S1-S4, H1-H4, I/J generator fields, itime, HeaderProtectionKey, v3 timing strings, RandomTrailers and DisableCookies. Added legacy and v3 null-field regression fixtures. Source: https://github.com/MetaCubeX/mihomo/blob/v1.19.34/common/structure/structure.go. Commits: `d5fb141f`, `472ebdb3`, `141b2969`. Maintainer verification pending.
+
+
+M2 v3 inactive-junk edge correction (2026-12-22): `device/noise-protocol.go` evaluates `max-min` only inside the loop bounded by `JunkPacketCount`. Thus a reversed v3 range with `jc == 0` is not used and is accepted by the importer; the same reversed range with `jc > 0` is rejected to prevent unsigned underflow and oversized allocation. The legacy post-config path checks range ordering unconditionally. Commits: `c9f167eb`, `de284e09`, `211ca767`. Maintainer verification pending.
