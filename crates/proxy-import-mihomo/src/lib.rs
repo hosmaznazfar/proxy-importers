@@ -1174,6 +1174,21 @@ mod tests {
         assert!(too_many_ranges_parsed.nodes.is_empty());
         assert_eq!(too_many_ranges_parsed.skipped.len(), 1);
 
+        // Mihomo only constructs the Realm TLS config when Realm is enabled;
+        // inactive TLS certificate fields are therefore inert and need no pair.
+        let disabled_realm_tls = r#"proxies:
+  - name: disabled-realm-tls
+    type: hysteria2
+    server: hy2.fixture.invalid
+    port: 443
+    password: synthetic-password
+    realm-opts:
+      certificate: synthetic-cert
+"#;
+        let disabled_realm_parsed = parse_profile_detailed(disabled_realm_tls).unwrap();
+        assert_eq!(disabled_realm_parsed.nodes.len(), 1);
+        assert!(disabled_realm_parsed.skipped.is_empty());
+
         for fields in [
             "fingerprint: chrome",
             "fingerprint: 0123",
