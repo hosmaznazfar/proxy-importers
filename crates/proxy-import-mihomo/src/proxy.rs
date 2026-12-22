@@ -531,7 +531,8 @@ fn optional_string(value: Option<&Value>) -> bool {
 
 fn optional_string_or_sequence(value: Option<&Value>) -> bool {
     value.is_none_or(|value| {
-        value.is_string()
+        value.is_null()
+            || value.is_string()
             || value
                 .as_sequence()
                 .is_some_and(|items| items.iter().all(Value::is_string))
@@ -986,15 +987,14 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
             valid_shadow_tls_options as fn(&Value) -> Option<()>,
         ),
     ] {
-        if let Some(options) = v.get(key).filter(|options| !options.is_null()) {
-            if !matches!(
+        if let Some(options) = v.get(key).filter(|options| !options.is_null())
+            && (!matches!(
                 protocol,
                 Protocol::Vless | Protocol::Vmess | Protocol::Trojan
             ) || validate(options).is_none()
-                || (options_active && !tls_enabled)
-            {
-                return None;
-            }
+                || (options_active && !tls_enabled))
+        {
+            return None;
         }
     }
     for (source, target, allowed) in [
@@ -2917,10 +2917,8 @@ fn valid_amnezia_generator_group(value: &Value, keys: &[&str], version: i64) -> 
     for key in keys {
         if let Some(item) = value.get(*key).filter(|item| !item.is_null()) {
             let text = item.as_str()?;
-            if !text.is_empty() {
-                if !valid_amnezia_tag_spec(text, version) {
-                    return None;
-                }
+            if !text.is_empty() && !valid_amnezia_tag_spec(text, version) {
+                return None;
             }
         }
     }
