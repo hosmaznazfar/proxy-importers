@@ -4036,6 +4036,62 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_tlsmirror_inactive_and_null_fields_follow_zero_defaults() {
+        for options in [
+            "null",
+            "{}",
+            r#"{ primary-key: null, embedded-traffic-generator: { steps: [{ host: example.com, method: GET }] } }"#,
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: tlsmirror-inactive\n    type: vmess\n    server: tlsmirror.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    alpn: [h3]\n    tlsmirror-opts: {options}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert_eq!(parsed.nodes.len(), 1, "{options}");
+            assert!(parsed.skipped.is_empty(), "{options}");
+        }
+
+        let active_null_defaults = r#"proxies:
+  - name: tlsmirror-null-defaults
+    type: vmess
+    server: tlsmirror.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    tls: true
+    alpn: [h2]
+    tlsmirror-opts:
+      primary-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+      explicit-nonce-ciphersuites: null
+      sequence-watermarking-enabled: null
+      defer-instance-derived-write-time:
+        base-nanoseconds: null
+        uniform-random-multiplier-nanoseconds: null
+      transport-layer-padding:
+        enabled: null
+      connection-enrolment:
+        primary-ingress-outbound: null
+        primary-egress-outbound: null
+      embedded-traffic-generator:
+        steps:
+          - host: example.com
+            name: null
+            path: null
+            method: null
+            headers:
+              - name: X-Empty
+                value: null
+                values: null
+            next-step: null
+            connection-ready: null
+            connection-recall-exit: null
+            h2-do-not-wait-for-download-finish: null
+            wait-time: null
+"#;
+        let parsed = parse_profile_detailed(active_null_defaults).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+    }
+
+    #[test]
     fn mihomo_tlsmirror_embedded_traffic_generator_is_validated() {
         let valid = r#"proxies:
   - name: vmess-tlsmirror-traffic
