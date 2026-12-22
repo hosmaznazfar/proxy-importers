@@ -1227,6 +1227,33 @@ fn valid_port_ranges(value: &str) -> bool {
         })
 }
 
+// Mihomo v1.19.34 Hysteria2 uses common/utils.NewUnsignedRanges:
+// commas and slashes are separators, empty list entries are ignored,
+// ranges are inclusive, and reversed endpoints are normalized.
+fn valid_hysteria2_port_ranges(value: &str) -> bool {
+    let value = value.trim();
+    if value.is_empty() || value == "*" {
+        return true;
+    }
+
+    let ranges = value.replace(',', "/");
+    let ranges = ranges.split('/').collect::<Vec<_>>();
+    ranges.len() <= 28
+        && ranges.iter().all(|range| {
+            if range.is_empty() {
+                return true;
+            }
+            let endpoints = range.trim().split('-').collect::<Vec<_>>();
+            endpoints.len() <= 2
+                && endpoints.iter().all(|endpoint| {
+                    endpoint
+                        .trim_matches(|character| matches!(character, '[' | ']' | ' '))
+                        .parse::<u16>()
+                        .is_ok_and(|port| port != 0)
+                })
+        })
+}
+
 fn valid_client_certificate_pair(v: &Value) -> Option<()> {
     for key in ["certificate", "private-key"] {
         if v.get(key).is_some_and(|value| !value.is_null() && !value.is_string()) {
@@ -1428,7 +1455,7 @@ fn valid_hysteria2_fields(v: &Value) -> Option<()> {
     }
     if v.get("ports")
         .and_then(Value::as_str)
-        .is_some_and(|ports| !valid_port_ranges(ports))
+        .is_some_and(|ports| !valid_hysteria2_port_ranges(ports))
     {
         return None;
     }
