@@ -4156,15 +4156,17 @@ fn valid_xhttp_reuse_settings(value: &Value) -> Option<()> {
         "h-max-reusable-secs",
     ] {
         if value.get(key).is_some_and(|item| {
-            item.as_str()
-                .is_none_or(|range| !valid_xhttp_range(range, false))
+            !item.is_null()
+                && item
+                    .as_str()
+                    .is_none_or(|range| !valid_xhttp_range(range, false))
         }) {
             return None;
         }
     }
     if value
         .get("h-keep-alive-period")
-        .is_some_and(|item| item.as_i64().is_none())
+        .is_some_and(|item| !item.is_null() && item.as_i64().is_none())
         || (xhttp_range_max(value.get("max-concurrency"))? > 0
             && xhttp_range_max(value.get("max-connections"))? > 0)
     {
@@ -4353,6 +4355,9 @@ fn valid_xhttp_download_settings(
 }
 
 fn valid_xhttp_options(value: &Value, parent: &Value, parent_tls_enabled: bool) -> Option<()> {
+    if value.is_null() {
+        return Some(());
+    }
     if !has_only_keys(
         value,
         &[
@@ -4409,7 +4414,7 @@ fn valid_xhttp_options(value: &Value, parent: &Value, parent_tls_enabled: bool) 
         "sc-max-each-post-bytes",
         "sc-min-posts-interval-ms",
     ] {
-        if value.get(key).is_some_and(|item| !item.is_string()) {
+        if value.get(key).is_some_and(|item| !item.is_null() && !item.is_string()) {
             return None;
         }
     }
@@ -4420,8 +4425,10 @@ fn valid_xhttp_options(value: &Value, parent: &Value, parent_tls_enabled: bool) 
         ("sc-min-posts-interval-ms", true),
     ] {
         if value.get(key).is_some_and(|item| {
-            item.as_str()
-                .is_none_or(|range| !valid_xhttp_range(range, positive))
+            !item.is_null()
+                && item
+                    .as_str()
+                    .is_none_or(|range| !valid_xhttp_range(range, positive))
         }) {
             return None;
         }
@@ -4429,13 +4436,13 @@ fn valid_xhttp_options(value: &Value, parent: &Value, parent_tls_enabled: bool) 
     valid_xhttp_session_id_space(value)?;
     if value
         .get("max-receive-buffer-per-stream")
-        .is_some_and(|item| item.as_u64().is_none_or(|number| number > i32::MAX as u64))
+        .is_some_and(|item| !item.is_null() && item.as_u64().is_none_or(|number| number > i32::MAX as u64))
         || value
             .get("no-grpc-header")
-            .is_some_and(|item| !item.is_bool())
+            .is_some_and(|item| !item.is_null() && !item.is_bool())
         || value
             .get("x-padding-obfs-mode")
-            .is_some_and(|item| !item.is_bool())
+            .is_some_and(|item| !item.is_null() && !item.is_bool())
         || !valid_xhttp_headers(value.get("headers"))
     {
         return None;
@@ -4489,10 +4496,16 @@ fn valid_xhttp_options(value: &Value, parent: &Value, parent_tls_enabled: bool) 
     }
     let padding_obfuscation =
         value.get("x-padding-obfs-mode").and_then(Value::as_bool) == Some(true);
-    if value.get("x-padding-placement").is_some() && !padding_obfuscation {
+    if value
+        .get("x-padding-placement")
+        .is_some_and(|item| !item.is_null())
+        && !padding_obfuscation
+    {
         return None;
     }
-    if value.get("x-padding-header").is_some()
+    if value
+        .get("x-padding-header")
+        .is_some_and(|item| !item.is_null())
         && !matches!(
             value.get("x-padding-placement").and_then(Value::as_str),
             Some("header" | "queryInHeader")
