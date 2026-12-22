@@ -1474,8 +1474,13 @@ mod tests {
             } else {
                 "        allowed-ips: [0.0.0.0/0]\n"
             };
+            let server = if peer_fields.starts_with("server:") {
+                ""
+            } else {
+                "        server: peer.fixture.invalid\n"
+            };
             let yaml = format!(
-                "proxies:\n  - name: invalid-wg\n    type: wireguard\n    ip: 10.0.0.2/32\n    private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n    peers:\n      - server: peer.fixture.invalid\n{port}{public_key}{allowed_ips}        {peer_fields}\n"
+                "proxies:\n  - name: invalid-wg\n    type: wireguard\n    ip: 10.0.0.2/32\n    private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n    peers:\n      -\n{server}{port}{public_key}{allowed_ips}        {peer_fields}\n"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert!(parsed.nodes.is_empty(), "{peer_fields}");
@@ -2693,13 +2698,8 @@ mod tests {
             } else {
                 "    public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n"
             };
-            let pre_shared_key = if field.starts_with("pre-shared-key:") {
-                ""
-            } else {
-                ""
-            };
             let yaml = format!(
-                "proxies:\n  - name: invalid-wg-key\n    type: wireguard\n    server: wg.fixture.invalid\n    port: 51820\n{private_key}{public_key}    ip: 10.0.0.2/32\n{pre_shared_key}    {field}\n"
+                "proxies:\n  - name: invalid-wg-key\n    type: wireguard\n    server: wg.fixture.invalid\n    port: 51820\n{private_key}{public_key}    ip: 10.0.0.2/32\n    {field}\n"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert!(parsed.nodes.is_empty(), "{field}");
@@ -3093,8 +3093,13 @@ mod tests {
             "reserved: '1,2'",
             "reserved: '1,2,256'",
         ] {
+            let server = if field.starts_with("server:") {
+                ""
+            } else {
+                "    server: wg.fixture.invalid\n"
+            };
             let yaml = format!(
-                "proxies:\n  - name: invalid-wg-runtime\n    type: wireguard\n    server: wg.fixture.invalid\n    port: 51820\n    private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n    public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n    ip: 10.0.0.2/32\n    {field}\n"
+                "proxies:\n  - name: invalid-wg-runtime\n    type: wireguard\n{server}    port: 51820\n    private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n    public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n    ip: 10.0.0.2/32\n    {field}\n"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert!(parsed.nodes.is_empty(), "{field}");
