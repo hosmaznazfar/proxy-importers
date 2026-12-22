@@ -895,3 +895,10 @@ The maintainer confirms the integrated Mihomo focused tests, formatting, full wo
 
 
 **Mihomo final-coverage phase opened (2026-12-22):** M1–M8 are treated as completed importer implementation batches, with M7/M8 and M2–M6 maintainer-reported verification recorded in the preceding checkpoints. Native Mihomo validation remains a distinct open gate. The new phase MH-FINAL defines M9–M17: Shadowsocks core, remaining plugin families, SSR, SOCKS/HTTP, remaining protocol schemas, shared BasicOption/dialer fields, TLS/transport consistency, protocol registry disposition, and final native differential validation. M9 is the next active batch. Do not start sing-box/Xray/VPN/mobile stages before M17 acceptance.
+
+
+### Mihomo M9 implementation progress — Shadowsocks core (2026-12-22)
+
+The first M9 implementation slice is now on main. The importer validates the Shadowsocks cipher against the exact case-sensitive method registry compiled into Mihomo v1.19.34 through github.com/metacubex/sing-shadowsocks2 v0.2.8: classic AEAD, stream, and 2022 methods are represented, including the registry's less-common methods. It also checks the YAML scalar types for udp, udp-over-tcp, and udp-over-tcp-version. Passwords are checked for exact emptiness rather than trimmed emptiness, so whitespace-only source passwords are preserved as bytes.
+
+Implementation commit: 3c2dba7f; regression commit: 103d33d6. The regression covers every registered method name, case/unknown-method rejection, malformed optional flag types, and whitespace-password preservation. This is importer-side schema validation only: it does not instantiate cipher methods, derive keys, validate a server, or perform a handshake. The exact UOT version-value/default parity, BasicOption field audit, plugin-specific behavior and native Mihomo validation remain open; they are not claimed complete by this slice. Maintainer local test execution is pending.
