@@ -768,6 +768,6 @@ Pinned to Mihomo v1.19.34 `adapter/outbound/anytls.go` (`AnyTLSOption`, `NewAnyT
 | M7-25 | Client certificate pairing | Enforce both-or-neither using exact byte nonemptiness; null/empty are unset, whitespace is provided | Integrated on main; maintainer verification pending |
 | M7-26 | UDP flag | Require boolean/null and preserve typed normalized option | Integrated on main; maintainer verification pending |
 | M7-27 | Client metadata | Require bounded control-free string (1,024 bytes) and preserve explicit empty versus absent | Integrated on main; maintainer verification pending |
-| M7-28 | Idle-session check interval | Validate signed Go-int input and safe nanosecond conversion; preserve zero and omit null default | Integrated on main; maintainer verification pending |
+| M7-28 | Idle-session check interval | Validate signed Go-int input and safe nanosecond conversion; preserve negative/zero values and omit null default | Integrated on main; maintainer verification pending |
 | M7-29 | Idle-session timeout/minimum | Validate timeout and minimum as signed Go ints independently; preserve negative/zero values, apply only the 4,096 upper resource bound to minimum sessions, and impose no cross-field constraint | Integrated on main; maintainer verification pending |
 | M7-30 | Disable-reuse and retention | Validate boolean/default behavior and preserve every accepted AnyTLS field without secret leakage | Integrated on main; maintainer verification pending |
