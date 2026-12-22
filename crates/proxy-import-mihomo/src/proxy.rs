@@ -380,11 +380,6 @@ fn mihomo_plugin_option(v: &Value) -> Option<OptionEntry> {
                     return None;
                 }
             }
-            if options.get("mode").and_then(Value::as_str).is_some_and(|mode| {
-                !["normal", "fast", "fast2", "fast3"].contains(&mode)
-            }) {
-                return None;
-            }
             // Mihomo forces UDP-over-TCP on for kcptun; preserve plugin options
             // separately instead of flattening its secret key into the plugin string.
             "kcptun".to_owned()
