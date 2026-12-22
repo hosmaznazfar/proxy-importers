@@ -868,8 +868,9 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     {
         return None;
     }
-    if !valid_tls_name(v.get("name-cert-verify"))
-        || !valid_tls_name(v.get("servername"))
+    if (!matches!(protocol, Protocol::Socks | Protocol::Http)
+        && (!valid_tls_name(v.get("name-cert-verify"))
+            || !valid_tls_name(v.get("servername"))))
         || (!matches!(
             protocol,
             Protocol::WireGuard | Protocol::Ssh | Protocol::Masque
