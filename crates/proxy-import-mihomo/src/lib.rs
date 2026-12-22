@@ -6197,6 +6197,35 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_anytls_preserves_password_whitespace_without_trimming() {
+        let parsed = parse_profile_detailed(
+            "proxies:\n  - name: anytls-whitespace-password\n    type: anytls\n    server: anytls.fixture.invalid\n    port: 443\n    password: \"   \"\n",
+        )
+        .unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        let password = parsed.nodes[0].secret.as_ref().unwrap();
+        assert_eq!(password.expose(), "   ");
+        assert_eq!(format!("{password:?}"), "[REDACTED]");
+
+        for password_field in ["", "null", "123"] {
+            let parsed = parse_profile_detailed(&format!(
+                "proxies:\n  - name: anytls-invalid-password\n    type: anytls\n    server: anytls.fixture.invalid\n    port: 443\n    password: {password_field}\n"
+            ))
+            .unwrap();
+            assert!(parsed.nodes.is_empty(), "{password_field}");
+            assert_eq!(parsed.skipped.len(), 1, "{password_field}");
+        }
+
+        let missing = parse_profile_detailed(
+            "proxies:\n  - name: anytls-missing-password\n    type: anytls\n    server: anytls.fixture.invalid\n    port: 443\n",
+        )
+        .unwrap();
+        assert!(missing.nodes.is_empty());
+        assert_eq!(missing.skipped.len(), 1);
+    }
+
+    #[test]
     fn mihomo_anytls_accepts_inert_reality_and_rejects_active_reality() {
         let inert = r#"proxies:
   - name: anytls-empty-reality
