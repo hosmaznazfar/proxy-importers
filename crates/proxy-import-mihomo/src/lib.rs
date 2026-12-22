@@ -2335,7 +2335,7 @@ mod tests {
 
         for field in ["protocol: null", "obfs: null", "protocol: missing"] {
             let yaml = format!(
-                "proxies:\n  - name: invalid-ssr-required-option\n    type: ssr\n    server: ssr.fixture.invalid\n    port: 8388\n    cipher: aes-128-ctr\n    password: synthetic\n    protocol: origin\n    obfs: plain\n    {field}\n"
+                "proxies:\n  - name: invalid-ssr-required-option\n    type: ssr\n    server: ssr.fixture.invalid\n    port: 8388\n    cipher: aes-128-ctr\n    password: synthetic\n    {field}\n"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert!(parsed.nodes.is_empty(), "{field}");
