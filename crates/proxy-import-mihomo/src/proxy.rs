@@ -846,22 +846,19 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         Protocol::Shadowsocks => shadowsocks_tls_plugin,
         _ => false,
     };
-    let certificate_fingerprint_active =
-        matches!(
-            protocol,
-            Protocol::Trojan
-                | Protocol::Hysteria
-                | Protocol::Hysteria2
-                | Protocol::Tuic
-                | Protocol::AnyTls
-                | Protocol::TrustTunnel
-        ) || (matches!(
-            protocol,
-            Protocol::Vless | Protocol::Vmess | Protocol::Socks | Protocol::Http
-        ) && tls_enabled);
-    if certificate_fingerprint_active
-        && !valid_tls_certificate_fingerprint(v.get("fingerprint"))
-    {
+    let certificate_fingerprint_active = matches!(
+        protocol,
+        Protocol::Trojan
+            | Protocol::Hysteria
+            | Protocol::Hysteria2
+            | Protocol::Tuic
+            | Protocol::AnyTls
+            | Protocol::TrustTunnel
+    ) || (matches!(
+        protocol,
+        Protocol::Vless | Protocol::Vmess | Protocol::Socks | Protocol::Http
+    ) && tls_enabled);
+    if certificate_fingerprint_active && !valid_tls_certificate_fingerprint(v.get("fingerprint")) {
         return None;
     }
     if let Some(value) = v.get("client-fingerprint").filter(|value| !value.is_null())
@@ -871,8 +868,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         return None;
     }
     if (!matches!(protocol, Protocol::Socks | Protocol::Http)
-        && (!valid_tls_name(v.get("name-cert-verify"))
-            || !valid_tls_name(v.get("servername"))))
+        && (!valid_tls_name(v.get("name-cert-verify")) || !valid_tls_name(v.get("servername"))))
         || (!matches!(
             protocol,
             Protocol::WireGuard | Protocol::Ssh | Protocol::Masque
@@ -5070,7 +5066,10 @@ fn valid_mihomo_http_fields(value: &Value) -> Option<()> {
         "certificate",
         "private-key",
     ] {
-        if value.get(key).is_some_and(|item| !item.is_null() && !item.is_string()) {
+        if value
+            .get(key)
+            .is_some_and(|item| !item.is_null() && !item.is_string())
+        {
             return None;
         }
     }
