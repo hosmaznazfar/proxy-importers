@@ -771,3 +771,10 @@ Pinned to Mihomo v1.19.34 `adapter/outbound/anytls.go` (`AnyTLSOption`, `NewAnyT
 | M7-28 | Idle-session check interval | Validate signed Go-int input and safe nanosecond conversion; preserve negative/zero values and omit null default | Integrated on main; maintainer verification pending |
 | M7-29 | Idle-session timeout/minimum | Validate timeout and minimum as signed Go ints independently; preserve negative/zero values, apply only the 4,096 upper resource bound to minimum sessions, and impose no cross-field constraint | Integrated on main; maintainer verification pending |
 | M7-30 | Disable-reuse and retention | Validate boolean/default behavior and preserve every accepted AnyTLS field without secret leakage | Integrated on main; maintainer verification pending |
+
+
+### Mihomo final-coverage phase (M9–M17)
+
+M1–M8 are the completed importer implementation batches. The remaining audit is tracked in `IMPORTER_COVERAGE_PLAN.md` under **Phase MH-FINAL**. M9 begins with the v1.19.34 Shadowsocks outbound core schema; M10 covers remaining plugin families; M11 SSR; M12 SOCKS/HTTP; M13–M16 close protocol-specific, shared-field, TLS/transport and registry disposition gaps; M17 performs exact-version native differential validation and final matrix reconciliation.
+
+Do not label Mihomo fully covered until every admitted protocol/field has a documented disposition and importer verification is separated from native Mihomo validation and Proxyctl runtime adapter support. M1–M8 passing importer tests does not establish native validation for every option.
