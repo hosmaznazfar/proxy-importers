@@ -57,8 +57,8 @@ These are retained from the current format status and prior implementation notes
 
 ## Active roadmap order (corrected 2026-12-21)
 
-1. **Mihomo v1.19.34** — finish protocol, field, nested-object, adapter-disposition and native-validator evidence.
-2. **sing-box 1.14.10 + 1.15** — maintain two independently tested schema tracks in the same importer Cargo workspace. 1.14.10 remains the established stable baseline; 1.15 is prerelease until upstream declares a stable release and LTS status. No 1.15-only field may leak into 1.14 validation.
+1. **Mihomo v1.19.34** — importer implementation and maintainer-reported Rust validation are complete; M17 native differential validation remains explicitly pending and does not block starting the next importer phase. Do not mark Mihomo fully closed until the pinned native positive/negative fixtures pass.
+2. **ACTIVE: sing-box 1.14.10 + 1.15.0-beta.4** — maintain two independently tested schema tracks in the same importer Cargo workspace. 1.14.10 remains the stable baseline; 1.15.0-beta.4 is prerelease, not stable or LTS. No 1.15-only field may leak into 1.14 validation.
 3. **Xray v26.11.9** — finish outbound, transport, TLS/REALITY, nested options and native-validator evidence.
 4. **Cross-core structured regression** — compare equivalent profiles, field preservation, version gates and adapter outcomes for the three core importers.
 5. **OpenVPN, WireGuard and AmneziaWG** — complete their dedicated format/version coverage.
