@@ -2140,7 +2140,10 @@ mod tests {
             node.identity.as_ref().map(SecretString::expose),
             Some("synthetic-user")
         );
-        assert_eq!(node.secret.as_ref().map(SecretString::expose), Some(""));
+        assert_eq!(
+            node.secret.as_ref().map(SecretString::expose),
+            Some("")
+        );
         assert_eq!(node.option("security"), Some(&serde_json::json!("tls")));
         assert_eq!(node.option("udp"), Some(&serde_json::json!(true)));
         assert_eq!(node.option("insecure"), Some(&serde_json::json!("true")));
@@ -2222,7 +2225,10 @@ mod tests {
 "#;
         let parsed = parse_profile_detailed(http_udp).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
-        assert_eq!(parsed.nodes[0].option("udp"), Some(&serde_json::json!(true)));
+        assert_eq!(
+            parsed.nodes[0].option("udp"),
+            Some(&serde_json::json!(true))
+        );
     }
 
     #[test]
