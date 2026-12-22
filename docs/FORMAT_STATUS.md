@@ -928,3 +928,6 @@ Pinned to v1.19.34. The importer now validates SSR's exact constructor registrie
 
 
 M11 follow-up — typed preservation correction (2026-12-22): SSR `protocol`, `obfs`, parameter, UDP and opaque `uot` entries now retain their original JSON types. In particular, UDP stays boolean and explicit null parameters stay null rather than being converted to string text. Regressions also cover absent/null/empty/whitespace passwords, weak integer UDP values, malformed auth-parameter fallback, and redaction. Commits: `b510bde0`, `59527d96`, `2457503d`. Maintainer verification pending.
+
+
+M11 UDP normalization follow-up: non-null SSR UDP values are normalized through the pinned weak-bool helper (including integer zero/nonzero); explicit null remains a null option entry and omitted UDP remains absent/default false. Commit: `4ea93c5a`. Maintainer verification pending.
