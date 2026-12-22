@@ -707,16 +707,17 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         return None;
     }
     if v.get("udp").is_some_and(|value| {
-        !value.is_bool()
-            && !(protocol == Protocol::AnyTls && value.is_null())
+        !value.is_null()
+            && !value.is_bool()
             && !(protocol == Protocol::Socks && mihomo_weak_bool(Some(value), false).is_some())
     }) {
         return None;
     }
     if v.get("dialer-proxy").is_some_and(|value| {
-        value
-            .as_str()
-            .is_none_or(|name| name.trim().is_empty() || name.chars().any(char::is_control))
+        !value.is_null()
+            && value
+                .as_str()
+                .is_none_or(|name| name.trim().is_empty() || name.chars().any(char::is_control))
     }) {
         return None;
     }
@@ -795,15 +796,19 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         return None;
     }
     if v.get("interface-name").is_some_and(|value| {
-        value
-            .as_str()
-            .is_none_or(|name| name.trim().is_empty() || name.chars().any(char::is_control))
+        !value.is_null()
+            && value
+                .as_str()
+                .is_none_or(|name| name.trim().is_empty() || name.chars().any(char::is_control))
     }) || v
         .get("routing-mark")
-        .is_some_and(|value| value.as_u64().is_none_or(|mark| mark > u32::MAX as u64))
-        || ["tfo", "mptcp"]
-            .into_iter()
-            .any(|key| v.get(key).is_some_and(|value| !value.is_bool()))
+        .is_some_and(|value| {
+            !value.is_null() && value.as_u64().is_none_or(|mark| mark > u32::MAX as u64)
+        })
+        || ["tfo", "mptcp"].into_iter().any(|key| {
+            v.get(key)
+                .is_some_and(|value| !value.is_null() && !value.is_bool())
+        })
     {
         return None;
     }
@@ -881,11 +886,12 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         return None;
     }
     if v.get("ip-version").is_some_and(|value| {
-        value.as_str().is_none_or(|version| {
-            !["dual", "ipv4", "ipv6", "ipv4-prefer", "ipv6-prefer"]
-                .iter()
-                .any(|supported| version.eq_ignore_ascii_case(supported))
-        })
+        !value.is_null()
+            && value.as_str().is_none_or(|version| {
+                !["dual", "ipv4", "ipv6", "ipv4-prefer", "ipv6-prefer"]
+                    .iter()
+                    .any(|supported| version.eq_ignore_ascii_case(supported))
+            })
     }) {
         return None;
     }
