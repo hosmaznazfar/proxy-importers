@@ -3432,3 +3432,28 @@ M14-B9 inheritance inventory: source review of the exact v1.19.34 option structs
 M14-B4 test-fixture correction: the first authored regression fixture had over-escaped Rust newline/quoted-scalar literals; corrected the source literals so YAML receives actual line breaks and quoted base-0 integer strings. Test-only commit: 5cab10ec3f0eb6d27df3cbb269cc7cf8de1bf498. Maintainer verification pending.
 
 M14 maintainer verification update (2026-12-22): maintainer reports the Mihomo test suite (128 tests) and full workspace test suites passed, including the package/integration suites shown in the run. Workspace Clippy then found one `collapsible_if` lint in the shared normalized-key lookup; fixed on main in 476aef047c9863620720ca91126fdcffabcff359. Re-run formatting and warning-denied workspace Clippy after pulling this fix; M14 closure remains pending that final clean run.
+
+
+## Combined Mihomo M15–M17 campaign — 2026-12-22
+
+M15, M16 and M17 are being executed as one completion campaign while preserving their dependency order.
+
+### M15 — cross-protocol TLS, transport and nested-option consistency
+
+Reviewed the shared normalization path and its existing regression coverage. The current test suite has dedicated cases for TLS activation/inactive TLS fields, certificate SHA-256 pins versus client fingerprints, client-certificate pairing, ECH and REALITY modes, TLS names, nested TLS aliases/conflicts, WebSocket/HTTP/H2/gRPC/XHTTP/MKCP/Mekya settings, smux limits and mutual exclusion, plugin TLS activation, and source-native option preservation. Any source field accepted but not normalized must remain archived; parser acceptance does not imply runtime activation.
+
+The exact pinned-source differential remains the acceptance criterion. M15 is not marked maintainer-verified until the post-campaign focused/workspace tests and Clippy pass.
+
+### M16 — exact v1.19.34 outbound registry and importer disposition
+
+Pinned `adapter/parser.go` registers 28 canonical types: `ss`, `ssr`, `socks5`, `http`, `vmess`, `vless`, `snell`, `trojan`, `hysteria`, `hysteria2`, `wireguard`, `tuic`, `shadowquic`, `gost-relay`, `direct`, `dns`, `reject`, `rematch`, `ssh`, `mieru`, `anytls`, `sudoku`, `masque`, `trusttunnel`, `openvpn`, `tailscale`, `zerotier`, and `easytier`.
+
+The importer intentionally maps 20 canonical protocol families into standalone `ProxyNode` records. The remaining eight registered types are not silently flattened: `gost-relay`, `direct`, `dns`, `reject`, and `rematch` do not map to the standalone server/port node contract; Tailscale, ZeroTier and EasyTier require overlay identity/peer/route state. The parser also rejects the non-native aliases `shadowsocks`, `hy2`, and `socks`; only `ss`, `hysteria2`, and `socks5` are registered in the pinned parser. This corrected a previous importer over-acceptance. Regression coverage and safe skip reasons were updated.
+
+Types absent from the pinned switch (including Naive, Juicity, OpenConnect, standalone ShadowTLS, AmneziaWG, DNSTT, VayDNS, MasterDNS, ping-tunnel and chain labels) remain explicitly unsupported by this source-core version. A protocol existing in the shared model or another core does not make it a Mihomo v1.19.34 outbound.
+
+### M17 — native differential validation
+
+Added [MIHOMO_NATIVE_VALIDATION.md](MIHOMO_NATIVE_VALIDATION.md), with an exact-version precondition, a positive TLS/WebSocket/gRPC config fixture, a negative unknown-field fixture, native `mihomo -t -f` commands, and the Rust focused/workspace acceptance commands.
+
+**M17 remains pending** until the maintainer runs both fixtures with a binary identifying as v1.19.34 and reruns the focused tests, formatting, full workspace tests, and warning-denied Clippy after pulling the campaign commits. Do not mark Mihomo complete or start the next core importer until those results are recorded.
