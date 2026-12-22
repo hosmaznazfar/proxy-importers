@@ -706,9 +706,11 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     }) {
         return None;
     }
-    if v.get("udp")
-        .is_some_and(|value| !value.is_bool() && !(protocol == Protocol::AnyTls && value.is_null()))
-    {
+    if v.get("udp").is_some_and(|value| {
+        !value.is_bool()
+            && !(protocol == Protocol::AnyTls && value.is_null())
+            && !(protocol == Protocol::Socks && mihomo_weak_bool(Some(value), false).is_some())
+    }) {
         return None;
     }
     if v.get("dialer-proxy").is_some_and(|value| {
@@ -809,11 +811,15 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     // an unknown source tls value opaque; it must not activate VLESS/VMess
     // TLS-specific validation or change AnyTLS security-mode semantics.
     let tls_enabled = protocol != Protocol::AnyTls
-        && (matches!(v.get("tls"), Some(Value::Bool(true)))
-            || v.get("tls").is_some_and(|tls| {
-                tls.as_mapping().is_some()
-                    && tls.get("enabled").and_then(Value::as_bool) != Some(false)
-            }));
+        && if matches!(protocol, Protocol::Socks | Protocol::Http) {
+            mihomo_weak_bool(v.get("tls"), false)?
+        } else {
+            matches!(v.get("tls"), Some(Value::Bool(true)))
+                || v.get("tls").is_some_and(|tls| {
+                    tls.as_mapping().is_some()
+                        && tls.get("enabled").and_then(Value::as_bool) != Some(false)
+                })
+        };
     let shadowsocks_tls_plugin = protocol == Protocol::Shadowsocks
         && v.get("plugin")
             .and_then(Value::as_str)
@@ -849,7 +855,10 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
                 | Protocol::Tuic
                 | Protocol::AnyTls
                 | Protocol::TrustTunnel
-        ) || (matches!(protocol, Protocol::Vless | Protocol::Vmess) && tls_enabled);
+        ) || (matches!(
+            protocol,
+            Protocol::Vless | Protocol::Vmess | Protocol::Socks | Protocol::Http
+        ) && tls_enabled);
     if certificate_fingerprint_active && !valid_tls_certificate_fingerprint(v.get("fingerprint")) {
         return None;
     }
@@ -864,7 +873,10 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         || (!matches!(
             protocol,
             Protocol::WireGuard | Protocol::Ssh | Protocol::Masque
-        ) && (!matches!(protocol, Protocol::Vless | Protocol::Vmess) || tls_enabled)
+        ) && (!matches!(
+            protocol,
+            Protocol::Vless | Protocol::Vmess | Protocol::Socks | Protocol::Http
+        ) || tls_enabled)
             && valid_client_certificate_pair(v).is_none())
     {
         return None;
@@ -897,8 +909,14 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
                 || value.as_f64() == Some(360.0)
         })
         || !optional_string_or_sequence(v.get("alpn"))
-        || v.get("skip-cert-verify")
-            .is_some_and(|value| !value.is_null() && !value.is_bool())
+        || v.get("skip-cert-verify").is_some_and(|value| {
+            !value.is_null()
+                && if matches!(protocol, Protocol::Socks | Protocol::Http) {
+                    mihomo_weak_bool(Some(value), false).is_none()
+                } else {
+                    !value.is_bool()
+                }
+        })
     {
         return None;
     }
