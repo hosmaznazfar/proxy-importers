@@ -4390,7 +4390,7 @@ mod tests {
             Some("relay-group")
         );
 
-        for value in ["''", "[]", "true"] {
+        for value in ["''", "[]", "true", "123", "1.5"] {
             let yaml = format!(
                 "proxies:\n  - name: invalid-dialer\n    type: vless\n    server: chained.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    dialer-proxy: {value}\n"
             );
@@ -4443,6 +4443,7 @@ mod tests {
 
         for fields in [
             "interface-name: 123",
+            "interface-name: 1.5",
             "interface-name: ''",
             "tfo: yes",
             "mptcp: \"true\"",
