@@ -524,6 +524,21 @@ Corrected test data for SHA-256 pin preservation, WebSocket header control-chara
 
 The maintainer reports all checks passed after the Mihomo preservation, sing-box pin/header/ECH fixture, and assertion follow-ups. Steps 51–80 are now locally verified: focused regressions, package checks, workspace tests, formatting and warning-denied Clippy. This closes the planned 30-step cycle without implying complete source-schema or destination-core parity.
 
+## Mihomo maintainer verification follow-up — 2026-12-22 (second run)
+
+The maintainer's next workspace run reported 85/95 Mihomo tests passing (10 failures); workspace Clippy completed successfully. Review of each panic site against the test source and the pinned Mihomo v1.19.34 implementation identified fixture/expectation defects rather than additional production-code failures:
+
+- Hysteria2 advanced-options test reused the variable holding the valid parse for its disabled-Realm parse, then asserted the first profile's options against the second profile. Keep both parse results separate.
+- Hysteria v1's malformed ECH-config case omitted `enable: true`. The pinned ECH option is activated only when explicitly enabled; make the negative fixture active.
+- REALITY and WireGuard negative fixtures inserted a second value for an already-present mapping key. Generate each invalid case without the corresponding baseline key so the parser reaches importer validation rather than failing YAML duplicate-key parsing.
+- WireGuard runtime projection intentionally normalizes `persistent-keepalive` to `persistent_keepalive_interval`; assert the normalized option key.
+- H2's generated negative fixture used literal backslash-n characters instead of newline escapes, making every case invalid YAML before importer validation.
+- XHTTP's one-sided download certificate fixture did not enable download TLS. Set `tls: true` so the certificate-pair check is active, as it is only applied to an active TLS context.
+- TLSMirror's bracketed IPv6 host must be quoted as a YAML scalar; otherwise the fixture is malformed YAML before host validation.
+- An empty fingerprint string disables certificate pinning, but the literal string `"null"` is not a null YAML value and is not a valid SHA-256 pin. Keep empty-string in the accepted cases and move the literal string into rejected cases.
+
+Follow-up test commits: `f94fa160` and `2c268b80`. These changes are not yet maintainer-verified. The next run must include the focused Mihomo tests, `cargo fmt --all -- --check`, full workspace all-target/all-feature tests, warning-denied Clippy, and native Mihomo validation. Do not mark batches 4–6 verified until the clean rerun is reported.
+
 ## Mihomo-only completion batch 1 — 30 field-level checks
 
 **Active stage:** Mihomo v1.19.34 only. Do not start sing-box implementation until the Mihomo field/schema audit and adapter-disposition review are complete. Do not start Xray, VPN-format expansion, or mobile work during this batch.
