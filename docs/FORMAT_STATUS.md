@@ -859,3 +859,8 @@ XHTTP header Host validation compile correction — 2026-12-22: `valid_xhttp_hea
 ## Mihomo maintainer verification — batches M2–M6 (2026-12-22)
 
 The maintainer reports that the current Mihomo crate tests, full workspace tests, formatting and warning-denied Clippy passed after the final TLSMirror null-ALPN common-validator fix (`21c3728f`). This closes local importer verification for M2–M6. It does not claim that every generated node has been accepted by the native Mihomo `-t` validator or that Proxyctl runtime adapters support every preserved field. The next active work is the 30-check AnyTLS outbound audit in M7; sing-box, Xray and mobile-format work remain blocked.
+
+
+## Mihomo AnyTLS outbound — M7 implementation progress (2026-12-22)
+
+Pinned to Mihomo v1.19.34 AnyTLSOption. The importer now has an AnyTLS-specific field validator wired into proxy parsing, supports and preserves ShadowTLS/ResTLS/JLS nested options, rejects active REALITY and multiple active camouflage modes, and checks credential, ALPN, ECH, certificate, fingerprint, session-pool and metadata fields. Regression tests cover the initial positive/negative cases. This is implementation progress only: local Mihomo tests, formatting, full workspace tests, warning-denied Clippy and native Mihomo validation are pending. The 30-check M7 batch remains active.
