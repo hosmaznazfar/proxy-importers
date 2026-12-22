@@ -793,3 +793,19 @@ Do not label Mihomo fully covered until every admitted protocol/field has a docu
 | Native Mihomo validation | Not run/reported; importer tests are not native validation. |
 
 Implementation commits: 3c2dba7f, 103d33d6. Maintainer local tests pending.
+
+
+### M10 plugin-family implementation checkpoint (2026-12-22)
+
+| Plugin family | Current disposition |
+|---|---|
+| v2ray-plugin / gost-plugin | Prior M6 coverage; retained, not reimplemented here. |
+| simple-obfs | Only pinned dispatch name obfs accepted; option key allowlist/mode validation remains in place. Null/default and host behavior still needs final audit. |
+| ShadowTLS | Expanded to option struct fields: host/password/version/fingerprint/certificate/private-key/skip-cert-verify/name-cert-verify/ALPN; constructor version range and typed nested values checked. |
+| Restls / JLS | Prior coverage retained; no claim of new implementation in this slice. |
+| kcptun | Complete option-key allowlist and scalar categories checked; structured plugin_opts preserved; normalized udp-over-tcp forced true; constructor's permissive mode/crypt fallback behavior retained. |
+| Missing plugin-opts | Rejected for constructors that require a meaningful option struct; kcptun may use zero-value defaults. |
+| Unsupported simple-obfs aliases | obfs-local and simple-obfs are no longer normalized into obfs. |
+| Native Mihomo validation | Not run/reported. |
+
+Commits: fd14d63e, a1ec6e34, 2a278ced, 7caa646e, c788d54e, 4dedbccc, a40617bb. Maintainer local tests pending.
