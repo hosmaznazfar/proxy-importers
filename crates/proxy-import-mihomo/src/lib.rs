@@ -2183,6 +2183,10 @@ mod tests {
             node.option("headers").unwrap()["Host"],
             "override.fixture.invalid"
         );
+        assert_eq!(
+            node.option("sni"),
+            Some(&serde_json::json!("sni.fixture.invalid"))
+        );
         let debug = format!("{node:?}");
         assert!(!debug.contains("synthetic-http-user"));
         assert!(!debug.contains("synthetic-http-password"));
@@ -2285,6 +2289,16 @@ mod tests {
             parsed.nodes[1].option("fingerprint"),
             Some(&serde_json::json!("chrome"))
         );
+        assert_eq!(
+            parsed.nodes[0].option("certificate"),
+            Some(&serde_json::json!("opaque-certificate-path"))
+        );
+        assert_eq!(
+            parsed.nodes[1].option("private-key"),
+            Some(&serde_json::json!("opaque-private-key-path"))
+        );
+        let debug = format!("{:?}", parsed.nodes);
+        assert!(!debug.contains("opaque-private-key-path"));
     }
 
     #[test]
