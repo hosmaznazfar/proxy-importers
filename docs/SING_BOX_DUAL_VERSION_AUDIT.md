@@ -40,8 +40,8 @@ Pinned source blob IDs observed during this audit:
 | `certificate_public_key_sha256` | Present | Present | Accept in both; retain existing strict Base64/32-byte validation. |
 | `certificate_sha256` | Absent | Present | Reject in 1.14; accept only in 1.15 after strict listable SHA-256 validation. |
 | `client_certificate_sha256` | Absent from inbound TLS options | Present in inbound TLS options; confirm outbound semantics separately | Do not assume it is a client-side outbound field. |
-| `fragment` | Boolean | `TLSFragment` enum (`segment`, `disorder`, `record`, or empty) | Version-specific type and enum validation; do not coerce booleans to strings. |
-| `record_fragment` | Boolean legacy field | Removed from outbound struct; record mode is folded into `fragment` | Accept only in 1.14. In 1.15, reject as unknown/removed rather than treating it as an alias without an explicit upstream migration rule. |
+| `fragment` | Boolean | `TLSFragment` enum (`segment`, `disorder`, `record`, or empty); custom unmarshal also accepts legacy booleans (`true` maps to `segment`) | Version-specific type and enum validation; preserve the beta's documented legacy boolean behavior without accepting strings in 1.14. |
+| `record_fragment` | Boolean | Accepted by custom unmarshal as a deprecated legacy field and merged into `fragment = record` | Accept in both versions. Under 1.15, reject the conflicting combination when `fragment` is already non-empty and `record_fragment` is true. |
 | TLS field structure | `OutboundTLSOptions` | `_OutboundTLSOptions` plus wrapper/merge logic | Audit the complete tagged struct and custom unmarshal behavior, not only JSON tags. |
 
 The current importer has a regression test that accepts `certificate_sha256` through the default parser. That is a version-boundary defect: the legacy/default API must behave as v1.14.10 and reject this field. The existing certificate pin test must be split into explicit 1.14 and 1.15 cases.
@@ -51,6 +51,7 @@ The current importer has a regression test that accepts `certificate_sha256` thr
 - v1.14.10 uses `*badoption.Addr` for `inet4_bind_address` and `inet6_bind_address`.
 - v1.15.0-beta.4 uses a new `BindAddress` type that accepts either an IP address or a CIDR prefix, normalizing a single-IP prefix to an address and masking non-single prefixes.
 - Add a version-gated parser rule and positive/negative tests for host-address and prefix forms. Do not widen 1.14 acceptance just because 1.15 accepts prefixes.
+- The 1.15 TLS custom unmarshaller retains legacy `record_fragment` input and merges it into `fragment = record`; it rejects simultaneous active `fragment` and `record_fragment` values. It also accepts legacy boolean `fragment` values, mapping true to `segment`.
 
 ### Endpoint and profile-level additions
 
