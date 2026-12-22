@@ -5186,6 +5186,12 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
     if p == Protocol::ShadowsocksR {
         valid_mihomo_shadowsocksr_fields(v)?;
     }
+    if p == Protocol::Socks {
+        valid_mihomo_socks_fields(v)?;
+    }
+    if p == Protocol::Http {
+        valid_mihomo_http_fields(v)?;
+    }
     let (server, port): (String, u16) = if p == Protocol::WireGuard {
         wireguard_endpoint(v)?
     } else {
