@@ -816,3 +816,6 @@ TLSMirror hostname validation follow-up — 2026-12-22: the earlier shared host-
 
 
 TLSMirror nested ALPN null precedence — 2026-12-22: a null top-level ALPN value is treated as absent when resolving the effective protocol, allowing the importer-supported nested TLS ALPN fallback to apply. Added a regression where top-level `alpn: null` and nested `tls.alpn: [h3]` must be rejected for an active nonempty traffic generator. Commits: `5bb077dd`, `da784a85`. Maintainer verification pending.
+
+
+M5 client-certificate whitespace edge — 2026-12-22: the pinned CA loader activates client-certificate loading when either string has nonzero byte length; it does not trim whitespace. The importer previously treated whitespace-only certificate/key strings as empty. It now uses exact string emptiness for pair semantics while continuing not to open paths or parse PEM. Both whitespace strings form a supplied pair; one whitespace string with an empty/null counterpart is one-sided and rejected in active TLS. Commits: `c078a08b`, `b4032513`. Maintainer verification pending.
