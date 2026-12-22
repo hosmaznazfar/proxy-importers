@@ -2034,6 +2034,62 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_shadowsocks_core_matches_pinned_method_registry() {
+        let ciphers = [
+            "aes-128-gcm", "aes-192-gcm", "aes-256-gcm",
+            "chacha20-ietf-poly1305", "xchacha20-ietf-poly1305",
+            "chacha8-ietf-poly1305", "xchacha8-ietf-poly1305", "rabbit128-poly1305",
+            "aes-128-ccm", "aes-192-ccm", "aes-256-ccm",
+            "aes-128-gcm-siv", "aes-256-gcm-siv", "aegis-128l", "aegis-256",
+            "aez-384", "deoxys-ii-256-128", "lea-128-gcm", "lea-192-gcm",
+            "lea-256-gcm", "ascon128", "ascon128a",
+            "2022-blake3-aes-128-gcm", "2022-blake3-aes-256-gcm",
+            "2022-blake3-chacha20-poly1305", "2022-blake3-chacha8-poly1305",
+            "2022-blake3-aes-128-ccm", "2022-blake3-aes-256-ccm",
+            "aes-128-ctr", "aes-192-ctr", "aes-256-ctr",
+            "aes-128-cfb", "aes-192-cfb", "aes-256-cfb",
+            "rc4-md5", "chacha20-ietf", "xchacha20", "chacha20",
+        ];
+        for cipher in ciphers {
+            let yaml = format!(
+                "proxies:\n  - name: ss-{cipher}\n    type: ss\n    server: ss.fixture.invalid\n    port: 8388\n    cipher: {cipher}\n    password: 'synthetic secret'\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert_eq!(parsed.nodes.len(), 1, "{cipher}");
+            assert!(parsed.skipped.is_empty(), "{cipher}");
+        }
+
+        for cipher in [
+            "AES-128-GCM", "aes-128-gcm ", "unknown-cipher", "none",
+            "2022-blake3-aes-192-gcm",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-ss\n    type: ss\n    server: ss.fixture.invalid\n    port: 8388\n    cipher: '{cipher}'\n    password: synthetic\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{cipher}");
+            assert_eq!(parsed.skipped.len(), 1, "{cipher}");
+        }
+
+        for field in [
+            "udp: not-a-bool",
+            "udp-over-tcp: not-a-bool",
+            "udp-over-tcp-version: [1]",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-ss-option\n    type: ss\n    server: ss.fixture.invalid\n    port: 8388\n    cipher: aes-128-gcm\n    password: synthetic\n    {field}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{field}");
+            assert_eq!(parsed.skipped.len(), 1, "{field}");
+        }
+
+        let whitespace_password = "proxies:\n  - name: ss-whitespace-password\n    type: ss\n    server: ss.fixture.invalid\n    port: 8388\n    cipher: aes-128-gcm\n    password: '   '\n";
+        let parsed = parse_profile_detailed(whitespace_password).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+    }
+
+    #[test]
     fn shadowsocks_restls_and_jls_plugins_validate_and_preserve_options() {
         let valid = r#"proxies:
   - name: ss-restls
