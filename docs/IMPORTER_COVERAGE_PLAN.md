@@ -549,7 +549,7 @@ The maintainer's third run reached 93/95 Mihomo tests passing. Workspace Clippy 
 
 Upstream source evidence (all pinned to MetaCubeX/mihomo `v1.19.34`): `adapter/outbound/hysteria2.go`, `common/utils/ranges.go`, `common/utils/range.go`, and `transport/hysteria/conns/udp/hop.go` (Hysteria v1's independent comma/range parser also normalizes reversed endpoints).
 
-Follow-up commits: `de955f40` (test fixture and Clippy), `30f1d31d` (Hysteria2 source-compatible range validator), and `7fee202b` (range regression coverage). Maintainer verification is still pending. The next run must include the focused Mihomo tests, formatting, full workspace tests, warning-denied Clippy, and native Mihomo validation; do not mark batches 4–6 verified until the clean rerun is reported.
+Follow-up commits: `de955f40` (test fixture and Clippy), `30f1d31d` (Hysteria2 source-compatible range validator), `7fee202b` (range syntax regression coverage), and `ba51918` (28-range boundary regression). Maintainer verification is still pending. The next run must include the focused Mihomo tests, formatting, full workspace tests, warning-denied Clippy, and native Mihomo validation; do not mark batches 4–6 verified until the clean rerun is reported.
 
 ## Mihomo-only completion batch 1 — 30 field-level checks
 
