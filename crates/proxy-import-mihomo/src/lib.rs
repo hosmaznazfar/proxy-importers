@@ -4486,12 +4486,12 @@ mod tests {
 
     #[test]
     fn mihomo_common_proxy_name_and_server_require_strings() {
-        for (fields, description) in [
-            ("name: 123", "numeric name"),
-            ("server: 123", "numeric server"),
+        for (name, server, description) in [
+            ("name: 123", "server: endpoint.fixture.invalid", "numeric name"),
+            ("name: endpoint-invalid", "server: 123", "numeric server"),
         ] {
             let yaml = format!(
-                "proxies:\\n  - type: vless\\n    server: endpoint.fixture.invalid\\n    port: 443\\n    uuid: synthetic-id\\n    {fields}\\n"
+                "proxies:\\n  - type: vless\\n    {name}\\n    {server}\\n    port: 443\\n    uuid: synthetic-id\\n"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert!(parsed.nodes.is_empty(), "{description}");
