@@ -2135,7 +2135,10 @@ mod tests {
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
         let node = &parsed.nodes[0];
-        assert_eq!(node.identity.as_ref().map(SecretString::expose), Some("synthetic-user"));
+        assert_eq!(
+            node.identity.as_ref().map(SecretString::expose),
+            Some("synthetic-user")
+        );
         assert_eq!(node.secret.as_ref().map(SecretString::expose), Some(""));
         assert_eq!(node.option("tls"), Some(&serde_json::json!(1)));
         assert_eq!(node.option("udp"), Some(&serde_json::json!(-1)));
