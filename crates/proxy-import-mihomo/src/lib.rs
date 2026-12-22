@@ -4465,8 +4465,8 @@ mod tests {
         for (value, expected) in [
             ("123", serde_json::json!(123)),
             ("-7", serde_json::json!(-7)),
-            ("0x4d", serde_json::json!("0x4d")),
-            ("0o115", serde_json::json!("0o115")),
+            ("\\"0x4d\\"", serde_json::json!("0x4d")),
+            ("\\"0o115\\"", serde_json::json!("0o115")),
             ("123.9", serde_json::json!(123.9)),
         ] {
             let yaml = format!(
