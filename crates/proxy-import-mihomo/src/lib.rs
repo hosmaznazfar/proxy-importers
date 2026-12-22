@@ -1286,7 +1286,7 @@ mod tests {
     fn hysteria2_hop_interval_matches_upstream_zero_and_range_normalization() {
         for interval in ["0", "0-30", "30-15", "15-30", ""] {
             let yaml = format!(
-                "proxies:\\n  - name: hy2-hop-interval\\n    type: hysteria2\\n    server: hy2.fixture.invalid\\n    port: 443\\n    password: synthetic-password\\n    hop-interval: '{interval}'\\n"
+                "proxies:\n  - name: hy2-hop-interval\n    type: hysteria2\n    server: hy2.fixture.invalid\n    port: 443\n    password: synthetic-password\n    hop-interval: '{interval}'\n"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert_eq!(parsed.nodes.len(), 1, "{interval}");
