@@ -2118,6 +2118,96 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_shadowsocks_shadowtls_plugin_matches_full_option_schema() {
+        let valid = r#"proxies:
+  - name: ss-shadow-tls
+    type: ss
+    server: shadowtls.fixture.invalid
+    port: 443
+    cipher: aes-128-gcm
+    password: synthetic-ss-password
+    plugin: shadow-tls
+    client-fingerprint: chrome
+    plugin-opts:
+      host: tls.fixture.invalid
+      password: synthetic-plugin-password
+      version: 3
+      alpn: [h2, http/1.1]
+      skip-cert-verify: true
+      name-cert-verify: verify.fixture.invalid
+      certificate: /tmp/client.crt
+      private-key: /tmp/client.key
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(parsed.nodes[0].option("fp").unwrap(), "chrome");
+        assert_eq!(
+            parsed.nodes[0].option("plugin").and_then(serde_json::Value::as_str),
+            Some("shadow-tls;host=tls.fixture.invalid;version=3;password=synthetic-plugin-password")
+        );
+        assert_eq!(parsed.nodes[0].option("plugin_opts").unwrap()["alpn"], serde_json::json!(["h2", "http/1.1"]));
+
+        for field in [
+            "version: 4",
+            "version: [2]",
+            "skip-cert-verify: maybe",
+            "alpn: [h2, 7]",
+            "name-cert-verify: 'bad host value'",
+            "unexpected: true",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-shadowtls-plugin\n    type: ss\n    server: ss.fixture.invalid\n    port: 443\n    cipher: aes-128-gcm\n    password: synthetic\n    plugin: shadow-tls\n    plugin-opts:\n      host: tls.fixture.invalid\n      {field}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{field}");
+            assert_eq!(parsed.skipped.len(), 1, "{field}");
+        }
+    }
+
+    #[test]
+    fn mihomo_shadowsocks_kcptun_plugin_validates_and_forces_uot() {
+        let valid = r#"proxies:
+  - name: ss-kcptun
+    type: ss
+    server: kcptun.fixture.invalid
+    port: 443
+    cipher: aes-128-gcm
+    password: synthetic-ss-password
+    udp-over-tcp: false
+    plugin: kcptun
+    plugin-opts:
+      key: synthetic-kcp-key
+      crypt: aes
+      mode: fast2
+      conn: 2
+      nocomp: true
+      acknodelay: false
+      smuxver: 2
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(parsed.nodes[0].option("plugin").and_then(serde_json::Value::as_str), Some("kcptun"));
+        assert_eq!(parsed.nodes[0].option("udp-over-tcp"), Some(&serde_json::Value::Bool(true)));
+        assert_eq!(parsed.nodes[0].option("plugin_opts").unwrap()["key"], "synthetic-kcp-key");
+
+        for field in [
+            "mode: turbo",
+            "conn: [2]",
+            "nocomp: yes-maybe",
+            "unexpected: true",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-kcptun\n    type: ss\n    server: ss.fixture.invalid\n    port: 443\n    cipher: aes-128-gcm\n    password: synthetic\n    plugin: kcptun\n    plugin-opts:\n      {field}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{field}");
+            assert_eq!(parsed.skipped.len(), 1, "{field}");
+        }
+    }
+
+    #[test]
     fn shadowsocks_restls_and_jls_plugins_validate_and_preserve_options() {
         let valid = r#"proxies:
   - name: ss-restls
