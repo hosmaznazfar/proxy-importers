@@ -4976,6 +4976,103 @@ fn valid_mihomo_shadowsocksr_fields(value: &Value) -> Option<()> {
     Some(())
 }
 
+fn valid_mihomo_socks_fields(value: &Value) -> Option<()> {
+    for key in ["username", "password", "name-cert-verify", "fingerprint", "certificate", "private-key"] {
+        if value.get(key).is_some_and(|item| !item.is_null() && !item.is_string()) {
+            return None;
+        }
+    }
+    for key in ["tls", "udp", "skip-cert-verify"] {
+        mihomo_weak_bool(value.get(key), false)?;
+    }
+
+    let tls = mihomo_weak_bool(value.get("tls"), false)?;
+    if tls {
+        if !valid_tls_name(value.get("name-cert-verify"))
+            || !valid_tls_certificate_fingerprint(value.get("fingerprint"))
+        {
+            return None;
+        }
+        let certificate = value
+            .get("certificate")
+            .and_then(Value::as_str)
+            .is_some_and(|item| !item.is_empty());
+        let private_key = value
+            .get("private-key")
+            .and_then(Value::as_str)
+            .is_some_and(|item| !item.is_empty());
+        if certificate != private_key {
+            return None;
+        }
+    }
+    Some(())
+}
+
+fn valid_mihomo_http_fields(value: &Value) -> Option<()> {
+    for key in [
+        "username",
+        "password",
+        "sni",
+        "name-cert-verify",
+        "fingerprint",
+        "certificate",
+        "private-key",
+    ] {
+        if value.get(key).is_some_and(|item| !item.is_null() && !item.is_string()) {
+            return None;
+        }
+    }
+    for key in ["tls", "skip-cert-verify"] {
+        mihomo_weak_bool(value.get(key), false)?;
+    }
+    let tls = mihomo_weak_bool(value.get("tls"), false)?;
+    if tls {
+        if !valid_tls_name(value.get("sni"))
+            || !valid_tls_name(value.get("name-cert-verify"))
+            || !valid_tls_certificate_fingerprint(value.get("fingerprint"))
+        {
+            return None;
+        }
+        let certificate = value
+            .get("certificate")
+            .and_then(Value::as_str)
+            .is_some_and(|item| !item.is_empty());
+        let private_key = value
+            .get("private-key")
+            .and_then(Value::as_str)
+            .is_some_and(|item| !item.is_empty());
+        if certificate != private_key {
+            return None;
+        }
+    }
+
+    if let Some(headers) = value.get("headers").filter(|item| !item.is_null()) {
+        let headers = headers.as_mapping()?;
+        if headers.len() > 128 {
+            return None;
+        }
+        let mut total_bytes = 0usize;
+        for (name, header_value) in headers {
+            let name = name.as_str()?;
+            let header_value = header_value.as_str()?;
+            if !valid_http_token(name)
+                || header_value.len() > 8192
+                || !valid_http_header_value(header_value)
+                || (name.eq_ignore_ascii_case("host")
+                    && !header_value.is_empty()
+                    && !valid_http_host_header(header_value))
+            {
+                return None;
+            }
+            total_bytes = total_bytes.checked_add(name.len() + header_value.len())?;
+            if total_bytes > 32_768 {
+                return None;
+            }
+        }
+    }
+    Some(())
+}
+
 fn valid_mihomo_shadowsocks_fields(value: &Value) -> Option<()> {
     // Mihomo v1.19.34 delegates cipher lookup to sing-shadowsocks2 v0.2.8.
     // Its method registry is case-sensitive and includes classic AEAD,
