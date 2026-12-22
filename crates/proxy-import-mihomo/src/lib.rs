@@ -4461,6 +4461,34 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_common_routing_mark_uses_weak_integer_decoding() {
+        for (value, expected) in [
+            ("123", serde_json::json!(123)),
+            ("-7", serde_json::json!(-7)),
+            ("0x4d", serde_json::json!("0x4d")),
+            ("0o115", serde_json::json!("0o115")),
+            ("123.9", serde_json::json!(123.9)),
+        ] {
+            let yaml = format!(
+                "proxies:\\n  - name: weak-routing-mark\\n    type: vless\\n    server: weak-routing.fixture.invalid\\n    port: 443\\n    uuid: synthetic-id\\n    routing-mark: {value}\\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert_eq!(parsed.nodes.len(), 1, "{value}");
+            assert!(parsed.skipped.is_empty(), "{value}");
+            assert_eq!(parsed.nodes[0].option("routing-mark"), Some(&expected), "{value}");
+        }
+
+        for value in ["true", "[]", "not-an-integer", "0x"] {
+            let yaml = format!(
+                "proxies:\\n  - name: invalid-weak-routing-mark\\n    type: vless\\n    server: weak-routing.fixture.invalid\\n    port: 443\\n    uuid: synthetic-id\\n    routing-mark: {value}\\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{value}");
+            assert_eq!(parsed.skipped.len(), 1, "{value}");
+        }
+    }
+
+    #[test]
     fn mihomo_common_udp_flag_requires_boolean_and_is_preserved() {
         let valid = r#"proxies:
   - name: udp-enabled
