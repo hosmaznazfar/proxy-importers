@@ -270,7 +270,7 @@ fn mihomo_plugin_option(v: &Value) -> Option<OptionEntry> {
     let plugin = v.get("plugin")?.as_str()?;
     let options = v.get("plugin-opts");
     let Some(options) = options else {
-        if matches!(plugin, "v2ray-plugin" | "gost-plugin") {
+        if plugin != "kcptun" {
             return None;
         }
         return Some(OptionEntry {
@@ -280,7 +280,7 @@ fn mihomo_plugin_option(v: &Value) -> Option<OptionEntry> {
     };
     let options = options.as_mapping()?;
     let value = match plugin {
-        "obfs" | "obfs-local" | "simple-obfs" => {
+        "obfs" => {
             if !options.keys().all(|key| {
                 key.as_str()
                     .is_some_and(|key| ["mode", "host"].contains(&key))
