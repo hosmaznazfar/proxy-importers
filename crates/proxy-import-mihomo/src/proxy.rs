@@ -857,25 +857,50 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         .and_then(|options| options.get("public-key"))
         .and_then(Value::as_str)
         .is_some_and(|key| !key.is_empty());
+    let shadow_tls_active = v.get("shadow-tls-opts").is_some_and(|options| {
+        options
+            .get("password")
+            .and_then(Value::as_str)
+            .is_some_and(|password| !password.is_empty())
+            || options
+                .get("version")
+                .and_then(Value::as_i64)
+                .is_some_and(|version| version != 0)
+    });
+    let restls_active = v.get("restls-opts").is_some_and(|options| {
+        ["password", "version-hint", "restls-script"]
+            .into_iter()
+            .any(|key| {
+                options
+                    .get(key)
+                    .and_then(Value::as_str)
+                    .is_some_and(|value| !value.is_empty())
+            })
+    });
+    let jls_active = v.get("jls-opts").is_some_and(|options| {
+        ["username", "password"].into_iter().any(|key| {
+            options
+                .get(key)
+                .and_then(Value::as_str)
+                .is_some_and(|value| !value.is_empty())
+        })
+    });
     let tlsmirror_active = v
         .get("tlsmirror-opts")
         .and_then(|options| options.get("primary-key"))
         .and_then(Value::as_str)
         .is_some_and(|key| !key.is_empty());
-    let other_security_mode = ["shadow-tls-opts", "restls-opts", "jls-opts"]
-        .into_iter()
-        .any(|key| v.get(key).is_some())
-        || tlsmirror_active;
+    let other_security_mode =
+        shadow_tls_active || restls_active || jls_active || tlsmirror_active;
     if reality_enabled
         && ((protocol != Protocol::Trojan && !tls_enabled) || other_security_mode)
     {
         return None;
     }
     let vmess_security_mode_count = usize::from(reality_enabled)
-        + ["shadow-tls-opts", "restls-opts", "jls-opts"]
-            .into_iter()
-            .filter(|key| v.get(*key).is_some())
-            .count()
+        + usize::from(shadow_tls_active)
+        + usize::from(restls_active)
+        + usize::from(jls_active)
         + usize::from(tlsmirror_active);
     if protocol == Protocol::Vmess && vmess_security_mode_count > 1 {
         return None;
