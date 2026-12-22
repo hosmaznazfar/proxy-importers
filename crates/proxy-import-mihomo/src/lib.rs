@@ -4066,6 +4066,23 @@ mod tests {
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
 
+        let active_null_steps = r#"proxies:
+  - name: tlsmirror-null-steps
+    type: vmess
+    server: tlsmirror.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    tls: true
+    alpn: [h3]
+    tlsmirror-opts:
+      primary-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+      embedded-traffic-generator:
+        steps: null
+"#;
+        let parsed = parse_profile_detailed(active_null_steps).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
         let active_null_defaults = r#"proxies:
   - name: tlsmirror-null-defaults
     type: vmess
