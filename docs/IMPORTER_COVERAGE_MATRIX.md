@@ -809,3 +809,6 @@ Implementation commits: 3c2dba7f, 103d33d6. Maintainer local tests pending.
 | Native Mihomo validation | Not run/reported. |
 
 Commits: fd14d63e, a1ec6e34, 2a278ced, 7caa646e, c788d54e, 4dedbccc, a40617bb. Maintainer local tests pending.
+
+
+M10 follow-up: ShadowTLS host is optional; version absent/null defaults to 2, quoted numeric strings are accepted, and malformed containers are rejected. See commits adbf4562 and 702af8d8. Maintainer verification pending.
