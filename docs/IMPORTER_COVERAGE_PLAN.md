@@ -2948,7 +2948,7 @@ TLSMirror null-ALPN common-validator correction — 2026-12-22: the TLSMirror-sp
 |---|---|---|
 | M7-01 | AnyTLS required password | Require a non-empty string; reject missing, null, wrong type and whitespace-only credentials. |
 | M7-02 | Password preservation | Keep the exact source secret in the secret-bearing normalized field; never trim or expose it in diagnostics. |
-| M7-03 | AnyTLS TLS baseline | Treat TLS as inherent to AnyTLS; reject or explicitly diagnose a contradictory tls: false rather than silently treating it as plaintext. |
+| M7-03 | AnyTLS TLS baseline | Treat TLS as inherent to AnyTLS; do not model a nonexistent tls switch as a plaintext transport selector. Preserve/diagnose an extraneous tls key according to the source decoder and importer unknown-field policy. |
 | M7-04 | ALPN container | Accept only absent/null or a sequence of strings; reject scalar and mixed-type values. |
 | M7-05 | ALPN empty/default semantics | Match the tagged constructor's nil/empty behavior; preserve explicit empty-list versus absent only if the shared model can distinguish them. |
 | M7-06 | ALPN element validation | Bound list length and element size/control characters without inventing a protocol allowlist not enforced upstream. |
