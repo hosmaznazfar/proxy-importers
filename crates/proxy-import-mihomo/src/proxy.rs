@@ -2339,13 +2339,15 @@ fn valid_http_options(value: &Value) -> bool {
                 Value::Sequence(values) => {
                     values.len() <= 256
                         && values.iter().all(|value| {
-                            value.as_str().is_some_and(|value| {
-                                value.len() <= 8192
-                                    && valid_http_header_value(value)
-                                    && (!is_host || valid_http_host_header(value))
-                            })
+                            value.is_null()
+                                || value.as_str().is_some_and(|value| {
+                                    value.len() <= 8192
+                                        && valid_http_header_value(value)
+                                        && (!is_host || valid_http_host_header(value))
+                                })
                         })
                 }
+                Value::Null => true,
                 _ => false,
             };
             if !valid_values {
@@ -2407,6 +2409,9 @@ fn valid_ws_options(value: &Value) -> bool {
             let Some(name) = key.as_str() else {
                 return false;
             };
+            if item.is_null() {
+                continue;
+            }
             let Some(text) = item.as_str() else {
                 return false;
             };
@@ -2641,9 +2646,10 @@ fn valid_tlsmirror_traffic_generator(value: &Value, alpn: Option<&Value>) -> boo
                     };
                     if values.len() > 256
                         || values.iter().any(|value| {
-                            value.as_str().is_none_or(|value| {
-                                value.len() > 8192 || !valid_http_header_value(value)
-                            })
+                            !value.is_null()
+                                && value.as_str().is_none_or(|value| {
+                                    value.len() > 8192 || !valid_http_header_value(value)
+                                })
                         })
                     {
                         return false;
