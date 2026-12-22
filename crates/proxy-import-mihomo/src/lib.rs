@@ -6208,13 +6208,13 @@ mod tests {
         assert_eq!(password.expose(), "   ");
         assert_eq!(format!("{password:?}"), "[REDACTED]");
 
-        for password_field in ["", "null", "123"] {
+        for password_line in ["password: \"\"", "password: null", "password: 123"] {
             let parsed = parse_profile_detailed(&format!(
-                "proxies:\n  - name: anytls-invalid-password\n    type: anytls\n    server: anytls.fixture.invalid\n    port: 443\n    password: {password_field}\n"
+                "proxies:\n  - name: anytls-invalid-password\n    type: anytls\n    server: anytls.fixture.invalid\n    port: 443\n    {password_line}\n"
             ))
             .unwrap();
-            assert!(parsed.nodes.is_empty(), "{password_field}");
-            assert_eq!(parsed.skipped.len(), 1, "{password_field}");
+            assert!(parsed.nodes.is_empty(), "{password_line}");
+            assert_eq!(parsed.skipped.len(), 1, "{password_line}");
         }
 
         let missing = parse_profile_detailed(
