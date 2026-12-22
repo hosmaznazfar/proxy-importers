@@ -843,3 +843,17 @@ M12 notes: SOCKS5 UDP ASSOCIATE resolves unresolved destination names locally; i
 
 
 M12 follow-up: SOCKS5/HTTP bool fields use Mihomo's weak bool conversion for `tls` and `skip-cert-verify`; SOCKS5 also uses it for `udp`. Non-null integer values normalize to booleans. Certificate `fingerprint` is a SHA-256 pin, not a client fingerprint; active TLS validates it and requires client certificate/private-key to be paired. Inactive TLS metadata is retained without active pin/pair semantics. The importer deliberately requires canonical strings for credential/TLS/header string fields despite Mihomo's broader weak numeric-to-string decoder; this stricter policy is documented. **Maintainer verification passed on 2026-12-22:** focused regressions, formatting, full workspace all-target/all-feature tests and warning-denied Clippy. Native Mihomo validation remains M17.
+
+
+### M13 protocol-specific outbound audit — initial inventory (2026-12-22)
+
+| Slice | v1.19.34 source families | Existing importer entry points | Status |
+|---|---|---|---|
+| M13-A | Trojan, Hysteria v1/v2, TUIC | valid_trojan_fields, valid_hysteria_fields, valid_hysteria2_fields, valid_tuic_fields | Audit started; field-level reconciliation pending |
+| M13-B | Snell, Mieru, SSH | valid_snell_fields, valid_mieru_fields, valid_ssh_fields | Audit pending |
+| M13-C | OpenVPN, WireGuard/AmneziaWG | valid_openvpn_fields, valid_wireguard_fields, Amnezia validators | Audit pending |
+| M13-D | AnyTLS, MASQUE | valid_anytls_fields, valid_masque_fields | Audit pending |
+| M13-E | TrustTunnel, ShadowQUIC, Sudoku | valid_trusttunnel_fields, valid_shadowquic_fields, valid_sudoku_fields | Audit pending |
+| M13-F | Cross-protocol preservation/dispatch | parse_proxy, normalized_options, protocol exclusion/preservation lists | Audit pending |
+
+Existing validator/test presence is not completion evidence. Each slice must reconcile all v1.19.34 option tags, constructor behavior, weak/null decoding, secret handling and normalized-vs-source-native preservation. M14 owns shared BasicOption/dialer semantics; M15 owns cross-protocol TLS/transport interactions; M17 owns exact-version native validation.
