@@ -6478,6 +6478,20 @@ mod tests {
                 Some(version)
             );
         }
+        for version in ["DUAL", "IPv4", "IPv6", "IPv4-Prefer", "IPv6-PREFER"] {
+            let yaml = format!(
+                "proxies:\n  - name: case-insensitive-ip-version\n    type: vless\n    server: ip-version.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    ip-version: {version}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert_eq!(parsed.nodes.len(), 1, "{version}");
+            assert!(parsed.skipped.is_empty(), "{version}");
+            assert_eq!(
+                parsed.nodes[0]
+                    .option("ip-version")
+                    .and_then(serde_json::Value::as_str),
+                Some(version)
+            );
+        }
         for value in ["unknown", "true", "123"] {
             let yaml = format!(
                 "proxies:\n  - name: invalid-ip-version\n    type: vless\n    server: ip-version.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    ip-version: {value}\n"
