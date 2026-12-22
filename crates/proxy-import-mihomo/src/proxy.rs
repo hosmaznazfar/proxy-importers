@@ -3821,7 +3821,10 @@ fn valid_tuic_fields(v: &Value) -> Option<()> {
         "recv-window",
         "max-datagram-frame-size",
     ] {
-        if v.get(key).and_then(Value::as_i64).is_some_and(|value| value < 0) {
+        if v.get(key)
+            .and_then(Value::as_i64)
+            .is_some_and(|value| value < 0)
+        {
             return None;
         }
     }
