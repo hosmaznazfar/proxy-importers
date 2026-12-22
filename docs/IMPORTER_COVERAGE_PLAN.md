@@ -3457,3 +3457,6 @@ Types absent from the pinned switch (including Naive, Juicity, OpenConnect, stan
 Added [MIHOMO_NATIVE_VALIDATION.md](MIHOMO_NATIVE_VALIDATION.md), with an exact-version precondition, a positive TLS/WebSocket/gRPC config fixture, a negative unknown-field fixture, native `mihomo -t -f` commands, and the Rust focused/workspace acceptance commands.
 
 **M17 remains pending** until the maintainer runs both fixtures with a binary identifying as v1.19.34 and reruns the focused tests, formatting, full workspace tests, and warning-denied Clippy after pulling the campaign commits. Do not mark Mihomo complete or start the next core importer until those results are recorded.
+
+
+M14 maintainer acceptance (2026-12-22): maintainer reports the focused Mihomo tests, workspace all-target/all-feature tests, formatting check, and warning-denied workspace Clippy all passed after the final collapsible-if correction. M14 is complete and maintainer-verified. M15–M17 are the active combined campaign.
