@@ -1,0 +1,105 @@
+# sing-box dual-version schema audit
+
+**Status:** Active implementation phase  
+**Reviewed:** 2026-12-22  
+**Stable baseline:** sing-box v1.14.10  
+**Prerelease comparison:** sing-box v1.15.0-beta.4 (commit `cabe4b2`)  
+**Scope:** source JSON schema accepted by the structured importer. This does not imply Proxyctl runtime support.
+
+## Version policy
+
+- v1.14.10 is the stable compatibility baseline.
+- v1.15.0-beta.4 is a prerelease audit target. It is not stable and is not described as LTS.
+- Existing APIs and the existing `sing-box` feature must remain backward compatible.
+- A caller must be able to select the schema version explicitly when both tracks are compiled.
+- A field accepted only by 1.15 must fail closed under the 1.14.10 schema. Do not silently downgrade, ignore, or reinterpret it.
+- Shared fields should have one implementation only when the two tagged source definitions and validation behavior agree. Differences belong in version-specific validation/normalization paths.
+
+## Authoritative pinned source evidence
+
+- [v1.14.10 release](https://github.com/SagerNet/sing-box/releases/tag/v1.14.10)
+- [v1.15.0-beta.4 release](https://github.com/SagerNet/sing-box/releases/tag/v1.15.0-beta.4)
+- [v1.14.10 `option/tls.go`](https://github.com/SagerNet/sing-box/blob/v1.14.10/option/tls.go)
+- [v1.15.0-beta.4 `option/tls.go`](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.4/option/tls.go)
+- [v1.14.10 `option/outbound.go`](https://github.com/SagerNet/sing-box/blob/v1.14.10/option/outbound.go)
+- [v1.15.0-beta.4 `option/outbound.go`](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.4/option/outbound.go)
+- [Official changelog](https://sing-box.sagernet.org/changelog/)
+
+Pinned source blob IDs observed during this audit:
+- v1.14.10 `option/tls.go`: `5c807d6763354cd7bf4f3ecb33ebb021aad31e07`
+- v1.15.0-beta.4 `option/tls.go`: `0d52e84c5e369c8577570bf70837c415ed5c62a8`
+- v1.14.10 `option/outbound.go`: `5780929aa65b7e7e11c91ee108b8726eba25677d`
+- v1.15.0-beta.4 `option/outbound.go`: `ec5fda1aab98dff31bb49ad841a8e87af619b2b8`
+
+## Confirmed schema differences to gate
+
+### TLS outbound options
+
+| Field / behavior | v1.14.10 | v1.15.0-beta.4 | Importer requirement |
+|---|---|---|---|
+| `certificate_public_key_sha256` | Present | Present | Accept in both; retain existing strict Base64/32-byte validation. |
+| `certificate_sha256` | Absent | Present | Reject in 1.14; accept only in 1.15 after strict listable SHA-256 validation. |
+| `client_certificate_sha256` | Absent from inbound TLS options | Present in inbound TLS options; confirm outbound semantics separately | Do not assume it is a client-side outbound field. |
+| `fragment` | Boolean | `TLSFragment` enum (`segment`, `disorder`, `record`, or empty) | Version-specific type and enum validation; do not coerce booleans to strings. |
+| `record_fragment` | Boolean legacy field | Removed from outbound struct; record mode is folded into `fragment` | Accept only in 1.14. In 1.15, reject as unknown/removed rather than treating it as an alias without an explicit upstream migration rule. |
+| TLS field structure | `OutboundTLSOptions` | `_OutboundTLSOptions` plus wrapper/merge logic | Audit the complete tagged struct and custom unmarshal behavior, not only JSON tags. |
+
+The current importer has a regression test that accepts `certificate_sha256` through the default parser. That is a version-boundary defect: the legacy/default API must behave as v1.14.10 and reject this field. The existing certificate pin test must be split into explicit 1.14 and 1.15 cases.
+
+### Shared dialer options
+
+- v1.14.10 uses `*badoption.Addr` for `inet4_bind_address` and `inet6_bind_address`.
+- v1.15.0-beta.4 uses a new `BindAddress` type that accepts either an IP address or a CIDR prefix, normalizing a single-IP prefix to an address and masking non-single prefixes.
+- Add a version-gated parser rule and positive/negative tests for host-address and prefix forms. Do not widen 1.14 acceptance just because 1.15 accepts prefixes.
+
+### Endpoint and profile-level additions
+
+- v1.14.10 already has endpoint-oriented OpenVPN, OpenConnect, WireGuard and Tailscale schemas in the audited source files. Endpoint objects are profile data, not standalone `ProxyNode` records.
+- v1.15.0-beta.4 adds a MASQUE endpoint schema; it remains endpoint/profile data and must not be flattened into a normal proxy node.
+- The importer currently archives selected root sections. Each endpoint type and nested schema must be independently audited before the importer claims validation; archival alone is not schema validation.
+- Changelog additions in the beta series include MASQUE, Tailcat, SSTP and other profile/service features. Classify them by exact tag and endpoint/service semantics; do not promote them into the 1.14 stable baseline.
+
+## Implementation sequence
+
+1. **Version API and feature topology**
+   - Preserve existing `parse_profile` and `parse_profile_detailed` behavior as v1.14.10.
+   - Add an explicit version enum and version-selecting parse entry points.
+   - Add Cargo feature tracks for v1.14 and v1.15 while retaining the legacy `sing-box` feature as a compatibility facade.
+   - Test default, legacy, each version alone, both versions, and no-default-feature combinations; test facade feature forwarding in `proxy-import`.
+2. **TLS schema split**
+   - Separate v1.14 and v1.15 field allowlists and value checks.
+   - Gate `certificate_sha256`, `fragment`, and `record_fragment` according to the tagged source.
+   - Preserve normalized and opaque options without silent loss.
+3. **Dialer and endpoint differences**
+   - Audit bind-address changes and every endpoint/profile schema difference between the two tags.
+   - Keep endpoint objects archived and diagnosable; do not convert endpoint-only types into proxy nodes.
+4. **Outbound registry and per-protocol fields**
+   - Compare registered outbound types, option structs, nested transport/TLS structures, defaults, deprecated fields, and builder-level constraints for each version.
+   - Maintain a source inventory with explicit standalone-node, endpoint, service, and unsupported dispositions.
+5. **Fixtures and acceptance**
+   - Separate positive and negative fixtures by version.
+   - Include cross-version rejection tests for every version-only field discovered.
+   - Run focused structured importer tests, feature-combination tests, formatting, full workspace tests, and warning-denied Clippy.
+   - Validate representative generated source fixtures with the exact native binaries for v1.14.10 and v1.15.0-beta.4. Native validation is a separate acceptance gate from Rust parser tests.
+
+## Initial repository findings
+
+- The structured crate currently has one `sing-box` feature and one unversioned `parse_singbox` path.
+- `parse_singbox_tls` currently allowlists and validates `certificate_sha256` unconditionally, despite the plan's prior statement that it must be 1.15-only.
+- The existing TLS tests currently exercise `certificate_sha256` through the unversioned parser and therefore need to be made version-explicit.
+- The shared dial-field validator currently treats bind addresses as strings and does not distinguish the 1.14 address-only type from the 1.15 address-or-prefix type.
+- Root `endpoints` are archived as profile metadata, but the current root endpoint checks are shallow and do not constitute full schema validation.
+- Existing parser coverage for ShadowTLS, SSH, Snell, TLS, OpenVPN and WireGuard is a starting point for the version-by-version audit, not a declaration of full parity.
+
+## Acceptance state
+
+- [ ] Versioned public parse API and feature topology.
+- [ ] 1.14.10 TLS schema independently validated.
+- [ ] 1.15.0-beta.4 TLS schema independently validated.
+- [ ] Version-gated dialer address schema.
+- [ ] Endpoint/profile schema inventory and diagnostics.
+- [ ] Complete outbound registry disposition per version.
+- [ ] Positive/negative fixtures for each version.
+- [ ] Maintainer Rust validation.
+- [ ] Native v1.14.10 validation.
+- [ ] Native v1.15.0-beta.4 validation.
