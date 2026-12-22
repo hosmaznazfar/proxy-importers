@@ -1518,3 +1518,19 @@ Pinned source evidence:
 - [`adapter/outbound/shadowtls.go`](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/shadowtls.go) and [`transport/shadowtls/client.go`](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/transport/shadowtls/client.go): ShadowTLS options are inactive only when both password and version are zero/empty; `NewConfig` defaults version zero to v2 and validates the version range without requiring a password.
 
 Regression expectations must therefore accept ResTLS with `version-hint: tls13` and an empty password, and ShadowTLS with `version: 2` and an empty password. They must still reject active ResTLS without a valid version hint, invalid ShadowTLS versions, malformed scripts, and security modes when VLESS TLS is disabled. AnyTLS has no structured `tls` field in its pinned option type. The importer retains the scalar/null source values it explicitly handles without treating them as a TLS switch; it does not claim support for an undocumented nested TLS mapping.
+
+
+## Mihomo v1.19.34 Trojan Shadowsocks fallback — M8
+
+Pinned source files:
+- [`adapter/outbound/trojan.go`](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/trojan.go)
+- [`transport/shadowsocks/core/cipher.go`](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/transport/shadowsocks/core/cipher.go)
+- [`common/structure/structure.go`](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/common/structure/structure.go)
+
+Findings:
+- `TrojanOption.SSOpts` is a value struct with `enabled`, `method`, and `password`; absent/null values leave the zero-value disabled configuration.
+- `NewTrojan` initializes the fallback cipher only when `SSOpts.Enabled` is true. In that branch an exact-empty password is an error, and an empty method defaults to `AES-128-GCM`.
+- `core.PickCipher` uppercases the method before lookup. Its pinned AEAD registry contains `AEAD_AES_{128,192,256}_GCM`, `AEAD_CHACHA20_POLY1305`, `AEAD_XCHACHA20_POLY1305`, `AEAD_CHACHA8_POLY1305`, `AEAD_XCHACHA8_POLY1305`, and `AEAD_AES_{128,192,256}_CCM`. Accepted aliases include `AES-{128,192,256}-GCM`, `AES-{128,192,256}-CCM`, `CHACHA20-IETF-POLY1305`, `XCHACHA20-IETF-POLY1305`, `CHACHA8-IETF-POLY1305`, and `XCHACHA8-IETF-POLY1305`.
+- The stream registry contains `RC4-MD5`, `AES-{128,192,256}-CTR`, `AES-{128,192,256}-CFB`, `CHACHA20`, `CHACHA20-IETF`, and `XCHACHA20`. `DUMMY` is also explicitly accepted.
+- Mihomo's structure decoder treats null as no assignment and supports integer-to-bool conversion when weak typing is enabled. It also has generic weak numeric-to-string conversion, but the importer deliberately requires canonical string values for credential and cipher text to avoid silently converting malformed YAML into secrets or cipher names.
+- The importer validates the enabled cipher registry but does not instantiate the cipher, derive keys, or claim a successful Trojan/Shadowsocks handshake. Native validation remains a separate evidence requirement.
