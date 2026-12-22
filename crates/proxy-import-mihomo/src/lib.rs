@@ -5035,9 +5035,17 @@ mod tests {
     tls: true
     certificate: ""
     private-key: ""
+  - name: whitespace-client-cert-pair
+    type: vless
+    server: tls.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    tls: true
+    certificate: " "
+    private-key: " "
 "#;
         let parsed = parse_profile_detailed(zero_pairs).unwrap();
-        assert_eq!(parsed.nodes.len(), 2);
+        assert_eq!(parsed.nodes.len(), 3);
         assert!(parsed.skipped.is_empty());
 
         for fields in [
@@ -5046,6 +5054,7 @@ mod tests {
             "certificate: null\n    private-key: /tmp/client.key",
             "certificate: 123\n    private-key: /tmp/client.key",
             "certificate: /tmp/client.crt\n    private-key: ''",
+            "certificate: \" \"\n    private-key: ''",
             "name-cert-verify: invalid host",
             "servername: invalid host",
             "name-cert-verify: []",
