@@ -5821,13 +5821,7 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
                 entries.retain(|entry| entry.key != key);
                 entries.push(OptionEntry {
                     key: key.into(),
-                    value: serde_json::Value::String(
-                        value.as_str().map(str::to_owned).unwrap_or_else(|| {
-                            serde_json::to_value(value)
-                                .map(|v| v.to_string())
-                                .unwrap_or_default()
-                        }),
-                    ),
+                    value: serde_json::to_value(value).ok()?,
                 });
             }
         }
