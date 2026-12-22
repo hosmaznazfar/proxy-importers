@@ -1506,3 +1506,15 @@ Explicit null nested option objects are retained as inert/default source values.
 ## Mihomo v1.19.34 AnyTLS password byte semantics — 2026-12-22
 
 Pinned source: [transport/anytls/client.go](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/transport/anytls/client.go). `NewClient` computes `sha256.Sum256([]byte(config.Password))` directly. It does not trim the password and does not return an error for an empty password. The importer retains a deliberate required/non-empty credential policy (missing/null/exact-empty values are rejected), but whitespace-only strings are valid non-empty source bytes and must be preserved unchanged. This distinction is importer policy versus constructor behavior; it must not be documented as an upstream whitespace rejection. Regression coverage verifies exact preservation and redacted Debug output. No server authentication is attempted.
+
+
+## Mihomo v1.19.34 nested TLS constructor defaults — 2026-12-22
+
+Pinned source evidence:
+
+- [`adapter/outbound/anytls.go`](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/anytls.go): `AnyTLSOption` has no `tls` field; AnyTLS creates a TLS config unconditionally. Any importer-retained `tls` key is opaque source data and must not act as a VLESS/VMess TLS enable switch.
+- [`adapter/outbound/restls.go`](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/restls.go): the options parser returns inactive only when password, version hint and script are all exactly empty; otherwise it calls `NewRestlsConfig`.
+- [`transport/restls/restls.go`](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/transport/restls/restls.go): the constructor delegates to `restls-client-go`; password emptiness is not rejected by the Mihomo wrapper.
+- [`adapter/outbound/shadowtls.go`](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/shadowtls.go) and [`transport/shadowtls/client.go`](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/transport/shadowtls/client.go): ShadowTLS options are inactive only when both password and version are zero/empty; `NewConfig` defaults version zero to v2 and validates the version range without requiring a password.
+
+Regression expectations must therefore accept ResTLS with `version-hint: tls13` and an empty password, and ShadowTLS with `version: 2` and an empty password. They must still reject active ResTLS without a valid version hint, invalid ShadowTLS versions, malformed scripts, and security modes when VLESS TLS is disabled. AnyTLS `tls` values are preserved but do not participate in TLS activation.
