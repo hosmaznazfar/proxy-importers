@@ -1552,3 +1552,19 @@ The tagged `ShadowSocksOption` embeds `BasicOption` and declares `name`, `server
 The tagged cipher registry exposes AEAD and stream families, maps legacy/common spellings to canonical names, uppercases the requested cipher before lookup, and has a DUMMY implementation. The importer must derive its exact allowlist from the pinned registry/aliases rather than a generic Shadowsocks list. Cipher construction/credential derivation and network handshakes remain outside importer scope.
 
 Plugin option structs and constructor defaults are deliberately split into M10. M6 already audited v2ray-plugin and gost-plugin; M10 must cover the remaining plugin families and cross-plugin activation semantics without duplicating completed work.
+
+## Mihomo v1.19.34 Shadowsocks outbound — M9
+
+Pinned source:
+- Mihomo adapter/outbound/shadowsocks.go: ShadowSocksOption, NewShadowSocks, UDP-over-TCP defaults and plugin dispatch.
+- Mihomo go.mod: selects github.com/metacubex/sing-shadowsocks2 v0.2.8.
+- sing-shadowsocks2 v0.2.8 cipher registry: cipher/method_registry.go, shadowaead/method.go, shadowaead_2022/method.go, and shadowstream/method.go register the exact accepted method names. Registry lookup is exact/case-sensitive; the old Mihomo transport/shadowsocks/core/PickCipher registry is not the constructor used by this outbound.
+
+M9 implementation currently validates the complete registered method-name set, rejects case/unknown-method mismatches, validates optional UDP/UOT scalar shapes, and preserves whitespace-only non-empty passwords. The UOT constructor accepts its current and legacy constants, maps zero to the legacy value, and rejects other integers; the exact numeric constants still need to be traced from the pinned sing v0.5.9 dependency before importer validation is tightened. Plugin schemas remain M10. No native validator or cipher instantiation is performed by the importer.
+
+
+### Mihomo M9 implementation progress — Shadowsocks core (2026-12-22)
+
+The first M9 implementation slice is now on main. The importer validates the Shadowsocks cipher against the exact case-sensitive method registry compiled into Mihomo v1.19.34 through github.com/metacubex/sing-shadowsocks2 v0.2.8: classic AEAD, stream, and 2022 methods are represented, including the registry's less-common methods. It also checks the YAML scalar types for udp, udp-over-tcp, and udp-over-tcp-version. Passwords are checked for exact emptiness rather than trimmed emptiness, so whitespace-only source passwords are preserved as bytes.
+
+Implementation commit: 3c2dba7f; regression commit: 103d33d6. The regression covers every registered method name, case/unknown-method rejection, malformed optional flag types, and whitespace-password preservation. This is importer-side schema validation only: it does not instantiate cipher methods, derive keys, validate a server, or perform a handshake. The exact UOT version-value/default parity, BasicOption field audit, plugin-specific behavior and native Mihomo validation remain open; they are not claimed complete by this slice. Maintainer local test execution is pending.
