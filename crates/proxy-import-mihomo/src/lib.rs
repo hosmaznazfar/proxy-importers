@@ -2995,6 +2995,43 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_reality_null_fields_use_zero_defaults() {
+        let inert_null_fields = r#"proxies:
+  - name: reality-null-defaults
+    type: vless
+    server: reality.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    tls: true
+    reality-opts:
+      public-key: null
+      short-id: null
+      servername: null
+      support-x25519mlkem768: null
+"#;
+        let parsed = parse_profile_detailed(inert_null_fields).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
+        let active_null_fields = r#"proxies:
+  - name: reality-active-null-defaults
+    type: vless
+    server: reality.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    tls: true
+    reality-opts:
+      public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+      short-id: null
+      servername: null
+      support-x25519mlkem768: null
+"#;
+        let parsed = parse_profile_detailed(active_null_fields).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+    }
+
+    #[test]
     fn mihomo_amnezia_wireguard_options_are_versioned_and_typed() {
         let disabled = r#"proxies:
   - name: wg-awg-disabled
