@@ -6620,6 +6620,103 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_hysteria_hysteria2_and_tuic_fields_follow_constructor_contracts() {
+        let hysteria = r#"proxies:
+  - name: hysteria
+    type: hysteria
+    server: hysteria.fixture.invalid
+    port: 443
+    up: 10 Mbps
+    down: 50 Mbps
+    auth-str: synthetic-auth
+    protocol: udp
+    obfs-protocol: wechat-video
+    hop-interval: 15
+    alpn: [hysteria]
+"#;
+        let parsed = parse_profile_detailed(hysteria).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty(), "{:?}", parsed.skipped);
+        assert_eq!(
+            parsed.nodes[0].secret.as_ref().map(SecretString::expose),
+            Some("synthetic-auth")
+        );
+        assert_eq!(
+            parsed.nodes[0].option("protocol"),
+            Some(&serde_json::json!("udp"))
+        );
+
+        let hysteria2 = r#"proxies:
+  - name: hysteria2
+    type: hysteria2
+    server: hysteria2.fixture.invalid
+    port: 443
+    ports: 20000-20010
+    password: synthetic-password
+    obfs: salamander
+    obfs-password: synthetic-obfs-password
+    hop-interval: 5-10
+    alpn: [h3]
+    udp-mtu: 1200
+    handshake-timeout: 10
+    bbr-profile: standard
+"#;
+        let parsed = parse_profile_detailed(hysteria2).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty(), "{:?}", parsed.skipped);
+        assert_eq!(
+            parsed.nodes[0].secret.as_ref().map(SecretString::expose),
+            Some("synthetic-password")
+        );
+        assert_eq!(
+            parsed.nodes[0].option("obfs"),
+            Some(&serde_json::json!("salamander"))
+        );
+
+        let tuic = r#"proxies:
+  - name: tuic-token
+    type: tuic
+    server: tuic.fixture.invalid
+    port: 443
+    token: synthetic-token
+    udp-relay-mode: native
+    congestion-controller: bbr
+    disable-sni: false
+    udp-over-stream: true
+    udp-over-stream-version: 2
+    alpn: [h3]
+"#;
+        let parsed = parse_profile_detailed(tuic).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty(), "{:?}", parsed.skipped);
+        assert_eq!(
+            parsed.nodes[0].identity.as_ref().map(SecretString::expose),
+            Some("synthetic-token")
+        );
+        assert_eq!(
+            parsed.nodes[0].option("udp_relay_mode"),
+            Some(&serde_json::json!("native"))
+        );
+        assert_eq!(
+            parsed.nodes[0].option("udp_over_stream"),
+            Some(&serde_json::json!(true))
+        );
+
+        for (kind, fields) in [
+            ("hysteria", "up: 10 Mbps\n    down: 50 Mbps\n    auth: not-base64!\n"),
+            ("hysteria2", "password: synthetic-password\n    obfs: salamander\n"),
+            ("tuic", "token: synthetic-token\n    uuid: synthetic-uuid\n"),
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-{kind}\n    type: {kind}\n    server: fixture.invalid\n    port: 443\n    {fields}"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{kind}");
+            assert_eq!(parsed.skipped.len(), 1, "{kind}");
+        }
+    }
+
+    #[test]
     fn mihomo_trusttunnel_quic_and_reuse_options_are_typed_and_preserved() {
         let valid = r#"proxies:
   - name: trusttunnel-quic
