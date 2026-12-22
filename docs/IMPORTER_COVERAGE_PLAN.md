@@ -3106,3 +3106,14 @@ The first implementation batch must start with source review, not assumptions fr
 - Do not mark a batch verified based on code review or an agent's report alone. Record maintainer-reported checks accurately and distinguish them from independently observed output.
 - After each batch, wait for the maintainer's local test result before marking it passed and starting the next batch.
 - Do not begin sing-box, Xray, VPN-format expansion or mobile formats until M17 phase acceptance is complete.
+
+
+### M9 implementation checkpoint — partial slice landed (2026-12-22)
+
+- [x] Add strict, pinned cipher-method registry admission for Shadowsocks (classic AEAD, stream, and 2022 method names).
+- [x] Add regression coverage for all registered names, case sensitivity, unknown methods, optional UDP/UOT scalar types, and exact-empty versus whitespace-only password behavior.
+- [ ] Complete UOT version numeric/default parity after tracing the exact constants in the pinned sing v0.5.9 dependency.
+- [ ] Audit client-fingerprint, plugin activation boundaries and BasicOption/dialer fields in their assigned batches.
+- [ ] Maintainer local tests and formatting/Clippy/workspace verification; native Mihomo validation remains separate.
+
+Commits: 3c2dba7f (validator), 103d33d6 (regressions). This checkpoint is not M9 closure.
