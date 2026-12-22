@@ -313,11 +313,16 @@ fn mihomo_plugin_option(v: &Value) -> Option<OptionEntry> {
             if !options.keys().all(|key| key.as_str().is_some_and(|key| ALLOWED.contains(&key))) {
                 return None;
             }
-            let host = options.get(Value::String("host".into()))?.as_str()?;
+            let host = options.get(Value::String("host".into())).and_then(Value::as_str).unwrap_or_default();
             let password = options.get(Value::String("password".into())).and_then(Value::as_str).unwrap_or_default();
-            let version = options.get(Value::String("version".into())).and_then(Value::as_i64).unwrap_or(2);
+            let version = match options.get("version") {
+                None | Some(Value::Null) => 2,
+                Some(Value::Number(number)) => number.as_i64()?,
+                Some(Value::String(value)) => value.parse::<i64>().ok()?,
+                _ => return None,
+            };
             let unsafe_atom = |value: &str| value.chars().any(|ch| ch.is_control() || ch == ';' || ch == '\\');
-            if host.is_empty() || unsafe_atom(host) || unsafe_atom(password) || !(1..=3).contains(&version) {
+            if unsafe_atom(host) || unsafe_atom(password) || !(1..=3).contains(&version) {
                 return None;
             }
             for key in ["fingerprint", "certificate", "private-key", "name-cert-verify"] {
@@ -342,7 +347,11 @@ fn mihomo_plugin_option(v: &Value) -> Option<OptionEntry> {
                     return None;
                 }
             }
-            let mut value = format!("shadow-tls;host={host};version={version}");
+            let mut value = "shadow-tls".to_owned();
+            if !host.is_empty() {
+                value.push_str(&format!(";host={host}"));
+            }
+            value.push_str(&format!(";version={version}"));
             if !password.is_empty() {
                 value.push_str(&format!(";password={password}"));
             }
