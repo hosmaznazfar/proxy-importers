@@ -1214,7 +1214,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         if protocol != Protocol::Vless {
             return None;
         }
-        valid_xhttp_options(xhttp)?;
+        valid_xhttp_options(xhttp, v, tls_enabled)?;
         set_transport_type(&mut entries, protocol, "xhttp")?;
         push_string_option(&mut entries, "host", xhttp.get("host"));
         push_string_option(&mut entries, "path", xhttp.get("path"));
@@ -1347,7 +1347,7 @@ fn valid_ech_opts(v: &Value) -> Option<()> {
 }
 
 fn valid_reality_opts(v: &Value) -> Option<()> {
-    let Some(reality) = v.get("reality-opts") else {
+    let Some(reality) = v.get("reality-opts").filter(|value| !value.is_null()) else {
         return Some(());
     };
     if !optional_string(reality.get("public-key"))
@@ -3927,7 +3927,7 @@ fn valid_openvpn_fields(v: &Value) -> Option<()> {
 
 fn valid_xhttp_headers(value: Option<&Value>) -> bool {
     value.is_none_or(|value| {
-        value.as_mapping().is_some_and(|headers| {
+        value.is_null() || value.as_mapping().is_some_and(|headers| {
             headers.iter().all(|(key, value)| {
                 key.as_str()
                     .is_some_and(|name| !name.is_empty() && !name.chars().any(char::is_control))
@@ -4076,7 +4076,33 @@ fn valid_xhttp_reuse_settings(value: &Value) -> Option<()> {
     Some(())
 }
 
-fn valid_xhttp_download_settings(value: &Value) -> Option<()> {
+fn effective_tls_value<'a>(
+    override_value: Option<&'a Value>,
+    parent_value: Option<&'a Value>,
+) -> Option<Option<&'a Value>> {
+    Some(
+        override_value
+            .filter(|value| !value.is_null())
+            .or_else(|| parent_value.filter(|value| !value.is_null())),
+    )
+}
+
+fn effective_tls_string<'a>(
+    override_value: Option<&'a Value>,
+    parent_value: Option<&'a Value>,
+) -> Option<Option<&'a str>> {
+    match effective_tls_value(override_value, parent_value)? {
+        Some(Value::String(value)) => Some(Some(value)),
+        None => Some(None),
+        _ => None,
+    }
+}
+
+fn valid_xhttp_download_settings(
+    value: &Value,
+    parent: &Value,
+    parent_tls_enabled: bool,
+) -> Option<()> {
     if value.is_null() {
         return Some(());
     }
@@ -4086,7 +4112,6 @@ fn valid_xhttp_download_settings(value: &Value) -> Option<()> {
             "path",
             "host",
             "headers",
-            "max-receive-buffer-per-stream",
             "reuse-settings",
             "server",
             "port",
@@ -4117,42 +4142,63 @@ fn valid_xhttp_download_settings(value: &Value) -> Option<()> {
         "certificate",
         "private-key",
         "servername",
-        "client-fingerprint",
     ] {
-        if value.get(key).is_some_and(|item| {
-            !item.is_string()
-                && !(
-                    (key == "fingerprint" || key == "certificate" || key == "private-key")
-                        && item.is_null()
-                )
-                && !(key == "client-fingerprint"
-                    && (item.is_null()
-                        || item.as_u64() == Some(360)
-                        || item.as_f64() == Some(360.0)))
-        }) {
+        if value
+            .get(key)
+            .is_some_and(|item| !item.is_null() && !item.is_string())
+        {
             return None;
         }
     }
-    let download_tls_enabled = value.get("tls").and_then(Value::as_bool) == Some(true);
-    if (download_tls_enabled
-        && (!valid_tls_certificate_fingerprint(value.get("fingerprint"))
-            || !valid_client_fingerprint_value(value.get("client-fingerprint"))
-            || valid_client_certificate_pair(value).is_none()))
-        || value
-        .get("max-receive-buffer-per-stream")
-        .is_some_and(|item| item.as_u64().is_none_or(|number| number > i32::MAX as u64))
-        || value.get("port").is_some_and(|item| {
+    if value.get("client-fingerprint").is_some_and(|item| {
+        !item.is_null()
+            && !item.is_string()
+            && item.as_u64() != Some(360)
+            && item.as_f64() != Some(360.0)
+    }) {
+        return None;
+    }
+
+    let download_tls_enabled = match value.get("tls") {
+        Some(Value::Bool(enabled)) => *enabled,
+        Some(Value::Null) | None => parent_tls_enabled,
+        _ => return None,
+    };
+    let effective_fingerprint =
+        effective_tls_value(value.get("fingerprint"), parent.get("fingerprint"))?;
+    let effective_client_fingerprint = effective_tls_value(
+        value.get("client-fingerprint"),
+        parent.get("client-fingerprint"),
+    )?;
+    let effective_certificate =
+        effective_tls_string(value.get("certificate"), parent.get("certificate"))?;
+    let effective_private_key =
+        effective_tls_string(value.get("private-key"), parent.get("private-key"))?;
+
+    if download_tls_enabled
+        && (!valid_tls_certificate_fingerprint(effective_fingerprint)
+            || !valid_client_fingerprint_value(effective_client_fingerprint)
+            || effective_certificate.is_some_and(|certificate| !certificate.is_empty())
+                != effective_private_key.is_some_and(|private_key| !private_key.is_empty()))
+    {
+        return None;
+    }
+
+    if value
+        .get("port")
+        .filter(|item| !item.is_null())
+        .is_some_and(|item| {
             item.as_i64()
                 .is_none_or(|port| !(1..=u16::MAX as i64).contains(&port))
         })
-        || value.get("tls").is_some_and(|item| !item.is_bool())
         || value
             .get("skip-cert-verify")
-            .is_some_and(|item| !item.is_bool())
+            .is_some_and(|item| !item.is_null() && !item.is_bool())
         || value.get("alpn").is_some_and(|item| {
-            !item
-                .as_sequence()
-                .is_some_and(|values| values.iter().all(Value::is_string))
+            !item.is_null()
+                && !item
+                    .as_sequence()
+                    .is_some_and(|values| values.iter().all(Value::is_string))
         })
         || !valid_xhttp_headers(value.get("headers"))
     {
@@ -4160,7 +4206,7 @@ fn valid_xhttp_download_settings(value: &Value) -> Option<()> {
     }
     valid_ech_opts(value)?;
     valid_reality_opts(value)?;
-    if let Some(reuse) = value.get("reuse-settings") {
+    if let Some(reuse) = value.get("reuse-settings").filter(|item| !item.is_null()) {
         valid_xhttp_reuse_settings(reuse)?;
     }
     for key in [
@@ -4170,14 +4216,17 @@ fn valid_xhttp_download_settings(value: &Value) -> Option<()> {
         "jls-opts",
         "reality-opts",
     ] {
-        if value.get(key).is_some_and(|item| !item.is_mapping()) {
+        if value
+            .get(key)
+            .is_some_and(|item| !item.is_null() && !item.is_mapping())
+        {
             return None;
         }
     }
     Some(())
 }
 
-fn valid_xhttp_options(value: &Value) -> Option<()> {
+fn valid_xhttp_options(value: &Value, parent: &Value, parent_tls_enabled: bool) -> Option<()> {
     if !has_only_keys(
         value,
         &[
@@ -4329,7 +4378,7 @@ fn valid_xhttp_options(value: &Value) -> Option<()> {
         valid_xhttp_reuse_settings(reuse)?;
     }
     if let Some(download) = value.get("download-settings") {
-        valid_xhttp_download_settings(download)?;
+        valid_xhttp_download_settings(download, parent, parent_tls_enabled)?;
     }
     Some(())
 }
