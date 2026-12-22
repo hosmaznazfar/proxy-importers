@@ -1205,7 +1205,7 @@ mod tests {
             "realm-opts: { enable: \"true\" }",
             "realm-opts: { stun-servers: [123] }",
             "realm-opts: { alpn: h2 }",
-            "realm-opts: { certificate: synthetic-cert }",
+            "realm-opts: { enable: true, certificate: synthetic-cert }",
             "realm-opts: { unexpected: true }",
             "obfs: unknown",
             "obfs: gecko",
