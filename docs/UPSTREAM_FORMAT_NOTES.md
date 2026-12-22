@@ -1426,3 +1426,6 @@ VMess security-mode activation correction — 2026-12-22: pinned `NewVmess` coun
 
 
 TLSMirror empty ALPN-list regression — 2026-12-22: an empty `[]string` is the explicit no-ALPN configuration and uses the runtime's HTTP/1.1 fallback. Added a nonempty traffic-generator test for `alpn: []` alongside null/absent ALPN and invalid explicit empty-string IDs. Commit: `ddf3fa24`. Maintainer verification pending.
+
+
+TLSMirror hostname validation follow-up — 2026-12-22: the earlier shared host-header predicate rejected whitespace and malformed port/IPv6 syntax but did not validate DNS label boundaries. TLSMirror now additionally checks nonempty labels, 63-byte label and 253-byte hostname bounds, alphanumeric label boundaries, and alphanumeric/hyphen contents while retaining IPv4, bracketed IPv6 and Unicode IDN labels. Added malformed-label regressions. Commits: `9eb91875`, `bc533ca8`. Maintainer verification pending.
