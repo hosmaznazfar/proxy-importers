@@ -5225,7 +5225,9 @@ mod tests {
             Some("synthetic-client")
         );
         assert_eq!(
-            parsed.nodes[0].option("idle_session_check_interval"),
+            parsed.nodes[0]
+                .option("idle_session_check_interval")
+                .and_then(serde_json::Value::as_str),
             Some("30")
         );
 
