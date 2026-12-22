@@ -935,3 +935,6 @@ The authoritative dispatch list is the `switch proxyType` in [adapter/parser.go 
 The pinned parser does not register `shadowsocks`, `hy2`, or `socks` as type aliases; importer acceptance was removed for these names. The canonical types are `ss`, `hysteria2`, and `socks5`. The upstream switch is also case-sensitive; the importer no longer lowercases type names, and uppercase spellings are rejected. Types absent from the switch—including Naive, Juicity, OpenConnect, standalone ShadowTLS, AmneziaWG, DNSTT, VayDNS, MasterDNS, ping-tunnel and chain labels—are not claimed as supported by this Mihomo version.
 
 This registry table is distinct from the shared model's protocol enum, other runtime cores' registries, and share-link URI schemes. Registration alone does not mean a type is a standalone importable node.
+
+
+**M14 verification:** maintainer reports the focused Mihomo tests, workspace all-target/all-feature tests, formatting, and warning-denied workspace Clippy passed after the final lint correction (2026-12-22). M14 is maintainer-verified; M15–M17 remain pending campaign verification.
