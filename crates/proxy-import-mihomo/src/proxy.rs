@@ -5296,7 +5296,7 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
     {
         return None;
     }
-    let p = match v.get("type")?.as_str()?.to_ascii_lowercase().as_str() {
+    let p = match v.get("type")?.as_str()? {
         "vless" => Protocol::Vless,
         "vmess" => Protocol::Vmess,
         "trojan" => Protocol::Trojan,
