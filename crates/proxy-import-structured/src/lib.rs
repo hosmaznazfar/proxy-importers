@@ -737,6 +737,131 @@ fn sip008_profile_metadata(input: &str) -> Option<proxy_import_model::ImportedPr
     })
 }
 
+#[cfg(feature = "sing-box-core")]
+pub struct SingBoxJsonImporter {
+    version: SingBoxVersion,
+}
+
+#[cfg(feature = "sing-box-core")]
+impl SingBoxJsonImporter {
+    pub const fn new(version: SingBoxVersion) -> Self {
+        Self { version }
+    }
+}
+
+#[cfg(feature = "sing-box-core")]
+impl Importer for SingBoxJsonImporter {
+    fn metadata(&self) -> ImporterMetadata {
+        ImporterMetadata {
+            id: "sing-box-json".into(),
+            display_name: "sing-box JSON".into(),
+            version: env!("CARGO_PKG_VERSION").into(),
+            extensions: vec!["json".into()],
+            mime_types: vec!["application/json".into()],
+            formats: vec!["sing-box".into()],
+        }
+    }
+
+    fn detect(&self, input: &ImportInput<'_>) -> DetectionResult {
+        let Ok(text) = input.text() else {
+            return DetectionResult::none();
+        };
+        let text = text.trim_start_matches('\u{feff}').trim_start();
+        if (text.starts_with('{') || text.starts_with('['))
+            && (text.contains("outbounds")
+                || text.contains("endpoints")
+                || text.contains("inbounds")
+                || text.contains("route")
+                || text.contains("\"dns\"")
+                || text.contains("experimental"))
+        {
+            DetectionResult::probable("sing-box")
+        } else {
+            DetectionResult::none()
+        }
+    }
+
+    fn import(
+        &self,
+        input: &ImportInput<'_>,
+        options: &ImportOptions,
+    ) -> Result<ImportDocument, ImportError> {
+        let text = input.text()?;
+        if options
+            .max_input_bytes
+            .is_some_and(|maximum| input.bytes.len() > maximum)
+        {
+            return Err(ImportError::ResourceLimitExceeded(
+                "input exceeds the configured size limit".into(),
+            ));
+        }
+        let parsed = parse_profile_detailed_with_singbox_version(text, self.version).map_err(
+            |error| match error {
+                ProfileError::ResourceLimitExceeded => ImportError::ResourceLimitExceeded(
+                    "sing-box profile exceeds importer resource limits".into(),
+                ),
+                ProfileError::InvalidJson => {
+                    ImportError::InvalidInput("sing-box JSON profile could not be parsed".into())
+                }
+                ProfileError::MissingOutbounds => ImportError::InvalidInput(
+                    "sing-box profile contains no outbound entries".into(),
+                ),
+                ProfileError::InvalidProfileSection => ImportError::InvalidInput(
+                    "sing-box profile section is malformed or exceeds importer limits".into(),
+                ),
+                ProfileError::UnsupportedSingBoxVersion => ImportError::InvalidInput(
+                    "the requested sing-box schema version is not enabled in this build".into(),
+                ),
+            },
+        )?;
+        let mut document = ImportDocument {
+            source: Some(proxy_import_model::ImportSource {
+                importer_id: "sing-box-json".into(),
+                format: "sing-box".into(),
+                format_version: None,
+                display_name: input.name.map(str::to_owned),
+            }),
+            ..ImportDocument::default()
+        };
+        document.nodes = parsed.nodes;
+        if let Some(profile) = singbox_profile_metadata(text) {
+            for section in profile.sections["sing-box"].fields.keys() {
+                let reason = match section.as_str() {
+                    "endpoints" => "sing-box endpoint objects were archived as profile data; they are not standalone proxy nodes",
+                    "inbounds" => "sing-box inbound objects were archived as profile data; they are not standalone proxy nodes",
+                    "route" => "sing-box route settings were archived as profile data; routing rules are not activated",
+                    "dns" => "sing-box DNS settings were archived as profile data; DNS configuration is not activated",
+                    "experimental" => "sing-box experimental settings were archived as profile data; experimental features are not activated",
+                    _ => "sing-box profile section was archived without runtime activation",
+                };
+                document.report.skipped.push(SkippedEntry {
+                    location: Some(ImportLocation {
+                        entry: None,
+                        path: Some(section.clone()),
+                        label: None,
+                    }),
+                    reason: reason.into(),
+                });
+            }
+            document.profile = Some(profile);
+        }
+        for skipped in parsed.skipped {
+            document.report.skipped.push(SkippedEntry {
+                location: Some(ImportLocation {
+                    entry: Some(skipped.index),
+                    path: Some(format!("outbounds[{}]", skipped.index - 1)),
+                    label: None,
+                }),
+                reason: skipped.reason.into(),
+            });
+        }
+        document.report.imported_entries = document.nodes.len();
+        document.report.rejected_entries = document.report.skipped.len();
+        report_nodes(&document.nodes, &mut document.report, "sing-box-json");
+        Ok(document)
+    }
+}
+
 pub struct StructuredJsonImporter;
 impl Importer for StructuredJsonImporter {
     fn metadata(&self) -> ImporterMetadata {
