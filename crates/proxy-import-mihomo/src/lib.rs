@@ -2271,21 +2271,19 @@ mod tests {
         );
         assert_eq!(parsed.nodes[1].secret, None);
 
-        // The constructor ignores HTTP UDP because HttpOption has no UDP field;
-        // it remains opaque source data rather than enabling UDP support.
+        // HttpOption does not declare UDP. The pinned structure decoder
+        // rejects unknown fields, so the importer must not archive it as if
+        // the native parser would accept it.
         let http_udp = r#"proxies:
-  - name: http-opaque-udp
+  - name: http-unsupported-udp
     type: http
     server: http.fixture.invalid
     port: 8080
     udp: true
 "#;
         let parsed = parse_profile_detailed(http_udp).unwrap();
-        assert_eq!(parsed.nodes.len(), 1);
-        assert_eq!(
-            parsed.nodes[0].option("udp"),
-            Some(&serde_json::json!(true))
-        );
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
     }
 
     #[test]
