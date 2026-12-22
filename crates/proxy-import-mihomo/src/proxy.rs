@@ -1397,6 +1397,167 @@ fn valid_reality_opts(v: &Value) -> Option<()> {
     Some(())
 }
 
+fn shadow_tls_options_active(options: Option<&Value>) -> bool {
+    let Some(options) = options.filter(|options| !options.is_null()) else {
+        return false;
+    };
+    options
+        .get("password")
+        .and_then(Value::as_str)
+        .is_some_and(|password| !password.is_empty())
+        || options.get("version").is_some_and(|version| match version {
+            Value::Null => false,
+            Value::Number(number) => {
+                number.as_i64().is_some_and(|version| version != 0)
+                    || number.as_u64().is_some_and(|version| version != 0)
+            }
+            Value::String(version) => !matches!(version.as_str(), "" | "0"),
+            Value::Bool(value) => *value,
+            _ => true,
+        })
+}
+
+fn restls_options_active(options: Option<&Value>) -> bool {
+    let Some(options) = options.filter(|options| !options.is_null()) else {
+        return false;
+    };
+    ["password", "version-hint", "restls-script"]
+        .into_iter()
+        .any(|key| {
+            options
+                .get(key)
+                .and_then(Value::as_str)
+                .is_some_and(|value| !value.is_empty())
+        })
+}
+
+fn jls_options_active(options: Option<&Value>) -> bool {
+    let Some(options) = options.filter(|options| !options.is_null()) else {
+        return false;
+    };
+    ["username", "password"].into_iter().any(|key| {
+        options
+            .get(key)
+            .and_then(Value::as_str)
+            .is_some_and(|value| !value.is_empty())
+    })
+}
+
+fn reality_options_active(options: Option<&Value>) -> bool {
+    options
+        .filter(|options| !options.is_null())
+        .and_then(|options| options.get("public-key"))
+        .and_then(Value::as_str)
+        .is_some_and(|key| !key.is_empty())
+}
+
+fn tlsmirror_options_active(options: Option<&Value>) -> bool {
+    options
+        .filter(|options| !options.is_null())
+        .and_then(|options| options.get("primary-key"))
+        .and_then(Value::as_str)
+        .is_some_and(|key| !key.is_empty())
+}
+
+fn valid_shadow_tls_options(value: &Value) -> Option<()> {
+    if value.is_null() {
+        return Some(());
+    }
+    if !has_only_keys(value, &["version", "password"])
+        || value.as_mapping().is_none()
+        || value
+            .get("password")
+            .is_some_and(|password| !password.is_null() && !password.is_string())
+    {
+        return None;
+    }
+    let version_valid = value.get("version").is_none_or(|version| {
+        version.is_null()
+            || matches!(version.as_u64(), Some(0..=3))
+            || version.as_str().is_some_and(|version| {
+                matches!(version, "0" | "1" | "2" | "3" | "v1" | "v2" | "v3")
+            })
+    });
+    if !version_valid {
+        return None;
+    }
+    if shadow_tls_options_active(Some(value))
+        && value
+            .get("password")
+            .and_then(Value::as_str)
+            .is_none_or(|password| password.trim().is_empty())
+    {
+        return None;
+    }
+    Some(())
+}
+
+fn valid_restls_options(value: &Value) -> Option<()> {
+    if value.is_null() {
+        return Some(());
+    }
+    if !has_only_keys(value, &["password", "version-hint", "restls-script"])
+        || value.as_mapping().is_none()
+        || ["password", "version-hint", "restls-script"]
+            .into_iter()
+            .any(|key| {
+                value
+                    .get(key)
+                    .is_some_and(|item| !item.is_null() && !item.is_string())
+            })
+    {
+        return None;
+    }
+    if restls_options_active(Some(value))
+        && (value
+            .get("password")
+            .and_then(Value::as_str)
+            .is_none_or(|password| password.trim().is_empty())
+            || value.get("version-hint").is_some_and(|hint| {
+                !hint.is_null()
+                    && hint
+                        .as_str()
+                        .is_none_or(|hint| !matches!(hint, "tls12" | "tls13"))
+            })
+            || value.get("restls-script").is_some_and(|script| {
+                !script.is_null()
+                    && script.as_str().is_none_or(|script| {
+                        script.len() > 4096 || script.chars().any(char::is_control)
+                    })
+            }))
+    {
+        return None;
+    }
+    Some(())
+}
+
+fn valid_jls_options(value: &Value) -> Option<()> {
+    if value.is_null() {
+        return Some(());
+    }
+    if !has_only_keys(value, &["username", "password"])
+        || value.as_mapping().is_none()
+        || ["username", "password"].into_iter().any(|key| {
+            value
+                .get(key)
+                .is_some_and(|item| !item.is_null() && !item.is_string())
+        })
+    {
+        return None;
+    }
+    if jls_options_active(Some(value))
+        && ["username", "password"].into_iter().any(|key| {
+            value
+                .get(key)
+                .and_then(Value::as_str)
+                .is_none_or(|value| value.trim().is_empty())
+        })
+    {
+        return None;
+    }
+    Some(())
+}
+
 fn valid_hysteria2_realm_opts(v: &Value) -> Option<()> {
     let Some(realm) = v.get("realm-opts") else {
         return Some(());
