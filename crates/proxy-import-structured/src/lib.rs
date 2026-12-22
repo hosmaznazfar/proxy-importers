@@ -3913,10 +3913,10 @@ mod tests {
     #[cfg(not(feature = "sing-box-1-15"))]
     #[test]
     fn explicit_singbox_115_schema_requires_its_feature() {
-        assert_eq!(
+        assert!(matches!(
             parse_profile_detailed_with_singbox_version("{}", SingBoxVersion::V1_15_0Beta4),
             Err(ProfileError::UnsupportedSingBoxVersion)
-        );
+        ));
     }
 
 }
