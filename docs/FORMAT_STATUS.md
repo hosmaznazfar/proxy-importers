@@ -937,3 +937,14 @@ M11 follow-up commits — 2026-12-22: `aa37a239` fixes the SSR credential match-
 
 
 M11 null UDP fixture correction (2026-12-22): the maintainer's first run exposed an overbroad test assumption. The pinned SSR field is a Go bool and the importer decoder does not admit explicit YAML null for `udp`; null parameter strings remain accepted as zero-value strings. The fixture now tests null protocol/obfs parameters with UDP omitted, and separately expects `udp: null` to be skipped. This is a decoder admission distinction, not a change to the SSR constructor. Regression correction: `cc702625`. Maintainer rerun pending.
+
+
+## Mihomo M11 maintainer verification — 2026-12-22
+
+The maintainer reports the corrected SSR focused regression passed after the final fixture corrections. M11 is accepted for importer implementation and local verification. This covers the v1.19.34 SSR cipher/protocol/obfs registries, constructor defaults, parameter preservation, typed UDP handling and secret redaction. Native Mihomo differential validation remains unverified and is still reserved for M17.
+
+## Mihomo M12 — SOCKS5 and HTTP(S) outbound audit opened — 2026-12-22
+
+M12 is pinned to Mihomo v1.19.34. The source baseline is recorded in `IMPORTER_COVERAGE_PLAN.md` and `UPSTREAM_FORMAT_NOTES.md`. The audit distinguishes SOCKS5's username-triggered RFC 1929 authentication and UDP option from HTTP's two-nonempty-credential Basic authentication, HTTP-only SNI and string-map CONNECT headers. Both constructors gate TLS configuration on their tls bool; SOCKS5 defaults TLS ServerName to server, while HTTP allows explicit SNI with server fallback. SOCKS5 UDP ASSOCIATE resolves unresolved destination names locally; HTTP declares no UDP field. Shared BasicOption/dialer behavior remains assigned to M14.
+
+Implementation and regression work are pending. Native Mihomo validation remains separate under M17; no authentication, TLS handshake, UDP relay or DNS operation is performed by the importer.
