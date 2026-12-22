@@ -1634,3 +1634,18 @@ M12 TLS clarification: both option structs' `fingerprint` field is passed to `ca
 
 
 M12 importer type-policy note: Mihomo's generic weak string decoder can coerce numeric username/password/SNI/certificate/key and HTTP header map values to strings. This importer intentionally requires canonical YAML strings for credentials, TLS names/material and header names/values rather than silently converting numbers into secrets or wire headers. Boolean fields retain the constructor decoder's bool/integer compatibility and are normalized to booleans. This is a deliberate stricter importer admission policy, not a claim that Mihomo's decoder rejects numeric strings or numbers for string-typed fields.
+
+
+## Mihomo v1.19.34 shared BasicOption / dialer notes — M14
+
+Pinned source: adapter/outbound/base.go and common/structure/structure.go.
+
+- BasicOption YAML fields: tfo (bool), mptcp (bool), interface-name (string), routing-mark (int), ip-version (constant.DNSPrefer), dialer-proxy (string).
+- Internal-only fields excluded from YAML decoding: DialerForAPI, TunnelForAPI and ProviderName.
+- BaseOption receives Name, Addr, Type, ProviderName, UDP and shared socket/dial preferences. Name/provider/address/UDP semantics must be checked at each outbound constructor and source integration boundary.
+- Base.DialOptions appends interface binding only for non-empty interface; routing mark only when nonzero; IP stack preference for IPv4-only, IPv6-only, IPv4-prefer or IPv6-prefer; TFO/MPTCP only when true. Dual-stack/default adds no explicit preference.
+- BasicOption.NewDialer gives DialerForAPI precedence; otherwise a non-empty DialerProxy selects proxydialer.NewByName with the internal tunnel; otherwise dialer.NewDialer is used. Importers preserve the reference and never resolve or activate it.
+- structure.Decoder ignores nil values, weakly converts integer/unsigned/float/string inputs for Go int, weakly converts integer/unsigned values for bool, weakly converts numeric scalars to strings, and invokes TextUnmarshaler before ordinary kind decoding. DNSPrefer.UnmarshalText lowercases recognized values; unknown text falls back to DualStack. The importer intentionally rejects unknown IP-version strings rather than silently changing the requested preference, but now accepts case variants of recognized strings.
+- Importer strictness may remain narrower than Mihomo's weak decoder where coercion would be surprising or unsafe, but every such divergence must be deliberate, tested and documented rather than mistaken for upstream schema rejection.
+
+M14-B1 implementation: case-insensitive validation for the five recognized IP-version values, preserving source spelling in OptionEntry; unknown/type cases remain rejected. Commits: 90d985a48e137992e74ccbe8ef26adfd74019b29, 0eb0bd9ddf00caa084b633c5144fc292630d22d1. Maintainer verification pending.
