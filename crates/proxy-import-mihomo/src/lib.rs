@@ -2516,7 +2516,7 @@ mod tests {
         let parsed = parse_profile_detailed(null_udp).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
-        assert!(parsed.nodes[0].option("udp").is_none());
+        assert_eq!(parsed.nodes[0].option("udp"), Some(&serde_json::Value::Null));
 
         for (udp, expected) in [("false", false), ("true", true)] {
             let yaml = format!(
@@ -4405,7 +4405,7 @@ mod tests {
         let parsed = parse_profile_detailed(&null_dialer).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
-        assert!(parsed.nodes[0].option("dialer-proxy").is_none());
+        assert_eq!(parsed.nodes[0].option("dialer-proxy"), Some(&serde_json::Value::Null));
     }
 
     #[test]
@@ -4501,7 +4501,7 @@ mod tests {
         let parsed = parse_profile_detailed(&numeric).unwrap();
         assert_eq!(parsed.nodes.len(), 2);
         assert!(parsed.skipped.is_empty());
-        assert_eq!(parsed.nodes[0].option("udp"), Some(&serde_json::Value::Bool(true)));
+        assert_eq!(parsed.nodes[0].option("udp"), Some(&serde_json::json!(1)));
     }
 
     #[test]
