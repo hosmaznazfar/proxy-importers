@@ -734,3 +734,41 @@ HTTP Host override validation follow-up — 2026-12-22: nonempty `Host` values i
 
 
 XHTTP header Host validation compile correction — 2026-12-22: `valid_xhttp_headers` now binds each mapping key to a local `name` before checking its value. This keeps the case-insensitive Host-specific hostname validation inside the key's lexical scope and removes the unresolved-name compiler error. The regression fixture now includes a valid XHTTP Host override and the invalid-input set includes a Host value containing whitespace. Upstream schema remains pinned to Mihomo v1.19.34 `XHTTPOptions.Headers map[string]string` / `XHTTPDownloadSettings.Headers *map[string]string` in `adapter/outbound/vless.go`. Commits: `1ce1c6a4`, `1170fdda`. Maintainer verification pending.
+
+
+## Mihomo v1.19.34 AnyTLS outbound — batch 7
+
+Pinned to Mihomo v1.19.34 `adapter/outbound/anytls.go` (`AnyTLSOption`, `NewAnyTLS`), `shadowtls.go`, `restls.go`, `jls.go`, `ech.go`, `common/structure/structure.go`, and `transport/anytls/client.go` (checked 2026-12-22). Agent-run verification on 2026-12-22 passed focused AnyTLS tests (7), Mihomo crate tests (108), formatting, workspace all-targets/all-features tests, and warning-denied workspace Clippy. Native Mihomo validation was not run; maintainer verification remains pending. The audit corrected inert REALITY preservation and private-key retention for AnyTLS.
+
+| Check | Field / behavior | Importer disposition | Verification |
+|---|---|---|---|
+| M7-01 | Required password | Require non-whitespace string; reject missing/null/wrong type/whitespace-only | Agent-run 2026-12-22; maintainer pending |
+| M7-02 | Password preservation | Keep exact source string in `secret`; never trim; omit plaintext from options and diagnostics | Agent-run 2026-12-22; maintainer pending |
+| M7-03 | TLS baseline | AnyTLS TLS activation is inherent; an extraneous `tls` field never gates active TLS validation | Agent-run 2026-12-22; maintainer pending |
+| M7-04 | ALPN container | Accept absent/null or string sequence; reject scalar/mixed types | Agent-run 2026-12-22; maintainer pending |
+| M7-05 | ALPN empty/default | Preserve explicit `[]`; omit absent/null using shared source defaults | Agent-run 2026-12-22; maintainer pending |
+| M7-06 | ALPN element bounds | Cap at 32 entries and 255 bytes per element; reject controls; no invented allowlist | Agent-run 2026-12-22; maintainer pending |
+| M7-07 | SNI | Validate string/null hostname and preserve explicit source value | Agent-run 2026-12-22; maintainer pending |
+| M7-08 | ECH shape | Reuse pinned ECH schema validator and enable-gated config decoding; preserve object | Agent-run 2026-12-22; maintainer pending |
+| M7-09 | ECH query-server-name | Reuse hostname validation when DNS discovery is active; preserve source field | Agent-run 2026-12-22; maintainer pending |
+| M7-10 | ECH/TLS activation | ECH is validated in inherent AnyTLS TLS context regardless of `tls` field | Agent-run 2026-12-22; maintainer pending |
+| M7-11 | ShadowTLS options | Validate nested schema; inactive only when password empty and version zero; preserve active/inert object | Agent-run 2026-12-22; maintainer pending |
+| M7-12 | ResTLS options | Validate nested schema/version-hint/script bounds; active when any string nonempty; preserve object | Agent-run 2026-12-22; maintainer pending |
+| M7-13 | JLS options | Validate nested username/password schema; inactive only when both empty; preserve object | Agent-run 2026-12-22; maintainer pending |
+| M7-14 | Security-mode activation | Count only active ShadowTLS/ResTLS/JLS configurations; empty/null objects remain inert | Agent-run 2026-12-22; maintainer pending |
+| M7-15 | Security-mode exclusivity | Reject more than one active camouflage mode; accept single-mode combinations | Agent-run 2026-12-22; maintainer pending |
+| M7-16 | REALITY incompatibility | Reject active REALITY; accept and preserve empty/null/empty-public-key inert object without enabling REALITY | Agent-run 2026-12-22; maintainer pending |
+| M7-17 | Client fingerprint type | Require tagged string/null shape with pinned M5 weak 360 normalization | Agent-run 2026-12-22; maintainer pending |
+| M7-18 | Client fingerprint registry | Reuse exact v1.19.34 case-sensitive registry and `none`/empty omission behavior | Agent-run 2026-12-22; maintainer pending |
+| M7-19 | Certificate fingerprint type | Validate string/null and keep separate from client-fingerprint selector | Agent-run 2026-12-22; maintainer pending |
+| M7-20 | Certificate fingerprint semantics | Reuse SHA-256 pin decoder; validate as active because AnyTLS TLS is always active | Agent-run 2026-12-22; maintainer pending |
+| M7-21 | skip-cert-verify | Require boolean/null; project typed normalized insecure value and omit null default | Agent-run 2026-12-22; maintainer pending |
+| M7-22 | name-cert-verify | Validate bounded control-free hostname and preserve separately from SNI | Agent-run 2026-12-22; maintainer pending |
+| M7-23 | Client certificate | Require string/null source shape; preserve PEM/path as opaque sensitive option | Agent-run 2026-12-22; maintainer pending |
+| M7-24 | Private key | Require string/null source shape; retain PEM/path in normalized option entries | Agent-run 2026-12-22; maintainer pending |
+| M7-25 | Client certificate pairing | Enforce both-or-neither using exact byte nonemptiness; null/empty are unset, whitespace is provided | Agent-run 2026-12-22; maintainer pending |
+| M7-26 | UDP flag | Require boolean/null and preserve typed normalized option | Agent-run 2026-12-22; maintainer pending |
+| M7-27 | Client metadata | Require bounded control-free string (1,024 bytes) and preserve explicit empty versus absent | Agent-run 2026-12-22; maintainer pending |
+| M7-28 | Idle-session check interval | Validate signed Go-int input and safe nanosecond conversion; preserve zero and omit null default | Agent-run 2026-12-22; maintainer pending |
+| M7-29 | Idle-session timeout/minimum | Validate timeout signed duration and minimum count independently (0–4,096 safety bound); preserve zero/default; no cross-field constraint | Agent-run 2026-12-22; maintainer pending |
+| M7-30 | Disable-reuse and retention | Validate boolean/default behavior and preserve every accepted AnyTLS field without secret leakage | Agent-run 2026-12-22; maintainer pending |

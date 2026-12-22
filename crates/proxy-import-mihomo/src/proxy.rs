@@ -545,7 +545,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     if v.get("reality-opts").is_some()
         && !matches!(
             protocol,
-            Protocol::Vless | Protocol::Vmess | Protocol::Trojan
+            Protocol::Vless | Protocol::Vmess | Protocol::Trojan | Protocol::AnyTls
         )
     {
         return None;
@@ -783,7 +783,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         valid_mekya_options(mekya)?;
         push_option(&mut entries, "mekya_opts", mekya);
     }
-    if let Some(tls) = v.get("tls") {
+    if let Some(tls) = v.get("tls").filter(|_| protocol != Protocol::AnyTls) {
         match tls {
             Value::Bool(true) => entries.push(OptionEntry {
                 key: "security".into(),
@@ -838,7 +838,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
             _ => return None,
         }
     }
-    if !entries.iter().any(|entry| entry.key == "sni") {
+    if protocol != Protocol::AnyTls && !entries.iter().any(|entry| entry.key == "sni") {
         push_string_option(&mut entries, "sni", v.get("servername"));
     }
     if !entries.iter().any(|entry| entry.key == "alpn") {
@@ -1016,12 +1016,21 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         ),
         ("jls-opts", "jls_opts", &["username", "password"][..]),
     ] {
-        if let Some(options) = v.get(source).filter(|options| !options.is_null()) {
+        if let Some(options) = v.get(source) {
             if !matches!(
                 protocol,
                 Protocol::Vless | Protocol::Vmess | Protocol::Trojan | Protocol::AnyTls
-            ) || !has_only_keys(options, allowed)
-            {
+            ) {
+                return None;
+            }
+            if options.is_null() {
+                entries.push(OptionEntry {
+                    key: target.into(),
+                    value: JsonValue::Null,
+                });
+                continue;
+            }
+            if !has_only_keys(options, allowed) {
                 return None;
             }
             options.as_mapping()?;
@@ -1348,14 +1357,11 @@ fn shadow_tls_options_active(options: Option<&Value>) -> bool {
         .and_then(Value::as_str)
         .is_some_and(|password| !password.is_empty())
         || options.get("version").is_some_and(|version| match version {
-            Value::Null => false,
             Value::Number(number) => {
                 number.as_i64().is_some_and(|version| version != 0)
                     || number.as_u64().is_some_and(|version| version != 0)
             }
-            Value::String(version) => !matches!(version.as_str(), "" | "0"),
-            Value::Bool(value) => *value,
-            _ => true,
+            _ => false,
         })
 }
 
@@ -1414,24 +1420,72 @@ fn valid_shadow_tls_options(value: &Value) -> Option<()> {
         return None;
     }
     let version_valid = value.get("version").is_none_or(|version| {
-        version.is_null()
-            || matches!(version.as_u64(), Some(0..=3))
-            || version.as_str().is_some_and(|version| {
-                matches!(version, "0" | "1" | "2" | "3" | "v1" | "v2" | "v3")
-            })
+        version.is_null() || matches!(version.as_u64(), Some(0..=3))
     });
     if !version_valid {
         return None;
     }
-    if shadow_tls_options_active(Some(value))
-        && value
-            .get("password")
-            .and_then(Value::as_str)
-            .is_none_or(|password| password.trim().is_empty())
-    {
-        return None;
-    }
     Some(())
+}
+
+fn restls_integer(bytes: &[u8], index: &mut usize) -> Option<u32> {
+    let mut value = 0u32;
+    while let Some(byte) = bytes.get(*index).copied() {
+        if !byte.is_ascii_digit() {
+            break;
+        }
+        value = value.checked_mul(10)?.checked_add(u32::from(byte - b'0'))?;
+        if value > 32768 {
+            return None;
+        }
+        *index += 1;
+    }
+    Some(value)
+}
+
+// Mirrors restls-client-go v0.1.9 parseRecordScript after the importer's
+// source-size and control-character limits have been applied.
+fn valid_restls_script(script: &str) -> bool {
+    let compact = script.replace(' ', "");
+    for line in compact.split(',') {
+        if line.is_empty() {
+            continue;
+        }
+        let bytes = line.as_bytes();
+        let mut index = 0usize;
+        let Some(target) = restls_integer(bytes, &mut index) else {
+            return false;
+        };
+        if target > 32767 {
+            return false;
+        }
+        if index == bytes.len() {
+            continue;
+        }
+        if matches!(bytes[index], b'~' | b'?') {
+            index += 1;
+            let Some(random_range) = restls_integer(bytes, &mut index) else {
+                return false;
+            };
+            if random_range > 32767 || random_range + target > 32768 {
+                return false;
+            }
+            if index == bytes.len() {
+                continue;
+            }
+        }
+        if bytes[index] != b'<' {
+            return false;
+        }
+        index += 1;
+        let Some(responses) = restls_integer(bytes, &mut index) else {
+            return false;
+        };
+        if index != bytes.len() || responses >= 255 {
+            return false;
+        }
+    }
+    true
 }
 
 fn valid_restls_options(value: &Value) -> Option<()> {
@@ -1450,25 +1504,23 @@ fn valid_restls_options(value: &Value) -> Option<()> {
     {
         return None;
     }
-    if restls_options_active(Some(value))
-        && (value
-            .get("password")
-            .and_then(Value::as_str)
-            .is_none_or(|password| password.trim().is_empty())
-            || value.get("version-hint").is_some_and(|hint| {
-                !hint.is_null()
-                    && hint
-                        .as_str()
-                        .is_none_or(|hint| !matches!(hint, "tls12" | "tls13"))
-            })
-            || value.get("restls-script").is_some_and(|script| {
-                !script.is_null()
-                    && script.as_str().is_none_or(|script| {
-                        script.len() > 4096 || script.chars().any(char::is_control)
-                    })
-            }))
-    {
-        return None;
+    if restls_options_active(Some(value)) {
+        let hint = value.get("version-hint").and_then(Value::as_str);
+        if hint.is_none_or(|hint| {
+            !hint.eq_ignore_ascii_case("tls12") && !hint.eq_ignore_ascii_case("tls13")
+        }) {
+            return None;
+        }
+        if value.get("restls-script").is_some_and(|script| {
+            !script.is_null()
+                && script.as_str().is_none_or(|script| {
+                    script.len() > 4096
+                        || script.chars().any(char::is_control)
+                        || !valid_restls_script(script)
+                })
+        }) {
+            return None;
+        }
     }
     Some(())
 }
@@ -1492,7 +1544,7 @@ fn valid_jls_options(value: &Value) -> Option<()> {
             value
                 .get(key)
                 .and_then(Value::as_str)
-                .is_none_or(|value| value.trim().is_empty())
+                .is_none_or(str::is_empty)
         })
     {
         return None;
@@ -3385,8 +3437,8 @@ fn valid_anytls_fields(v: &Value) -> Option<()> {
     }
     if let Some(value) = v.get("min-idle-session").filter(|value| !value.is_null()) {
         let count = value
-            .as_u64()
-            .or_else(|| value.as_i64().and_then(|number| u64::try_from(number).ok()))?;
+            .as_i64()
+            .or_else(|| value.as_u64().and_then(|number| i64::try_from(number).ok()))?;
         if count > 4096 {
             return None;
         }
@@ -5047,6 +5099,7 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
             "cwnd",
             "handshake-timeout",
         ],
+        Protocol::AnyTls => &["private-key"],
         _ => &[],
     };
     for key in preserved_fields {
