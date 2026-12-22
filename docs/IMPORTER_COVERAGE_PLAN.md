@@ -3249,3 +3249,83 @@ M11 follow-up commits — 2026-12-22: `aa37a239` fixes the SSR credential match-
 
 
 M11 null UDP fixture correction (2026-12-22): the maintainer's first run exposed an overbroad test assumption. The pinned SSR field is a Go bool and the importer decoder does not admit explicit YAML null for `udp`; null parameter strings remain accepted as zero-value strings. The fixture now tests null protocol/obfs parameters with UDP omitted, and separately expects `udp: null` to be skipped. This is a decoder admission distinction, not a change to the SSR constructor. Regression correction: `cc702625`. Maintainer rerun pending.
+
+
+## Mihomo M12 source baseline — SOCKS5 and HTTP(S) outbound (2026-12-22)
+
+Pinned to MetaCubeX Mihomo tag `v1.19.34`.
+
+Primary source references:
+- [`adapter/outbound/socks5.go`](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/socks5.go) — `Socks5Option`, `NewSocks5`, stream/TLS handshake and UDP ASSOCIATE.
+- [`adapter/outbound/http.go`](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/http.go) — `HttpOption`, `NewHttp`, CONNECT request, headers and Basic authentication.
+- [`adapter/outbound/base.go`](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/base.go) — `BasicOption`, `BaseOption`, UDP support and dialer behavior.
+- [`common/structure/structure.go`](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/common/structure/structure.go) — weak scalar conversion and null behavior.
+
+### Constructor-derived behavior
+
+**SOCKS5** `Socks5Option` embeds `BasicOption` and declares name/server/port, username/password, TLS, UDP, skip-cert-verify, name-cert-verify, fingerprint, certificate and private-key. TLS is constructed only when `tls` is true; its default TLS ServerName is the server address, with no separate SNI field. The SOCKS authentication object is supplied only when username is nonempty; a password without username is ignored by the handshake. UDP support is the explicit Base UDP flag (zero-value false). UDP ASSOCIATE resolves an unresolved destination locally through `ResolveUDP`; this is not a source option that selects remote DNS.
+
+**HTTP** `HttpOption` embeds `BasicOption` and declares name/server/port, username/password, TLS, SNI, skip-cert-verify, name-cert-verify, fingerprint, certificate/private-key and `headers map[string]string`. TLS is constructed only when `tls` is true; SNI defaults to server and a nonempty explicit `sni` overrides it. The CONNECT request adds Basic Proxy-Authorization only when both username and password are nonempty. Custom headers are copied into the CONNECT request map and can override generated defaults, including Host/User-Agent/Proxy-Connection/Proxy-Authorization. HTTP does not declare or enable UDP support.
+
+**Shared decoder semantics:** null scalar values are ignored and leave Go zero values. Weakly typed string decoding accepts strings and numeric scalar inputs (integer/unsigned/float) but not booleans. Weak bool decoding accepts booleans and signed/unsigned integers, with every nonzero integer true; it does not accept numeric strings. A map field requires a mapping; each non-null value must decode to its declared string type (numeric values are weakly converted, null map values are decoder errors). These are decoder facts, not a requirement to weaken importer resource/security policy.
+
+**Credential distinction:** SOCKS5 username controls whether RFC 1929 credentials are sent; password alone has no effect. HTTP sends Basic authentication only if both username and password are nonempty. Do not normalize these two constructors to one shared credential rule. Preserve original secret bytes and ensure Debug/diagnostics do not reveal either field.
+
+**TLS distinction:** certificate/key, fingerprint, name-cert-verify and skip-cert-verify are decoded even when TLS is disabled, but the constructors only build/use the TLS config when `tls` is active. The importer must distinguish type/schema admission from active TLS semantic validation and must not claim a handshake or certificate validation.
+
+### M12 execution checklist — 50 checks
+
+1. Compare every SOCKS5 option field with the importer mapping.
+2. Compare every HTTP option field with the importer mapping.
+3. Confirm both embed the exact v1.19.34 `BasicOption`.
+4. Keep shared dialer semantics assigned to M14.
+5. Require a nonempty server and valid nonzero port under the existing endpoint policy.
+6. Confirm source decoder behavior for omitted server/port.
+7. Confirm source decoder weak numeric port conversion and importer policy.
+8. Validate username scalar shape.
+9. Validate password scalar shape.
+10. Preserve username bytes without trimming.
+11. Preserve password bytes without trimming.
+12. Keep username/password out of Debug and diagnostics.
+13. Test absent username/password.
+14. Test explicit null username/password.
+15. Test empty username/password.
+16. Test whitespace-only username/password.
+17. Test numeric username/password conversion behavior or document deliberate stricter importer policy.
+18. Confirm SOCKS auth is enabled only by nonempty username.
+19. Confirm SOCKS password-only configuration does not activate authentication.
+20. Confirm SOCKS username with empty password still supplies an auth object.
+21. Confirm HTTP auth requires both username and password nonempty.
+22. Confirm HTTP username-only configuration sends no Basic auth.
+23. Confirm HTTP password-only configuration sends no Basic auth.
+24. Validate TLS bool weak-decoder parity.
+25. Test TLS false with otherwise well-typed TLS options.
+26. Test TLS true activation.
+27. Test integer zero/nonzero TLS values.
+28. Test numeric-string TLS rejection by source decoder.
+29. Validate skip-cert-verify bool/null behavior.
+30. Validate name-cert-verify string/null behavior.
+31. Validate fingerprint string/null behavior and source-specific semantics.
+32. Validate certificate string/null behavior.
+33. Validate private-key string/null behavior.
+34. Validate certificate/private-key one-sided behavior without inventing a constructor rejection.
+35. Confirm SOCKS5 TLS ServerName defaults to server.
+36. Confirm SOCKS5 has no independent SNI field.
+37. Confirm HTTP SNI defaults to server.
+38. Confirm explicit HTTP SNI overrides server for TLS.
+39. Confirm SNI is inert when TLS is disabled.
+40. Validate HTTP headers mapping shape.
+41. Validate HTTP header names and values without unsafe control injection.
+42. Preserve header case and source values where semantically meaningful.
+43. Test null/empty headers map defaults.
+44. Test null header values against pinned map decoder behavior.
+45. Confirm custom headers can override generated CONNECT headers; do not silently rewrite them.
+46. Confirm SOCKS UDP defaults false and only explicit UDP activates Base UDP support.
+47. Confirm HTTP has no UDP option and reject/diagnose unsupported UDP fields according to strict source decoding.
+48. Confirm SOCKS UDP ASSOCIATE performs local unresolved-destination resolution; do not mislabel it as remote DNS.
+49. Confirm `remote-dns-resolve`/`dns` are not fields in either pinned option struct unless another explicit importer layer owns them.
+50. Add positive/negative/default/redaction regressions, reconcile matrix/status, then run focused crate, formatting, workspace and warning-denied Clippy checks.
+
+**M12 non-goals:** no live SOCKS/HTTP authentication, TLS handshake, UDP relay, remote-DNS behavior invention, native runtime support claim, or duplication of M14 shared dialer validation. Native Mihomo `-t` validation remains part of M17.
+
+**M12 status:** source audit recorded; implementation and maintainer verification not yet complete.
