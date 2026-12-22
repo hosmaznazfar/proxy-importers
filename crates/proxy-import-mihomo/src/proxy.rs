@@ -589,10 +589,10 @@ fn mihomo_field<'a>(value: &'a Value, field: &str) -> Option<Option<&'a Value>> 
         let Some(key) = key.as_str() else {
             continue;
         };
-        if key.replace('_', "-").eq_ignore_ascii_case(field) {
-            if matched.replace(value).is_some() {
-                return None;
-            }
+        if key.replace('_', "-").eq_ignore_ascii_case(field)
+            && matched.replace(value).is_some()
+        {
+            return None;
         }
     }
     Some(matched)
