@@ -506,7 +506,7 @@ mod tests {
 
     #[test]
     fn fixture_nested_options() {
-        let n = parse_profile("proxies:\n - name: fixture\n   type: vless\n   server: edge.invalid\n   port: 443\n   uuid: synthetic\n   tls: true\n   servername: tls.invalid\n   ws-opts:\n     path: /fixture\n").unwrap();
+        let n = parse_profile("proxies:\n - name: fixture\n   type: vless\n   server: edge.invalid\n   port: 443\n   uuid: synthetic\n   tls: true\n   network: ws\n   servername: tls.invalid\n   ws-opts:\n     path: /fixture\n").unwrap();
         assert_eq!(n.len(), 1);
         assert_eq!(n[0].identity.as_ref().unwrap().expose(), "synthetic");
         assert_eq!(n[0].option("security").unwrap(), "tls");
