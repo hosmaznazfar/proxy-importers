@@ -2247,15 +2247,17 @@ mod tests {
     protocol-param: null
     obfs: plain
     obfs-param: null
-    udp: false
+    udp: null
+    uot: true
 "#;
         let parsed = parse_profile_detailed(null_params).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.nodes[0].option("protocol-param").is_some_and(serde_json::Value::is_null));
         assert!(parsed.nodes[0].option("obfs-param").is_some_and(serde_json::Value::is_null));
+        assert!(parsed.nodes[0].option("udp").is_some_and(serde_json::Value::is_null));
         assert_eq!(
-            parsed.nodes[0].option("udp").and_then(serde_json::Value::as_bool),
-            Some(false)
+            parsed.nodes[0].option("uot").and_then(serde_json::Value::as_bool),
+            Some(true)
         );
 
         for (udp, expected) in [("0", false), ("1", true), ("-1", true)] {
@@ -2270,6 +2272,32 @@ mod tests {
                 "{udp}"
             );
         }
+
+        for password in ["   ", ""] {
+            let yaml = format!(
+                "proxies:\n  - name: ssr-password-bytes\n    type: ssr\n    server: ssr.fixture.invalid\n    port: 8388\n    cipher: aes-128-ctr\n    password: '{password}'\n    protocol: origin\n    obfs: plain\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert_eq!(parsed.nodes.len(), 1, "{password:?}");
+        }
+
+        let malformed_auth_param = r#"proxies:
+  - name: ssr-auth-param-fallback
+    type: ssr
+    server: ssr.fixture.invalid
+    port: 8388
+    cipher: aes-128-ctr
+    password: synthetic
+    protocol: auth_aes128_sha1
+    protocol-param: "not-a-number:synthetic-key:extra"
+    obfs: plain
+"#;
+        let parsed = parse_profile_detailed(malformed_auth_param).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert_eq!(
+            parsed.nodes[0].option("protocol-param").and_then(serde_json::Value::as_str),
+            Some("not-a-number:synthetic-key:extra")
+        );
 
         for field in [
             "password: [not, a, string]",
