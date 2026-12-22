@@ -2724,14 +2724,9 @@ fn valid_amnezia_generator_group(value: &Value, keys: &[&str], version: i64) -> 
             }
         }
     }
-    if version != 3
-        && keys
-            .iter()
-            .take(active_count)
-            .any(|key| value.get(*key).and_then(Value::as_str).is_none_or(str::is_empty))
-    {
-        return None;
-    }
+    // Mihomo emits each non-empty field independently in fixed key order.
+    // The legacy UAPI appends each parsed generator; it does not require
+    // I/J field numbers to be contiguous.
     Some(())
 }
 
