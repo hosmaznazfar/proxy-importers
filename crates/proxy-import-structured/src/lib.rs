@@ -22,6 +22,7 @@ pub enum ProfileError {
     MissingOutbounds,
     InvalidProfileSection,
     ResourceLimitExceeded,
+    UnsupportedSingBoxVersion,
 }
 
 const MAX_JSON_INPUT_BYTES: usize = 32 * 1024 * 1024;
@@ -43,6 +44,14 @@ pub struct ParsedProfile {
 
 pub fn parse_profile(input: &str) -> Result<Vec<ProxyNode>, ProfileError> {
     parse_profile_detailed(input).map(|profile| profile.nodes)
+}
+
+/// Parse proxy nodes using an explicitly selected sing-box schema track.
+pub fn parse_profile_with_singbox_version(
+    input: &str,
+    version: SingBoxVersion,
+) -> Result<Vec<ProxyNode>, ProfileError> {
+    parse_profile_detailed_with_singbox_version(input, version).map(|profile| profile.nodes)
 }
 
 /// Parse recognized outbounds and retain safe diagnostics for every skipped entry.
@@ -101,12 +110,37 @@ fn validate_sip008_root(root: &Value) -> Result<(), ProfileError> {
 }
 
 pub fn parse_profile_detailed(input: &str) -> Result<ParsedProfile, ProfileError> {
-    parse_profile_detailed_with_singbox_version(input, SingBoxVersion::V1_14_10)
+    parse_profile_detailed_inner(input, default_singbox_version())
 }
 
 /// Parse a structured profile using an explicitly selected sing-box source schema.
-/// The legacy parse APIs remain pinned to the stable 1.14.10 schema.
+/// The selected schema must be enabled through the matching Cargo feature.
 pub fn parse_profile_detailed_with_singbox_version(
+    input: &str,
+    sing_box_version: SingBoxVersion,
+) -> Result<ParsedProfile, ProfileError> {
+    let enabled = match sing_box_version {
+        SingBoxVersion::V1_14_10 => cfg!(feature = "sing-box-1-14"),
+        SingBoxVersion::V1_15_0Beta4 => cfg!(feature = "sing-box-1-15"),
+    };
+    if !enabled {
+        return Err(ProfileError::UnsupportedSingBoxVersion);
+    }
+    parse_profile_detailed_inner(input, sing_box_version)
+}
+
+fn default_singbox_version() -> SingBoxVersion {
+    #[cfg(all(feature = "sing-box-1-15", not(feature = "sing-box-1-14")))]
+    {
+        SingBoxVersion::V1_15_0Beta4
+    }
+    #[cfg(not(all(feature = "sing-box-1-15", not(feature = "sing-box-1-14"))))]
+    {
+        SingBoxVersion::V1_14_10
+    }
+}
+
+fn parse_profile_detailed_inner(
     input: &str,
     sing_box_version: SingBoxVersion,
 ) -> Result<ParsedProfile, ProfileError> {
