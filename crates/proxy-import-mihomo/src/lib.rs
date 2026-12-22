@@ -4475,7 +4475,7 @@ mod tests {
             assert_eq!(parsed.nodes[0].option("routing-mark"), Some(&expected), "{value}");
         }
 
-        for value in ["true", "[]", "not-an-integer", "0x"] {
+        for value in ["true", "[]", "not-an-integer", "0x", "\"1_000\""] {
             let yaml = format!(
                 "proxies:\n  - name: invalid-weak-routing-mark\n    type: vless\n    server: weak-routing.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    routing-mark: {value}\n"
             );
