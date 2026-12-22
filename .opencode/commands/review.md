@@ -1,10 +1,10 @@
 ---
-description: Perform an independent read-only review of importer changes
-agent: reviewer
+description: Perform an independent correctness and regression review
 ---
+Review the current changes or target: $ARGUMENTS
 
-Review $ARGUMENTS as an independent reviewer. Do not modify files.
+Use the requesting-code-review skill and launch the reviewer subagent for an independent pass when available. Read root `AGENTS.md` and the current plan/status/matrix. Determine which core and exact upstream version are affected; review all three core tracks as context, but do not conflate Mihomo, sing-box 1.14/1.15, and Xray schemas.
 
-Follow `AGENTS.md`. If Graphify exists, use it before source search/reads; use Serena/LSP for definitions and references where available. Inspect the actual diff and relevant tests/docs, not only the summary. Check source-contract accuracy against pinned upstream evidence, version gates, field preservation, null/default semantics, error handling, resource limits, secret redaction, feature combinations, API stability, and architecture boundaries.
+If Graphify exists, use it before source search; use Serena for exact definitions/references. Review the diff and relevant surrounding code. Look for silent field loss, wrong defaults, type coercion, null/omission/inactive-field mistakes, duplicate-key fixtures, version-gate leakage, bounds/overflow, secret exposure, diagnostics accuracy, feature-gate/API regressions, and missing positive/negative tests.
 
-Report findings first, ordered Critical/High/Medium/Low, with file and line references and concrete failure scenarios. Distinguish definite defects from questions and optional improvements. Check for missing negative tests and claims that overstate native or destination-core support. If no findings, state what was reviewed and the limits of the review; do not claim tests were run unless they were.
+Return findings first, ordered Critical/High/Medium/Low, each with file/line, concrete failure scenario, and evidence. Then list test gaps and non-blocking observations. Be independent and read-only: do not modify files. Do not report a clean review if evidence is incomplete.
