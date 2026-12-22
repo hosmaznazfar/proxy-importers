@@ -240,7 +240,7 @@ fn valid_mihomo_websocket_plugin_options(options: &Value, v2ray: bool) -> Option
         }
     }
     valid_ech_opts_shape(options)?;
-    let tls = options.get("tls").and_then(Value::as_bool) == Some(true);
+    let tls = mihomo_weak_bool(options.get("tls"), false)?;
     if tls {
         if !valid_tls_certificate_fingerprint(options.get("fingerprint"))
             || valid_client_certificate_pair(options).is_none()
