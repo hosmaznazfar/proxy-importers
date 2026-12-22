@@ -5419,6 +5419,7 @@ mod tests {
             "    ss-opts:\n      enabled: -1\n      password: synthetic-ss-password\n",
             "    ss-opts:\n      enabled: true\n      password: synthetic-ss-password\n",
             "    ss-opts:\n      enabled: true\n      method: ''\n      password: synthetic-ss-password\n",
+            "    ss-opts:\n      enabled: true\n      method: AES-128-GCM\n      password: ' '\n",
             "    ss-opts:\n      enabled: false\n      method: unknown\n      password: ''\n",
         ] {
             let parsed = parse_profile_detailed(&format!("{base}{fields}")).unwrap();
