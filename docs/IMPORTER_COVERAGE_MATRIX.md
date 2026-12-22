@@ -829,3 +829,14 @@ M11 follow-up commits — 2026-12-22: `aa37a239` fixes the SSR credential match-
 
 
 M11 null UDP fixture correction (2026-12-22): the maintainer's first run exposed an overbroad test assumption. The pinned SSR field is a Go bool and the importer decoder does not admit explicit YAML null for `udp`; null parameter strings remain accepted as zero-value strings. The fixture now tests null protocol/obfs parameters with UDP omitted, and separately expects `udp: null` to be skipped. This is a decoder admission distinction, not a change to the SSR constructor. Regression correction: `cc702625`. Maintainer rerun pending.
+
+
+## Mihomo v1.19.34 M11–M12 outbound disposition — 2026-12-22
+
+| Protocol | Source fields / constructor behavior | Importer disposition | Verification |
+|---|---|---|---|
+| ShadowsocksR (M11) | BasicOption plus name/server/port/password/cipher/obfs/obfs-param/protocol/protocol-param/udp; stream-cipher-only constructor, exact protocol/obfs registries; no UOT field | Constructor registry and parameter schema validation landed; preserve typed values and secret redaction; empty password follows constructor behavior | Maintainer reports corrected focused SSR test passed; native Mihomo validation remains M17 |
+| SOCKS5 (M12) | BasicOption plus name/server/port/username/password/tls/udp/skip-cert-verify/name-cert-verify/fingerprint/certificate/private-key; auth object only when username is nonempty; UDP false by default; TLS ServerName=server | Source audit complete; dedicated field/type/default/credential/TLS/UDP regressions and importer changes pending | Pending |
+| HTTP(S) (M12) | BasicOption plus name/server/port/username/password/tls/sni/skip-cert-verify/name-cert-verify/fingerprint/certificate/private-key/headers; Basic auth only when both credentials are nonempty; SNI defaults to server; no UDP field | Source audit complete; dedicated field/type/default/credential/TLS/header regressions and importer changes pending | Pending |
+
+M12 notes: SOCKS5 UDP ASSOCIATE resolves unresolved destination names locally; it is not a remote-DNS selector. HTTP headers are a string-to-string map and can override generated CONNECT headers according to constructor order. Null map values are rejected by the pinned structure decoder; null map itself leaves the zero-value nil map. Shared BasicOption/dialer behavior is deferred to M14.
