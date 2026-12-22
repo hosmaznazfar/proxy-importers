@@ -882,10 +882,9 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     }
     if v.get("ip-version").is_some_and(|value| {
         value.as_str().is_none_or(|version| {
-            !matches!(
-                version,
-                "dual" | "ipv4" | "ipv6" | "ipv4-prefer" | "ipv6-prefer"
-            )
+            !["dual", "ipv4", "ipv6", "ipv4-prefer", "ipv6-prefer"]
+                .iter()
+                .any(|supported| version.eq_ignore_ascii_case(supported))
         })
     }) {
         return None;
