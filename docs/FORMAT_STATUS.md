@@ -948,3 +948,10 @@ The maintainer reports the corrected SSR focused regression passed after the fin
 M12 is pinned to Mihomo v1.19.34. The source baseline is recorded in `IMPORTER_COVERAGE_PLAN.md` and `UPSTREAM_FORMAT_NOTES.md`. The audit distinguishes SOCKS5's username-triggered RFC 1929 authentication and UDP option from HTTP's two-nonempty-credential Basic authentication, HTTP-only SNI and string-map CONNECT headers. Both constructors gate TLS configuration on their tls bool; SOCKS5 defaults TLS ServerName to server, while HTTP allows explicit SNI with server fallback. SOCKS5 UDP ASSOCIATE resolves unresolved destination names locally; HTTP declares no UDP field. Shared BasicOption/dialer behavior remains assigned to M14.
 
 Implementation and regression work are pending. Native Mihomo validation remains separate under M17; no authentication, TLS handshake, UDP relay or DNS operation is performed by the importer.
+
+
+### Mihomo M12 initial implementation slice — 2026-12-22
+
+Added dedicated SOCKS5 and HTTP outbound validators against the v1.19.34 option structs. The first slice checks optional credential/TLS field shapes, weak bool inputs for TLS/UDP/skip-cert-verify, active TLS name and SHA-256 certificate-pin semantics, active client-certificate/key pairing, and HTTP CONNECT header map/name/value constraints with explicit importer resource limits. Inactive TLS metadata remains preserved without applying active pin/key-pair semantics. SOCKS5 and HTTP remain distinct; HTTP UDP is not promoted into an active capability merely because an opaque source key is retained.
+
+Synthetic regressions cover SOCKS username/password preservation, integer weak-bool TLS/UDP, HTTP Basic credential preservation, custom Host/header preservation, invalid active pins, one-sided client certificates, malformed bool/SNI/header shapes, and inert TLS metadata. Implementation commits: `161e9a8a`, `700e5d1d`; regression commits: `9a0a454f`, `cfa0e803`. Focused tests, formatting, workspace tests and warning-denied Clippy are pending maintainer execution. Native Mihomo validation remains M17.
