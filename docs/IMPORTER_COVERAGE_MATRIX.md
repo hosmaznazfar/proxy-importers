@@ -932,6 +932,6 @@ The authoritative dispatch list is the `switch proxyType` in [adapter/parser.go 
 | Registered, not a standalone server/port node | `gost-relay`, `direct`, `dns`, `reject`, `rematch` | Skipped with a specific non-standalone disposition; no fabricated endpoint. |
 | Registered overlay/service outbounds | `tailscale`, `zerotier`, `easytier` | Skipped because overlay identity, peer and route state do not fit a standalone `ProxyNode`. |
 
-The pinned parser does not register `shadowsocks`, `hy2`, or `socks` as type aliases; importer acceptance was removed for these names. The canonical types are `ss`, `hysteria2`, and `socks5`. Types absent from the switch—including Naive, Juicity, OpenConnect, standalone ShadowTLS, AmneziaWG, DNSTT, VayDNS, MasterDNS, ping-tunnel and chain labels—are not claimed as supported by this Mihomo version.
+The pinned parser does not register `shadowsocks`, `hy2`, or `socks` as type aliases; importer acceptance was removed for these names. The canonical types are `ss`, `hysteria2`, and `socks5`. The upstream switch is also case-sensitive; the importer no longer lowercases type names, and uppercase spellings are rejected. Types absent from the switch—including Naive, Juicity, OpenConnect, standalone ShadowTLS, AmneziaWG, DNSTT, VayDNS, MasterDNS, ping-tunnel and chain labels—are not claimed as supported by this Mihomo version.
 
 This registry table is distinct from the shared model's protocol enum, other runtime cores' registries, and share-link URI schemes. Registration alone does not mean a type is a standalone importable node.
