@@ -5303,7 +5303,10 @@ mod tests {
         let parsed = parse_profile_detailed(inherent_tls).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
-        assert_eq!(parsed.nodes[0].option("tls"), Some(&serde_json::json!(false)));
+        assert_eq!(
+            parsed.nodes[0].option("tls"),
+            Some(&serde_json::json!(false))
+        );
         for password in ["''", "null", "123"] {
             let yaml = format!(
                 "proxies:\n  - name: invalid-anytls-password\n    type: anytls\n    server: anytls.fixture.invalid\n    port: 443\n    password: {password}\n"
@@ -6467,7 +6470,10 @@ mod tests {
         );
         let empty_sni = parse_anytls("sni: \"\"");
         assert_eq!(empty_sni.nodes.len(), 1);
-        assert_eq!(empty_sni.nodes[0].option("sni"), Some(&serde_json::json!("")));
+        assert_eq!(
+            empty_sni.nodes[0].option("sni"),
+            Some(&serde_json::json!(""))
+        );
         let absent_sni = parse_anytls("");
         assert_eq!(absent_sni.nodes.len(), 1);
         assert!(absent_sni.nodes[0].option("sni").is_none());
@@ -6566,7 +6572,10 @@ mod tests {
         );
         assert_eq!(tls_false_valid.nodes.len(), 1);
         assert!(tls_false_valid.skipped.is_empty());
-        assert_eq!(tls_false_valid.nodes[0].option("tls"), Some(&serde_json::json!(false)));
+        assert_eq!(
+            tls_false_valid.nodes[0].option("tls"),
+            Some(&serde_json::json!(false))
+        );
         assert_eq!(
             tls_false_valid.nodes[0].option("fp"),
             Some(&serde_json::json!("chrome"))
@@ -6574,7 +6583,10 @@ mod tests {
         let tls_true = parse_anytls("tls: true\n    client-fingerprint: chrome");
         assert_eq!(tls_true.nodes.len(), 1);
         assert!(tls_true.skipped.is_empty());
-        assert_eq!(tls_true.nodes[0].option("tls"), Some(&serde_json::json!(true)));
+        assert_eq!(
+            tls_true.nodes[0].option("tls"),
+            Some(&serde_json::json!(true))
+        );
         assert_eq!(
             tls_true.nodes[0].option("fp"),
             Some(&serde_json::json!("chrome"))
@@ -6626,13 +6638,9 @@ mod tests {
         );
         assert_eq!(ech_disabled_zero.nodes.len(), 1);
         assert!(ech_disabled_zero.skipped.is_empty());
-        let ech_enabled_numeric = parse_anytls(
-            "ech-opts:\n      enable: 1\n      config: AA==",
-        );
+        let ech_enabled_numeric = parse_anytls("ech-opts:\n      enable: 1\n      config: AA==");
         assert_eq!(ech_enabled_numeric.nodes.len(), 1);
-        let ech_enabled_negative = parse_anytls(
-            "ech-opts:\n      enable: -1\n      config: AA==",
-        );
+        let ech_enabled_negative = parse_anytls("ech-opts:\n      enable: -1\n      config: AA==");
         assert_eq!(ech_enabled_negative.nodes.len(), 1);
         let ech_null = parse_anytls("ech-opts: null");
         assert_eq!(ech_null.nodes.len(), 1);
@@ -6644,9 +6652,8 @@ mod tests {
             "tls: false\n    ech-opts:\n      enable: true\n      query-server-name: \"bad host\"",
         );
         assert!(invalid_ech_query.nodes.is_empty());
-        let invalid_ech_numeric = parse_anytls(
-            "ech-opts:\n      enable: 1\n      config: not-base64!",
-        );
+        let invalid_ech_numeric =
+            parse_anytls("ech-opts:\n      enable: 1\n      config: not-base64!");
         assert!(invalid_ech_numeric.nodes.is_empty());
 
         let valid_pairs = r#"proxies:
@@ -6754,9 +6761,8 @@ mod tests {
         assert!(inactive.nodes[0].option("restls_opts").is_some());
         assert!(inactive.nodes[0].option("jls_opts").is_some());
 
-        let inactive_nulls = parse_anytls(
-            "shadow-tls-opts: null\n    restls-opts: null\n    jls-opts: null",
-        );
+        let inactive_nulls =
+            parse_anytls("shadow-tls-opts: null\n    restls-opts: null\n    jls-opts: null");
         assert_eq!(inactive_nulls.nodes.len(), 1);
         assert!(inactive_nulls.skipped.is_empty());
         assert_eq!(
@@ -6781,9 +6787,8 @@ mod tests {
         );
         assert_eq!(restls_active.nodes.len(), 1);
         assert!(restls_active.skipped.is_empty());
-        let shadow_whitespace_password = parse_anytls(
-            "shadow-tls-opts:\n      version: 0\n      password: \"   \"",
-        );
+        let shadow_whitespace_password =
+            parse_anytls("shadow-tls-opts:\n      version: 0\n      password: \"   \"");
         assert_eq!(shadow_whitespace_password.nodes.len(), 1);
         assert!(shadow_whitespace_password.skipped.is_empty());
         let restls_uppercase_or_passwordless = parse_anytls(
@@ -6791,17 +6796,14 @@ mod tests {
         );
         assert_eq!(restls_uppercase_or_passwordless.nodes.len(), 1);
         assert!(restls_uppercase_or_passwordless.skipped.is_empty());
-        let restls_passwordless =
-            parse_anytls("restls-opts:\n      version-hint: tls13");
+        let restls_passwordless = parse_anytls("restls-opts:\n      version-hint: tls13");
         assert_eq!(restls_passwordless.nodes.len(), 1);
         assert!(restls_passwordless.skipped.is_empty());
-        let restls_all_empty_script = parse_anytls(
-            "restls-opts:\n      version-hint: tls13\n      restls-script: \"\"",
-        );
+        let restls_all_empty_script =
+            parse_anytls("restls-opts:\n      version-hint: tls13\n      restls-script: \"\"");
         assert_eq!(restls_all_empty_script.nodes.len(), 1);
-        let jls_whitespace = parse_anytls(
-            "jls-opts:\n      username: \" \"\n      password: \" \"",
-        );
+        let jls_whitespace =
+            parse_anytls("jls-opts:\n      username: \" \"\n      password: \" \"");
         assert_eq!(jls_whitespace.nodes.len(), 1);
         assert!(jls_whitespace.skipped.is_empty());
 
@@ -6956,5 +6958,4 @@ mod tests {
             }
         }
     }
-
 }

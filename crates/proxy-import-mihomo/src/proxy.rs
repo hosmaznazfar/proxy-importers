@@ -565,9 +565,9 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     }) {
         return None;
     }
-    if v.get("udp").is_some_and(|value| {
-        !value.is_bool() && !(protocol == Protocol::AnyTls && value.is_null())
-    }) {
+    if v.get("udp")
+        .is_some_and(|value| !value.is_bool() && !(protocol == Protocol::AnyTls && value.is_null()))
+    {
         return None;
     }
     if v.get("dialer-proxy").is_some_and(|value| {
@@ -1427,9 +1427,9 @@ fn valid_shadow_tls_options(value: &Value) -> Option<()> {
     {
         return None;
     }
-    let version_valid = value.get("version").is_none_or(|version| {
-        version.is_null() || matches!(version.as_u64(), Some(0..=3))
-    });
+    let version_valid = value
+        .get("version")
+        .is_none_or(|version| version.is_null() || matches!(version.as_u64(), Some(0..=3)));
     version_valid.then_some(())
 }
 
