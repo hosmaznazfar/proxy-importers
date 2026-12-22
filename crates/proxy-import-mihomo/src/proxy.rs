@@ -2387,7 +2387,9 @@ fn valid_tlsmirror_traffic_generator(value: &Value, alpn: Option<&Value>) -> boo
         return true;
     }
 
-    let supported_alpn = |protocol: &str| matches!(protocol, "" | "h2" | "http/1.1");
+    // An absent/null ALPN list yields no negotiated ALPN (the HTTP/1.1
+    // fallback); an explicit empty string is not a valid ALPN protocol ID.
+    let supported_alpn = |protocol: &str| matches!(protocol, "h2" | "http/1.1");
     let alpn_supported = match alpn {
         None | Some(Value::Null) => true,
         Some(Value::String(protocol)) => protocol.len() <= 32 && supported_alpn(protocol),
