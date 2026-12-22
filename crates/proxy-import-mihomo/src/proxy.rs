@@ -2712,7 +2712,6 @@ fn valid_amnezia_tag_spec(value: &str, version: i64) -> bool {
 }
 
 fn valid_amnezia_generator_group(value: &Value, keys: &[&str], version: i64) -> Option<()> {
-    let mut active_count = 0_usize;
     for key in keys {
         if let Some(item) = value.get(*key) {
             let text = item.as_str()?;
@@ -2720,7 +2719,6 @@ fn valid_amnezia_generator_group(value: &Value, keys: &[&str], version: i64) -> 
                 if !valid_amnezia_tag_spec(text, version) {
                     return None;
                 }
-                active_count += 1;
             }
         }
     }
