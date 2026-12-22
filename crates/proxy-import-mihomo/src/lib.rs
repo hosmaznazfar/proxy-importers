@@ -1761,6 +1761,7 @@ mod tests {
     server: hy1.fixture.invalid
     port: 443
     protocol: udp
+    obfs-protocol: wechat-video
     up: "10 Mbps"
     down: "20 Mbps"
 "#;
@@ -6642,7 +6643,11 @@ mod tests {
         );
         assert_eq!(
             parsed.nodes[0].option("protocol"),
-            Some(&serde_json::json!("udp"))
+            Some(&serde_json::json!("wechat-video"))
+        );
+        assert_eq!(
+            parsed.nodes[0].option("obfs_protocol"),
+            Some(&serde_json::json!("wechat-video"))
         );
 
         let hysteria2 = r#"proxies:
