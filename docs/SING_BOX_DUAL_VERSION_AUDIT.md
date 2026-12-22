@@ -85,7 +85,7 @@ The current importer has a regression test that accepts `certificate_sha256` thr
 
 ## Initial repository findings
 
-- The structured crate currently has one `sing-box` feature and one unversioned `parse_singbox` path.
+- The structured crate now has `sing-box-1-14` and `sing-box-1-15` feature tracks, an explicit `SingBoxVersion` parse API, and a `SingBoxJsonImporter` adapter for version-selected `ImportDocument` creation. The legacy `sing-box` feature and `StructuredJsonImporter` remain backward-compatible.
 - `parse_singbox_tls` currently allowlists and validates `certificate_sha256` unconditionally, despite the plan's prior statement that it must be 1.15-only.
 - The existing TLS tests currently exercise `certificate_sha256` through the unversioned parser and therefore need to be made version-explicit.
 - The shared dial-field validator currently treats bind addresses as strings and does not distinguish the 1.14 address-only type from the 1.15 address-or-prefix type.
@@ -94,9 +94,9 @@ The current importer has a regression test that accepts `certificate_sha256` thr
 
 ## Acceptance state
 
-- [ ] Versioned public parse API and feature topology.
-- [ ] 1.14.10 TLS schema independently validated.
-- [ ] 1.15.0-beta.4 TLS schema independently validated.
+- [x] Initial versioned public parse API, importer adapter and feature topology (maintainer verification pending).
+- [ ] 1.14.10 TLS schema independently validated (initial certificate pin and fragment version gates implemented; maintainer verification pending).
+- [ ] 1.15.0-beta.4 TLS schema independently validated (initial certificate pin and fragment version gates implemented; maintainer verification pending).
 - [ ] Version-gated dialer address schema.
 - [ ] Endpoint/profile schema inventory and diagnostics.
 - [ ] Complete outbound registry disposition per version.
