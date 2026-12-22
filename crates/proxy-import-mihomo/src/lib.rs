@@ -6463,6 +6463,42 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_common_null_options_follow_upstream_zero_value_defaults() {
+        let yaml = r#"proxies:
+  - name: null-common-options
+    type: vless
+    server: null-options.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    udp: null
+    dialer-proxy: null
+    interface-name: null
+    routing-mark: null
+    tfo: null
+    mptcp: null
+    ip-version: null
+"#;
+        let parsed = parse_profile_detailed(yaml).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        for field in [
+            "udp",
+            "dialer-proxy",
+            "interface-name",
+            "routing-mark",
+            "tfo",
+            "mptcp",
+            "ip-version",
+        ] {
+            assert_eq!(
+                parsed.nodes[0].option(field),
+                Some(&serde_json::Value::Null),
+                "{field} must remain archived as source null"
+            );
+        }
+    }
+
+    #[test]
     fn mihomo_common_ip_version_values_are_validated_and_preserved() {
         for version in ["dual", "ipv4", "ipv6", "ipv4-prefer", "ipv6-prefer"] {
             let yaml = format!(
