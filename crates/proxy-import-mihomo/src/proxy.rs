@@ -966,68 +966,32 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     if let Some(options) = v.get("tlsmirror-opts") {
         push_option(&mut entries, "tlsmirror_opts", options);
     }
-    if let Some(options) = v.get("jls-opts")
-        && (!matches!(
-            protocol,
-            Protocol::Vless | Protocol::Vmess | Protocol::Trojan
-        ) || !tls_enabled
-            || !has_only_keys(options, &["username", "password"])
-            || options.as_mapping().is_none()
-            || options
-                .get("username")
-                .and_then(Value::as_str)
-                .is_none_or(|username| username.trim().is_empty())
-            || options
-                .get("password")
-                .and_then(Value::as_str)
-                .is_none_or(|password| password.trim().is_empty()))
-    {
-        return None;
-    }
-    if let Some(options) = v.get("restls-opts")
-        && (!matches!(
-            protocol,
-            Protocol::Vless | Protocol::Vmess | Protocol::Trojan
-        ) || !tls_enabled
-            || !has_only_keys(options, &["password", "version-hint", "restls-script"])
-            || options.as_mapping().is_none()
-            || options
-                .get("password")
-                .and_then(Value::as_str)
-                .is_none_or(|password| password.trim().is_empty())
-            || options.get("version-hint").is_some_and(|value| {
-                value
-                    .as_str()
-                    .is_none_or(|hint| !matches!(hint, "tls12" | "tls13"))
-            })
-            || options.get("restls-script").is_some_and(|value| {
-                value.as_str().is_none_or(|script| {
-                    script.len() > 4096 || script.chars().any(char::is_control)
-                })
-            }))
-    {
-        return None;
-    }
-    if let Some(options) = v.get("shadow-tls-opts") {
-        let version_valid = options.get("version").is_none_or(|value| {
-            matches!(value.as_u64(), Some(1..=3))
-                || value
-                    .as_str()
-                    .is_some_and(|version| matches!(version, "v1" | "v2" | "v3"))
-        });
-        if !matches!(
-            protocol,
-            Protocol::Vless | Protocol::Vmess | Protocol::Trojan
-        ) || !tls_enabled
-            || !has_only_keys(options, &["version", "password"])
-            || options.as_mapping().is_none()
-            || !version_valid
-            || options
-                .get("password")
-                .and_then(Value::as_str)
-                .is_none_or(|password| password.trim().is_empty())
-        {
-            return None;
+    for (key, options_active, validate) in [
+        (
+            "jls-opts",
+            jls_active,
+            valid_jls_options as fn(&Value) -> Option<()>,
+        ),
+        (
+            "restls-opts",
+            restls_active,
+            valid_restls_options as fn(&Value) -> Option<()>,
+        ),
+        (
+            "shadow-tls-opts",
+            shadow_tls_active,
+            valid_shadow_tls_options as fn(&Value) -> Option<()>,
+        ),
+    ] {
+        if let Some(options) = v.get(key).filter(|options| !options.is_null()) {
+            if !matches!(
+                protocol,
+                Protocol::Vless | Protocol::Vmess | Protocol::Trojan
+            ) || validate(options).is_none()
+                || (options_active && !tls_enabled)
+            {
+                return None;
+            }
         }
     }
     for (source, target, allowed) in [
@@ -1043,7 +1007,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         ),
         ("jls-opts", "jls_opts", &["username", "password"][..]),
     ] {
-        if let Some(options) = v.get(source) {
+        if let Some(options) = v.get(source).filter(|options| !options.is_null()) {
             if !matches!(
                 protocol,
                 Protocol::Vless | Protocol::Vmess | Protocol::Trojan
@@ -1051,10 +1015,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
             {
                 return None;
             }
-            let object = options.as_mapping()?;
-            if object.is_empty() {
-                return None;
-            }
+            options.as_mapping()?;
             let normalized = serde_json::to_value(options).ok()?;
             entries.push(OptionEntry {
                 key: target.into(),
