@@ -4050,6 +4050,22 @@ mod tests {
             assert!(parsed.skipped.is_empty(), "{options}");
         }
 
+        let reality_with_inactive_tlsmirror = r#"proxies:
+  - name: reality-with-inactive-tlsmirror
+    type: vmess
+    server: reality.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    tls: true
+    reality-opts:
+      public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+      short-id: a1b2
+    tlsmirror-opts: null
+"#;
+        let parsed = parse_profile_detailed(reality_with_inactive_tlsmirror).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
         let active_null_defaults = r#"proxies:
   - name: tlsmirror-null-defaults
     type: vmess
