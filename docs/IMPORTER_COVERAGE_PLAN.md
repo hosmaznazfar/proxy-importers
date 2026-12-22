@@ -2868,3 +2868,6 @@ The importer now retains plugin_opts as a structured option for supported Shadow
 M6 implementation commits: a359e142, 21454592, 81cbca8e, d4c634f3, 6cf1b480, 06141a40, 6cbf70d5, 5cb2d9af. Follow-up regression fixes: c4ca4321, 395e050d, 7ac28cd8.
 
 M6 implementation is complete at code/documentation level. Focused tests, fmt, full workspace tests, warning-denied Clippy and native Mihomo validation remain pending maintainer execution.
+
+
+A further null-default audit (2026-12-22) followed the pinned Mihomo `common/structure/structure.go` decoder: `isNil(data)` returns without assigning, leaving each struct field at its Go zero value. Therefore explicit nulls in AmneziaWG's optional integer, string, and boolean fields are inert defaults, including v3-only fields when a non-v3 version is selected. The importer now treats null as absent for Version, JC/JMin/JMax, S1-S4, H1-H4, I/J generator fields, itime, HeaderProtectionKey, v3 timing strings, RandomTrailers and DisableCookies. Added legacy and v3 null-field regression fixtures. Source: https://github.com/MetaCubeX/mihomo/blob/v1.19.34/common/structure/structure.go. Commits: `d5fb141f`, `472ebdb3`, `141b2969`. Maintainer verification pending.
