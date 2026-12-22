@@ -5137,10 +5137,26 @@ mod tests {
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
 
+        // The pinned RestlsOptions.Parse activates when any option is
+        // non-empty; NewRestlsConfig accepts an empty password when the
+        // version hint is valid.
+        let empty_password = r#"proxies:
+  - name: restls-empty-password
+    type: vless
+    server: restls.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    tls: true
+    restls-opts:
+      version-hint: tls13
+"#;
+        let parsed = parse_profile_detailed(empty_password).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
         for fields in [
             "tls: false\n    restls-opts:\n      password: synthetic",
             "tls: true\n    restls-opts:\n      password: synthetic\n      version-hint: tls14",
-            "tls: true\n    restls-opts:\n      version-hint: tls13",
             "tls: true\n    restls-opts:\n      password: synthetic\n      restls-script: [invalid]",
             "tls: true\n    restls-opts:\n      password: synthetic\n      unknown: true",
         ] {
@@ -5174,11 +5190,30 @@ mod tests {
             3
         );
 
+        // ShadowTLS Parse defaults version zero to v2 and NewConfig does
+        // not require a password for any supported version.
+        let empty_password = r#"proxies:
+  - name: shadow-tls-empty-password
+    type: vless
+    server: shadow-tls.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    tls: true
+    shadow-tls-opts:
+      version: 2
+"#;
+        let parsed = parse_profile_detailed(empty_password).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(
+            parsed.nodes[0].option("shadow_tls_opts").unwrap()["version"],
+            2
+        );
+
         for fields in [
             "tls: false\n    shadow-tls-opts:\n      password: synthetic",
             "tls: true\n    shadow-tls-opts:\n      version: 4\n      password: synthetic",
             "tls: true\n    shadow-tls-opts:\n      version: v4\n      password: synthetic",
-            "tls: true\n    shadow-tls-opts:\n      version: 2",
             "tls: true\n    shadow-tls-opts:\n      version: 2\n      password: synthetic\n      unknown: true",
         ] {
             let yaml = format!(
