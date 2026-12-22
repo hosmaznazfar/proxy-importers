@@ -2977,9 +2977,52 @@ TLSMirror null-ALPN common-validator correction — 2026-12-22: the TLSMirror-sp
 | M7-29 | Idle-session timeout and minimum idle sessions | Validate signed integer ranges and zero/default semantics independently; do not invent cross-field constraints. |
 | M7-30 | Disable-reuse and option retention | Validate boolean/default behavior and ensure every accepted AnyTLS field survives normalization without secret leakage. |
 
-**Batch 7 implementation status:** implementation/audit changes are integrated on `main`; maintainer verification is pending. The expanded regression set covers full AnyTLS field preservation and secret redaction, exact password-byte preservation (including whitespace-only values), inert versus active REALITY, ALPN and metadata boundaries, TLS names/fingerprints/client-certificate pairing, nested ShadowTLS/ResTLS/JLS activation and exclusivity, and signed session/boolean boundaries. The audit follows Mihomo v1.19.34 constructor behavior: ShadowTLS version zero defaults to v2 and its value constructor does not require a nonempty password; ResTLS requires a valid TLS 1.2/1.3 version hint when active, permits an empty password, defaults an empty script, and validates script records using the pinned `restls-client-go` v0.1.9 grammar; JLS uses exact-empty credential checks. The three session controls are signed Go `int` fields, with duration overflow guarded and the 4,096 minimum-session ceiling documented as importer policy. Inert/null REALITY and null nested security objects are retained; active REALITY and multiple active camouflage modes are rejected. Unknown AnyTLS `tls` data is preserved opaquely and never treated as a TLS enable/disable switch.
-
-The maintainer reported the preceding 102-test Mihomo suite and workspace checks passed before these six additional regression tests and source-parity changes were integrated. The OpenCode branch reports agent-run 108-test and workspace checks, but maintainer verification of the integrated main branch remains pending. Native Mihomo validation is also pending/not evidenced. Do not advance to the next protocol batch until the maintainer runs the integrated Mihomo crate/workspace checks and records the native-validation boundary.
+**Batch 7 verification — maintainer confirmed passed (2026-12-22):** the maintainer reports that the integrated Mihomo crate tests, formatting, full workspace all-target/all-feature tests, and warning-denied Clippy all passed after the AnyTLS password-byte correction and constructor-parity fixture updates. M7 is closed for importer implementation and local Rust verification. Native Mihomo configuration validation was not reported and remains separate evidence; no Proxyctl runtime compatibility is implied.
 
 
 **M7 source-parity correction (2026-12-22):** the pinned v1.19.34 `transport/anytls/client.go` computes SHA-256 directly over `config.Password` and does not trim it. The importer now rejects absent/null/wrong-type/exact-empty password values but accepts whitespace-only password bytes unchanged. Regression coverage verifies exact secret preservation and `SecretString` Debug redaction. This corrects the earlier over-restrictive whitespace-only rejection; it does not claim that a remote server will authenticate the value.
+
+
+## Mihomo-only completion batch 8 — 30 Trojan Shadowsocks-fallback checks
+
+**Active stage:** Mihomo v1.19.34 Trojan outbound's nested `ss-opts` configuration only. Keep the primary Trojan password distinct from the optional Shadowsocks fallback password. Preserve the nested object as source data and keep both credentials redacted in Debug output. Do not infer native adapter or connection support from importer parsing.
+
+**Pinned evidence:**
+- Mihomo v1.19.34 `adapter/outbound/trojan.go`: `TrojanOption.SSOpts`, `TrojanSSOption`, and `NewTrojan()`.
+- Mihomo v1.19.34 `transport/shadowsocks/core/cipher.go`: `PickCipher()`, `aeadList`, and `streamList`.
+- Mihomo v1.19.34 `common/structure/structure.go`: null handling and weakly typed decoder behavior.
+
+| Check | Field / behavior | Acceptance target |
+|---|---|---|
+| M8-01 | `ss-opts` absent | Accept; constructor uses the zero-value disabled configuration. |
+| M8-02 | `ss-opts: null` | Accept as the value-struct zero value. |
+| M8-03 | Empty mapping | Accept as disabled fallback. |
+| M8-04 | Root container type | Reject scalar, sequence and other non-mapping non-null values. |
+| M8-05 | Nested key boundary | Recognize only `enabled`, `method`, and `password`; reject unknown keys rather than silently losing them. |
+| M8-06 | Enabled default | Missing `enabled` is false. |
+| M8-07 | Enabled null | Null leaves the bool zero value false. |
+| M8-08 | Boolean enabled | Accept true/false and preserve the original nested object. |
+| M8-09 | Weak integer enabled | Match the pinned decoder's integer-to-bool conversion, including negative nonzero values. |
+| M8-10 | String enabled | Reject string boolean coercion. |
+| M8-11 | Float enabled | Reject float-to-bool coercion. |
+| M8-12 | Method type | Require a string or null; the importer intentionally keeps credential/cipher text stricter than the decoder's generic numeric-to-string coercion. |
+| M8-13 | Method null | Treat as the empty source default. |
+| M8-14 | Method empty | When enabled, match `NewTrojan` defaulting empty method to `AES-128-GCM`. |
+| M8-15 | Method numeric | Reject rather than stringify a non-string cipher selector. |
+| M8-16 | Password type | Require a string or null; do not stringify numbers or other YAML values into credentials. |
+| M8-17 | Password null | Treat as empty source default. |
+| M8-18 | Disabled without password | Accept; constructor does not initialize the fallback cipher. |
+| M8-19 | Enabled without password | Reject, matching the constructor's explicit empty-password error. |
+| M8-20 | Exact-empty password | Reject only exact empty when enabled. |
+| M8-21 | Whitespace password | Preserve non-empty whitespace bytes; do not trim. |
+| M8-22 | Cipher case | Match `PickCipher` uppercasing behavior for method lookup. |
+| M8-23 | Default cipher | Accept the constructor's `AES-128-GCM` default. |
+| M8-24 | AEAD registry | Cover every pinned AEAD canonical name and accepted alias. |
+| M8-25 | Stream registry | Cover every pinned stream-cipher name. |
+| M8-26 | Dummy cipher | Accept `DUMMY`, which is explicitly supported by `PickCipher`. |
+| M8-27 | Alias handling | Accept only the aliases implemented by the pinned `PickCipher`; do not invent extra spellings. |
+| M8-28 | Unknown active cipher | Reject a method that `PickCipher` cannot resolve when fallback is enabled. |
+| M8-29 | Unknown inactive cipher | Preserve a string method while disabled because the constructor does not call `PickCipher` in that state. |
+| M8-30 | Preservation and redaction | Retain the complete `ss-opts` object, including its independent password, while ensuring ProxyNode Debug output reveals neither Trojan nor fallback credentials. |
+
+**Implementation status:** the validator and synthetic regression are integrated on `main`. The validator mirrors integer weak-bool activation, exact-empty password semantics, the default cipher, case-insensitive lookup, and the complete v1.19.34 `PickCipher` registry. It deliberately rejects non-string method/password values and unknown nested fields as importer strictness boundaries; it does not perform key derivation, instantiate a cipher, or validate a live connection. Maintainer verification is pending.
