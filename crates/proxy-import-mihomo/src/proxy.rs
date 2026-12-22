@@ -5364,7 +5364,15 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
         if p != Protocol::Shadowsocks {
             return None;
         }
+        let plugin = v.get("plugin").and_then(Value::as_str)?;
         entries.push(mihomo_plugin_option(v)?);
+        if plugin == "kcptun" {
+            entries.retain(|entry| entry.key != "udp-over-tcp");
+            entries.push(OptionEntry {
+                key: "udp-over-tcp".into(),
+                value: JsonValue::Bool(true),
+            });
+        }
         if let Some(options) = v.get("plugin-opts") {
             push_option(&mut entries, "plugin_opts", options);
         }
