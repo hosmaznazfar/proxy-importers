@@ -261,7 +261,7 @@ pub fn parse_profile_detailed_with_singbox_version(
             if tag.trim().is_empty() || !client_tags.insert(tag.to_owned()) {
                 return true;
             }
-            !sing_box::valid_singbox_http_client_definition(client)
+            !sing_box::valid_singbox_http_client_definition(client, sing_box_version)
         }) {
             return Err(ProfileError::InvalidProfileSection);
         }
