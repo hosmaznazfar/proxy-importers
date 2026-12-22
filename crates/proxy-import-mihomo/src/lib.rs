@@ -5268,6 +5268,7 @@ mod tests {
         let parsed = parse_profile_detailed(inherent_tls).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
+        assert_eq!(parsed.nodes[0].option("tls"), Some(&serde_json::json!(false)));
         for password in ["''", "null", "123"] {
             let yaml = format!(
                 "proxies:\n  - name: invalid-anytls-password\n    type: anytls\n    server: anytls.fixture.invalid\n    port: 443\n    password: {password}\n"
@@ -5287,9 +5288,7 @@ mod tests {
             "idle-session-check-interval: 1.5",
             "idle-session-check-interval: 9223372037",
             "idle-session-timeout: 9223372037",
-            "min-idle-session: -1",
             "min-idle-session: 4097",
-            "shadow-tls-opts:\n      version: 3",
             "shadow-tls-opts:\n      version: 3\n      password: secret\n    restls-opts:\n      password: secret",
             "reality-opts:\n      public-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
         ] {
@@ -6096,4 +6095,803 @@ mod tests {
             assert_eq!(parsed.skipped.len(), 1, "{fields}");
         }
     }
+
+    #[test]
+    fn mihomo_anytls_preserves_all_supported_fields_without_leaking_secrets() {
+        let fingerprint = "0123456789abcdef".repeat(4);
+        let yaml = format!(
+            r#"proxies:
+  - name: anytls-full
+    type: anytls
+    server: anytls.fixture.invalid
+    port: 443
+    password: "  synthetic password  "
+    sni: anytls.fixture.invalid
+    alpn: [h2, http/1.1]
+    ech-opts:
+      enable: true
+      config: AA==
+    shadow-tls-opts:
+      version: 3
+      password: synthetic-shadow-password
+    client-fingerprint: chrome
+    skip-cert-verify: true
+    name-cert-verify: verify.fixture.invalid
+    fingerprint: "{fingerprint}"
+    certificate: /tmp/synthetic-client.crt
+    private-key: /tmp/synthetic-client.key
+    udp: true
+    client-metadata: synthetic-metadata
+    idle-session-check-interval: 30
+    idle-session-timeout: 60
+    min-idle-session: 2
+    disable-reuse: true
+"#
+        );
+        let parsed = parse_profile_detailed(&yaml).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        let node = &parsed.nodes[0];
+        assert_eq!(
+            node.secret.as_ref().unwrap().expose(),
+            "  synthetic password  "
+        );
+        assert!(node.option("password").is_none());
+        assert_eq!(
+            node.option("sni"),
+            Some(&serde_json::json!("anytls.fixture.invalid"))
+        );
+        assert_eq!(
+            node.option("alpn"),
+            Some(&serde_json::json!(["h2", "http/1.1"]))
+        );
+        assert_eq!(
+            node.option("ech-opts"),
+            Some(&serde_json::json!({"enable": true, "config": "AA=="}))
+        );
+        assert_eq!(
+            node.option("shadow_tls_opts").unwrap()["password"],
+            "synthetic-shadow-password"
+        );
+        assert_eq!(node.option("fp"), Some(&serde_json::json!("chrome")));
+        assert_eq!(node.option("insecure"), Some(&serde_json::json!("true")));
+        assert_eq!(
+            node.option("name-cert-verify"),
+            Some(&serde_json::json!("verify.fixture.invalid"))
+        );
+        assert_eq!(
+            node.option("fingerprint"),
+            Some(&serde_json::json!(fingerprint))
+        );
+        assert_eq!(
+            node.option("certificate"),
+            Some(&serde_json::json!("/tmp/synthetic-client.crt"))
+        );
+        assert_eq!(
+            node.option("private-key"),
+            Some(&serde_json::json!("/tmp/synthetic-client.key"))
+        );
+        assert_eq!(node.option("udp"), Some(&serde_json::json!(true)));
+        assert_eq!(
+            node.option("client-metadata"),
+            Some(&serde_json::json!("synthetic-metadata"))
+        );
+        assert_eq!(
+            node.option("idle_session_check_interval"),
+            Some(&serde_json::json!("30"))
+        );
+        assert_eq!(
+            node.option("idle_session_timeout"),
+            Some(&serde_json::json!("60"))
+        );
+        assert_eq!(
+            node.option("min_idle_session"),
+            Some(&serde_json::json!("2"))
+        );
+        assert_eq!(node.option("disable-reuse"), Some(&serde_json::json!(true)));
+        let diagnostics = format!("{node:?}");
+        assert!(!diagnostics.contains("synthetic password"));
+        assert!(!diagnostics.contains("synthetic-shadow-password"));
+        assert!(!diagnostics.contains("/tmp/synthetic-client.crt"));
+        assert!(!diagnostics.contains("/tmp/synthetic-client.key"));
+    }
+
+    #[test]
+    fn mihomo_anytls_accepts_inert_reality_and_rejects_active_reality() {
+        let inert = r#"proxies:
+  - name: anytls-empty-reality
+    type: anytls
+    server: anytls.fixture.invalid
+    port: 443
+    password: synthetic-password
+    reality-opts: {}
+  - name: anytls-null-reality
+    type: anytls
+    server: anytls.fixture.invalid
+    port: 443
+    password: synthetic-password
+    reality-opts: null
+  - name: anytls-empty-key-reality
+    type: anytls
+    server: anytls.fixture.invalid
+    port: 443
+    password: synthetic-password
+    reality-opts:
+      public-key: ""
+"#;
+        let parsed = parse_profile_detailed(inert).unwrap();
+        assert_eq!(parsed.nodes.len(), 3);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(
+            parsed.nodes[0].option("reality_opts"),
+            Some(&serde_json::json!({}))
+        );
+        assert_eq!(
+            parsed.nodes[1].option("reality_opts"),
+            Some(&serde_json::json!(null))
+        );
+        assert_eq!(
+            parsed.nodes[2].option("reality_opts"),
+            Some(&serde_json::json!({"public-key": ""}))
+        );
+        for node in &parsed.nodes {
+            assert!(node.option("security").is_none());
+        }
+
+        let active = r#"proxies:
+  - name: anytls-active-reality
+    type: anytls
+    server: anytls.fixture.invalid
+    port: 443
+    password: synthetic-password
+    reality-opts:
+      public-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+"#;
+        let parsed = parse_profile_detailed(active).unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
+
+        for extra in [
+            "unknown: true",
+            "short-id: 123",
+            "support-x25519mlkem768: 1",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: anytls-inert-reality-invalid-field\n    type: anytls\n    server: anytls.fixture.invalid\n    port: 443\n    password: synthetic-password\n    reality-opts:\n      public-key: \"\"\n      {extra}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{extra}");
+            assert_eq!(parsed.skipped.len(), 1, "{extra}");
+        }
+
+        for active_mode in [
+            "shadow-tls-opts:\n      version: 3\n      password: synthetic-shadow-password",
+            "restls-opts:\n      password: synthetic-restls-password\n      version-hint: tls13",
+            "jls-opts:\n      username: synthetic-user\n      password: synthetic-jls-password",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: anytls-reality-mode-conflict\n    type: anytls\n    server: anytls.fixture.invalid\n    port: 443\n    password: synthetic-password\n    reality-opts:\n      public-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=\n    {active_mode}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{active_mode}");
+            assert_eq!(parsed.skipped.len(), 1, "{active_mode}");
+        }
+    }
+
+    #[test]
+    fn mihomo_anytls_validates_alpn_and_client_metadata_boundaries() {
+        let parse_anytls = |fields: &str| {
+            parse_profile_detailed(&format!(
+                "proxies:\n  - name: anytls-boundary\n    type: anytls\n    server: anytls.fixture.invalid\n    port: 443\n    password: synthetic-password\n    {fields}\n"
+            ))
+            .unwrap()
+        };
+
+        let protocols = (0..32).map(|index| format!("p{index}")).collect::<Vec<_>>();
+        let parsed = parse_anytls(&format!("alpn: [{}]", protocols.join(", ")));
+        assert_eq!(parsed.nodes.len(), 1);
+        assert_eq!(
+            parsed.nodes[0]
+                .option("alpn")
+                .and_then(serde_json::Value::as_array)
+                .map(Vec::len),
+            Some(32)
+        );
+        let too_many = (0..33).map(|index| format!("p{index}")).collect::<Vec<_>>();
+        let parsed = parse_anytls(&format!("alpn: [{}]", too_many.join(", ")));
+        assert!(parsed.nodes.is_empty());
+
+        for (protocol, valid) in [
+            ("p".repeat(255), true),
+            ("p".repeat(256), false),
+            (format!("{}x", "é".repeat(127)), true),
+            ("é".repeat(128), false),
+        ] {
+            let parsed = parse_anytls(&format!("alpn: [\"{protocol}\"]"));
+            assert_eq!(parsed.nodes.len(), usize::from(valid), "{protocol}");
+            assert_eq!(parsed.skipped.len(), usize::from(!valid), "{protocol}");
+        }
+        let empty_protocol = parse_anytls("alpn: [\"\"]");
+        assert_eq!(empty_protocol.nodes.len(), 1);
+        assert_eq!(
+            empty_protocol.nodes[0].option("alpn"),
+            Some(&serde_json::json!([""]))
+        );
+        let control = serde_json::to_string("h2\u{1}").unwrap();
+        let parsed = parse_anytls(&format!("alpn: [{control}]"));
+        assert!(parsed.nodes.is_empty());
+
+        let empty_semantics = r#"proxies:
+  - name: anytls-empty-alpn
+    type: anytls
+    server: anytls.fixture.invalid
+    port: 443
+    password: synthetic-password
+    alpn: []
+  - name: anytls-null-alpn
+    type: anytls
+    server: anytls.fixture.invalid
+    port: 443
+    password: synthetic-password
+    alpn: null
+  - name: anytls-absent-alpn
+    type: anytls
+    server: anytls.fixture.invalid
+    port: 443
+    password: synthetic-password
+"#;
+        let parsed = parse_profile_detailed(empty_semantics).unwrap();
+        assert_eq!(parsed.nodes.len(), 3);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(parsed.nodes[0].option("alpn"), Some(&serde_json::json!([])));
+        assert!(parsed.nodes[1].option("alpn").is_none());
+        assert!(parsed.nodes[2].option("alpn").is_none());
+
+        let empty_metadata = parse_anytls("client-metadata: \"\"");
+        assert_eq!(empty_metadata.nodes.len(), 1);
+        assert_eq!(
+            empty_metadata.nodes[0].option("client-metadata"),
+            Some(&serde_json::json!(""))
+        );
+        let max_metadata = parse_anytls(&format!("client-metadata: \"{}\"", "m".repeat(1024)));
+        assert_eq!(max_metadata.nodes.len(), 1);
+        assert_eq!(
+            max_metadata.nodes[0]
+                .option("client-metadata")
+                .and_then(serde_json::Value::as_str)
+                .map(str::len),
+            Some(1024)
+        );
+        let multibyte_metadata = parse_anytls(&format!("client-metadata: \"{}\"", "é".repeat(512)));
+        assert_eq!(multibyte_metadata.nodes.len(), 1);
+        let too_long_metadata = parse_anytls(&format!("client-metadata: \"{}\"", "m".repeat(1025)));
+        assert!(too_long_metadata.nodes.is_empty());
+        let too_long_multibyte_metadata =
+            parse_anytls(&format!("client-metadata: \"{}\"", "é".repeat(513)));
+        assert!(too_long_multibyte_metadata.nodes.is_empty());
+        let control_metadata = parse_anytls(&format!(
+            "client-metadata: {}",
+            serde_json::to_string("m\u{1}").unwrap()
+        ));
+        assert!(control_metadata.nodes.is_empty());
+        let non_string_metadata = parse_anytls("client-metadata: 123");
+        assert!(non_string_metadata.nodes.is_empty());
+    }
+
+    #[test]
+    fn mihomo_anytls_validates_tls_names_fingerprints_and_client_certificates() {
+        let parse_anytls = |fields: &str| {
+            parse_profile_detailed(&format!(
+                "proxies:\n  - name: anytls-tls\n    type: anytls\n    server: anytls.fixture.invalid\n    port: 443\n    password: synthetic-password\n    {fields}\n"
+            ))
+            .unwrap()
+        };
+
+        for (sni, valid) in [("s".repeat(253), true), ("s".repeat(254), false)] {
+            let parsed = parse_anytls(&format!("sni: \"{sni}\""));
+            assert_eq!(parsed.nodes.len(), usize::from(valid));
+        }
+        for fields in ["sni: \"bad host\"", "sni: 123"] {
+            let parsed = parse_anytls(fields);
+            assert!(parsed.nodes.is_empty(), "{fields}");
+        }
+        let null_sni = parse_anytls("sni: null");
+        assert_eq!(null_sni.nodes.len(), 1);
+        assert_eq!(
+            null_sni.nodes[0].option("sni"),
+            Some(&serde_json::json!(null))
+        );
+        let empty_sni = parse_anytls("sni: \"\"");
+        assert_eq!(empty_sni.nodes.len(), 1);
+        assert_eq!(empty_sni.nodes[0].option("sni"), Some(&serde_json::json!("")));
+        let absent_sni = parse_anytls("");
+        assert_eq!(absent_sni.nodes.len(), 1);
+        assert!(absent_sni.nodes[0].option("sni").is_none());
+        let undeclared_servername = parse_anytls("servername: other.fixture.invalid");
+        assert_eq!(undeclared_servername.nodes.len(), 1);
+        assert!(undeclared_servername.nodes[0].option("sni").is_none());
+        let explicit_sni_with_servername =
+            parse_anytls("sni: explicit.fixture.invalid\n    servername: other.fixture.invalid");
+        assert_eq!(explicit_sni_with_servername.nodes.len(), 1);
+        assert_eq!(
+            explicit_sni_with_servername.nodes[0].option("sni"),
+            Some(&serde_json::json!("explicit.fixture.invalid"))
+        );
+
+        let named = parse_anytls("name-cert-verify: verify.fixture.invalid");
+        assert_eq!(named.nodes.len(), 1);
+        assert_eq!(
+            named.nodes[0].option("name-cert-verify"),
+            Some(&serde_json::json!("verify.fixture.invalid"))
+        );
+        for fields in [
+            "name-cert-verify: \"bad host\"",
+            "name-cert-verify: 123",
+            &format!("name-cert-verify: \"{}\"", "n".repeat(254)),
+        ] {
+            let parsed = parse_anytls(fields);
+            assert!(parsed.nodes.is_empty(), "{fields}");
+        }
+
+        let fingerprint = "0123456789abcdef".repeat(4);
+        let valid_identity = format!(
+            "client-fingerprint: chrome\n    fingerprint: \"{fingerprint}\"\n    skip-cert-verify: false"
+        );
+        let parsed = parse_anytls(&valid_identity);
+        assert_eq!(parsed.nodes.len(), 1);
+        assert_eq!(
+            parsed.nodes[0].option("fp"),
+            Some(&serde_json::json!("chrome"))
+        );
+        assert_eq!(
+            parsed.nodes[0].option("fingerprint"),
+            Some(&serde_json::json!(fingerprint))
+        );
+        assert_eq!(
+            parsed.nodes[0].option("insecure"),
+            Some(&serde_json::json!("false"))
+        );
+        let null_identity = parse_anytls("client-fingerprint: null\n    fingerprint: null");
+        assert_eq!(null_identity.nodes.len(), 1);
+        assert!(null_identity.nodes[0].option("fp").is_none());
+        assert_eq!(
+            null_identity.nodes[0].option("fingerprint"),
+            Some(&serde_json::json!(null))
+        );
+        for (value, expected) in [("360", Some("360")), ("360.0", Some("360"))] {
+            let numeric = parse_anytls(&format!("client-fingerprint: {value}"));
+            assert_eq!(numeric.nodes.len(), 1);
+            assert_eq!(
+                numeric.nodes[0]
+                    .option("fp")
+                    .and_then(serde_json::Value::as_str),
+                expected
+            );
+        }
+        for value in ["\"\"", "none"] {
+            let disabled = parse_anytls(&format!("client-fingerprint: {value}"));
+            assert_eq!(disabled.nodes.len(), 1);
+            assert!(disabled.nodes[0].option("fp").is_none());
+        }
+        let colon_fingerprint = "01:23:45:67:89:ab:cd:ef".repeat(4);
+        let colon_pin = parse_anytls(&format!("fingerprint: \"{colon_fingerprint}\""));
+        assert_eq!(colon_pin.nodes.len(), 1);
+        let empty_pin = parse_anytls("fingerprint: \"\"");
+        assert_eq!(empty_pin.nodes.len(), 1);
+        assert_eq!(
+            empty_pin.nodes[0].option("fingerprint"),
+            Some(&serde_json::json!(""))
+        );
+
+        for fields in [
+            "client-fingerprint: unknown",
+            "client-fingerprint: Chrome",
+            "client-fingerprint: 123",
+            "fingerprint: chrome",
+            "fingerprint: 123",
+            "tls: false\n    client-fingerprint: unknown",
+            "tls: false\n    fingerprint: chrome",
+            "tls: false\n    ech-opts:\n      enable: true\n      config: not-base64!",
+        ] {
+            let parsed = parse_anytls(fields);
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+        let tls_false_valid = parse_anytls(
+            "tls: false\n    client-fingerprint: chrome\n    shadow-tls-opts:\n      version: 3\n      password: synthetic-shadow-password",
+        );
+        assert_eq!(tls_false_valid.nodes.len(), 1);
+        assert!(tls_false_valid.skipped.is_empty());
+        assert_eq!(tls_false_valid.nodes[0].option("tls"), Some(&serde_json::json!(false)));
+        assert_eq!(
+            tls_false_valid.nodes[0].option("fp"),
+            Some(&serde_json::json!("chrome"))
+        );
+        let tls_true = parse_anytls("tls: true\n    client-fingerprint: chrome");
+        assert_eq!(tls_true.nodes.len(), 1);
+        assert!(tls_true.skipped.is_empty());
+        assert_eq!(tls_true.nodes[0].option("tls"), Some(&serde_json::json!(true)));
+        assert_eq!(
+            tls_true.nodes[0].option("fp"),
+            Some(&serde_json::json!("chrome"))
+        );
+        assert!(tls_true.nodes[0].option("security").is_none());
+
+        for inert_tls in [
+            "tls: null",
+            "tls: {}",
+            "tls: {enabled: false, servername: nested.fixture.invalid, alpn: [h3], client-fingerprint: firefox}",
+            "tls: {servername: nested.fixture.invalid, alpn: [h3], client-fingerprint: firefox}",
+        ] {
+            let parsed = parse_anytls(&format!("sni: explicit.fixture.invalid\n    {inert_tls}"));
+            assert_eq!(parsed.nodes.len(), 1, "{inert_tls}");
+            assert!(parsed.skipped.is_empty(), "{inert_tls}");
+            assert!(parsed.nodes[0].option("security").is_none(), "{inert_tls}");
+            assert!(parsed.nodes[0].option("tls").is_some(), "{inert_tls}");
+            assert_eq!(
+                parsed.nodes[0].option("sni"),
+                Some(&serde_json::json!("explicit.fixture.invalid")),
+                "{inert_tls}"
+            );
+            assert!(parsed.nodes[0].option("alpn").is_none(), "{inert_tls}");
+            assert!(parsed.nodes[0].option("fp").is_none(), "{inert_tls}");
+        }
+
+        let ech_query = parse_anytls(
+            "ech-opts:\n      enable: true\n      query-server-name: ech.fixture.invalid",
+        );
+        assert_eq!(ech_query.nodes.len(), 1);
+        assert_eq!(
+            ech_query.nodes[0].option("ech-opts").unwrap()["query-server-name"],
+            "ech.fixture.invalid"
+        );
+        let ech_query_with_config = parse_anytls(
+            "ech-opts:\n      enable: true\n      config: AA==\n      query-server-name: ech.fixture.invalid",
+        );
+        assert_eq!(ech_query_with_config.nodes.len(), 1);
+        assert_eq!(
+            ech_query_with_config.nodes[0].option("ech-opts").unwrap()["query-server-name"],
+            "ech.fixture.invalid"
+        );
+        let ech_disabled_malformed = parse_anytls(
+            "ech-opts:\n      enable: false\n      config: not-base64!\n      query-server-name: \"bad host\"",
+        );
+        assert_eq!(ech_disabled_malformed.nodes.len(), 1);
+        assert!(ech_disabled_malformed.skipped.is_empty());
+        let ech_disabled_zero = parse_anytls(
+            "ech-opts:\n      enable: 0\n      config: not-base64!\n      query-server-name: \"bad host\"",
+        );
+        assert_eq!(ech_disabled_zero.nodes.len(), 1);
+        assert!(ech_disabled_zero.skipped.is_empty());
+        let ech_enabled_numeric = parse_anytls(
+            "ech-opts:\n      enable: 1\n      config: AA==",
+        );
+        assert_eq!(ech_enabled_numeric.nodes.len(), 1);
+        let ech_enabled_negative = parse_anytls(
+            "ech-opts:\n      enable: -1\n      config: AA==",
+        );
+        assert_eq!(ech_enabled_negative.nodes.len(), 1);
+        let ech_null = parse_anytls("ech-opts: null");
+        assert_eq!(ech_null.nodes.len(), 1);
+        assert_eq!(
+            ech_null.nodes[0].option("ech-opts"),
+            Some(&serde_json::json!(null))
+        );
+        let invalid_ech_query = parse_anytls(
+            "tls: false\n    ech-opts:\n      enable: true\n      query-server-name: \"bad host\"",
+        );
+        assert!(invalid_ech_query.nodes.is_empty());
+        let invalid_ech_numeric = parse_anytls(
+            "ech-opts:\n      enable: 1\n      config: not-base64!",
+        );
+        assert!(invalid_ech_numeric.nodes.is_empty());
+
+        let valid_pairs = r#"proxies:
+  - name: anytls-null-pair
+    type: anytls
+    server: anytls.fixture.invalid
+    port: 443
+    password: synthetic-password
+    certificate: null
+    private-key: null
+  - name: anytls-empty-pair
+    type: anytls
+    server: anytls.fixture.invalid
+    port: 443
+    password: synthetic-password
+    certificate: ""
+    private-key: ""
+  - name: anytls-whitespace-pair
+    type: anytls
+    server: anytls.fixture.invalid
+    port: 443
+    password: synthetic-password
+    certificate: " "
+    private-key: " "
+  - name: anytls-provided-pair
+    type: anytls
+    server: anytls.fixture.invalid
+    port: 443
+    password: synthetic-password
+    certificate: /tmp/synthetic-client.crt
+    private-key: /tmp/synthetic-client.key
+"#;
+        let parsed = parse_profile_detailed(valid_pairs).unwrap();
+        assert_eq!(parsed.nodes.len(), 4);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(
+            parsed.nodes[0].option("certificate"),
+            Some(&serde_json::json!(null))
+        );
+        assert_eq!(
+            parsed.nodes[0].option("private-key"),
+            Some(&serde_json::json!(null))
+        );
+        assert_eq!(
+            parsed.nodes[1].option("certificate"),
+            Some(&serde_json::json!(""))
+        );
+        assert_eq!(
+            parsed.nodes[1].option("private-key"),
+            Some(&serde_json::json!(""))
+        );
+        assert_eq!(
+            parsed.nodes[3].option("certificate"),
+            Some(&serde_json::json!("/tmp/synthetic-client.crt"))
+        );
+        assert_eq!(
+            parsed.nodes[3].option("private-key"),
+            Some(&serde_json::json!("/tmp/synthetic-client.key"))
+        );
+        let pair_debug = format!("{:?}", parsed.nodes[3]);
+        assert!(!pair_debug.contains("/tmp/synthetic-client.crt"));
+        assert!(!pair_debug.contains("/tmp/synthetic-client.key"));
+
+        let null_name_verify = parse_anytls("name-cert-verify: null");
+        assert_eq!(null_name_verify.nodes.len(), 1);
+        assert_eq!(
+            null_name_verify.nodes[0].option("name-cert-verify"),
+            Some(&serde_json::json!(null))
+        );
+        let null_skip_verify = parse_anytls("skip-cert-verify: null");
+        assert_eq!(null_skip_verify.nodes.len(), 1);
+        assert!(null_skip_verify.nodes[0].option("insecure").is_none());
+
+        for fields in [
+            "certificate: /tmp/synthetic-client.crt",
+            "private-key: /tmp/synthetic-client.key",
+            "certificate: /tmp/synthetic-client.crt\n    private-key: \"\"",
+            "certificate: \"\"\n    private-key: /tmp/synthetic-client.key",
+            "certificate: null\n    private-key: /tmp/synthetic-client.key",
+            "certificate: \" \"\n    private-key: \"\"",
+            "certificate: 123\n    private-key: /tmp/synthetic-client.key",
+            "certificate: /tmp/synthetic-client.crt\n    private-key: 123",
+        ] {
+            let parsed = parse_anytls(fields);
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+    }
+
+    #[test]
+    fn mihomo_anytls_validates_nested_mode_boundaries() {
+        let parse_anytls = |fields: &str| {
+            parse_profile_detailed(&format!(
+                "proxies:\n  - name: anytls-mode\n    type: anytls\n    server: anytls.fixture.invalid\n    port: 443\n    password: synthetic-password\n    {fields}\n"
+            ))
+            .unwrap()
+        };
+
+        let inactive = parse_anytls(
+            "shadow-tls-opts:\n      version: 0\n      password: \"\"\n    restls-opts:\n      password: \"\"\n      version-hint: \"\"\n      restls-script: \"\"\n    jls-opts:\n      username: \"\"\n      password: \"\"",
+        );
+        assert_eq!(inactive.nodes.len(), 1);
+        assert!(inactive.skipped.is_empty());
+        assert!(inactive.nodes[0].option("shadow_tls_opts").is_some());
+        assert!(inactive.nodes[0].option("restls_opts").is_some());
+        assert!(inactive.nodes[0].option("jls_opts").is_some());
+
+        let inactive_nulls = parse_anytls(
+            "shadow-tls-opts: null\n    restls-opts: null\n    jls-opts: null",
+        );
+        assert_eq!(inactive_nulls.nodes.len(), 1);
+        assert!(inactive_nulls.skipped.is_empty());
+        assert_eq!(
+            inactive_nulls.nodes[0].option("shadow_tls_opts"),
+            Some(&serde_json::json!(null))
+        );
+        assert_eq!(
+            inactive_nulls.nodes[0].option("restls_opts"),
+            Some(&serde_json::json!(null))
+        );
+        assert_eq!(
+            inactive_nulls.nodes[0].option("jls_opts"),
+            Some(&serde_json::json!(null))
+        );
+
+        let shadow_version_without_password =
+            parse_anytls("shadow-tls-opts:\n      version: 3\n      password: \"\"");
+        assert_eq!(shadow_version_without_password.nodes.len(), 1);
+        assert!(shadow_version_without_password.skipped.is_empty());
+        let restls_active = parse_anytls(
+            "restls-opts:\n      password: synthetic-restls-password\n      version-hint: tls13",
+        );
+        assert_eq!(restls_active.nodes.len(), 1);
+        assert!(restls_active.skipped.is_empty());
+        let shadow_whitespace_password = parse_anytls(
+            "shadow-tls-opts:\n      version: 0\n      password: \"   \"",
+        );
+        assert_eq!(shadow_whitespace_password.nodes.len(), 1);
+        assert!(shadow_whitespace_password.skipped.is_empty());
+        let restls_uppercase_or_passwordless = parse_anytls(
+            "restls-opts:\n      password: synthetic-restls-password\n      version-hint: TLS13\n      restls-script: 100?10<1,200~50",
+        );
+        assert_eq!(restls_uppercase_or_passwordless.nodes.len(), 1);
+        assert!(restls_uppercase_or_passwordless.skipped.is_empty());
+        let restls_passwordless =
+            parse_anytls("restls-opts:\n      version-hint: tls13");
+        assert_eq!(restls_passwordless.nodes.len(), 1);
+        assert!(restls_passwordless.skipped.is_empty());
+        let restls_all_empty_script = parse_anytls(
+            "restls-opts:\n      version-hint: tls13\n      restls-script: \"\"",
+        );
+        assert_eq!(restls_all_empty_script.nodes.len(), 1);
+        let jls_whitespace = parse_anytls(
+            "jls-opts:\n      username: \" \"\n      password: \" \"",
+        );
+        assert_eq!(jls_whitespace.nodes.len(), 1);
+        assert!(jls_whitespace.skipped.is_empty());
+
+        let control_script = serde_json::to_string("bad\u{1}script").unwrap();
+        let long_script = "s".repeat(4097);
+        let invalid_fields = [
+            "shadow-tls-opts:\n      version: 4\n      password: synthetic-shadow-password"
+                .to_owned(),
+            "shadow-tls-opts:\n      version: \"3\"\n      password: synthetic-shadow-password"
+                .to_owned(),
+            "shadow-tls-opts:\n      version: 3.0\n      password: synthetic-shadow-password"
+                .to_owned(),
+            "shadow-tls-opts:\n      version: v3\n      password: synthetic-shadow-password"
+                .to_owned(),
+            "shadow-tls-opts:\n      version: 3\n      password: synthetic-shadow-password\n      unexpected: true".to_owned(),
+            "shadow-tls-opts:\n      version: 3\n      password: 123".to_owned(),
+            "restls-opts:\n      password: synthetic-restls-password".to_owned(),
+            "restls-opts:\n      password: synthetic-restls-password\n      version-hint: tls14".to_owned(),
+            "restls-opts:\n      password: synthetic-restls-password\n      version-hint: tls13\n      restls-script: garbage".to_owned(),
+            "restls-opts:\n      password: synthetic-restls-password\n      version-hint: tls13\n      restls-script: '250?100<255'".to_owned(),
+            format!("restls-opts:\n      password: synthetic-restls-password\n      version-hint: tls13\n      restls-script: {control_script}"),
+            format!("restls-opts:\n      password: synthetic-restls-password\n      version-hint: tls13\n      restls-script: \"{long_script}\""),
+            "restls-opts:\n      password: synthetic-restls-password\n      version-hint: tls13\n      unexpected: true".to_owned(),
+            "jls-opts:\n      username: synthetic-user".to_owned(),
+            "jls-opts:\n      password: synthetic-jls-password".to_owned(),
+            "jls-opts:\n      username: \" \"\n      password: \"\"".to_owned(),
+            "jls-opts:\n      username: synthetic-user\n      password: 123".to_owned(),
+            "jls-opts:\n      username: synthetic-user\n      password: synthetic-jls-password\n      unexpected: true".to_owned(),
+            "shadow-tls-opts:\n      version: 3\n      password: synthetic-shadow-password\n    jls-opts:\n      username: synthetic-user\n      password: synthetic-jls-password".to_owned(),
+            "restls-opts:\n      password: synthetic-restls-password\n      version-hint: tls13\n    jls-opts:\n      username: synthetic-user\n      password: synthetic-jls-password".to_owned(),
+        ];
+        for fields in invalid_fields {
+            let parsed = parse_anytls(&fields);
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+    }
+
+    #[test]
+    fn mihomo_anytls_validates_session_and_boolean_boundaries() {
+        let parse_anytls = |fields: &str| {
+            parse_profile_detailed(&format!(
+                "proxies:\n  - name: anytls-session\n    type: anytls\n    server: anytls.fixture.invalid\n    port: 443\n    password: synthetic-password\n    {fields}\n"
+            ))
+            .unwrap()
+        };
+
+        let max = parse_anytls(
+            "idle-session-check-interval: 9223372036\n    idle-session-timeout: 9223372036\n    min-idle-session: 4096",
+        );
+        assert_eq!(max.nodes.len(), 1);
+        assert_eq!(
+            max.nodes[0].option("idle_session_check_interval"),
+            Some(&serde_json::json!("9223372036"))
+        );
+        assert_eq!(
+            max.nodes[0].option("idle_session_timeout"),
+            Some(&serde_json::json!("9223372036"))
+        );
+        assert_eq!(
+            max.nodes[0].option("min_idle_session"),
+            Some(&serde_json::json!("4096"))
+        );
+        let zero = parse_anytls(
+            "idle-session-check-interval: 0\n    idle-session-timeout: 0\n    min-idle-session: 0",
+        );
+        assert_eq!(zero.nodes.len(), 1);
+        assert_eq!(
+            zero.nodes[0].option("idle_session_check_interval"),
+            Some(&serde_json::json!("0"))
+        );
+        assert_eq!(
+            zero.nodes[0].option("idle_session_timeout"),
+            Some(&serde_json::json!("0"))
+        );
+        assert_eq!(
+            zero.nodes[0].option("min_idle_session"),
+            Some(&serde_json::json!("0"))
+        );
+        let negative = parse_anytls(
+            "idle-session-check-interval: -1\n    idle-session-timeout: -1\n    min-idle-session: -1",
+        );
+        assert_eq!(negative.nodes.len(), 1);
+        assert_eq!(
+            negative.nodes[0].option("idle_session_check_interval"),
+            Some(&serde_json::json!("-1"))
+        );
+        assert_eq!(
+            negative.nodes[0].option("idle_session_timeout"),
+            Some(&serde_json::json!("-1"))
+        );
+        assert_eq!(
+            negative.nodes[0].option("min_idle_session"),
+            Some(&serde_json::json!("-1"))
+        );
+        for fields in [
+            "idle-session-check-interval: -1",
+            "idle-session-timeout: -1",
+            "idle-session-timeout: 60",
+            "min-idle-session: -1",
+            "min-idle-session: 4096",
+            "idle-session-timeout: 1\n    min-idle-session: 4096",
+        ] {
+            let parsed = parse_anytls(fields);
+            assert_eq!(parsed.nodes.len(), 1, "{fields}");
+            assert!(parsed.skipped.is_empty(), "{fields}");
+        }
+
+        for fields in [
+            "idle-session-check-interval: 9223372037",
+            "idle-session-check-interval: -9223372037",
+            "idle-session-timeout: 9223372037",
+            "idle-session-timeout: -9223372037",
+            "min-idle-session: 4097",
+            "min-idle-session: 18446744073709551615",
+            "idle-session-check-interval: 1.5",
+            "idle-session-check-interval: \"30\"",
+            "idle-session-check-interval: true",
+            "idle-session-timeout: 1.5",
+            "idle-session-timeout: \"60\"",
+            "idle-session-timeout: true",
+            "min-idle-session: 1.5",
+            "min-idle-session: \"2\"",
+            "min-idle-session: true",
+        ] {
+            let parsed = parse_anytls(fields);
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+
+        let booleans =
+            parse_anytls("skip-cert-verify: true\n    udp: false\n    disable-reuse: true");
+        assert_eq!(booleans.nodes.len(), 1);
+        assert_eq!(
+            booleans.nodes[0].option("insecure"),
+            Some(&serde_json::json!("true"))
+        );
+        assert_eq!(
+            booleans.nodes[0].option("udp"),
+            Some(&serde_json::json!(false))
+        );
+        assert_eq!(
+            booleans.nodes[0].option("disable-reuse"),
+            Some(&serde_json::json!(true))
+        );
+        for field in ["skip-cert-verify", "udp", "disable-reuse"] {
+            for value in ["\"true\"", "1", "[true]"] {
+                let fields = format!("{field}: {value}");
+                let parsed = parse_anytls(&fields);
+                assert!(parsed.nodes.is_empty(), "{fields}");
+                assert_eq!(parsed.skipped.len(), 1, "{fields}");
+            }
+        }
+    }
+
 }
