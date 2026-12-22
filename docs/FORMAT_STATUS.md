@@ -887,3 +887,8 @@ The maintainer confirms the integrated AnyTLS M7 implementation passed the Mihom
 Added strict validation for Trojan's nested `ss-opts` fields: `enabled`, `method`, and `password`. The validator follows the v1.19.34 constructor's disabled/default behavior, weak integer-to-bool conversion, exact-empty password check, `AES-128-GCM` default, case-insensitive cipher lookup, and the complete pinned `PickCipher` method/alias registry. Disabled fallback options remain inert and retain their source values; active unsupported ciphers and empty passwords are rejected. The complete nested object remains preserved, and ProxyNode Debug redacts both primary and fallback credentials.
 
 Pinned source: `adapter/outbound/trojan.go` (`TrojanSSOption` / `NewTrojan`), `transport/shadowsocks/core/cipher.go` (`PickCipher`), and `common/structure/structure.go` at Mihomo `v1.19.34`. Implementation commits: `b767facd`, `b7e51263`; regression commit: `56566ed4`, with whitespace-password coverage in `5e1e2e0d`. Focused tests, formatting, workspace tests, warning-denied Clippy and native Mihomo validation are pending maintainer execution.
+
+
+## Mihomo M7–M8 maintainer verification checkpoint — 2026-12-22
+
+The maintainer confirms the integrated Mihomo focused tests, formatting, full workspace all-target/all-feature tests, and warning-denied Clippy passed after the M7 AnyTLS corrections and M8 Trojan Shadowsocks-fallback implementation. M7 and M8 are closed for importer implementation and local Rust verification. This checkpoint supersedes earlier pending-verification notes for these batches. Native Mihomo configuration validation has not been reported and remains a separate acceptance item.
