@@ -373,9 +373,7 @@ fn mihomo_plugin_option(v: &Value) -> Option<OptionEntry> {
                 }
             }
             for key in ["nocomp", "acknodelay"] {
-                if mihomo_weak_bool(options.get(key), false).is_none() {
-                    return None;
-                }
+                mihomo_weak_bool(options.get(key), false)?;
             }
             for key in [
                 "conn", "autoexpire", "scavengettl", "mtu", "ratelimit", "sndwnd",
