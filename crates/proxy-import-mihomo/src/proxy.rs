@@ -2785,10 +2785,8 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
     } else {
         0
     };
-    if !(0..=3).contains(&version) {
-        return None;
-    }
-
+    // Mihomo selects the v3 implementation only for exactly version 3;
+    // every other integer selects the legacy implementation.
     // These are importer resource ceilings, not upstream protocol maxima.
     const MAX_AMNEZIA_JUNK_COUNT: i64 = 4096;
     const MAX_AMNEZIA_SEGMENT_SIZE: i64 = if cfg!(target_os = "windows") {
