@@ -4317,6 +4317,16 @@ mod tests {
         assert!(parsed.nodes.is_empty());
         assert_eq!(parsed.skipped.len(), 1);
 
+        let nested_alpn_with_null_top_level = valid
+            .replace("    alpn: [h2, http/1.1]", "    alpn: null")
+            .replace(
+                "    tls: true",
+                "    tls:\n      enabled: true\n      alpn: [h3]",
+            );
+        let parsed = parse_profile_detailed(&nested_alpn_with_null_top_level).unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
+
         let empty_steps = valid
             .replace("    alpn: [h2, http/1.1]", "    alpn: [h3]")
             .replace(
