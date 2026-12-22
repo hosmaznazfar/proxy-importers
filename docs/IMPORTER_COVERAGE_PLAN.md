@@ -3329,3 +3329,8 @@ Primary source references:
 **M12 non-goals:** no live SOCKS/HTTP authentication, TLS handshake, UDP relay, remote-DNS behavior invention, native runtime support claim, or duplication of M14 shared dialer validation. Native Mihomo `-t` validation remains part of M17.
 
 **M12 status:** source audit recorded; implementation and maintainer verification not yet complete.
+
+
+### M12 TLS pin and client-certificate clarification
+
+The SOCKS5 and HTTP `fingerprint` fields are certificate SHA-256 pins, not browser/client fingerprints. The pinned `component/ca/fingerprint.go` rejects browser names such as `chrome` with an explicit instruction to use `client-fingerprint`; neither option struct declares `client-fingerprint`. When TLS is active, validate a nonempty pin as 32-byte SHA-256 hex (colon separators accepted). The shared CA loader only creates a client-certificate loader when certificate or private-key is nonempty; an incomplete pair fails key-pair/path loading. When TLS is inactive, these fields are decoded but not used by the constructor, so preserve them without applying active TLS semantics.
