@@ -2635,12 +2635,12 @@ This batch continues the Mihomo v1.19.34 audit. It must be completed before movi
 | M2-08 | v3 I3 obfuscation-chain grammar | Implemented; local verification pending |
 | M2-09 | v3 I4 obfuscation-chain grammar | Implemented; local verification pending |
 | M2-10 | v3 I5 obfuscation-chain grammar | Implemented; local verification pending |
-| M2-11 | Legacy I1-I5 contiguous numbering and gap rejection | Implemented; local verification pending |
+| M2-11 | Legacy I1-I5 independent field admission and sparse-slot behavior | Implemented; local verification pending |
 | M2-12 | v3 I1-I5 sparse slot preservation | Implemented; local verification pending |
 | M2-13 | Legacy J1 tag parsing | Implemented; local verification pending |
 | M2-14 | Legacy J2 tag parsing | Implemented; local verification pending |
 | M2-15 | Legacy J3 tag parsing | Implemented; local verification pending |
-| M2-16 | Legacy J1-J3 contiguous numbering and gap rejection | Implemented; local verification pending |
+| M2-16 | Legacy J1-J3 independent field admission and sparse-slot behavior | Implemented; local verification pending |
 | M2-17 | Legacy static-byte tag: 0x/0X and odd-hex normalization | Implemented; local verification pending |
 | M2-18 | v3 static-byte tag: lowercase 0x, nonempty even-length hex | Implemented; local verification pending |
 | M2-19 | Legacy packet-counter tag: no argument and uniqueness | Implemented; local verification pending |
@@ -2656,7 +2656,7 @@ This batch continues the Mihomo v1.19.34 audit. It must be completed before movi
 | M2-29 | Jmin/Jmax source bounds, ordering, equal-range and zero-count edges | Implemented; local verification pending |
 | M2-30 | S1-S4 uint16 bounds, message-size ceilings and effective-size collisions | Implemented; local verification pending |
 
-The generator parser work is in commits `be4bcdd1`, `878680ab`, `1dda899f`, `da637fd8` and `f4e12042`. It deliberately applies bounded, strict parsing rather than inheriting upstream panic/ignored-input behavior: negative lengths, unsupported tags, malformed syntax, excess arguments, non-whitespace trailing text and oversized aggregate generated packets are rejected. Legacy I/J packet indices must be consecutive; v3 I packet slots are independent and may be sparse. Do not mark M2 verified until the maintainer runs focused tests, formatting, workspace tests, warning-denied Clippy and native Mihomo validation.
+The generator parser work is in commits `be4bcdd1`, `878680ab`, `1dda899f`, `da637fd8` and `f4e12042`. It deliberately applies bounded, strict parsing rather than inheriting upstream panic/ignored-input behavior: negative lengths, unsupported tags, malformed syntax, excess arguments, non-whitespace trailing text and oversized aggregate generated packets are rejected. Legacy I/J fields are parsed independently and appended in the fixed I1-I5/J1-J3 emission order; gaps are accepted. V3 I fields are likewise independently admitted in their fixed slot order. Do not mark M2 verified until the maintainer runs focused tests, formatting, workspace tests, warning-denied Clippy and native Mihomo validation.
 
 
 ### Mihomo batch 2 numeric audit progress — 2026-12-21
@@ -2681,6 +2681,17 @@ The numeric implementation was tightened after checking the exact UAPI paths:
 
 Follow-up commits: `af304ded`, `3d7216ba`, `a7621a19`, `f2bfe5d2`, `e8f77d75`, `7791f283`. M2 remains locally unverified.
 
+
+### Mihomo batch 2 source-contract correction — 2026-12-22
+
+A deeper read of the exact pinned legacy UAPI corrected two compatibility assumptions:
+
+- Legacy `device_v1/uapi.go` handles each `i1`-`i5` and `j1`-`j3` key independently. For every nonempty value it parses a generator and calls `AppendGenerator`; there is no field-index contiguity check. Mihomo emits the fields in fixed numeric order, so sparse values such as only `i5`, only `j2`, or `i1` plus `i3` are valid. The importer now accepts these rather than rejecting them.
+- Mihomo's tagged `AmneziaWGOption.Version` comment and runtime branch are explicit: exactly version 3 selects the v3 device; every other integer selects the legacy device. The importer previously rejected values outside 0–3, which did not match that dispatch. It now mirrors the exact branch and tests versions 4 and -1 as legacy selections. Version-dependent field grammars still use the legacy/v3 split and the v1.x/v2+ H1-H4 range rules.
+
+Pinned evidence: `MetaCubeX/mihomo/adapter/outbound/wireguard.go` at `v1.19.34`; `MetaCubeX/amneziawg-go/device_v1/uapi.go` at `0c1c6f40ecd7`, where the individual I/J cases call `AppendGenerator` without checking preceding indices.
+
+Implementation commits: `15c09ad8`, `053098ee`, `927655e5`, `b6071857`, `4f0c505b`, `eca7a39d`. Focused tests and full maintainer verification are pending.
 
 ## Mihomo-only completion batch 3 — 30 TLSMirror traffic-generator checks
 
