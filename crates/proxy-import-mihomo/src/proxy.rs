@@ -602,13 +602,14 @@ fn mihomo_weak_int(value: Option<&Value>) -> Option<i64> {
             .or_else(|| number.as_u64().map(|number| number as i64))
             .or_else(|| number.as_f64().map(|number| number as i64)),
         Value::String(value) => {
-            let value = value.trim();
             if value.is_empty() {
                 return None;
             }
-            let (negative, unsigned) = value
-                .strip_prefix('-')
-                .map_or((false, value), |value| (true, value));
+            let (negative, unsigned) = if let Some(value) = value.strip_prefix('-') {
+                (true, value)
+            } else {
+                (false, value.strip_prefix('+').unwrap_or(value))
+            };
             let (radix, digits) = if let Some(value) = unsigned.strip_prefix("0x").or_else(|| unsigned.strip_prefix("0X")) {
                 (16, value)
             } else if let Some(value) = unsigned.strip_prefix("0o").or_else(|| unsigned.strip_prefix("0O")) {
