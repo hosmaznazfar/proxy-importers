@@ -1649,3 +1649,6 @@ Pinned source: adapter/outbound/base.go and common/structure/structure.go.
 - Importer strictness may remain narrower than Mihomo's weak decoder where coercion would be surprising or unsafe, but every such divergence must be deliberate, tested and documented rather than mistaken for upstream schema rejection.
 
 M14-B1 implementation: case-insensitive validation for the five recognized IP-version values, preserving source spelling in OptionEntry; unknown/type cases remain rejected. Commits: 90d985a48e137992e74ccbe8ef26adfd74019b29, 0eb0bd9ddf00caa084b633c5144fc292630d22d1. Maintainer verification pending.
+
+
+M14-B2 null semantics: the v1.19.34 structure.Decoder checks isNil(data) before field-kind or TextUnmarshaler decoding and returns without changing the destination. Explicit null therefore leaves BasicOption/BaseOption fields at their pre-existing zero/default values. Importer regression covers UDP, dialer-proxy, interface-name, routing-mark, tfo, mptcp and ip-version null values, preserving those source nulls in the archival option entries while accepting the node. Commits: 67534ae1b676f72f8074e73ff6659bbc1d7e00cd, b8f7c443928b39886ee74d6e6b2ae13706369a7e. Maintainer verification pending.
