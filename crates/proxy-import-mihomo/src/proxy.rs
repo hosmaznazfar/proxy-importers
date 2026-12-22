@@ -4977,8 +4977,18 @@ fn valid_mihomo_shadowsocksr_fields(value: &Value) -> Option<()> {
 }
 
 fn valid_mihomo_socks_fields(value: &Value) -> Option<()> {
-    for key in ["username", "password", "name-cert-verify", "fingerprint", "certificate", "private-key"] {
-        if value.get(key).is_some_and(|item| !item.is_null() && !item.is_string()) {
+    for key in [
+        "username",
+        "password",
+        "name-cert-verify",
+        "fingerprint",
+        "certificate",
+        "private-key",
+    ] {
+        if value
+            .get(key)
+            .is_some_and(|item| !item.is_null() && !item.is_string())
+        {
             return None;
         }
     }
