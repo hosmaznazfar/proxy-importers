@@ -949,15 +949,18 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
                             })
                         })
             })
-            || (tlsmirror_active
-                && options.get("embedded-traffic-generator").is_some_and(|value| {
-                    !value.is_null()
-                        && !valid_tlsmirror_traffic_generator(
-                            value,
+            || options.get("embedded-traffic-generator").is_some_and(|value| {
+                !value.is_null()
+                    && !valid_tlsmirror_traffic_generator(
+                        value,
+                        if tlsmirror_active {
                             v.get("alpn")
-                                .or_else(|| v.get("tls").and_then(|tls| tls.get("alpn"))),
-                        )
-                }))
+                                .or_else(|| v.get("tls").and_then(|tls| tls.get("alpn")))
+                        } else {
+                            None
+                        },
+                    )
+            })
 
         {
             return None;
