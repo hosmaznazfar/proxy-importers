@@ -706,11 +706,10 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     }) {
         return None;
     }
-    if v.get("udp").is_some_and(|value| {
-        !value.is_null()
-            && !value.is_bool()
-            && !(protocol == Protocol::Socks && mihomo_weak_bool(Some(value), false).is_some())
-    }) {
+    if v
+        .get("udp")
+        .is_some_and(|value| mihomo_weak_bool(Some(value), false).is_none())
+    {
         return None;
     }
     if v.get("dialer-proxy").is_some_and(|value| {
@@ -805,10 +804,9 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         .is_some_and(|value| {
             !value.is_null() && value.as_u64().is_none_or(|mark| mark > u32::MAX as u64)
         })
-        || ["tfo", "mptcp"].into_iter().any(|key| {
-            v.get(key)
-                .is_some_and(|value| !value.is_null() && !value.is_bool())
-        })
+        || ["tfo", "mptcp"]
+            .into_iter()
+            .any(|key| mihomo_weak_bool(v.get(key), false).is_none())
     {
         return None;
     }
