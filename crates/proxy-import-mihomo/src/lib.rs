@@ -2326,7 +2326,7 @@ mod tests {
             "udp: not-a-bool",
         ] {
             let yaml = format!(
-                "proxies:\n  - name: invalid-ssr-option\n    type: ssr\n    server: ssr.fixture.invalid\n    port: 8388\n    cipher: aes-128-ctr\n    password: synthetic\n    protocol: origin\n    obfs: plain\n    {field}\n"
+                "proxies:\n  - name: invalid-ssr-option\n    type: ssr\n    server: ssr.fixture.invalid\n    port: 8388\n    cipher: aes-128-ctr\n    protocol: origin\n    obfs: plain\n    {field}\n"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert!(parsed.nodes.is_empty(), "{field}");
