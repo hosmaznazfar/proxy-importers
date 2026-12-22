@@ -3388,6 +3388,81 @@ fn wireguard_endpoint(v: &Value) -> Option<(String, u16)> {
     }
 }
 
+fn valid_trojan_ss_cipher(value: &str) -> bool {
+    const METHODS: &[&str] = &[
+        "DUMMY",
+        "AEAD_AES_128_GCM",
+        "AEAD_AES_192_GCM",
+        "AEAD_AES_256_GCM",
+        "AEAD_CHACHA20_POLY1305",
+        "AEAD_XCHACHA20_POLY1305",
+        "AEAD_CHACHA8_POLY1305",
+        "AEAD_XCHACHA8_POLY1305",
+        "AEAD_AES_128_CCM",
+        "AEAD_AES_192_CCM",
+        "AEAD_AES_256_CCM",
+        "CHACHA20-IETF-POLY1305",
+        "XCHACHA20-IETF-POLY1305",
+        "CHACHA8-IETF-POLY1305",
+        "XCHACHA8-IETF-POLY1305",
+        "AES-128-GCM",
+        "AES-192-GCM",
+        "AES-256-GCM",
+        "AES-128-CCM",
+        "AES-192-CCM",
+        "AES-256-CCM",
+        "RC4-MD5",
+        "AES-128-CTR",
+        "AES-192-CTR",
+        "AES-256-CTR",
+        "AES-128-CFB",
+        "AES-192-CFB",
+        "AES-256-CFB",
+        "CHACHA20",
+        "CHACHA20-IETF",
+        "XCHACHA20",
+    ];
+    METHODS.contains(&value.to_ascii_uppercase().as_str())
+}
+
+fn valid_trojan_fields(v: &Value) -> Option<()> {
+    let Some(options) = v.get("ss-opts") else {
+        return Some(());
+    };
+    if options.is_null() {
+        return Some(());
+    }
+    if !has_only_keys(options, &["enabled", "method", "password"]) {
+        return None;
+    }
+
+    let enabled = mihomo_weak_bool(options.get("enabled"), false)?;
+    for key in ["method", "password"] {
+        if options
+            .get(key)
+            .is_some_and(|value| !value.is_null() && !value.is_string())
+        {
+            return None;
+        }
+    }
+
+    if enabled {
+        let password = options.get("password").and_then(Value::as_str)?;
+        if password.is_empty() {
+            return None;
+        }
+        let method = options
+            .get("method")
+            .and_then(Value::as_str)
+            .filter(|method| !method.is_empty())
+            .unwrap_or("AES-128-GCM");
+        if !valid_trojan_ss_cipher(method) {
+            return None;
+        }
+    }
+    Some(())
+}
+
 fn valid_anytls_fields(v: &Value) -> Option<()> {
     if v.get("password")
         .and_then(Value::as_str)
@@ -4729,6 +4804,9 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
     }
     if p == Protocol::AnyTls {
         valid_anytls_fields(v)?;
+    }
+    if p == Protocol::Trojan {
+        valid_trojan_fields(v)?;
     }
     let (server, port): (String, u16) = if p == Protocol::WireGuard {
         wireguard_endpoint(v)?
