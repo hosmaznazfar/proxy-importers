@@ -4809,7 +4809,12 @@ mod singbox_tls_schema_tests {
                 ]
             }
         });
-        let parsed = parse_singbox(&base).expect("valid certificate pin list");
+        assert!(
+            parse_singbox(&base).is_none(),
+            "certificate_sha256 is not part of the stable 1.14.10 outbound TLS schema"
+        );
+        let parsed = parse_singbox_with_version(&base, SingBoxVersion::V1_15_0Beta4)
+            .expect("valid 1.15 prerelease certificate pin list");
         assert_eq!(
             parsed.option("tls_certificate_sha256"),
             Some(&serde_json::json!([
@@ -4821,7 +4826,8 @@ mod singbox_tls_schema_tests {
         let mut scalar = base.clone();
         scalar["tls"]["certificate_sha256"] =
             Value::String("AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=".into());
-        let parsed = parse_singbox(&scalar).expect("listable scalar certificate pin");
+        let parsed = parse_singbox_with_version(&scalar, SingBoxVersion::V1_15_0Beta4)
+            .expect("listable scalar 1.15 certificate pin");
         assert_eq!(
             parsed.option("tls_certificate_sha256"),
             Some(&Value::String(
@@ -4838,9 +4844,38 @@ mod singbox_tls_schema_tests {
         ] {
             let mut outbound = base.clone();
             outbound["tls"]["certificate_sha256"] = invalid;
-            assert!(parse_singbox(&outbound).is_none());
+            assert!(parse_singbox_with_version(&outbound, SingBoxVersion::V1_15_0Beta4).is_none());
         }
     }
+
+    #[test]
+    fn singbox_tls_fragment_schema_is_versioned() {
+        let base = serde_json::json!({
+            "type": "vless",
+            "server": "tls-fragment.fixture.invalid",
+            "server_port": 443,
+            "uuid": "synthetic-fragment",
+            "tls": {"enabled": true}
+        });
+        for method in ["segment", "disorder", "record"] {
+            let mut outbound = base.clone();
+            outbound["tls"]["fragment"] = Value::String(method.into());
+            assert!(parse_singbox(&outbound).is_none(), "1.14 accepted {method}");
+            assert!(parse_singbox_with_version(&outbound, SingBoxVersion::V1_15_0Beta4).is_some(), "1.15 rejected {method}");
+        }
+        let mut legacy_bool = base.clone();
+        legacy_bool["tls"]["fragment"] = Value::Bool(true);
+        assert!(parse_singbox(&legacy_bool).is_some());
+        assert!(parse_singbox_with_version(&legacy_bool, SingBoxVersion::V1_15_0Beta4).is_some());
+
+        let mut record_alias = base.clone();
+        record_alias["tls"]["record_fragment"] = Value::Bool(true);
+        assert!(parse_singbox(&record_alias).is_some());
+        assert!(parse_singbox_with_version(&record_alias, SingBoxVersion::V1_15_0Beta4).is_some());
+        record_alias["tls"]["fragment"] = Value::String("disorder".into());
+        assert!(parse_singbox_with_version(&record_alias, SingBoxVersion::V1_15_0Beta4).is_none());
+    }
+
     #[test]
     fn singbox_quic_transport_accepts_only_its_empty_option_schema() {
         for protocol in ["vless", "vmess"] {
