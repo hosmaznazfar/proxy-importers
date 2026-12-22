@@ -5301,6 +5301,12 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
         "http" => Protocol::Http,
         _ => return None,
     };
+    if v
+        .get("name")
+        .is_some_and(|value| !value.is_null() && !value.is_string())
+    {
+        return None;
+    }
     if matches!(p, Protocol::Vless | Protocol::Vmess) {
         valid_vless_vmess_fields(v, p)?;
     }
