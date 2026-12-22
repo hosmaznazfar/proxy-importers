@@ -2593,6 +2593,66 @@ mod tests {
         let parsed = parse_profile_detailed(null_pointer_fields_inherit).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
+
+        let inherited_reality_disabled_download_tls = r#"proxies:
+  - name: xhttp-inherited-reality-disabled-download-tls
+    type: vless
+    server: xhttp.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    tls: true
+    network: xhttp
+    reality-opts:
+      public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+      short-id: a1b2
+    xhttp-opts:
+      download-settings:
+        tls: false
+"#;
+        let parsed = parse_profile_detailed(inherited_reality_disabled_download_tls).unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
+
+        let download_empty_reality_disables_inherited = r#"proxies:
+  - name: xhttp-empty-reality-overrides-parent
+    type: vless
+    server: xhttp.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    tls: true
+    network: xhttp
+    reality-opts:
+      public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+      short-id: a1b2
+    xhttp-opts:
+      download-settings:
+        tls: false
+        reality-opts: {}
+"#;
+        let parsed = parse_profile_detailed(download_empty_reality_disables_inherited).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
+        let multiple_download_security_modes = r#"proxies:
+  - name: xhttp-multiple-download-security-modes
+    type: vless
+    server: xhttp.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    tls: true
+    network: xhttp
+    xhttp-opts:
+      download-settings:
+        tls: true
+        reality-opts:
+          public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+          short-id: a1b2
+        shadow-tls-opts:
+          password: synthetic-password
+"#;
+        let parsed = parse_profile_detailed(multiple_download_security_modes).unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
     }
 
     #[test]
