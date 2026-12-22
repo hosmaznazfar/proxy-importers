@@ -2118,6 +2118,139 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_socks_http_outbounds_follow_constructor_auth_tls_and_udp_semantics() {
+        let socks = r#"proxies:
+  - name: socks-auth
+    type: socks5
+    server: socks.fixture.invalid
+    port: 1080
+    username: synthetic-user
+    password: ""
+    tls: 1
+    udp: -1
+    fingerprint: "0000000000000000000000000000000000000000000000000000000000000000"
+    name-cert-verify: socks-cert.fixture.invalid
+"#;
+        let parsed = parse_profile_detailed(socks).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        let node = &parsed.nodes[0];
+        assert_eq!(node.identity.as_ref().map(SecretString::expose), Some("synthetic-user"));
+        assert_eq!(node.secret.as_ref().map(SecretString::expose), Some(""));
+        assert_eq!(node.option("tls"), Some(&serde_json::json!(1)));
+        assert_eq!(node.option("udp"), Some(&serde_json::json!(-1)));
+        let debug = format!("{node:?}");
+        assert!(!debug.contains("synthetic-user"));
+
+        let http = r#"proxies:
+  - name: http-auth
+    type: http
+    server: http.fixture.invalid
+    port: 443
+    username: synthetic-http-user
+    password: synthetic-http-password
+    tls: true
+    sni: sni.fixture.invalid
+    headers:
+      X-Test: synthetic-header
+      Host: override.fixture.invalid
+"#;
+        let parsed = parse_profile_detailed(http).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        let node = &parsed.nodes[0];
+        assert_eq!(
+            node.identity.as_ref().map(SecretString::expose),
+            Some("synthetic-http-user")
+        );
+        assert_eq!(
+            node.secret.as_ref().map(SecretString::expose),
+            Some("synthetic-http-password")
+        );
+        assert_eq!(
+            node.option("headers").unwrap()["X-Test"],
+            "synthetic-header"
+        );
+        assert_eq!(
+            node.option("headers").unwrap()["Host"],
+            "override.fixture.invalid"
+        );
+        let debug = format!("{node:?}");
+        assert!(!debug.contains("synthetic-http-user"));
+        assert!(!debug.contains("synthetic-http-password"));
+        assert!(!debug.contains("synthetic-header"));
+
+        // The constructor ignores HTTP UDP because HttpOption has no UDP field;
+        // it remains opaque source data rather than enabling UDP support.
+        let http_udp = r#"proxies:
+  - name: http-opaque-udp
+    type: http
+    server: http.fixture.invalid
+    port: 8080
+    udp: true
+"#;
+        let parsed = parse_profile_detailed(http_udp).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert_eq!(parsed.nodes[0].option("udp"), Some(&serde_json::json!(true)));
+    }
+
+    #[test]
+    fn mihomo_socks_http_outbounds_reject_invalid_active_fields() {
+        for (protocol, fields) in [
+            ("socks5", "tls: 'true'"),
+            ("socks5", "udp: yes"),
+            ("socks5", "fingerprint: chrome\n    tls: true"),
+            ("socks5", "certificate: one-sided\n    tls: true"),
+            ("http", "tls: 'true'"),
+            ("http", "sni: [not, a, string]"),
+            ("http", "headers: [invalid]"),
+            ("http", "headers: { X-Test: null }"),
+            ("http", "headers: { 'Bad Header': value }"),
+            ("http", "headers: { X-Test: 'bad\\r\\nvalue' }"),
+            ("http", "fingerprint: chrome\n    tls: true"),
+            ("http", "private-key: one-sided\n    tls: true"),
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-socks-http\n    type: {protocol}\n    server: proxy.fixture.invalid\n    port: 1080\n    {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{protocol}: {fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{protocol}: {fields}");
+        }
+    }
+
+    #[test]
+    fn mihomo_socks_http_inactive_tls_fields_remain_inert() {
+        let yaml = r#"proxies:
+  - name: socks-inactive-tls
+    type: socks5
+    server: socks.fixture.invalid
+    port: 1080
+    tls: false
+    fingerprint: chrome
+    certificate: opaque-certificate-path
+  - name: http-inactive-tls
+    type: http
+    server: http.fixture.invalid
+    port: 8080
+    tls: false
+    fingerprint: chrome
+    private-key: opaque-private-key-path
+"#;
+        let parsed = parse_profile_detailed(yaml).unwrap();
+        assert_eq!(parsed.nodes.len(), 2);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(
+            parsed.nodes[0].option("fingerprint"),
+            Some(&serde_json::json!("chrome"))
+        );
+        assert_eq!(
+            parsed.nodes[1].option("fingerprint"),
+            Some(&serde_json::json!("chrome"))
+        );
+    }
+
+    #[test]
     fn mihomo_shadowsocksr_matches_pinned_constructor_registries() {
         let ciphers = [
             "none",
