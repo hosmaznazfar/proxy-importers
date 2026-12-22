@@ -1447,3 +1447,6 @@ XHTTP parent/reuse null-default correction — 2026-12-22: the pinned `XHTTPOpti
 
 
 M6 numeric TLS activation correction — 2026-12-22: the pinned Shadowsocks websocket plugin decoder applies Mihomo's weak boolean conversion to `tls`, so any nonzero integer (including negative values) activates TLS. The importer previously validated the numeric value but detected active TLS using only a YAML boolean, allowing malformed fingerprints or one-sided certificates through when `tls: 1`. It now uses the same weak boolean helper for activation and adds numeric-positive/negative regressions. Commits: `5623755f`, `760a083d`. Maintainer verification pending.
+
+
+Mihomo transport header null-value defaults — 2026-12-22: HTTP transport headers are `map[string][]string` (null values become nil slices and null list elements become empty strings); WebSocket/plugin/XHTTP headers are string maps (null values become empty strings). TLSMirror header `Value`/ `Values` likewise default to empty string/nil slice. The importer now mirrors these defaults without weakening name/value validation for non-null entries. Added HTTP, WS and TLSMirror regression cases. Commits: `ad5e3059`, `fc408a6f`. Maintainer verification pending.
