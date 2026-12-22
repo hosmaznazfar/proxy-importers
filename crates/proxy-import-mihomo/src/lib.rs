@@ -5191,6 +5191,85 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_anytls_outbound_fields_and_security_modes_are_validated() {
+        let valid = r#"proxies:
+  - name: anytls
+    type: anytls
+    server: anytls.fixture.invalid
+    port: 443
+    password: synthetic-password
+    sni: anytls.fixture.invalid
+    alpn: [h2, http/1.1]
+    client-fingerprint: chrome
+    name-cert-verify: verify.fixture.invalid
+    skip-cert-verify: false
+    udp: true
+    client-metadata: synthetic-client
+    idle-session-check-interval: 30
+    idle-session-timeout: 60
+    min-idle-session: 2
+    disable-reuse: false
+    shadow-tls-opts:
+      version: 3
+      password: synthetic-shadow-password
+"#;
+        let parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(
+            parsed.nodes[0].option("shadow_tls_opts").unwrap()["password"],
+            "synthetic-shadow-password"
+        );
+        assert_eq!(
+            parsed.nodes[0].option("client-metadata").and_then(serde_json::Value::as_str),
+            Some("synthetic-client")
+        );
+
+        for fields in [
+            "password: ''",
+            "password: null",
+            "password: 123",
+            "alpn: h2",
+            "alpn: [h2, 1]",
+            "skip-cert-verify: maybe",
+            "udp: maybe",
+            "disable-reuse: maybe",
+            "client-metadata: [invalid]",
+            "idle-session-check-interval: 1.5",
+            "idle-session-check-interval: 9223372037",
+            "idle-session-timeout: 9223372037",
+            "min-idle-session: -1",
+            "min-idle-session: 4097",
+            "shadow-tls-opts:\n      version: 3",
+            "shadow-tls-opts:\n      version: 3\n      password: secret\n    restls-opts:\n      password: secret",
+            "reality-opts:\n      public-key: synthetic-public-key",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: invalid-anytls\n    type: anytls\n    server: anytls.fixture.invalid\n    port: 443\n    password: synthetic-password\n    {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+
+        let inactive_security = r#"proxies:
+  - name: anytls-inactive-security
+    type: anytls
+    server: anytls.fixture.invalid
+    port: 443
+    password: synthetic-password
+    shadow-tls-opts: null
+    restls-opts: {}
+    jls-opts:
+      username: ""
+      password: ""
+"#;
+        let parsed = parse_profile_detailed(inactive_security).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+    }
+
+    #[test]
     fn mihomo_client_tls_fingerprint_values_match_upstream_utls_map() {
         let valid = [
             ("chrome", "chrome", Some("chrome")),
