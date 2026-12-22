@@ -153,6 +153,9 @@ fn skip_reason(value: &Value) -> &'static str {
     ) {
         return "The checked Mihomo Meta v1.19.29 and v1.19.34 cores do not support this proxy type; retain/import it through a client or core that implements the protocol";
     }
+    if matches!(kind_lower.as_str(), "gost-relay" | "direct" | "dns" | "reject" | "rematch") {
+        return "Mihomo registers this outbound type, but it is not represented as an independently importable server/port proxy node by this importer";
+    }
     if matches!(kind_lower.as_str(), "tailscale" | "zerotier" | "easytier") {
         return "Mihomo supports this overlay outbound, but its identity, peer and route state cannot be represented as a standalone server/port proxy node";
     }
@@ -188,11 +191,9 @@ fn skip_reason(value: &Value) -> &'static str {
             | "vmess"
             | "trojan"
             | "ss"
-            | "shadowsocks"
             | "ssr"
             | "hysteria"
             | "hysteria2"
-            | "hy2"
             | "tuic"
             | "anytls"
             | "wireguard"
