@@ -3734,11 +3734,13 @@ fn valid_tuic_fields(v: &Value) -> Option<()> {
     valid_client_certificate_pair(v)?;
     valid_ech_opts(v)?;
 
-    let token = v.get("token");
+    let token = v
+        .get("token")
+        .and_then(Value::as_str)
+        .filter(|token| !token.is_empty());
     let uuid = v.get("uuid");
     let password = v.get("password");
-    if token.is_some() {
-        let token = token?.as_str()?;
+    if let Some(token) = token {
         if token.trim().is_empty() || uuid.is_some() || password.is_some() {
             return None;
         }
@@ -5344,7 +5346,12 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
     let identity = match p {
         Protocol::Shadowsocks => v.get("cipher"),
         Protocol::Vless | Protocol::Vmess | Protocol::Juicity => v.get("uuid"),
-        Protocol::Tuic => v.get("token").or_else(|| v.get("uuid")),
+        Protocol::Tuic => v
+            .get("token")
+            .and_then(Value::as_str)
+            .filter(|token| !token.is_empty())
+            .map(|_| v.get("token").unwrap())
+            .or_else(|| v.get("uuid")),
         Protocol::ShadowsocksR => v.get("cipher"),
         Protocol::WireGuard => v
             .get("peers")
