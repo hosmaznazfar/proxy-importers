@@ -1459,3 +1459,6 @@ XHTTP header Host validation compile correction — 2026-12-22: `valid_xhttp_hea
 
 
 XHTTP Host regression fixture syntax correction — 2026-12-22: the negative YAML fixture contains a double-quoted scalar inside the Rust source string. It now uses a Rust raw string literal (`r#"headers: { Host: "bad host" }"#`) so the test source compiles while preserving the intended YAML input. This is a test-source syntax-only correction; it does not change importer behavior. Commit: `010f1e40`. Maintainer verification pending.
+
+
+VMess/TLSMirror null ALPN decode correction — 2026-12-22: Mihomo v1.19.34 `VmessOption.ALPN` is `[]string`. A YAML null value decodes as a nil slice, not a scalar or malformed sequence. The shared optional string-or-sequence validator now treats null as absent, allowing the TLSMirror traffic-generator's existing no-negotiated-ALPN HTTP/1.1 fallback to apply. Explicit scalar ALPN and empty-string list entries remain invalid. Source schema: `adapter/outbound/vmess.go` (`VmessOption.ALPN []string`); `common/structure` decoding semantics. Commit: `21c3728f`. Maintainer verification pending.
