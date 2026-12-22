@@ -1761,7 +1761,6 @@ mod tests {
     server: hy1.fixture.invalid
     port: 443
     protocol: udp
-    obfs-protocol: wechat-video
     up: "10 Mbps"
     down: "20 Mbps"
 "#;
