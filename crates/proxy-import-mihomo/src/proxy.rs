@@ -594,6 +594,39 @@ fn mihomo_weak_bool(value: Option<&Value>, default: bool) -> Option<bool> {
     }
 }
 
+fn mihomo_weak_int(value: Option<&Value>) -> Option<i64> {
+    match value? {
+        Value::Null => None,
+        Value::Number(number) => number
+            .as_i64()
+            .or_else(|| number.as_u64().map(|number| number as i64))
+            .or_else(|| number.as_f64().map(|number| number as i64)),
+        Value::String(value) => {
+            let value = value.trim();
+            if value.is_empty() {
+                return None;
+            }
+            let (negative, unsigned) = value
+                .strip_prefix('-')
+                .map_or((false, value), |value| (true, value));
+            let (radix, digits) = if let Some(value) = unsigned.strip_prefix("0x").or_else(|| unsigned.strip_prefix("0X")) {
+                (16, value)
+            } else if let Some(value) = unsigned.strip_prefix("0o").or_else(|| unsigned.strip_prefix("0O")) {
+                (8, value)
+            } else if let Some(value) = unsigned.strip_prefix("0b").or_else(|| unsigned.strip_prefix("0B")) {
+                (2, value)
+            } else if unsigned.len() > 1 && unsigned.starts_with('0') {
+                (8, &unsigned[1..])
+            } else {
+                (10, unsigned)
+            };
+            let parsed = i64::from_str_radix(digits, radix).ok()?;
+            Some(if negative { parsed.checked_neg()? } else { parsed })
+        }
+        _ => None,
+    }
+}
+
 fn valid_tls_name(value: Option<&Value>) -> bool {
     value.is_none_or(|value| {
         value.is_null()
@@ -799,11 +832,8 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
             && value
                 .as_str()
                 .is_none_or(|name| name.trim().is_empty() || name.chars().any(char::is_control))
-    }) || v
-        .get("routing-mark")
-        .is_some_and(|value| {
-            !value.is_null() && value.as_u64().is_none_or(|mark| mark > u32::MAX as u64)
-        })
+    }) || (v.get("routing-mark").is_some_and(|value| !value.is_null())
+        && mihomo_weak_int(v.get("routing-mark")).is_none())
         || ["tfo", "mptcp"]
             .into_iter()
             .any(|key| mihomo_weak_bool(v.get(key), false).is_none())
