@@ -2143,10 +2143,17 @@ mod tests {
         assert!(parsed.skipped.is_empty());
         assert_eq!(parsed.nodes[0].option("fp").unwrap(), "chrome");
         assert_eq!(
-            parsed.nodes[0].option("plugin").and_then(serde_json::Value::as_str),
-            Some("shadow-tls;host=tls.fixture.invalid;version=3;password=synthetic-plugin-password")
+            parsed.nodes[0]
+                .option("plugin")
+                .and_then(serde_json::Value::as_str),
+            Some(
+                "shadow-tls;host=tls.fixture.invalid;version=3;password=synthetic-plugin-password"
+            )
         );
-        assert_eq!(parsed.nodes[0].option("plugin_opts").unwrap()["alpn"], serde_json::json!(["h2", "http/1.1"]));
+        assert_eq!(
+            parsed.nodes[0].option("plugin_opts").unwrap()["alpn"],
+            serde_json::json!(["h2", "http/1.1"])
+        );
 
         let weak_version_and_optional_host = r#"proxies:
   - name: shadowtls-defaults
@@ -2162,7 +2169,9 @@ mod tests {
         let parsed = parse_profile_detailed(weak_version_and_optional_host).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert_eq!(
-            parsed.nodes[0].option("plugin").and_then(serde_json::Value::as_str),
+            parsed.nodes[0]
+                .option("plugin")
+                .and_then(serde_json::Value::as_str),
             Some("shadow-tls;version=3")
         );
 
@@ -2206,15 +2215,22 @@ mod tests {
         let parsed = parse_profile_detailed(valid).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
-        assert_eq!(parsed.nodes[0].option("plugin").and_then(serde_json::Value::as_str), Some("kcptun"));
-        assert_eq!(parsed.nodes[0].option("udp-over-tcp"), Some(&serde_json::Value::Bool(true)));
-        assert_eq!(parsed.nodes[0].option("plugin_opts").unwrap()["key"], "synthetic-kcp-key");
+        assert_eq!(
+            parsed.nodes[0]
+                .option("plugin")
+                .and_then(serde_json::Value::as_str),
+            Some("kcptun")
+        );
+        assert_eq!(
+            parsed.nodes[0].option("udp-over-tcp"),
+            Some(&serde_json::Value::Bool(true))
+        );
+        assert_eq!(
+            parsed.nodes[0].option("plugin_opts").unwrap()["key"],
+            "synthetic-kcp-key"
+        );
 
-        for field in [
-            "conn: [2]",
-            "nocomp: yes-maybe",
-            "unexpected: true",
-        ] {
+        for field in ["conn: [2]", "nocomp: yes-maybe", "unexpected: true"] {
             let yaml = format!(
                 "proxies:\n  - name: invalid-kcptun\n    type: ss\n    server: ss.fixture.invalid\n    port: 443\n    cipher: aes-128-gcm\n    password: synthetic\n    plugin: kcptun\n    plugin-opts:\n      {field}\n"
             );
@@ -2226,7 +2242,14 @@ mod tests {
 
     #[test]
     fn mihomo_shadowsocks_plugin_activation_requires_constructor_options() {
-        for plugin in ["obfs", "v2ray-plugin", "gost-plugin", "shadow-tls", "restls", "jls"] {
+        for plugin in [
+            "obfs",
+            "v2ray-plugin",
+            "gost-plugin",
+            "shadow-tls",
+            "restls",
+            "jls",
+        ] {
             let yaml = format!(
                 "proxies:\n  - name: missing-plugin-options\n    type: ss\n    server: ss.fixture.invalid\n    port: 443\n    cipher: aes-128-gcm\n    password: synthetic\n    plugin: {plugin}\n"
             );
@@ -2247,7 +2270,10 @@ mod tests {
         let kcptun_without_options = "proxies:\n  - name: kcptun-defaults\n    type: ss\n    server: ss.fixture.invalid\n    port: 443\n    cipher: aes-128-gcm\n    password: synthetic\n    plugin: kcptun\n";
         let parsed = parse_profile_detailed(kcptun_without_options).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
-        assert_eq!(parsed.nodes[0].option("udp-over-tcp"), Some(&serde_json::Value::Bool(true)));
+        assert_eq!(
+            parsed.nodes[0].option("udp-over-tcp"),
+            Some(&serde_json::Value::Bool(true))
+        );
     }
 
     #[test]

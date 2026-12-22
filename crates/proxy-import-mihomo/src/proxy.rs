@@ -307,33 +307,67 @@ fn mihomo_plugin_option(v: &Value) -> Option<OptionEntry> {
         }
         "shadow-tls" => {
             const ALLOWED: &[&str] = &[
-                "host", "password", "version", "fingerprint", "certificate",
-                "private-key", "skip-cert-verify", "name-cert-verify", "alpn",
+                "host",
+                "password",
+                "version",
+                "fingerprint",
+                "certificate",
+                "private-key",
+                "skip-cert-verify",
+                "name-cert-verify",
+                "alpn",
             ];
-            if !options.keys().all(|key| key.as_str().is_some_and(|key| ALLOWED.contains(&key))) {
+            if !options
+                .keys()
+                .all(|key| key.as_str().is_some_and(|key| ALLOWED.contains(&key)))
+            {
                 return None;
             }
-            let host = options.get(Value::String("host".into())).and_then(Value::as_str).unwrap_or_default();
-            let password = options.get(Value::String("password".into())).and_then(Value::as_str).unwrap_or_default();
+            let host = options
+                .get(Value::String("host".into()))
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            let password = options
+                .get(Value::String("password".into()))
+                .and_then(Value::as_str)
+                .unwrap_or_default();
             let version = match options.get("version") {
                 None | Some(Value::Null) => 2,
                 Some(Value::Number(number)) => number.as_i64()?,
                 Some(Value::String(value)) => value.parse::<i64>().ok()?,
                 _ => return None,
             };
-            let unsafe_atom = |value: &str| value.chars().any(|ch| ch.is_control() || ch == ';' || ch == '\\');
+            let unsafe_atom = |value: &str| {
+                value
+                    .chars()
+                    .any(|ch| ch.is_control() || ch == ';' || ch == '\\')
+            };
             if unsafe_atom(host) || unsafe_atom(password) || !(1..=3).contains(&version) {
                 return None;
             }
-            for key in ["fingerprint", "certificate", "private-key", "name-cert-verify"] {
-                if options.get(key).is_some_and(|value| !value.is_null() && !value.is_string()) {
+            for key in [
+                "fingerprint",
+                "certificate",
+                "private-key",
+                "name-cert-verify",
+            ] {
+                if options
+                    .get(key)
+                    .is_some_and(|value| !value.is_null() && !value.is_string())
+                {
                     return None;
                 }
             }
-            if options.get("fingerprint").is_some_and(|value| !valid_tls_certificate_fingerprint(Some(value))) {
+            if options
+                .get("fingerprint")
+                .is_some_and(|value| !valid_tls_certificate_fingerprint(Some(value)))
+            {
                 return None;
             }
-            if options.get("name-cert-verify").is_some_and(|value| !valid_tls_name(Some(value))) {
+            if options
+                .get("name-cert-verify")
+                .is_some_and(|value| !valid_tls_name(Some(value)))
+            {
                 return None;
             }
             if mihomo_weak_bool(options.get("skip-cert-verify"), false).is_none()
@@ -359,16 +393,43 @@ fn mihomo_plugin_option(v: &Value) -> Option<OptionEntry> {
         }
         "kcptun" => {
             const ALLOWED: &[&str] = &[
-                "key", "crypt", "mode", "conn", "autoexpire", "scavengettl", "mtu",
-                "ratelimit", "sndwnd", "rcvwnd", "datashard", "parityshard", "dscp",
-                "nocomp", "acknodelay", "nodelay", "interval", "resend", "nc",
-                "sockbuf", "smuxver", "smuxbuf", "framesize", "streambuf", "keepalive",
+                "key",
+                "crypt",
+                "mode",
+                "conn",
+                "autoexpire",
+                "scavengettl",
+                "mtu",
+                "ratelimit",
+                "sndwnd",
+                "rcvwnd",
+                "datashard",
+                "parityshard",
+                "dscp",
+                "nocomp",
+                "acknodelay",
+                "nodelay",
+                "interval",
+                "resend",
+                "nc",
+                "sockbuf",
+                "smuxver",
+                "smuxbuf",
+                "framesize",
+                "streambuf",
+                "keepalive",
             ];
-            if !options.keys().all(|key| key.as_str().is_some_and(|key| ALLOWED.contains(&key))) {
+            if !options
+                .keys()
+                .all(|key| key.as_str().is_some_and(|key| ALLOWED.contains(&key)))
+            {
                 return None;
             }
             for key in ["key", "crypt", "mode"] {
-                if options.get(key).is_some_and(|value| !value.is_null() && !value.is_string()) {
+                if options
+                    .get(key)
+                    .is_some_and(|value| !value.is_null() && !value.is_string())
+                {
                     return None;
                 }
             }
@@ -376,13 +437,31 @@ fn mihomo_plugin_option(v: &Value) -> Option<OptionEntry> {
                 mihomo_weak_bool(options.get(key), false)?;
             }
             for key in [
-                "conn", "autoexpire", "scavengettl", "mtu", "ratelimit", "sndwnd",
-                "rcvwnd", "datashard", "parityshard", "dscp", "nodelay", "interval",
-                "resend", "nc", "sockbuf", "smuxver", "smuxbuf", "framesize",
-                "streambuf", "keepalive",
+                "conn",
+                "autoexpire",
+                "scavengettl",
+                "mtu",
+                "ratelimit",
+                "sndwnd",
+                "rcvwnd",
+                "datashard",
+                "parityshard",
+                "dscp",
+                "nodelay",
+                "interval",
+                "resend",
+                "nc",
+                "sockbuf",
+                "smuxver",
+                "smuxbuf",
+                "framesize",
+                "streambuf",
+                "keepalive",
             ] {
                 if options.get(key).is_some_and(|value| {
-                    !value.is_null() && value.as_i64().is_none() && value.as_str().and_then(|s| s.parse::<i64>().ok()).is_none()
+                    !value.is_null()
+                        && value.as_i64().is_none()
+                        && value.as_str().and_then(|s| s.parse::<i64>().ok()).is_none()
                 }) {
                     return None;
                 }
