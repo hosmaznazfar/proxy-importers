@@ -1481,3 +1481,23 @@ Importer implications:
 - Keep certificate fingerprint (SHA-256 certificate pin) distinct from client-fingerprint (uTLS profile selector). Keep certificate and private-key content/path opaque and secret-safe.
 - Do not infer native adapter support from schema acceptance. The importer only validates and preserves source data; Proxyctl owns runtime capability decisions.
 
+
+## Mihomo v1.19.34 AnyTLS constructor and nested-option semantics — 2026-12-22
+
+Pinned source references:
+- [`AnyTLSOption` and `NewAnyTLS`](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/anytls.go)
+- [`ShadowTLSOptions.Parse`](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/shadowtls.go)
+- [`RestlsOptions.Parse`](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/restls.go)
+- [`JLSOptions.Parse`](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/jls.go)
+- [`restls-client-go` v0.1.9 record-script parser](https://github.com/metacubex/restls-client-go/blob/v0.1.9/restls_utils.go)
+
+The pinned `AnyTLSOption` declares no `tls` enable/disable field and no REALITY field. AnyTLS is TLS-based by definition. The importer must validate ECH, certificate pins, client fingerprints and client certificate pairing regardless of an extraneous `tls` key. To avoid silent loss, the unrecognized `tls` value is retained as opaque source data; it does not alter TLS activation or override the explicit AnyTLS `sni`. The upstream option does declare both `certificate` and `private-key`, so both are preserved as sensitive opaque values and excluded from diagnostic output.
+
+The nested mode constructors define their active/default semantics:
+- ShadowTLS returns no config only when password is exactly empty and version is zero. Its constructor maps version zero to v2 and does not require a nonempty password. The importer therefore validates the integer version range and exact source types, but does not impose a trimmed-password requirement.
+- ResTLS returns no config only when password, version hint and script are all empty. When active, the version hint must map case-insensitively to TLS 1.2 or TLS 1.3. Empty passwords are accepted by the pinned constructor, and an empty script selects the dependency's default script. The importer mirrors `restls-client-go` v0.1.9 `parseRecordScript`: empty comma-separated records are skipped; target lengths are at most 32,767; random ranges are at most 32,767 with target-plus-range at most 32,768; response counts must be below 255; and trailing/unknown record content is rejected. The importer additionally caps script size and rejects control characters.
+- JLS returns no config only when both username and password are exactly empty. Its constructor checks exact emptiness, so whitespace-only values are nonempty and must not be rejected solely by trimming.
+
+The three AnyTLS session controls are signed Go `int` fields. Idle interval/timeout values are converted to nanoseconds at runtime; the importer checks multiplication overflow while preserving signed inputs. `min-idle-session` is likewise signed; the 4,096 upper bound is importer resource policy, not a Mihomo protocol maximum. ALPN and metadata limits are also importer safety policy, not upstream maxima.
+
+Explicit null nested option objects are retained as inert/default source values. Inert REALITY objects (empty, null, or empty public key) are preserved without activating REALITY; an active REALITY public key is rejected because AnyTLS does not support REALITY. Multiple simultaneously active ShadowTLS/ResTLS/JLS modes are rejected.
