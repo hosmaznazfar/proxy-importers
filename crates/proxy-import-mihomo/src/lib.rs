@@ -5231,17 +5231,28 @@ mod tests {
             Some("30")
         );
 
-        for (field, nested) in [
-            ("restls-opts", "restls-opts:\n      password: synthetic-restls-password\n      version-hint: tls13"),
-            ("jls-opts", "jls-opts:\n      username: synthetic-user\n      password: synthetic-jls-password"),
+        for (source_field, normalized_field, nested) in [
+            (
+                "restls-opts",
+                "restls_opts",
+                "restls-opts:\n      password: synthetic-restls-password\n      version-hint: tls13",
+            ),
+            (
+                "jls-opts",
+                "jls_opts",
+                "jls-opts:\n      username: synthetic-user\n      password: synthetic-jls-password",
+            ),
         ] {
             let yaml = format!(
                 "proxies:\n  - name: anytls-nested\n    type: anytls\n    server: anytls.fixture.invalid\n    port: 443\n    password: synthetic-password\n    {nested}\n"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
-            assert_eq!(parsed.nodes.len(), 1, "{field}");
-            assert!(parsed.skipped.is_empty(), "{field}");
-            assert!(parsed.nodes[0].option(field).is_some(), "{field}");
+            assert_eq!(parsed.nodes.len(), 1, "{source_field}");
+            assert!(parsed.skipped.is_empty(), "{source_field}");
+            assert!(
+                parsed.nodes[0].option(normalized_field).is_some(),
+                "{source_field}"
+            );
         }
 
         let inherent_tls = r#"proxies:
