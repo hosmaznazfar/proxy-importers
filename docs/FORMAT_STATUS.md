@@ -740,6 +740,12 @@ Fixed a silent-loss issue: validated `tlsmirror-opts` is now preserved as `tlsmi
 M3 implementation is complete at code/documentation level. Maintainer-side focused tests, fmt, full workspace tests, warning-denied Clippy and native Mihomo validation are still required.
 
 
+## Mihomo maintainer verification follow-up — 2026-12-22
+
+The first maintainer pull of batches 4–6 reported 15 failing Mihomo tests and 17 Clippy findings under `-D warnings`. The failures identified several importer regressions and test-fixture problems. Follow-up commits corrected the H2 transport selector collision, legacy WebSocket inference, null WebSocket headers, TLS-disabled XHTTP certificate-pair gating, multi-peer WireGuard top-level PSK handling, typed WireGuard numeric projections, SHA-256 fingerprint YAML quoting, AmneziaWG v3 header-protection padding fixtures, and plugin TLS expectations. The Clippy findings were corrected in the same follow-up cycle.
+
+These changes are not maintainer-verified yet. A fresh pull and rerun of focused Mihomo tests, `cargo fmt --all -- --check`, full workspace all-target/all-feature tests, warning-denied Clippy, and native Mihomo validation are still required. Batches 4–6 remain pending verification.
+
 ## Mihomo common transport coverage — batch 4 — 2026-12-21
 
 Implemented source-aware HTTP, HTTP/2, WebSocket and gRPC validation/preservation. HTTP now handles empty method/path defaults, token methods, path lists, OPTIONS *, header map/value-list bounds, Host/IDN/port checks, and CR/LF rejection. H2 now preserves its raw host list, applies Mihomo's www.example.com empty-list default, and validates the path/network selector. WebSocket now requires network: ws, preserves full ws_opts, validates Host/headers/path/early-data fields, and reproduces the source query-ed override including duplicate removal, percent decoding, sorted re-encoding, and invalid-value fallback. gRPC now rejects unsupported grpc-mode, preserves all supported fields, and allows max-connections/min-streams/max-streams to coexist according to upstream selection precedence. Unsupported http-upgrade-opts is archived without setting a fake transport. Explicit null fields use source zero/default semantics.
