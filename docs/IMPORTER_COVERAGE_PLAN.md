@@ -3226,3 +3226,17 @@ Password is a Go string with no explicit nonempty check in `NewShadowSocksR`; th
 30. Reconcile SSR matrix/status dispositions and keep native Mihomo validation explicitly pending.
 
 **M11 non-goals:** do not implement an SSR transport, derive keys for live use, validate remote credentials, connect to a server, or infer destination-core support from importer parsing.
+
+
+### M11 implementation checkpoint — partial slice landed (2026-12-22)
+
+- [x] Add constructor-derived SSR cipher validation: exact lowercase `none` compatibility, DUMMY, the ten stream cipher names and case-normalized ordinary cipher lookup; reject AEAD methods.
+- [x] Add exact protocol and obfs registry validation with positive and negative case-sensitivity tests.
+- [x] Preserve absent/null/empty/whitespace password semantics and optional parameter strings without inventing parameter grammars.
+- [x] Preserve SSR option-entry JSON types, including UDP booleans and explicit nulls; retain `uot` only as an opaque extension because it is not in the pinned SSR option struct.
+- [x] Add regression coverage for malformed auth parameter fallback and Debug redaction of parameter/password material.
+- [ ] Complete remaining source decoder parity, cross-check shared BasicOption/dialer fields in M14, and reconcile every SSR field in the matrix.
+- [ ] Maintainer local formatting, focused tests, workspace tests and warning-denied Clippy.
+- [ ] Native Mihomo v1.19.34 differential validation remains a separate M17 requirement.
+
+Commits: `09c07ca1`, `9c77a443`, `d8021c14`, `b510bde0`, `59527d96`, `2457503d`. This checkpoint is not M11 closure.
