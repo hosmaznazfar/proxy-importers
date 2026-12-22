@@ -4049,16 +4049,20 @@ fn valid_xhttp_headers(value: Option<&Value>) -> bool {
     value.is_none_or(|value| {
         value.is_null() || value.as_mapping().is_some_and(|headers| {
             headers.iter().all(|(key, value)| {
-                key.as_str()
-                    .is_some_and(|name| !name.is_empty() && !name.chars().any(char::is_control))
-                    && (value.is_null()
-                        || value.as_str().is_some_and(|text| {
-                            !text.chars().any(|character| {
-                                character == '\r' || character == '\n' || character == '\0'
-                            }) && (!name.eq_ignore_ascii_case("host")
-                                || text.is_empty()
-                                || valid_http_host_header(text))
-                        }))
+                let Some(name) = key.as_str() else {
+                    return false;
+                };
+                if name.is_empty() || name.chars().any(char::is_control) {
+                    return false;
+                }
+                value.is_null()
+                    || value.as_str().is_some_and(|text| {
+                        !text.chars().any(|character| {
+                            character == '\r' || character == '\n' || character == '\0'
+                        }) && (!name.eq_ignore_ascii_case("host")
+                            || text.is_empty()
+                            || valid_http_host_header(text))
+                    })
             })
         })
     })
