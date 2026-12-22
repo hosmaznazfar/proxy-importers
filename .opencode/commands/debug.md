@@ -1,11 +1,12 @@
 ---
-description: Systematically diagnose an importer failure and add a regression test
+description: Systematically diagnose importer bugs and failing regressions
 ---
+Debug this issue: $ARGUMENTS
 
-Debug this failure: $ARGUMENTS
+Load the systematic-debugging skill before proposing a fix. Read root `AGENTS.md` and current coverage docs to establish the relevant importer, active batch, and pinned upstream version. The core tracks are Mihomo, sing-box (1.14.10 and separate 1.15), and Xray; identify the correct one rather than assuming.
 
-Follow `AGENTS.md`. Load the Superpowers systematic-debugging and test-driven-development skills. Preserve the current working tree and reproduce the exact failure before editing. If Graphify exists, query the relevant architecture before source reads; use Serena/LSP to locate exact symbols and references. Trace the data flow through facade/registry/detection/importer/parser/report layers where relevant.
+Inspect `git status --short` and preserve unrelated changes. If Graphify's graph exists, use it before code search; use Serena to locate exact symbols and references, then inspect relevant source. Reproduce the failure with the narrowest focused test or command. Trace the root cause rather than patching the assertion blindly.
 
-Do not guess from a panic line alone. Identify the failing input shape, expected source semantics, actual parser behavior, and the narrowest root cause. Research the pinned upstream implementation when behavior depends on source decoding/defaults. Add a focused regression test that fails before the fix, implement the minimal correction, and run the focused test plus relevant crate/workspace checks.
+Check upstream source for defaults, null/omission semantics, inactive fields, duplicate YAML/JSON keys, type coercion, bounds, and version differences. Add a regression that fails before the fix. Make the smallest correct change and run focused tests, formatting, then broader checks as appropriate.
 
-Check that errors, panic messages, fixtures, and diagnostics do not reveal credentials or source fragments. Update Graphify and relevant progress/status documentation. Do not fix unrelated failures in the same batch. Do not push or publish. Report root cause, evidence, fix, exact commands/results, and remaining verification.
+Report root cause, exact files changed, regression added, commands actually run and results, remaining uncertainty, and whether documentation needs updating. Do not claim success without observed output. Fish-compatible commands only.
