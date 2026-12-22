@@ -778,3 +778,18 @@ Pinned to Mihomo v1.19.34 `adapter/outbound/anytls.go` (`AnyTLSOption`, `NewAnyT
 M1–M8 are the completed importer implementation batches. The remaining audit is tracked in `IMPORTER_COVERAGE_PLAN.md` under **Phase MH-FINAL**. M9 begins with the v1.19.34 Shadowsocks outbound core schema; M10 covers remaining plugin families; M11 SSR; M12 SOCKS/HTTP; M13–M16 close protocol-specific, shared-field, TLS/transport and registry disposition gaps; M17 performs exact-version native differential validation and final matrix reconciliation.
 
 Do not label Mihomo fully covered until every admitted protocol/field has a documented disposition and importer verification is separated from native Mihomo validation and Proxyctl runtime adapter support. M1–M8 passing importer tests does not establish native validation for every option.
+
+
+### M9 Shadowsocks core — implementation checkpoint (2026-12-22)
+
+| Area | Current disposition |
+|---|---|
+| Cipher names | Exact case-sensitive v1.19.34 sing-shadowsocks2 v0.2.8 method registry validated; classic AEAD, stream and 2022 names covered by regression. |
+| Password bytes | Exact-empty rejected; whitespace-only preserved. No key derivation or cipher initialization. |
+| UDP / UDP-over-TCP | Optional bool scalar types checked; weak integer-to-bool compatibility follows shared Mihomo decoder. |
+| UDP-over-TCP version | Integer scalar shape checked; source default/current/legacy numeric values still pending dependency-constant confirmation. |
+| Plugin options / client fingerprint | Deferred to M10; no plugin validation claim from M9. |
+| BasicOption / dialer metadata | Deferred to M14. |
+| Native Mihomo validation | Not run/reported; importer tests are not native validation. |
+
+Implementation commits: 3c2dba7f, 103d33d6. Maintainer local tests pending.
