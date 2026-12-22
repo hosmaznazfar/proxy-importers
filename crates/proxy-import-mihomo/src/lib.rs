@@ -1289,7 +1289,11 @@ mod tests {
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert_eq!(parsed.nodes.len(), 1, "{interval}");
-            assert!(parsed.skipped.is_empty(), "{interval}: {:?}", parsed.skipped);
+            assert!(
+                parsed.skipped.is_empty(),
+                "{interval}: {:?}",
+                parsed.skipped
+            );
         }
     }
 
