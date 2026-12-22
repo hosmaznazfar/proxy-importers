@@ -6722,7 +6722,7 @@ mod tests {
             ("max-datagram-frame-size", -1),
         ] {
             let yaml = format!(
-                "proxies:\\n  - name: invalid-tuic-{field}\\n    type: tuic\\n    server: tuic.fixture.invalid\\n    port: 443\\n    token: synthetic-token\\n    {field}: {value}\\n"
+                "proxies:\n  - name: invalid-tuic-{field}\n    type: tuic\n    server: tuic.fixture.invalid\n    port: 443\n    token: synthetic-token\n    {field}: {value}\n"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert!(parsed.nodes.is_empty(), "{field}");
