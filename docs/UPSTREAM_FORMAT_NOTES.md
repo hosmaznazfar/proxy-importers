@@ -1568,3 +1568,15 @@ M9 implementation currently validates the complete registered method-name set, r
 The first M9 implementation slice is now on main. The importer validates the Shadowsocks cipher against the exact case-sensitive method registry compiled into Mihomo v1.19.34 through github.com/metacubex/sing-shadowsocks2 v0.2.8: classic AEAD, stream, and 2022 methods are represented, including the registry's less-common methods. It also checks the YAML scalar types for udp, udp-over-tcp, and udp-over-tcp-version. Passwords are checked for exact emptiness rather than trimmed emptiness, so whitespace-only source passwords are preserved as bytes.
 
 Implementation commit: 3c2dba7f; regression commit: 103d33d6. The regression covers every registered method name, case/unknown-method rejection, malformed optional flag types, and whitespace-password preservation. This is importer-side schema validation only: it does not instantiate cipher methods, derive keys, validate a server, or perform a handshake. The exact UOT version-value/default parity, BasicOption field audit, plugin-specific behavior and native Mihomo validation remain open; they are not claimed complete by this slice. Maintainer local test execution is pending.
+
+
+## Mihomo v1.19.34 Shadowsocks plugin constructor audit — M10
+
+Pinned implementation:
+- adapter/outbound/shadowsocks.go: exact dispatch branches for obfs, v2ray-plugin, gost-plugin, shadow-tls, restls, jls and kcptun; option structs simpleObfsOption, shadowTLSOption and kcpTunOption.
+- transport/shadowtls/client.go: ShadowTLS versions 1–3; version zero is defaulted to 2 in the option path; TLS option consumes host, fingerprint, certificate, private key, client fingerprint, skip verification, name verification and ALPN. Default ALPN is applied when the option field is nil.
+- transport/kcptun/common.go: Config fields and FillDefaults; mode values normal/fast/fast2/fast3 set tuning presets, but unknown values are not rejected there. Crypt selection falls back to AES for unknown values in NewBlock. Do not invent strict enum rejection for either field.
+- transport/kcptun/client.go: NewClient calls FillDefaults; kcptun plugin branch forces UDP-over-TCP true.
+- transport/simple-obfs/http.go and tls.go: simple-obfs transport behavior; the outbound constructor only dispatches the plugin identifier "obfs".
+
+The importer preserves the source plugin-opts mapping independently from the normalized plugin field. This avoids flattening kcptun's key or discarding plugin-native TLS data. This work validates schema and constructor-level semantics only; it does not instantiate the plugin transports, validate certificates against a server, or execute handshakes.
