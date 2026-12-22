@@ -1417,3 +1417,6 @@ TLSMirror ALPN null edge — 2026-12-22: a null ALPN slice decodes to nil in Mih
 
 
 TLSMirror explicit empty ALPN ID correction — 2026-12-22: no negotiated ALPN is represented by an absent/null/empty ALPN list, not by an empty string entry. The runtime fallback accepts negotiated ALPN `""`, `h2` and `http/1.1`; an explicit empty protocol ID in the configured list is invalid. The importer now rejects `alpn: [""]` while retaining absent/null/empty-list fallback behavior. Commits: `48a49582`, `c20e85d3`. Maintainer verification pending.
+
+
+TLSMirror ALPN shape follow-up — 2026-12-22: Mihomo's VMess option declares ALPN as `[]string`; scalar strings are not weakly converted to a string slice by the pinned structure decoder. The TLSMirror validator now requires a sequence (or absent/null) and rejects both scalar `alpn: h2` and empty string list entries. Added regression coverage. Commits: `9ace4ee9`, `6a36f479`. Maintainer verification pending.
