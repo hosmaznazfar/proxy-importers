@@ -2395,6 +2395,68 @@ mod tests {
     }
 
     #[test]
+    fn vless_xhttp_null_fields_use_source_defaults() {
+        let null_options = r#"proxies:
+  - name: xhttp-null-options
+    type: vless
+    server: xhttp.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    network: xhttp
+    xhttp-opts:
+      path: null
+      host: null
+      mode: null
+      max-receive-buffer-per-stream: null
+      headers:
+        X-Null: null
+      no-grpc-header: null
+      x-padding-bytes: null
+      x-padding-obfs-mode: null
+      x-padding-key: null
+      x-padding-header: null
+      x-padding-placement: null
+      x-padding-method: null
+      uplink-http-method: null
+      session-placement: null
+      session-key: null
+      session-table: null
+      session-length: null
+      seq-placement: null
+      seq-key: null
+      uplink-data-placement: null
+      uplink-data-key: null
+      uplink-chunk-size: null
+      sc-max-each-post-bytes: null
+      sc-min-posts-interval-ms: null
+      reuse-settings:
+        max-concurrency: null
+        max-connections: null
+        c-max-reuse-times: null
+        h-max-request-times: null
+        h-max-reusable-secs: null
+        h-keep-alive-period: null
+      download-settings: null
+"#;
+        let parsed = parse_profile_detailed(null_options).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
+        let null_object = r#"proxies:
+  - name: xhttp-null-object
+    type: vless
+    server: xhttp.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    network: xhttp
+    xhttp-opts: null
+"#;
+        let parsed = parse_profile_detailed(null_object).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+    }
+
+    #[test]
     fn vless_xhttp_extended_options_reject_invalid_types_and_modes() {
         for fields in [
             "no-grpc-header: yes",
