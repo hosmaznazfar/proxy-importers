@@ -2898,6 +2898,63 @@ mod tests {
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
 
+        // Mihomo's weak structure decoder leaves zero-value defaults
+        // unchanged for explicit YAML null fields, including gated fields.
+        let null_legacy_fields = r#"proxies:
+  - name: wg-awg-null-legacy-fields
+    type: wireguard
+    server: wg.fixture.invalid
+    port: 51820
+    private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    ip: 10.0.0.2/32
+    amnezia-wg-option:
+      version: null
+      jc: null
+      jmin: null
+      jmax: null
+      s1: null
+      h1: null
+      i1: null
+      j1: null
+      itime: null
+      header-protection-key: null
+      content-padding-addition: null
+      rekey-after-time: null
+      random-trailers: null
+      disable-cookies: null
+"#;
+        let parsed = parse_profile_detailed(null_legacy_fields).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
+        let null_v3_fields = r#"proxies:
+  - name: wg-awg-null-v3-fields
+    type: wireguard
+    server: wg.fixture.invalid
+    port: 51820
+    private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    ip: 10.0.0.2/32
+    amnezia-wg-option:
+      version: 3
+      jc: null
+      jmin: null
+      jmax: null
+      s1: null
+      s2: null
+      h1: null
+      i5: null
+      header-protection-key: null
+      content-padding-addition: null
+      rekey-after-time: null
+      random-trailers: null
+      disable-cookies: null
+"#;
+        let parsed = parse_profile_detailed(null_v3_fields).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
         let version_three = r#"proxies:
   - name: wg-awg-v3
     type: wireguard
