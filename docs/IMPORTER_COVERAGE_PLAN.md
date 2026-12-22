@@ -2692,6 +2692,8 @@ Batch 3 code commits: `25fd8763`, `570f7e46`, `51b6d312`, `809a8aba`, `ea097a81`
 The complete validated `tlsmirror-opts` object is now stored as `tlsmirror_opts` on the imported node; validation no longer silently drops it. VMess security-mode counting now rejects any combination of ShadowTLS, Restls, JLS, REALITY and TLSMirror, not only combinations involving TLSMirror. Active traffic generators also cap ALPN lists at 32 entries and TLSMirror primary-key strings at 256 bytes. These are importer limits. M3 is implementation-complete but unverified locally.
 
 
+Maintainer verification follow-up — 2026-12-22: the first post-pull workspace run reported 15 Mihomo test failures and 17 warning-denied Clippy findings. The failure clusters exposed an H2 transport-selector collision, legacy ws-opts inference, null WebSocket header handling, XHTTP download client-certificate validation leaking into TLS-disabled settings, top-level WireGuard pre-shared-key validation leaking into multi-peer mode, and numeric WireGuard fields being stringified. Follow-up commits 4a2b7e6b, a45b90f3 and d5185211 address those implementation defects; c4ca4321, 395e050d and 7ac28cd8 correct YAML fixtures and assertions. The maintainer must rerun focused Mihomo tests, fmt, workspace tests, Clippy and native Mihomo validation. Do not mark batches 4–6 verified until a clean rerun is reported.
+
 ## Mihomo-only completion batch 4 — 30 common transport checks
 
 This batch audits the v1.19.34 HTTP, HTTP/2, gRPC and WebSocket option structs and their transport construction paths. It corrects importer behavior where the source runtime has defaults or precedence rules that differ from the earlier validator.
@@ -2710,7 +2712,7 @@ This batch audits the v1.19.34 HTTP, HTTP/2, gRPC and WebSocket option structs a
 | M4-10 | HTTP header values reject CR/LF/control injection and oversized values | Implemented; local verification pending |
 | M4-11 | HTTP Host values validate host/port syntax while allowing IDN | Implemented; local verification pending |
 | M4-12 | Preserve complete HTTP options and ordered path/header value arrays | Implemented; local verification pending |
-| M4-13 | WebSocket options require network: ws; omitted network defaults to TCP upstream | Implemented; local verification pending |
+| M4-13 | Explicit network must be ws; when omitted, ws-opts still select the legacy WebSocket path; without ws-opts the source default remains TCP | Implemented; local verification pending |
 | M4-14 | WebSocket path size/control and URL path/fragment escape validation | Implemented; local verification pending |
 | M4-15 | Parse WebSocket path-query ed override using form decoding | Implemented; local verification pending |
 | M4-16 | First ed value wins; successful override removes every ed pair | Implemented; local verification pending |
@@ -2729,7 +2731,7 @@ This batch audits the v1.19.34 HTTP, HTTP/2, gRPC and WebSocket option structs a
 | M4-29 | Reject unsupported grpc-mode; archive http-upgrade-opts without inventing a Mihomo transport | Implemented; local verification pending |
 | M4-30 | Require network: h2; preserve H2 host list/order, apply www.example.com empty-list default and validate path | Implemented; local verification pending |
 
-Explicit null option objects and scalar/map/slice fields are treated as their Go zero values where the source does so. The complete raw HTTP/WS/gRPC/H2 option objects are retained, while normalized projections omit null scalar values. Batch 4 implementation commits: 342db88d, 303010bf, bca12e39, 2f36aad5, e6d7b5ba, 9cbca7a0, 14b9483b, a943ce5a, 1f62dd4e, 268d463e, 887ec344, 866bd7f1, 739ca3c3, 5ecb4b54, ed56acd9, 414f6546, 23fb5a44, c3ebfa2d, 9a8393a5, 7e1fdcb3, 15c39f77, 6b33d68e, 24e3684a, 87cc6600, 0ce1021f, c2996eb1, 61049626, e1587e9e, 4b10721e, 6a2e253a, 0e403efb.
+Explicit null option objects and scalar/map/slice fields are treated as their Go zero values where the source does so. The complete raw HTTP/WS/gRPC/H2 option objects are retained, while normalized projections omit null scalar values. Batch 4 implementation commits: 342db88d, 303010bf, bca12e39, 2f36aad5, e6d7b5ba, 9cbca7a0, 14b9483b, a943ce5a, 1f62dd4e, 268d463e, 887ec344, 866bd7f1, 739ca3c3, 5ecb4b54, ed56acd9, 414f6546, 23fb5a44, c3ebfa2d, 9a8393a5, 7e1fdcb3, 15c39f77, 6b33d68e, 24e3684a, 87cc6600, 0ce1021f, c2996eb1, 61049626, e1587e9e, 4b10721e, 6a2e253a, 0e403efb. Follow-up regression fixes: 4a2b7e6b, a45b90f3, d5185211.
 
 M4 implementation is complete at code/documentation level. Focused tests, fmt, full workspace tests, warning-denied Clippy and native Mihomo validation remain pending maintainer execution.
 
@@ -2773,7 +2775,7 @@ This batch audits the distinction between the server-certificate SHA-256 pin (fi
 
 The certificate pin validator follows component/ca/config.go. The client profile allowlist follows component/tls/utls.go. Inactive VLESS/VMess, Hysteria2 realm and XHTTP download TLS fields remain preserved without being treated as active TLS configuration. Client certificate paths/PEM remain opaque: the importer checks pair semantics but does not read local files or parse certificates.
 
-M5 implementation commits: d052655c, 64c8dcbe, 6053587a, d54a7397, f6ebef3d, 44985238, 9e8bf0d4, 1cfd009a, 86ad5704, 4475849e, f683e8ed, 0f8e374f, 273dd2ec, ae4ff754, 624363f1, 8e6a125f, 31c7ab57, 4542abb8, 0d398c38, f11eee65, eeeb4c72, 22b6c9e4, 872a92a3, 05b7ee26, a756b69c, 52d11541, ce4126f3, 67df855e, 1d524a33, f7ec233e, 0e658607, 2dfdf80f.
+M5 implementation commits: d052655c, 64c8dcbe, 6053587a, d54a7397, f6ebef3d, 44985238, 9e8bf0d4, 1cfd009a, 86ad5704, 4475849e, f683e8ed, 0f8e374f, 273dd2ec, ae4ff754, 624363f1, 8e6a125f, 31c7ab57, 4542abb8, 0d398c38, f11eee65, eeeb4c72, 22b6c9e4, 872a92a3, 05b7ee26, a756b69c, 52d11541, ce4126f3, 67df855e, 1d524a33, f7ec233e, 0e658607, 2dfdf80f. Follow-up regression fixes: 4a2b7e6b, c4ca4321, 395e050d, 7ac28cd8.
 
 M5 implementation is complete at code/documentation level. Focused tests, fmt, full workspace tests, warning-denied Clippy and native Mihomo validation remain pending maintainer execution.
 
@@ -2817,6 +2819,6 @@ This batch completes the two websocket plugin schemas that were not covered by t
 
 The importer now retains plugin_opts as a structured option for supported Shadowsocks plugin families. It still emits the normalized plugin string for the established common fields. TLS-only source fields remain available in plugin_opts instead of being silently discarded. Mihomo's weak decoder converts integer/unsigned values to booleans; this batch mirrors that behavior. Text-valued fields remain canonical YAML strings in the importer rather than using implicit numeric-to-string coercion.
 
-M6 implementation commits: a359e142, 21454592, 81cbca8e, d4c634f3, 6cf1b480, 06141a40, 6cbf70d5, 5cb2d9af.
+M6 implementation commits: a359e142, 21454592, 81cbca8e, d4c634f3, 6cf1b480, 06141a40, 6cbf70d5, 5cb2d9af. Follow-up regression fixes: c4ca4321, 395e050d, 7ac28cd8.
 
 M6 implementation is complete at code/documentation level. Focused tests, fmt, full workspace tests, warning-denied Clippy and native Mihomo validation remain pending maintainer execution.
