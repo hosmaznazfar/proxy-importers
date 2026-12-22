@@ -2445,6 +2445,7 @@ mod tests {
       mode: null
       max-receive-buffer-per-stream: null
       headers:
+        Host: xhttp.fixture.invalid
         X-Null: null
       no-grpc-header: null
       x-padding-bytes: null
@@ -2518,6 +2519,7 @@ mod tests {
             "download-settings: { headers: { X-Test: [one, two] } }",
             "headers: { X-Test: \"bad\\r\\nvalue\" }",
             "headers: { \"bad\\nname\": value }",
+            'headers: { Host: "bad host" }',
             "download-settings: { reuse-settings: { unknown: true } }",
             "download-settings: { ech-opts: { enable: true, config: 'not-base64!' } }",
             "download-settings: { tls: true, certificate: only-certificate }",
