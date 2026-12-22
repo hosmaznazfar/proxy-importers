@@ -918,3 +918,5 @@ M14-B4 test-fixture correction: the first authored regression fixture had over-e
 | `ProviderName`, `DialerForAPI`, `TunnelForAPI` | Internal fields tagged `proxy:"-"`; supplied by API options, not YAML | Never parse as user YAML fields or expose as importer settings |
 
 This table describes importer parsing/preservation only. It does not assert that a parsed option is activated by Proxyctl or that the host OS/kernel supports the corresponding dial option. M14 implementation and regression slices remain maintainer-verification pending.
+
+M14 maintainer verification update (2026-12-22): maintainer reports the Mihomo test suite (128 tests) and full workspace test suites passed, including the package/integration suites shown in the run. Workspace Clippy then found one `collapsible_if` lint in the shared normalized-key lookup; fixed on main in 476aef047c9863620720ca91126fdcffabcff359. Re-run formatting and warning-denied workspace Clippy after pulling this fix; M14 closure remains pending that final clean run.
