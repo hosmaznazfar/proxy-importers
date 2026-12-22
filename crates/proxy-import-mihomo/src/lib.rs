@@ -1155,7 +1155,7 @@ mod tests {
             "private-key: [invalid]",
             "ech-opts: []",
             "ech-opts: { enable: \"true\" }",
-            "ech-opts: { config: not-base64! }",
+            "ech-opts: { config: 'not-base64!' }",
             "ech-opts: { unexpected: true }",
             "up: ''",
             "down: [invalid]",
@@ -1271,7 +1271,7 @@ mod tests {
             "ca-str: synthetic-ca",
             "ech-opts: []",
             "ech-opts: { enable: \"true\" }",
-            "ech-opts: { config: not-base64! }",
+            "ech-opts: { config: 'not-base64!' }",
             "ech-opts: { unexpected: true }",
             "private-key: synthetic-key",
             "hop-interval: -1",
@@ -1790,7 +1790,7 @@ mod tests {
     uuid: synthetic-id
     ech-opts:
       enable: false
-      config: not-base64!
+      config: 'not-base64!'
 "#;
         let parsed = parse_profile_detailed(disabled).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
@@ -1817,7 +1817,7 @@ mod tests {
         assert!(parsed.skipped.is_empty());
 
         for ech_fields in [
-            "enable: true\n      config: not-base64!",
+            "enable: true\n      config: 'not-base64!'",
             "enable: true\n      query-server-name: 'bad host'",
         ] {
             let yaml = format!(
@@ -2348,7 +2348,7 @@ mod tests {
             "headers: { X-Test: \"bad\\r\\nvalue\" }",
             "headers: { \"bad\\nname\": value }",
             "download-settings: { reuse-settings: { unknown: true } }",
-            "download-settings: { ech-opts: { enable: true, config: not-base64! } }",
+            "download-settings: { ech-opts: { enable: true, config: 'not-base64!' } }",
             "download-settings: { certificate: only-certificate }",
             "download-settings: { reality-opts: { public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA, short-id: xyz } }",
             "download-settings: { reality-opts: { public-key: 'invalid-base64!' } }",
@@ -3983,7 +3983,7 @@ mod tests {
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
 
-        let options_path = valid.replace("path: /carrier", "path: '*'").replace("method: GET", "method: OPTIONS");
+        let options_path = valid .replace("path: /carrier", "path: \"*\"").replace("method: GET", "method: OPTIONS");
         let parsed = parse_profile_detailed(&options_path).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
