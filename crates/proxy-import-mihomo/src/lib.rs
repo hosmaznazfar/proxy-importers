@@ -2148,6 +2148,24 @@ mod tests {
         );
         assert_eq!(parsed.nodes[0].option("plugin_opts").unwrap()["alpn"], serde_json::json!(["h2", "http/1.1"]));
 
+        let weak_version_and_optional_host = r#"proxies:
+  - name: shadowtls-defaults
+    type: ss
+    server: shadowtls.fixture.invalid
+    port: 443
+    cipher: aes-128-gcm
+    password: synthetic
+    plugin: shadow-tls
+    plugin-opts:
+      version: "3"
+"#;
+        let parsed = parse_profile_detailed(weak_version_and_optional_host).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert_eq!(
+            parsed.nodes[0].option("plugin").and_then(serde_json::Value::as_str),
+            Some("shadow-tls;version=3")
+        );
+
         for field in [
             "version: 4",
             "version: [2]",
