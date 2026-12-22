@@ -1157,7 +1157,8 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
             return None;
         }
         let hosts = valid_h2_options(h2)?;
-        set_transport_type(&mut entries, protocol, "http")?;
+        // The top-level network field already selected "h2"; do not attempt
+        // to overwrite it with the generic "http" transport alias here.
         push_string_option(&mut entries, "path", h2.get("path"));
         entries.push(OptionEntry {
             key: "host".into(),
