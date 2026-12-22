@@ -955,3 +955,10 @@ Implementation and regression work are pending. Native Mihomo validation remains
 Added dedicated SOCKS5 and HTTP outbound validators against the v1.19.34 option structs. The first slice checks optional credential/TLS field shapes, weak bool inputs for TLS/UDP/skip-cert-verify, active TLS name and SHA-256 certificate-pin semantics, active client-certificate/key pairing, and HTTP CONNECT header map/name/value constraints with explicit importer resource limits. Inactive TLS metadata remains preserved without applying active pin/key-pair semantics. SOCKS5 and HTTP remain distinct; HTTP UDP is not promoted into an active capability merely because an opaque source key is retained.
 
 Synthetic regressions cover SOCKS username/password preservation, integer weak-bool TLS/UDP, HTTP Basic credential preservation, custom Host/header preservation, invalid active pins, one-sided client certificates, malformed bool/SNI/header shapes, and inert TLS metadata. Implementation commits: `161e9a8a`, `700e5d1d`; regression commits: `9a0a454f`, `cfa0e803`. Focused tests, formatting, workspace tests and warning-denied Clippy are pending maintainer execution. Native Mihomo validation remains M17.
+
+
+### M12 source-decoder parity follow-up — 2026-12-22
+
+A review of the integrated shared validator found that the generic option path was stricter than Mihomo's weak decoder for SOCKS5/HTTP bool fields. M12 now admits integer bool values for SOCKS5/HTTP `tls` and `skip-cert-verify`, and for SOCKS5 `udp`, then normalizes them to typed bool/security options. The active certificate-pin gate now includes SOCKS5/HTTP TLS, inactive TLS metadata is not subjected to active pin/client-certificate-pair semantics, and the private key is retained as a sensitive option entry. The existing AnyTLS opaque `tls` retention is unchanged. Regression fixtures now assert normalized integer-to-bool behavior and password-only/username-only authentication data distinctions.
+
+Follow-up commits: `ab2a2ed4`, `d7f7eb4a`, `73c4f15c`, `05fc5e51`, `da94d0f5`, `22ed636e`, `6cbfa287`, `99a42277`. Maintainer verification remains pending.
