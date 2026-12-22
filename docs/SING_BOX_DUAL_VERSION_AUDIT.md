@@ -44,7 +44,7 @@ Pinned source blob IDs observed during this audit:
 | `record_fragment` | Boolean | Accepted by custom unmarshal as a deprecated legacy field and merged into `fragment = record` | Accept in both versions. Under 1.15, reject the conflicting combination when `fragment` is already non-empty and `record_fragment` is true. |
 | TLS field structure | `OutboundTLSOptions` | `_OutboundTLSOptions` plus wrapper/merge logic | Audit the complete tagged struct and custom unmarshal behavior, not only JSON tags. |
 
-The current importer has a regression test that accepts `certificate_sha256` through the default parser. That is a version-boundary defect: the legacy/default API must behave as v1.14.10 and reject this field. The existing certificate pin test must be split into explicit 1.14 and 1.15 cases.
+The initial audit found a regression test accepting `certificate_sha256` through the unversioned parser. The parser now defaults to 1.14.10 when the legacy feature is used, and the pin regression is split across explicit 1.14 and 1.15 parser paths. The new tests and feature combinations still await maintainer execution.
 
 ### Shared dialer options
 
