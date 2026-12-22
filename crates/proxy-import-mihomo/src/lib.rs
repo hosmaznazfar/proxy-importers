@@ -6585,6 +6585,40 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_common_fields_follow_case_insensitive_key_replacement() {
+        let yaml = r#"proxies:
+  - name: shared-aliases
+    type: vless
+    server: aliases.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    interface_name: eth0
+    routing_mark: "0x4d"
+    tfo: 1
+    MPTCP: 0
+    ip_version: IPv4
+    dialer_proxy: relay-group
+    udp: 1
+"#;
+        let parsed = parse_profile_detailed(yaml).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
+        let ambiguous = r#"proxies:
+  - name: duplicate-shared-alias
+    type: vless
+    server: aliases.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    interface-name: eth0
+    interface_name: wlan0
+"#;
+        let parsed = parse_profile_detailed(ambiguous).unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
+    }
+
+    #[test]
     fn mihomo_common_ip_version_values_are_validated_and_preserved() {
         for version in ["dual", "ipv4", "ipv6", "ipv4-prefer", "ipv6-prefer"] {
             let yaml = format!(
