@@ -740,6 +740,26 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     }) {
         return None;
     }
+    if v.get("udp").is_some()
+        && !matches!(
+            protocol,
+            Protocol::Vless
+                | Protocol::Vmess
+                | Protocol::Trojan
+                | Protocol::Shadowsocks
+                | Protocol::ShadowsocksR
+                | Protocol::WireGuard
+                | Protocol::Snell
+                | Protocol::Mieru
+                | Protocol::TrustTunnel
+                | Protocol::Masque
+                | Protocol::OpenVpn
+                | Protocol::AnyTls
+                | Protocol::Socks
+        )
+    {
+        return None;
+    }
     if v
         .get("udp")
         .is_some_and(|value| mihomo_weak_bool(Some(value), false).is_none())
