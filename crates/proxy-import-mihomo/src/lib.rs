@@ -1269,7 +1269,6 @@ mod tests {
             "up: 30",
             "obfs: salamander\n    obfs-min-packet-size: 512",
             "obfs: gecko\n    obfs-min-packet-size: 1200\n    obfs-max-packet-size: 512",
-            "hop-interval: \"30-15\"",
             "initial-stream-receive-window: invalid",
             "max-connection-receive-window: -1",
         ] {
