@@ -1501,3 +1501,8 @@ The nested mode constructors define their active/default semantics:
 The three AnyTLS session controls are signed Go `int` fields. Idle interval/timeout values are converted to nanoseconds at runtime; the importer checks multiplication overflow while preserving signed inputs. `min-idle-session` is likewise signed; the 4,096 upper bound is importer resource policy, not a Mihomo protocol maximum. ALPN and metadata limits are also importer safety policy, not upstream maxima.
 
 Explicit null nested option objects are retained as inert/default source values. Inert REALITY objects (empty, null, or empty public key) are preserved without activating REALITY; an active REALITY public key is rejected because AnyTLS does not support REALITY. Multiple simultaneously active ShadowTLS/ResTLS/JLS modes are rejected.
+
+
+## Mihomo v1.19.34 AnyTLS password byte semantics — 2026-12-22
+
+Pinned source: [transport/anytls/client.go](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/transport/anytls/client.go). `NewClient` computes `sha256.Sum256([]byte(config.Password))` directly. It does not trim the password and does not return an error for an empty password. The importer retains a deliberate required/non-empty credential policy (missing/null/exact-empty values are rejected), but whitespace-only strings are valid non-empty source bytes and must be preserved unchanged. This distinction is importer policy versus constructor behavior; it must not be documented as an upstream whitespace rejection. Regression coverage verifies exact preservation and redacted Debug output. No server authentication is attempted.
