@@ -775,7 +775,7 @@ impl Importer for SingBoxJsonImporter {
                 || text.contains("\"dns\"")
                 || text.contains("experimental"))
         {
-            DetectionResult::probable("sing-box")
+            DetectionResult::probable("sing-box-json")
         } else {
             DetectionResult::none()
         }
@@ -4042,6 +4042,21 @@ mod tests {
             parse_profile_detailed_with_singbox_version("{}", SingBoxVersion::V1_15_0Beta4),
             Err(ProfileError::UnsupportedSingBoxVersion)
         ));
+    }
+
+    #[cfg(feature = "sing-box-1-15")]
+    #[test]
+    fn versioned_singbox_importer_builds_document_with_beta_schema() {
+        let input_text = r#"{"outbounds":[{"type":"vless","server":"version-import.fixture.invalid","server_port":443,"uuid":"synthetic-version-import","tls":{"enabled":true,"certificate_sha256":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}}]}"#;
+        let importer = SingBoxJsonImporter::new(SingBoxVersion::V1_15_0Beta4);
+        let input = ImportInput {
+            name: Some("sing-box-beta.json"),
+            bytes: input_text.as_bytes(),
+        };
+        let document = importer.import(&input, &ImportOptions::default()).unwrap();
+        assert_eq!(document.nodes.len(), 1);
+        assert_eq!(document.report.rejected_entries, 0);
+        assert_eq!(document.source.as_ref().unwrap().format, "sing-box");
     }
 
 }
