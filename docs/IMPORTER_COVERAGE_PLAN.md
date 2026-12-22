@@ -3321,7 +3321,7 @@ Primary source references:
 44. Test null header values against pinned map decoder behavior.
 45. Confirm custom headers can override generated CONNECT headers; do not silently rewrite them.
 46. Confirm SOCKS UDP defaults false and only explicit UDP activates Base UDP support.
-47. Confirm HTTP has no UDP option and reject/diagnose unsupported UDP fields according to strict source decoding.
+47. Confirm HTTP has no UDP option; an opaque source udp key must never be projected as HTTP UDP capability (current importer preserves a well-typed bool as opaque data).
 48. Confirm SOCKS UDP ASSOCIATE performs local unresolved-destination resolution; do not mislabel it as remote DNS.
 49. Confirm `remote-dns-resolve`/`dns` are not fields in either pinned option struct unless another explicit importer layer owns them.
 50. Add positive/negative/default/redaction regressions, reconcile matrix/status, then run focused crate, formatting, workspace and warning-denied Clippy checks.
