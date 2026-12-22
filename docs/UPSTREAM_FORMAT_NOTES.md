@@ -1456,3 +1456,6 @@ HTTP Host override validation follow-up — 2026-12-22: nonempty `Host` values i
 
 
 XHTTP header Host validation compile correction — 2026-12-22: `valid_xhttp_headers` now binds each mapping key to a local `name` before checking its value. This keeps the case-insensitive Host-specific hostname validation inside the key's lexical scope and removes the unresolved-name compiler error. The regression fixture now includes a valid XHTTP Host override and the invalid-input set includes a Host value containing whitespace. Upstream schema remains pinned to Mihomo v1.19.34 `XHTTPOptions.Headers map[string]string` / `XHTTPDownloadSettings.Headers *map[string]string` in `adapter/outbound/vless.go`. Commits: `1ce1c6a4`, `1170fdda`. Maintainer verification pending.
+
+
+XHTTP Host regression fixture syntax correction — 2026-12-22: the negative YAML fixture contains a double-quoted scalar inside the Rust source string. It now uses a Rust raw string literal (`r#"headers: { Host: "bad host" }"#`) so the test source compiles while preserving the intended YAML input. This is a test-source syntax-only correction; it does not change importer behavior. Commit: `010f1e40`. Maintainer verification pending.
