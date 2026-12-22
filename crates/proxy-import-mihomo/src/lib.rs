@@ -6730,8 +6730,14 @@ mod tests {
         }
 
         for (kind, fields) in [
-            ("hysteria", "up: 10 Mbps\n    down: 50 Mbps\n    auth: not-base64!\n"),
-            ("hysteria2", "password: synthetic-password\n    obfs: salamander\n"),
+            (
+                "hysteria",
+                "up: 10 Mbps\n    down: 50 Mbps\n    auth: not-base64!\n",
+            ),
+            (
+                "hysteria2",
+                "password: synthetic-password\n    obfs: salamander\n",
+            ),
             ("tuic", "token: synthetic-token\n    uuid: synthetic-uuid\n"),
         ] {
             let yaml = format!(
