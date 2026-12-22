@@ -857,39 +857,10 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         .and_then(|options| options.get("public-key"))
         .and_then(Value::as_str)
         .is_some_and(|key| !key.is_empty());
-    let shadow_tls_active = v.get("shadow-tls-opts").is_some_and(|options| {
-        options
-            .get("password")
-            .and_then(Value::as_str)
-            .is_some_and(|password| !password.is_empty())
-            || options
-                .get("version")
-                .and_then(Value::as_i64)
-                .is_some_and(|version| version != 0)
-    });
-    let restls_active = v.get("restls-opts").is_some_and(|options| {
-        ["password", "version-hint", "restls-script"]
-            .into_iter()
-            .any(|key| {
-                options
-                    .get(key)
-                    .and_then(Value::as_str)
-                    .is_some_and(|value| !value.is_empty())
-            })
-    });
-    let jls_active = v.get("jls-opts").is_some_and(|options| {
-        ["username", "password"].into_iter().any(|key| {
-            options
-                .get(key)
-                .and_then(Value::as_str)
-                .is_some_and(|value| !value.is_empty())
-        })
-    });
-    let tlsmirror_active = v
-        .get("tlsmirror-opts")
-        .and_then(|options| options.get("primary-key"))
-        .and_then(Value::as_str)
-        .is_some_and(|key| !key.is_empty());
+    let shadow_tls_active = shadow_tls_options_active(v.get("shadow-tls-opts"));
+    let restls_active = restls_options_active(v.get("restls-opts"));
+    let jls_active = jls_options_active(v.get("jls-opts"));
+    let tlsmirror_active = tlsmirror_options_active(v.get("tlsmirror-opts"));
     let other_security_mode =
         shadow_tls_active || restls_active || jls_active || tlsmirror_active;
     if reality_enabled
