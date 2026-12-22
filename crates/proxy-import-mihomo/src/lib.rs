@@ -1060,9 +1060,9 @@ mod tests {
     initial-connection-receive-window: 0
     max-connection-receive-window: 0
 "#;
-        let parsed = parse_profile_detailed(valid).unwrap();
-        assert_eq!(parsed.nodes.len(), 1);
-        assert!(parsed.skipped.is_empty());
+        let valid_parsed = parse_profile_detailed(valid).unwrap();
+        assert_eq!(valid_parsed.nodes.len(), 1);
+        assert!(valid_parsed.skipped.is_empty());
         let disabled_realm = r#"proxies:
   - name: hysteria2-disabled-realm-tls
     type: hysteria2
@@ -1074,11 +1074,11 @@ mod tests {
       fingerprint: chrome
       certificate: only-certificate
 "#;
-        let parsed = parse_profile_detailed(disabled_realm).unwrap();
-        assert_eq!(parsed.nodes.len(), 1);
-        assert!(parsed.skipped.is_empty());
+        let disabled_realm_parsed = parse_profile_detailed(disabled_realm).unwrap();
+        assert_eq!(disabled_realm_parsed.nodes.len(), 1);
+        assert!(disabled_realm_parsed.skipped.is_empty());
 
-        let node = &parsed.nodes[0];
+        let node = &valid_parsed.nodes[0];
         assert_eq!(node.option("ports").unwrap(), "443-8443");
         assert_eq!(node.option("hop-interval").unwrap(), "15-30");
         assert_eq!(node.option("up").unwrap(), "30 Mbps");
@@ -1155,7 +1155,7 @@ mod tests {
             "private-key: [invalid]",
             "ech-opts: []",
             "ech-opts: { enable: \"true\" }",
-            "ech-opts: { config: 'not-base64!' }",
+            "ech-opts: { enable: true, config: 'not-base64!' }",
             "ech-opts: { unexpected: true }",
             "up: ''",
             "down: [invalid]",
@@ -1271,7 +1271,7 @@ mod tests {
             "ca-str: synthetic-ca",
             "ech-opts: []",
             "ech-opts: { enable: \"true\" }",
-            "ech-opts: { config: 'not-base64!' }",
+            "ech-opts: { enable: true, config: 'not-base64!' }",
             "ech-opts: { unexpected: true }",
             "private-key: synthetic-key",
             "hop-interval: -1",
@@ -1737,8 +1737,13 @@ mod tests {
             "short-id: 0123456789abcdef0",
             "unknown: true",
         ] {
+            let public_key = if fields.starts_with("public-key:") {
+                ""
+            } else {
+                "      public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n"
+            };
             let yaml = format!(
-                "proxies:\n  - name: invalid-reality\n    type: vless\n    server: reality.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    reality-opts:\n      public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n      {fields}\n"
+                "proxies:\n  - name: invalid-reality\n    type: vless\n    server: reality.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    reality-opts:\n{public_key}      {fields}\n"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert!(parsed.nodes.is_empty(), "{fields}");
@@ -2349,7 +2354,7 @@ mod tests {
             "headers: { \"bad\\nname\": value }",
             "download-settings: { reuse-settings: { unknown: true } }",
             "download-settings: { ech-opts: { enable: true, config: 'not-base64!' } }",
-            "download-settings: { certificate: only-certificate }",
+            "download-settings: { tls: true, certificate: only-certificate }",
             "download-settings: { reality-opts: { public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA, short-id: xyz } }",
             "download-settings: { reality-opts: { public-key: 'invalid-base64!' } }",
             "download-settings: { reality-opts: { support-x25519mlkem768: yes } }",
@@ -2678,8 +2683,23 @@ mod tests {
             "public-key: 'invalid-base64!'",
             "pre-shared-key: 'invalid-base64!'",
         ] {
+            let private_key = if field.starts_with("private-key:") {
+                ""
+            } else {
+                "    private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n"
+            };
+            let public_key = if field.starts_with("public-key:") {
+                ""
+            } else {
+                "    public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n"
+            };
+            let pre_shared_key = if field.starts_with("pre-shared-key:") {
+                ""
+            } else {
+                ""
+            };
             let yaml = format!(
-                "proxies:\n  - name: invalid-wg-key\n    type: wireguard\n    server: wg.fixture.invalid\n    port: 51820\n    private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n    public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n    ip: 10.0.0.2/32\n    {field}\n"
+                "proxies:\n  - name: invalid-wg-key\n    type: wireguard\n    server: wg.fixture.invalid\n    port: 51820\n{private_key}{public_key}    ip: 10.0.0.2/32\n{pre_shared_key}    {field}\n"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert!(parsed.nodes.is_empty(), "{field}");
@@ -3052,7 +3072,7 @@ mod tests {
         assert!(parsed.skipped.is_empty());
         assert_eq!(parsed.nodes[0].option("mtu").unwrap(), 0);
         assert_eq!(parsed.nodes[0].option("workers").unwrap(), 0);
-        assert_eq!(parsed.nodes[0].option("persistent-keepalive").unwrap(), 25);
+        assert_eq!(parsed.nodes[0].option("persistent_keepalive_interval").unwrap(), 25);
         assert_eq!(parsed.nodes[0].option("refresh-server-ip-interval").unwrap(), 60);
 
         for field in [
@@ -3656,7 +3676,7 @@ mod tests {
             "unexpected: true",
         ] {
             let yaml = format!(
-                "proxies:\\n  - name: invalid-h2\\n    type: vmess\\n    server: h2.fixture.invalid\\n    port: 443\\n    uuid: synthetic-id\\n    network: h2\\n    h2-opts:\\n      {fields}\\n"
+                "proxies:\n  - name: invalid-h2\n    type: vmess\n    server: h2.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    network: h2\n    h2-opts:\n      {fields}\n"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert!(parsed.nodes.is_empty(), "{fields}");
@@ -3988,7 +4008,7 @@ mod tests {
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
 
-        let ipv6_host = valid.replace("example.com:8443", "[2001:db8::1]:8443");
+        let ipv6_host = valid.replace("example.com:8443", "\"[2001:db8::1]:8443\"");
         let parsed = parse_profile_detailed(&ipv6_host).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
@@ -4602,6 +4622,7 @@ mod tests {
             "0123".to_owned(),
             "g".repeat(64),
             "0".repeat(66),
+            "null".to_owned(),
             "   ".to_owned(),
             ":".to_owned(),
         ] {
@@ -4613,7 +4634,7 @@ mod tests {
             assert_eq!(parsed.skipped.len(), 1, "{value}");
         }
 
-        for fingerprint in ["", "null"] {
+        for fingerprint in [""] {
             let yaml = format!(
                 "proxies:\n  - name: disabled-certificate-pin\n    type: vless\n    server: tls.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    tls: true\n    fingerprint: \"{fingerprint}\"\n"
             );
