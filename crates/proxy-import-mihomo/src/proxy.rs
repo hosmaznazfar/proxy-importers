@@ -2711,7 +2711,7 @@ fn valid_amnezia_tag_spec(value: &str, version: i64) -> bool {
     tag_count > 0
 }
 
-fn valid_amnezia_generator_group(value: &Value, keys: &[&str], version: i64) -> Option<()> {
+fn valid_amnezia_generator_group(value: &Value, keys: &[&str]) -> Option<()> {
     for key in keys {
         if let Some(item) = value.get(*key) {
             let text = item.as_str()?;
@@ -2893,8 +2893,8 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
             return None;
         }
     }
-    valid_amnezia_generator_group(value, &["i1", "i2", "i3", "i4", "i5"], version)?;
-    valid_amnezia_generator_group(value, &["j1", "j2", "j3"], 1)?;
+    valid_amnezia_generator_group(value, &["i1", "i2", "i3", "i4", "i5"])?;
+    valid_amnezia_generator_group(value, &["j1", "j2", "j3"])?;
 
     let v3_only = [
         "header-protection-key",
