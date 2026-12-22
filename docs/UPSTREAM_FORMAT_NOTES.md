@@ -1534,3 +1534,21 @@ Findings:
 - The stream registry contains `RC4-MD5`, `AES-{128,192,256}-CTR`, `AES-{128,192,256}-CFB`, `CHACHA20`, `CHACHA20-IETF`, and `XCHACHA20`. `DUMMY` is also explicitly accepted.
 - Mihomo's structure decoder treats null as no assignment and supports integer-to-bool conversion when weak typing is enabled. It also has generic weak numeric-to-string conversion, but the importer deliberately requires canonical string values for credential and cipher text to avoid silently converting malformed YAML into secrets or cipher names.
 - The importer validates the enabled cipher registry but does not instantiate the cipher, derive keys, or claim a successful Trojan/Shadowsocks handshake. Native validation remains a separate evidence requirement.
+
+
+## Mihomo v1.19.34 final-coverage phase — 2026-12-22
+
+Phase pin: MetaCubeX Mihomo tag `v1.19.34`. The current final-coverage sequence begins at M9 after the completed M1–M8 batches. This is importer schema work, not a claim of Proxyctl runtime support.
+
+### M9 source baseline — Shadowsocks outbound
+
+Primary tagged references:
+- [`adapter/outbound/shadowsocks.go`](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/adapter/outbound/shadowsocks.go)
+- [`transport/shadowsocks/core/cipher.go`](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/transport/shadowsocks/core/cipher.go)
+- [`common/structure/structure.go`](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/common/structure/structure.go)
+
+The tagged `ShadowSocksOption` embeds `BasicOption` and declares `name`, `server`, `port`, `password`, `cipher`, `udp`, `plugin`, `plugin-opts`, `udp-over-tcp`, `udp-over-tcp-version`, and `client-fingerprint`. The constructor calls `shadowsocks.CreateMethod` for the configured cipher and password; plugin dispatch is performed separately. The source defaults `udp-over-tcp-version == 0` to the legacy UOT version, accepts the current and legacy UOT version constants, and rejects other values. The kcptun plugin forces UDP-over-TCP on.
+
+The tagged cipher registry exposes AEAD and stream families, maps legacy/common spellings to canonical names, uppercases the requested cipher before lookup, and has a DUMMY implementation. The importer must derive its exact allowlist from the pinned registry/aliases rather than a generic Shadowsocks list. Cipher construction/credential derivation and network handshakes remain outside importer scope.
+
+Plugin option structs and constructor defaults are deliberately split into M10. M6 already audited v2ray-plugin and gost-plugin; M10 must cover the remaining plugin families and cross-plugin activation semantics without duplicating completed work.
