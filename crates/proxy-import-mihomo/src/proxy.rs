@@ -700,12 +700,11 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     {
         return None;
     }
-    if let Some(value) = v.get("client-fingerprint").filter(|value| !value.is_null()) {
-        if !client_fingerprint_field_supported
-            || (client_fingerprint_active && !valid_client_fingerprint_value(Some(value)))
-        {
-            return None;
-        }
+    if let Some(value) = v.get("client-fingerprint").filter(|value| !value.is_null())
+        && (!client_fingerprint_field_supported
+            || (client_fingerprint_active && !valid_client_fingerprint_value(Some(value))))
+    {
+        return None;
     }
     if !valid_tls_name(v.get("name-cert-verify"))
         || !valid_tls_name(v.get("servername"))
@@ -840,10 +839,10 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     }
     if client_fingerprint_active && !entries.iter().any(|entry| entry.key == "fp") {
         push_client_fingerprint(&mut entries, v.get("client-fingerprint"));
-    } else if !client_fingerprint_active {
-        if let Some(value) = v.get("client-fingerprint") {
-            push_option(&mut entries, "client-fingerprint", value);
-        }
+    } else if !client_fingerprint_active
+        && let Some(value) = v.get("client-fingerprint")
+    {
+        push_option(&mut entries, "client-fingerprint", value);
     }
     if let Some(value) = v.get("skip-cert-verify") {
         push_string_option(&mut entries, "insecure", Some(value));
@@ -885,7 +884,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
             .get("primary-key")
             .and_then(Value::as_str)
             .filter(|key| key.len() <= 256)
-            .and_then(|key| STANDARD.decode(key.replace('\r', "").replace('\n', "")).ok())
+            .and_then(|key| STANDARD.decode(key.replace(['\r', '\n'], "")).ok())
             .is_some_and(|decoded| decoded.len() == 32);
         if protocol != Protocol::Vmess
             || !tls_enabled
@@ -1086,7 +1085,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         push_option(&mut entries, "http_opts", http);
     }
     if let Some(ws) = v.get("ws-opts") {
-        if v.get("network").and_then(Value::as_str) != Some("ws")
+        if v.get("network").and_then(Value::as_str).is_some_and(|network| network != "ws")
             || !valid_ws_options(ws)
         {
             return None;
@@ -1115,7 +1114,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
             push_string_option(&mut entries, "ed", ws.get("max-early-data"));
             push_string_option(&mut entries, "eh", ws.get("early-data-header-name"));
         }
-        if let Some(headers) = ws.get("headers") {
+        if let Some(headers) = ws.get("headers").filter(|value| !value.is_null()) {
             let headers = headers.as_mapping()?;
             if let Some(host) = headers
                 .iter()
@@ -1269,7 +1268,7 @@ fn valid_ech_opts(v: &Value) -> Option<()> {
     let enabled = mihomo_weak_bool(ech.get("enable"), false)?;
     let config = ech.get("config").and_then(Value::as_str).unwrap_or_default();
     if enabled && !config.is_empty() {
-        let config = config.replace('\r', "").replace('\n', "");
+        let config = config.replace(['\r', '\n'], "");
         STANDARD.decode(config).ok()?;
     } else if enabled && !valid_tls_name(ech.get("query-server-name")) {
         return None;
@@ -1609,7 +1608,7 @@ fn valid_hysteria_fields(v: &Value) -> Option<()> {
         && !auth.is_empty()
     {
         // Go's base64.StdEncoding ignores CR/LF while decoding.
-        let encoded = auth.replace('\r', "").replace('\n', "");
+        let encoded = auth.replace(['\r', '\n'], "");
         STANDARD.decode(encoded).ok()?;
     }
     for key in ["disable-mtu-discovery", "fast-open"] {
@@ -1623,7 +1622,7 @@ fn valid_hysteria_fields(v: &Value) -> Option<()> {
                 .as_i64()
                 .or_else(|| value.as_u64().and_then(|number| i64::try_from(number).ok()));
             speed.is_none_or(|speed| {
-                speed < 0 || speed > i64::MAX / 125_000
+                !(0..=i64::MAX / 125_000).contains(&speed)
             })
         }) {
             return None;
@@ -1662,7 +1661,7 @@ fn valid_hysteria_fields(v: &Value) -> Option<()> {
             .as_i64()
             .or_else(|| value.as_u64().and_then(|number| i64::try_from(number).ok()));
         seconds.is_none_or(|seconds| {
-            seconds < 0 || seconds > i64::MAX / 1_000_000_000
+            !(0..=i64::MAX / 1_000_000_000).contains(&seconds)
         })
     }) {
         return None;
@@ -1737,7 +1736,7 @@ fn valid_vless_encryption(value: &str) -> bool {
             padding.push(*part);
             continue;
         }
-        let encoded = part.replace('\r', "").replace('\n', "");
+        let encoded = part.replace(['\r', '\n'], "");
         let Ok(decoded) = URL_SAFE_NO_PAD.decode(encoded) else {
             return false;
         };
@@ -2422,13 +2421,12 @@ fn valid_tlsmirror_traffic_generator(value: &Value, alpn: Option<&Value>) -> boo
                 {
                     return false;
                 }
-                if let Some(value) = header.get("value") {
-                    if value
+                if let Some(value) = header.get("value")
+                    && value
                         .as_str()
                         .is_none_or(|value| value.len() > 8192 || !valid_http_header_value(value))
-                    {
-                        return false;
-                    }
+                {
+                    return false;
                 }
                 if let Some(values_value) = header.get("values") {
                     let Some(values) = values_value.as_sequence() else {
@@ -2525,7 +2523,7 @@ fn valid_wireguard_key(value: &str) -> bool {
     if value.is_empty() {
         return false;
     }
-    let encoded = value.replace('\r', "").replace('\n', "");
+    let encoded = value.replace(['\r', '\n'], "");
     STANDARD
         .decode(encoded)
         .is_ok_and(|decoded| decoded.len() == 32)
@@ -2782,12 +2780,9 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
     let junk_count = optional_amnezia_integer(value, "jc")?;
     let junk_min = optional_amnezia_integer(value, "jmin")?;
     let junk_max = optional_amnezia_integer(value, "jmax")?;
-    if junk_count < 0
-        || junk_count > MAX_AMNEZIA_JUNK_COUNT
-        || junk_min < 0
-        || junk_min > MAX_AMNEZIA_JUNK_PACKET_SIZE
-        || junk_max < 0
-        || junk_max > MAX_AMNEZIA_JUNK_PACKET_SIZE
+    if !(0..=MAX_AMNEZIA_JUNK_COUNT).contains(&junk_count)
+        || !(0..=MAX_AMNEZIA_JUNK_PACKET_SIZE).contains(&junk_min)
+        || !(0..=MAX_AMNEZIA_JUNK_PACKET_SIZE).contains(&junk_max)
         || junk_min > junk_max
         || (version != 3
             && junk_count > 0
@@ -2837,7 +2832,7 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
         .get("header-protection-key")
         .and_then(Value::as_str)
         .filter(|key| !key.is_empty())
-        .and_then(|key| STANDARD.decode(key.replace('\r', "").replace('\n', "")).ok())
+        .and_then(|key| STANDARD.decode(key.replace(['\r', '\n'], "")).ok())
         .is_some_and(|decoded| decoded.iter().any(|byte| *byte != 0));
     if version == 3
         && header_protection_enabled
@@ -2847,7 +2842,7 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
     }
     if value.get("itime").is_some_and(|item| {
         item.as_i64()
-            .is_none_or(|seconds| seconds < 0 || seconds > i64::MAX / 1_000_000_000)
+            .is_none_or(|seconds| !(0..=i64::MAX / 1_000_000_000).contains(&seconds))
     }) {
         return None;
     }
@@ -2902,7 +2897,7 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
             item.as_str().is_none_or(|key| {
                 !key.is_empty()
                     && !STANDARD
-                        .decode(key.replace('\r', "").replace('\n', ""))
+                        .decode(key.replace(['\r', '\n'], ""))
                         .is_ok_and(|decoded| decoded.len() == 32)
             })
         })
@@ -2939,6 +2934,11 @@ fn valid_wireguard_simple(v: &Value) -> Option<()> {
             .get("public-key")
             .and_then(Value::as_str)
             .is_none_or(|key| !valid_wireguard_key(key))
+        || v.get("pre-shared-key").is_some_and(|value| {
+            value
+                .as_str()
+                .is_none_or(|key| !key.is_empty() && !valid_wireguard_key(key))
+        })
         || v.get("allowed-ips").is_some_and(|value| parse_allowed_ip_list(value).is_none())
         || v
             .get("reserved")
@@ -2964,11 +2964,6 @@ fn valid_wireguard_fields(v: &Value) -> Option<()> {
         .get("private-key")
         .and_then(Value::as_str)
         .is_none_or(|key| !valid_wireguard_key(key))
-        || v.get("pre-shared-key").is_some_and(|value| {
-            value
-                .as_str()
-                .is_none_or(|key| !key.is_empty() && !valid_wireguard_key(key))
-        })
         || v.get("private-key").is_some_and(|value| !value.is_string())
         || v.get("ip").is_some_and(|value| {
             value
@@ -3004,7 +2999,7 @@ fn valid_wireguard_fields(v: &Value) -> Option<()> {
                 .as_i64()
                 .or_else(|| value.as_u64().and_then(|number| i64::try_from(number).ok()));
             seconds.is_none_or(|seconds| {
-                seconds < 0 || seconds > i64::MAX / 1_000_000_000
+                !(0..=i64::MAX / 1_000_000_000).contains(&seconds)
             })
         })
     {
