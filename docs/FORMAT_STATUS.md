@@ -742,7 +742,7 @@ M3 implementation is complete at code/documentation level. Maintainer-side focus
 
 ## Mihomo maintainer verification follow-up — 2026-12-22
 
-The first maintainer pull of batches 4–6 reported 15 failing Mihomo tests and 17 Clippy findings under `-D warnings`. The failures identified several importer regressions and test-fixture problems. Follow-up commits corrected the H2 transport selector collision, legacy WebSocket inference, null WebSocket headers, TLS-disabled XHTTP certificate-pair gating, multi-peer WireGuard top-level PSK handling, typed WireGuard numeric projections, SHA-256 fingerprint YAML quoting, AmneziaWG v3 header-protection padding fixtures, and plugin TLS expectations. The Clippy findings were corrected in the same follow-up cycle.
+The first maintainer pull of batches 4–6 reported 15 failing Mihomo tests and 17 Clippy findings under `-D warnings`. The failures identified several importer regressions and test-fixture problems. Follow-up commits corrected the H2 transport selector collision, the outdated WebSocket fixture (the tagged source requires an explicit network: ws selector), null WebSocket headers, TLS-disabled XHTTP certificate-pair gating, multi-peer WireGuard top-level PSK handling, typed WireGuard numeric projections, SHA-256 fingerprint YAML quoting, AmneziaWG v3 header-protection padding fixtures, and plugin TLS expectations. The Clippy findings were corrected in the same follow-up cycle.
 
 These changes are not maintainer-verified yet. A fresh pull and rerun of focused Mihomo tests, `cargo fmt --all -- --check`, full workspace all-target/all-feature tests, warning-denied Clippy, and native Mihomo validation are still required. Batches 4–6 remain pending verification.
 
