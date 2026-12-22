@@ -892,3 +892,6 @@ Pinned source: `adapter/outbound/trojan.go` (`TrojanSSOption` / `NewTrojan`), `t
 ## Mihomo M7–M8 maintainer verification checkpoint — 2026-12-22
 
 The maintainer confirms the integrated Mihomo focused tests, formatting, full workspace all-target/all-feature tests, and warning-denied Clippy passed after the M7 AnyTLS corrections and M8 Trojan Shadowsocks-fallback implementation. M7 and M8 are closed for importer implementation and local Rust verification. This checkpoint supersedes earlier pending-verification notes for these batches. Native Mihomo configuration validation has not been reported and remains a separate acceptance item.
+
+
+**Mihomo final-coverage phase opened (2026-12-22):** M1–M8 are treated as completed importer implementation batches, with M7/M8 and M2–M6 maintainer-reported verification recorded in the preceding checkpoints. Native Mihomo validation remains a distinct open gate. The new phase MH-FINAL defines M9–M17: Shadowsocks core, remaining plugin families, SSR, SOCKS/HTTP, remaining protocol schemas, shared BasicOption/dialer fields, TLS/transport consistency, protocol registry disposition, and final native differential validation. M9 is the next active batch. Do not start sing-box/Xray/VPN/mobile stages before M17 acceptance.
