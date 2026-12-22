@@ -2770,6 +2770,59 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_vmess_security_modes_only_count_active_options() {
+        let inert_options = r#"proxies:
+  - name: vmess-reality-inert-security-options
+    type: vmess
+    server: reality.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    tls: true
+    reality-opts:
+      public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+      short-id: a1b2
+    shadow-tls-opts: {}
+    restls-opts: null
+    jls-opts:
+      username: null
+      password: null
+    tlsmirror-opts: {}
+"#;
+        let parsed = parse_profile_detailed(inert_options).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
+        let tlsmirror_with_inert_shadowtls = r#"proxies:
+  - name: vmess-tlsmirror-inert-shadowtls
+    type: vmess
+    server: tlsmirror.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    tls: true
+    tlsmirror-opts:
+      primary-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+    shadow-tls-opts: {}
+"#;
+        let parsed = parse_profile_detailed(tlsmirror_with_inert_shadowtls).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
+        for fields in [
+            "shadow-tls-opts: { password: active }",
+            "restls-opts: { version-hint: active }",
+            "jls-opts: { username: active }",
+            "tlsmirror-opts: { primary-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY= }",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - name: vmess-reality-conflict\n    type: vmess\n    server: reality.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    tls: true\n    reality-opts:\n      public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n      short-id: a1b2\n    {fields}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{fields}");
+            assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+    }
+
+    #[test]
     fn mihomo_amnezia_wireguard_options_are_versioned_and_typed() {
         let disabled = r#"proxies:
   - name: wg-awg-disabled
