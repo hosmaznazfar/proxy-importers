@@ -925,3 +925,6 @@ The maintainer reports the Mihomo focused tests, workspace tests, formatting and
 ### Mihomo M11 — ShadowsocksR (in progress)
 
 Pinned to v1.19.34. The importer now validates SSR's exact constructor registries: `none`/dummy and the ten stream ciphers, six protocol names and six obfs names. It validates optional password/parameter scalar shapes and UDP's weak boolean type while preserving constructor zero-value behavior. Empty/absent/null passwords are accepted because the pinned constructor does not reject them. Implementation and regression commits: `09c07ca1`, `9c77a443`, `d8021c14`. Maintainer local verification pending. Native Mihomo validation remains separate.
+
+
+M11 follow-up — typed preservation correction (2026-12-22): SSR `protocol`, `obfs`, parameter, UDP and opaque `uot` entries now retain their original JSON types. In particular, UDP stays boolean and explicit null parameters stay null rather than being converted to string text. Regressions also cover absent/null/empty/whitespace passwords, weak integer UDP values, malformed auth-parameter fallback, and redaction. Commits: `b510bde0`, `59527d96`, `2457503d`. Maintainer verification pending.
