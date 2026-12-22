@@ -1302,8 +1302,10 @@ fn valid_client_certificate_pair(v: &Value) -> Option<()> {
     }
     let certificate = v.get("certificate").and_then(Value::as_str);
     let private_key = v.get("private-key").and_then(Value::as_str);
-    let certificate_set = certificate.is_some_and(|value| !value.trim().is_empty());
-    let private_key_set = private_key.is_some_and(|value| !value.trim().is_empty());
+    // Mihomo checks byte-string emptiness, not trimmed whitespace.
+    // The importer deliberately does not open paths or parse PEM material.
+    let certificate_set = certificate.is_some_and(|value| !value.is_empty());
+    let private_key_set = private_key.is_some_and(|value| !value.is_empty());
     (certificate_set == private_key_set).then_some(())
 }
 
