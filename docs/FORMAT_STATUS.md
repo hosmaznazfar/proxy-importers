@@ -781,3 +781,5 @@ The source's weak integer/unsigned-to-bool conversion is mirrored for plugin fla
 Implementation commits: a359e142, 21454592, 81cbca8e, d4c634f3, 6cf1b480, 06141a40, 6cbf70d5, 5cb2d9af.
 
 M6 implementation is complete at code/documentation level. Maintainer-side focused tests, formatting, full workspace tests, warning-denied Clippy and native Mihomo validation remain pending.
+
+**Mihomo AmneziaWG source-contract correction (2026-12-22):** exact `wireguard.go` and pinned legacy `device_v1/uapi.go` review found two importer-only restrictions: versions outside 0–3 were rejected even though only exactly 3 selects the v3 device, and sparse legacy I/J generator fields were rejected despite each nonempty UAPI field being appended independently. The importer now follows exact version dispatch and accepts sparse legacy I1-I5/J1-J3 fields. Regression cases cover version 4, negative non-3 version dispatch, high-index-only and gap-containing legacy generators. Commits: `15c09ad8`, `053098ee`, `927655e5`, `b6071857`, `4f0c505b`, `eca7a39d`. Focused and workspace verification pending.
