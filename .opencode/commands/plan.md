@@ -1,20 +1,12 @@
 ---
-description: Build a source-backed, testable implementation plan with bounded batches
+description: Update the importer coverage plan from verified upstream and repository evidence
 ---
+Prepare or update the coverage plan for: $ARGUMENTS
 
-Prepare an implementation plan for: $ARGUMENTS
+Read root `AGENTS.md` and all three authoritative coverage documents. The roadmap includes Mihomo v1.19.34, sing-box 1.14.10 plus an independently gated 1.15 track, and Xray v26.11.9. Keep all three visible in the overall plan while respecting the active sequence and acceptance gates. Do not describe later cores as out of scope.
 
-Read `AGENTS.md`, the active coverage plan, format status, matrix, development guide, and security rules. Use Graphify first when its graph exists; use Serena for exact code symbols. Research pinned upstream behavior before specifying implementation details. Load the Superpowers writing-plans and test-driven-development skills when available.
+Research upstream behavior before planning implementation. Use Graphify before source browsing when its graph exists, Serena for exact symbols, and official version-pinned sources/Context7 for schema claims. Separate source parser behavior, normalized preservation, destination adapter support, and native validation.
 
-Break the work into small, independently reviewable batches. For each batch specify:
-- source contract and exact upstream version/evidence;
-- files/symbols likely affected;
-- fields and semantics to preserve;
-- positive, negative, boundary, null/default, alias, and version-gate tests as relevant;
-- security/resource-limit considerations;
-- focused tests and phase-gate checks;
-- documentation updates and acceptance criteria.
+Break work into bounded, reviewable batches (the maintainer's current Mihomo workflow uses 30 batches). Each batch must state scope, source evidence, implementation locations, positive/negative tests, preservation/loss behavior, version gates, and verification requirements. Do not mix sing-box 1.14 and 1.15 schema acceptance.
 
-Preserve the core-first roadmap and the sing-box 1.14.10/1.15 separation. A request for 30 batches means 30 coherent, ordered batches, each with a clear stop condition and verification.
-
-Do not implement code. If the user explicitly requested updating the plan, edit only the relevant sections of `docs/IMPORTER_COVERAGE_PLAN.md` and companion status/matrix documents, preserving historical evidence and marking newly planned work accurately. Otherwise return the proposed plan without editing files.
+Update the existing plan, matrix, and FORMAT_STATUS.md only where evidence supports it. Append to the plan's progress log; do not create a competing PROGRESS.md. Preserve history and unrelated edits. Do not mark work verified based on agent claims or unobserved test output. Report changed files and unresolved decisions.
