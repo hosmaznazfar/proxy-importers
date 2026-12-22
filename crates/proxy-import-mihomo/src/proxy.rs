@@ -5463,7 +5463,7 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
             ("idle-session-timeout", "idle_session_timeout"),
             ("min-idle-session", "min_idle_session"),
         ] {
-            if let Some(value) = v.get(source) {
+            if let Some(value) = v.get(source).filter(|value| !value.is_null()) {
                 entries.retain(|entry| entry.key != target);
                 entries.push(OptionEntry {
                     key: target.into(),
