@@ -5221,7 +5221,9 @@ mod tests {
             "synthetic-shadow-password"
         );
         assert_eq!(
-            parsed.nodes[0].option("client-metadata").and_then(serde_json::Value::as_str),
+            parsed.nodes[0]
+                .option("client-metadata")
+                .and_then(serde_json::Value::as_str),
             Some("synthetic-client")
         );
         assert_eq!(
