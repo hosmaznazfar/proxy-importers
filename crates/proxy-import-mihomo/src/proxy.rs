@@ -4054,7 +4054,6 @@ fn valid_xhttp_download_settings(value: &Value) -> Option<()> {
     }
     valid_ech_opts(value)?;
     valid_reality_opts(value)?;
-    valid_client_certificate_pair(value)?;
     if let Some(reuse) = value.get("reuse-settings") {
         valid_xhttp_reuse_settings(reuse)?;
     }
@@ -4947,27 +4946,31 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
         }
         for (source, target) in wireguard_fields {
             if let Some(value) = v.get(source) {
-                let value = if let Some(values) = value.as_sequence() {
-                    values
-                        .iter()
-                        .map(|value| {
+                if matches!(source, "mtu" | "persistent-keepalive") {
+                    push_option(&mut entries, target, value);
+                } else {
+                    let value = if let Some(values) = value.as_sequence() {
+                        values
+                            .iter()
+                            .map(|value| {
+                                serde_json::to_value(value)
+                                    .map(|value| value.to_string())
+                                    .unwrap_or_default()
+                            })
+                            .collect::<Vec<_>>()
+                            .join(",")
+                    } else {
+                        value.as_str().map(str::to_owned).unwrap_or_else(|| {
                             serde_json::to_value(value)
                                 .map(|value| value.to_string())
                                 .unwrap_or_default()
                         })
-                        .collect::<Vec<_>>()
-                        .join(",")
-                } else {
-                    value.as_str().map(str::to_owned).unwrap_or_else(|| {
-                        serde_json::to_value(value)
-                            .map(|value| value.to_string())
-                            .unwrap_or_default()
-                    })
-                };
-                entries.push(OptionEntry {
-                    key: target.into(),
-                    value: serde_json::Value::String(value),
-                });
+                    };
+                    entries.push(OptionEntry {
+                        key: target.into(),
+                        value: serde_json::Value::String(value),
+                    });
+                }
             }
         }
     }
