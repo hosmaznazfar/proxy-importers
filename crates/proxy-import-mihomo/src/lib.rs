@@ -2249,8 +2249,6 @@ mod tests {
     protocol-param: null
     obfs: plain
     obfs-param: null
-    udp: null
-    uot: true
 "#;
         let parsed = parse_profile_detailed(null_params).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
@@ -2264,15 +2262,21 @@ mod tests {
                 .option("obfs-param")
                 .is_some_and(serde_json::Value::is_null)
         );
-        assert!(
-            parsed.nodes[0]
-                .option("udp")
-                .is_some_and(serde_json::Value::is_null)
-        );
-        assert_eq!(
-            parsed.nodes[0].option("uot").and_then(serde_json::Value::as_bool),
-            Some(true)
-        );
+        assert!(parsed.nodes[0].option("udp").is_none());
+
+        let null_udp = r#"proxies:
+  - name: ssr-null-udp
+    type: ssr
+    server: ssr.fixture.invalid
+    port: 8388
+    cipher: none
+    protocol: origin
+    obfs: plain
+    udp: null
+"#;
+        let parsed = parse_profile_detailed(null_udp).unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
 
         for (udp, expected) in [("0", false), ("1", true), ("-1", true)] {
             let yaml = format!(
