@@ -859,3 +859,5 @@ M12 follow-up: SOCKS5/HTTP bool fields use Mihomo's weak bool conversion for `tl
 Existing validator/test presence is not completion evidence. Each slice must reconcile all v1.19.34 option tags, constructor behavior, weak/null decoding, secret handling and normalized-vs-source-native preservation. M14 owns shared BasicOption/dialer semantics; M15 owns cross-protocol TLS/transport interactions; M17 owns exact-version native validation.
 
 M13-A initial finding: Hysteria v1/v2 may use a Ports range without a fixed Port. Since ProxyNode requires a single non-zero port, the importer now explicitly explains why these entries are skipped rather than inventing an endpoint. Regression added for both variants; maintainer verification pending. Commit: 88fabd0890f5987dbd9c1f58e783887bf0652027.
+
+M13-A implementation note: Hysteria v1/v2 and TUIC constructor-contract regressions added; Hysteria port-hopping-only entries now receive an explicit non-flattenable endpoint diagnostic. Maintainer verification pending. Commits: 88fabd0890f5987dbd9c1f58e783887bf0652027, d22a304a6735cef7a4cb5c8c8bea03f036fe237c, a1b9cf9f7deb8e132a8148fa4eba8e5a612bce8.
