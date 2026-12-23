@@ -9394,7 +9394,7 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"ip_version":7}), serde_json::json!({"port":65536}),
             serde_json::json!({"query_type":"NOT_A_DNS_TYPE"}),
             serde_json::json!({"query_client_subnet":[null]}),
-            serde_json::json!({"source_ip_cidr":"dns.fixture.invalid"}),
+            serde_json::json!({"source_ip_cidr":42}),
             serde_json::json!({"ip_cidr":"192.0.2.0/33"}),
             serde_json::json!({"port_range":"443"}),
             serde_json::json!({"source_port_range":"65536:80"}),
