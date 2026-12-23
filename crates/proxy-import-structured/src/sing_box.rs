@@ -582,11 +582,9 @@ fn valid_singbox_dial_fields(value: &Value) -> bool {
                 ]
                 .contains(&strategy)
             })
-        && value.get("network_strategy").is_none_or(|_| {
-            value.get("bind_interface").is_none()
-                && value.get("inet4_bind_address").is_none()
-                && value.get("inet6_bind_address").is_none()
-        })
+        && value
+            .get("network_strategy")
+            .is_none_or(|_| value.get("bind_interface").is_none())
 }
 
 fn valid_singbox_listable_strings(value: Option<&Value>) -> bool {
@@ -5536,6 +5534,20 @@ fn valid_singbox_ip_address_text(address: &str) -> bool {
 }
 
 fn valid_singbox_ip_address_family(address: &str, ipv4: bool) -> bool {
+    if let Some((address, prefix)) = address.split_once('/') {
+        if address.contains('%') {
+            return false;
+        }
+        let Ok(prefix) = prefix.parse::<u8>() else {
+            return false;
+        };
+        return if ipv4 {
+            prefix <= 32 && address.parse::<std::net::Ipv4Addr>().is_ok()
+        } else {
+            prefix <= 128 && address.parse::<std::net::Ipv6Addr>().is_ok()
+        };
+    }
+
     if ipv4 {
         address.parse::<std::net::Ipv4Addr>().is_ok()
     } else {
@@ -6469,7 +6481,7 @@ fn valid_singbox_vmess_users(value: Option<&Value>) -> bool {
                 users.iter().all(|user| {
                     if !has_only_keys(user, &["name", "uuid", "alterId"])
                         || !optional_string(user.get("name"))
-                        || !optional_string(user.get("uuid"))
+                        || !user.get("uuid").is_some_and(Value::is_string)
                     {
                         return false;
                     }
@@ -7883,7 +7895,10 @@ pub(super) fn valid_singbox_tailscale_certificate_provider(value: &Value) -> boo
     has_only_keys(value, &["type", "tag", "endpoint"])
         && value.get("type").and_then(Value::as_str) == Some("tailscale")
         && optional_string(value.get("tag"))
-        && optional_string(value.get("endpoint"))
+        && value
+            .get("endpoint")
+            .and_then(Value::as_str)
+            .is_some_and(|endpoint| !endpoint.is_empty())
 }
 
 #[cfg(test)]
