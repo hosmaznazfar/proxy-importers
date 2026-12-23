@@ -6631,6 +6631,7 @@ fn valid_singbox_outbound_multiplex(value: Option<&Value>) -> bool {
     if multiplex.is_null() {
         return true;
     }
+    let multiplex_enabled = multiplex.get("enabled").and_then(Value::as_bool) == Some(true);
     let valid_brutal = multiplex.get("brutal").is_none_or(|brutal| {
         if brutal.is_null() {
             return true;
@@ -6645,7 +6646,7 @@ fn valid_singbox_outbound_multiplex(value: Option<&Value>) -> bool {
         {
             return false;
         }
-        if brutal.get("enabled").and_then(Value::as_bool) != Some(true) {
+        if !multiplex_enabled || brutal.get("enabled").and_then(Value::as_bool) != Some(true) {
             return true;
         }
         ["up_mbps", "down_mbps"].iter().all(|key| {
@@ -15393,7 +15394,7 @@ mod singbox_tls_schema_tests {
         let v14 = SingBoxVersion::V1_14_10;
         let v15 = SingBoxVersion::V1_15_0Beta4;
 
-        let mut invalid = vec![
+        for value in [
             serde_json::json!({
                 "type":"vless","server":"edge.fixture.invalid","server_port":443,
                 "uuid":"vless","unknown":true
@@ -15470,8 +15471,7 @@ mod singbox_tls_schema_tests {
                 "uuid":"vmess","multiplex":{"enabled":true,
                     "brutal":{"enabled":true,"up_mbps":0,"down_mbps":10}}
             }),
-        ];
-        for value in invalid.drain(..) {
+        ] {
             assert!(
                 !valid_singbox_core_proxy_outbound(&value, v14),
                 "invalid outbound accepted: {value}"
