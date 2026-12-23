@@ -7391,21 +7391,25 @@ fn valid_singbox_vmess_users(value: Option<&Value>) -> bool {
     if users.is_empty() {
         return false;
     }
-    let mut user_ids = std::collections::HashSet::new();
+    let mut parsed_user_ids = std::collections::HashSet::new();
+    let mut fallback_user_ids = std::collections::HashSet::new();
     users.iter().all(|user| {
         if !has_only_keys(user, &["name", "uuid", "alterId"])
             || !optional_string(user.get("name"))
         {
             return false;
         }
-        let Some(uuid) = user.get("uuid").and_then(Value::as_str)
-            .and_then(singbox_uuid_bytes)
-        else {
+        let Some(uuid) = user.get("uuid").and_then(Value::as_str) else {
             return false;
         };
-        user_ids.insert(uuid)
+        let unique_id = if let Some(uuid) = singbox_uuid_bytes(uuid) {
+            parsed_user_ids.insert(uuid)
+        } else {
+            fallback_user_ids.insert(uuid.to_owned())
+        };
+        unique_id
             && user.get("alterId").is_none_or(|alter_id| {
-                alter_id.is_null() || alter_id.as_i64().is_some_and(|alter_id| alter_id >= 0)
+                alter_id.is_null() || alter_id.as_i64().is_some()
             })
     })
 }
