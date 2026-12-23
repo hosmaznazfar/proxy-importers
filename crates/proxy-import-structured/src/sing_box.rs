@@ -5466,8 +5466,12 @@ fn valid_singbox_udp_timeout(value: Option<&Value>) -> bool {
 }
 
 fn valid_singbox_listen_options(value: &Value) -> bool {
-    value.get("listen").is_none_or(optional_string)
-        && value.get("listen_port").is_none_or(|port| {
+    value.get("listen").is_none_or(|listen| {
+        listen.is_null()
+            || listen
+                .as_str()
+                .is_some_and(|address| address.parse::<std::net::IpAddr>().is_ok())
+    }) && value.get("listen_port").is_none_or(|port| {
             port.as_u64().is_some_and(|port| port <= u16::MAX as u64)
         })
         && optional_string(value.get("bind_interface"))
@@ -5489,8 +5493,7 @@ fn valid_singbox_listen_options(value: &Value) -> bool {
             field.is_null() || field.as_bool() == Some(false)
         })
         && value.get("sniff_timeout").is_none_or(|field| {
-            field.is_null()
-                || (valid_go_duration(Some(field)) && !singbox_go_duration_is_nonzero(Some(field)))
+            valid_go_duration(Some(field)) && !singbox_go_duration_is_nonzero(Some(field))
         })
         && value.get("domain_strategy").is_none_or(|field| {
             field.is_null()
@@ -8436,6 +8439,10 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"direct","listen_port":65536}),
             serde_json::json!({"type":"direct","override_port":65536}),
             serde_json::json!({"type":"direct","listen":123}),
+            serde_json::json!({"type":"direct","listen":"localhost"}),
+            serde_json::json!({"type":"direct","listen":"192.0.2.1/24"}),
+            serde_json::json!({"type":"direct","sniff_timeout":null}),
+
             serde_json::json!({"type":"direct","routing_mark":"0x100000000"}),
             serde_json::json!({"type":"direct","tcp_keep_alive":"not-a-duration"}),
             serde_json::json!({"type":"direct","udp_timeout":1.5}),
