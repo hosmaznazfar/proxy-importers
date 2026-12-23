@@ -3460,3 +3460,21 @@ Added [MIHOMO_NATIVE_VALIDATION.md](MIHOMO_NATIVE_VALIDATION.md), with an exact-
 
 
 M14 maintainer acceptance (2026-12-22): maintainer reports the focused Mihomo tests, workspace all-target/all-feature tests, formatting check, and warning-denied workspace Clippy all passed after the final collapsible-if correction. M14 is complete and maintainer-verified. M15–M17 are the active combined campaign.
+
+
+## sing-box dual-version completion — active schema campaign (2026-12-23)
+
+The shared importer/version-track architecture and initial 1.14.10 / 1.15.0-beta.4 compatibility gates are in place. Continue source-driven completion in independently reviewable batches; do not mark sing-box complete until every registered schema family has an explicit validated, archived-only, unsupported, or build-profile-dependent disposition and native validation has been run against both exact binaries.
+
+Current batch: nested DNS transport baseline. TCP, UDP, TLS, HTTPS, hosts, local, mDNS and FakeIP now have nested shape/type validation with version-aware dial bind-address handling. DNS rule objects and the platform/build-integrated transports still need dedicated validators. Beta-only IKEv2/SSTP DNS transport registration is not yet implemented. See SING_BOX_DUAL_VERSION_AUDIT.md for exact scope and remaining gaps.
+
+Next batches, in order:
+1. Complete remaining DNS transport schemas and DNS rule/action schemas, including beta-only IKEv2/SSTP registry gates.
+2. Replace shallow inbound type/tag checks with exact per-inbound option schemas and version/build registry dispositions.
+3. Complete endpoint schemas: IKEv2/SSTP/MASQUE for beta4, then re-audit shared OpenVPN/OpenConnect/WireGuard/Tailscale fields and cross-version deltas.
+4. Complete services and certificate-provider schemas, including nested ACME/provider options and version-specific registries.
+5. Complete route/rule-set schemas, rule/action discriminated unions, experimental/profile sections, certificate/log/NTP/network-namespace/http-client definitions.
+6. Audit every accepted outbound's exact option fields, nested protocol/TLS/transport/multiplex/QUIC options, defaults, deprecated fields and constructor constraints under both tags.
+7. Close cross-version differential fixtures and native checks with sing-box v1.14.10 and v1.15.0-beta.4. Native validation remains a separate acceptance gate.
+
+Maintainer verification is pending for the newly committed DNS batch. Do not start mobile formats until sing-box and Xray core coverage are complete.
