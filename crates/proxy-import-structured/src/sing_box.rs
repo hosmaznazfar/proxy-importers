@@ -6586,6 +6586,12 @@ mod singbox_tls_schema_tests {
         });
         assert!(!valid_singbox_dns_profile_references(&ikev2, v14));
         assert!(valid_singbox_dns_profile_references(&ikev2, v15));
+        let sstp = serde_json::json!({
+            "dns":{"servers":[{"type":"sstp","tag":"dns","endpoint":"sstp-client"}]},
+            "endpoints":[{"type":"sstp-client","tag":"sstp-client"}]
+        });
+        assert!(!valid_singbox_dns_profile_references(&sstp, v14));
+        assert!(valid_singbox_dns_profile_references(&sstp, v15));
 
         let rule_set = serde_json::json!({
             "dns":{"rules":[{"rule_set":["dns-geosite","dns-adblock"],"action":"route-options","disable_cache":true}]},
