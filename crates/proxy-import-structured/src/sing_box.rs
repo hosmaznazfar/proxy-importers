@@ -4225,6 +4225,32 @@ fn valid_singbox_cloudflared_dialer(value: Option<&Value>, version: SingBoxVersi
     })
 }
 
+fn singbox_uuid_bytes(value: &str) -> Option<[u8; 16]> {
+    let value = value.strip_prefix("urn:uuid:").unwrap_or(value);
+    let value = if value.starts_with('{') && value.ends_with('}') {
+        value.get(1..value.len().checked_sub(1)?)?
+    } else {
+        value
+    };
+    let compact = if value.len() == 36 {
+        let bytes = value.as_bytes();
+        if bytes[8] != b'-' || bytes[13] != b'-' || bytes[18] != b'-' || bytes[23] != b'-' {
+            return None;
+        }
+        value.chars().filter(|character| *character != '-').collect::<String>()
+    } else if value.len() == 32 && !value.contains('-') {
+        value.to_owned()
+    } else {
+        return None;
+    };
+    let mut decoded = [0_u8; 16];
+    for (index, pair) in compact.as_bytes().chunks_exact(2).enumerate() {
+        let pair = std::str::from_utf8(pair).ok()?;
+        decoded[index] = u8::from_str_radix(pair, 16).ok()?;
+    }
+    Some(decoded)
+}
+
 fn valid_singbox_cloudflared_token(value: Option<&Value>) -> Option<bool> {
     let token = value?.as_str()?;
     if token.is_empty() {
