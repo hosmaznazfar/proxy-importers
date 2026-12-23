@@ -4069,6 +4069,11 @@ fn valid_singbox_rule_set(value: &Value, version: SingBoxVersion) -> bool {
                 && optional_string(value.get("initial_path"))
                 && valid_go_duration(value.get("update_interval"))
                 && valid_singbox_http_client_options(http_client, version)
+                && !http_client.is_some_and(|client| {
+                    client
+                        .as_object()
+                        .is_some_and(|object| object.contains_key("tag"))
+                })
                 && optional_string(value.get("download_detour"))
                 && !(http_client.is_some_and(|client| {
                     !client.is_null()
@@ -4982,11 +4987,11 @@ pub(super) fn valid_singbox_dns_profile_references(
     }
 
     let mut rule_set_tags = std::collections::HashSet::<String>::new();
-    if let Some(rule_sets) = root
+    let route_rule_sets = root
         .get("route")
         .and_then(|route| route.get("rule_set"))
-        .and_then(Value::as_array)
-    {
+        .and_then(Value::as_array);
+    if let Some(rule_sets) = route_rule_sets {
         for rule_set in rule_sets {
             let Some(tag_value) = rule_set.get("tag") else {
                 return false;
@@ -5000,6 +5005,44 @@ pub(super) fn valid_singbox_dns_profile_references(
                     .any(|tag| tag.is_empty() || !rule_set_tags.insert(tag.to_owned()))
             {
                 return false;
+            }
+        }
+    }
+
+    let mut http_client_tags = std::collections::HashSet::<String>::new();
+    if let Some(http_clients) = root.get("http_clients").and_then(Value::as_array) {
+        for http_client in http_clients {
+            if let Some(tag) = http_client.get("tag").and_then(Value::as_str) {
+                if !tag.is_empty() && !http_client_tags.insert(tag.to_owned()) {
+                    return false;
+                }
+            }
+        }
+    }
+    let mut outbound_tags = std::collections::HashSet::<String>::new();
+    if let Some(outbounds) = root.get("outbounds").and_then(Value::as_array) {
+        for outbound in outbounds {
+            if let Some(tag) = outbound.get("tag").and_then(Value::as_str) {
+                if !tag.is_empty() && !outbound_tags.insert(tag.to_owned()) {
+                    return false;
+                }
+            }
+        }
+    }
+    if let Some(rule_sets) = route_rule_sets {
+        for rule_set in rule_sets {
+            if rule_set.get("type").and_then(Value::as_str) != Some("remote") {
+                continue;
+            }
+            if let Some(http_client_tag) = rule_set.get("http_client").and_then(Value::as_str) {
+                if !http_client_tags.contains(http_client_tag) {
+                    return false;
+                }
+            }
+            if let Some(download_detour) = rule_set.get("download_detour").and_then(Value::as_str) {
+                if !download_detour.is_empty() && !outbound_tags.contains(download_detour) {
+                    return false;
+                }
             }
         }
     }
