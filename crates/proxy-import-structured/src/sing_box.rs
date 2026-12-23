@@ -4235,6 +4235,12 @@ fn valid_singbox_route_match_fields(value: &Value, version: SingBoxVersion) -> b
         ]
         .iter()
         .all(|key| valid_singbox_listable_strings(value.get(*key)))
+        && ["domain", "domain_suffix"].iter().all(|key| {
+            value.get(*key).is_none_or(|items| {
+                singbox_dns_string_values(items)
+                    .is_some_and(|items| items.iter().all(|item| !item.is_empty()))
+            })
+        })
         && removed_geo_fields_valid
         && cidr_fields_valid
         && value.get("source_ip_is_private").is_none_or(optional_bool_value)
@@ -8022,6 +8028,21 @@ mod singbox_tls_schema_tests {
             v14
         ));
 
+        let semantic_matchers = serde_json::json!({
+            "rules":[{
+                "domain":"example.org",
+                "domain_suffix":["example.net"],
+                "source_ip_cidr":["192.0.2.1","10.0.0.0/24"],
+                "ip_cidr":"198.51.100.0/24",
+                "source_port_range":"5000:6000",
+                "port_range":[":3000","4000:"],
+                "action":"route",
+                "outbound":"proxy"
+            }]
+        });
+        assert!(valid_singbox_route_options(&semantic_matchers, v14));
+        assert!(valid_singbox_route_options(&semantic_matchers, v15));
+
         let route_options = serde_json::json!({
             "domain":"example.org",
             "action":"route-options",
@@ -8086,6 +8107,11 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"domain":"example.org","ip_version":7,"outbound":"proxy"}),
             serde_json::json!({"domain":"example.org","port":65536,"outbound":"proxy"}),
             serde_json::json!({"domain":"example.org","action":"sniff","sniffer":["invalid"]}),
+            serde_json::json!({"domain":[""],"outbound":"proxy"}),
+            serde_json::json!({"domain_suffix":[""],"outbound":"proxy"}),
+            serde_json::json!({"source_ip_cidr":["192.0.2.0/33"],"outbound":"proxy"}),
+            serde_json::json!({"port_range":"443","outbound":"proxy"}),
+            serde_json::json!({"port_range":"70000:80000","outbound":"proxy"}),
             serde_json::json!({"domain":"example.org","action":"resolve","route_only":true}),
             serde_json::json!({
                 "type":"logical","mode":"xor","rules":[{"domain":"example.org"}],
