@@ -4012,11 +4012,9 @@ fn valid_singbox_dns_transport(value: &Value, version: SingBoxVersion) -> bool {
         }
         "fakeip" => {
             has_only_keys(value, &["type", "tag", "inet4_range", "inet6_range"])
-                && ["inet4_range", "inet6_range"].iter().all(|key| {
-                    value
-                        .get(*key)
-                        .is_none_or(valid_singbox_prefix)
-                })
+                && ["inet4_range", "inet6_range"]
+                    .iter()
+                    .all(|key| value.get(*key).is_none_or(valid_singbox_prefix))
         }
         // These platform/build-integrated transports have dedicated schema
         // validators in the next DNS coverage batches. Keep their registry
@@ -5607,5 +5605,4 @@ mod singbox_tls_schema_tests {
             SingBoxVersion::V1_15_0Beta4
         ));
     }
-
 }
