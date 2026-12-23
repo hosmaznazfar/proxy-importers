@@ -4534,6 +4534,13 @@ fn valid_singbox_dns_references(value: &Value) -> bool {
     true
 }
 
+fn singbox_dns_rule_tree_has_tagged_response_match(rule: &Value) -> bool {
+    rule.get("match_response").and_then(Value::as_str).is_some()
+        || rule.get("rules").and_then(Value::as_array).is_some_and(|rules| {
+            rules.iter().any(singbox_dns_rule_tree_has_tagged_response_match)
+        })
+}
+
 fn valid_singbox_dns_rule_references(
     rule: &Value,
     server_types: &std::collections::HashMap<String, String>,
@@ -4558,7 +4565,7 @@ fn valid_singbox_dns_rule_references(
     }
 
     if rule.get("type").and_then(Value::as_str) == Some("logical") {
-        let mut nested_tag_references = 0;
+        let mut nested_tagged_match = false;
         if let Some(rules) = rule.get("rules").and_then(Value::as_array) {
             for sub_rule in rules {
                 if !valid_singbox_dns_rule_references(
@@ -4569,16 +4576,12 @@ fn valid_singbox_dns_rule_references(
                 ) {
                     return false;
                 }
-                if sub_rule.get("match_response").and_then(Value::as_str).is_some() {
-                    nested_tag_references += 1;
-                }
+                nested_tagged_match |= singbox_dns_rule_tree_has_tagged_response_match(sub_rule);
             }
         }
         let action = rule.get("action").and_then(Value::as_str).unwrap_or("route");
-        if action == "respond" {
-            if nested_tag_references > 0 || !*anonymous_evaluate {
-                return false;
-            }
+        if action == "respond" && (nested_tagged_match || !*anonymous_evaluate) {
+            return false;
         }
         return valid_singbox_dns_rule_action_reference(
             rule,
@@ -6147,7 +6150,16 @@ mod singbox_tls_schema_tests {
         });
         assert!(valid_singbox_dns_rule(&base, v14, 0));
         assert!(valid_singbox_dns_rule(&base, v15, 0));
-        assert!(valid_singbox_dns_options(&serde_json::json!({"rules":[base.clone()]}), v14));
+        assert!(valid_singbox_dns_options(
+            &serde_json::json!({
+                "servers":[{"type":"local","tag":"dns-local"}],
+                "rules":[
+                    {"action":"evaluate","server":"dns-local","tag":"prior-response"},
+                    base.clone()
+                ]
+            }),
+            v14
+        ));
         assert!(!valid_singbox_dns_options(&serde_json::json!({"rules":[{"action":"invalid"}]}), v14));
         assert!(valid_singbox_dns_options(
             &serde_json::json!({"client_subnet":"192.0.2.1","optimistic":true}),
