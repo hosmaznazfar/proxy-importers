@@ -6935,7 +6935,6 @@ mod singbox_tls_schema_tests {
         assert!(valid_singbox_dns_profile_references(&nested_rule_set, v14));
 
         let remote_http_client = serde_json::json!({
-            "dns":{},
             "http_clients":[{"tag":"rule-set-client","engine":"go"}],
             "route":{"rule_set":[{
                 "type":"remote","tag":"remote","url":"https://rules.example/rules.json",
@@ -6944,7 +6943,6 @@ mod singbox_tls_schema_tests {
         });
         assert!(valid_singbox_dns_profile_references(&remote_http_client, v14));
         let missing_http_client = serde_json::json!({
-            "dns":{},
             "route":{"rule_set":[{
                 "type":"remote","tag":"remote","url":"https://rules.example/rules.json",
                 "http_client":"missing-client"
@@ -6953,7 +6951,6 @@ mod singbox_tls_schema_tests {
         assert!(!valid_singbox_dns_profile_references(&missing_http_client, v14));
 
         let remote_download_detour = serde_json::json!({
-            "dns":{},
             "outbounds":[{"type":"direct","tag":"proxy"}],
             "route":{"rule_set":[{
                 "type":"remote","tag":"remote","url":"https://rules.example/rules.json",
@@ -6962,7 +6959,6 @@ mod singbox_tls_schema_tests {
         });
         assert!(valid_singbox_dns_profile_references(&remote_download_detour, v14));
         let missing_download_detour = serde_json::json!({
-            "dns":{},
             "route":{"rule_set":[{
                 "type":"remote","tag":"remote","url":"https://rules.example/rules.json",
                 "download_detour":"missing-proxy"
