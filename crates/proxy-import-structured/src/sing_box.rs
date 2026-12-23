@@ -8881,7 +8881,11 @@ fn singbox_uuid_bytes(value: &str) -> Option<[u8; 16]> {
         return None;
     };
     let mut decoded = [0_u8; 16];
-    for (index, pair) in compact.as_bytes().chunks_exact(2).enumerate() {
+    let (pairs, remainder) = compact.as_bytes().as_chunks::<2>();
+    if !remainder.is_empty() || pairs.len() != decoded.len() {
+        return None;
+    }
+    for (index, pair) in pairs.iter().enumerate() {
         let pair = std::str::from_utf8(pair).ok()?;
         decoded[index] = u8::from_str_radix(pair, 16).ok()?;
     }
