@@ -9531,6 +9531,155 @@ mod singbox_tls_schema_tests {
     }
 
     #[test]
+    fn singbox_v2ray_inbound_transport_options_validate() {
+        for valid in [
+            serde_json::json!({
+                "type":"http",
+                "host":["http.fixture.invalid","alt.fixture.invalid"],
+                "path":"/transport",
+                "method":"GET",
+                "headers":{"X-Fixture":["one","two"]},
+                "idle_timeout":"30s",
+                "ping_timeout":"5s"
+            }),
+            serde_json::json!({
+                "type":"ws",
+                "path":"/ws",
+                "headers":{"X-Fixture":"value"},
+                "max_early_data":2048,
+                "early_data_header_name":"Sec-WebSocket-Protocol"
+            }),
+            serde_json::json!({
+                "type":"grpc",
+                "service_name":"fixture",
+                "idle_timeout":"30s",
+                "ping_timeout":"5s",
+                "permit_without_stream":true
+            }),
+            serde_json::json!({
+                "type":"httpupgrade",
+                "host":"upgrade.fixture.invalid",
+                "path":"/upgrade",
+                "headers":{"X-Fixture":"value"}
+            }),
+            serde_json::json!({"type":"quic"}),
+        ] {
+            assert!(valid_singbox_v2ray_transport(Some(&valid)), "valid transport rejected: {valid}");
+        }
+        assert!(valid_singbox_v2ray_transport(None));
+        assert!(valid_singbox_v2ray_transport(Some(&Value::Null)));
+
+        for invalid in [
+            serde_json::json!({}),
+            serde_json::json!({"type":"unknown"}),
+            serde_json::json!({"type":"quic","service_name":"not-supported"}),
+            serde_json::json!({"type":"ws","max_early_data":4294967296u64}),
+            serde_json::json!({"type":"http","headers":{"X-Fixture":123}}),
+            serde_json::json!({"type":"grpc","idle_timeout":"not-a-duration"}),
+            serde_json::json!({"type":"httpupgrade","unknown":true}),
+        ] {
+            assert!(
+                !valid_singbox_v2ray_transport(Some(&invalid)),
+                "invalid transport accepted: {invalid}"
+            );
+        }
+    }
+
+    #[test]
+    fn singbox_vmess_inbound_schemas_validate() {
+        let v14 = SingBoxVersion::V1_14_10;
+        for valid in [
+            serde_json::json!({
+                "type":"vmess",
+                "users":[{"name":"alice","uuid":"11111111-1111-4111-8111-111111111111","alterId":0}]
+            }),
+            serde_json::json!({
+                "type":"vmess",
+                "users":[{"uuid":"22222222-2222-4222-8222-222222222222","alterId":8}],
+                "tls":{"tls":{"enabled":true,"certificate":"certificate","key":"key"}},
+                "multiplex":{"enabled":true,"padding":true},
+                "transport":{"type":"ws","path":"/vmess"}
+            }),
+            serde_json::json!({"type":"vmess","users":null,"tls":{}}),
+        ] {
+            assert!(valid_singbox_inbound(&valid, v14), "valid VMess rejected: {valid}");
+        }
+
+        for invalid in [
+            serde_json::json!({"type":"vmess","users":[{"name":"alice"}]}),
+            serde_json::json!({"type":"vmess","users":[{"uuid":""}]}),
+            serde_json::json!({"type":"vmess","users":[{"uuid":"uuid","alterId":-1}]}),
+            serde_json::json!({"type":"vmess","tls":{"enabled":true}}),
+            serde_json::json!({"type":"vmess","tls":{"unknown":true}}),
+            serde_json::json!({"type":"vmess","tls":{"tls":{"enabled":true}}}),
+            serde_json::json!({"type":"vmess","transport":{"type":"unknown"}}),
+            serde_json::json!({"type":"vmess","multiplex":{"unknown":true}}),
+            serde_json::json!({"type":"vmess","unknown":true}),
+        ] {
+            assert!(!valid_singbox_inbound(&invalid, v14), "invalid VMess accepted: {invalid}");
+        }
+    }
+
+    #[test]
+    fn singbox_trojan_inbound_schemas_validate() {
+        let v14 = SingBoxVersion::V1_14_10;
+        for valid in [
+            serde_json::json!({
+                "type":"trojan",
+                "users":[{"name":"alice","password":"trojan-password"}]
+            }),
+            serde_json::json!({
+                "type":"trojan",
+                "users":[{"password":"trojan-password"}],
+                "tls":{"tls":{"enabled":true,"certificate":"certificate","key":"key"}},
+                "multiplex":{"enabled":true},
+                "transport":{"type":"grpc","service_name":"trojan"}
+            }),
+            serde_json::json!({
+                "type":"trojan",
+                "fallback":{"server":"fallback.fixture.invalid","server_port":443}
+            }),
+            serde_json::json!({
+                "type":"trojan",
+                "tls":{"tls":{"enabled":true,"certificate":"certificate","key":"key"}},
+                "fallback_for_alpn":{
+                    "h2":{"server":"h2.fixture.invalid","server_port":443},
+                    "http/1.1":{"server":"http.fixture.invalid","server_port":8443}
+                }
+            }),
+            serde_json::json!({"type":"trojan","fallback":{}}),
+        ] {
+            assert!(valid_singbox_inbound(&valid, v14), "valid Trojan rejected: {valid}");
+        }
+
+        for invalid in [
+            serde_json::json!({
+                "type":"trojan",
+                "fallback_for_alpn":{"h2":{"server":"h2.fixture.invalid","server_port":443}}
+            }),
+            serde_json::json!({
+                "type":"trojan",
+                "tls":{"tls":{"enabled":true,"certificate":"certificate","key":"key"}},
+                "fallback_for_alpn":{"h2":null}
+            }),
+            serde_json::json!({
+                "type":"trojan",
+                "fallback":{"server":"fallback.fixture.invalid","server_port":0}
+            }),
+            serde_json::json!({
+                "type":"trojan",
+                "fallback":{"server":"","server_port":443}
+            }),
+            serde_json::json!({"type":"trojan","tls":{"unknown":true}}),
+            serde_json::json!({"type":"trojan","transport":{"type":"unknown"}}),
+            serde_json::json!({"type":"trojan","multiplex":{"unknown":true}}),
+            serde_json::json!({"type":"trojan","unknown":true}),
+        ] {
+            assert!(!valid_singbox_inbound(&invalid, v14), "invalid Trojan accepted: {invalid}");
+        }
+    }
+
+    #[test]
     fn singbox_shadowsocks_inbound_schemas_validate() {
         let v14 = SingBoxVersion::V1_14_10;
         for valid in [
