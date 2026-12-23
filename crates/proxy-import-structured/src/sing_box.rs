@@ -3166,8 +3166,6 @@ fn parse_singbox_transport(value: Option<&Value>, protocol: Protocol) -> Option<
     Some(entries)
 }
 
-
-
 // Restored shared DNS, route, and inbound validators omitted from the SB-2 integration update.
 pub(super) fn valid_singbox_u16_list(value: &Value) -> bool {
     if value.is_null() {
@@ -6660,9 +6658,9 @@ fn valid_singbox_vmess_users(value: Option<&Value>) -> bool {
             .map(|uuid| format!("uuid:{uuid:?}"))
             .unwrap_or_else(|| format!("raw:{uuid}"));
         user_ids.insert(unique_id)
-            && user.get("alterId").is_none_or(|alter_id| {
-                alter_id.is_null() || alter_id.as_i64().is_some()
-            })
+            && user
+                .get("alterId")
+                .is_none_or(|alter_id| alter_id.is_null() || alter_id.as_i64().is_some())
     })
 }
 
@@ -6853,10 +6851,7 @@ fn valid_singbox_hysteria_users(value: Option<&Value>) -> bool {
             }
             _ => return false,
         };
-        let auth_string = user
-            .get("auth_str")
-            .and_then(Value::as_str)
-            .unwrap_or("");
+        let auth_string = user.get("auth_str").and_then(Value::as_str).unwrap_or("");
         let password = if auth_string.is_empty() {
             auth
         } else {
@@ -6897,11 +6892,13 @@ fn valid_singbox_hysteria_inbound(value: &Value, version: SingBoxVersion) -> boo
         })
         && optional_string(value.get("obfs"))
         && valid_singbox_hysteria_users(value.get("users"))
-        && ["recv_window_conn", "recv_window_client"].iter().all(|key| {
-            value
-                .get(*key)
-                .is_none_or(|number| number.is_null() || number.as_u64().is_some())
-        })
+        && ["recv_window_conn", "recv_window_client"]
+            .iter()
+            .all(|key| {
+                value
+                    .get(*key)
+                    .is_none_or(|number| number.is_null() || number.as_u64().is_some())
+            })
         && value
             .get("max_conn_client")
             .is_none_or(|number| number.is_null() || number.as_i64().is_some())
@@ -6932,10 +6929,7 @@ fn valid_singbox_hysteria2_users(value: Option<&Value>) -> bool {
         {
             return false;
         }
-        let password = user
-            .get("password")
-            .and_then(Value::as_str)
-            .unwrap_or("");
+        let password = user.get("password").and_then(Value::as_str).unwrap_or("");
         passwords.insert(password.to_owned())
     })
 }
@@ -7108,13 +7102,20 @@ fn valid_singbox_hysteria2_realm(
     }
     let stun_servers = match value.get("stun_servers") {
         Some(Value::String(server)) => Some(vec![server.as_str()]),
-        Some(Value::Array(servers)) => servers.iter().map(Value::as_str).collect::<Option<Vec<_>>>(),
+        Some(Value::Array(servers)) => servers
+            .iter()
+            .map(Value::as_str)
+            .collect::<Option<Vec<_>>>(),
         _ => None,
     };
     let Some(stun_servers) = stun_servers else {
         return false;
     };
-    if stun_servers.is_empty() || !stun_servers.iter().all(|server| valid_singbox_stun_server(server)) {
+    if stun_servers.is_empty()
+        || !stun_servers
+            .iter()
+            .all(|server| valid_singbox_stun_server(server))
+    {
         return false;
     }
     let ip_version = match value.get("ip_version") {
@@ -7322,16 +7323,15 @@ fn valid_singbox_vless_inbound(value: &Value, version: SingBoxVersion) -> bool {
         .get("users")
         .and_then(Value::as_array)
         .is_some_and(|users| {
-            users.iter().any(|user| {
-                user.get("flow").and_then(Value::as_str) == Some("xtls-rprx-vision")
-            })
+            users
+                .iter()
+                .any(|user| user.get("flow").and_then(Value::as_str) == Some("xtls-rprx-vision"))
         });
     let tls_enabled = singbox_inbound_tls_options(value.get("tls"))
         .and_then(|tls| tls.get("enabled"))
         .and_then(Value::as_bool)
         == Some(true);
-    !has_vision_flow
-        || (tls_enabled && value.get("transport").is_none_or(Value::is_null))
+    !has_vision_flow || (tls_enabled && value.get("transport").is_none_or(Value::is_null))
 }
 
 fn valid_singbox_required_auth_users(value: Option<&Value>) -> bool {
@@ -7393,10 +7393,7 @@ fn valid_singbox_anytls_users(value: Option<&Value>) -> bool {
         {
             return false;
         }
-        let password = user
-            .get("password")
-            .and_then(Value::as_str)
-            .unwrap_or("");
+        let password = user.get("password").and_then(Value::as_str).unwrap_or("");
         passwords.insert(password.to_owned())
     })
 }
@@ -7492,10 +7489,7 @@ fn valid_singbox_shadowtls_handshake(
             .get("server")
             .is_some_and(|server| !server.is_string())
         || value.get("server_port").is_some_and(|port| {
-            !port.is_null()
-                && port
-                    .as_u64()
-                    .is_none_or(|port| port > u16::MAX as u64)
+            !port.is_null() && port.as_u64().is_none_or(|port| port > u16::MAX as u64)
         })
     {
         return false;
@@ -7514,10 +7508,7 @@ fn valid_singbox_shadowtls_handshake(
     }
 }
 
-fn valid_singbox_shadowtls_handshake_map(
-    value: Option<&Value>,
-    version: SingBoxVersion,
-) -> bool {
+fn valid_singbox_shadowtls_handshake_map(value: Option<&Value>, version: SingBoxVersion) -> bool {
     value.is_none_or(|value| {
         value.is_null()
             || value.as_object().is_some_and(|handshakes| {
@@ -7568,11 +7559,7 @@ fn valid_singbox_shadowtls_inbound(value: &Value, version: SingBoxVersion) -> bo
     let handshake = value.get("handshake");
     if !handshake.is_some_and(|handshake| {
         !handshake.is_null()
-            && valid_singbox_shadowtls_handshake(
-                handshake,
-                version,
-                wildcard_sni != "all",
-            )
+            && valid_singbox_shadowtls_handshake(handshake, version, wildcard_sni != "all")
     }) {
         return false;
     }
@@ -7582,11 +7569,15 @@ fn valid_singbox_shadowtls_inbound(value: &Value, version: SingBoxVersion) -> bo
         return false;
     }
     match protocol_version {
-        1 => {
-            ["password", "users", "handshake_for_server_name", "strict_mode", "wildcard_sni"]
-                .iter()
-                .all(|key| value.get(*key).is_none_or(Value::is_null))
-        }
+        1 => [
+            "password",
+            "users",
+            "handshake_for_server_name",
+            "strict_mode",
+            "wildcard_sni",
+        ]
+        .iter()
+        .all(|key| value.get(*key).is_none_or(Value::is_null)),
         2 => {
             optional_string(value.get("password"))
                 && value.get("users").is_none_or(Value::is_null)
@@ -7600,7 +7591,6 @@ fn valid_singbox_shadowtls_inbound(value: &Value, version: SingBoxVersion) -> bo
         _ => false,
     }
 }
-
 
 fn valid_singbox_snell_inbound(value: &Value) -> bool {
     if !valid_singbox_inbound_keys(value, &["version", "psk", "users", "obfs_mode", "mode"])
@@ -7647,8 +7637,7 @@ fn valid_singbox_snell_inbound(value: &Value) -> bool {
         optional_string(Some(mode)) && matches!(obfs_mode, "" | "none" | "http" | "tls")
     });
     let v6_valid = value.get("mode").is_none_or(|mode| {
-        optional_string(Some(mode))
-            && matches!(v6_mode, "" | "default" | "unshaped" | "unsafe-raw")
+        optional_string(Some(mode)) && matches!(v6_mode, "" | "default" | "unshaped" | "unsafe-raw")
     });
     users_valid
         && obfs_valid
