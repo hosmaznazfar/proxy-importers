@@ -77,9 +77,37 @@ Expected results:
 ```fish
 sing-box check -c /tmp/sing-box-1.14-positive.json
 sing-box check -c /tmp/sing-box-1.14-negative.json
+sing-box check -c /tmp/sing-box-1.14-rotation-negative.json
 ```
 
 The positive fixture must pass. The negative fixture must fail because 1.14.10 does not define outbound TLS `certificate_sha256`.
+
+Save as `/tmp/sing-box-1.14-rotation-negative.json`. This isolates the beta-only Naive outbound option:
+
+```json
+{
+  "outbounds": [
+    {
+      "type": "naive",
+      "tag": "fixture-naive",
+      "server": "naive.fixture.invalid",
+      "server_port": 443,
+      "username": "synthetic-user",
+      "password": "synthetic-password",
+      "connection_rotation_interval": "30s"
+    },
+    { "type": "direct", "tag": "direct" }
+  ]
+}
+```
+
+Expected result:
+
+```fish
+sing-box check -c /tmp/sing-box-1.14-rotation-negative.json
+```
+
+It must fail because v1.14.10 does not define `connection_rotation_interval` for Naive outbound options.
 
 ## Prerelease 1.15.0-beta.4 fixtures
 
@@ -88,6 +116,13 @@ Save as `/tmp/sing-box-1.15-positive.json`:
 ```json
 {
   "log": { "level": "warn" },
+  "http_clients": [
+    {
+      "tag": "fixture-http-client",
+      "version": 2,
+      "connection_rotation_interval": "30s"
+    }
+  ],
   "outbounds": [
     {
       "type": "vless",
@@ -104,6 +139,15 @@ Save as `/tmp/sing-box-1.15-positive.json`:
         ],
         "fragment": "record"
       }
+    },
+    {
+      "type": "naive",
+      "tag": "fixture-naive",
+      "server": "naive.fixture.invalid",
+      "server_port": 443,
+      "username": "synthetic-user",
+      "password": "synthetic-password",
+      "connection_rotation_interval": "30s"
     },
     { "type": "direct", "tag": "direct" }
   ]
