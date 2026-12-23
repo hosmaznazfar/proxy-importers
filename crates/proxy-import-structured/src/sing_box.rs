@@ -9298,7 +9298,6 @@ mod singbox_tls_schema_tests {
 
     #[test]
     fn singbox_special_inbound_profile_references_resolve_correct_managers() {
-        let v14 = SingBoxVersion::V1_14_10;
         let v15 = SingBoxVersion::V1_15_0Beta4;
         let valid = serde_json::json!({
             "inbounds":[
