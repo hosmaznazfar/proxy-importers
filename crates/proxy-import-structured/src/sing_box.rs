@@ -3066,6 +3066,28 @@ pub(super) fn parse_singbox_with_version(v: &Value, version: SingBoxVersion) -> 
         return None;
     }
     let kind = v.get("type")?.as_str()?;
+    // Keep this admission list aligned with the pinned sing-box outbound
+    // registry and the standalone ProxyNode mapping. Endpoint-only, removed
+    // stub, overlay, and importer-only aliases must not become proxy nodes.
+    if !matches!(
+        kind,
+        "vless"
+            | "vmess"
+            | "trojan"
+            | "shadowsocks"
+            | "hysteria"
+            | "hysteria2"
+            | "tuic"
+            | "anytls"
+            | "naive"
+            | "snell"
+            | "ssh"
+            | "socks"
+            | "http"
+            | "shadowtls"
+    ) {
+        return None;
+    }
     let p = if kind == "shadowtls" {
         Protocol::ShadowTls
     } else {
