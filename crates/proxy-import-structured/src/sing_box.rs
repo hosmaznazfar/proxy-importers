@@ -4320,6 +4320,9 @@ fn valid_singbox_dns_rule_action(value: &Value, nested: bool) -> bool {
         return false;
     }
     let race = value.get("race").and_then(Value::as_bool).unwrap_or(false);
+    if race && !matches!(action, "route" | "respond" | "reject" | "predefined") {
+        return false;
+    }
     if race {
         let has_response_match = singbox_dns_rule_has_response_match(value);
         if !has_response_match { return false; }
@@ -6140,6 +6143,7 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"servers":[{"type":"quic","tag":"quic","server":"dns.fixture.invalid"}],
                 "rules":[{"preferred_by":"quic"}]}),
             serde_json::json!({"servers":[local.clone()],"rules":[{"action":"respond"}]}),
+            serde_json::json!({"servers":[local.clone()],"rules":[{"action":"evaluate","tag":"missing-server"}]}),
             serde_json::json!({"servers":[local.clone()],"rules":[{"match_response":true}]}),
             serde_json::json!({"servers":[local.clone()],"rules":[{"ip_cidr":"192.0.2.0/24"}]}),
             serde_json::json!({"servers":[local.clone()],"rules":[
@@ -6283,6 +6287,8 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"action":"reject","method":"drop","no_drop":true}),
             serde_json::json!({"action":"route","race":true,"speculative":true}),
             serde_json::json!({"action":"route","race":true}),
+            serde_json::json!({"action":"evaluate","server":"dns","race":true,"match_response":true}),
+            serde_json::json!({"action":"route-options","race":true,"disable_cache":true}),
             serde_json::json!({"action":"route","timeout":"tomorrow"}),
             serde_json::json!({"ip_version":7}), serde_json::json!({"port":65536}),
             serde_json::json!({"match_response":""})
