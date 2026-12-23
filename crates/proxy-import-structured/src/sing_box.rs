@@ -7561,9 +7561,10 @@ fn valid_singbox_vless_inbound(value: &Value, version: SingBoxVersion) -> bool {
 }
 
 fn valid_singbox_required_auth_users(value: Option<&Value>) -> bool {
-    value
-        .and_then(Value::as_array)
-        .is_some_and(|users| !users.is_empty() && valid_singbox_auth_users(Some(value.unwrap())))
+    let Some(users) = value.and_then(Value::as_array) else {
+        return false;
+    };
+    !users.is_empty() && valid_singbox_auth_users(value)
 }
 
 fn valid_singbox_naive_inbound(value: &Value, version: SingBoxVersion) -> bool {
@@ -7628,25 +7629,20 @@ fn valid_singbox_anytls_padding_scheme(value: Option<&Value>) -> bool {
     if value.is_null() {
         return true;
     }
-    let lines = match value {
-        Value::String(value) => value.split('\n').collect::<Vec<_>>(),
+    let raw = match value {
+        Value::String(value) => value.clone(),
         Value::Array(values) if values.iter().all(Value::is_string) => values
             .iter()
             .filter_map(Value::as_str)
-            .flat_map(str::split)
-            .collect::<Vec<_>>(),
+            .collect::<Vec<_>>()
+            .join("\n"),
         _ => return false,
     };
-    let raw_is_empty = match value {
-        Value::String(value) => value.is_empty(),
-        Value::Array(values) => values.iter().all(|line| line.as_str() == Some("")),
-        _ => false,
-    };
-    if raw_is_empty {
+    if raw.is_empty() {
         return true;
     }
     let mut stop = None;
-    for line in lines {
+    for line in raw.split('\n') {
         if let Some((key, value)) = line.split_once('=')
             && key == "stop"
         {
