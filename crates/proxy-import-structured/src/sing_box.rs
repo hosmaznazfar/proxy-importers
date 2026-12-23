@@ -560,11 +560,12 @@ fn valid_singbox_dial_fields(value: &Value) -> bool {
         && value.get("domain_resolver").is_none_or(|resolver| {
             resolver.is_null() || valid_singbox_domain_resolver(Some(resolver))
         })
-        && optional_string(value.get("network_strategy"))
-        && value
-            .get("network_strategy")
-            .and_then(Value::as_str)
-            .is_none_or(|strategy| ["default", "fallback", "hybrid"].contains(&strategy))
+        && value.get("network_strategy").is_none_or(|strategy| {
+            strategy.is_null()
+                || strategy
+                    .as_str()
+                    .is_some_and(|strategy| ["default", "fallback", "hybrid"].contains(&strategy))
+        })
         && valid_singbox_network_type(value.get("network_type"))
         && valid_singbox_network_type(value.get("fallback_network_type"))
         && optional_string(value.get("domain_strategy"))
@@ -4765,8 +4766,7 @@ fn valid_singbox_dns_transport(value: &Value, version: SingBoxVersion) -> bool {
     if kind.is_empty()
         || value
             .get("tag")
-            .and_then(Value::as_str)
-            .is_none_or(str::is_empty)
+            .is_some_and(|tag| !tag.is_null() && !tag.is_string())
     {
         return false;
     }
@@ -6029,13 +6029,6 @@ fn valid_singbox_inbound_tls(value: Option<&Value>, version: SingBoxVersion) -> 
             return false;
         }
         if certificate_provider.is_some() && insecure {
-            return false;
-        }
-        if certificate_provider.is_none()
-            && !acme_has_domains
-            && !insecure
-            && (!has_certificate || !has_key)
-        {
             return false;
         }
         if matches!(client_auth, "verify-if-given" | "require-and-verify") && !client_material {
@@ -7909,8 +7902,7 @@ pub(super) fn valid_singbox_tailscale_certificate_provider(value: &Value) -> boo
         && optional_string(value.get("tag"))
         && value
             .get("endpoint")
-            .and_then(Value::as_str)
-            .is_some_and(|endpoint| !endpoint.is_empty())
+            .is_none_or(|endpoint| endpoint.is_null() || endpoint.is_string())
 }
 
 #[cfg(test)]
@@ -9422,7 +9414,8 @@ mod singbox_tls_schema_tests {
         assert!(!valid_singbox_dns_rule(&beta_fields, v14, 0));
         assert!(valid_singbox_dns_rule(&beta_fields, v15, 0));
         let beta_cidr = serde_json::json!({"source_ip_cidr":"192.0.2.0/24"});
-        assert!(!valid_singbox_dns_rule(&beta_cidr, v14, 0));
+        // v1.14 uses badoption.Listable[string], which accepts scalar and array forms.
+        assert!(valid_singbox_dns_rule(&beta_cidr, v14, 0));
         assert!(valid_singbox_dns_rule(&beta_cidr, v15, 0));
         assert!(valid_singbox_dns_rule(&serde_json::json!({"query_type":[],"source_ip_cidr":[],"user_id":[]}), v14, 0));
         assert!(valid_singbox_dns_rule(&serde_json::json!({"user_id":[1000,1001]}), v14, 0));
