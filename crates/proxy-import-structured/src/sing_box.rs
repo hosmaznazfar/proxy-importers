@@ -3904,7 +3904,8 @@ fn valid_singbox_dns_transport(value: &Value, version: SingBoxVersion) -> bool {
     if kind.is_empty()
         || value
             .get("tag")
-            .is_some_and(|tag| tag.as_str().is_none_or(str::is_empty))
+            .and_then(Value::as_str)
+            .is_none_or(str::is_empty)
     {
         return false;
     }
@@ -4161,6 +4162,10 @@ fn valid_singbox_dns_rule(value: &Value, version: SingBoxVersion, depth: usize) 
         || value.get("match_response").is_some_and(|v| {
             !v.is_boolean() && v.as_str().is_none_or(str::is_empty)
         })
+        || (["ip_cidr", "ip_is_private", "ip_accept_any", "response_rcode",
+            "response_answer", "response_ns", "response_extra"]
+            .iter().any(|key| value.get(*key).is_some())
+            && !singbox_dns_match_response_enabled(value))
         || value.get("response_rcode").is_some_and(|v| {
             !v.is_i64() && !valid_singbox_dns_rcode(v)
         })
@@ -4268,15 +4273,23 @@ fn valid_singbox_dns_rule_maps(value: &Value, version: SingBoxVersion) -> bool {
         }
     }
     if version == SingBoxVersion::V1_15_0Beta4 {
+        let allowed_sources = [
+            "local", "dhcp", "resolved", "tailscale", "openvpn", "openconnect", "ikev2", "sstp",
+        ];
         if let Some(map) = value.get("dns_server_address") {
             let Some(entries) = map.as_object() else { return false };
-            if entries.iter().any(|(name, values)| name.is_empty() || !valid_singbox_prefixable_list(values)) {
+            if entries.iter().any(|(name, values)| {
+                !allowed_sources.contains(&name.as_str()) || !valid_singbox_prefixable_list(values)
+            }) {
                 return false;
             }
         }
         if let Some(map) = value.get("dns_search_domain") {
             let Some(entries) = map.as_object() else { return false };
-            if entries.iter().any(|(name, values)| name.is_empty() || !valid_singbox_listable_strings(Some(values))) {
+            if entries.iter().any(|(name, values)| {
+                !allowed_sources.contains(&name.as_str())
+                    || !valid_singbox_listable_strings(Some(values))
+            }) {
                 return false;
             }
         }
@@ -4330,7 +4343,10 @@ fn valid_singbox_dns_rule_action(value: &Value, nested: bool) -> bool {
             && optional_bool(value.get("speculative"))
             && !(race && value.get("speculative").and_then(Value::as_bool) == Some(true))
             && ["tag", "method", "no_drop", "rcode", "answer", "ns", "extra"].iter().all(|k| value.get(*k).is_none()),
-        "evaluate" => optional_string(value.get("server"))
+        "evaluate" => value
+            .get("server")
+            .and_then(Value::as_str)
+            .is_some_and(|server| !server.is_empty())
             && value.get("tag").is_some_and(|v| v.as_str().is_some_and(|s| !s.is_empty()))
             && optional_bool(value.get("speculative"))
             && !(race && value.get("speculative").and_then(Value::as_bool) == Some(true))
@@ -4445,12 +4461,184 @@ pub(super) fn valid_singbox_dns_options(value: &Value, version: SingBoxVersion) 
             return false;
         }
     }
-    value.get("rules").is_none_or(|rules| {
+    let rules_valid = value.get("rules").is_none_or(|rules| {
         rules.as_array().is_some_and(|rules| {
             rules.len() <= 4096
                 && rules.iter().all(|rule| valid_singbox_dns_rule(rule, version, 0))
         })
+    });
+    rules_valid && valid_singbox_dns_references(value)
+}
+
+fn singbox_dns_match_response_enabled(rule: &Value) -> bool {
+    rule.get("match_response").is_some_and(|response| {
+        response.as_bool() == Some(true) || response.as_str().is_some_and(|tag| !tag.is_empty())
     })
+}
+
+fn singbox_dns_string_values<'a>(value: &'a Value) -> Option<Vec<&'a str>> {
+    if let Some(items) = value.as_array() {
+        items.iter().map(Value::as_str).collect()
+    } else {
+        value.as_str().map(|value| vec![value])
+    }
+}
+
+fn valid_singbox_dns_references(value: &Value) -> bool {
+    let mut server_types = std::collections::HashMap::<String, String>::new();
+    let mut first_server = None;
+    if let Some(servers) = value.get("servers").and_then(Value::as_array) {
+        for server in servers {
+            let Some(tag) = server.get("tag").and_then(Value::as_str) else {
+                return false;
+            };
+            let Some(kind) = server.get("type").and_then(Value::as_str) else {
+                return false;
+            };
+            if tag.is_empty() || server_types.insert(tag.to_owned(), kind.to_owned()).is_some() {
+                return false;
+            }
+            first_server.get_or_insert_with(|| tag.to_owned());
+        }
+    }
+    let final_tag = value.get("final").and_then(Value::as_str).unwrap_or("");
+    if !final_tag.is_empty() && !server_types.contains_key(final_tag) {
+        return false;
+    }
+    let default_tag = if final_tag.is_empty() {
+        first_server.as_deref()
+    } else {
+        Some(final_tag)
+    };
+    if default_tag
+        .and_then(|tag| server_types.get(tag))
+        .is_some_and(|kind| kind == "fakeip")
+    {
+        return false;
+    }
+
+    let mut evaluate_tags = std::collections::HashSet::<String>::new();
+    let mut anonymous_evaluate = false;
+    if let Some(rules) = value.get("rules").and_then(Value::as_array) {
+        for rule in rules {
+            if !valid_singbox_dns_rule_references(
+                rule,
+                &server_types,
+                &mut evaluate_tags,
+                &mut anonymous_evaluate,
+            ) {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+fn valid_singbox_dns_rule_references(
+    rule: &Value,
+    server_types: &std::collections::HashMap<String, String>,
+    evaluate_tags: &mut std::collections::HashSet<String>,
+    anonymous_evaluate: &mut bool,
+) -> bool {
+    if let Some(preferred_by) = rule.get("preferred_by") {
+        let Some(tags) = singbox_dns_string_values(preferred_by) else {
+            return false;
+        };
+        for tag in tags {
+            let Some(kind) = server_types.get(tag) else {
+                return false;
+            };
+            if !matches!(
+                kind.as_str(),
+                "hosts" | "local" | "mdns" | "resolved" | "tailscale" | "openconnect" | "openvpn" | "ikev2" | "sstp"
+            ) {
+                return false;
+            }
+        }
+    }
+
+    if rule.get("type").and_then(Value::as_str) == Some("logical") {
+        let mut nested_tag_references = 0;
+        if let Some(rules) = rule.get("rules").and_then(Value::as_array) {
+            for sub_rule in rules {
+                if !valid_singbox_dns_rule_references(
+                    sub_rule,
+                    server_types,
+                    evaluate_tags,
+                    anonymous_evaluate,
+                ) {
+                    return false;
+                }
+                if sub_rule.get("match_response").and_then(Value::as_str).is_some() {
+                    nested_tag_references += 1;
+                }
+            }
+        }
+        let action = rule.get("action").and_then(Value::as_str).unwrap_or("route");
+        if action == "respond" {
+            if nested_tag_references > 0 || !*anonymous_evaluate {
+                return false;
+            }
+        }
+        return valid_singbox_dns_rule_action_reference(
+            rule,
+            server_types,
+            evaluate_tags,
+            anonymous_evaluate,
+        );
+    }
+
+    let match_response = rule.get("match_response");
+    if let Some(tag) = match_response.and_then(Value::as_str) {
+        if !evaluate_tags.contains(tag) {
+            return false;
+        }
+    } else if match_response.and_then(Value::as_bool) == Some(true) && !*anonymous_evaluate {
+        return false;
+    }
+
+    valid_singbox_dns_rule_action_reference(
+        rule,
+        server_types,
+        evaluate_tags,
+        anonymous_evaluate,
+    )
+}
+
+fn valid_singbox_dns_rule_action_reference(
+    rule: &Value,
+    server_types: &std::collections::HashMap<String, String>,
+    evaluate_tags: &mut std::collections::HashSet<String>,
+    anonymous_evaluate: &mut bool,
+) -> bool {
+    let action = rule.get("action").and_then(Value::as_str).unwrap_or("route");
+    let server = rule.get("server").and_then(Value::as_str).unwrap_or("");
+    if !server.is_empty() {
+        let Some(kind) = server_types.get(server) else {
+            return false;
+        };
+        if action == "evaluate" && kind == "fakeip" {
+            return false;
+        }
+    }
+    if action == "evaluate" {
+        if server.is_empty() {
+            return false;
+        }
+        let tag = rule.get("tag").and_then(Value::as_str).unwrap_or("");
+        if tag.is_empty() {
+            *anonymous_evaluate = true;
+        } else if !evaluate_tags.insert(tag.to_owned()) {
+            return false;
+        }
+    } else if action == "respond" {
+        if rule.get("match_response").and_then(Value::as_str).is_none()
+            && !*anonymous_evaluate
+        {
+            return false;
+        }
+    }
+    true
 }
 
 pub(super) fn valid_singbox_experimental_options(value: &Value) -> bool {
