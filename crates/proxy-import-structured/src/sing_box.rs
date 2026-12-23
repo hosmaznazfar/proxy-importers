@@ -11818,6 +11818,8 @@ mod singbox_tls_schema_tests {
             }),
             serde_json::json!({"type":"tuic","tls":{"enabled":true},"congestion_control":"reno"}),
             serde_json::json!({"type":"tuic","tls":{"enabled":true},"auth_timeout":"not-a-duration"}),
+            serde_json::json!({"type":"tuic","tls":{"enabled":true},"auth_timeout":"-1s"}),
+            serde_json::json!({"type":"tuic","tls":{"enabled":true},"heartbeat":"-1s"}),
             serde_json::json!({"type":"tuic","tls":{"enabled":true},"heartbeat":true}),
             serde_json::json!({"type":"tuic","tls":{"enabled":true},"unknown":true}),
         ] {
