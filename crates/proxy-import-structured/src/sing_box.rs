@@ -6296,11 +6296,11 @@ fn valid_singbox_snell_inbound(value: &Value) -> bool {
             || (has_only_keys(options, &["mode"])
                 && optional_string(options.get("mode"))
                 && matches!(v6_mode, "" | "default" | "unshaped" | "unsafe-raw"))
-    }) && match version {
+    }) && (match version {
         5 => v6_mode.is_empty(),
         6 => obfs_mode.is_empty(),
         _ => false,
-    }
+    })
 }
 
 pub(super) fn valid_singbox_inbound(value: &Value, version: SingBoxVersion) -> bool {
