@@ -4264,8 +4264,8 @@ fn valid_singbox_route_match_fields(value: &Value, version: SingBoxVersion) -> b
             value.get(*key).is_none_or(valid_singbox_ip_cidr_list)
         })
     };
-    let allowed = if version == SingBoxVersion::V1_15_0Beta4 {
-        [
+    let allowed: &[&str] = if version == SingBoxVersion::V1_15_0Beta4 {
+        &[
             "type", "inbound", "ip_version", "network", "auth_user", "protocol", "client",
             "domain", "domain_suffix", "domain_keyword", "domain_regex", "geosite",
             "source_geoip", "geoip", "source_ip_cidr", "source_ip_is_private", "ip_cidr",
@@ -4279,7 +4279,7 @@ fn valid_singbox_route_match_fields(value: &Value, version: SingBoxVersion) -> b
             "gateway_mac_address", "dns_server_address", "dns_search_domain",
         ]
     } else {
-        [
+        &[
             "type", "inbound", "ip_version", "network", "auth_user", "protocol", "client",
             "domain", "domain_suffix", "domain_keyword", "domain_regex", "geosite",
             "source_geoip", "geoip", "source_ip_cidr", "source_ip_is_private", "ip_cidr",
@@ -4292,7 +4292,7 @@ fn valid_singbox_route_match_fields(value: &Value, version: SingBoxVersion) -> b
             "rule_set_ip_cidr_match_source", "rule_set_ipcidr_match_source", "invert",
         ]
     };
-    has_only_keys(value, &allowed)
+    has_only_keys(value, allowed)
         && value.get("ip_version").is_none_or(|item| {
             item.as_u64().is_some_and(|version| matches!(version, 4 | 6))
         })
@@ -4654,7 +4654,7 @@ fn valid_singbox_route_rule(
         && valid_singbox_route_rule_action(value, version, MATCH_KEYS)
 }
 
-fn valid_singbox_route_options(value: &Value, version: SingBoxVersion) -> bool {
+pub(super) fn valid_singbox_route_options(value: &Value, version: SingBoxVersion) -> bool {
     let allowed = [
         "geoip",
         "geosite",
@@ -5000,7 +5000,7 @@ fn valid_singbox_dns_rule(value: &Value, version: SingBoxVersion, depth: usize) 
         || value.get("user_id").is_some_and(|v| !valid_singbox_listable_i32(v))
         || ["source_port", "port"].iter().any(|key| value.get(*key).is_some_and(|v| {
             let valid = |item: &Value| item.as_u64().is_some_and(|n| n <= u16::MAX as u64);
-            if v.is_null() { true } else if let Some(items) = v.as_array() { items.iter().all(valid) } else { valid(v) } == false
+            !(if v.is_null() { true } else if let Some(items) = v.as_array() { items.iter().all(valid) } else { valid(v) })
         }))
         || value.get("network").is_some_and(|v| !valid_singbox_string_enum_list(v, &["tcp", "udp"]))
         || value.get("protocol").is_some_and(|v| !valid_singbox_string_enum_list(v,
@@ -5580,7 +5580,7 @@ fn valid_singbox_listen_options(value: &Value) -> bool {
             field.is_null() || field.as_bool() == Some(false)
         })
         && value.get("sniff_timeout").is_none_or(|field| {
-            valid_go_duration(Some(field)) && !singbox_go_duration_is_nonzero(Some(field))
+            valid_go_duration(Some(field)) && !singbox_go_duration_is_nonzero(field)
         })
         && value.get("domain_strategy").is_none_or(|field| {
             field.is_null()
@@ -5849,7 +5849,7 @@ fn valid_singbox_inbound_reality(value: Option<&Value>, tls_enabled: bool) -> bo
                 short_id
                     .as_str()
                     .is_none_or(valid_singbox_reality_short_id)
-            })
+            }),
             _ => false,
         };
         key_valid && short_ids_valid
