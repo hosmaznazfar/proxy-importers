@@ -11273,6 +11273,132 @@ mod singbox_tls_schema_tests {
     }
 
     #[test]
+    fn singbox_vless_anytls_and_naive_inbound_schemas_validate() {
+        let v14 = SingBoxVersion::V1_14_10;
+        let v15 = SingBoxVersion::V1_15_0Beta4;
+
+        for valid in [
+            serde_json::json!({
+                "type":"vless",
+                "users":[{"name":"vision","uuid":"88888888-8888-4888-8888-888888888888","flow":"xtls-rprx-vision"}],
+                "tls":{"enabled":true}
+            }),
+            serde_json::json!({
+                "type":"vless",
+                "users":[{"uuid":"99999999999949999999999999999999"}],
+                "transport":{"type":"ws","path":"/vless"}
+            }),
+        ] {
+            assert!(valid_singbox_inbound(&valid, v14), "valid VLESS rejected: {valid}");
+            assert!(valid_singbox_inbound(&valid, v15), "valid VLESS rejected on beta track: {valid}");
+        }
+
+        for invalid in [
+            serde_json::json!({"type":"vless"}),
+            serde_json::json!({"type":"vless","users":[]}),
+            serde_json::json!({"type":"vless","users":[{"uuid":"not-a-uuid"}]}),
+            serde_json::json!({
+                "type":"vless",
+                "users":[
+                    {"uuid":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"},
+                    {"uuid":"aaaaaaaaaaaa4aaa8aaaaaaaaaaaaaaa"}
+                ]
+            }),
+            serde_json::json!({"type":"vless","users":[{"uuid":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","flow":"xtls-rprx-vision"}]}),
+            serde_json::json!({
+                "type":"vless",
+                "users":[{"uuid":"cccccccc-cccc-4ccc-8ccc-cccccccccccc","flow":"xtls-rprx-vision"}],
+                "tls":{"enabled":true},
+                "transport":{"type":"ws"}
+            }),
+            serde_json::json!({"type":"vless","users":[{"uuid":"dddddddd-dddd-4ddd-8ddd-dddddddddddd","flow":"unknown-flow"}]}),
+        ] {
+            assert!(!valid_singbox_inbound(&invalid, v14), "invalid VLESS accepted: {invalid}");
+            assert!(!valid_singbox_inbound(&invalid, v15), "invalid VLESS accepted on beta track: {invalid}");
+        }
+
+        for valid in [
+            serde_json::json!({
+                "type":"anytls",
+                "users":[{"name":"primary","password":"anytls-secret"}],
+                "padding_scheme":["stop=8","0=30-30"]
+            }),
+            serde_json::json!({
+                "type":"anytls",
+                "users":[{"name":"empty-padding","password":"secret"}],
+                "padding_scheme":[]
+            }),
+            serde_json::json!({
+                "type":"anytls",
+                "users":[{"name":"tls","password":"secret"}],
+                "tls":{"enabled":true}
+            }),
+        ] {
+            assert!(valid_singbox_inbound(&valid, v14), "valid AnyTLS rejected: {valid}");
+            assert!(valid_singbox_inbound(&valid, v15), "valid AnyTLS rejected on beta track: {valid}");
+        }
+
+        for invalid in [
+            serde_json::json!({"type":"anytls"}),
+            serde_json::json!({"type":"anytls","users":[]}),
+            serde_json::json!({
+                "type":"anytls",
+                "users":[
+                    {"name":"first","password":"same-password"},
+                    {"name":"second","password":"same-password"}
+                ]
+            }),
+            serde_json::json!({"type":"anytls","users":[{"password":"secret"}],"padding_scheme":["not-a-setting"]}),
+            serde_json::json!({"type":"anytls","users":[{"password":"secret"}],"padding_scheme":["stop=invalid"]}),
+            serde_json::json!({"type":"anytls","users":[{"password":"secret"}],"padding_scheme":[1]}),
+        ] {
+            assert!(!valid_singbox_inbound(&invalid, v14), "invalid AnyTLS accepted: {invalid}");
+            assert!(!valid_singbox_inbound(&invalid, v15), "invalid AnyTLS accepted on beta track: {invalid}");
+        }
+
+        for valid in [
+            serde_json::json!({
+                "type":"naive",
+                "users":[{"username":"proxy","password":"secret"}],
+                "network":"tcp"
+            }),
+            serde_json::json!({
+                "type":"naive",
+                "users":[{"username":"proxy","password":"secret"}],
+                "network":"udp",
+                "tls":{"enabled":true},
+                "quic_congestion_control":"bbr"
+            }),
+            serde_json::json!({
+                "type":"naive",
+                "users":[{"username":"proxy","password":"secret"}],
+                "tls":{"enabled":true}
+            }),
+        ] {
+            assert!(valid_singbox_inbound(&valid, v14), "valid Naive rejected: {valid}");
+            assert!(valid_singbox_inbound(&valid, v15), "valid Naive rejected on beta track: {valid}");
+        }
+
+        for invalid in [
+            serde_json::json!({"type":"naive","users":[],"network":"tcp"}),
+            serde_json::json!({
+                "type":"naive",
+                "users":[{"username":"proxy","password":"secret"}],
+                "network":"udp"
+            }),
+            serde_json::json!({
+                "type":"naive",
+                "users":[{"username":"proxy","password":"secret"}],
+                "network":"tcp",
+                "quic_congestion_control":"copa"
+            }),
+        ] {
+            assert!(!valid_singbox_inbound(&invalid, v14), "invalid Naive accepted: {invalid}");
+            assert!(!valid_singbox_inbound(&invalid, v15), "invalid Naive accepted on beta track: {invalid}");
+        }
+    }
+
+    #[test]
     fn singbox_shadowsocks_inbound_schemas_validate() {
         let v14 = SingBoxVersion::V1_14_10;
         for valid in [
