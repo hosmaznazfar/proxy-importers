@@ -3749,6 +3749,9 @@ fn valid_singbox_http_client_options(value: Option<&Value>, version: SingBoxVers
         || !valid_go_duration(value.get("keep_alive_period"))
         || (version == SingBoxVersion::V1_14_10
             && value.get("connection_rotation_interval").is_some())
+        || (version == SingBoxVersion::V1_15_0Beta4
+            && value.get("version").and_then(Value::as_i64).unwrap_or(2) == 1
+            && value.get("connection_rotation_interval").is_some())
         || !valid_go_duration(value.get("connection_rotation_interval"))
         || ["stream_receive_window", "connection_receive_window"]
             .iter()
@@ -3772,7 +3775,8 @@ fn valid_singbox_http_client_options(value: Option<&Value>, version: SingBoxVers
                     .get(*key)
                     .is_some_and(|address| !optional_string(Some(address)))
             })
-        || !valid_singbox_dial_fields(value)
+        || !valid_singbox_dial_fields_for_version(value, version)
+        || !valid_singbox_versioned_bind_addresses(value, version)
         || !valid_singbox_http_client_tls(
             value.get("engine").and_then(Value::as_str),
             value.get("tls"),
