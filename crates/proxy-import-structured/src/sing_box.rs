@@ -9328,10 +9328,10 @@ mod singbox_tls_schema_tests {
         let v15 = SingBoxVersion::V1_15_0Beta4;
         let valid = serde_json::json!({
             "inbounds":[
-                {"type":"tun","tag":"tun-in","route_address_set":["geo-rules"]},
+                {"type":"tun","tag":"tun-in","netns":"fixture-ns","route_address_set":["geo-rules"]},
                 {
                     "type":"cloudflared","tag":"cloud-in",
-                    "control_dialer":{"detour":"proxy-out","domain_resolver":"local-dns"},
+                    "control_dialer":{"detour":"proxy-out","domain_resolver":"local-dns","netns":"fixture-ns"},
                     "tunnel_dialer":{"detour":"proxy-out"}
                 },
                 {
@@ -9339,6 +9339,7 @@ mod singbox_tls_schema_tests {
                     "private_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
                     "detour":"proxy-out",
                     "domain_resolver":"local-dns",
+                    "netns":"fixture-ns",
                     "http_client":"derp-http",
                     "derp_region":1
                 }
@@ -9348,9 +9349,15 @@ mod singbox_tls_schema_tests {
             ],
             "dns":{"servers":[{"type":"local","tag":"local-dns"}]},
             "http_clients":[{"tag":"derp-http"}],
+            "network_namespaces":[{"tag":"fixture-ns"}],
             "route":{"rule_set":[{"type":"inline","tag":"geo-rules","rules":[{"domain":"example.org"}]}]}
         });
         assert!(valid_singbox_dns_profile_references(&valid, v15));
+
+        let missing_network_namespace = serde_json::json!({
+            "inbounds":[{"type":"tun","netns":"missing"}]
+        });
+        assert!(!valid_singbox_dns_profile_references(&missing_network_namespace, v15));
 
         let missing_tun_rule_set = serde_json::json!({
             "inbounds":[{"type":"tun","route_exclude_address_set":"missing"}]
