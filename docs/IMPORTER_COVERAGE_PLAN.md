@@ -3577,3 +3577,12 @@ GitHub main received a focused compile-correction commit (`8c5caa653d065472901ba
 ### SB-2 compile-feedback correction — rule-set tag lookup (2026-12-23)
 
 Maintainer compilation of the SB-2 integration repair found an ambiguous `HashSet<String>::contains` lookup in TUN route-address-set reference validation. The iterator item is `&&str`; passing `tag.as_ref()` left the borrowed lookup type ambiguous. The lookup now passes `*tag`, explicitly querying by `&str` while preserving the same rule-set membership check. Commit: `ea3b5d45edf1e6e630262988fcf0b1161f2540d0`. Formatting, focused tests for both sing-box feature tracks, full workspace tests and warning-denied Clippy remain pending maintainer rerun; SB-2 remains open.
+
+
+### SB-2 maintainer test-feedback repair — inbound dispatch restoration (2026-12-23)
+
+The maintainer's first post-compile test run exposed that the temporary SB-2 dispatcher restoration still routed several supported inbound types through the permissive fallback. Restored the missing protocol-specific validators from the last complete inbound-schema snapshot and reconnected explicit dispatch for Naive, VLESS, AnyTLS, ShadowTLS, Hysteria, Hysteria2 and TUIC. The dispatcher now rejects any unhandled registered type rather than returning success by default. Also restored the version-specific detour shape rule: string detours remain accepted on 1.14, while 1.15 accepts either string or { "tag": ... } detours. Commit: 7b2a914b465829632df33c4f9591750c78397791.
+
+The same run found Clippy's chunks_exact_to_as_chunks lint in UUID parsing; changed the fixed-width UUID byte loop to as_chunks::<2>() with explicit length/remainder checks. Commit: 72128b96e59eca92c3e5da5a314da0505ec9344.
+
+The maintainer output also includes a remaining failure for the expanded direct-inbound fixture (192.0.2.1 plus interface/routing/keepalive options). That case remains under investigation; do not close SB-2 until it and the full 1.14/1.15 suites pass. The reported dead-code warning for valid_nonnegative_go_duration should disappear once the restored Hysteria/TUIC validators are compiled, but must be confirmed by the maintainer's rerun.
