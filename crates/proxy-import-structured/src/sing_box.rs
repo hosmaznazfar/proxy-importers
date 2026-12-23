@@ -9209,6 +9209,16 @@ mod singbox_tls_schema_tests {
             }
         });
         assert!(valid_singbox_inbound_tls(Some(&reality), v14));
+        assert!(valid_singbox_inbound_tls(
+            Some(&serde_json::json!({
+                "enabled":true,
+                "reality":{
+                    "enabled":true,
+                    "private_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+                }
+            })),
+            v14
+        ));
         assert!(!valid_singbox_inbound_tls(
             Some(&serde_json::json!({
                 "enabled":true,
@@ -9303,6 +9313,20 @@ mod singbox_tls_schema_tests {
             }]
         });
         assert!(valid_singbox_dns_profile_references(&reality_references, v14));
+
+        let default_provider_tag = serde_json::json!({
+            "certificate_providers":[{"type":"tailscale"}],
+            "inbounds":[{"type":"http","tag":"http-in","tls":{"certificate_provider":"0"}}]
+        });
+        assert!(valid_singbox_dns_profile_references(&default_provider_tag, v14));
+
+        let missing_reality_resolver = serde_json::json!({
+            "inbounds":[{
+                "type":"http","tag":"http-in",
+                "tls":{"reality":{"handshake":{"domain_resolver":"missing"}}}
+            }]
+        });
+        assert!(!valid_singbox_dns_profile_references(&missing_reality_resolver, v14));
 
         let missing_reality_detour = serde_json::json!({
             "inbounds":[{
