@@ -8446,6 +8446,245 @@ fn valid_singbox_snell_inbound(value: &Value) -> bool {
         }
 }
 
+
+fn valid_singbox_listable_string_values(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| match value {
+        Value::Null => true,
+        Value::String(_) => true,
+        Value::Array(values) => values.iter().all(Value::is_string),
+        _ => false,
+    })
+}
+
+fn valid_singbox_listable_ip_values(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| match value {
+        Value::Null => true,
+        Value::String(text) => text.parse::<std::net::IpAddr>().is_ok(),
+        Value::Array(values) => values.iter().all(|item| {
+            item.as_str().is_some_and(|text| text.parse::<std::net::IpAddr>().is_ok())
+        }),
+        _ => false,
+    })
+}
+
+fn valid_singbox_listable_prefix_values(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| match value {
+        Value::Null => true,
+        Value::String(_) => valid_singbox_prefix(value),
+        Value::Array(values) => values.iter().all(valid_singbox_prefix),
+        _ => false,
+    })
+}
+
+fn valid_singbox_listable_u32_values(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| match value {
+        Value::Null => true,
+        Value::Number(number) => number.as_u64().is_some_and(|number| number <= u32::MAX as u64),
+        Value::Array(values) => values.iter().all(|item| {
+            item.as_u64().is_some_and(|number| number <= u32::MAX as u64)
+        }),
+        _ => false,
+    })
+}
+
+fn valid_singbox_listable_i64_values(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| match value {
+        Value::Null => true,
+        Value::Number(number) => number.as_i64().is_some(),
+        Value::Array(values) => values.iter().all(|item| item.as_i64().is_some()),
+        _ => false,
+    })
+}
+
+fn valid_singbox_fwmark(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| {
+        if value.is_null() {
+            return true;
+        }
+        if let Some(number) = value.as_u64() {
+            return number <= u32::MAX as u64;
+        }
+        let Some(text) = value.as_str() else {
+            return false;
+        };
+        let (radix, digits) = if let Some(digits) = text.strip_prefix("0x").or_else(|| text.strip_prefix("0X")) {
+            (16, digits)
+        } else if let Some(digits) = text.strip_prefix("0b").or_else(|| text.strip_prefix("0B")) {
+            (2, digits)
+        } else if let Some(digits) = text.strip_prefix("0o").or_else(|| text.strip_prefix("0O")) {
+            (8, digits)
+        } else if text.len() > 1 && text.starts_with('0') {
+            (8, &text[1..])
+        } else {
+            (10, text)
+        };
+        !digits.is_empty() && u32::from_str_radix(digits, radix).is_ok()
+    })
+}
+
+fn valid_singbox_tun_platform(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| {
+        if value.is_null() {
+            return true;
+        }
+        has_only_keys(value, &["http_proxy"])
+            && value.get("http_proxy").is_none_or(|proxy| {
+                proxy.is_null()
+                    || (has_only_keys(proxy, &["enabled", "server", "server_port", "bypass_domain", "match_domain"])
+                        && optional_bool(proxy.get("enabled"))
+                        && optional_string(proxy.get("server"))
+                        && proxy.get("server_port").is_none_or(|port| {
+                            port.is_null() || port.as_u64().is_some_and(|port| (1..=u16::MAX as u64).contains(&port))
+                        })
+                        && valid_singbox_listable_string_values(proxy.get("bypass_domain"))
+                        && valid_singbox_listable_string_values(proxy.get("match_domain")))
+            })
+    })
+}
+
+fn valid_singbox_tun_inbound(value: &Value, version: SingBoxVersion) -> bool {
+    let allowed = [
+        "type", "tag", "interface_name", "netns", "mtu", "address", "dns_mode",
+        "dns_address", "auto_route", "iproute2_table_index", "iproute2_rule_index",
+        "auto_redirect", "auto_redirect_input_mark", "auto_redirect_output_mark",
+        "auto_redirect_reset_mark", "auto_redirect_nfqueue",
+        "auto_redirect_iproute2_fallback_rule_index", "exclude_mptcp", "loopback_address",
+        "strict_route", "route_address", "route_address_set", "route_exclude_address",
+        "route_exclude_address_set", "include_interface", "exclude_interface", "include_uid",
+        "include_uid_range", "exclude_uid", "exclude_uid_range", "include_android_user",
+        "include_package", "exclude_package", "include_mac_address", "exclude_mac_address",
+        "udp_timeout", "udp_mapping", "udp_filtering", "udp_nat_max", "stack", "multi_queue",
+        "platform", "gso", "inet4_address", "inet6_address", "inet4_route_address",
+        "inet6_route_address", "inet4_route_exclude_address", "inet6_route_exclude_address",
+        "endpoint_independent_nat", "sniff", "sniff_override_destination", "sniff_timeout",
+        "domain_strategy", "udp_disable_domain_unmapping",
+    ];
+    if !has_only_keys(value, &allowed)
+        || ["interface_name", "netns"].iter().any(|key| !optional_string(value.get(*key)))
+        || value.get("mtu").is_some_and(|field| !field.is_null() && field.as_u64().is_none_or(|n| n > u32::MAX as u64))
+        || !valid_singbox_listable_prefix_values(value.get("address"))
+        || !valid_singbox_tls_enum(value.get("dns_mode"), &["", "disabled", "native", "hijack"])
+        || !valid_singbox_listable_ip_values(value.get("dns_address"))
+        || ["auto_route", "auto_redirect", "exclude_mptcp", "strict_route", "gso", "endpoint_independent_nat"]
+            .iter().any(|key| !optional_bool(value.get(*key)))
+        || ["iproute2_table_index", "iproute2_rule_index", "auto_redirect_iproute2_fallback_rule_index"]
+            .iter().any(|key| value.get(*key).is_some_and(|field| !field.is_null() && field.as_i64().is_none()))
+        || ["auto_redirect_input_mark", "auto_redirect_output_mark", "auto_redirect_reset_mark"]
+            .iter().any(|key| !valid_singbox_fwmark(value.get(*key)))
+        || value.get("auto_redirect_nfqueue").is_some_and(|field| !field.is_null() && field.as_u64().is_none_or(|n| n > u16::MAX as u64))
+        || !valid_singbox_listable_ip_values(value.get("loopback_address"))
+        || !valid_singbox_listable_prefix_values(value.get("route_address"))
+        || !valid_singbox_listable_string_values(value.get("route_address_set"))
+        || !valid_singbox_listable_prefix_values(value.get("route_exclude_address"))
+        || !valid_singbox_listable_string_values(value.get("route_exclude_address_set"))
+        || ["include_interface", "exclude_interface", "include_uid_range", "exclude_uid_range",
+            "include_package", "exclude_package", "include_mac_address", "exclude_mac_address"]
+            .iter().any(|key| !valid_singbox_listable_string_values(value.get(*key)))
+        || !valid_singbox_listable_u32_values(value.get("include_uid"))
+        || !valid_singbox_listable_u32_values(value.get("exclude_uid"))
+        || !valid_singbox_listable_i64_values(value.get("include_android_user"))
+        || !optional_string(value.get("udp_timeout"))
+        || !valid_go_duration(value.get("udp_timeout"))
+        || !valid_singbox_tls_enum(value.get("udp_mapping"), &["", "endpoint_independent", "address_dependent", "address_and_port_dependent"])
+        || !valid_singbox_tls_enum(value.get("udp_filtering"), &["", "endpoint_independent", "address_dependent", "address_and_port_dependent"])
+        || value.get("udp_nat_max").is_some_and(|field| !field.is_null() && field.as_u64().is_none_or(|n| n > u32::MAX as u64))
+        || !valid_singbox_tls_enum(value.get("stack"), &["", "system", "gvisor", "mixed", "go"])
+        || (version == SingBoxVersion::V1_14_10 && value.get("multi_queue").is_some())
+        || !optional_bool(value.get("multi_queue"))
+        || !valid_singbox_tun_platform(value.get("platform"))
+        || ["inet4_address", "inet6_address", "inet4_route_address", "inet6_route_address",
+            "inet4_route_exclude_address", "inet6_route_exclude_address"]
+            .iter().any(|key| value.get(*key).is_some_and(|field| !field.is_null() && field != &Value::Array(vec![]) && field != &Value::String(String::new())))
+        || ["sniff", "sniff_override_destination", "udp_disable_domain_unmapping"]
+            .iter().any(|key| value.get(*key).is_some_and(|field| field.as_bool() == Some(true)))
+        || value.get("sniff_timeout").is_some_and(|field| !field.is_null() && !field.as_str().is_some_and(|s| s == "0" || valid_go_duration_text(s)))
+        || value.get("domain_strategy").is_some_and(|field| !field.is_null() && !field.as_str().is_some_and(|s| s.is_empty() || s == "as_is"))
+    {
+        return false;
+    }
+    !(value.get("auto_redirect").and_then(Value::as_bool) == Some(true)
+        && value.get("auto_route").and_then(Value::as_bool) != Some(true))
+}
+
+fn valid_singbox_cloudflared_dialer(value: Option<&Value>, version: SingBoxVersion) -> bool {
+    value.is_none_or(|value| {
+        value.is_null() || (has_only_keys(value, &[
+            "detour", "bind_interface", "inet4_bind_address", "inet6_bind_address",
+            "bind_address_no_port", "protect_path", "routing_mark", "reuse_addr", "netns",
+            "connect_timeout", "tcp_fast_open", "tcp_multi_path", "disable_tcp_keep_alive",
+            "tcp_keep_alive", "tcp_keep_alive_interval", "udp_fragment", "domain_resolver",
+            "network_strategy", "network_type", "fallback_network_type", "fallback_delay",
+            "domain_strategy",
+        ]) && valid_singbox_dial_fields_for_version(value, version)
+            && valid_singbox_versioned_bind_addresses(value, version))
+    })
+}
+
+fn valid_singbox_cloudflared_inbound(value: &Value, version: SingBoxVersion) -> bool {
+    has_only_keys(value, &[
+        "type", "tag", "token", "ha_connections", "protocol", "post_quantum",
+        "edge_ip_version", "datagram_version", "grace_period", "region",
+        "control_dialer", "tunnel_dialer",
+    ])
+        && optional_string(value.get("token"))
+        && value.get("ha_connections").is_none_or(|field| field.is_null() || field.as_i64().is_some())
+        && valid_singbox_tls_enum(value.get("protocol"), &["", "auto", "quic", "http2", "h2mux"])
+        && optional_bool(value.get("post_quantum"))
+        && value.get("edge_ip_version").is_none_or(|field| field.is_null() || matches!(field.as_i64(), Some(0 | 4 | 6)))
+        && valid_singbox_tls_enum(value.get("datagram_version"), &["", "v2", "v3"])
+        && optional_string(value.get("grace_period"))
+        && valid_nonnegative_go_duration(value.get("grace_period"))
+        && optional_string(value.get("region"))
+        && valid_singbox_cloudflared_dialer(value.get("control_dialer"), version)
+        && valid_singbox_cloudflared_dialer(value.get("tunnel_dialer"), version)
+}
+
+fn valid_singbox_tailcat_inbound(value: &Value, version: SingBoxVersion) -> bool {
+    let users_valid = value.get("users").is_none_or(|users| {
+        users.is_null() || users.as_array().is_some_and(|users| users.iter().all(|user| {
+            has_only_keys(user, &["name", "public_key"])
+                && optional_string(user.get("name"))
+                && user.get("public_key").and_then(Value::as_str).is_some_and(|key| !key.is_empty())
+        }))
+    });
+    let derp_servers_valid = value.get("derp_servers").is_none_or(|servers| {
+        servers.is_null() || match servers {
+            Value::String(_) => false,
+            Value::Array(servers) => servers.iter().all(|server| {
+                has_only_keys(server, &["server", "server_port", "stun_port", "tls"])
+                    && server.get("server").and_then(Value::as_str).is_some_and(|server| valid_singbox_server(server))
+                    && ["server_port", "stun_port"].iter().all(|key| server.get(*key).is_none_or(|port| port.is_null() || port.as_u64().is_some_and(|port| port <= u16::MAX as u64)))
+                    && valid_singbox_tls_client_options(server.get("tls"), version)
+            }),
+            _ => false,
+        }
+    });
+    has_only_keys(value, &[
+        "type", "tag", "private_key", "pre_shared_key", "users", "derp_map_url",
+        "derp_region", "derp_servers", "http_client", "detour", "bind_interface",
+        "inet4_bind_address", "inet6_bind_address", "bind_address_no_port", "protect_path",
+        "routing_mark", "reuse_addr", "netns", "connect_timeout", "tcp_fast_open",
+        "tcp_multi_path", "disable_tcp_keep_alive", "tcp_keep_alive",
+        "tcp_keep_alive_interval", "udp_fragment", "domain_resolver", "network_strategy",
+        "network_type", "fallback_network_type", "fallback_delay", "domain_strategy",
+    ])
+        && value.get("private_key").and_then(Value::as_str).is_some_and(|key| !key.is_empty())
+        && optional_string(value.get("pre_shared_key"))
+        && users_valid
+        && optional_string(value.get("derp_map_url"))
+        && value.get("derp_region").is_none_or(|region| region.is_null() || region.as_i64().is_some())
+        && derp_servers_valid
+        && valid_singbox_http_client_options(value.get("http_client"), version)
+        && valid_singbox_dial_fields_for_version(value, version)
+        && valid_singbox_versioned_bind_addresses(value, version)
+        && (value.get("derp_servers").and_then(Value::as_array).is_some_and(|servers| !servers.is_empty())
+            || value.get("derp_region").and_then(Value::as_i64).is_some_and(|region| region > 0))
+        && !(value.get("derp_servers").and_then(Value::as_array).is_some_and(|servers| !servers.is_empty())
+            && (value.get("derp_region").and_then(Value::as_i64).unwrap_or(0) != 0
+                || value.get("derp_map_url").and_then(Value::as_str).is_some_and(|url| !url.is_empty())
+                || value.get("http_client").is_some_and(|client| !client.is_null())))
+}
+
 pub(super) fn valid_singbox_inbound(value: &Value, version: SingBoxVersion) -> bool {
     if !value.is_object() {
         return false;
@@ -8491,8 +8730,11 @@ pub(super) fn valid_singbox_inbound(value: &Value, version: SingBoxVersion) -> b
         return false;
     }
 
-    if matches!(kind, "tun" | "cloudflared" | "tailcat") {
-        return true;
+    match kind {
+        "tun" => return valid_singbox_tun_inbound(value, version),
+        "cloudflared" => return valid_singbox_cloudflared_inbound(value, version),
+        "tailcat" => return version == SingBoxVersion::V1_15_0Beta4 && valid_singbox_tailcat_inbound(value, version),
+        _ => {}
     }
     if !valid_singbox_listen_options(value) {
         return false;
