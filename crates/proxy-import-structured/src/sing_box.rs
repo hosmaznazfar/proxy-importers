@@ -7536,8 +7536,8 @@ fn valid_singbox_snell_inbound(value: &Value) -> bool {
         && match version {
             // Snell's versioned option decoder flattens these fields and
             // rejects every key belonging to the other version.
-            5 => !value.contains_key("mode"),
-            6 => !value.contains_key("obfs_mode"),
+            5 => value.get("mode").is_none(),
+            6 => value.get("obfs_mode").is_none(),
             _ => false,
         }
 }
