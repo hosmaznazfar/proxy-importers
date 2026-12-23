@@ -5519,7 +5519,8 @@ fn valid_singbox_listen_options(value: &Value) -> bool {
                 .as_str()
                 .is_some_and(valid_singbox_ip_address_text)
     }) && value.get("listen_port").is_none_or(|port| {
-            port.as_u64().is_some_and(|port| port <= u16::MAX as u64)
+            port.is_null()
+                || port.as_u64().is_some_and(|port| port <= u16::MAX as u64)
         })
         && optional_string(value.get("bind_interface"))
         && valid_singbox_fwmark(value.get("routing_mark"))
@@ -5533,8 +5534,12 @@ fn valid_singbox_listen_options(value: &Value) -> bool {
         && optional_bool(value.get("udp_fragment"))
         && valid_singbox_udp_timeout(value.get("udp_timeout"))
         && optional_string(value.get("detour"))
-        && optional_bool(value.get("proxy_protocol"))
-        && optional_bool(value.get("proxy_protocol_accept_no_header"))
+        && value.get("proxy_protocol").is_none_or(|field| {
+            field.is_null() || field.as_bool() == Some(false)
+        })
+        && value.get("proxy_protocol_accept_no_header").is_none_or(|field| {
+            field.is_null() || field.as_bool() == Some(false)
+        })
         && value.get("sniff").is_none_or(|field| field.is_null() || field.as_bool() == Some(false))
         && value.get("sniff_override_destination").is_none_or(|field| {
             field.is_null() || field.as_bool() == Some(false)
@@ -9902,6 +9907,8 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"direct","unexpected":true}),
             serde_json::json!({"type":"direct","network":"icmp"}),
             serde_json::json!({"type":"direct","listen_port":65536}),
+            serde_json::json!({"type":"direct","proxy_protocol":true}),
+            serde_json::json!({"type":"direct","proxy_protocol_accept_no_header":true}),
             serde_json::json!({"type":"direct","override_port":65536}),
             serde_json::json!({"type":"direct","listen":123}),
             serde_json::json!({"type":"direct","listen":"localhost"}),
