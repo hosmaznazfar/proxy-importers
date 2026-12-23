@@ -5896,7 +5896,7 @@ fn valid_singbox_inbound_tls(value: Option<&Value>, version: SingBoxVersion) -> 
         || !valid_go_duration(tls.get("handshake_timeout"))
         || !valid_singbox_certificate_provider_option(tls.get("certificate_provider"), version)
         || !valid_singbox_inbound_acme(tls.get("acme"))
-        || !valid_singbox_inbound_ech(tls.get("ech"), tls_enabled)
+        || !valid_singbox_inbound_ech(tls.get("ech"), tls_enabled && !reality_enabled)
         || !valid_singbox_inbound_reality(tls.get("reality"), tls_enabled)
     {
         return false;
@@ -9225,6 +9225,17 @@ mod singbox_tls_schema_tests {
             }
         });
         assert!(valid_singbox_inbound_tls(Some(&reality), v14));
+        assert!(valid_singbox_inbound_tls(
+            Some(&serde_json::json!({
+                "enabled":true,
+                "reality":{
+                    "enabled":true,
+                    "private_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+                },
+                "ech":{"enabled":false}
+            })),
+            v14
+        ));
         assert!(valid_singbox_inbound_tls(
             Some(&serde_json::json!({
                 "enabled":true,
