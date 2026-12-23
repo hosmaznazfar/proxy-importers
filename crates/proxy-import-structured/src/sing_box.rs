@@ -6624,14 +6624,15 @@ fn valid_singbox_outbound_tls(value: Option<&Value>, version: SingBoxVersion) ->
     value.is_none_or(|tls| tls.is_null() || parse_singbox_tls(Some(tls), version).is_some())
 }
 
-fn valid_singbox_outbound_multiplex(value: Option<&Value>) -> bool {
+fn valid_singbox_outbound_multiplex(value: Option<&Value>, runtime_enabled: bool) -> bool {
     let Some(multiplex) = value else {
         return true;
     };
     if multiplex.is_null() {
         return true;
     }
-    let multiplex_enabled = multiplex.get("enabled").and_then(Value::as_bool) == Some(true);
+    let multiplex_enabled =
+        runtime_enabled && multiplex.get("enabled").and_then(Value::as_bool) == Some(true);
     let valid_brutal = multiplex.get("brutal").is_none_or(|brutal| {
         if brutal.is_null() {
             return true;
@@ -6677,6 +6678,16 @@ fn valid_singbox_outbound_multiplex(value: Option<&Value>) -> bool {
             })
         && optional_bool(multiplex.get("padding"))
         && valid_brutal
+}
+
+fn singbox_udp_over_tcp_enabled(value: Option<&Value>) -> bool {
+    match value {
+        Some(Value::Bool(enabled)) => *enabled,
+        Some(Value::Object(options)) => {
+            options.get("enabled").and_then(Value::as_bool) == Some(true)
+        }
+        _ => false,
+    }
 }
 
 fn valid_singbox_udp_over_tcp(value: Option<&Value>) -> bool {
@@ -6788,7 +6799,7 @@ fn valid_singbox_core_proxy_outbound(value: &Value, version: SingBoxVersion) -> 
                 && matches!(flow, "" | "xtls-rprx-vision")
                 && valid_singbox_network_list(value.get("network"))
                 && valid_singbox_outbound_tls(value.get("tls"), version)
-                && valid_singbox_outbound_multiplex(value.get("multiplex"))
+                && valid_singbox_outbound_multiplex(value.get("multiplex"), true)
                 && valid_singbox_outbound_transport(value.get("transport"), tls_enabled)
                 && value.get("packet_encoding").is_none_or(|encoding| {
                     encoding.is_null()
@@ -6831,7 +6842,7 @@ fn valid_singbox_core_proxy_outbound(value: &Value, version: SingBoxVersion) -> 
                             matches!(encoding, "" | "packetaddr" | "xudp")
                         })
                 })
-                && valid_singbox_outbound_multiplex(value.get("multiplex"))
+                && valid_singbox_outbound_multiplex(value.get("multiplex"), true)
                 && valid_singbox_outbound_transport(value.get("transport"), tls_enabled)
         }
         "trojan" => {
@@ -6850,7 +6861,7 @@ fn valid_singbox_core_proxy_outbound(value: &Value, version: SingBoxVersion) -> 
                 && value.get("password").is_some_and(Value::is_string)
                 && valid_singbox_network_list(value.get("network"))
                 && valid_singbox_outbound_tls(value.get("tls"), version)
-                && valid_singbox_outbound_multiplex(value.get("multiplex"))
+                && valid_singbox_outbound_multiplex(value.get("multiplex"), true)
                 && valid_singbox_outbound_transport(value.get("transport"), tls_enabled)
         }
         "shadowsocks" => {
@@ -6908,7 +6919,10 @@ fn valid_singbox_core_proxy_outbound(value: &Value, version: SingBoxVersion) -> 
                 && optional_string(value.get("plugin_opts"))
                 && valid_singbox_network_list(value.get("network"))
                 && valid_singbox_udp_over_tcp(value.get("udp_over_tcp"))
-                && valid_singbox_outbound_multiplex(value.get("multiplex"))
+                && valid_singbox_outbound_multiplex(
+                    value.get("multiplex"),
+                    !singbox_udp_over_tcp_enabled(value.get("udp_over_tcp")),
+                )
         }
         _ => true,
     }
