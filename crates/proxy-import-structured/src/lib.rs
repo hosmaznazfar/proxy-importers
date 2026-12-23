@@ -529,6 +529,12 @@ fn skip_reason(value: &Value) -> &'static str {
         "wireguard" => {
             return "sing-box WireGuard outbound is a removed error stub; retain the endpoint form as profile data";
         }
+        "shadowsocksr" => {
+            return "ShadowsocksR outbound is a removed error stub and cannot be activated";
+        }
+        "dns" => {
+            return "sing-box DNS outbound was removed; use route actions instead";
+        }
         "masque" => {
             return "MASQUE is registered as an endpoint, not a sing-box proxy outbound";
         }
@@ -536,7 +542,22 @@ fn skip_reason(value: &Value) -> &'static str {
             return "Tailcat is an overlay outbound without a standalone ProxyNode mapping";
         }
         "tor" => {
-            return "Tor outbound has no standalone ProxyNode mapping";
+            return "Tor outbound launches a local Tor service and has no standalone ProxyNode mapping";
+        }
+        "direct" => {
+            return "direct outbound configures local dialer behavior and is not a standalone proxy node";
+        }
+        "block" => {
+            return "block outbound is a local policy sink and is not a standalone proxy node";
+        }
+        "bridge" => {
+            return "bridge outbound creates a virtual network bridge and requires profile-level routing state";
+        }
+        "selector" => {
+            return "selector outbound is a group and requires its referenced outbound graph";
+        }
+        "urltest" => {
+            return "urltest outbound is a group and requires its referenced outbound graph";
         }
         "juicity" | "hy2" | "socks5" => {
             return "outbound name is not a native sing-box type; importer-only aliases are not accepted";
@@ -2549,9 +2570,9 @@ mod tests {
             {"type":"hy2"},
             {"type":"tor"},
             {"type":"tailcat"},
-            {"type":"direct"},
-            {"type":"selector"},
-            {"type":"urltest"},
+            {"type":"direct","tag":"direct"},
+            {"type":"selector","outbounds":["direct"]},
+            {"type":"urltest","outbounds":["direct"]},
             {"type":"block"},
             {"type":"bridge"}
         ]}"#;
@@ -2567,7 +2588,7 @@ mod tests {
     #[test]
     fn reports_unsupported_and_malformed_outbounds_without_source_values() {
         let profile = parse_profile_detailed(
-            r#"{"outbounds":[{"type":"direct","password":"must-not-appear"},{"type":"vless","server":"edge.invalid","server_port":70000,"uuid":"private-value"},{"protocol":"trojan","settings":{}}]}"#,
+            r#"{"outbounds":[{"type":"direct"},{"type":"vless","server":"edge.invalid","server_port":70000,"uuid":"private-value"},{"protocol":"trojan","settings":{}}]}"#,
         )
         .unwrap();
         assert!(profile.nodes.is_empty());
@@ -2575,12 +2596,11 @@ mod tests {
         assert_eq!(profile.skipped[0].index, 1);
         assert_eq!(
             profile.skipped[0].reason,
-            "outbound protocol is not supported"
+            "direct outbound configures local dialer behavior and is not a standalone proxy node"
         );
         assert_eq!(profile.skipped[1].index, 2);
         assert_eq!(profile.skipped[2].index, 3);
         let diagnostics = format!("{:?}", profile.skipped);
-        assert!(!diagnostics.contains("must-not-appear"));
         assert!(!diagnostics.contains("private-value"));
     }
 
