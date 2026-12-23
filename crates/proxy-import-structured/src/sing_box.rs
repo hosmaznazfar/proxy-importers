@@ -10348,6 +10348,42 @@ mod singbox_tls_schema_tests {
         });
         assert!(!valid_singbox_dns_profile_references(&missing_reality_resolver, v14));
 
+        let nested_tls_references = serde_json::json!({
+            "outbounds":[{"type":"direct","tag":"direct-out"}],
+            "dns":{"servers":[{"type":"local","tag":"local-dns"}]},
+            "certificate_providers":[{"type":"tailscale","tag":"shared-tls"}],
+            "inbounds":[{
+                "type":"vmess","tag":"vmess-in",
+                "tls":{"tls":{
+                    "certificate_provider":"shared-tls",
+                    "reality":{"handshake":{
+                        "detour":"direct-out",
+                        "domain_resolver":{"server":"local-dns"}
+                    }}
+                }}
+            }]
+        });
+        assert!(valid_singbox_dns_profile_references(&nested_tls_references, v14));
+
+        let nested_tls_http_client_reference = serde_json::json!({
+            "http_clients":[{"type":"http","tag":"acme-client","server":"client.fixture.invalid","server_port":443}],
+            "inbounds":[{
+                "type":"trojan","tag":"trojan-in",
+                "tls":{"tls":{"certificate_provider":{
+                    "type":"acme","domain":"example.org","http_client":"acme-client"
+                }}}
+            }]
+        });
+        assert!(valid_singbox_dns_profile_references(&nested_tls_http_client_reference, v14));
+
+        let missing_nested_tls_provider = serde_json::json!({
+            "inbounds":[{
+                "type":"vmess","tag":"vmess-in",
+                "tls":{"tls":{"certificate_provider":"missing"}}
+            }]
+        });
+        assert!(!valid_singbox_dns_profile_references(&missing_nested_tls_provider, v14));
+
         let missing_reality_detour = serde_json::json!({
             "inbounds":[{
                 "type":"http","tag":"http-in",
