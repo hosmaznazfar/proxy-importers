@@ -5487,8 +5487,8 @@ pub(super) fn valid_singbox_dns_profile_references(
                     &outbound_tags,
                     &dns_server_tags,
                     &rule_set_tags,
-                    &preferred_by_tags,,
-                    true
+                    &preferred_by_tags,
+                    true,
                 )
             }) {
                 return false;
