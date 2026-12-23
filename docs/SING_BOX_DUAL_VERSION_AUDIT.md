@@ -104,6 +104,27 @@ Primary source pins: [v1.14.10 `include/registry.go`](https://github.com/SagerNe
 
 **Initial implementation gap found:** the current Rust inbound dispatcher has a catch-all success branch for several registered types without dedicated schema validators, so unknown protocol-specific fields can be accepted silently. It also returns success early for `tun`, `cloudflared`, and `tailcat` without validating their nested option schemas. SB-2 will remove these permissive paths type-by-type; this audit finding is not yet fixed or closed.
 
+#### SB-2.1 source reconciliation — shared listener and basic inbounds
+
+Sub-phase SB-2.1 covers `direct`, `redirect`, `tproxy`, and `socks`, plus their shared listener options. The exact option structs and constructors were checked in both pinned tags. `option/direct.go`, `option/redir.go`, `protocol/direct/inbound.go`, `protocol/redirect/redirect.go`, `protocol/redirect/tproxy.go`, `option/simple.go` (`SocksInboundOptions`), and `protocol/socks/inbound.go` are byte-identical between v1.14.10 and beta4 for these types. The shared `ListenOptions` fields are likewise structurally unchanged; only the migration URL text differs between `option/inbound.go` versions.
+
+Schema-specific findings:
+
+- `direct` adds `network` (`NetworkList`), `override_address`, and `override_port`. `NetworkList` accepts a single `tcp`/`udp` string or an array of those values. `override_port` is a standard `uint16`; explicit JSON null leaves the zero value and is accepted by Go's decoder.
+- `redirect` adds no fields beyond `ListenOptions`; extra `network` or protocol fields must not be admitted.
+- `tproxy` adds `network`, `udp_mapping`, `udp_filtering`, and `udp_nat_max`. The first three custom types accept their documented string/list forms; `UDPNATBehavior` uses the empty string as its default enum value. Explicit null for the custom NAT enum is decoded as the empty/default value, while `udp_nat_max` is a standard `uint32` and null leaves zero.
+- `socks` adds `users` (`[]auth.User`) and `domain_resolver` (`*DomainResolveOptions`). It does not expose a `network` field; TCP is fixed by the constructor.
+- `listen` is `*badoption.Addr`, backed by `netip.Addr`, not a hostname or host:port string. The tagged `badoption.Addr.UnmarshalJSON` parses an IP address with `netip.ParseAddr`; scoped IPv6 is supported by the underlying address parser.
+- `routing_mark` is custom `FwMark`. Its `UnmarshalJSON` parses a string with `strconv.ParseUint(..., 0, 32)` or a JSON uint32. Unlike the standard integer fields, explicit null is **not** accepted: null unmarshals to an empty string, then fails `ParseUint`. The Rust validator and regression now preserve that distinction.
+- Standard bool/integer fields use Go `encoding/json` behavior; custom duration/address/enum types must be checked independently rather than applying a blanket null rule.
+- `proxy_protocol` and `proxy_protocol_accept_no_header` are still represented in the Go struct with deprecated/removed comments and hidden schema tags. The importer deliberately rejects `true` because the setting has no active behavior to preserve; false/null are inert. Legacy inbound sniff/domain fields are accepted only at their zero value by the tagged custom inbound decoder.
+
+Implementation in this sub-phase aligns the Rust allowlists and scalar/null handling for the four basic types, including negative unknown-field/type tests, listen address/port boundaries, network enum rejection, fwmark base-0 parsing, and TProxy NAT enum/range validation. The importer continues to archive inbound objects as profile data only; no listener, transparent proxy socket, or system configuration is created.
+
+Relevant source pins: [v1.14.10 `option/direct.go`](https://github.com/SagerNet/sing-box/blob/v1.14.10/option/direct.go), [v1.14.10 `option/redir.go`](https://github.com/SagerNet/sing-box/blob/v1.14.10/option/redir.go), [v1.14.10 `option/simple.go`](https://github.com/SagerNet/sing-box/blob/v1.14.10/option/simple.go), [v1.14.10 `option/types.go`](https://github.com/SagerNet/sing-box/blob/v1.14.10/option/types.go), [v1.14.10 `option/tun.go`](https://github.com/SagerNet/sing-box/blob/v1.14.10/option/tun.go), [v1.14.10 `protocol/direct/inbound.go`](https://github.com/SagerNet/sing-box/blob/v1.14.10/protocol/direct/inbound.go), [v1.14.10 `protocol/redirect/redirect.go`](https://github.com/SagerNet/sing-box/blob/v1.14.10/protocol/redirect/redirect.go), [v1.14.10 `protocol/redirect/tproxy.go`](https://github.com/SagerNet/sing-box/blob/v1.14.10/protocol/redirect/tproxy.go), [v1.14.10 `protocol/socks/inbound.go`](https://github.com/SagerNet/sing-box/blob/v1.14.10/protocol/socks/inbound.go), and the shared [sing `badoption/netip.go`](https://github.com/SagerNet/sing/blob/36ef201ba83372f2b3da4c424476d817f0c6074b/common/json/badoption/netip.go).
+
+**SB-2.1 status:** implementation and synthetic positive/negative regressions are committed; static review is complete. Maintainer formatting, focused tests, isolated 1.14/1.15 tests, workspace tests and warning-denied Clippy are still pending. Native behavior remains outside this sub-phase and is not claimed.
+
 - Changelog additions in the beta series include MASQUE, Tailcat, SSTP and other profile/service features. Classify them by exact tag and endpoint/service semantics; do not promote them into the 1.14 stable baseline.
 
 ## Implementation sequence
