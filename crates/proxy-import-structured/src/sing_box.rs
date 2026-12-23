@@ -6967,6 +6967,26 @@ mod singbox_tls_schema_tests {
         });
         assert!(valid_singbox_dns_profile_references(&nested_rule_set, v14));
 
+        let route_defaults = serde_json::json!({
+            "dns":{"servers":[{"type":"local","tag":"local-dns"}]},
+            "http_clients":[{"tag":"route-client","engine":"go"}],
+            "route":{
+                "default_http_client":"route-client",
+                "default_domain_resolver":{"server":"local-dns"}
+            }
+        });
+        assert!(valid_singbox_dns_profile_references(&route_defaults, v14));
+        let missing_route_http_client = serde_json::json!({
+            "dns":{"servers":[{"type":"local","tag":"local-dns"}]},
+            "route":{"default_http_client":"missing-client"}
+        });
+        assert!(!valid_singbox_dns_profile_references(&missing_route_http_client, v14));
+        let missing_route_dns_server = serde_json::json!({
+            "dns":{"servers":[{"type":"local","tag":"local-dns"}]},
+            "route":{"default_domain_resolver":"missing-dns"}
+        });
+        assert!(!valid_singbox_dns_profile_references(&missing_route_dns_server, v14));
+
         let remote_http_client = serde_json::json!({
             "http_clients":[{"tag":"rule-set-client","engine":"go"}],
             "route":{"rule_set":[{
