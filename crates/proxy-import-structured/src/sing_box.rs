@@ -4642,10 +4642,17 @@ fn valid_singbox_route_options(value: &Value, version: SingBoxVersion) -> bool {
             return false;
         }
     }
-    if value.get("rules").is_some_and(|items| {
-        items.as_array().is_none_or(|items| items.iter().any(|item| !item.is_object()))
-    }) {
-        return false;
+    if let Some(rules) = value.get("rules") {
+        if !rules.is_null()
+            && rules.as_array().is_none_or(|rules| {
+                rules.len() > 4096
+                    || rules
+                        .iter()
+                        .any(|rule| !valid_singbox_route_rule(rule, version, 0))
+            })
+        {
+            return false;
+        }
     }
     if value.get("rule_set").is_some_and(|items| {
         !items.is_null()
@@ -7863,5 +7870,127 @@ mod singbox_tls_schema_tests {
         let beta_protocol = serde_json::json!({"protocol":"wireguard"});
         assert!(!valid_singbox_dns_rule(&beta_protocol, v14, 0));
         assert!(valid_singbox_dns_rule(&beta_protocol, v15, 0));
+    } 
+    #[test]
+    fn singbox_route_rules_validate_matchers_logical_rules_and_actions() {
+        let v14 = SingBoxVersion::V1_14_10;
+        let v15 = SingBoxVersion::V1_15_0Beta4;
+
+        let default_route = serde_json::json!({
+            "domain_suffix": ["example.org"],
+            "action": "route",
+            "outbound": "proxy"
+        });
+        assert!(valid_singbox_route_options(
+            &serde_json::json!({"rules":[default_route.clone()]}),
+            v14
+        ));
+        assert!(valid_singbox_route_options(
+            &serde_json::json!({"rules":[default_route.clone()]}),
+            v15
+        ));
+
+        let logical = serde_json::json!({
+            "type":"logical",
+            "mode":"and",
+            "rules":[
+                {"domain":"example.org"},
+                {"network":["tcp"],"ip_version":4}
+            ],
+            "action":"reject",
+            "method":"default"
+        });
+        assert!(valid_singbox_route_options(&serde_json::json!({"rules":[logical]}), v14));
+
+        let route_options = serde_json::json!({
+            "domain":"example.org",
+            "action":"route-options",
+            "override_port":8443,
+            "udp_connect":true
+        });
+        assert!(valid_singbox_route_options(
+            &serde_json::json!({"rules":[route_options]}),
+            v14
+        ));
+
+        for action in [
+            serde_json::json!({"action":"bypass"}),
+            serde_json::json!({"action":"reject","method":"drop"}),
+            serde_json::json!({"action":"hijack-dns"}),
+            serde_json::json!({"action":"sniff","sniffer":["tls","http"],"timeout":"2s"}),
+            serde_json::json!({"action":"resolve","server":"local-dns","timeout":"3s"}),
+        ] {
+            let mut rule = serde_json::json!({"domain":"example.org"});
+            for (key, value) in action.as_object().unwrap() {
+                rule[key.as_str()] = value.clone();
+            }
+            assert!(
+                valid_singbox_route_options(&serde_json::json!({"rules":[rule]}), v14),
+                "valid route action rejected: {action}"
+            );
+        }
+
+        let beta_resolve = serde_json::json!({
+            "domain":"example.org",
+            "action":"resolve",
+            "route_only":true
+        });
+        assert!(!valid_singbox_route_options(
+            &serde_json::json!({"rules":[beta_resolve.clone()]}),
+            v14
+        ));
+        assert!(valid_singbox_route_options(
+            &serde_json::json!({"rules":[beta_resolve]}),
+            v15
+        ));
+
+        let beta_protocol = serde_json::json!({
+            "protocol":"wireguard",
+            "action":"route",
+            "outbound":"proxy"
+        });
+        assert!(!valid_singbox_route_options(
+            &serde_json::json!({"rules":[beta_protocol.clone()]}),
+            v14
+        ));
+        assert!(valid_singbox_route_options(
+            &serde_json::json!({"rules":[beta_protocol]}),
+            v15
+        ));
+
+        for invalid in [
+            serde_json::json!({"domain":"example.org","action":"unknown"}),
+            serde_json::json!({"domain":"example.org","action":"route"}),
+            serde_json::json!({"domain":"example.org","protocol":"wireguard","action":"route","outbound":"proxy"}),
+            serde_json::json!({"domain":"example.org","network":["icmpv6"],"outbound":"proxy"}),
+            serde_json::json!({"domain":"example.org","ip_version":7,"outbound":"proxy"}),
+            serde_json::json!({"domain":"example.org","port":65536,"outbound":"proxy"}),
+            serde_json::json!({"domain":"example.org","action":"sniff","sniffer":["invalid"]}),
+            serde_json::json!({"domain":"example.org","action":"resolve","route_only":true}),
+            serde_json::json!({
+                "type":"logical","mode":"xor","rules":[{"domain":"example.org"}],
+                "action":"reject"
+            }),
+            serde_json::json!({
+                "type":"logical","mode":"and","rules":[{"domain":"example.org","action":"reject"}],
+                "action":"reject"
+            }),
+            serde_json::json!({
+                "type":"logical","mode":"and","rules":[{"type":"logical","mode":"or","rules":[]}],
+                "action":"reject"
+            }),
+            serde_json::json!({"domain":"example.org","unexpected":true,"outbound":"proxy"}),
+        ] {
+            assert!(
+                !valid_singbox_route_options(&serde_json::json!({"rules":[invalid.clone()]}), v14),
+                "invalid route rule accepted: {invalid}"
+            );
+        }
+
+        assert!(valid_singbox_route_options(&serde_json::json!({"rules":null}), v14));
+        assert!(valid_singbox_route_options(&serde_json::json!({"rules":[]}), v14));
+        assert!(!valid_singbox_route_options(&serde_json::json!({"rules":[null]}), v14));
+        assert!(!valid_singbox_route_options(&serde_json::json!({"rules":{}}), v14));
     }
+
 }
