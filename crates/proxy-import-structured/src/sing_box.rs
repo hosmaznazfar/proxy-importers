@@ -3879,6 +3879,7 @@ fn valid_singbox_http_client_tls(
 }
 
 fn valid_go_base0_uint32(value: &str) -> bool {
+    let value = value.strip_prefix('+').unwrap_or(value);
     if value.is_empty() {
         return false;
     }
