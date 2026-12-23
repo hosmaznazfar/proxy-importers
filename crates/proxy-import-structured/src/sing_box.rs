@@ -9315,6 +9315,144 @@ mod singbox_tls_schema_tests {
     }
 
     #[test]
+    fn singbox_shadowsocks_inbound_schemas_validate() {
+        let v14 = SingBoxVersion::V1_14_10;
+        for valid in [
+            serde_json::json!({
+                "type":"shadowsocks",
+                "listen":"127.0.0.1",
+                "method":"aes-256-gcm",
+                "password":"single-password",
+                "network":["tcp","udp"],
+                "multiplex":{
+                    "enabled":true,
+                    "padding":true,
+                    "brutal":{"enabled":true,"up_mbps":20,"down_mbps":10}
+                }
+            }),
+            serde_json::json!({"type":"shadowsocks","method":"none"}),
+            serde_json::json!({
+                "type":"shadowsocks",
+                "method":"aes-128-gcm",
+                "users":[{"name":"alice","password":"user-password"}]
+            }),
+            serde_json::json!({
+                "type":"shadowsocks",
+                "method":"2022-blake3-aes-128-gcm",
+                "password":"server-password",
+                "users":[{"name":"alice","password":"user-key"}]
+            }),
+            serde_json::json!({
+                "type":"shadowsocks",
+                "method":"2022-blake3-aes-256-gcm",
+                "password":"server-password",
+                "destinations":[{
+                    "name":"relay",
+                    "password":"destination-key",
+                    "server":"relay.fixture.invalid",
+                    "server_port":8388
+                }]
+            }),
+            serde_json::json!({
+                "type":"shadowsocks",
+                "method":"aes-256-gcm",
+                "managed":true
+            }),
+        ] {
+            assert!(valid_singbox_inbound(&valid, v14), "valid Shadowsocks rejected: {valid}");
+        }
+
+        for invalid in [
+            serde_json::json!({"type":"shadowsocks","method":"unknown","password":"p"}),
+            serde_json::json!({"type":"shadowsocks","method":"aes-256-gcm"}),
+            serde_json::json!({"type":"shadowsocks","method":"none","password":"ignored"}),
+            serde_json::json!({
+                "type":"shadowsocks","method":"aes-256-gcm",
+                "password":"ignored","users":[{"password":"user-password"}]
+            }),
+            serde_json::json!({
+                "type":"shadowsocks","method":"none",
+                "users":[{"password":"user-password"}]
+            }),
+            serde_json::json!({
+                "type":"shadowsocks","method":"aes-256-gcm",
+                "users":[{"password":"user-password"}],
+                "destinations":[{"password":"destination-key","server":"relay.fixture.invalid","server_port":8388}]
+            }),
+            serde_json::json!({
+                "type":"shadowsocks","method":"aes-256-gcm",
+                "managed":true,"users":[{"password":"user-password"}]
+            }),
+            serde_json::json!({
+                "type":"shadowsocks","method":"aes-256-gcm",
+                "destinations":[{"password":"destination-key","server":"relay.fixture.invalid","server_port":8388}]
+            }),
+            serde_json::json!({
+                "type":"shadowsocks","method":"2022-blake3-aes-128-gcm",
+                "password":"server-password",
+                "users":[{"name":"alice"}]
+            }),
+            serde_json::json!({
+                "type":"shadowsocks","method":"2022-blake3-aes-128-gcm",
+                "password":"server-password",
+                "destinations":[{"name":"relay","server":"relay.fixture.invalid","server_port":8388}]
+            }),
+            serde_json::json!({"type":"shadowsocks","method":"aes-256-gcm","password":"p","network":["icmp"]}),
+            serde_json::json!({"type":"shadowsocks","method":"aes-256-gcm","password":"p","multiplex":{"unknown":true}}),
+            serde_json::json!({"type":"shadowsocks","method":"aes-256-gcm","password":"p","unknown":true}),
+        ] {
+            assert!(
+                !valid_singbox_inbound(&invalid, v14),
+                "invalid Shadowsocks accepted: {invalid}"
+            );
+        }
+    }
+
+    #[test]
+    fn singbox_snell_inbound_versions_and_options_validate() {
+        let v14 = SingBoxVersion::V1_14_10;
+        for valid in [
+            serde_json::json!({"type":"snell","version":5,"psk":"server-psk"}),
+            serde_json::json!({
+                "type":"snell",
+                "version":5,
+                "psk":"server-psk",
+                "obfs_options":{"obfs_mode":"http"},
+                "users":[{"name":"alice","userkey":"user-key"}]
+            }),
+            serde_json::json!({
+                "type":"snell",
+                "version":6,
+                "psk":"server-psk",
+                "v6_options":{"mode":"unsafe-raw"},
+                "users":[{"name":"alice","userkey":"user-key"}]
+            }),
+            serde_json::json!({
+                "type":"snell",
+                "version":6,
+                "psk":"server-psk",
+                "v6_options":{"mode":"default"}
+            }),
+        ] {
+            assert!(valid_singbox_inbound(&valid, v14), "valid Snell rejected: {valid}");
+        }
+
+        for invalid in [
+            serde_json::json!({"type":"snell","psk":"server-psk"}),
+            serde_json::json!({"type":"snell","version":4,"psk":"server-psk"}),
+            serde_json::json!({"type":"snell","version":5,"psk":""}),
+            serde_json::json!({"type":"snell","version":5,"psk":"server-psk","obfs_options":{"obfs_mode":"invalid"}}),
+            serde_json::json!({"type":"snell","version":5,"psk":"server-psk","v6_options":{"mode":"unsafe-raw"}}),
+            serde_json::json!({"type":"snell","version":6,"psk":"server-psk","obfs_options":{"obfs_mode":"tls"}}),
+            serde_json::json!({"type":"snell","version":6,"psk":"server-psk","v6_options":{"mode":"invalid"}}),
+            serde_json::json!({"type":"snell","version":5,"psk":"server-psk","users":[{"name":"alice"}]}),
+            serde_json::json!({"type":"snell","version":5,"psk":"server-psk","unknown":true}),
+        ] {
+            assert!(!valid_singbox_inbound(&invalid, v14), "invalid Snell accepted: {invalid}");
+        }
+    }
+
+    #[test]
     fn singbox_dialer_network_and_bind_address_fields_validate() {
         assert!(valid_singbox_dial_fields(&serde_json::json!({
             "network_strategy":"fallback",
