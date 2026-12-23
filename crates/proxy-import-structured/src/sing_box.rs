@@ -4289,7 +4289,7 @@ fn singbox_dns_default_rule_has_content(value: &Value) -> bool {
 }
 
 fn valid_singbox_prefixable_list(value: &Value) -> bool {
-    let valid = |item: &Value| item.is_null() || valid_singbox_prefixable(item);
+    let valid = |item: &Value| valid_singbox_prefixable(item);
     if value.is_null() {
         true
     } else if let Some(items) = value.as_array() {
@@ -6471,6 +6471,7 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"action":"route","client_subnet":"192.0.2.1","remove_client_subnet":true}),
             serde_json::json!({"ip_version":7}), serde_json::json!({"port":65536}),
             serde_json::json!({"query_type":"NOT_A_DNS_TYPE"}),
+            serde_json::json!({"query_client_subnet":[null]}),
             serde_json::json!({"source_ip_cidr":"dns.fixture.invalid"}),
             serde_json::json!({"ip_cidr":"192.0.2.0/33"}),
             serde_json::json!({"port_range":"443"}),
