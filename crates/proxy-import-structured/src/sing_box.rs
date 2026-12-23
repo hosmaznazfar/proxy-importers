@@ -4459,7 +4459,10 @@ pub(super) fn valid_singbox_inbound(value: &Value, version: SingBoxVersion) -> b
     match kind {
         "tun" => return valid_singbox_tun_inbound(value, version),
         "cloudflared" => return valid_singbox_cloudflared_inbound(value, version),
-        "tailcat" => return version == SingBoxVersion::V1_15_0Beta4 && valid_singbox_tailcat_inbound(value, version),
+        "tailcat" => {
+            return version == SingBoxVersion::V1_15_0Beta4
+                && valid_singbox_tailcat_inbound(value, version);
+        }
         _ => {}
     }
     if !valid_singbox_listen_options(value) {
