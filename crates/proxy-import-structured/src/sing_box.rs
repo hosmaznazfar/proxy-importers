@@ -6926,6 +6926,42 @@ mod singbox_tls_schema_tests {
         });
         assert!(valid_singbox_dns_profile_references(&nested_rule_set, v14));
 
+        let remote_http_client = serde_json::json!({
+            "dns":{},
+            "http_clients":[{"tag":"rule-set-client","engine":"go"}],
+            "route":{"rule_set":[{
+                "type":"remote","tag":"remote","url":"https://rules.example/rules.json",
+                "http_client":"rule-set-client"
+            }]}
+        });
+        assert!(valid_singbox_dns_profile_references(&remote_http_client, v14));
+        let missing_http_client = serde_json::json!({
+            "dns":{},
+            "route":{"rule_set":[{
+                "type":"remote","tag":"remote","url":"https://rules.example/rules.json",
+                "http_client":"missing-client"
+            }]}
+        });
+        assert!(!valid_singbox_dns_profile_references(&missing_http_client, v14));
+
+        let remote_download_detour = serde_json::json!({
+            "dns":{},
+            "outbounds":[{"type":"direct","tag":"proxy"}],
+            "route":{"rule_set":[{
+                "type":"remote","tag":"remote","url":"https://rules.example/rules.json",
+                "download_detour":"proxy"
+            }]}
+        });
+        assert!(valid_singbox_dns_profile_references(&remote_download_detour, v14));
+        let missing_download_detour = serde_json::json!({
+            "dns":{},
+            "route":{"rule_set":[{
+                "type":"remote","tag":"remote","url":"https://rules.example/rules.json",
+                "download_detour":"missing-proxy"
+            }]}
+        });
+        assert!(!valid_singbox_dns_profile_references(&missing_download_detour, v14));
+
         let duplicate_rule_set_tags = serde_json::json!({
             "dns":{"rules":[{"rule_set":"dns-geosite","action":"route-options","disable_cache":true}]},
             "route":{"rule_set":[
@@ -6971,7 +7007,11 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"tag":"bad-cidr","rules":[{"ip_cidr":"192.0.2.0/33"}]}),
             serde_json::json!({"tag":"bad-port","rules":[{"port_range":"443"}]}),
             serde_json::json!({"tag":"bad-map","rules":[{"network_interface_address":{"quic":["192.0.2.1"]}}]}),
-            serde_json::json!({"tag":"bad-format","format":"source","rules":[{"domain":"example.org"}]})
+            serde_json::json!({"tag":"bad-format","format":"source","rules":[{"domain":"example.org"}]}),
+            serde_json::json!({
+                "type":"remote","tag":"bad-http-client","url":"https://rules.example/rules.json",
+                "http_client":{"tag":"ignored-by-upstream"}
+            })
         ] {
             assert!(!valid_singbox_rule_set(&invalid, v14), "invalid rule-set accepted: {invalid}");
         }
