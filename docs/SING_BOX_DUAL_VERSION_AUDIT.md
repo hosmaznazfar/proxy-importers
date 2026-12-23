@@ -129,7 +129,7 @@ Primary source pins: [v1.14.10 include/registry.go](https://github.com/SagerNet/
 - [x] Version-gated dialer bind-address schema (implementation and regression committed; maintainer verification pending).
 - [ ] Endpoint/profile schema inventory and diagnostics.
 - [x] Compare exact tagged outbound/endpoint/inbound/service/DNS registries and reject unsupported/non-mappable outbound names (implementation and regression committed; maintainer verification pending).
-- [ ] Positive/negative fixtures for each version.
-- [ ] Maintainer Rust validation.
+- [x] Add positive/negative native fixture instructions for both exact versions in [SING_BOX_NATIVE_VALIDATION.md](SING_BOX_NATIVE_VALIDATION.md); execution remains pending.
+- [ ] Maintainer Rust validation across isolated 1.14, isolated 1.15, both-version and all-feature builds.
 - [ ] Native v1.14.10 validation.
 - [ ] Native v1.15.0-beta.4 validation.
