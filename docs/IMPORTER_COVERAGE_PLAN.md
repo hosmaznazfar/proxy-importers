@@ -3572,3 +3572,8 @@ Maintainer verification is pending for the newly committed DNS batch. Do not sta
 ### 2026-12-23 sing-box DNS batch compiler correction
 
 GitHub main received a focused compile-correction commit (`8c5caa653d065472901ba1a1bb0f3f5024b2044b`) for the active sing-box nested-DNS/schema work. It fixes the DNS port/list invalidity expression, makes the route-options validator visible to its parent module, uses a slice for the version-dependent 1.14/1.15 route-match allowlists, corrects the Go-duration helper argument, and repairs a missing match-arm comma. This is a source-level correction only. Maintainer formatting, focused tests for isolated 1.14 and 1.15, both-version/all-feature tests, and warning-denied workspace Clippy remain pending; do not mark the batch verified until the maintainer reports those results.
+
+
+### SB-2 compile-feedback correction — rule-set tag lookup (2026-12-23)
+
+Maintainer compilation of the SB-2 integration repair found an ambiguous `HashSet<String>::contains` lookup in TUN route-address-set reference validation. The iterator item is `&&str`; passing `tag.as_ref()` left the borrowed lookup type ambiguous. The lookup now passes `*tag`, explicitly querying by `&str` while preserving the same rule-set membership check. Commit: `ea3b5d45edf1e6e630262988fcf0b1161f2540d0`. Formatting, focused tests for both sing-box feature tracks, full workspace tests and warning-denied Clippy remain pending maintainer rerun; SB-2 remains open.
