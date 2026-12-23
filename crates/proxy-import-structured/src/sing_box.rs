@@ -4684,9 +4684,30 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
         }
     }
 
+    let mut network_namespace_tags = std::collections::HashSet::<String>::new();
+    if let Some(namespaces) = root.get("network_namespaces") {
+        let Some(namespaces) = namespaces.as_array() else {
+            return false;
+        };
+        for namespace in namespaces {
+            let Some(tag) = namespace.get("tag").and_then(Value::as_str).filter(|tag| !tag.is_empty()) else {
+                return false;
+            };
+            if !network_namespace_tags.insert(tag.to_owned()) {
+                return false;
+            }
+        }
+    }
+
     if let Some(inbounds) = root.get("inbounds").and_then(Value::as_array) {
         for inbound in inbounds {
             let kind = inbound.get("type").and_then(Value::as_str).unwrap_or("");
+            if let Some(netns) = inbound.get("netns").and_then(Value::as_str)
+                && !netns.is_empty()
+                && !network_namespace_tags.contains(netns)
+            {
+                return false;
+            }
             if kind == "tun" {
                 for key in ["route_address_set", "route_exclude_address_set"] {
                     if let Some(value) = inbound.get(key) {
@@ -4724,6 +4745,12 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
                     {
                         return false;
                     }
+                }
+                if let Some(netns) = dialer.get("netns").and_then(Value::as_str)
+                    && !netns.is_empty()
+                    && !network_namespace_tags.contains(netns)
+                {
+                    return false;
                 }
                 if let Some(resolver) = dialer.get("domain_resolver")
                     && !resolver.is_null()
