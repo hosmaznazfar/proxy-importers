@@ -9814,7 +9814,7 @@ mod singbox_tls_schema_tests {
             serde_json::json!({
                 "type":"trojan",
                 "users":[{"password":"trojan-password"}],
-                "tls":{"tls":{"enabled":true,"certificate":"certificate","key":"key"}},
+                "tls":{"enabled":true,"certificate":"certificate","key":"key"},
                 "multiplex":{"enabled":true},
                 "transport":{"type":"grpc","service_name":"trojan"}
             }),
@@ -9824,7 +9824,7 @@ mod singbox_tls_schema_tests {
             }),
             serde_json::json!({
                 "type":"trojan",
-                "tls":{"tls":{"enabled":true,"certificate":"certificate","key":"key"}},
+                "tls":{"enabled":true,"certificate":"certificate","key":"key"},
                 "fallback_for_alpn":{
                     "h2":{"server":"h2.fixture.invalid","server_port":443},
                     "http/1.1":{"server":"http.fixture.invalid","server_port":8443}
@@ -9842,7 +9842,7 @@ mod singbox_tls_schema_tests {
             }),
             serde_json::json!({
                 "type":"trojan",
-                "tls":{"tls":{"enabled":true,"certificate":"certificate","key":"key"}},
+                "tls":{"enabled":true,"certificate":"certificate","key":"key"},
                 "fallback_for_alpn":{"h2":null}
             }),
             serde_json::json!({
