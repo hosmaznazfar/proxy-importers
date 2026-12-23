@@ -7964,6 +7964,474 @@ pub(super) fn parse_singbox(v: &Value) -> Option<ProxyNode> {
     parse_singbox_with_version(v, SingBoxVersion::V1_14_10)
 }
 
+const SINGBOX_OUTBOUND_DIALER_FIELDS: &[&str] = &[
+    "detour",
+    "bind_interface",
+    "inet4_bind_address",
+    "inet6_bind_address",
+    "bind_address_no_port",
+    "protect_path",
+    "routing_mark",
+    "reuse_addr",
+    "netns",
+    "connect_timeout",
+    "tcp_fast_open",
+    "tcp_multi_path",
+    "disable_tcp_keep_alive",
+    "tcp_keep_alive",
+    "tcp_keep_alive_interval",
+    "udp_fragment",
+    "domain_resolver",
+    "network_strategy",
+    "network_type",
+    "fallback_network_type",
+    "fallback_delay",
+    "domain_strategy",
+];
+
+fn has_only_singbox_outbound_fields(value: &Value, fields: &[&str]) -> bool {
+    let mut allowed = fields.to_vec();
+    allowed.extend_from_slice(SINGBOX_OUTBOUND_DIALER_FIELDS);
+    has_only_keys(value, &allowed)
+}
+
+fn valid_singbox_optional_string_list_is_empty(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| {
+        value.is_null()
+            || match value {
+                Value::String(value) => value.is_empty(),
+                Value::Array(values) => values.is_empty(),
+                _ => false,
+            }
+    })
+}
+
+fn singbox_http_header_has_host(value: Option<&Value>) -> bool {
+    value
+        .and_then(Value::as_object)
+        .and_then(|headers| {
+            headers
+                .iter()
+                .find(|(name, _)| name.eq_ignore_ascii_case("host"))
+                .map(|(_, values)| values)
+        })
+        .and_then(|values| match values {
+            Value::String(value) => Some(value.as_str()),
+            Value::Array(values) => values.first().and_then(Value::as_str),
+            _ => None,
+        })
+        .is_some_and(|host| !host.is_empty())
+}
+
+fn valid_singbox_naive_tls(value: Option<&Value>, version: SingBoxVersion) -> bool {
+    let Some(tls) = value.filter(|tls| !tls.is_null()) else {
+        return false;
+    };
+    let no_enabled_unsupported_options = [
+        "disable_sni",
+        "insecure",
+        "fragment",
+        "record_fragment",
+        "kernel_tx",
+        "kernel_rx",
+    ]
+    .iter()
+    .all(|key| tls.get(*key).and_then(Value::as_bool) != Some(true));
+    let no_string_unsupported_options = [
+        "engine",
+        "min_version",
+        "max_version",
+        "client_certificate_path",
+        "client_key_path",
+        "spoof",
+        "spoof_method",
+    ]
+    .iter()
+    .all(|key| {
+        tls.get(*key)
+            .and_then(Value::as_str)
+            .is_none_or(str::is_empty)
+    });
+    let no_list_unsupported_options = [
+        "alpn",
+        "cipher_suites",
+        "curve_preferences",
+        "client_certificate",
+        "client_key",
+        "certificate_public_key_sha256",
+        "certificate_sha256",
+    ]
+    .iter()
+    .all(|key| valid_singbox_optional_string_list_is_empty(tls.get(*key)));
+    let utls_disabled = tls
+        .get("utls")
+        .and_then(|utls| utls.get("enabled"))
+        .and_then(Value::as_bool)
+        != Some(true);
+    let reality_disabled = tls
+        .get("reality")
+        .and_then(|reality| reality.get("enabled"))
+        .and_then(Value::as_bool)
+        != Some(true);
+    tls.get("enabled").and_then(Value::as_bool) == Some(true)
+        && valid_singbox_outbound_tls(Some(tls), version)
+        && no_enabled_unsupported_options
+        && no_string_unsupported_options
+        && no_list_unsupported_options
+        && valid_go_duration_is_zero(tls.get("handshake_timeout"))
+        && valid_go_duration_is_zero(tls.get("fragment_fallback_delay"))
+        && utls_disabled
+        && reality_disabled
+}
+
+fn valid_singbox_snell_outbound(value: &Value) -> bool {
+    let Some(version) = value.get("version").and_then(Value::as_i64) else {
+        return false;
+    };
+    let user_key_valid = value.get("userkey").is_none_or(|user_key| {
+        user_key
+            .as_str()
+            .is_some_and(|user_key| user_key.len() <= 255)
+    });
+    has_only_singbox_outbound_fields(
+        value,
+        &[
+            "type",
+            "tag",
+            "server",
+            "server_port",
+            "version",
+            "psk",
+            "userkey",
+            "reuse",
+            "network",
+            "obfs_mode",
+            "obfs_host",
+            "mode",
+        ],
+    ) && valid_singbox_outbound_server(value)
+        && matches!(version, 4 | 6)
+        && value
+            .get("psk")
+            .and_then(Value::as_str)
+            .is_some_and(|psk| !psk.is_empty())
+        && optional_string(value.get("userkey"))
+        && user_key_valid
+        && optional_bool(value.get("reuse"))
+        && valid_singbox_network_list(value.get("network"))
+        && if version == 4 {
+            value.get("mode").is_none()
+                && valid_singbox_tls_enum(value.get("obfs_mode"), &["", "none", "http", "tls"])
+                && optional_string(value.get("obfs_host"))
+        } else {
+            value.get("obfs_mode").is_none()
+                && value.get("obfs_host").is_none()
+                && valid_singbox_tls_enum(
+                    value.get("mode"),
+                    &["", "default", "unshaped", "unsafe-raw"],
+                )
+        }
+}
+
+fn valid_singbox_ssh_outbound(value: &Value) -> bool {
+    has_only_singbox_outbound_fields(
+        value,
+        &[
+            "type",
+            "tag",
+            "server",
+            "server_port",
+            "user",
+            "password",
+            "private_key",
+            "private_key_path",
+            "private_key_passphrase",
+            "host_key",
+            "host_key_algorithms",
+            "client_version",
+            "cipher",
+            "mac",
+            "kex_algorithm",
+        ],
+    ) && value
+        .get("server")
+        .and_then(Value::as_str)
+        .is_some_and(valid_singbox_server)
+        && value.get("server_port").is_none_or(|port| {
+            port.is_null() || port.as_u64().is_some_and(|port| port <= u16::MAX as u64)
+        })
+        && [
+            "user",
+            "password",
+            "private_key_path",
+            "private_key_passphrase",
+            "client_version",
+        ]
+        .iter()
+        .all(|key| optional_string(value.get(*key)))
+        && [
+            "private_key",
+            "host_key",
+            "host_key_algorithms",
+            "cipher",
+            "mac",
+            "kex_algorithm",
+        ]
+        .iter()
+        .all(|key| optional_string_or_array(value.get(*key)))
+}
+
+fn valid_singbox_socks_outbound(value: &Value) -> bool {
+    has_only_singbox_outbound_fields(
+        value,
+        &[
+            "type",
+            "tag",
+            "server",
+            "server_port",
+            "version",
+            "username",
+            "password",
+            "network",
+            "udp_over_tcp",
+        ],
+    ) && valid_singbox_outbound_server(value)
+        && valid_singbox_tls_enum(value.get("version"), &["", "4", "4a", "5"])
+        && optional_string(value.get("username"))
+        && optional_string(value.get("password"))
+        && valid_singbox_network_list(value.get("network"))
+        && valid_singbox_udp_over_tcp(value.get("udp_over_tcp"))
+}
+
+fn valid_singbox_http_outbound(value: &Value, version: SingBoxVersion) -> bool {
+    let beta = version == SingBoxVersion::V1_15_0Beta4;
+    let http_version = if beta {
+        value.get("version").and_then(Value::as_i64).unwrap_or(0)
+    } else {
+        0
+    };
+    let mut fields = vec![
+        "type",
+        "tag",
+        "server",
+        "server_port",
+        "username",
+        "password",
+        "tls",
+        "path",
+        "headers",
+    ];
+    if beta {
+        fields.extend_from_slice(&[
+            "version",
+            "disable_version_fallback",
+            "connection_rotation_interval",
+        ]);
+        match http_version {
+            0 | 2 => fields.extend_from_slice(&[
+                "idle_timeout",
+                "keep_alive_period",
+                "stream_receive_window",
+                "connection_receive_window",
+                "max_concurrent_streams",
+            ]),
+            3 => fields.extend_from_slice(&[
+                "idle_timeout",
+                "keep_alive_period",
+                "stream_receive_window",
+                "connection_receive_window",
+                "max_concurrent_streams",
+                "initial_packet_size",
+                "disable_path_mtu_discovery",
+            ]),
+            _ => {}
+        }
+    }
+    let version_valid = !beta
+        || value.get("version").is_none_or(|version| {
+            version.is_null()
+                || version
+                    .as_i64()
+                    .is_some_and(|version| (0..=3).contains(&version))
+        });
+    let path_set = value
+        .get("path")
+        .and_then(Value::as_str)
+        .is_some_and(|path| !path.is_empty());
+    let host_set = singbox_http_header_has_host(value.get("headers"));
+    let disable_fallback = value
+        .get("disable_version_fallback")
+        .and_then(Value::as_bool)
+        == Some(true);
+    let tls_enabled = value
+        .get("tls")
+        .and_then(|tls| tls.get("enabled"))
+        .and_then(Value::as_bool)
+        == Some(true);
+    let resolved_version = if http_version == 0 {
+        if path_set || host_set { 1 } else { 2 }
+    } else {
+        http_version
+    };
+    let version_options_valid = if !beta {
+        true
+    } else {
+        valid_go_duration(value.get("connection_rotation_interval"))
+            && (http_version != 1
+                || valid_go_duration_is_zero(value.get("connection_rotation_interval")))
+            && match http_version {
+                0 | 2 => valid_singbox_http2_inbound_fields(value, false),
+                3 => valid_singbox_http2_inbound_fields(value, true),
+                1 => true,
+                _ => false,
+            }
+    };
+    has_only_singbox_outbound_fields(value, &fields)
+        && valid_singbox_outbound_server(value)
+        && optional_string(value.get("username"))
+        && optional_string(value.get("password"))
+        && optional_string(value.get("path"))
+        && valid_singbox_http_header(value.get("headers"))
+        && valid_singbox_outbound_tls(value.get("tls"), version)
+        && version_valid
+        && (!beta || optional_bool(value.get("disable_version_fallback")))
+        && version_options_valid
+        && !(resolved_version >= 2 && (path_set || host_set))
+        && !(resolved_version == 3 && !tls_enabled)
+        && !(resolved_version == 2 && !tls_enabled && disable_fallback)
+}
+
+fn valid_singbox_anytls_outbound(value: &Value, version: SingBoxVersion) -> bool {
+    let tls_enabled = value
+        .get("tls")
+        .and_then(|tls| tls.get("enabled"))
+        .and_then(Value::as_bool)
+        == Some(true);
+    has_only_singbox_outbound_fields(
+        value,
+        &[
+            "type",
+            "tag",
+            "server",
+            "server_port",
+            "password",
+            "idle_session_check_interval",
+            "idle_session_timeout",
+            "min_idle_session",
+            "client_metadata",
+            "tls",
+        ],
+    ) && valid_singbox_outbound_server(value)
+        && optional_string(value.get("password"))
+        && valid_go_duration(value.get("idle_session_check_interval"))
+        && valid_go_duration(value.get("idle_session_timeout"))
+        && value.get("min_idle_session").is_none_or(|count| {
+            count.is_null() || count.as_i64().is_some()
+        })
+        && optional_string(value.get("client_metadata"))
+        && tls_enabled
+        && valid_singbox_outbound_tls(value.get("tls"), version)
+        && value.get("tcp_fast_open").and_then(Value::as_bool) != Some(true)
+}
+
+fn valid_singbox_shadowtls_outbound(value: &Value, version: SingBoxVersion) -> bool {
+    let shadowtls_version = value.get("version").and_then(Value::as_i64).unwrap_or(1);
+    let version_valid = value.get("version").is_none_or(|version| {
+        version.is_null()
+            || version
+                .as_i64()
+                .is_some_and(|version| (1..=3).contains(&version))
+    });
+    let tls_enabled = value
+        .get("tls")
+        .and_then(|tls| tls.get("enabled"))
+        .and_then(Value::as_bool)
+        == Some(true);
+    let ech_enabled = value
+        .get("tls")
+        .and_then(|tls| tls.get("ech"))
+        .and_then(|ech| ech.get("enabled"))
+        .and_then(Value::as_bool)
+        == Some(true);
+    has_only_singbox_outbound_fields(
+        value,
+        &[
+            "type",
+            "tag",
+            "server",
+            "server_port",
+            "version",
+            "password",
+            "tls",
+        ],
+    ) && valid_singbox_outbound_server(value)
+        && version_valid
+        && (1..=3).contains(&shadowtls_version)
+        && optional_string(value.get("password"))
+        && tls_enabled
+        && valid_singbox_outbound_tls(value.get("tls"), version)
+        && (shadowtls_version == 2 || !ech_enabled)
+}
+
+fn valid_singbox_naive_outbound(value: &Value, version: SingBoxVersion) -> bool {
+    let beta = version == SingBoxVersion::V1_15_0Beta4;
+    let mut fields = vec![
+        "type",
+        "tag",
+        "server",
+        "server_port",
+        "username",
+        "password",
+        "insecure_concurrency",
+        "extra_headers",
+        "stream_receive_window",
+        "udp_over_tcp",
+        "quic",
+        "quic_congestion_control",
+        "quic_session_receive_window",
+        "tls",
+    ];
+    if beta {
+        fields.extend_from_slice(&["connection_receive_window", "connection_rotation_interval"]);
+    }
+    has_only_singbox_outbound_fields(value, &fields)
+        && valid_singbox_outbound_server(value)
+        && optional_string(value.get("username"))
+        && optional_string(value.get("password"))
+        && value.get("insecure_concurrency").is_none_or(|count| {
+            count.is_null() || count.as_i64().is_some()
+        })
+        && valid_singbox_http_header(value.get("extra_headers"))
+        && ["stream_receive_window", "quic_session_receive_window"]
+            .iter()
+            .all(|key| value.get(*key).is_none_or(valid_singbox_memory_bytes))
+        && (!beta
+            || (value
+                .get("connection_receive_window")
+                .is_none_or(valid_singbox_memory_bytes)
+                && valid_go_duration(value.get("connection_rotation_interval"))))
+        && valid_singbox_udp_over_tcp(value.get("udp_over_tcp"))
+        && optional_bool(value.get("quic"))
+        && valid_singbox_tls_enum(
+            value.get("quic_congestion_control"),
+            &["", "bbr", "bbr2", "cubic", "reno"],
+        )
+        && valid_singbox_naive_tls(value.get("tls"), version)
+}
+
+fn valid_singbox_extended_proxy_outbound(value: &Value, version: SingBoxVersion) -> bool {
+    match value.get("type").and_then(Value::as_str).unwrap_or("") {
+        "snell" => valid_singbox_snell_outbound(value),
+        "ssh" => valid_singbox_ssh_outbound(value),
+        "socks" => valid_singbox_socks_outbound(value),
+        "http" => valid_singbox_http_outbound(value, version),
+        "anytls" => valid_singbox_anytls_outbound(value, version),
+        "shadowtls" => valid_singbox_shadowtls_outbound(value, version),
+        "naive" => valid_singbox_naive_outbound(value, version),
+        _ => true,
+    }
+}
+
 pub(super) fn parse_singbox_with_version(v: &Value, version: SingBoxVersion) -> Option<ProxyNode> {
     if !valid_singbox_dial_fields_for_version(v, version) {
         return None;
@@ -7974,6 +8442,13 @@ pub(super) fn parse_singbox_with_version(v: &Value, version: SingBoxVersion) -> 
     // stub, overlay, and importer-only aliases must not become proxy nodes.
     if matches!(kind, "vless" | "vmess" | "trojan" | "shadowsocks")
         && !valid_singbox_core_proxy_outbound(v, version)
+    {
+        return None;
+    }
+    if matches!(
+        kind,
+        "snell" | "ssh" | "socks" | "http" | "anytls" | "shadowtls" | "naive"
+    ) && !valid_singbox_extended_proxy_outbound(v, version)
     {
         return None;
     }
@@ -8003,124 +8478,6 @@ pub(super) fn parse_singbox_with_version(v: &Value, version: SingBoxVersion) -> 
     };
     let ssh = p == Protocol::Ssh;
     let snell = p == Protocol::Snell;
-    if p == Protocol::Naive
-        && (version == SingBoxVersion::V1_14_10 && v.get("connection_rotation_interval").is_some()
-            || !valid_go_duration(v.get("connection_rotation_interval")))
-    {
-        return None;
-    }
-    if snell {
-        if !has_only_keys(
-            v,
-            &[
-                "type",
-                "tag",
-                "server",
-                "server_port",
-                "version",
-                "psk",
-                "userkey",
-                "reuse",
-                "network",
-                "obfs_mode",
-                "obfs_host",
-                "mode",
-            ],
-        ) {
-            return None;
-        }
-        let version = v.get("version")?.as_u64()?;
-        let psk = v.get("psk")?.as_str()?;
-        if !matches!(version, 4 | 6)
-            || psk.is_empty()
-            || (version == 6 && !(12..=255).contains(&psk.len()))
-            || !optional_string(v.get("userkey"))
-            || !optional_bool(v.get("reuse"))
-            || !optional_string(v.get("network"))
-            || !optional_string(v.get("obfs_mode"))
-            || !optional_string(v.get("obfs_host"))
-            || !optional_string(v.get("mode"))
-        {
-            return None;
-        }
-        if let Some(network) = v.get("network").and_then(Value::as_str)
-            && !matches!(network, "tcp" | "udp")
-        {
-            return None;
-        }
-        if version == 4 {
-            if v.get("mode").is_some() {
-                return None;
-            }
-            if v.get("obfs_mode")
-                .and_then(Value::as_str)
-                .is_some_and(|mode| !matches!(mode, "none" | "http"))
-            {
-                return None;
-            }
-        } else {
-            if v.get("obfs_mode").is_some() || v.get("obfs_host").is_some() {
-                return None;
-            }
-            if v.get("mode")
-                .and_then(Value::as_str)
-                .is_some_and(|mode| !matches!(mode, "default" | "unshaped" | "unsafe-raw"))
-            {
-                return None;
-            }
-        }
-    }
-    if ssh
-        && !has_only_keys(
-            v,
-            &[
-                "type",
-                "tag",
-                "server",
-                "server_port",
-                "user",
-                "password",
-                "private_key",
-                "private_key_path",
-                "private_key_passphrase",
-                "host_key",
-                "host_key_algorithms",
-                "client_version",
-                "cipher",
-                "mac",
-                "kex_algorithm",
-            ],
-        )
-    {
-        return None;
-    }
-    if ssh
-        && [
-            "user",
-            "password",
-            "private_key",
-            "private_key_path",
-            "private_key_passphrase",
-            "client_version",
-        ]
-        .iter()
-        .any(|key| !optional_string(v.get(key)))
-    {
-        return None;
-    }
-    if ssh
-        && [
-            "host_key",
-            "host_key_algorithms",
-            "cipher",
-            "mac",
-            "kex_algorithm",
-        ]
-        .iter()
-        .any(|key| !optional_string_or_array(v.get(key)))
-    {
-        return None;
-    }
     let server = v.get("server")?.as_str()?.to_owned();
     if !valid_singbox_server(&server) || v.get("tag").is_some_and(|tag| !tag.is_string()) {
         return None;
