@@ -151,10 +151,17 @@ fn parse_profile_detailed_inner(
     }
     let root: Value = serde_json::from_str(input).map_err(|_| ProfileError::InvalidJson)?;
     #[cfg(feature = "sing-box-core")]
-    if looks_like_singbox_profile(input)
-        && !sing_box::valid_singbox_versioned_bind_addresses(&root, sing_box_version)
-    {
-        return Err(ProfileError::InvalidProfileSection);
+    if looks_like_singbox_profile(input) {
+        let version_enabled = match sing_box_version {
+            SingBoxVersion::V1_14_10 => cfg!(feature = "sing-box-1-14"),
+            SingBoxVersion::V1_15_0Beta4 => cfg!(feature = "sing-box-1-15"),
+        };
+        if !version_enabled {
+            return Err(ProfileError::UnsupportedSingBoxVersion);
+        }
+        if !sing_box::valid_singbox_versioned_bind_addresses(&root, sing_box_version) {
+            return Err(ProfileError::InvalidProfileSection);
+        }
     }
     #[cfg(feature = "sip008")]
     validate_sip008_root(&root)?;
