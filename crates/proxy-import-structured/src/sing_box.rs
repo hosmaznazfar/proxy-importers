@@ -3830,29 +3830,62 @@ fn valid_singbox_http_client_tls(
     )
 }
 
+fn valid_go_base0_uint32(value: &str) -> bool {
+    if value.is_empty() {
+        return false;
+    }
+    let (radix, digits) = if value.len() >= 3 && value.starts_with("0x")
+        || value.len() >= 3 && value.starts_with("0X")
+    {
+        (16, &value[2..])
+    } else if value.len() >= 3 && value.starts_with("0b")
+        || value.len() >= 3 && value.starts_with("0B")
+    {
+        (2, &value[2..])
+    } else if value.len() >= 3 && value.starts_with("0o")
+        || value.len() >= 3 && value.starts_with("0O")
+    {
+        (8, &value[2..])
+    } else if value.len() > 1 && value.starts_with('0') {
+        (8, &value[1..])
+    } else {
+        (10, value)
+    };
+
+    let has_prefix = radix != 10 && value.starts_with('0')
+        && matches!(value.as_bytes().get(1), Some(b'x' | b'X' | b'b' | b'B' | b'o' | b'O'));
+    let mut saw_digit = has_prefix;
+    let mut previous_underscore = false;
+    let mut normalized = String::with_capacity(digits.len());
+    for byte in digits.bytes() {
+        if byte == b'_' {
+            if !saw_digit || previous_underscore {
+                return false;
+            }
+            previous_underscore = true;
+            continue;
+        }
+        let digit = match byte {
+            b'0'..=b'9' => byte - b'0',
+            b'a'..=b'f' | b'A'..=b'F' if radix == 16 => byte.to_ascii_lowercase() - b'a' + 10,
+            _ => return false,
+        };
+        if digit >= radix {
+            return false;
+        }
+        normalized.push(byte as char);
+        saw_digit = true;
+        previous_underscore = false;
+    }
+    saw_digit && !previous_underscore && u32::from_str_radix(&normalized, radix).is_ok()
+}
+
 fn valid_singbox_fwmark(value: Option<&Value>) -> bool {
     value.is_none_or(|mark| match mark {
         Value::Number(number) => number
             .as_u64()
             .is_some_and(|number| number <= u32::MAX as u64),
-        Value::String(text) => {
-            let (radix, digits) = if let Some(digits) =
-                text.strip_prefix("0x").or_else(|| text.strip_prefix("0X"))
-            {
-                (16, digits)
-            } else if let Some(digits) = text.strip_prefix("0b").or_else(|| text.strip_prefix("0B"))
-            {
-                (2, digits)
-            } else if let Some(digits) = text.strip_prefix("0o").or_else(|| text.strip_prefix("0O"))
-            {
-                (8, digits)
-            } else if text.len() > 1 && text.starts_with('0') {
-                (8, &text[1..])
-            } else {
-                (10, text.as_str())
-            };
-            !digits.is_empty() && u32::from_str_radix(digits, radix).is_ok()
-        }
+        Value::String(text) => valid_go_base0_uint32(text),
         _ => false,
     })
 }
