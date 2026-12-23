@@ -9379,7 +9379,6 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"action":"route-options","disable_cache":true}),
             serde_json::json!({"action":"reject","method":"drop"}),
             serde_json::json!({"action":"predefined","rcode":"NXDOMAIN","answer":"fixture.invalid. 60 IN A 192.0.2.1"}),
-            serde_json::json!({"action":"predefined","answer":""})
         ] {
             let mut rule = serde_json::json!({"domain":"fixture.invalid"});
             for (key, value) in action.as_object().unwrap() { rule[key.as_str()] = value.clone(); }
@@ -9392,6 +9391,7 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"logical","mode":"and","rules":[{"invert":true}]}),
             serde_json::json!({"type":"logical","mode":"and","rules":[{"match_response":false}]}),
             serde_json::json!({"action":"unknown"}),
+            serde_json::json!({"action":"predefined","answer":""}),
             serde_json::json!({"action":"reject","method":"drop","no_drop":true}),
             serde_json::json!({"action":"reject","method":"reply"}),
             serde_json::json!({"action":"route","race":true,"speculative":true}),
@@ -9656,7 +9656,7 @@ mod singbox_tls_schema_tests {
             &serde_json::json!({
                 "type":"http",
                 "version":[3],
-                "tls":{"enabled":true},
+                "tls":{"enabled":true,"certificate":"synthetic-certificate","key":"synthetic-key"},
                 "initial_packet_size":1200,
                 "disable_path_mtu_discovery":true,
                 "stream_receive_window":"4MB"
