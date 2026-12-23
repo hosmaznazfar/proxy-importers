@@ -4160,7 +4160,7 @@ fn valid_singbox_dns_rule(value: &Value, version: SingBoxVersion, depth: usize) 
             &["wifi", "cellular", "ethernet", "other"]))
         || value.get("clash_mode").is_some_and(|v| !v.is_string())
         || value.get("match_response").is_some_and(|v| {
-            !v.is_boolean() && v.as_str().is_none_or(str::is_empty)
+            !v.is_null() && !v.is_boolean() && v.as_str().is_none_or(str::is_empty)
         })
         || (["ip_cidr", "ip_is_private", "ip_accept_any", "response_rcode",
             "response_answer", "response_ns", "response_extra"]
@@ -4217,8 +4217,10 @@ fn valid_singbox_prefixable(value: &Value) -> bool {
 }
 
 fn valid_singbox_prefixable_list(value: &Value) -> bool {
-    let valid = |item: &Value| valid_singbox_prefixable(item);
-    if let Some(items) = value.as_array() {
+    let valid = |item: &Value| item.is_null() || valid_singbox_prefixable(item);
+    if value.is_null() {
+        true
+    } else if let Some(items) = value.as_array() {
         !items.is_empty() && items.iter().all(valid)
     } else {
         valid(value)
@@ -4320,7 +4322,10 @@ fn singbox_go_duration_is_nonzero(value: &Value) -> bool {
     let Some(mut rest) = value.as_str() else {
         return false;
     };
-    rest = rest.strip_prefix('+').unwrap_or(rest);
+    rest = rest
+        .strip_prefix('+')
+        .or_else(|| rest.strip_prefix('-'))
+        .unwrap_or(rest);
     while !rest.is_empty() {
         let number_end = rest
             .char_indices()
@@ -4355,8 +4360,8 @@ fn singbox_dns_route_options_nonempty(value: &Value) -> bool {
         || ["disable_cache", "disable_optimistic_cache", "remove_client_subnet"]
             .iter()
             .any(|key| value.get(*key).and_then(Value::as_bool) == Some(true))
-        || value.get("rewrite_ttl").is_some()
-        || value.get("client_subnet").is_some()
+        || value.get("rewrite_ttl").is_some_and(|value| !value.is_null())
+        || value.get("client_subnet").is_some_and(|value| !value.is_null())
 }
 
 fn valid_singbox_dns_rule_action(value: &Value, nested: bool) -> bool {
@@ -4388,8 +4393,8 @@ fn valid_singbox_dns_rule_action(value: &Value, nested: bool) -> bool {
         "strategy" => !valid_singbox_tls_enum(value.get(*key),
             &["", "as_is", "prefer_ipv4", "prefer_ipv6", "ipv4_only", "ipv6_only"]),
         "disable_cache" | "disable_optimistic_cache" | "remove_client_subnet" => !optional_bool(value.get(*key)),
-        "rewrite_ttl" => value.get(*key).is_some_and(|v| v.as_u64().is_none_or(|n| n > u32::MAX as u64)),
-        "client_subnet" => value.get(*key).is_some_and(|v| !valid_singbox_prefixable(v)),
+        "rewrite_ttl" => value.get(*key).is_some_and(|v| !v.is_null() && v.as_u64().is_none_or(|n| n > u32::MAX as u64)),
+        "client_subnet" => value.get(*key).is_some_and(|v| !v.is_null() && !valid_singbox_prefixable(v)),
         _ => false,
     }) {
         return false;
@@ -4474,13 +4479,13 @@ pub(super) fn valid_singbox_dns_options(value: &Value, version: SingBoxVersion) 
         })
         || value
             .get("client_subnet")
-            .is_some_and(|subnet| !valid_singbox_prefixable(subnet))
+            .is_some_and(|subnet| !subnet.is_null() && !valid_singbox_prefixable(subnet))
     {
         return false;
     }
     if let Some(optimistic) = value.get("optimistic") {
         match optimistic {
-            Value::Bool(_) => {}
+            Value::Bool(_) | Value::Null => {}
             Value::Object(_) => {
                 if !has_only_keys(optimistic, &["enabled", "timeout"])
                     || !optional_bool(optimistic.get("enabled"))
