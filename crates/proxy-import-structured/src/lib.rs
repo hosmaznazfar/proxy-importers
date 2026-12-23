@@ -901,7 +901,8 @@ fn looks_like_singbox_profile(input: &str) -> bool {
     };
     match &root {
         Value::Object(object) => {
-            has_typed_outbound(&root)
+            object.contains_key("type")
+                || has_typed_outbound(&root)
                 || ["endpoints", "inbounds", "route", "dns", "experimental"]
                     .iter()
                     .any(|key| object.contains_key(*key))
