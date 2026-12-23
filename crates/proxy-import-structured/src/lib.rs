@@ -1683,7 +1683,7 @@ mod tests {
             r#"{"type":"direct","routing_mark":4294967296}"#,
             r#"{"type":"direct","routing_mark":"not-a-mark"}"#,
             r#"{"type":"direct","routing_mark":"0x100000000"}"#,
-            r#"{"type":"direct","listen":[]} "#,
+            r#"{"type":"direct","listen":[]}"#,
             r#"{"type":"direct","override_address":42}"#,
             r#"{"type":"direct","udp_fragment":1}"#,
             r#"{"type":"direct","tcp_fast_open":"yes"}"#,
