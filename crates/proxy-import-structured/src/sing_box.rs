@@ -10506,7 +10506,7 @@ mod singbox_tls_schema_tests {
             0
         ));
         assert!(valid_singbox_dns_rule(
-            &serde_json::json!({"source_ip_cidr":"192.0.2.1","ip_cidr":"2001:db8::1","source_port_range":"90:80"}),
+            &serde_json::json!({"source_ip_cidr":"192.0.2.1","ip_cidr":"2001:db8::1","match_response":true,"source_port_range":"90:80"}),
             v15,
             0
         ));
