@@ -1,8 +1,8 @@
 # sing-box native differential validation
 
 **Status:** Pending maintainer execution  
-**Pinned stable target:** sing-box v1.14.10  
-**Pinned prerelease target:** sing-box v1.15.0-beta.4  
+**Pinned stable target:** sing-box v1.14.11  
+**Pinned prerelease target:** sing-box v1.15.0-beta.5  
 **Purpose:** Compare importer assumptions with each exact native configuration validator. This guide does not claim either binary has been run by the importer maintainers.
 
 ## Preconditions
@@ -13,11 +13,11 @@ Use two separate binaries or isolated installations. Before each fixture, record
 sing-box version
 ```
 
-The stable run must identify v1.14.10. The prerelease run must identify v1.15.0-beta.4. Do not substitute a different patch/beta version and record it as this test.
+The stable run must identify v1.14.11. The prerelease run must identify v1.15.0-beta.5. Do not substitute a different patch/beta version and record it as this test.
 
 Save the following fixtures exactly as named. Use only synthetic credentials and reserved `.invalid` hostnames; the native check command validates configuration construction and does not establish remote reachability.
 
-## Stable 1.14.10 fixtures
+## Stable 1.14.11 fixtures
 
 Save as `/tmp/sing-box-1.14-positive.json`:
 
@@ -80,7 +80,7 @@ sing-box check -c /tmp/sing-box-1.14-negative.json
 sing-box check -c /tmp/sing-box-1.14-rotation-negative.json
 ```
 
-The positive fixture must pass. The negative fixture must fail because 1.14.10 does not define outbound TLS `certificate_sha256`.
+The positive fixture must pass. The negative fixture must fail because 1.14.11 does not define outbound TLS `certificate_sha256`.
 
 Save as `/tmp/sing-box-1.14-rotation-negative.json`. This isolates the beta-only Naive outbound option:
 
@@ -107,9 +107,9 @@ Expected result:
 sing-box check -c /tmp/sing-box-1.14-rotation-negative.json
 ```
 
-It must fail because v1.14.10 does not define `connection_rotation_interval` for Naive outbound options.
+It must fail because v1.14.11 does not define `connection_rotation_interval` for Naive outbound options.
 
-## Prerelease 1.15.0-beta.4 fixtures
+## Prerelease 1.15.0-beta.5 fixtures
 
 Save as `/tmp/sing-box-1.15-positive.json`:
 
@@ -187,7 +187,7 @@ The positive fixture must pass. The negative fixture must fail with a schema/dec
 
 ## DNS matcher semantic fixtures (both versions)
 
-Run these fixtures with both exact binaries after recording each `sing-box version`. The same CIDR strings are intentional: v1.14.10 consumes listable strings, while v1.15.0-beta.4 consumes Prefixable values.
+Run these fixtures with both exact binaries after recording each `sing-box version`. The same CIDR strings are intentional: v1.14.10 consumes listable strings, while v1.15.0-beta.5 consumes Prefixable values.
 
 Save as `/tmp/sing-box-dns-positive.json`:
 
