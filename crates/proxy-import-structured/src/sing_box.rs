@@ -4927,7 +4927,9 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
     }
 
     let mut network_namespace_tags = std::collections::HashSet::<String>::new();
-    if let Some(namespaces) = root.get("network_namespaces") {
+    if let Some(namespaces) = root.get("network_namespaces")
+        && !namespaces.is_null()
+    {
         let Some(namespaces) = namespaces.as_array() else {
             return false;
         };
@@ -9609,6 +9611,11 @@ mod singbox_tls_schema_tests {
             "route":{"rule_set":[{"type":"inline","tag":"geo-rules","rules":[{"domain":"example.org"}]}]}
         });
         assert!(valid_singbox_dns_profile_references(&valid, v15));
+
+        let duplicate_network_namespaces = serde_json::json!({
+            "network_namespaces":[{"tag":"same"},{"tag":"same"}]
+        });
+        assert!(!valid_singbox_dns_profile_references(&duplicate_network_namespaces, v15));
 
         let missing_network_namespace = serde_json::json!({
             "inbounds":[{"type":"tun","netns":"missing"}]
