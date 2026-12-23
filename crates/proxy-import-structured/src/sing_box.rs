@@ -4196,7 +4196,7 @@ fn valid_singbox_string_enum(value: &Value, allowed: &[&str]) -> bool {
 fn valid_singbox_string_enum_list(value: &Value, allowed: &[&str]) -> bool {
     let valid = |item: &Value| item.as_str().is_some_and(|text| allowed.contains(&text));
     if let Some(items) = value.as_array() {
-        !items.is_empty() && items.iter().all(valid)
+        items.iter().all(valid)
     } else {
         valid(value)
     }
@@ -4221,7 +4221,7 @@ fn valid_singbox_prefixable_list(value: &Value) -> bool {
     if value.is_null() {
         true
     } else if let Some(items) = value.as_array() {
-        !items.is_empty() && items.iter().all(valid)
+        items.iter().all(valid)
     } else {
         valid(value)
     }
@@ -4232,7 +4232,7 @@ fn valid_singbox_listable_i32(value: &Value) -> bool {
         (i32::MIN as i64..=i32::MAX as i64).contains(&n)
     });
     if let Some(items) = value.as_array() {
-        !items.is_empty() && items.iter().all(valid)
+        items.iter().all(valid)
     } else {
         valid(value)
     }
@@ -4255,7 +4255,7 @@ fn valid_singbox_dns_query_type_list(value: &Value) -> bool {
             || item.as_str().is_some_and(|name| QUERY_TYPES.contains(&name))
     };
     if let Some(items) = value.as_array() {
-        !items.is_empty() && items.iter().all(valid)
+        items.iter().all(valid)
     } else {
         valid(value)
     }
@@ -6398,6 +6398,7 @@ mod singbox_tls_schema_tests {
         let beta_cidr = serde_json::json!({"source_ip_cidr":"192.0.2.0/24"});
         assert!(!valid_singbox_dns_rule(&beta_cidr, v14, 0));
         assert!(valid_singbox_dns_rule(&beta_cidr, v15, 0));
+        assert!(valid_singbox_dns_rule(&serde_json::json!({"query_type":[],"source_ip_cidr":[],"user_id":[]}), v14, 0));
         assert!(valid_singbox_dns_rule(&serde_json::json!({"user_id":[1000,1001]}), v14, 0));
         assert!(!valid_singbox_dns_rule(&serde_json::json!({"user_id":[1000,2147483648i64]}), v14, 0));
         assert!(valid_singbox_dns_rule(&serde_json::json!({"response_rcode":"DSOTYPENI","match_response":true}), v14, 0));
