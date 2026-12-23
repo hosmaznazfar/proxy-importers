@@ -6894,6 +6894,132 @@ mod singbox_tls_schema_tests {
     }
 
     #[test]
+    fn singbox_rule_set_schemas_validate_headless_rules_and_formats() {
+        let v14 = SingBoxVersion::V1_14_10;
+        let v15 = SingBoxVersion::V1_15_0Beta4;
+
+        let inline = serde_json::json!({
+            "tag":"inline",
+            "rules":[{"domain_suffix":"example.org"}]
+        });
+        assert!(valid_singbox_rule_set(&inline, v14));
+        assert!(valid_singbox_rule_set(&inline, v15));
+
+        let logical = serde_json::json!({
+            "tag":"logical",
+            "rules":[{
+                "type":"logical",
+                "mode":"or",
+                "rules":[
+                    {"domain":"example.org"},
+                    {"network":["tcp","udp"],"query_type":["A","AAAA"]}
+                ]
+            }]
+        });
+        assert!(valid_singbox_rule_set(&logical, v14));
+
+        for invalid in [
+            serde_json::json!({"tag":"empty","rules":[]}),
+            serde_json::json!({"tag":["one","two"],"rules":[{"domain":"example.org"}]}),
+            serde_json::json!({"tag":"empty-rule","rules":[{}]}),
+            serde_json::json!({"tag":"bad-logical","rules":[{"type":"logical","rules":[{"domain":"example.org"}]}]}),
+            serde_json::json!({"tag":"bad-network","rules":[{"network":"icmpv6"}]}),
+            serde_json::json!({"tag":"bad-query","rules":[{"query_type":"NOT_A_DNS_TYPE"}]}),
+            serde_json::json!({"tag":"bad-cidr","rules":[{"ip_cidr":"192.0.2.0/33"}]}),
+            serde_json::json!({"tag":"bad-port","rules":[{"port_range":"443"}]}),
+            serde_json::json!({"tag":"bad-map","rules":[{"network_interface_address":{"quic":["192.0.2.1"]}}]}),
+            serde_json::json!({"tag":"bad-format","format":"source","rules":[{"domain":"example.org"}]})
+        ] {
+            assert!(!valid_singbox_rule_set(&invalid, v14), "invalid rule-set accepted: {invalid}");
+        }
+
+        let stable_cidr = serde_json::json!({
+            "tag":"stable-cidr",
+            "rules":[{"source_ip_cidr":"192.0.2.0/24","ip_cidr":"2001:db8::1"}]
+        });
+        assert!(valid_singbox_rule_set(&stable_cidr, v14));
+        assert!(valid_singbox_rule_set(&stable_cidr, v15));
+
+        let beta_cidr = serde_json::json!({
+            "tag":"beta-cidr",
+            "rules":[{"source_ip_cidr":"192.0.2.1","ip_cidr":"2001:db8::/32"}]
+        });
+        assert!(valid_singbox_rule_set(&beta_cidr, v15));
+
+        let local_json = serde_json::json!({"type":"local","tag":"local-json","path":"rules.json"});
+        let local_binary = serde_json::json!({"type":"local","tag":"local-binary","path":"rules.srs"});
+        assert!(valid_singbox_rule_set(&local_json, v14));
+        assert!(valid_singbox_rule_set(&local_binary, v14));
+        assert!(!valid_singbox_rule_set(
+            &serde_json::json!({"type":"local","tag":"local","path":"rules.txt"}),
+            v14
+        ));
+        assert!(valid_singbox_rule_set(
+            &serde_json::json!({"type":"local","tag":"local","path":"rules.txt","format":"source"}),
+            v14
+        ));
+        assert!(valid_singbox_rule_set(
+            &serde_json::json!({"type":"local","tag":["one","two"],"path":"rules-{tag}.json"}),
+            v14
+        ));
+        assert!(!valid_singbox_rule_set(
+            &serde_json::json!({"type":"local","tag":["one","two"],"path":"rules.json"}),
+            v14
+        ));
+
+        let remote_json = serde_json::json!({
+            "type":"remote","tag":"remote-json","url":"https://rules.example/rules.json"
+        });
+        assert!(valid_singbox_rule_set(&remote_json, v14));
+        assert!(valid_singbox_rule_set(
+            &serde_json::json!({
+                "type":"remote","tag":["one","two"],
+                "url":"https://rules.example/{tag}.srs",
+                "initial_path":"cache/{tag}.srs"
+            }),
+            v14
+        ));
+        assert!(!valid_singbox_rule_set(
+            &serde_json::json!({
+                "type":"remote","tag":["one","two"],
+                "url":"https://rules.example/{tag}.srs",
+                "initial_path":"cache/rules.srs"
+            }),
+            v14
+        ));
+        assert!(!valid_singbox_rule_set(
+            &serde_json::json!({
+                "type":"remote","tag":"remote","url":"https://rules.example/rules.json",
+                "http_client":"client","download_detour":"proxy"
+            }),
+            v14
+        ));
+        assert!(!valid_singbox_rule_set(
+            &serde_json::json!({
+                "type":"remote","tag":"remote","url":"https://rules.example/rules.json",
+                "update_interval":"tomorrow"
+            }),
+            v14
+        ));
+        assert!(valid_singbox_rule_set(
+            &serde_json::json!({
+                "type":"remote","tag":"remote","url":"https://rules.example/rules.json",
+                "http_client":"client"
+            }),
+            v14
+        ));
+
+        assert!(valid_singbox_route_options(
+            &serde_json::json!({"rule_set":[inline.clone(),local_json.clone()]}),
+            v14
+        ));
+        assert!(!valid_singbox_route_options(
+            &serde_json::json!({"rule_set":[inline.clone(),inline]}),
+            v14
+        ));
+    }
+
+    #[test]
     fn singbox_dns_transport_bind_address_uses_selected_schema() {
         let transport = serde_json::json!({
             "type": "udp",
