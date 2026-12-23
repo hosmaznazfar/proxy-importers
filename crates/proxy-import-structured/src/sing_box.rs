@@ -5681,7 +5681,7 @@ fn valid_singbox_inbound_ech(value: Option<&Value>, tls_enabled: bool) -> bool {
     {
         return false;
     }
-    if tls_enabled && ech.get("enabled").and_then(Value::as_bool) == Some(true) {
+    if tls_enabled {
         !ech.get("pq_signature_schemes_enabled")
             .and_then(Value::as_bool)
             .unwrap_or(false)
@@ -9186,6 +9186,22 @@ mod singbox_tls_schema_tests {
                 "certificate":"certificate",
                 "key":"key",
                 "ech":{"enabled":true}
+            })),
+            v14
+        ));
+        assert!(!valid_singbox_inbound_tls(
+            Some(&serde_json::json!({
+                "enabled":true,
+                "certificate":"certificate",
+                "key":"key",
+                "ech":{"enabled":false}
+            })),
+            v14
+        ));
+        assert!(valid_singbox_inbound_tls(
+            Some(&serde_json::json!({
+                "enabled":false,
+                "ech":{"enabled":false}
             })),
             v14
         ));
