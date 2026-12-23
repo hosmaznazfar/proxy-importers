@@ -11280,6 +11280,13 @@ mod singbox_tls_schema_tests {
             }),
             serde_json::json!({"type":"vmess","users":[{"uuid":"not-a-uuid","alterId":-1}]}),
             serde_json::json!({"type":"vmess","users":[{"uuid":""}]}),
+            serde_json::json!({
+                "type":"vmess",
+                "users":[
+                    {"uuid":"urn:uuid:{12345678-1234-4234-8234-123456789abc}"},
+                    {"uuid":"12345678-1234-4234-8234-123456789abc"}
+                ]
+            }),
         ] {
             assert!(
                 valid_singbox_inbound(&valid, v14),
@@ -11586,6 +11593,13 @@ mod singbox_tls_schema_tests {
             // sing-vmess derives UUIDv5 for non-UUID strings.
             serde_json::json!({"type":"vless","users":[{"uuid":"same-invalid-id"},{"uuid":"same-invalid-id"}]}),
             serde_json::json!({"type":"vless","users":[{"uuid":""}]}),
+            serde_json::json!({
+                "type":"vless",
+                "users":[
+                    {"uuid":"urn:uuid:{abcdefab-cdef-4abc-8def-abcdefabcdef}"},
+                    {"uuid":"abcdefab-cdef-4abc-8def-abcdefabcdef"}
+                ]
+            }),
         ] {
             assert!(valid_singbox_inbound(&valid, v14), "valid VLESS rejected: {valid}");
             assert!(valid_singbox_inbound(&valid, v15), "valid VLESS rejected on beta track: {valid}");
