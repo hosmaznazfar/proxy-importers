@@ -7,7 +7,7 @@ Feature availability means that the importer is compiled into the consumer; it d
 | Feature | Format |
 |---|---|
 | `share-link` | URI links and Base64 text subscriptions |
-| `sing-box-core` | Shared sing-box importer implementation; does not select or auto-register a schema version |
+| `sing-box-core` | Shared sing-box importer implementation; does not select or auto-register a schema version. Enable at least one version track to parse sing-box profiles. |
 | `sing-box` | Backwards-compatible facade for the stable 1.14.10 schema and legacy structured importer registration |
 | `sing-box-1-14` | Explicit sing-box 1.14.10 schema track |
 | `sing-box-1-15` | Explicit sing-box 1.15.0-beta.4 prerelease schema track |
