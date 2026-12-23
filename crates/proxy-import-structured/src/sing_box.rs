@@ -3465,7 +3465,7 @@ pub(super) fn valid_singbox_cloudflare_origin_ca_provider(value: &Value) -> bool
                 Some(0 | 7 | 30 | 90 | 365 | 730 | 1095 | 5475)
             )
         })
-        || !valid_singbox_http_client_options(value.get("http_client"))
+        || !valid_singbox_http_client_options(value.get("http_client"), SingBoxVersion::V1_14_10)
     {
         return false;
     }
@@ -3497,7 +3497,10 @@ fn valid_singbox_cloudflare_origin_ca_domain(domain: &str) -> bool {
     true
 }
 
-fn valid_singbox_http_client_options(value: Option<&Value>) -> bool {
+fn valid_singbox_http_client_options(
+    value: Option<&Value>,
+    version: SingBoxVersion,
+) -> bool {
     let Some(value) = value else {
         return true;
     };
@@ -3614,7 +3617,11 @@ fn valid_singbox_http_client_options(value: Option<&Value>) -> bool {
     }
 }
 
-fn valid_singbox_http_client_tls(engine: Option<&str>, value: Option<&Value>, version: SingBoxVersion) -> bool {
+fn valid_singbox_http_client_tls(
+    engine: Option<&str>,
+    value: Option<&Value>,
+    version: SingBoxVersion,
+) -> bool {
     if parse_singbox_tls(value, version).is_none() {
         return false;
     }
@@ -4057,12 +4064,15 @@ pub(super) fn valid_singbox_network_namespace(value: &Value) -> bool {
     }
 }
 
-pub(super) fn valid_singbox_http_client_definition(value: &Value, version: SingBoxVersion) -> bool {
+pub(super) fn valid_singbox_http_client_definition(
+    value: &Value,
+    version: SingBoxVersion,
+) -> bool {
     value
         .get("tag")
         .and_then(Value::as_str)
         .is_some_and(|tag| !tag.trim().is_empty())
-        && valid_singbox_http_client_options(Some(value))
+        && valid_singbox_http_client_options(Some(value), version)
 }
 
 pub(super) fn valid_singbox_service(value: &Value) -> bool {
@@ -4169,7 +4179,7 @@ pub(super) fn valid_singbox_acme_certificate_provider(value: &Value) -> bool {
             value.get("key_type"),
             &["", "ed25519", "p256", "p384", "rsa2048", "rsa4096"],
         )
-        || !valid_singbox_http_client_options(value.get("http_client")))
+        || !valid_singbox_http_client_options(value.get("http_client"), SingBoxVersion::V1_14_10))
 }
 
 fn valid_singbox_acme_domains(value: Option<&Value>) -> bool {
@@ -4861,7 +4871,10 @@ mod singbox_tls_schema_tests {
             let mut outbound = base.clone();
             outbound["tls"]["fragment"] = Value::String(method.into());
             assert!(parse_singbox(&outbound).is_none(), "1.14 accepted {method}");
-            assert!(parse_singbox_with_version(&outbound, SingBoxVersion::V1_15_0Beta4).is_some(), "1.15 rejected {method}");
+            assert!(
+                parse_singbox_with_version(&outbound, SingBoxVersion::V1_15_0Beta4).is_some(),
+                "1.15 rejected {method}"
+            );
         }
         let mut legacy_bool = base.clone();
         legacy_bool["tls"]["fragment"] = Value::Bool(true);
