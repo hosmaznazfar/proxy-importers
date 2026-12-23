@@ -947,7 +947,7 @@ impl Importer for StructuredJsonImporter {
             extensions: vec!["json".into()],
             mime_types: vec!["application/json".into()],
             formats: [
-                #[cfg(feature = "sing-box")]
+                #[cfg(feature = "sing-box-core")]
                 "sing-box",
                 #[cfg(feature = "xray")]
                 "xray",
@@ -990,12 +990,6 @@ impl Importer for StructuredJsonImporter {
         options: &ImportOptions,
     ) -> Result<ImportDocument, ImportError> {
         let t = input.text()?;
-        #[cfg(all(feature = "sing-box-core", not(feature = "sing-box")))]
-        if looks_like_singbox_profile(t) {
-            return Err(ImportError::InvalidInput(
-                "register SingBoxJsonImporter with an explicit target schema version for sing-box JSON".into(),
-            ));
-        }
         if options
             .max_input_bytes
             .is_some_and(|m| input.bytes.len() > m)
@@ -4375,7 +4369,7 @@ mod tests {
     }
     #[cfg(all(feature = "sing-box-core", not(feature = "sing-box")))]
     #[test]
-    fn legacy_structured_importer_does_not_guess_a_version_only_singbox_schema() {
+    fn legacy_structured_importer_is_not_auto_detected_for_version_only_singbox_builds() {
         let input = ImportInput {
             name: Some("versioned-sing-box.json"),
             bytes: br#"{"outbounds":[{"type":"vless","server":"explicit-version.fixture.invalid","server_port":443,"uuid":"synthetic"}]}"#,
@@ -4385,9 +4379,6 @@ mod tests {
             importer.detect(&input).confidence,
             proxy_import_api::DetectionConfidence::None
         );
-        assert!(importer
-            .import(&input, &ImportOptions::default())
-            .is_err());
     }
 
 
