@@ -6824,14 +6824,15 @@ pub(super) fn valid_singbox_dns_profile_references(
     };
 
     let mut dns_server_tags = std::collections::HashSet::<String>::new();
-    if let Some(dns) = dns {
-        if let Some(servers) = dns.get("servers").and_then(Value::as_array) {
-            for server in servers {
-                if let Some(tag) = server.get("tag").and_then(Value::as_str) {
-                    if !tag.is_empty() && !dns_server_tags.insert(tag.to_owned()) {
-                        return false;
-                    }
-                }
+    if let Some(dns) = dns
+        && let Some(servers) = dns.get("servers").and_then(Value::as_array)
+    {
+        for server in servers {
+            if let Some(tag) = server.get("tag").and_then(Value::as_str)
+                && !tag.is_empty()
+                && !dns_server_tags.insert(tag.to_owned())
+            {
+                return false;
             }
         }
     }
@@ -6839,12 +6840,13 @@ pub(super) fn valid_singbox_dns_profile_references(
     let mut endpoint_types = std::collections::HashMap::<String, String>::new();
     if let Some(endpoints) = root.get("endpoints").and_then(Value::as_array) {
         for endpoint in endpoints {
-            let Some(tag) = endpoint.get("tag").and_then(Value::as_str) else {
+            let Some(tag) = endpoint
+                .get("tag")
+                .and_then(Value::as_str)
+                .filter(|tag| !tag.is_empty())
+            else {
                 continue;
             };
-            if tag.is_empty() {
-                continue;
-            }
             let Some(kind) = endpoint.get("type").and_then(Value::as_str) else {
                 return false;
             };
@@ -6857,12 +6859,13 @@ pub(super) fn valid_singbox_dns_profile_references(
     let mut service_types = std::collections::HashMap::<String, String>::new();
     if let Some(services) = root.get("services").and_then(Value::as_array) {
         for service in services {
-            let Some(tag) = service.get("tag").and_then(Value::as_str) else {
+            let Some(tag) = service
+                .get("tag")
+                .and_then(Value::as_str)
+                .filter(|tag| !tag.is_empty())
+            else {
                 continue;
             };
-            if tag.is_empty() {
-                continue;
-            }
             let Some(kind) = service.get("type").and_then(Value::as_str) else {
                 return false;
             };
@@ -6898,10 +6901,11 @@ pub(super) fn valid_singbox_dns_profile_references(
     let mut inbound_tags = std::collections::HashSet::<String>::new();
     if let Some(inbounds) = root.get("inbounds").and_then(Value::as_array) {
         for inbound in inbounds {
-            if let Some(tag) = inbound.get("tag").and_then(Value::as_str) {
-                if !tag.is_empty() && !inbound_tags.insert(tag.to_owned()) {
-                    return false;
-                }
+            if let Some(tag) = inbound.get("tag").and_then(Value::as_str)
+                && !tag.is_empty()
+                && !inbound_tags.insert(tag.to_owned())
+            {
+                return false;
             }
         }
     }
@@ -6924,20 +6928,21 @@ pub(super) fn valid_singbox_dns_profile_references(
     let mut http_client_tags = std::collections::HashSet::<String>::new();
     if let Some(http_clients) = root.get("http_clients").and_then(Value::as_array) {
         for http_client in http_clients {
-            if let Some(tag) = http_client.get("tag").and_then(Value::as_str) {
-                if !tag.is_empty() && !http_client_tags.insert(tag.to_owned()) {
-                    return false;
-                }
+            if let Some(tag) = http_client.get("tag").and_then(Value::as_str)
+                && !tag.is_empty()
+                && !http_client_tags.insert(tag.to_owned())
+            {
+                return false;
             }
         }
     }
 
     if let Some(providers) = root.get("certificate_providers").and_then(Value::as_array) {
         for provider in providers {
-            if let Some(http_client_tag) = provider.get("http_client").and_then(Value::as_str) {
-                if !http_client_tags.contains(http_client_tag) {
-                    return false;
-                }
+            if let Some(http_client_tag) = provider.get("http_client").and_then(Value::as_str)
+                && !http_client_tags.contains(http_client_tag)
+            {
+                return false;
             }
         }
     }
@@ -6945,12 +6950,15 @@ pub(super) fn valid_singbox_dns_profile_references(
     let mut preferred_by_tags = std::collections::HashSet::<String>::new();
     if let Some(outbounds) = root.get("outbounds").and_then(Value::as_array) {
         for outbound in outbounds {
-            if let Some(tag) = outbound.get("tag").and_then(Value::as_str) {
-                if !tag.is_empty() && !outbound_tags.insert(tag.to_owned()) {
+            if let Some(tag) = outbound
+                .get("tag")
+                .and_then(Value::as_str)
+                .filter(|tag| !tag.is_empty())
+            {
+                if !outbound_tags.insert(tag.to_owned()) {
                     return false;
                 }
-                if !tag.is_empty()
-                    && outbound.get("type").and_then(Value::as_str) == Some("bridge")
+                if outbound.get("type").and_then(Value::as_str) == Some("bridge")
                     && !preferred_by_tags.insert(tag.to_owned())
                 {
                     return false;
