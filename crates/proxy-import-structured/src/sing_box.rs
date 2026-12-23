@@ -6849,7 +6849,7 @@ mod singbox_tls_schema_tests {
         let valid = serde_json::json!({
             "servers":[local.clone()],
             "final":"local",
-            "rules":[{"domain":"fixture.invalid","server":"local","preferred_by":"local"}]
+            "rules":[{"domain":"fixture.invalid","server":"local"}]
         });
         assert!(valid_singbox_dns_options(&valid, v14));
 
@@ -6860,8 +6860,6 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"servers":[{"type":"fakeip","tag":"fake"}]}),
             serde_json::json!({"servers":[local.clone()],"rules":[{"server":"missing"}]}),
             serde_json::json!({"servers":[local.clone()],"rules":[{"domain":"example.org"}]}),
-            serde_json::json!({"servers":[{"type":"quic","tag":"quic","server":"dns.fixture.invalid"}],
-                "rules":[{"preferred_by":"quic","action":"route-options","disable_cache":true}]}),
             serde_json::json!({"servers":[local.clone()],"rules":[{"action":"respond"}]}),
             serde_json::json!({"servers":[local.clone()],"rules":[{"action":"evaluate","tag":"missing-server"}]}),
             serde_json::json!({"servers":[local.clone()],"rules":[{"server":"local","match_response":true}]}),
@@ -6913,13 +6911,12 @@ mod singbox_tls_schema_tests {
         });
         assert!(!valid_singbox_dns_options(&nested_tagged_respond, v14));
 
-        let beta_preferred_by = serde_json::json!({
-            "servers":[{"type":"ikev2","tag":"vpn-dns","endpoint":"vpn-client"}],
-            "rules":[{"preferred_by":"vpn-dns","action":"route-options","disable_cache":true}]
+        let beta_endpoint_transport = serde_json::json!({
+            "servers":[{"type":"ikev2","tag":"vpn-dns","endpoint":"vpn-client"}]
         });
-        assert!(!valid_singbox_dns_options(&beta_preferred_by, v14));
+        assert!(!valid_singbox_dns_options(&beta_endpoint_transport, v14));
         assert!(valid_singbox_dns_options(
-            &beta_preferred_by,
+            &beta_endpoint_transport,
             SingBoxVersion::V1_15_0Beta4
         ));
 
@@ -7017,6 +7014,32 @@ mod singbox_tls_schema_tests {
             "route":{"default_domain_resolver":"missing-dns"}
         });
         assert!(!valid_singbox_dns_profile_references(&missing_route_dns_server, v14));
+
+        let preferred_bridge = serde_json::json!({
+            "outbounds":[{"type":"bridge","tag":"preferred-bridge"}],
+            "dns":{"rules":[{"preferred_by":"preferred-bridge","action":"route-options","disable_cache":true}]}
+        });
+        assert!(valid_singbox_dns_profile_references(&preferred_bridge, v14));
+        let missing_preferred_outbound = serde_json::json!({
+            "dns":{"rules":[{"preferred_by":"missing","action":"route-options","disable_cache":true}]}
+        });
+        assert!(!valid_singbox_dns_profile_references(&missing_preferred_outbound, v14));
+        let unsupported_preferred_outbound = serde_json::json!({
+            "outbounds":[{"type":"direct","tag":"direct"}],
+            "dns":{"rules":[{"preferred_by":"direct","action":"route-options","disable_cache":true}]}
+        });
+        assert!(!valid_singbox_dns_profile_references(&unsupported_preferred_outbound, v14));
+        let preferred_wireguard_endpoint = serde_json::json!({
+            "endpoints":[{"type":"wireguard","tag":"wg"}],
+            "dns":{"rules":[{"preferred_by":"wg","action":"route-options","disable_cache":true}]}
+        });
+        assert!(valid_singbox_dns_profile_references(&preferred_wireguard_endpoint, v14));
+        let preferred_ikev2_endpoint = serde_json::json!({
+            "endpoints":[{"type":"ikev2-client","tag":"ike"}],
+            "dns":{"rules":[{"preferred_by":"ike","action":"route-options","disable_cache":true}]}
+        });
+        assert!(!valid_singbox_dns_profile_references(&preferred_ikev2_endpoint, v14));
+        assert!(valid_singbox_dns_profile_references(&preferred_ikev2_endpoint, v15));
 
         let remote_http_client = serde_json::json!({
             "http_clients":[{"tag":"rule-set-client","engine":"go"}],
