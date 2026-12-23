@@ -4997,7 +4997,7 @@ fn valid_singbox_dns_rule(value: &Value, version: SingBoxVersion, depth: usize) 
         "source_port_range", "port_range", "process_name", "process_path", "process_path_regex",
         "package_name", "package_name_regex", "user", "outbound", "wifi_ssid", "wifi_bssid",
         "source_mac_address", "source_hostname", "preferred_by", "rule_set",
-        "gateway_mac_address",
+        "source_ip_cidr", "gateway_mac_address",
     ];
     if list_strings.iter().any(|key| !valid_singbox_listable_strings(value.get(*key)))
         || !valid_singbox_domain_match_lists(value)
@@ -9775,6 +9775,7 @@ mod singbox_tls_schema_tests {
                 "multiplex":{"enabled":true,"padding":true},
                 "transport":{"type":"ws","path":"/vmess"}
             }),
+            serde_json::json!({"type":"vmess","tls":{"enabled":true}}),
             serde_json::json!({"type":"vmess","users":null,"tls":{}}),
             serde_json::json!({"type":"vmess","users":[{"uuid":"","alterId":-1}]}),
         ] {
@@ -9792,7 +9793,6 @@ mod singbox_tls_schema_tests {
                     {"uuid":"same-id"}
                 ]
             }),
-            serde_json::json!({"type":"vmess","tls":{"enabled":true}}),
             serde_json::json!({"type":"vmess","tls":{"unknown":true}}),
             serde_json::json!({"type":"vmess","tls":{"tls":{"enabled":true}}}),
             serde_json::json!({"type":"vmess","transport":{"type":"unknown"}}),
