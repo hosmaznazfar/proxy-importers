@@ -1,0 +1,169 @@
+# sing-box native differential validation
+
+**Status:** Pending maintainer execution  
+**Pinned stable target:** sing-box v1.14.10  
+**Pinned prerelease target:** sing-box v1.15.0-beta.4  
+**Purpose:** Compare importer assumptions with each exact native configuration validator. This guide does not claim either binary has been run by the importer maintainers.
+
+## Preconditions
+
+Use two separate binaries or isolated installations. Before each fixture, record:
+
+```fish
+sing-box version
+```
+
+The stable run must identify v1.14.10. The prerelease run must identify v1.15.0-beta.4. Do not substitute a different patch/beta version and record it as this test.
+
+Save the following fixtures exactly as named. Use only synthetic credentials and reserved `.invalid` hostnames; the native check command validates configuration construction and does not establish remote reachability.
+
+## Stable 1.14.10 fixtures
+
+Save as `/tmp/sing-box-1.14-positive.json`:
+
+```json
+{
+  "log": { "level": "warn" },
+  "outbounds": [
+    {
+      "type": "vless",
+      "tag": "fixture-vless",
+      "server": "vless.fixture.invalid",
+      "server_port": 443,
+      "uuid": "00000000-0000-4000-8000-000000000014",
+      "inet4_bind_address": "192.0.2.10",
+      "tls": {
+        "enabled": true,
+        "server_name": "sni.fixture.invalid",
+        "fragment": true,
+        "record_fragment": false
+      },
+      "transport": {
+        "type": "ws",
+        "path": "/fixture",
+        "headers": { "Host": "front.fixture.invalid" }
+      }
+    },
+    { "type": "direct", "tag": "direct" }
+  ]
+}
+```
+
+Save as `/tmp/sing-box-1.14-negative.json`. This is the same fixture with the 1.15-only `certificate_sha256` field added inside `tls`:
+
+```json
+{
+  "log": { "level": "warn" },
+  "outbounds": [
+    {
+      "type": "vless",
+      "tag": "fixture-vless",
+      "server": "vless.fixture.invalid",
+      "server_port": 443,
+      "uuid": "00000000-0000-4000-8000-000000000014",
+      "tls": {
+        "enabled": true,
+        "server_name": "sni.fixture.invalid",
+        "certificate_sha256": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+      }
+    },
+    { "type": "direct", "tag": "direct" }
+  ]
+}
+```
+
+Expected results:
+
+```fish
+sing-box check -c /tmp/sing-box-1.14-positive.json
+sing-box check -c /tmp/sing-box-1.14-negative.json
+```
+
+The positive fixture must pass. The negative fixture must fail because 1.14.10 does not define outbound TLS `certificate_sha256`.
+
+## Prerelease 1.15.0-beta.4 fixtures
+
+Save as `/tmp/sing-box-1.15-positive.json`:
+
+```json
+{
+  "log": { "level": "warn" },
+  "outbounds": [
+    {
+      "type": "vless",
+      "tag": "fixture-vless",
+      "server": "vless.fixture.invalid",
+      "server_port": 443,
+      "uuid": "00000000-0000-4000-8000-000000000015",
+      "inet4_bind_address": "192.0.2.0/24",
+      "tls": {
+        "enabled": true,
+        "server_name": "sni.fixture.invalid",
+        "certificate_sha256": [
+          "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+        ],
+        "fragment": "record"
+      }
+    },
+    { "type": "direct", "tag": "direct" }
+  ]
+}
+```
+
+Save as `/tmp/sing-box-1.15-negative.json`. This uses an unsupported TLS fragment enum value:
+
+```json
+{
+  "log": { "level": "warn" },
+  "outbounds": [
+    {
+      "type": "vless",
+      "tag": "fixture-vless",
+      "server": "vless.fixture.invalid",
+      "server_port": 443,
+      "uuid": "00000000-0000-4000-8000-000000000015",
+      "tls": {
+        "enabled": true,
+        "fragment": "not-a-fragment-mode"
+      }
+    },
+    { "type": "direct", "tag": "direct" }
+  ]
+}
+```
+
+Expected results:
+
+```fish
+sing-box check -c /tmp/sing-box-1.15-positive.json
+sing-box check -c /tmp/sing-box-1.15-negative.json
+```
+
+The positive fixture must pass. The negative fixture must fail with a schema/decoder error.
+
+## Rust feature-matrix acceptance
+
+Run from the repository root:
+
+```fish
+cargo test -p proxy-import-structured --no-default-features --features sing-box-1-14 -q
+cargo test -p proxy-import-structured --no-default-features --features sing-box-1-15 -q
+cargo test -p proxy-import-structured --no-default-features --features sing-box-1-14,sing-box-1-15 -q
+cargo test -p proxy-import-structured --all-features -q
+cargo test -p proxy-import --no-default-features --features sing-box-1-14 -q
+cargo test -p proxy-import --no-default-features --features sing-box-1-15 -q
+cargo test -p proxy-import --no-default-features --features sing-box-1-14,sing-box-1-15 -q
+cargo fmt --all -- --check
+cargo test --workspace --all-targets --all-features -q
+cargo clippy --workspace --all-targets --all-features -- -D warnings
+```
+
+The isolated feature runs must not require Xray or SIP008 tests; those tests are feature-gated. The versioned importer IDs must remain distinct when both schema tracks are compiled. Version-only facade builds must not auto-register the legacy schema-defaulted importer.
+
+## Reporting
+
+Record exact `sing-box version` output, command, exit status, and complete diagnostic output for all four native checks. Do not include real credentials, private hostnames, or production configuration values.
+
+If a positive fixture fails, reduce it to the smallest failing outbound and compare the exact tagged option struct/custom unmarshal path before changing importer acceptance. If a negative fixture passes, add a regression and investigate the source mismatch before claiming the version gate is correct.
+
+A successful native `check` validates configuration decoding/construction only. It does not prove remote reachability, authentication, TLS handshakes, UDP behavior, DNS correctness, endpoint lifecycle, or Proxyctl runtime compatibility.
