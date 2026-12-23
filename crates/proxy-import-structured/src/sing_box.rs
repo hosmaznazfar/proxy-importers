@@ -6317,6 +6317,16 @@ pub(super) fn valid_singbox_dns_profile_references(
             }
         }
     }
+
+    if let Some(providers) = root.get("certificate_providers").and_then(Value::as_array) {
+        for provider in providers {
+            if let Some(http_client_tag) = provider.get("http_client").and_then(Value::as_str) {
+                if !http_client_tags.contains(http_client_tag) {
+                    return false;
+                }
+            }
+        }
+    }
     let mut outbound_tags = std::collections::HashSet::<String>::new();
     let mut preferred_by_tags = std::collections::HashSet::<String>::new();
     if let Some(outbounds) = root.get("outbounds").and_then(Value::as_array) {
@@ -6442,6 +6452,15 @@ pub(super) fn valid_singbox_dns_profile_references(
                 if let Some(provider) = tls.get("certificate_provider").and_then(Value::as_str) {
                     if !certificate_provider_tags.contains(provider) {
                         return false;
+                    }
+                }
+                if let Some(provider) = tls.get("certificate_provider").and_then(Value::as_object) {
+                    if let Some(http_client_tag) =
+                        provider.get("http_client").and_then(Value::as_str)
+                    {
+                        if !http_client_tags.contains(http_client_tag) {
+                            return false;
+                        }
                     }
                 }
                 if let Some(handshake) = tls
@@ -9349,6 +9368,35 @@ mod singbox_tls_schema_tests {
             }]
         });
         assert!(valid_singbox_dns_profile_references(&reality_references, v14));
+
+        let inline_provider_http_client = serde_json::json!({
+            "http_clients":[{"type":"http","tag":"acme-client","server":"client.fixture.invalid","server_port":443}],
+            "inbounds":[{
+                "type":"http","tag":"http-in",
+                "tls":{"certificate_provider":{
+                    "type":"acme","domain":"example.org","http_client":"acme-client"
+                }}
+            }]
+        });
+        assert!(valid_singbox_dns_profile_references(&inline_provider_http_client, v14));
+
+        let missing_provider_http_client = serde_json::json!({
+            "inbounds":[{
+                "type":"http","tag":"http-in",
+                "tls":{"certificate_provider":{
+                    "type":"acme","domain":"example.org","http_client":"missing"
+                }}
+            }]
+        });
+        assert!(!valid_singbox_dns_profile_references(&missing_provider_http_client, v14));
+
+        let root_provider_http_client = serde_json::json!({
+            "http_clients":[{"type":"http","tag":"acme-client","server":"client.fixture.invalid","server_port":443}],
+            "certificate_providers":[{
+                "type":"acme","tag":"shared-acme","domain":"example.org","http_client":"acme-client"
+            }]
+        });
+        assert!(valid_singbox_dns_profile_references(&root_provider_http_client, v14));
 
         let default_provider_tag = serde_json::json!({
             "certificate_providers":[{"type":"tailscale"}],
