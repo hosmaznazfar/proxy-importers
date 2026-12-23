@@ -128,6 +128,14 @@ fn valid_go_duration(value: Option<&Value>) -> bool {
     value.is_none_or(|value| value.as_str().is_some_and(valid_go_duration_text))
 }
 
+fn valid_nonnegative_go_duration(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| {
+        value
+            .as_str()
+            .is_some_and(|duration| !duration.starts_with('-') && valid_go_duration_text(duration))
+    })
+}
+
 fn valid_singbox_tls_enum(value: Option<&Value>, allowed: &[&str]) -> bool {
     value.is_none_or(|value| {
         value
@@ -7715,9 +7723,9 @@ fn valid_singbox_tuic_inbound(value: &Value, version: SingBoxVersion) -> bool {
             value.get("congestion_control"),
             &["", "cubic", "new_reno", "bbr"],
         )
-        && valid_go_duration(value.get("auth_timeout"))
+        && valid_nonnegative_go_duration(value.get("auth_timeout"))
         && optional_bool(value.get("zero_rtt_handshake"))
-        && valid_go_duration(value.get("heartbeat"))
+        && valid_nonnegative_go_duration(value.get("heartbeat"))
         && valid_singbox_inbound_tls_container(value.get("tls"), version)
         && singbox_inbound_tls_options(value.get("tls"))
             .and_then(|tls| tls.get("enabled"))
