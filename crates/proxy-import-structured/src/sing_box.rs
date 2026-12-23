@@ -4018,6 +4018,8 @@ fn valid_singbox_tun_inbound(value: &Value, version: SingBoxVersion) -> bool {
         || !valid_singbox_tls_enum(value.get("stack"), if version == SingBoxVersion::V1_14_10 { &["", "system", "gvisor", "mixed"][..] } else { &["", "system", "gvisor", "mixed", "go"][..] })
         || (version == SingBoxVersion::V1_14_10 && value.get("multi_queue").is_some())
         || !optional_bool(value.get("multi_queue"))
+        || (value.get("multi_queue").and_then(Value::as_bool) == Some(true)
+            && !matches!(value.get("stack").and_then(Value::as_str).unwrap_or(""), "" | "go"))
         || !valid_singbox_tun_platform(value.get("platform"))
         || ["inet4_address", "inet6_address", "inet4_route_address", "inet6_route_address",
             "inet4_route_exclude_address", "inet6_route_exclude_address"]
@@ -9274,7 +9276,8 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"tun","exclude_uid_range":"1000:"}),
             serde_json::json!({"type":"tun","include_mac_address":"not-a-mac"}),
             serde_json::json!({"type":"tun","gso":true}),
-            serde_json::json!({"type":"tun","unknown":true})
+            serde_json::json!({"type":"tun","unknown":true}),
+            serde_json::json!({"type":"tun","multi_queue":true,"stack":"gvisor"})
         ] {
             assert!(!valid_singbox_inbound(&invalid, v14), "invalid TUN accepted: {invalid}");
         }
