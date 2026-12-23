@@ -3017,6 +3017,7 @@ fn parse_singbox_transport(value: Option<&Value>, protocol: Protocol) -> Option<
     Some(entries)
 }
 
+#[cfg(test)]
 pub(super) fn parse_singbox(v: &Value) -> Option<ProxyNode> {
     parse_singbox_with_version(v, SingBoxVersion::V1_14_10)
 }
@@ -4238,7 +4239,7 @@ pub(super) fn valid_singbox_acme_certificate_provider(
             value.get("key_type"),
             &["", "ed25519", "p256", "p384", "rsa2048", "rsa4096"],
         )
-        || !valid_singbox_http_client_options(value.get("http_client"), SingBoxVersion::V1_14_10))
+        || !valid_singbox_http_client_options(value.get("http_client"), version))
 }
 
 fn valid_singbox_acme_domains(value: Option<&Value>) -> bool {
