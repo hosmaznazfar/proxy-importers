@@ -7584,12 +7584,7 @@ fn valid_singbox_naive_inbound(value: &Value, version: SingBoxVersion) -> bool {
         value,
         &["users", "network", "quic_congestion_control", "tls"],
     ) || !valid_singbox_required_auth_users(value.get("users"))
-        || !value.get("network").is_none_or(|network| {
-            network.is_null()
-                || network
-                    .as_str()
-                    .is_some_and(|network| ["", "tcp", "udp"].contains(&network))
-        })
+        || !valid_singbox_network_list(value.get("network"))
         || !valid_singbox_tls_enum(
             value.get("quic_congestion_control"),
             &["", "bbr", "cubic", "reno"],
@@ -7598,10 +7593,17 @@ fn valid_singbox_naive_inbound(value: &Value, version: SingBoxVersion) -> bool {
     {
         return false;
     }
-    let uses_udp = value
-        .get("network")
-        .and_then(Value::as_str)
-        .is_none_or(|network| network.is_empty() || network == "udp");
+    let uses_udp = match value.get("network") {
+        None | Some(Value::Null) => true,
+        Some(Value::String(network)) => network.is_empty() || network == "udp",
+        Some(Value::Array(networks)) => {
+            networks.is_empty()
+                || networks
+                    .iter()
+                    .any(|network| network.as_str() == Some("udp"))
+        }
+        _ => false,
+    };
     !uses_udp
         || singbox_inbound_tls_options(value.get("tls"))
             .and_then(|tls| tls.get("enabled"))
