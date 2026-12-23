@@ -6386,7 +6386,7 @@ fn valid_singbox_server_options(value: &Value, require_address: bool) -> bool {
         && value.get("server_port").is_none_or(|port| {
             port.is_null() || port.as_u64().is_some_and(|port| port <= u16::MAX as u64)
         })
-        && if require_address {
+        && (if require_address {
             value
                 .get("server")
                 .and_then(Value::as_str)
@@ -6409,7 +6409,7 @@ fn valid_singbox_server_options(value: &Value, require_address: bool) -> bool {
             } else {
                 valid_singbox_server(server) && port > 0
             }
-        }
+        })
 }
 
 fn valid_singbox_trojan_fallback_for_alpn(value: Option<&Value>) -> bool {
@@ -6884,7 +6884,7 @@ pub(super) fn valid_singbox_dns_profile_references(
                     }
                 }
             }
-            if let Some(tls) = inbound.get("tls").and_then(Value::as_object) {
+            if let Some(tls) = singbox_inbound_tls_options(inbound.get("tls")) {
                 if let Some(provider) = tls.get("certificate_provider").and_then(Value::as_str) {
                     if !certificate_provider_tags.contains(provider) {
                         return false;
