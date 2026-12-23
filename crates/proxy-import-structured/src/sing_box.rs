@@ -11849,16 +11849,25 @@ mod singbox_tls_schema_tests {
     }
 
     #[test]
-    fn singbox_quic_transport_accepts_only_its_empty_option_schema() {
+    fn singbox_quic_transport_requires_tls_and_accepts_only_empty_options() {
         for protocol in ["vless", "vmess"] {
             let valid = serde_json::json!({
                 "type": protocol,
                 "server": "quic-transport.fixture.invalid",
                 "server_port": 443,
                 "uuid": "synthetic-quic-transport",
+                "tls": {"enabled": true},
                 "transport": {"type": "quic"}
             });
             assert!(parse_singbox(&valid).is_some(), "{protocol}");
+
+            let mut missing_tls = valid.clone();
+            missing_tls.as_object_mut().unwrap().remove("tls");
+            assert!(
+                parse_singbox(&missing_tls).is_none(),
+                "{protocol} QUIC transport without TLS"
+            );
+
             let mut invalid = valid;
             invalid["transport"]["path"] = Value::String("/extra".into());
             assert!(
