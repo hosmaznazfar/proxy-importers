@@ -55,6 +55,13 @@ The initial audit found a regression test accepting `certificate_sha256` through
 - Add a version-gated parser rule and positive/negative tests for host-address and prefix forms. Do not widen 1.14 acceptance just because 1.15 accepts prefixes.
 - The 1.15 TLS custom unmarshaller retains legacy `record_fragment` input and merges it into `fragment = record`; it rejects simultaneous active `fragment` and `record_fragment` values. It also accepts legacy boolean `fragment` values, mapping true to `segment`.
 
+### Shared dialer options: bind-address schema split
+
+The pinned `option/outbound.go` definitions confirm a concrete version difference:
+- v1.14.10 declares `inet4_bind_address` and `inet6_bind_address` as `*badoption.Addr`. The pinned `badoption.Addr.UnmarshalJSON` parses a JSON string with `netip.ParseAddr`, so CIDR prefixes are rejected.
+- v1.15.0-beta.4 changes both fields to `*BindAddress`. Its text decoder accepts either an IP address or a CIDR prefix; single-IP prefixes normalize to an address and wider prefixes are masked.
+
+The importer now applies version-sensitive recursive validation to these two keys throughout profile objects: 1.14 accepts IP-address strings only; 1.15 accepts IP-address or valid CIDR strings. Non-string and malformed values fail closed, and explicit JSON null remains valid for the optional pointer fields. Added positive/negative version-boundary regression coverage. Maintainer verification is pending.
 ### Endpoint and profile-level additions
 
 - v1.14.10 already has endpoint-oriented OpenVPN, OpenConnect, WireGuard and Tailscale schemas in the audited source files. Endpoint objects are profile data, not standalone `ProxyNode` records.
@@ -101,7 +108,7 @@ The initial audit found a regression test accepting `certificate_sha256` through
 - [x] Shared/version-specific feature topology, explicit versioned parse API, importer adapter and distinct per-version registry IDs (maintainer verification pending).
 - [ ] 1.14.10 TLS schema independently validated (initial certificate pin and fragment version gates implemented; maintainer verification pending).
 - [ ] 1.15.0-beta.4 TLS schema independently validated (initial certificate pin and fragment version gates implemented; maintainer verification pending).
-- [ ] Version-gated dialer address schema.
+- [x] Version-gated dialer bind-address schema (implementation and regression committed; maintainer verification pending).
 - [ ] Endpoint/profile schema inventory and diagnostics.
 - [ ] Complete outbound registry disposition per version.
 - [ ] Positive/negative fixtures for each version.
