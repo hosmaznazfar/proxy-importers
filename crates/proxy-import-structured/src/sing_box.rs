@@ -9522,6 +9522,7 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"tun","exclude_uid_range":"1000:"}),
             serde_json::json!({"type":"tun","include_mac_address":"not-a-mac"}),
             serde_json::json!({"type":"tun","gso":true}),
+            serde_json::json!({"type":"tun","domain_strategy":"as_is"}),
             serde_json::json!({"type":"tun","unknown":true}),
             serde_json::json!({"type":"tun","multi_queue":true,"stack":"gvisor"})
         ] {
