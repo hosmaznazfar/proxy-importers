@@ -6364,6 +6364,8 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"action":"route-options","timeout":"0s"}),
             serde_json::json!({"action":"route","timeout":"tomorrow"}),
             serde_json::json!({"ip_version":7}), serde_json::json!({"port":65536}),
+            serde_json::json!({"query_type":"NOT_A_DNS_TYPE"}),
+            serde_json::json!({"response_rcode":"BADVERS"}),
             serde_json::json!({"match_response":""})
         ] {
             assert!(!valid_singbox_dns_rule(&invalid, v14, 0), "invalid rule accepted: {invalid}");
@@ -6380,6 +6382,8 @@ mod singbox_tls_schema_tests {
         assert!(valid_singbox_dns_rule(&beta_cidr, v15, 0));
         assert!(valid_singbox_dns_rule(&serde_json::json!({"user_id":[1000,1001]}), v14, 0));
         assert!(!valid_singbox_dns_rule(&serde_json::json!({"user_id":[1000,2147483648i64]}), v14, 0));
+        assert!(valid_singbox_dns_rule(&serde_json::json!({"response_rcode":"DSOTYPENI","match_response":true}), v14, 0));
+        assert!(valid_singbox_dns_rule(&serde_json::json!({"response_rcode":"NOTIMPL","match_response":true}), v14, 0));
         let beta_protocol = serde_json::json!({"protocol":"wireguard"});
         assert!(!valid_singbox_dns_rule(&beta_protocol, v14, 0));
         assert!(valid_singbox_dns_rule(&beta_protocol, v15, 0));
