@@ -749,13 +749,22 @@ impl SingBoxJsonImporter {
     pub const fn new(version: SingBoxVersion) -> Self {
         Self { version }
     }
+
+    /// Stable, version-specific registry identity so multiple core targets can
+    /// coexist in one importer registry without ID collisions.
+    const fn importer_id(&self) -> &'static str {
+        match self.version {
+            SingBoxVersion::V1_14_10 => "sing-box-json-v1-14",
+            SingBoxVersion::V1_15_0Beta4 => "sing-box-json-v1-15",
+        }
+    }
 }
 
 #[cfg(feature = "sing-box-core")]
 impl Importer for SingBoxJsonImporter {
     fn metadata(&self) -> ImporterMetadata {
         ImporterMetadata {
-            id: "sing-box-json".into(),
+            id: self.importer_id().into(),
             display_name: "sing-box JSON".into(),
             version: env!("CARGO_PKG_VERSION").into(),
             extensions: vec!["json".into()],
@@ -777,7 +786,7 @@ impl Importer for SingBoxJsonImporter {
                 || text.contains("\"dns\"")
                 || text.contains("experimental"))
         {
-            DetectionResult::probable("sing-box-json")
+            DetectionResult::probable(self.importer_id())
         } else {
             DetectionResult::none()
         }
@@ -819,7 +828,7 @@ impl Importer for SingBoxJsonImporter {
             })?;
         let mut document = ImportDocument {
             source: Some(proxy_import_model::ImportSource {
-                importer_id: "sing-box-json".into(),
+                importer_id: self.importer_id().into(),
                 format: "sing-box".into(),
                 format_version: None,
                 display_name: input.name.map(str::to_owned),
@@ -870,7 +879,7 @@ impl Importer for SingBoxJsonImporter {
         }
         document.report.imported_entries = document.nodes.len();
         document.report.rejected_entries = document.report.skipped.len();
-        report_nodes(&document.nodes, &mut document.report, "sing-box-json");
+        report_nodes(&document.nodes, &mut document.report, self.importer_id());
         Ok(document)
     }
 }
