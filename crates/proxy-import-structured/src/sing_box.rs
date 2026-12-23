@@ -15283,6 +15283,176 @@ mod singbox_tls_schema_tests {
     }
 
     #[test]
+    fn singbox_core_proxy_outbound_schemas_are_strict() {
+        let v14 = SingBoxVersion::V1_14_10;
+        let v15 = SingBoxVersion::V1_15_0Beta4;
+
+        let vless = serde_json::json!({
+            "type":"vless","tag":"vless","server":"edge.fixture.invalid","server_port":443,
+            "uuid":"synthetic-vless","flow":"xtls-rprx-vision","network":["tcp","udp"],
+            "tls":{"enabled":true,"server_name":"edge.fixture.invalid"},
+            "packet_encoding":"xudp"
+        });
+        assert!(valid_singbox_core_proxy_outbound(&vless, v14));
+        assert!(valid_singbox_core_proxy_outbound(&vless, v15));
+
+        let vmess = serde_json::json!({
+            "type":"vmess","tag":"vmess","server":"edge.fixture.invalid","server_port":443,
+            "uuid":"synthetic-vmess","security":"auto","alter_id":0,
+            "global_padding":true,"authenticated_length":true,"network":"tcp",
+            "tls":{"enabled":true},
+            "packet_encoding":"packetaddr",
+            "multiplex":{
+                "enabled":true,"protocol":"h2mux","max_connections":4,
+                "min_streams":8,"max_streams":32,"padding":true,
+                "brutal":{"enabled":true,"up_mbps":10,"down_mbps":10}
+            },
+            "transport":{"type":"ws","path":"/vmess","max_early_data":2048,
+                         "early_data_header_name":"Sec-WebSocket-Protocol"}
+        });
+        assert!(valid_singbox_core_proxy_outbound(&vmess, v14));
+        assert!(valid_singbox_core_proxy_outbound(&vmess, v15));
+
+        let trojan = serde_json::json!({
+            "type":"trojan","tag":"trojan","server":"edge.fixture.invalid","server_port":443,
+            "password":"","network":["tcp","udp"],"tls":{"enabled":true},
+            "transport":{"type":"grpc","service_name":"fixture"},
+            "multiplex":{"enabled":true,"protocol":"smux"}
+        });
+        assert!(valid_singbox_core_proxy_outbound(&trojan, v14));
+        assert!(valid_singbox_core_proxy_outbound(&trojan, v15));
+
+        let shadowsocks = serde_json::json!({
+            "type":"shadowsocks","tag":"ss","server":"edge.fixture.invalid","server_port":8388,
+            "method":"aes-256-gcm","password":"fixture-password",
+            "plugin":"obfs-local","plugin_opts":"obfs=http",
+            "network":"udp","udp_over_tcp":{"enabled":true,"version":2},
+            "multiplex":{"enabled":true}
+        });
+        assert!(valid_singbox_core_proxy_outbound(&shadowsocks, v14));
+        assert!(valid_singbox_core_proxy_outbound(&shadowsocks, v15));
+
+        let shadowsocks_2022 = serde_json::json!({
+            "type":"shadowsocks","server":"edge.fixture.invalid","server_port":8388,
+            "method":"2022-blake3-aes-128-gcm","password":"AQEBAQEBAQEBAQEBAQEBAQ=="
+        });
+        assert!(valid_singbox_core_proxy_outbound(&shadowsocks_2022, v14));
+
+        let shadowsocks_none = serde_json::json!({
+            "type":"shadowsocks","server":"edge.fixture.invalid","server_port":8388,
+            "method":"none"
+        });
+        assert!(valid_singbox_core_proxy_outbound(&shadowsocks_none, v14));
+    }
+
+    #[test]
+    fn singbox_core_proxy_outbound_invalid_fields_and_constructor_constraints_are_rejected() {
+        let v14 = SingBoxVersion::V1_14_10;
+        let v15 = SingBoxVersion::V1_15_0Beta4;
+
+        let mut invalid = vec![
+            serde_json::json!({
+                "type":"vless","server":"edge.fixture.invalid","server_port":443,
+                "uuid":"vless","unknown":true
+            }),
+            serde_json::json!({
+                "type":"vless","server":"edge.fixture.invalid","server_port":443,
+                "uuid":"vless","flow":"unknown"
+            }),
+            serde_json::json!({
+                "type":"vless","server":"edge.fixture.invalid","server_port":443,
+                "uuid":"vless","flow":"xtls-rprx-vision"
+            }),
+            serde_json::json!({
+                "type":"vless","server":"edge.fixture.invalid","server_port":443,
+                "uuid":"vless","flow":"xtls-rprx-vision","tls":{"enabled":true},
+                "transport":{"type":"ws"}
+            }),
+            serde_json::json!({
+                "type":"vless","server":"edge.fixture.invalid","server_port":443,
+                "uuid":"vless","packet_encoding":"unknown"
+            }),
+            serde_json::json!({
+                "type":"vless","server":"edge.fixture.invalid","server_port":443,
+                "uuid":"vless","transport":{"type":"quic"}
+            }),
+            serde_json::json!({
+                "type":"vmess","server":"edge.fixture.invalid","server_port":443,
+                "uuid":"vmess","security":"unknown"
+            }),
+            serde_json::json!({
+                "type":"vmess","server":"edge.fixture.invalid","server_port":443,
+                "uuid":"vmess","alter_id":"1"
+            }),
+            serde_json::json!({
+                "type":"vmess","server":"edge.fixture.invalid","server_port":443,
+                "uuid":"vmess","authenticated_length":"true"
+            }),
+            serde_json::json!({
+                "type":"vmess","server":"edge.fixture.invalid","server_port":443,
+                "uuid":"vmess","packet_encoding":"unknown"
+            }),
+            serde_json::json!({
+                "type":"trojan","server":"edge.fixture.invalid","server_port":443,
+                "password":1
+            }),
+            serde_json::json!({
+                "type":"trojan","server":"edge.fixture.invalid","server_port":0,
+                "password":"secret"
+            }),
+            serde_json::json!({
+                "type":"shadowsocks","server":"edge.fixture.invalid","server_port":8388,
+                "method":"unknown","password":"secret"
+            }),
+            serde_json::json!({
+                "type":"shadowsocks","server":"edge.fixture.invalid","server_port":8388,
+                "method":"aes-256-gcm"
+            }),
+            serde_json::json!({
+                "type":"shadowsocks","server":"edge.fixture.invalid","server_port":8388,
+                "method":"2022-blake3-aes-128-gcm","password":"short"
+            }),
+            serde_json::json!({
+                "type":"shadowsocks","server":"edge.fixture.invalid","server_port":8388,
+                "method":"aes-256-gcm","password":"secret",
+                "udp_over_tcp":{"enabled":true,"version":3}
+            }),
+            serde_json::json!({
+                "type":"shadowsocks","server":"edge.fixture.invalid","server_port":8388,
+                "method":"aes-256-gcm","password":"secret",
+                "multiplex":{"enabled":true,"unknown":true}
+            }),
+            serde_json::json!({
+                "type":"vmess","server":"edge.fixture.invalid","server_port":443,
+                "uuid":"vmess","multiplex":{"enabled":true,
+                    "brutal":{"enabled":true,"up_mbps":0,"down_mbps":10}}
+            }),
+        ];
+        for value in invalid.drain(..) {
+            assert!(
+                !valid_singbox_core_proxy_outbound(&value, v14),
+                "invalid outbound accepted: {value}"
+            );
+        }
+
+        let quic_without_tls = serde_json::json!({
+            "type":"vmess","server":"edge.fixture.invalid","server_port":443,
+            "uuid":"vmess","transport":{"type":"quic"}
+        });
+        assert!(!valid_singbox_core_proxy_outbound(&quic_without_tls, v14));
+
+        let beta_certificate_pin = serde_json::json!({
+            "type":"vless","server":"edge.fixture.invalid","server_port":443,
+            "uuid":"vless","tls":{
+                "enabled":true,
+                "certificate_sha256":["AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="]
+            }
+        });
+        assert!(!valid_singbox_core_proxy_outbound(&beta_certificate_pin, v14));
+        assert!(valid_singbox_core_proxy_outbound(&beta_certificate_pin, v15));
+    }
+
+    #[test]
     fn singbox_outbound_groups_and_common_dialer_references_are_validated() {
         let v14 = SingBoxVersion::V1_14_10;
         let v15 = SingBoxVersion::V1_15_0Beta4;
