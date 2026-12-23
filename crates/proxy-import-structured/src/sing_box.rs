@@ -7358,24 +7358,54 @@ fn singbox_inbound_tls_options(value: Option<&Value>) -> Option<&Value> {
     }
 }
 
+fn singbox_vmess_uuid_bytes(value: &str) -> Option<[u8; 16]> {
+    let value = value.strip_prefix("urn:uuid:").unwrap_or(value);
+    let value = if value.starts_with('{') && value.ends_with('}') {
+        &value[1..value.len().checked_sub(1)?]
+    } else {
+        value
+    };
+    let compact = if value.len() == 36 {
+        let bytes = value.as_bytes();
+        if [8, 13, 18, 23].into_iter().any(|index| bytes[index] != b'-') {
+            return None;
+        }
+        value.chars().filter(|character| *character != '-').collect::<String>()
+    } else {
+        value.to_owned()
+    };
+    if compact.len() != 32 || !compact.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return None;
+    }
+    let mut uuid = [0u8; 16];
+    for (index, pair) in compact.as_bytes().chunks_exact(2).enumerate() {
+        uuid[index] = u8::from_str_radix(std::str::from_utf8(pair).ok()?, 16).ok()?;
+    }
+    Some(uuid)
+}
+
 fn valid_singbox_vmess_users(value: Option<&Value>) -> bool {
-    value.is_none_or(|users| {
-        users.is_null()
-            || users.as_array().is_some_and(|users| {
-                let mut user_ids = std::collections::HashSet::new();
-                users.iter().all(|user| {
-                    if !has_only_keys(user, &["name", "uuid", "alterId"])
-                        || !optional_string(user.get("name"))
-                        || !user.get("uuid").is_some_and(Value::is_string)
-                    {
-                        return false;
-                    }
-                    let uuid = user.get("uuid").and_then(Value::as_str).unwrap_or("");
-                    user_ids.insert(uuid.to_owned())
-                        && user.get("alterId").is_none_or(|alter_id| {
-                            alter_id.is_null() || alter_id.as_i64().is_some()
-                        })
-                })
+    let Some(users) = value.and_then(Value::as_array) else {
+        return false;
+    };
+    if users.is_empty() {
+        return false;
+    }
+    let mut user_ids = std::collections::HashSet::new();
+    users.iter().all(|user| {
+        if !has_only_keys(user, &["name", "uuid", "alterId"])
+            || !optional_string(user.get("name"))
+        {
+            return false;
+        }
+        let Some(uuid) = user.get("uuid").and_then(Value::as_str)
+            .and_then(singbox_vmess_uuid_bytes)
+        else {
+            return false;
+        };
+        user_ids.insert(uuid)
+            && user.get("alterId").is_none_or(|alter_id| {
+                alter_id.is_null() || alter_id.as_i64().is_some_and(|alter_id| alter_id >= 0)
             })
     })
 }
@@ -7389,22 +7419,15 @@ fn valid_singbox_vmess_inbound(value: &Value, version: SingBoxVersion) -> bool {
 }
 
 fn valid_singbox_trojan_users(value: Option<&Value>) -> bool {
-    value.is_none_or(|users| {
-        users.is_null()
-            || users.as_array().is_some_and(|users| {
-                let mut passwords = std::collections::HashSet::new();
-                users.iter().all(|user| {
-                    if !has_only_keys(user, &["name", "password"])
-                        || !optional_string(user.get("name"))
-                        || !optional_string(user.get("password"))
-                    {
-                        return false;
-                    }
-                    let password = user.get("password").and_then(Value::as_str).unwrap_or("");
-                    passwords.insert(password.to_owned())
-                })
-            })
-    })
+    let Some(users) = value.and_then(Value::as_array) else {
+        return false;
+    };
+    !users.is_empty()
+        && users.iter().all(|user| {
+            has_only_keys(user, &["name", "password"])
+                && optional_string(user.get("name"))
+                && user.get("password").is_some_and(Value::is_string)
+        })
 }
 
 fn valid_singbox_server_options(value: &Value, require_address: bool) -> bool {
@@ -10924,9 +10947,15 @@ mod singbox_tls_schema_tests {
                 "multiplex":{"enabled":true,"padding":true},
                 "transport":{"type":"ws","path":"/vmess"}
             }),
-            serde_json::json!({"type":"vmess","tls":{"enabled":true}}),
-            serde_json::json!({"type":"vmess","users":null,"tls":{}}),
-            serde_json::json!({"type":"vmess","users":[{"uuid":"","alterId":-1}]}),
+            serde_json::json!({
+                "type":"vmess",
+                "users":[{"uuid":"urn:uuid:33333333-3333-4333-8333-333333333333"}],
+                "tls":{"enabled":true}
+            }),
+            serde_json::json!({
+                "type":"vmess",
+                "users":[{"uuid":"{44444444-4444-4444-8444-444444444444}"}]
+            }),
         ] {
             assert!(
                 valid_singbox_inbound(&valid, v14),
@@ -10935,14 +10964,20 @@ mod singbox_tls_schema_tests {
         }
 
         for invalid in [
+            serde_json::json!({"type":"vmess"}),
+            serde_json::json!({"type":"vmess","users":null}),
+            serde_json::json!({"type":"vmess","users":[]}),
             serde_json::json!({"type":"vmess","users":[{"name":"alice"}]}),
             serde_json::json!({"type":"vmess","users":[{"uuid":123}]}),
+            serde_json::json!({"type":"vmess","users":[{"uuid":"","alterId":0}]}),
+            serde_json::json!({"type":"vmess","users":[{"uuid":"not-a-uuid","alterId":0}]}),
+            serde_json::json!({"type":"vmess","users":[{"uuid":"55555555-5555-4555-8555-555555555555","alterId":-1}]}),
             serde_json::json!({"type":"vmess","users":[{"uuid":"uuid","alterId":"not-an-int"}]}),
             serde_json::json!({
                 "type":"vmess",
                 "users":[
-                    {"uuid":"same-id"},
-                    {"uuid":"same-id"}
+                    {"uuid":"66666666-6666-4666-8666-666666666666"},
+                    {"uuid":"66666666666646668666666666666666"}
                 ]
             }),
             serde_json::json!({"type":"vmess","tls":{"unknown":true}}),
@@ -11015,11 +11050,21 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"trojan","transport":{"type":"unknown"}}),
             serde_json::json!({"type":"trojan","multiplex":{"unknown":true}}),
             serde_json::json!({"type":"trojan","unknown":true}),
+            // The upstream authenticator groups password lists by username;
+            // the same password may be shared by different users.
             serde_json::json!({
                 "type":"trojan",
                 "users":[
                     {"name":"first","password":"same-password"},
                     {"name":"second","password":"same-password"}
+                ]
+            }),
+            // Multiple passwords for one username are also retained upstream.
+            serde_json::json!({
+                "type":"trojan",
+                "users":[
+                    {"name":"shared","password":"first-password"},
+                    {"name":"shared","password":"second-password"}
                 ]
             }),
         ] {
