@@ -4220,6 +4220,47 @@ mod tests {
 
     #[cfg(feature = "sing-box-1-14")]
     #[test]
+    fn singbox_114_rejects_naive_connection_rotation_interval() {
+        let input = r#"{"outbounds":[{"type":"naive","server":"naive-v114.fixture.invalid","server_port":443,"username":"synthetic-user","password":"synthetic-password","connection_rotation_interval":"30s"}]}"#;
+        let parsed =
+            parse_profile_detailed_with_singbox_version(input, SingBoxVersion::V1_14_10)
+                .unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
+    }
+
+    #[cfg(feature = "sing-box-1-15")]
+    #[test]
+    fn singbox_115_accepts_naive_connection_rotation_interval() {
+        let input = r#"{"outbounds":[{"type":"naive","server":"naive-v115.fixture.invalid","server_port":443,"username":"synthetic-user","password":"synthetic-password","connection_rotation_interval":"30s"}]}"#;
+        let parsed =
+            parse_profile_detailed_with_singbox_version(input, SingBoxVersion::V1_15_0Beta4)
+                .unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+    }
+
+    #[cfg(feature = "sing-box-1-14")]
+    #[test]
+    fn singbox_114_rejects_http_client_connection_rotation_interval() {
+        let input = r#"{"outbounds":[{"type":"vless","server":"http-client-v114.fixture.invalid","server_port":443,"uuid":"synthetic"}],"http_clients":[{"tag":"http-client","version":2,"connection_rotation_interval":"30s"}]}"#;
+        assert!(
+            parse_profile_detailed_with_singbox_version(input, SingBoxVersion::V1_14_10)
+                .is_err()
+        );
+    }
+
+    #[cfg(feature = "sing-box-1-15")]
+    #[test]
+    fn singbox_115_accepts_http_client_connection_rotation_interval() {
+        let input = r#"{"outbounds":[{"type":"vless","server":"http-client-v115.fixture.invalid","server_port":443,"uuid":"synthetic"}],"http_clients":[{"tag":"http-client","version":2,"connection_rotation_interval":"30s"}]}"#;
+        let parsed =
+            parse_profile_detailed_with_singbox_version(input, SingBoxVersion::V1_15_0Beta4)
+                .unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+    }
+
+    #[cfg(feature = "sing-box-1-14")]
+    #[test]
     fn singbox_114_bind_address_rejects_prefixes() {
         let input = r#"{"outbounds":[{"type":"vless","server":"bind-v114.fixture.invalid","server_port":443,"uuid":"synthetic","inet4_bind_address":"192.0.2.0/24"}]}"#;
         assert!(parse_profile_detailed_with_singbox_version(input, SingBoxVersion::V1_14_10)
