@@ -55,6 +55,10 @@ The initial audit found a regression test accepting `certificate_sha256` through
 - Add a version-gated parser rule and positive/negative tests for host-address and prefix forms. Do not widen 1.14 acceptance just because 1.15 accepts prefixes.
 - The 1.15 TLS custom unmarshaller retains legacy `record_fragment` input and merges it into `fragment = record`; it rejects simultaneous active `fragment` and `record_fragment` values. It also accepts legacy boolean `fragment` values, mapping true to `segment`.
 
+### HTTP client connection rotation option
+
+The pinned v1.15.0-beta.4 `option/naive.go` and `option/http.go` add `connection_rotation_interval` to Naive outbound options and shared HTTP client transport options. The same field is absent from the corresponding v1.14.10 structs. The importer now rejects the field under 1.14.10, validates it as a duration under beta4, and preserves it in the imported option data. Regression cases cover both Naive outbounds and shared HTTP clients under each isolated schema track. Maintainer verification is pending.
+
 ### Shared dialer options: bind-address schema split
 
 The pinned `option/outbound.go` definitions confirm a concrete version difference:
