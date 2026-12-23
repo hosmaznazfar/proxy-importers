@@ -10491,7 +10491,7 @@ mod singbox_tls_schema_tests {
             0
         ), "source_ip_cidr scalar should be valid");
         assert!(valid_singbox_dns_rule(
-            &serde_json::json!({"ip_cidr":"2001:db8::/32"}),
+            &serde_json::json!({"ip_cidr":"2001:db8::/32","match_response":true}),
             v14,
             0
         ), "ip_cidr scalar should be valid");
@@ -10501,7 +10501,7 @@ mod singbox_tls_schema_tests {
             0
         ), "open-ended port_range values should be valid");
         assert!(valid_singbox_dns_rule(
-            &serde_json::json!({"source_ip_cidr":"192.0.2.1","ip_cidr":"2001:db8::/32","port_range":["1000:2000",":3000","4000:"]}),
+            &serde_json::json!({"source_ip_cidr":"192.0.2.1","ip_cidr":"2001:db8::/32","match_response":true,"port_range":["1000:2000",":3000","4000:"]}),
             v14,
             0
         ));
