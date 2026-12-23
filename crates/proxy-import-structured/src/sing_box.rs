@@ -11048,6 +11048,9 @@ mod singbox_tls_schema_tests {
                 }
             }),
             serde_json::json!({"type":"shadowsocks","method":"none"}),
+            // The upstream constructor ignores the optional top-level password
+            // for the unauthenticated none method.
+
             serde_json::json!({
                 "type":"shadowsocks",
                 "method":"2022-blake3-chacha20-poly1305",
@@ -11056,6 +11059,14 @@ mod singbox_tls_schema_tests {
             serde_json::json!({
                 "type":"shadowsocks",
                 "method":"aes-128-gcm",
+                "users":[{"name":"alice","password":"user-password"}]
+            }),
+            // AEAD multi-user mode takes each user's password; the top-level
+            // password remains accepted by the options struct and is ignored.
+            serde_json::json!({
+                "type":"shadowsocks",
+                "method":"aes-128-gcm",
+                "password":"ignored",
                 "users":[{"name":"alice","password":"user-password"}]
             }),
             // User names are labels, not identity keys; upstream indexes users by
@@ -11097,6 +11108,7 @@ mod singbox_tls_schema_tests {
             serde_json::json!({
                 "type":"shadowsocks",
                 "method":"aes-256-gcm",
+                "password":"ignored",
                 "managed":true
             }),
         ] {
@@ -11128,10 +11140,7 @@ mod singbox_tls_schema_tests {
             }),
             serde_json::json!({"type":"shadowsocks","method":"aes-256-gcm"}),
             serde_json::json!({"type":"shadowsocks","method":"none","password":"ignored"}),
-            serde_json::json!({
-                "type":"shadowsocks","method":"aes-256-gcm",
-                "password":"ignored","users":[{"password":"user-password"}]
-            }),
+
             serde_json::json!({
                 "type":"shadowsocks","method":"none",
                 "users":[{"password":"user-password"}]
