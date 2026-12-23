@@ -3890,6 +3890,34 @@ fn valid_go_base0_uint32(value: &str) -> bool {
     saw_digit && !previous_underscore && u32::from_str_radix(&normalized, radix).is_ok()
 }
 
+fn valid_singbox_mac_values(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| match value {
+        Value::Null => true,
+        Value::String(text) => {
+            let parts = if text.contains(':') || text.contains('-') {
+                text.split([':', '-']).collect::<Vec<_>>()
+            } else if text.contains('.') {
+                text.split('.').collect::<Vec<_>>()
+            } else {
+                return false;
+            };
+            (parts.len() == 6 || parts.len() == 8)
+                && parts.iter().all(|part| {
+                    part.len() == 2 && part.bytes().all(|byte| byte.is_ascii_hexdigit())
+                })
+                || (parts.len() == 3 && parts.iter().all(|part| {
+                    part.len() == 4 && part.bytes().all(|byte| byte.is_ascii_hexdigit())
+                }))
+        }
+        Value::Array(values) => values.iter().all(|item| {
+            item.as_str().is_some_and(|text| {
+                valid_singbox_mac_values(Some(&Value::String(text.to_owned())))
+            })
+        }),
+        _ => false,
+    })
+}
+
 fn valid_singbox_tun_platform(value: Option<&Value>) -> bool {
     value.is_none_or(|value| {
         if value.is_null() {
@@ -3946,8 +3974,10 @@ fn valid_singbox_tun_inbound(value: &Value, version: SingBoxVersion) -> bool {
         || !valid_singbox_listable_prefix_values(value.get("route_exclude_address"))
         || !valid_singbox_listable_string_values(value.get("route_exclude_address_set"))
         || ["include_interface", "exclude_interface", "include_uid_range", "exclude_uid_range",
-            "include_package", "exclude_package", "include_mac_address", "exclude_mac_address"]
+            "include_package", "exclude_package"]
             .iter().any(|key| !valid_singbox_listable_string_values(value.get(*key)))
+        || !valid_singbox_mac_values(value.get("include_mac_address"))
+        || !valid_singbox_mac_values(value.get("exclude_mac_address"))
         || !valid_singbox_listable_u32_values(value.get("include_uid"))
         || !valid_singbox_listable_u32_values(value.get("exclude_uid"))
         || !valid_singbox_listable_i64_values(value.get("include_android_user"))
@@ -4019,15 +4049,23 @@ fn valid_singbox_tailcat_inbound(value: &Value, version: SingBoxVersion) -> bool
                 && valid_key(user.get("public_key"))
         }))
     });
+    let valid_derp_server = |server: &Value| {
+        has_only_keys(server, &["server", "server_port", "stun_port", "tls"])
+            && server.get("server").and_then(Value::as_str).is_some_and(valid_singbox_server)
+            && ["server_port", "stun_port"].iter().all(|key| {
+                server.get(*key).is_none_or(|port| port.is_null() || port.as_u64().is_some_and(|port| port <= u16::MAX as u64))
+            })
+            && valid_singbox_http_client_tls(None, server.get("tls"), version)
+    };
+    let derp_servers_nonempty = value.get("derp_servers").is_some_and(|servers| match servers {
+        Value::Object(_) => true,
+        Value::Array(servers) => !servers.is_empty(),
+        _ => false,
+    });
     let derp_servers_valid = value.get("derp_servers").is_none_or(|servers| {
         servers.is_null() || match servers {
-            Value::String(_) => false,
-            Value::Array(servers) => servers.iter().all(|server| {
-                has_only_keys(server, &["server", "server_port", "stun_port", "tls"])
-                    && server.get("server").and_then(Value::as_str).is_some_and(|server| valid_singbox_server(server))
-                    && ["server_port", "stun_port"].iter().all(|key| server.get(*key).is_none_or(|port| port.is_null() || port.as_u64().is_some_and(|port| port <= u16::MAX as u64)))
-                    && valid_singbox_http_client_tls(None, server.get("tls"), version)
-            }),
+            Value::Object(_) => valid_derp_server(servers),
+            Value::Array(servers) => servers.iter().all(valid_derp_server),
             _ => false,
         }
     });
@@ -4049,9 +4087,8 @@ fn valid_singbox_tailcat_inbound(value: &Value, version: SingBoxVersion) -> bool
         && valid_singbox_http_client_options(value.get("http_client"), version)
         && valid_singbox_dial_fields_for_version(value, version)
         && valid_singbox_versioned_bind_addresses(value, version)
-        && (value.get("derp_servers").and_then(Value::as_array).is_some_and(|servers| !servers.is_empty())
-            || value.get("derp_region").and_then(Value::as_i64).is_some_and(|region| region > 0))
-        && !(value.get("derp_servers").and_then(Value::as_array).is_some_and(|servers| !servers.is_empty())
+        && (derp_servers_nonempty || value.get("derp_region").and_then(Value::as_i64).is_some_and(|region| region > 0))
+        && !(derp_servers_nonempty
             && (value.get("derp_region").and_then(Value::as_i64).unwrap_or(0) != 0
                 || value.get("derp_map_url").and_then(Value::as_str).is_some_and(|url| !url.is_empty())
                 || value.get("http_client").is_some_and(|client| !client.is_null())))
