@@ -9502,6 +9502,14 @@ mod singbox_tls_schema_tests {
         });
         assert!(!valid_singbox_inbound(&tailcat, v14));
         assert!(valid_singbox_inbound(&tailcat, v15));
+        assert!(valid_singbox_inbound(
+            &serde_json::json!({
+                "type":"tailcat",
+                "private_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+                "derp_servers":"derp.example.invalid"
+            }),
+            v15
+        ));
         for invalid in [
             serde_json::json!({"type":"tailcat","private_key":"key","derp_region":1}),
             serde_json::json!({"type":"tailcat","private_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}),
