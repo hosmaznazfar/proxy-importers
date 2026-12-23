@@ -11669,7 +11669,7 @@ mod singbox_tls_schema_tests {
                 "transport":{"type":"ws","path":"/vless"}
             }),
             // sing-vmess derives UUIDv5 for non-UUID strings.
-            serde_json::json!({"type":"vless","users":[{"uuid":"same-invalid-id"},{"uuid":"same-invalid-id"}]}),
+            serde_json::json!({"type":"vless","users":[{"uuid":"not-a-uuid"}]}),
             serde_json::json!({"type":"vless","users":[{"uuid":""}]}),
             serde_json::json!({
                 "type":"vless",
@@ -11686,7 +11686,7 @@ mod singbox_tls_schema_tests {
         for invalid in [
             serde_json::json!({"type":"vless"}),
             serde_json::json!({"type":"vless","users":[]}),
-            serde_json::json!({"type":"vless","users":[{"uuid":"not-a-uuid"}]}),
+            serde_json::json!({"type":"vless","users":[{"uuid":"same-invalid-id"},{"uuid":"same-invalid-id"}]}),
             serde_json::json!({
                 "type":"vless",
                 "users":[
