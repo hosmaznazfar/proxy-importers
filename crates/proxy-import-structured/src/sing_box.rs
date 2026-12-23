@@ -5505,7 +5505,7 @@ fn valid_singbox_listen_options(value: &Value) -> bool {
 
 fn valid_singbox_auth_users(value: Option<&Value>) -> bool {
     value.is_none_or(|users| {
-        users.as_array().is_some_and(|users| {
+        users.is_null() || users.as_array().is_some_and(|users| {
             users.iter().all(|user| {
                 has_only_keys(user, &["username", "password"])
                     && optional_string(user.get("username"))
@@ -5616,7 +5616,9 @@ pub(super) fn valid_singbox_inbound(value: &Value, version: SingBoxVersion) -> b
                     "udp_disable_domain_unmapping", "users", "domain_resolver",
                 ],
             ) && valid_singbox_auth_users(value.get("users"))
-                && valid_singbox_domain_resolver(value.get("domain_resolver"))
+                && value.get("domain_resolver").is_none_or(|resolver| {
+                    resolver.is_null() || valid_singbox_domain_resolver(Some(resolver))
+                })
         }
         _ => true,
     }
@@ -5637,6 +5639,26 @@ pub(super) fn valid_singbox_dns_profile_references(
     };
 
     let mut dns_server_tags = std::collections::HashSet::<String>::new();
+    if let Some(inbounds) = root.get("inbounds").and_then(Value::as_array) {
+        for inbound in inbounds {
+            if let Some(detour) = inbound.get("detour").and_then(Value::as_str) {
+                if !detour.is_empty() && !inbound_tags.contains(detour) {
+                    return false;
+                }
+            }
+            if let Some(resolver) = inbound.get("domain_resolver") {
+                if !resolver.is_null() {
+                    let Some(server) = singbox_domain_resolver_server(resolver) else {
+                        return false;
+                    };
+                    if !server.is_empty() && !dns_server_tags.contains(server) {
+                        return false;
+                    }
+                }
+            }
+        }
+    }
+
     if let Some(dns) = dns {
         if let Some(servers) = dns.get("servers").and_then(Value::as_array) {
             for server in servers {
@@ -5763,6 +5785,14 @@ pub(super) fn valid_singbox_dns_profile_references(
             return false;
         }
     }
+fn singbox_domain_resolver_server(value: &Value) -> Option<&str> {
+    match value {
+        Value::String(server) => Some(server),
+        Value::Object(object) => object.get("server").and_then(Value::as_str),
+        _ => None,
+    }
+}
+
     if let Some(route) = root.get("route").and_then(Value::as_object) {
         if let Some(tag) = route.get("default_http_client").and_then(Value::as_str) {
             if !tag.is_empty() && !http_client_tags.contains(tag) {
@@ -8311,6 +8341,38 @@ mod singbox_tls_schema_tests {
         assert!(!valid_singbox_route_options(&serde_json::json!({"rules":{}}), v14));
     }
  
+    #[test]
+    fn singbox_inbound_detour_and_domain_resolver_references_are_checked() {
+        let v14 = SingBoxVersion::V1_14_10;
+        let valid = serde_json::json!({
+            "inbounds":[
+                {"type":"socks","tag":"socks-in","domain_resolver":"local-dns"},
+                {"type":"direct","tag":"direct-in","detour":"socks-in"}
+            ],
+            "dns":{"servers":[{"type":"local","tag":"local-dns"}]}
+        });
+        assert!(valid_singbox_dns_profile_references(&valid, v14));
+
+        let missing_detour = serde_json::json!({
+            "inbounds":[{"type":"direct","tag":"direct-in","detour":"missing"}]
+        });
+        assert!(!valid_singbox_dns_profile_references(&missing_detour, v14));
+
+        let missing_resolver = serde_json::json!({
+            "inbounds":[{"type":"socks","tag":"socks-in","domain_resolver":"missing"}]
+        });
+        assert!(!valid_singbox_dns_profile_references(&missing_resolver, v14));
+
+        let object_resolver = serde_json::json!({
+            "inbounds":[{
+                "type":"socks","tag":"socks-in",
+                "domain_resolver":{"server":"local-dns","strategy":"prefer_ipv4"}
+            }],
+            "dns":{"servers":[{"type":"local","tag":"local-dns"}]}
+        });
+        assert!(valid_singbox_dns_profile_references(&object_resolver, v14));
+    }
+
     #[test]
     fn singbox_simple_inbounds_validate_common_and_type_specific_options() {
         let v14 = SingBoxVersion::V1_14_10;
