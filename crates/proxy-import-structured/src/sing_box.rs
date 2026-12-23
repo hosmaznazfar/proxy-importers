@@ -4173,17 +4173,26 @@ fn valid_singbox_dns_rule(value: &Value, version: SingBoxVersion, depth: usize) 
             value.get(*key).is_some_and(|v| !valid_singbox_prefixable_list(v))
         })
         || value.get("ip_cidr").is_some_and(|v| {
-            if version == SingBoxVersion::V1_15_0Beta4 { !valid_singbox_prefixable_list(v) }
-            else { !valid_singbox_listable_strings(Some(v)) }
+            if version == SingBoxVersion::V1_15_0Beta4 {
+                !valid_singbox_prefixable_list(v)
+            } else {
+                !valid_singbox_ip_cidr_list(v)
+            }
         })
         || (version == SingBoxVersion::V1_14_10
-            && value.get("source_ip_cidr").is_some_and(|v| !valid_singbox_listable_strings(Some(v))))
+            && value.get("source_ip_cidr").is_some_and(|v| !valid_singbox_ip_cidr_list(v)))
+        || ["source_port_range", "port_range"].iter().any(|key| {
+            value.get(*key).is_some_and(|ranges| !valid_singbox_port_range_list(ranges))
+        })
         || (version == SingBoxVersion::V1_15_0Beta4
             && value.get("source_ip_cidr").is_some_and(|v| !valid_singbox_prefixable_list(v)))
         || !valid_singbox_dns_rule_maps(value, version)
         || ["response_answer", "response_ns", "response_extra", "answer", "ns", "extra"]
             .iter().any(|key| !valid_singbox_listable_strings(value.get(*key)))
     {
+        return false;
+    }
+    if depth > 0 && !singbox_dns_default_rule_has_content(value) {
         return false;
     }
     valid_singbox_dns_rule_action(value, depth > 0)
@@ -4202,16 +4211,78 @@ fn valid_singbox_string_enum_list(value: &Value, allowed: &[&str]) -> bool {
     }
 }
 
+fn singbox_ip_or_prefix(text: &str) -> bool {
+    if text.parse::<std::net::IpAddr>().is_ok() {
+        return true;
+    }
+    let Some((address, prefix)) = text.split_once('/') else {
+        return false;
+    };
+    let Ok(prefix) = prefix.parse::<u8>() else {
+        return false;
+    };
+    match address.parse::<std::net::IpAddr>() {
+        Ok(std::net::IpAddr::V4(_)) => prefix <= 32,
+        Ok(std::net::IpAddr::V6(_)) => prefix <= 128,
+        Err(_) => false,
+    }
+}
+
 fn valid_singbox_prefixable(value: &Value) -> bool {
-    value.as_str().is_some_and(|text| {
-        text.parse::<std::net::IpAddr>().is_ok() || {
-            let Some((address, prefix)) = text.split_once('/') else { return false };
-            let Ok(prefix) = prefix.parse::<u8>() else { return false };
-            match address.parse::<std::net::IpAddr>() {
-                Ok(std::net::IpAddr::V4(_)) => prefix <= 32,
-                Ok(std::net::IpAddr::V6(_)) => prefix <= 128,
-                Err(_) => false,
+    value.as_str().is_some_and(singbox_ip_or_prefix)
+}
+
+fn valid_singbox_ip_cidr_list(value: &Value) -> bool {
+    singbox_dns_string_values(value)
+        .is_some_and(|values| values.into_iter().all(singbox_ip_or_prefix))
+}
+
+fn valid_singbox_port_range_list(value: &Value) -> bool {
+    singbox_dns_string_values(value).is_some_and(|ranges| {
+        ranges.into_iter().all(|range| {
+            let Some((start, end)) = range.split_once(':') else {
+                return false;
+            };
+            if range.matches(':').count() != 1 {
+                return false;
             }
+            let valid_port = |port: &str| {
+                port.is_empty()
+                    || port.strip_prefix('+').unwrap_or(port).parse::<u16>().is_ok()
+            };
+            valid_port(start) && valid_port(end)
+        })
+    })
+}
+
+fn singbox_dns_default_rule_has_content(value: &Value) -> bool {
+    const MATCH_FIELDS: &[&str] = &[
+        "inbound", "ip_version", "query_type", "query_client_subnet", "query_dnssec",
+        "network", "auth_user", "protocol", "domain", "domain_suffix", "domain_keyword",
+        "domain_regex", "source_ip_cidr", "source_ip_is_private", "source_port",
+        "source_port_range", "port", "port_range", "process_name", "process_path",
+        "process_path_regex", "package_name", "package_name_regex", "user", "user_id",
+        "outbound", "clash_mode", "network_type", "network_is_expensive",
+        "network_is_constrained", "wifi_ssid", "wifi_bssid", "interface_address",
+        "network_interface_address", "default_interface_address", "source_mac_address",
+        "source_hostname", "preferred_by", "rule_set", "rule_set_ip_cidr_match_source",
+        "match_response", "ip_cidr", "ip_is_private", "ip_accept_any", "response_rcode",
+        "response_answer", "response_ns", "response_extra",
+    ];
+    MATCH_FIELDS.iter().any(|key| {
+        let Some(field) = value.get(*key) else {
+            return false;
+        };
+        if field.is_null() {
+            return false;
+        }
+        match *key {
+            "query_dnssec" | "source_ip_is_private" | "network_is_expensive"
+            | "network_is_constrained" | "rule_set_ip_cidr_match_source"
+            | "ip_is_private" | "ip_accept_any" => field.as_bool() == Some(true),
+            "ip_version" => field.as_i64().is_some_and(|version| version != 0),
+            "clash_mode" => field.as_str().is_some_and(|mode| !mode.is_empty()),
+            _ => true,
         }
     })
 }
