@@ -4007,11 +4007,16 @@ fn valid_singbox_cloudflared_inbound(value: &Value, version: SingBoxVersion) -> 
 }
 
 fn valid_singbox_tailcat_inbound(value: &Value, version: SingBoxVersion) -> bool {
+    let valid_key = |value: Option<&Value>| {
+        value.and_then(Value::as_str).is_some_and(|key| {
+            STANDARD.decode(key).is_ok_and(|bytes| bytes.len() == 32)
+        })
+    };
     let users_valid = value.get("users").is_none_or(|users| {
         users.is_null() || users.as_array().is_some_and(|users| users.iter().all(|user| {
             has_only_keys(user, &["name", "public_key"])
                 && optional_string(user.get("name"))
-                && user.get("public_key").and_then(Value::as_str).is_some_and(|key| !key.is_empty())
+                && valid_key(user.get("public_key"))
         }))
     });
     let derp_servers_valid = value.get("derp_servers").is_none_or(|servers| {
@@ -4035,8 +4040,8 @@ fn valid_singbox_tailcat_inbound(value: &Value, version: SingBoxVersion) -> bool
         "tcp_keep_alive_interval", "udp_fragment", "domain_resolver", "network_strategy",
         "network_type", "fallback_network_type", "fallback_delay", "domain_strategy",
     ])
-        && value.get("private_key").and_then(Value::as_str).is_some_and(|key| !key.is_empty())
-        && optional_string(value.get("pre_shared_key"))
+        && valid_key(value.get("private_key"))
+        && value.get("pre_shared_key").is_none_or(|key| key.is_null() || valid_key(Some(key)))
         && users_valid
         && optional_string(value.get("derp_map_url"))
         && value.get("derp_region").is_none_or(|region| region.is_null() || region.as_i64().is_some())
@@ -9061,6 +9066,92 @@ mod singbox_tls_schema_tests {
             &serde_json::json!({"type":"tailcat","private_key":"key"}),
             v15
         ));
+    }
+
+    #[test]
+    fn singbox_special_inbounds_validate_tun_cloudflared_and_tailcat_schemas() {
+        let v14 = SingBoxVersion::V1_14_10;
+        let v15 = SingBoxVersion::V1_15_0Beta4;
+
+        let tun = serde_json::json!({
+            "type":"tun",
+            "interface_name":"proxy0",
+            "mtu":1500,
+            "address":["172.19.0.1/30","fdfe:dcba::1/126"],
+            "dns_mode":"hijack",
+            "dns_address":["1.1.1.1","2606:4700:4700::1111"],
+            "auto_route":true,
+            "auto_redirect":true,
+            "auto_redirect_input_mark":"0x100",
+            "route_address":["0.0.0.0/0","::/0"],
+            "include_uid":[1000,1001],
+            "udp_timeout":30,
+            "udp_mapping":"address_dependent",
+            "platform":{"http_proxy":{"enabled":true,"server":"127.0.0.1","server_port":8080}}
+        });
+        assert!(valid_singbox_inbound(&tun, v14));
+        assert!(valid_singbox_inbound(
+            &serde_json::json!({"type":"tun","multi_queue":true,"stack":"go"}),
+            v15
+        ));
+        assert!(!valid_singbox_inbound(
+            &serde_json::json!({"type":"tun","multi_queue":true}),
+            v14
+        ));
+        for invalid in [
+            serde_json::json!({"type":"tun","address":"192.0.2.1/33"}),
+            serde_json::json!({"type":"tun","dns_mode":"invalid"}),
+            serde_json::json!({"type":"tun","auto_redirect":true}),
+            serde_json::json!({"type":"tun","auto_redirect_input_mark":"0x100000000"}),
+            serde_json::json!({"type":"tun","include_uid":"not-a-number"}),
+            serde_json::json!({"type":"tun","gso":true}),
+            serde_json::json!({"type":"tun","unknown":true})
+        ] {
+            assert!(!valid_singbox_inbound(&invalid, v14), "invalid TUN accepted: {invalid}");
+        }
+
+        let cloudflared = serde_json::json!({
+            "type":"cloudflared",
+            "token":"synthetic-token",
+            "ha_connections":4,
+            "protocol":"quic",
+            "post_quantum":true,
+            "edge_ip_version":4,
+            "datagram_version":"v3",
+            "grace_period":"30s",
+            "region":"us",
+            "control_dialer":{"detour":"direct","connect_timeout":"5s"},
+            "tunnel_dialer":{"bind_interface":"eth0"}
+        });
+        assert!(valid_singbox_inbound(&cloudflared, v14));
+        assert!(valid_singbox_inbound(&cloudflared, v15));
+        for invalid in [
+            serde_json::json!({"type":"cloudflared","protocol":"wireguard"}),
+            serde_json::json!({"type":"cloudflared","edge_ip_version":5}),
+            serde_json::json!({"type":"cloudflared","grace_period":"-1s"}),
+            serde_json::json!({"type":"cloudflared","control_dialer":{"unexpected":true}})
+        ] {
+            assert!(!valid_singbox_inbound(&invalid, v14), "invalid Cloudflared accepted: {invalid}");
+        }
+
+        let tailcat = serde_json::json!({
+            "type":"tailcat",
+            "private_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+            "pre_shared_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+            "users":[{"name":"peer","public_key":"AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="}],
+            "derp_region":1,
+            "derp_map_url":"https://derp.example.invalid/map"
+        });
+        assert!(!valid_singbox_inbound(&tailcat, v14));
+        assert!(valid_singbox_inbound(&tailcat, v15));
+        for invalid in [
+            serde_json::json!({"type":"tailcat","private_key":"key","derp_region":1}),
+            serde_json::json!({"type":"tailcat","private_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}),
+            serde_json::json!({"type":"tailcat","private_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","derp_region":0}),
+            serde_json::json!({"type":"tailcat","private_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","derp_region":1,"derp_servers":[{"server":"derp.example.invalid"}]})
+        ] {
+            assert!(!valid_singbox_inbound(&invalid, v15), "invalid Tailcat accepted: {invalid}");
+        }
     }
 
     #[test]
