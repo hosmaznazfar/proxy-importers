@@ -1979,6 +1979,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "xray")]
     #[test]
     fn v2rayn_flattened_xray_outbounds_cover_vless_vmess_shadowsocks_and_socks() {
         let input = r#"{
@@ -2191,6 +2192,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "xray")]
     #[test]
     fn xray_vnext_fixture() {
         let n=parse_profile(r#"{"outbounds":[{"protocol":"vless","tag":"fixture","settings":{"vnext":[{"address":"vnext.invalid","port":443,"users":[{"id":"synthetic","flow":"xtls-rprx-vision"}]}]},"streamSettings":{"network":"tcp","security":"reality","realitySettings":{"serverName":"reality.invalid","password":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","fingerprint":"chrome"}}}]}"#).unwrap();
@@ -2200,6 +2202,7 @@ mod tests {
         assert_eq!(n[0].option("type"), None);
         assert_eq!(n[0].option("sni").unwrap(), "reality.invalid");
     }
+    #[cfg(feature = "xray")]
     #[test]
     fn xray_tcp_http_header_settings_are_preserved_without_dropping_unknown_headers() {
         let input = r#"{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"tcp-http.fixture.invalid","port":443,"users":[{"id":"synthetic"}]}]},"streamSettings":{"network":"tcp","tcpSettings":{"header":{"type":"http","request":{"path":["/","/index"],"headers":{"Host":["front.fixture.invalid"]}}}}}}]}"#;
@@ -2220,6 +2223,7 @@ mod tests {
         assert_eq!(headers["Pragma"], "no-cache");
     }
 
+    #[cfg(feature = "xray")]
     #[test]
     fn xray_grpc_timeout_tuning_is_preserved_as_optional_node_options() {
         let input = r#"{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"grpc.fixture.invalid","port":443,"users":[{"id":"synthetic"}]}]},"streamSettings":{"network":"grpc","grpcSettings":{"serviceName":"edge","authority":"front.fixture.invalid","multiMode":false,"idle_timeout":60,"health_check_timeout":20}}}]}"#;
@@ -2233,6 +2237,7 @@ mod tests {
         assert_eq!(parsed[0].option("grpcHealthCheckTimeout").unwrap(), 20);
     }
 
+    #[cfg(feature = "xray")]
     #[test]
     fn xray_rejects_non_string_network_and_security_fields() {
         for field in ["network", "security"] {
@@ -2296,6 +2301,7 @@ mod tests {
         assert!(parse_profile(input).unwrap().is_empty());
     }
 
+    #[cfg(feature = "xray")]
     #[test]
     fn xray_rejects_wrong_types_in_tls_and_transport_options() {
         for stream in [
@@ -2322,6 +2328,7 @@ mod tests {
         );
         assert_eq!(n[0].secret.as_ref().unwrap().expose(), "synthetic-secret");
     }
+    #[cfg(feature = "xray")]
     #[test]
     fn xray_shadowsocks_servers_fixture() {
         let n=parse_profile(r#"{"outbounds":[{"protocol":"shadowsocks","settings":{"servers":[{"address":"ss.invalid","port":8388,"method":"aes-128-gcm","password":"synthetic-secret"}]}}]}"#).unwrap();
@@ -2329,6 +2336,7 @@ mod tests {
         assert_eq!(n[0].identity.as_ref().unwrap().expose(), "aes-128-gcm");
         assert_eq!(n[0].secret.as_ref().unwrap().expose(), "synthetic-secret");
     }
+    #[cfg(feature = "xray")]
     #[test]
     fn xray_shadowsocks_accepts_napsternetv_noop_flags_and_tcp_header() {
         let n = parse_profile(
@@ -2339,6 +2347,7 @@ mod tests {
         assert_eq!(n[0].secret.as_ref().unwrap().expose(), "synthetic-secret");
     }
 
+    #[cfg(feature = "xray")]
     #[test]
     fn xray_shadowsocks_rejects_key_file_and_ota_modes_without_mapping() {
         for field in ["isKeyFile", "ota"] {
@@ -2389,6 +2398,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "sip008")]
     #[test]
     fn imports_sip008_shadowsocks_json_profiles() {
         let object = r#"{"version":1,"servers":[{"server":"sip008.fixture.invalid","server_port":8388,"method":"chacha20-ietf-poly1305","password":"synthetic-password","remarks":"SIP008 fixture"}]}"#;
@@ -2408,6 +2418,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "sip008")]
     #[test]
     fn sip008_plugin_is_preserved_for_core_specific_validation() {
         let input = r#"{"servers":[{"server":"plugin.fixture.invalid","server_port":8388,"method":"chacha20-ietf-poly1305","password":"synthetic-password","plugin":"obfs-local;obfs=http;obfs-host=cdn.fixture.invalid"}]}"#;
@@ -2428,6 +2439,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "sip008")]
     #[test]
     fn sip008_plugin_opts_and_server_id_are_preserved() {
         let input = r#"{"version":1,"servers":[{"id":"00000000-0000-4000-8000-000000000008","server":"sip008-plugin.fixture.invalid","server_port":8388,"method":"chacha20-ietf-poly1305","password":"synthetic-password","plugin":"obfs-local","plugin_opts":"obfs=http;obfs-host=cdn.fixture.invalid"}]}"#;
@@ -2708,6 +2720,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "xray")]
     #[test]
     fn xray_tls_verification_and_reality_mldsa_options_are_preserved() {
         let input = r#"{
@@ -2774,6 +2787,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "xray")]
     #[test]
     fn xray_tls_pin_uses_current_comma_separated_string_and_rejects_removed_options() {
         let valid = r#"{
@@ -2831,6 +2845,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "xray")]
     #[test]
     fn xray_advanced_tls_settings_are_preserved_and_type_checked() {
         let input = r#"{
@@ -2915,6 +2930,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "xray")]
     #[test]
     fn xray_advanced_tls_settings_reject_invalid_types_and_unknown_fields() {
         for tls in [
@@ -2934,6 +2950,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "xray")]
     #[test]
     fn xray_reality_accepts_password_alias_and_rejects_invalid_client_fields() {
         let valid = r#"{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"reality.fixture.invalid","port":443,"users":[{"id":"synthetic"}]}]},"streamSettings":{"network":"tcp","security":"reality","realitySettings":{"password":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","shortId":"a1b2","fingerprint":"chrome"}}}]}"#;
@@ -2964,6 +2981,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "xray")]
     #[test]
     fn xray_current_mkcp_method_preserves_typed_settings_and_legacy_aliases() {
         let current = r#"{
@@ -3043,6 +3061,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "xray")]
     #[test]
     fn xray_mkcp_rejects_invalid_ranges_removed_fields_and_conflicting_aliases() {
         for stream in [
@@ -3064,6 +3083,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "xray")]
     #[test]
     fn xray_hysteria_v2_preserves_outbound_transport_auth_and_masquerade() {
         let input = r#"{
@@ -3123,6 +3143,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "xray")]
     #[test]
     fn xray_hysteria_rejects_invalid_outbound_and_transport_fields() {
         let valid_transport =
@@ -3197,14 +3218,17 @@ mod tests {
         let single =
             r#"{"type":"vless","server":"single.invalid","server_port":443,"uuid":"synthetic"}"#;
         let array = r#"[{"type":"vless","server":"array.invalid","server_port":443,"uuid":"synthetic"},{"type":"trojan","server":"trojan.invalid","server_port":443,"password":"synthetic"}]"#;
-        let xray_config_array = r#"[{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"xray.invalid","port":443,"users":[{"id":"synthetic"}]}]}}]}]"#;
-
         assert_eq!(parse_profile(single).unwrap()[0].server, "single.invalid");
         assert_eq!(parse_profile(array).unwrap().len(), 2);
-        assert_eq!(
-            parse_profile(xray_config_array).unwrap()[0].server,
-            "xray.invalid"
-        );
+
+        #[cfg(feature = "xray")]
+        {
+            let xray_config_array = r#"[{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"xray.invalid","port":443,"users":[{"id":"synthetic"}]}]}}]}]"#;
+            assert_eq!(
+                parse_profile(xray_config_array).unwrap()[0].server,
+                "xray.invalid"
+            );
+        }
     }
 
     #[test]
@@ -3213,6 +3237,7 @@ mod tests {
         assert_eq!(parse_profile("{}"), Err(ProfileError::MissingOutbounds));
     }
 
+    #[cfg(feature = "xray")]
     #[test]
     fn xray_sockopt_is_preserved_as_opaque_source_specific_data() {
         let input = r#"{"outbounds":[{"protocol":"vless","tag":"sockopt-fixture","settings":{"vnext":[{"address":"sockopt.fixture.invalid","port":443,"users":[{"id":"11111111-1111-4111-8111-111111111111"}]}]},"streamSettings":{"method":"raw","sockopt":{"mark":1234,"tproxy":"off","domainStrategy":"UseIP","interface":"eth0","customSockopt":[{"system":"linux","network":"tcp","type":"str","level":"6","opt":"13","value":"bbr"}],"happyEyeballs":{"tryDelayMs":250,"prioritizeIPv6":true}}}}]}"#;
