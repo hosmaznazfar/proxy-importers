@@ -3924,6 +3924,64 @@ fn valid_go_base0_uint32(value: &str) -> bool {
     saw_digit && !previous_underscore && u32::from_str_radix(&normalized, radix).is_ok()
 }
 
+fn valid_singbox_fwmark(value: Option<&Value>) -> bool {
+    value.is_none_or(|mark| match mark {
+        Value::Number(number) => number
+            .as_u64()
+            .is_some_and(|number| number <= u32::MAX as u64),
+        Value::String(text) => valid_go_base0_uint32(text),
+        _ => false,
+    })
+}
+
+fn valid_singbox_listable_string_values(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| match value {
+        Value::Null | Value::String(_) => true,
+        Value::Array(values) => values.iter().all(Value::is_string),
+        _ => false,
+    })
+}
+
+fn valid_singbox_listable_ip_values(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| match value {
+        Value::Null => true,
+        Value::String(text) => text.parse::<std::net::IpAddr>().is_ok(),
+        Value::Array(values) => values.iter().all(|item| {
+            item.as_str().is_some_and(|text| text.parse::<std::net::IpAddr>().is_ok())
+        }),
+        _ => false,
+    })
+}
+
+fn valid_singbox_listable_prefix_values(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| match value {
+        Value::Null => true,
+        Value::String(_) => valid_singbox_prefix(value),
+        Value::Array(values) => values.iter().all(valid_singbox_prefix),
+        _ => false,
+    })
+}
+
+fn valid_singbox_listable_u32_values(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| match value {
+        Value::Null => true,
+        Value::Number(number) => number.as_u64().is_some_and(|number| number <= u32::MAX as u64),
+        Value::Array(values) => values.iter().all(|item| {
+            item.as_u64().is_some_and(|number| number <= u32::MAX as u64)
+        }),
+        _ => false,
+    })
+}
+
+fn valid_singbox_listable_i64_values(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| match value {
+        Value::Null => true,
+        Value::Number(number) => number.as_i64().is_some(),
+        Value::Array(values) => values.iter().all(|item| item.as_i64().is_some()),
+        _ => false,
+    })
+}
+
 fn valid_singbox_uid_range_values(value: Option<&Value>) -> bool {
     value.is_none_or(|value| match value {
         Value::Null => true,
