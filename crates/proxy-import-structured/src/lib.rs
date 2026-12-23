@@ -936,6 +936,23 @@ impl Importer for StructuredJsonImporter {
             .collect(),
         }
     }
+    #[cfg(all(feature = "sing-box-core", not(feature = "sing-box")))]
+    #[test]
+    fn legacy_structured_importer_does_not_guess_a_version_only_singbox_schema() {
+        let input = ImportInput {
+            name: Some("versioned-sing-box.json"),
+            bytes: br#"{"outbounds":[{"type":"vless","server":"explicit-version.fixture.invalid","server_port":443,"uuid":"synthetic"}]}"#,
+        };
+        let importer = StructuredJsonImporter;
+        assert_eq!(
+            importer.detect(&input).confidence,
+            proxy_import_api::DetectionConfidence::None
+        );
+        assert!(importer
+            .import(&input, &ImportOptions::default())
+            .is_err());
+    }
+
     fn detect(&self, input: &ImportInput<'_>) -> DetectionResult {
         let Ok(t) = input.text() else {
             return DetectionResult::none();
