@@ -7527,8 +7527,7 @@ fn valid_singbox_snell_inbound(value: &Value) -> bool {
         optional_string(Some(mode)) && matches!(obfs_mode, "" | "none" | "http" | "tls")
     });
     let v6_valid = value.get("mode").is_none_or(|mode| {
-        optional_string(Some(mode))
-            && matches!(v6_mode, "" | "default" | "unshaped" | "unsafe-raw")
+        optional_string(Some(mode)) && matches!(v6_mode, "" | "default" | "unshaped" | "unsafe-raw")
     });
     users_valid
         && obfs_valid
@@ -11159,7 +11158,6 @@ mod singbox_tls_schema_tests {
                 "password":"AAAAAAAAAAAAAAAAAAAAAA==",
                 "users":[{"name":"alice"}]
             }),
-
             serde_json::json!({
                 "type":"shadowsocks","method":"2022-blake3-aes-128-gcm",
                 "password":"AAAAAAAAAAAAAAAAAAAAAA==",
@@ -11170,7 +11168,6 @@ mod singbox_tls_schema_tests {
                 "password":"AAAAAAAAAAAAAAAAAAAAAA==",
                 "destinations":[{"name":"relay","server":"relay.fixture.invalid","server_port":8388}]
             }),
-
             serde_json::json!({
                 "type":"shadowsocks","method":"2022-blake3-aes-128-gcm",
                 "password":"AAAAAAAAAAAAAAAAAAAAAA==",
