@@ -1069,3 +1069,6 @@ The maintainer requested M15, M16 and M17 together. M15 cross-protocol TLS/trans
 ## sing-box nested DNS/schema compiler correction — 2026-12-23
 
 A compile-feedback correction was committed to GitHub main (`8c5caa653d065472901ba1a1bb0f3f5024b2044b`). It fixes the invalid DNS port/list predicate expression, the 1.14/1.15 route-match allowlist array-length mismatch by using a shared slice type, parent-module visibility for `valid_singbox_route_options`, the `singbox_go_duration_is_nonzero` argument type, and the missing comma in the REALITY short-ID match. This does not close the active DNS schema batch or establish test success. Maintainer formatting, isolated 1.14 and 1.15 tests, both-version/all-feature workspace tests, and warning-denied Clippy are pending.
+
+
+Sing-box SB-2 compiler follow-up (2026-12-23): fixed an ambiguous `HashSet<String>::contains` type in TUN route-address-set reference validation by passing the iterator's `&str` value directly (`*tag`) instead of the ambiguous `tag.as_ref()`. Commit: `ea3b5d45edf1e6e630262988fcf0b1161f2540d0`. This is a compile-feedback correction only; maintainer verification remains pending and SB-2 is not yet closed.
