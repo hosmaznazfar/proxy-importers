@@ -7129,28 +7129,20 @@ fn valid_singbox_shadowsocks_users(
     value.is_none_or(|users| {
         users.is_null()
             || users.as_array().is_some_and(|users| {
-                let mut names = std::collections::HashSet::new();
-                users.iter().enumerate().all(|(index, user)| {
+                users.iter().all(|user| {
                     if !has_only_keys(user, &["name", "password"])
                         || !optional_string(user.get("name"))
                     {
                         return false;
                     }
-                    let name = user
-                        .get("name")
-                        .and_then(Value::as_str)
-                        .filter(|name| !name.is_empty())
-                        .map(str::to_owned)
-                        .unwrap_or_else(|| index.to_string());
                     let Some(password) = user.get("password").and_then(Value::as_str) else {
                         return false;
                     };
-                    names.insert(name)
-                        && if is_2022 {
-                            valid_singbox_shadowsocks_2022_password_string(password, key_length)
-                        } else {
-                            !password.is_empty()
-                        }
+                    if is_2022 {
+                        valid_singbox_shadowsocks_2022_password_string(password, key_length)
+                    } else {
+                        !password.is_empty()
+                    }
                 })
             })
     })
@@ -7160,24 +7152,16 @@ fn valid_singbox_shadowsocks_destinations(value: Option<&Value>, key_length: usi
     value.is_none_or(|destinations| {
         destinations.is_null()
             || destinations.as_array().is_some_and(|destinations| {
-                let mut names = std::collections::HashSet::new();
-                destinations.iter().enumerate().all(|(index, destination)| {
+                destinations.iter().all(|destination| {
                     if !has_only_keys(destination, &["name", "password", "server", "server_port"])
                         || !optional_string(destination.get("name"))
                     {
                         return false;
                     }
-                    let name = destination
-                        .get("name")
-                        .and_then(Value::as_str)
-                        .filter(|name| !name.is_empty())
-                        .map(str::to_owned)
-                        .unwrap_or_else(|| index.to_string());
                     let server = destination.get("server").and_then(Value::as_str);
                     let port = destination.get("server_port").and_then(Value::as_u64);
                     let password = destination.get("password").and_then(Value::as_str);
-                    names.insert(name)
-                        && server.is_some_and(valid_singbox_server)
+                    server.is_some_and(valid_singbox_server)
                         && port.is_some_and(|port| port > 0 && port <= u16::MAX as u64)
                         && password.is_some_and(|password| {
                             valid_singbox_shadowsocks_2022_password_string(password, key_length)
@@ -11079,6 +11063,16 @@ mod singbox_tls_schema_tests {
                 "method":"aes-128-gcm",
                 "users":[{"name":"alice","password":"user-password"}]
             }),
+            // User names are labels, not identity keys; upstream indexes users by
+            // array position and does not require names to be unique.
+            serde_json::json!({
+                "type":"shadowsocks",
+                "method":"aes-128-gcm",
+                "users":[
+                    {"name":"shared-label","password":"first"},
+                    {"name":"shared-label","password":"second"}
+                ]
+            }),
             serde_json::json!({
                 "type":"shadowsocks",
                 "method":"2022-blake3-aes-128-gcm",
@@ -11095,6 +11089,15 @@ mod singbox_tls_schema_tests {
                     "server":"relay.fixture.invalid",
                     "server_port":8388
                 }]
+            }),
+            serde_json::json!({
+                "type":"shadowsocks",
+                "method":"2022-blake3-aes-128-gcm",
+                "password":"AAAAAAAAAAAAAAAAAAAAAA==",
+                "destinations":[
+                    {"name":"shared-label","password":"AAAAAAAAAAAAAAAAAAAAAA==","server":"relay-one.fixture.invalid","server_port":8388},
+                    {"name":"shared-label","password":"AQEBAQEBAQEBAQEBAQEBAQ==","server":"relay-two.fixture.invalid","server_port":8389}
+                ]
             }),
             serde_json::json!({
                 "type":"shadowsocks",
@@ -11156,13 +11159,7 @@ mod singbox_tls_schema_tests {
                 "password":"AAAAAAAAAAAAAAAAAAAAAA==",
                 "users":[{"name":"alice"}]
             }),
-            serde_json::json!({
-                "type":"shadowsocks","method":"aes-128-gcm",
-                "users":[
-                    {"name":"same","password":"first"},
-                    {"name":"same","password":"second"}
-                ]
-            }),
+
             serde_json::json!({
                 "type":"shadowsocks","method":"2022-blake3-aes-128-gcm",
                 "password":"AAAAAAAAAAAAAAAAAAAAAA==",
@@ -11173,14 +11170,7 @@ mod singbox_tls_schema_tests {
                 "password":"AAAAAAAAAAAAAAAAAAAAAA==",
                 "destinations":[{"name":"relay","server":"relay.fixture.invalid","server_port":8388}]
             }),
-            serde_json::json!({
-                "type":"shadowsocks","method":"2022-blake3-aes-128-gcm",
-                "password":"AAAAAAAAAAAAAAAAAAAAAA==",
-                "destinations":[
-                    {"name":"same","password":"AAAAAAAAAAAAAAAAAAAAAA==","server":"relay.fixture.invalid","server_port":8388},
-                    {"name":"same","password":"AAAAAAAAAAAAAAAAAAAAAA==","server":"relay.fixture.invalid","server_port":8388}
-                ]
-            }),
+
             serde_json::json!({
                 "type":"shadowsocks","method":"2022-blake3-aes-128-gcm",
                 "password":"AAAAAAAAAAAAAAAAAAAAAA==",
@@ -11208,6 +11198,15 @@ mod singbox_tls_schema_tests {
                 "psk":"server-psk",
                 "obfs_options":{"obfs_mode":"http"},
                 "users":[{"name":"alice","userkey":"user-key"}]
+            }),
+            serde_json::json!({
+                "type":"snell",
+                "version":5,
+                "psk":"server-psk",
+                "users":[
+                    {"name":"shared-label","userkey":"user-key-one"},
+                    {"name":"shared-label","userkey":"user-key-two"}
+                ]
             }),
             serde_json::json!({
                 "type":"snell",
