@@ -11010,17 +11010,19 @@ mod singbox_tls_schema_tests {
             }),
             serde_json::json!({
                 "type":"trojan",
+                "users":[{"password":"fallback-user"}],
                 "fallback":{"server":"fallback.fixture.invalid","server_port":443}
             }),
             serde_json::json!({
                 "type":"trojan",
+                "users":[{"password":"alpn-user"}],
                 "tls":{"enabled":true,"certificate":"certificate","key":"key"},
                 "fallback_for_alpn":{
                     "h2":{"server":"h2.fixture.invalid","server_port":443},
                     "http/1.1":{"server":"http.fixture.invalid","server_port":8443}
                 }
             }),
-            serde_json::json!({"type":"trojan","fallback":{}}),
+            serde_json::json!({"type":"trojan","users":[{"password":"empty-fallback"}],"fallback":{}}),
         ] {
             assert!(
                 valid_singbox_inbound(&valid, v14),
