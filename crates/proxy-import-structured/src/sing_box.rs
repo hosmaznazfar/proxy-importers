@@ -5624,6 +5624,14 @@ pub(super) fn valid_singbox_inbound(value: &Value, version: SingBoxVersion) -> b
     }
 }
 
+fn singbox_domain_resolver_server(value: &Value) -> Option<&str> {
+    match value {
+        Value::String(server) => Some(server),
+        Value::Object(object) => object.get("server").and_then(Value::as_str),
+        _ => None,
+    }
+}
+
 pub(super) fn valid_singbox_dns_profile_references(
     root: &Value,
     version: SingBoxVersion,
@@ -5639,26 +5647,6 @@ pub(super) fn valid_singbox_dns_profile_references(
     };
 
     let mut dns_server_tags = std::collections::HashSet::<String>::new();
-    if let Some(inbounds) = root.get("inbounds").and_then(Value::as_array) {
-        for inbound in inbounds {
-            if let Some(detour) = inbound.get("detour").and_then(Value::as_str) {
-                if !detour.is_empty() && !inbound_tags.contains(detour) {
-                    return false;
-                }
-            }
-            if let Some(resolver) = inbound.get("domain_resolver") {
-                if !resolver.is_null() {
-                    let Some(server) = singbox_domain_resolver_server(resolver) else {
-                        return false;
-                    };
-                    if !server.is_empty() && !dns_server_tags.contains(server) {
-                        return false;
-                    }
-                }
-            }
-        }
-    }
-
     if let Some(dns) = dns {
         if let Some(servers) = dns.get("servers").and_then(Value::as_array) {
             for server in servers {
@@ -5785,14 +5773,6 @@ pub(super) fn valid_singbox_dns_profile_references(
             return false;
         }
     }
-fn singbox_domain_resolver_server(value: &Value) -> Option<&str> {
-    match value {
-        Value::String(server) => Some(server),
-        Value::Object(object) => object.get("server").and_then(Value::as_str),
-        _ => None,
-    }
-}
-
     if let Some(route) = root.get("route").and_then(Value::as_object) {
         if let Some(tag) = route.get("default_http_client").and_then(Value::as_str) {
             if !tag.is_empty() && !http_client_tags.contains(tag) {
@@ -5859,6 +5839,26 @@ fn singbox_domain_resolver_server(value: &Value) -> Option<&str> {
                 )
             }) {
                 return false;
+            }
+        }
+    }
+
+    if let Some(inbounds) = root.get("inbounds").and_then(Value::as_array) {
+        for inbound in inbounds {
+            if let Some(detour) = inbound.get("detour").and_then(Value::as_str) {
+                if !detour.is_empty() && !inbound_tags.contains(detour) {
+                    return false;
+                }
+            }
+            if let Some(resolver) = inbound.get("domain_resolver") {
+                if !resolver.is_null() {
+                    let Some(server) = singbox_domain_resolver_server(resolver) else {
+                        return false;
+                    };
+                    if !server.is_empty() && !dns_server_tags.contains(server) {
+                        return false;
+                    }
+                }
             }
         }
     }
