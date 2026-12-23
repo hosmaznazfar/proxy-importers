@@ -15906,6 +15906,181 @@ mod singbox_tls_schema_tests {
     }
 
     #[test]
+    fn singbox_secondary_proxy_outbound_schemas_are_strict() {
+        let v14 = SingBoxVersion::V1_14_10;
+        let v15 = SingBoxVersion::V1_15_0Beta4;
+
+        let snell_v4 = serde_json::json!({
+            "type":"snell","server":"snell.fixture.invalid","server_port":443,
+            "version":4,"psk":"synthetic-psk","obfs_mode":"http","obfs_host":"front.fixture.invalid"
+        });
+        let snell_v6 = serde_json::json!({
+            "type":"snell","server":"snell.fixture.invalid","server_port":443,
+            "version":6,"psk":"synthetic-psk","mode":"unsafe-raw"
+        });
+        assert!(valid_singbox_extended_proxy_outbound(&snell_v4, v14));
+        assert!(valid_singbox_extended_proxy_outbound(&snell_v6, v15));
+        assert!(parse_singbox_with_version(&snell_v4, v14).is_some());
+        assert!(parse_singbox_with_version(&snell_v6, v15).is_some());
+        for invalid in [
+            serde_json::json!({"type":"snell","server":"snell.fixture.invalid","server_port":443,"psk":"secret"}),
+            serde_json::json!({"type":"snell","server":"snell.fixture.invalid","server_port":443,"version":5,"psk":"secret"}),
+            serde_json::json!({"type":"snell","server":"snell.fixture.invalid","server_port":443,"version":4,"psk":""}),
+            serde_json::json!({"type":"snell","server":"snell.fixture.invalid","server_port":443,"version":4,"psk":"secret","obfs_mode":"unknown"}),
+            serde_json::json!({"type":"snell","server":"snell.fixture.invalid","server_port":443,"version":4,"psk":"secret","mode":"default"}),
+            serde_json::json!({"type":"snell","server":"snell.fixture.invalid","server_port":443,"version":6,"psk":"secret","obfs_mode":"http"}),
+            serde_json::json!({"type":"snell","server":"snell.fixture.invalid","server_port":443,"version":6,"psk":"secret","mode":"unknown"}),
+        ] {
+            assert!(!valid_singbox_extended_proxy_outbound(&invalid, v14), "invalid Snell accepted: {invalid}");
+        }
+
+        let ssh = serde_json::json!({
+            "type":"ssh","server":"ssh.fixture.invalid","user":"fixture-user",
+            "private_key":["-----BEGIN OPENSSH PRIVATE KEY-----","synthetic-redacted-key"],
+            "host_key":["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGZpeHR1cmU="],
+            "host_key_algorithms":["ssh-ed25519"],"cipher":"aes128-ctr","mac":["hmac-sha2-256"],
+            "kex_algorithm":"curve25519-sha256"
+        });
+        assert!(valid_singbox_extended_proxy_outbound(&ssh, v14));
+        assert!(parse_singbox_with_version(&ssh, v14).is_some());
+        for invalid in [
+            serde_json::json!({"type":"ssh","server":7}),
+            serde_json::json!({"type":"ssh","server":"ssh.fixture.invalid","server_port":65536}),
+            serde_json::json!({"type":"ssh","server":"ssh.fixture.invalid","private_key":7}),
+            serde_json::json!({"type":"ssh","server":"ssh.fixture.invalid","host_key_algorithms":[1]}),
+            serde_json::json!({"type":"ssh","server":"ssh.fixture.invalid","unexpected":true}),
+        ] {
+            assert!(!valid_singbox_extended_proxy_outbound(&invalid, v14), "invalid SSH accepted: {invalid}");
+        }
+
+        let socks = serde_json::json!({
+            "type":"socks","server":"socks.fixture.invalid","server_port":1080,
+            "version":"4a","username":"fixture-user","password":"fixture-password",
+            "network":["tcp","udp"],"udp_over_tcp":{"enabled":true,"version":2}
+        });
+        assert!(valid_singbox_extended_proxy_outbound(&socks, v14));
+        assert!(parse_singbox_with_version(&socks, v14).is_some());
+        for invalid in [
+            serde_json::json!({"type":"socks","server":"socks.fixture.invalid","server_port":1080,"version":"6"}),
+            serde_json::json!({"type":"socks","server":"socks.fixture.invalid","server_port":1080,"username":false}),
+            serde_json::json!({"type":"socks","server":"socks.fixture.invalid","server_port":1080,"network":["icmp"]}),
+            serde_json::json!({"type":"socks","server":"socks.fixture.invalid","server_port":1080,"udp_over_tcp":{"enabled":true,"version":3}}),
+            serde_json::json!({"type":"socks","server":"socks.fixture.invalid","server_port":1080,"unexpected":true}),
+        ] {
+            assert!(!valid_singbox_extended_proxy_outbound(&invalid, v14), "invalid SOCKS accepted: {invalid}");
+        }
+
+        let http1 = serde_json::json!({
+            "type":"http","server":"http.fixture.invalid","server_port":8080,
+            "username":"fixture-user","password":"fixture-password",
+            "path":"/proxy","headers":{"Host":"front.fixture.invalid","X-Trace":["one","two"]}
+        });
+        assert!(valid_singbox_extended_proxy_outbound(&http1, v14));
+        assert!(parse_singbox_with_version(&http1, v14).is_some());
+        let http2 = serde_json::json!({
+            "type":"http","server":"http.fixture.invalid","server_port":443,
+            "tls":{"enabled":true,"server_name":"http.fixture.invalid"},
+            "version":2,"stream_receive_window":"4mb","connection_receive_window":1048576,
+            "idle_timeout":"30s","keep_alive_period":"15s","max_concurrent_streams":100
+        });
+        assert!(valid_singbox_extended_proxy_outbound(&http2, v15));
+        let http3 = serde_json::json!({
+            "type":"http","server":"http.fixture.invalid","server_port":443,
+            "tls":{"enabled":true,"server_name":"http.fixture.invalid"},
+            "version":3,"initial_packet_size":1200,"disable_path_mtu_discovery":true
+        });
+        assert!(valid_singbox_extended_proxy_outbound(&http3, v15));
+        for invalid in [
+            serde_json::json!({"type":"http","server":"http.fixture.invalid","server_port":8080,"version":2}),
+            serde_json::json!({"type":"http","server":"http.fixture.invalid","server_port":443,"version":4}),
+            serde_json::json!({"type":"http","server":"http.fixture.invalid","server_port":443,"version":3}),
+            serde_json::json!({"type":"http","server":"http.fixture.invalid","server_port":443,"version":2,"path":"/not-http2"}),
+            serde_json::json!({"type":"http","server":"http.fixture.invalid","server_port":443,"version":1,"connection_rotation_interval":"1m"}),
+            serde_json::json!({"type":"http","server":"http.fixture.invalid","server_port":443,"headers":{"Host":false}}),
+            serde_json::json!({"type":"http","server":"http.fixture.invalid","server_port":443,"unexpected":true}),
+        ] {
+            assert!(!valid_singbox_extended_proxy_outbound(&invalid, v15), "invalid HTTP accepted: {invalid}");
+        }
+        assert!(!valid_singbox_extended_proxy_outbound(&http2, v14));
+
+        let shadowtls_v1 = serde_json::json!({
+            "type":"shadowtls","server":"shadowtls.fixture.invalid","server_port":443,
+            "tls":{"enabled":true,"server_name":"front.fixture.invalid"}
+        });
+        let shadowtls_v2 = serde_json::json!({
+            "type":"shadowtls","server":"shadowtls.fixture.invalid","server_port":443,
+            "version":2,"password":"synthetic-password",
+            "tls":{"enabled":true,"ech":{"enabled":true}}
+        });
+        let shadowtls_v3 = serde_json::json!({
+            "type":"shadowtls","server":"shadowtls.fixture.invalid","server_port":443,
+            "version":3,"password":"synthetic-password","tls":{"enabled":true}
+        });
+        assert!(valid_singbox_extended_proxy_outbound(&shadowtls_v1, v14));
+        assert!(valid_singbox_extended_proxy_outbound(&shadowtls_v2, v15));
+        assert!(valid_singbox_extended_proxy_outbound(&shadowtls_v3, v14));
+        for invalid in [
+            serde_json::json!({"type":"shadowtls","server":"shadowtls.fixture.invalid","server_port":443}),
+            serde_json::json!({"type":"shadowtls","server":"shadowtls.fixture.invalid","server_port":443,"version":4,"tls":{"enabled":true}}),
+            serde_json::json!({"type":"shadowtls","server":"shadowtls.fixture.invalid","server_port":443,"version":3,"tls":{"enabled":true,"ech":{"enabled":true}}}),
+            serde_json::json!({"type":"shadowtls","server":"shadowtls.fixture.invalid","server_port":443,"version":2,"tls":{"enabled":false}}),
+            serde_json::json!({"type":"shadowtls","server":"shadowtls.fixture.invalid","server_port":443,"version":2,"tls":{"enabled":true},"unexpected":true}),
+        ] {
+            assert!(!valid_singbox_extended_proxy_outbound(&invalid, v14), "invalid ShadowTLS accepted: {invalid}");
+        }
+
+        let anytls = serde_json::json!({
+            "type":"anytls","server":"anytls.fixture.invalid","server_port":443,
+            "password":"synthetic-password","idle_session_check_interval":"30s",
+            "idle_session_timeout":"1m","min_idle_session":2,"client_metadata":"fixture",
+            "tls":{"enabled":true,"server_name":"anytls.fixture.invalid"}
+        });
+        assert!(valid_singbox_extended_proxy_outbound(&anytls, v14));
+        assert!(parse_singbox_with_version(&anytls, v14).is_some());
+        for invalid in [
+            serde_json::json!({"type":"anytls","server":"anytls.fixture.invalid","server_port":443,"tls":{"enabled":true},"tcp_fast_open":true}),
+            serde_json::json!({"type":"anytls","server":"anytls.fixture.invalid","server_port":443}),
+            serde_json::json!({"type":"anytls","server":"anytls.fixture.invalid","server_port":443,"tls":{"enabled":true},"idle_session_timeout":false}),
+            serde_json::json!({"type":"anytls","server":"anytls.fixture.invalid","server_port":443,"tls":{"enabled":true},"min_idle_session":"two"}),
+            serde_json::json!({"type":"anytls","server":"anytls.fixture.invalid","server_port":443,"tls":{"enabled":true},"unexpected":true}),
+        ] {
+            assert!(!valid_singbox_extended_proxy_outbound(&invalid, v14), "invalid AnyTLS accepted: {invalid}");
+        }
+
+        let naive = serde_json::json!({
+            "type":"naive","server":"naive.fixture.invalid","server_port":443,
+            "username":"fixture-user","password":"fixture-password","insecure_concurrency":2,
+            "extra_headers":{"X-Trace":"fixture"},
+            "stream_receive_window":"8mb","quic":true,"quic_congestion_control":"bbr",
+            "quic_session_receive_window":"4mb",
+            "tls":{"enabled":true,"server_name":"naive.fixture.invalid","ech":{"enabled":true}}
+        });
+        assert!(valid_singbox_extended_proxy_outbound(&naive, v14));
+        assert!(parse_singbox_with_version(&naive, v14).is_some());
+        let naive_beta = serde_json::json!({
+            "type":"naive","server":"naive.fixture.invalid","server_port":443,
+            "tls":{"enabled":true},"connection_receive_window":"8mb",
+            "connection_rotation_interval":"30s"
+        });
+        assert!(valid_singbox_extended_proxy_outbound(&naive_beta, v15));
+        assert!(!valid_singbox_extended_proxy_outbound(&naive_beta, v14));
+        for invalid in [
+            serde_json::json!({"type":"naive","server":"naive.fixture.invalid","server_port":443}),
+            serde_json::json!({"type":"naive","server":"naive.fixture.invalid","server_port":443,"tls":{"enabled":true,"insecure":true}}),
+            serde_json::json!({"type":"naive","server":"naive.fixture.invalid","server_port":443,"tls":{"enabled":true,"alpn":["h2"]}}),
+            serde_json::json!({"type":"naive","server":"naive.fixture.invalid","server_port":443,"tls":{"enabled":true,"fragment":true}}),
+            serde_json::json!({"type":"naive","server":"naive.fixture.invalid","server_port":443,"tls":{"enabled":true,"client_certificate":["synthetic"]}}),
+            serde_json::json!({"type":"naive","server":"naive.fixture.invalid","server_port":443,"tls":{"enabled":true,"utls":{"enabled":true}}}),
+            serde_json::json!({"type":"naive","server":"naive.fixture.invalid","server_port":443,"tls":{"enabled":true},"stream_receive_window":"-1mb"}),
+            serde_json::json!({"type":"naive","server":"naive.fixture.invalid","server_port":443,"tls":{"enabled":true},"quic_congestion_control":"unknown"}),
+            serde_json::json!({"type":"naive","server":"naive.fixture.invalid","server_port":443,"tls":{"enabled":true},"connection_receive_window":"1mb"}),
+            serde_json::json!({"type":"naive","server":"naive.fixture.invalid","server_port":443,"tls":{"enabled":true},"unexpected":true}),
+        ] {
+            assert!(!valid_singbox_extended_proxy_outbound(&invalid, v15), "invalid Naive accepted: {invalid}");
+        }
+    }
+
+    #[test]
     fn singbox_outbound_groups_and_common_dialer_references_are_validated() {
         let v14 = SingBoxVersion::V1_14_10;
         let v15 = SingBoxVersion::V1_15_0Beta4;
