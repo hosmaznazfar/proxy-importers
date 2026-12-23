@@ -1661,6 +1661,7 @@ mod tests {
             r#"{"type":"socks","tag":"socks-fixture","listen":"127.0.0.1","users":[{"username":"fixture-user","password":"fixture-password"}],"domain_resolver":null}"#,
             r#"{"type":"socks","domain_resolver":{"server":"dns-fixture","client_subnet":"192.0.2.0/24","rewrite_ttl":null}}"#,
             r#"{"type":"direct","listen":"192.0.2.1","listen_port":1080,"bind_interface":"eth0","routing_mark":"0x45bc","reuse_addr":true,"netns":"fixture-netns","disable_tcp_keep_alive":true,"tcp_keep_alive":"5m","tcp_keep_alive_interval":"30s","tcp_fast_open":true,"tcp_multi_path":false,"udp_fragment":true,"udp_timeout":30}"#,
+            r#"{"type":"redirect","listen":"fe80::1%eth0","listen_port":1080}"#,
             r#"{"type":"socks","listen":null,"listen_port":null,"sniff":false,"sniff_override_destination":false,"sniff_timeout":"0s","domain_strategy":"as_is","udp_disable_domain_unmapping":false}"#,
         ] {
             assert!(
