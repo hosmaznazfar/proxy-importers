@@ -4065,10 +4065,12 @@ fn valid_singbox_dns_rule(value: &Value, version: SingBoxVersion, depth: usize) 
     if depth > 16 || !value.is_object() {
         return false;
     }
-    let kind = value.get("type").and_then(Value::as_str).unwrap_or("default");
-    if !matches!(kind, "default" | "logical") {
+    if value.get("type").is_some_and(|kind| {
+        kind.as_str().is_none_or(|kind| !matches!(kind, "" | "default" | "logical"))
+    }) {
         return false;
     }
+    let kind = value.get("type").and_then(Value::as_str).unwrap_or("default");
     if kind == "logical" {
         return has_only_keys(value, &["type", "mode", "rules", "invert", "action", "race",
             "server", "tag", "speculative", "timeout", "strategy", "disable_cache",
