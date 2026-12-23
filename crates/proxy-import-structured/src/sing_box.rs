@@ -16928,6 +16928,7 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"tuic","server":"tuic.fixture.invalid","server_port":443,"uuid":"12345678-1234-4234-8234-123456789abc","udp_relay_mode":"invalid","tls":{"enabled":true}}),
             serde_json::json!({"type":"tuic","server":"tuic.fixture.invalid","server_port":443,"uuid":"12345678-1234-4234-8234-123456789abc","udp_over_stream":true,"udp_relay_mode":"native","tls":{"enabled":true}}),
             serde_json::json!({"type":"tuic","server":"tuic.fixture.invalid","server_port":443,"uuid":"12345678-1234-4234-8234-123456789abc","heartbeat":"-1s","tls":{"enabled":true}}),
+            serde_json::json!({"type":"tuic","server":"tuic.fixture.invalid","server_port":443,"uuid":"12345678-1234-4234-8234-123456789abc","heartbeat":"1d","tls":{"enabled":true}}),
             serde_json::json!({"type":"tuic","server":"tuic.fixture.invalid","server_port":443,"uuid":"12345678-1234-4234-8234-123456789abc","idle_timeout":"-1s","tls":{"enabled":true}}),
             serde_json::json!({"type":"tuic","server":"tuic.fixture.invalid","server_port":443,"uuid":"12345678-1234-4234-8234-123456789abc","initial_packet_size":65536,"tls":{"enabled":true}}),
             serde_json::json!({"type":"tuic","server":"tuic.fixture.invalid","server_port":443,"uuid":"12345678-1234-4234-8234-123456789abc","tls":{"enabled":false}}),
