@@ -4081,8 +4081,8 @@ mod tests {
             name: Some("sing-box.json"),
             bytes: br#"{"outbounds":[{"type":"vless","server":"registry.fixture.invalid","server_port":443,"uuid":"synthetic"}]}"#,
         };
-        assert_eq!(stable.detect(&input).importer_id, "sing-box-json-v1-14");
-        assert_eq!(beta.detect(&input).importer_id, "sing-box-json-v1-15");
+        assert_eq!(stable.detect(&input).format.as_deref(), "sing-box-json-v1-14");
+        assert_eq!(beta.detect(&input).format.as_deref(), "sing-box-json-v1-15");
     }
 
     #[cfg(feature = "sing-box-1-15")]
