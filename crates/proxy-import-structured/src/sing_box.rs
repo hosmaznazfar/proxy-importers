@@ -3114,6 +3114,13 @@ pub(super) fn parse_singbox_with_version(v: &Value, version: SingBoxVersion) -> 
     };
     let ssh = p == Protocol::Ssh;
     let snell = p == Protocol::Snell;
+    if p == Protocol::Naive
+        && (version == SingBoxVersion::V1_14_10
+            && v.get("connection_rotation_interval").is_some()
+            || !valid_go_duration(v.get("connection_rotation_interval")))
+    {
+        return None;
+    }
     if snell {
         if !has_only_keys(
             v,
@@ -3655,6 +3662,7 @@ fn valid_singbox_http_client_options(value: Option<&Value>, version: SingBoxVers
         "headers",
         "idle_timeout",
         "keep_alive_period",
+        "connection_rotation_interval",
         "stream_receive_window",
         "connection_receive_window",
         "max_concurrent_streams",
@@ -3696,6 +3704,9 @@ fn valid_singbox_http_client_options(value: Option<&Value>, version: SingBoxVers
         || !valid_singbox_headers(value.get("headers"))
         || !valid_go_duration(value.get("idle_timeout"))
         || !valid_go_duration(value.get("keep_alive_period"))
+        || (version == SingBoxVersion::V1_14_10
+            && value.get("connection_rotation_interval").is_some())
+        || !valid_go_duration(value.get("connection_rotation_interval"))
         || ["stream_receive_window", "connection_receive_window"]
             .iter()
             .any(|key| {
