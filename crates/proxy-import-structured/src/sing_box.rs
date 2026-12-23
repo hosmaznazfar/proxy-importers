@@ -5683,7 +5683,7 @@ fn valid_singbox_http_mixed_inbound(
     let Some(versions) = singbox_http_inbound_versions(value.get("version")) else {
         return false;
     };
-    if versions.iter().any(|version| !matches!(version, 1..=3)) {
+    if versions.iter().any(|version| !matches!(*version, 1..=3)) {
         return false;
     }
     let has_http2_fields = [
@@ -5698,7 +5698,7 @@ fn valid_singbox_http_mixed_inbound(
     let has_quic_fields = ["initial_packet_size", "disable_path_mtu_discovery"]
         .iter()
         .any(|key| value.get(*key).is_some());
-    let has_http2 = versions.iter().any(|version| matches!(version, 2 | 3));
+    let has_http2 = versions.iter().any(|version| matches!(*version, 2 | 3));
     let has_http3 = versions.contains(&3);
     if (has_http2_fields && !has_http2)
         || (has_quic_fields && !has_http3)
@@ -5709,7 +5709,7 @@ fn valid_singbox_http_mixed_inbound(
                 .and_then(Value::as_bool)
                 != Some(true))
         || (value.get("set_system_proxy").and_then(Value::as_bool) == Some(true)
-            && !versions.iter().any(|version| matches!(version, 1 | 2)))
+            && !versions.iter().any(|version| matches!(*version, 1 | 2)))
     {
         return false;
     }
@@ -8545,6 +8545,129 @@ mod singbox_tls_schema_tests {
         assert!(!valid_singbox_route_options(&serde_json::json!({"rules":{}}), v14));
     }
  
+    #[test]
+    fn singbox_http_and_mixed_inbounds_validate_tls_and_http_versions() {
+        let v14 = SingBoxVersion::V1_14_10;
+        let v15 = SingBoxVersion::V1_15_0Beta4;
+        let tls = serde_json::json!({
+            "enabled":true,
+            "server_name":"inbound.fixture.invalid",
+            "alpn":["h2","http/1.1"],
+            "min_version":"1.2",
+            "max_version":"1.3",
+            "cipher_suites":"TLS_AES_128_GCM_SHA256",
+            "curve_preferences":["X25519","P256"],
+            "certificate":"synthetic-certificate",
+            "key":"synthetic-key",
+            "client_authentication":"require-any",
+            "client_certificate_public_key_sha256":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+            "handshake_timeout":"5s"
+        });
+
+        assert!(valid_singbox_inbound(
+            &serde_json::json!({"type":"http","tls":tls.clone(),"users":[{"username":"u","password":"p"}]}),
+            v14
+        ));
+        assert!(valid_singbox_inbound(
+            &serde_json::json!({"type":"mixed","tls":tls.clone(),"set_system_proxy":true}),
+            v14
+        ));
+        assert!(!valid_singbox_inbound(
+            &serde_json::json!({"type":"http","version":[1]}),
+            v14
+        ));
+        assert!(!valid_singbox_inbound(
+            &serde_json::json!({"type":"mixed","idle_timeout":"5s"}),
+            v15
+        ));
+
+        assert!(valid_singbox_inbound(
+            &serde_json::json!({"type":"http","version":1}),
+            v15
+        ));
+        assert!(valid_singbox_inbound(
+            &serde_json::json!({"type":"http","version":[1,2],"idle_timeout":"30s"}),
+            v15
+        ));
+        assert!(valid_singbox_inbound(
+            &serde_json::json!({"type":"http","version":[2],"max_concurrent_streams":100}),
+            v15
+        ));
+        assert!(!valid_singbox_inbound(
+            &serde_json::json!({"type":"http","version":[1],"idle_timeout":"30s"}),
+            v15
+        ));
+        assert!(!valid_singbox_inbound(
+            &serde_json::json!({"type":"http","version":[2],"initial_packet_size":1200}),
+            v15
+        ));
+        assert!(!valid_singbox_inbound(
+            &serde_json::json!({"type":"http","version":[3]}),
+            v15
+        ));
+        assert!(valid_singbox_inbound(
+            &serde_json::json!({
+                "type":"http",
+                "version":[3],
+                "tls":{"enabled":true},
+                "initial_packet_size":1200,
+                "disable_path_mtu_discovery":true,
+                "stream_receive_window":"4MB"
+            }),
+            v15
+        ));
+        assert!(!valid_singbox_inbound(
+            &serde_json::json!({
+                "type":"http",
+                "version":[3],
+                "tls":{"enabled":true},
+                "set_system_proxy":true
+            }),
+            v15
+        ));
+        assert!(valid_singbox_inbound(
+            &serde_json::json!({
+                "type":"http",
+                "version":[2],
+                "set_system_proxy":true,
+                "tls":{"enabled":true}
+            }),
+            v15
+        ));
+
+        assert!(!valid_singbox_inbound(
+            &serde_json::json!({
+                "type":"http",
+                "tls":{"enabled":true,"client_certificate_sha256":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}
+            }),
+            v14
+        ));
+        assert!(valid_singbox_inbound(
+            &serde_json::json!({
+                "type":"http",
+                "tls":{"enabled":true,"client_certificate_sha256":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}
+            }),
+            v15
+        ));
+
+        for invalid in [
+            serde_json::json!({"type":"http","tls":{"enabled":"yes"}}),
+            serde_json::json!({"type":"http","tls":{"client_authentication":"optional"}}),
+            serde_json::json!({"type":"http","tls":{"min_version":"2.0"}}),
+            serde_json::json!({"type":"http","tls":{"curve_preferences":["P999"]}}),
+            serde_json::json!({"type":"http","tls":{"client_certificate_public_key_sha256":"not-base64"}}),
+            serde_json::json!({"type":"http","tls":{"unknown":true}}),
+            serde_json::json!({"type":"http","version":[4]}),
+            serde_json::json!({"type":"http","version":"2"}),
+            serde_json::json!({"type":"http","version":[1,2],"initial_packet_size":1200}),
+        ] {
+            assert!(
+                !valid_singbox_inbound(&invalid, v15),
+                "invalid HTTP inbound accepted: {invalid}"
+            );
+        }
+    }
+
     #[test]
     fn singbox_inbound_detour_and_domain_resolver_references_are_checked() {
         let v14 = SingBoxVersion::V1_14_10;
