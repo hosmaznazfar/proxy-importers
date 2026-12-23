@@ -3981,10 +3981,7 @@ fn singbox_rule_set_default_format(path: &str) -> Option<&'static str> {
     } else {
         path
     };
-    let file_name = path
-        .rsplit(|character| character == '/' || character == '\\')
-        .next()
-        .unwrap_or(path);
+    let file_name = path.rsplit(['/', '\\']).next().unwrap_or(path);
     let (base, extension) = file_name.rsplit_once('.')?;
     if base.is_empty() {
         return None;
