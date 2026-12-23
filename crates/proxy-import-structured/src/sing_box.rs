@@ -271,7 +271,7 @@ fn valid_singbox_tls_system_engine_fields(
 }
 
 fn valid_singbox_tls_string_list(value: Option<&Value>) -> bool {
-    value.is_none_or(|value| match value {
+    value.is_none_or(|value| value.is_null() || match value {
         Value::String(_) => true,
         Value::Array(items) => items.iter().all(Value::is_string),
         _ => false,
@@ -4147,7 +4147,7 @@ fn valid_singbox_dns_rule(value: &Value, version: SingBoxVersion, depth: usize) 
         || value.get("user_id").is_some_and(|v| !valid_singbox_listable_i32(v))
         || ["source_port", "port"].iter().any(|key| value.get(*key).is_some_and(|v| {
             let valid = |item: &Value| item.as_u64().is_some_and(|n| n <= u16::MAX as u64);
-            if let Some(items) = v.as_array() { items.iter().all(valid) } else { valid(v) } == false
+            if v.is_null() { false } else if let Some(items) = v.as_array() { items.iter().all(valid) } else { valid(v) } == false
         }))
         || value.get("network").is_some_and(|v| !valid_singbox_string_enum_list(v, &["tcp", "udp"]))
         || value.get("protocol").is_some_and(|v| !valid_singbox_string_enum_list(v,
@@ -4203,6 +4203,9 @@ fn valid_singbox_string_enum(value: &Value, allowed: &[&str]) -> bool {
 }
 
 fn valid_singbox_string_enum_list(value: &Value, allowed: &[&str]) -> bool {
+    if value.is_null() {
+        return true;
+    }
     let valid = |item: &Value| item.as_str().is_some_and(|text| allowed.contains(&text));
     if let Some(items) = value.as_array() {
         items.iter().all(valid)
@@ -4300,6 +4303,9 @@ fn valid_singbox_prefixable_list(value: &Value) -> bool {
 }
 
 fn valid_singbox_listable_i32(value: &Value) -> bool {
+    if value.is_null() {
+        return true;
+    }
     let valid = |item: &Value| item.as_i64().is_some_and(|n| {
         (i32::MIN as i64..=i32::MAX as i64).contains(&n)
     });
@@ -4311,6 +4317,9 @@ fn valid_singbox_listable_i32(value: &Value) -> bool {
 }
 
 fn valid_singbox_dns_query_type_list(value: &Value) -> bool {
+    if value.is_null() {
+        return true;
+    }
     const QUERY_TYPES: &[&str] = &[
         "A", "AAAA", "AFSDB", "AMTRELAY", "ANY", "APL", "ATMA", "AVC", "AXFR", "CAA",
         "CDNSKEY", "CDS", "CERT", "CNAME", "CSYNC", "DHCID", "DLV", "DNAME", "DNSKEY",
@@ -4357,6 +4366,9 @@ fn valid_singbox_dns_record_list(value: Option<&Value>) -> bool {
 fn valid_singbox_dns_rule_maps(value: &Value, version: SingBoxVersion) -> bool {
     for key in ["interface_address", "network_interface_address"] {
         if let Some(map) = value.get(key) {
+            if map.is_null() {
+                continue;
+            }
             let Some(entries) = map.as_object() else { return false };
             if entries.iter().any(|(name, values)| {
                 name.is_empty()
@@ -4373,6 +4385,9 @@ fn valid_singbox_dns_rule_maps(value: &Value, version: SingBoxVersion) -> bool {
             "local", "dhcp", "resolved", "tailscale", "openvpn", "openconnect", "ikev2", "sstp",
         ];
         if let Some(map) = value.get("dns_server_address") {
+            if map.is_null() {
+                return true;
+            }
             let Some(entries) = map.as_object() else { return false };
             if entries.iter().any(|(name, values)| {
                 !allowed_sources.contains(&name.as_str()) || !valid_singbox_prefixable_list(values)
@@ -4381,6 +4396,9 @@ fn valid_singbox_dns_rule_maps(value: &Value, version: SingBoxVersion) -> bool {
             }
         }
         if let Some(map) = value.get("dns_search_domain") {
+            if map.is_null() {
+                return true;
+            }
             let Some(entries) = map.as_object() else { return false };
             if entries.iter().any(|(name, values)| {
                 !allowed_sources.contains(&name.as_str())
@@ -4629,7 +4647,9 @@ fn singbox_dns_match_response_enabled(rule: &Value) -> bool {
 }
 
 fn singbox_dns_string_values<'a>(value: &'a Value) -> Option<Vec<&'a str>> {
-    if let Some(items) = value.as_array() {
+    if value.is_null() {
+        Some(Vec::new())
+    } else if let Some(items) = value.as_array() {
         items.iter().map(Value::as_str).collect()
     } else {
         value.as_str().map(|value| vec![value])
