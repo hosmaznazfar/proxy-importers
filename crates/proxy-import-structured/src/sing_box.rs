@@ -9557,6 +9557,7 @@ mod singbox_tls_schema_tests {
             "route_address":["0.0.0.0/0","::/0"],
             "include_uid":[1000,1001],
             "include_uid_range":"1000:2000",
+            "exclude_uid_range":"0x3e8:+0x7d0",
             "include_mac_address":["00:11:22:33:44:55"],
             "exclude_mac_address":"00-11-22-33-44-66",
             "udp_timeout":30,
