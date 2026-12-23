@@ -4075,70 +4075,174 @@ fn valid_singbox_tun_inbound(value: &Value, version: SingBoxVersion) -> bool {
 
 fn valid_singbox_cloudflared_dialer(value: Option<&Value>, version: SingBoxVersion) -> bool {
     value.is_none_or(|value| {
-        value.is_null() || (has_only_keys(value, &[
-            "detour", "bind_interface", "inet4_bind_address", "inet6_bind_address",
-            "bind_address_no_port", "protect_path", "routing_mark", "reuse_addr", "netns",
-            "connect_timeout", "tcp_fast_open", "tcp_multi_path", "disable_tcp_keep_alive",
-            "tcp_keep_alive", "tcp_keep_alive_interval", "udp_fragment", "domain_resolver",
-            "network_strategy", "network_type", "fallback_network_type", "fallback_delay",
-            "domain_strategy",
-        ]) && valid_singbox_dial_fields_for_version(value, version)
-            && valid_singbox_versioned_bind_addresses(value, version))
+        value.is_null()
+            || (has_only_keys(value, &[
+                "detour", "bind_interface", "inet4_bind_address", "inet6_bind_address",
+                "bind_address_no_port", "protect_path", "routing_mark", "reuse_addr", "netns",
+                "connect_timeout", "tcp_fast_open", "tcp_multi_path", "disable_tcp_keep_alive",
+                "tcp_keep_alive", "tcp_keep_alive_interval", "udp_fragment", "domain_resolver",
+                "network_strategy", "network_type", "fallback_network_type", "fallback_delay",
+                "domain_strategy",
+            ])
+                && valid_singbox_dial_fields_for_version(value, version)
+                && valid_singbox_versioned_bind_addresses(value, version)
+                && valid_singbox_domain_resolver(value.get("domain_resolver")))
     })
 }
 
+fn valid_singbox_cloudflared_token(value: Option<&Value>) -> Option<bool> {
+    let token = value?.as_str()?;
+    if token.is_empty() {
+        return None;
+    }
+    let normalized = token
+        .chars()
+        .filter(|character| !matches!(*character, '\r' | '\n'))
+        .collect::<String>();
+    let token_bytes = STANDARD.decode(normalized).ok()?;
+    let token: Value = serde_json::from_slice(&token_bytes).ok()?;
+    let account_tag = token.get("a").and_then(Value::as_str)?;
+    if account_tag.is_empty() {
+        return None;
+    }
+    let secret = token.get("s").and_then(Value::as_str)?;
+    let normalized_secret = secret
+        .chars()
+        .filter(|character| !matches!(*character, '\r' | '\n'))
+        .collect::<String>();
+    if STANDARD.decode(normalized_secret).ok()?.is_empty() {
+        return None;
+    }
+    let tunnel_id = token
+        .get("t")
+        .and_then(Value::as_str)
+        .and_then(singbox_uuid_bytes)?;
+    if tunnel_id.iter().all(|byte| *byte == 0) {
+        return None;
+    }
+    match token.get("e") {
+        None | Some(Value::Null) => Some(false),
+        Some(Value::String(endpoint)) => Some(!endpoint.is_empty()),
+        _ => None,
+    }
+}
+
 fn valid_singbox_cloudflared_inbound(value: &Value, version: SingBoxVersion) -> bool {
+    let Some(token_has_endpoint) = valid_singbox_cloudflared_token(value.get("token")) else {
+        return false;
+    };
     has_only_keys(value, &[
         "type", "tag", "token", "ha_connections", "protocol", "post_quantum",
         "edge_ip_version", "datagram_version", "grace_period", "region",
         "control_dialer", "tunnel_dialer",
     ])
-        && optional_string(value.get("token"))
         && value.get("ha_connections").is_none_or(|field| field.is_null() || field.as_i64().is_some())
         && valid_singbox_tls_enum(value.get("protocol"), &["", "auto", "quic", "http2", "h2mux"])
         && optional_bool(value.get("post_quantum"))
         && value.get("edge_ip_version").is_none_or(|field| field.is_null() || matches!(field.as_i64(), Some(0 | 4 | 6)))
         && valid_singbox_tls_enum(value.get("datagram_version"), &["", "v2", "v3"])
-        && optional_string(value.get("grace_period"))
-        && valid_nonnegative_go_duration(value.get("grace_period"))
+        && valid_go_duration(value.get("grace_period"))
         && optional_string(value.get("region"))
+        && !(token_has_endpoint && value.get("region").and_then(Value::as_str).is_some_and(|region| !region.is_empty()))
         && valid_singbox_cloudflared_dialer(value.get("control_dialer"), version)
         && valid_singbox_cloudflared_dialer(value.get("tunnel_dialer"), version)
 }
 
+fn valid_singbox_outbound_tls_container(value: Option<&Value>, version: SingBoxVersion) -> bool {
+    value.is_none_or(|value| {
+        value.is_null()
+            || (has_only_keys(value, &["tls"])
+                && valid_singbox_http_client_tls(None, value.get("tls"), version))
+    })
+}
+
+fn decode_singbox_tailcat_key(value: &str) -> Option<Vec<u8>> {
+    let normalized = value
+        .chars()
+        .filter(|character| !matches!(*character, '\r' | '\n'))
+        .collect::<String>();
+    let key = STANDARD.decode(normalized).ok()?;
+    (key.len() == 32).then_some(key)
+}
+
 fn valid_singbox_tailcat_inbound(value: &Value, version: SingBoxVersion) -> bool {
-    let valid_key = |value: Option<&Value>| {
-        value.and_then(Value::as_str).is_some_and(|key| {
-            STANDARD.decode(key).is_ok_and(|bytes| bytes.len() == 32)
-        })
-    };
+    let private_key = value
+        .get("private_key")
+        .and_then(Value::as_str)
+        .and_then(decode_singbox_tailcat_key);
     let users_valid = value.get("users").is_none_or(|users| {
-        users.is_null() || users.as_array().is_some_and(|users| users.iter().all(|user| {
-            has_only_keys(user, &["name", "public_key"])
-                && optional_string(user.get("name"))
-                && valid_key(user.get("public_key"))
-        }))
+        if users.is_null() {
+            return true;
+        }
+        let Some(users) = users.as_array() else {
+            return false;
+        };
+        let mut public_keys = std::collections::HashSet::new();
+        users.iter().all(|user| {
+            if !has_only_keys(user, &["name", "public_key"]) || !optional_string(user.get("name")) {
+                return false;
+            }
+            let Some(public_key) = user
+                .get("public_key")
+                .and_then(Value::as_str)
+                .and_then(decode_singbox_tailcat_key)
+            else {
+                return false;
+            };
+            public_key.iter().any(|byte| *byte != 0) && public_keys.insert(public_key)
+        })
     });
-    let valid_derp_server = |server: &Value| {
-        has_only_keys(server, &["server", "server_port", "stun_port", "tls"])
-            && server.get("server").and_then(Value::as_str).is_some_and(valid_singbox_server)
-            && ["server_port", "stun_port"].iter().all(|key| {
-                server.get(*key).is_none_or(|port| port.is_null() || port.as_u64().is_some_and(|port| port <= u16::MAX as u64))
-            })
-            && valid_singbox_http_client_tls(None, server.get("tls"), version)
+    let valid_derp_server = |server: &Value| match server {
+        Value::String(server) => !server.is_empty() && valid_singbox_server(server),
+        Value::Object(_) => {
+            has_only_keys(server, &["server", "server_port", "stun_port", "tls"])
+                && server
+                    .get("server")
+                    .and_then(Value::as_str)
+                    .is_some_and(|server| !server.is_empty() && valid_singbox_server(server))
+                && ["server_port", "stun_port"].iter().all(|key| {
+                    server.get(*key).is_none_or(|port| {
+                        port.is_null()
+                            || port.as_u64().is_some_and(|port| port <= u16::MAX as u64)
+                    })
+                })
+                && valid_singbox_outbound_tls_container(server.get("tls"), version)
+        }
+        _ => false,
     };
     let derp_servers_nonempty = value.get("derp_servers").is_some_and(|servers| match servers {
+        Value::String(server) => !server.is_empty(),
         Value::Object(_) => true,
         Value::Array(servers) => !servers.is_empty(),
+        Value::Null => false,
         _ => false,
     });
     let derp_servers_valid = value.get("derp_servers").is_none_or(|servers| {
         servers.is_null() || match servers {
-            Value::Object(_) => valid_derp_server(servers),
+            Value::String(_) | Value::Object(_) => valid_derp_server(servers),
             Value::Array(servers) => servers.iter().all(valid_derp_server),
             _ => false,
         }
     });
+    let derp_region = value
+        .get("derp_region")
+        .and_then(Value::as_i64)
+        .unwrap_or(0);
+    let derp_map_url = value
+        .get("derp_map_url")
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    let derp_map_url_valid = derp_map_url.is_empty()
+        || url::Url::parse(derp_map_url).is_ok_and(|url| {
+            matches!(url.scheme(), "http" | "https")
+                && url.host_str().is_some_and(|host| !host.is_empty())
+        });
+    let pre_shared_key_valid = match value.get("pre_shared_key") {
+        None | Some(Value::Null) => true,
+        Some(Value::String(key)) if key.is_empty() => true,
+        Some(Value::String(key)) => decode_singbox_tailcat_key(key).is_some(),
+        _ => false,
+    };
     has_only_keys(value, &[
         "type", "tag", "private_key", "pre_shared_key", "users", "derp_map_url",
         "derp_region", "derp_servers", "http_client", "detour", "bind_interface",
@@ -4148,20 +4252,24 @@ fn valid_singbox_tailcat_inbound(value: &Value, version: SingBoxVersion) -> bool
         "tcp_keep_alive_interval", "udp_fragment", "domain_resolver", "network_strategy",
         "network_type", "fallback_network_type", "fallback_delay", "domain_strategy",
     ])
-        && valid_key(value.get("private_key"))
-        && value.get("pre_shared_key").is_none_or(|key| key.is_null() || valid_key(Some(key)))
+        && private_key.as_ref().is_some_and(|key| key.iter().any(|byte| *byte != 0))
+        && pre_shared_key_valid
         && users_valid
         && optional_string(value.get("derp_map_url"))
-        && value.get("derp_region").is_none_or(|region| region.is_null() || region.as_i64().is_some())
+        && derp_map_url_valid
+        && value.get("derp_region").is_none_or(|region| region.is_null() || region.as_i64().is_some_and(|region| region >= 0))
         && derp_servers_valid
         && valid_singbox_http_client_options(value.get("http_client"), version)
         && valid_singbox_dial_fields_for_version(value, version)
         && valid_singbox_versioned_bind_addresses(value, version)
-        && (derp_servers_nonempty || value.get("derp_region").and_then(Value::as_i64).is_some_and(|region| region > 0))
-        && !(derp_servers_nonempty
-            && (value.get("derp_region").and_then(Value::as_i64).unwrap_or(0) != 0
-                || value.get("derp_map_url").and_then(Value::as_str).is_some_and(|url| !url.is_empty())
-                || value.get("http_client").is_some_and(|client| !client.is_null())))
+        && valid_singbox_domain_resolver(value.get("domain_resolver"))
+        && if derp_servers_nonempty {
+            derp_region == 0
+                && derp_map_url.is_empty()
+                && value.get("http_client").is_none_or(Value::is_null)
+        } else {
+            derp_region > 0
+        }
 }
 
 pub(super) fn valid_singbox_inbound(value: &Value, version: SingBoxVersion) -> bool {
