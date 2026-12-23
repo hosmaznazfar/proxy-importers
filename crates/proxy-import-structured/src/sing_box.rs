@@ -15377,6 +15377,18 @@ mod singbox_tls_schema_tests {
         });
         assert!(valid_singbox_core_proxy_outbound(&shadowsocks_2022_multiple_keys, v14));
 
+        let disabled_mux_ignores_brutal_runtime_speeds = serde_json::json!({
+            "type":"vmess","server":"edge.fixture.invalid","server_port":443,
+            "uuid":"vmess","multiplex":{
+                "enabled":false,
+                "brutal":{"enabled":true,"up_mbps":0,"down_mbps":0}
+            }
+        });
+        assert!(valid_singbox_core_proxy_outbound(
+            &disabled_mux_ignores_brutal_runtime_speeds,
+            v14
+        ));
+
         let shadowsocks_none = serde_json::json!({
             "type":"shadowsocks","server":"edge.fixture.invalid","server_port":8388,
             "method":"none"
@@ -15476,7 +15488,7 @@ mod singbox_tls_schema_tests {
         let chacha_2022_multiple_keys = serde_json::json!({
             "type":"shadowsocks","server":"edge.fixture.invalid","server_port":8388,
             "method":"2022-blake3-chacha20-poly1305",
-            "password":"AQEBAQEBAQEBAQEBAQEBAQ==:AgICAgICAgICAgICAgICAgICAg=="
+            "password":"AQEBAQEBAQEBAQEBAQEBAQ==:AgICAgICAgICAgICAgICAg=="
         });
         assert!(!valid_singbox_core_proxy_outbound(&chacha_2022_multiple_keys, v14));
 
