@@ -4290,7 +4290,19 @@ fn valid_singbox_route_match_fields(value: &Value, version: SingBoxVersion) -> b
             "rule_set_ip_cidr_match_source", "rule_set_ipcidr_match_source", "invert",
         ]
     };
-    has_only_keys(value, allowed)
+    // The full route rule also contains an action and action-specific fields.
+    // Keep the matcher allowlist strict while allowing those fields through this
+    // first validation pass; valid_singbox_route_rule_action validates them.
+    let mut allowed = allowed.to_vec();
+    allowed.extend([
+        "action", "outbound", "method", "no_drop", "sniffer", "timeout", "server",
+        "route_only", "disable_cache", "disable_optimistic_cache", "rewrite_ttl",
+        "client_subnet", "override_address", "override_port", "network_strategy",
+        "fallback_delay", "udp_disable_domain_unmapping", "udp_connect", "udp_timeout",
+        "tls_fragment", "tls_fragment_fallback_delay", "tls_record_fragment", "tls_spoof",
+        "tls_spoof_method",
+    ]);
+    has_only_keys(value, &allowed)
         && value.get("ip_version").is_none_or(|item| {
             item.as_u64().is_some_and(|version| matches!(version, 4 | 6))
         })
