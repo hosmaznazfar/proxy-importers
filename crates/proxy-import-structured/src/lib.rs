@@ -1644,7 +1644,9 @@ mod tests {
     ))]
     fn assert_singbox_basic_inbound_schema(version: SingBoxVersion) {
         let parse = |inbound: &str| {
-            let input = format!(r#"{{"inbounds":[{inbound}]}}"#);
+            let input = format!(
+                r#"{{"dns":{{"servers":[{{"type":"local","tag":"dns-fixture"}}]}},"inbounds":[{inbound}]}}"#
+            );
             parse_profile_detailed_with_singbox_version(&input, version)
         };
 
