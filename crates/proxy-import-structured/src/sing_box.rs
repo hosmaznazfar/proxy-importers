@@ -12019,6 +12019,32 @@ mod singbox_tls_schema_tests {
         let v14 = SingBoxVersion::V1_14_10;
         let v15 = SingBoxVersion::V1_15_0Beta4;
 
+        let realm_with_string_detour = serde_json::json!({
+            "type":"hysteria2",
+            "tls":{"enabled":true},
+            "realm":{
+                "server_url":"https://realm.fixture.invalid",
+                "realm_id":"fixture-realm",
+                "stun_servers":["stun.fixture.invalid:3478"],
+                "http_client":{"version":2,"detour":"upstream"}
+            }
+        });
+        assert!(valid_singbox_inbound(&realm_with_string_detour, v14));
+        assert!(valid_singbox_inbound(&realm_with_string_detour, v15));
+
+        let realm_with_object_detour = serde_json::json!({
+            "type":"hysteria2",
+            "tls":{"enabled":true},
+            "realm":{
+                "server_url":"https://realm.fixture.invalid",
+                "realm_id":"fixture-realm",
+                "stun_servers":["stun.fixture.invalid:3478"],
+                "http_client":{"version":2,"detour":{"tag":"upstream"}}
+            }
+        });
+        assert!(!valid_singbox_inbound(&realm_with_object_detour, v14));
+        assert!(valid_singbox_inbound(&realm_with_object_detour, v15));
+
         for valid in [
             serde_json::json!({
                 "type":"hysteria2",
