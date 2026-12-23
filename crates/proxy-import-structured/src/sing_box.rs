@@ -6203,6 +6203,16 @@ mod singbox_tls_schema_tests {
         });
         assert!(!valid_singbox_dns_options(&nested_tagged_respond, v14));
 
+        let beta_preferred_by = serde_json::json!({
+            "servers":[{"type":"ikev2","tag":"vpn-dns","endpoint":"vpn-client"}],
+            "rules":[{"preferred_by":"vpn-dns"}]
+        });
+        assert!(!valid_singbox_dns_options(&beta_preferred_by, v14));
+        assert!(valid_singbox_dns_options(
+            &beta_preferred_by,
+            SingBoxVersion::V1_15_0Beta4
+        ));
+
         let beta_map = serde_json::json!({
             "rules":[{"dns_server_address":{"local":["192.0.2.53"]},"dns_search_domain":{"dhcp":"example.org"}}]
         });
