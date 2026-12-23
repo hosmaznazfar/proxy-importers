@@ -15377,7 +15377,7 @@ mod singbox_tls_schema_tests {
         let shadowsocks_2022_multiple_keys = serde_json::json!({
             "type":"shadowsocks","server":"edge.fixture.invalid","server_port":8388,
             "method":"2022-blake3-aes-128-gcm",
-            "password":"AQEBAQEBAQEBAQEBAQEBAQ==:AgICAgICAgICAgICAgICAgICAg=="
+            "password":"AQEBAQEBAQEBAQEBAQEBAQ==:AgICAgICAgICAgICAgICAg=="
         });
         assert!(valid_singbox_core_proxy_outbound(&shadowsocks_2022_multiple_keys, v14));
 
