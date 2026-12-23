@@ -7359,11 +7359,13 @@ fn singbox_inbound_tls_options(value: Option<&Value>) -> Option<&Value> {
 }
 
 fn singbox_uuid_bytes(value: &str) -> Option<[u8; 16]> {
-    let value = value.strip_prefix("urn:uuid:").unwrap_or(value);
-    let value = if value.starts_with('{') && value.ends_with('}') {
-        &value[1..value.len().checked_sub(1)?]
-    } else {
-        value
+    let value = match value.len() {
+        32 | 36 => value,
+        34 | 38 if value.starts_with('{') && value.ends_with('}') => {
+            &value[1..value.len().checked_sub(1)?]
+        }
+        41 | 45 if value.starts_with("urn:uuid:") => &value[9..],
+        _ => return None,
     };
     let compact = if value.len() == 36 {
         let bytes = value.as_bytes();
