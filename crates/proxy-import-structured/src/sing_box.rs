@@ -11760,6 +11760,14 @@ mod singbox_tls_schema_tests {
                 "users":[{"username":"proxy","password":"secret"}],
                 "tls":{"enabled":true}
             }),
+            serde_json::json!({
+                "type":"naive",
+                "users":[
+                    {"username":"shared","password":"first"},
+                    {"username":"shared","password":"second"}
+                ],
+                "network":"tcp"
+            }),
         ] {
             assert!(valid_singbox_inbound(&valid, v14), "valid Naive rejected: {valid}");
             assert!(valid_singbox_inbound(&valid, v15), "valid Naive rejected on beta track: {valid}");
@@ -11767,6 +11775,9 @@ mod singbox_tls_schema_tests {
 
         for invalid in [
             serde_json::json!({"type":"naive","users":[],"network":"tcp"}),
+            serde_json::json!({"type":"naive","users":[{"password":"secret"}],"network":"tcp"}),
+            serde_json::json!({"type":"naive","users":[{"username":"proxy"}],"network":"tcp"}),
+            serde_json::json!({"type":"naive","users":[{"username":null,"password":"secret"}],"network":"tcp"}),
             serde_json::json!({
                 "type":"naive",
                 "users":[{"username":"proxy","password":"secret"}],
