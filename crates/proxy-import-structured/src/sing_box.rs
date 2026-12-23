@@ -3954,16 +3954,47 @@ fn valid_singbox_tun_platform(value: Option<&Value>) -> bool {
         }
         has_only_keys(value, &["http_proxy"])
             && value.get("http_proxy").is_none_or(|proxy| {
-                proxy.is_null()
-                    || (has_only_keys(proxy, &["enabled", "server", "server_port", "bypass_domain", "match_domain"])
-                        && optional_bool(proxy.get("enabled"))
-                        && optional_string(proxy.get("server"))
-                        && proxy.get("server_port").is_none_or(|port| {
-                            port.is_null() || port.as_u64().is_some_and(|port| (1..=u16::MAX as u64).contains(&port))
-                        })
-                        && valid_singbox_listable_string_values(proxy.get("bypass_domain"))
-                        && valid_singbox_listable_string_values(proxy.get("match_domain")))
+                if proxy.is_null() {
+                    return true;
+                }
+                let enabled = proxy.get("enabled").and_then(Value::as_bool) == Some(true);
+                let server = proxy.get("server").and_then(Value::as_str);
+                let server_port = proxy
+                    .get("server_port")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(0);
+                has_only_keys(proxy, &["enabled", "server", "server_port", "bypass_domain", "match_domain"])
+                    && optional_bool(proxy.get("enabled"))
+                    && server.is_some()
+                    && optional_string(proxy.get("server"))
+                    && proxy.get("server_port").is_none_or(|port| {
+                        port.is_null() || port.as_u64().is_some_and(|port| port <= u16::MAX as u64)
+                    })
+                    && (!enabled
+                        || server.is_some_and(|server| !server.is_empty() && valid_singbox_server(server))
+                            && (1..=u16::MAX as u64).contains(&server_port))
+                    && valid_singbox_listable_string_values(proxy.get("bypass_domain"))
+                    && valid_singbox_listable_string_values(proxy.get("match_domain"))
             })
+    })
+}
+
+fn valid_singbox_tun_legacy_addresses(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| match value {
+        Value::Null => true,
+        Value::Array(values) => values.is_empty(),
+        _ => false,
+    })
+}
+
+fn valid_singbox_tun_udp_timeout(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| match value {
+        Value::Null => true,
+        Value::Number(number) => number.as_i64().is_some_and(|seconds| seconds >= 0),
+        Value::String(duration) => {
+            !duration.starts_with('-') && valid_go_duration_text(duration)
+        }
+        _ => false,
     })
 }
 
@@ -4011,7 +4042,7 @@ fn valid_singbox_tun_inbound(value: &Value, version: SingBoxVersion) -> bool {
         || !valid_singbox_listable_u32_values(value.get("include_uid"))
         || !valid_singbox_listable_u32_values(value.get("exclude_uid"))
         || !valid_singbox_listable_i64_values(value.get("include_android_user"))
-        || value.get("udp_timeout").is_some_and(|field| !field.is_null() && !(field.as_u64().is_some_and(|n| n <= u32::MAX as u64) || field.as_str().is_some_and(valid_go_duration_text)))
+        || !valid_singbox_tun_udp_timeout(value.get("udp_timeout"))
         || !valid_singbox_tls_enum(value.get("udp_mapping"), &["", "endpoint_independent", "address_dependent", "address_and_port_dependent"])
         || !valid_singbox_tls_enum(value.get("udp_filtering"), &["", "endpoint_independent", "address_dependent", "address_and_port_dependent"])
         || value.get("udp_nat_max").is_some_and(|field| !field.is_null() && field.as_u64().is_none_or(|n| n > u32::MAX as u64))
@@ -4023,11 +4054,18 @@ fn valid_singbox_tun_inbound(value: &Value, version: SingBoxVersion) -> bool {
         || !valid_singbox_tun_platform(value.get("platform"))
         || ["inet4_address", "inet6_address", "inet4_route_address", "inet6_route_address",
             "inet4_route_exclude_address", "inet6_route_exclude_address"]
-            .iter().any(|key| value.get(*key).is_some_and(|field| !field.is_null() && field != &Value::Array(vec![]) && field != &Value::String(String::new())))
+            .iter().any(|key| !valid_singbox_tun_legacy_addresses(value.get(*key)))
+        || value.get("gso").and_then(Value::as_bool) == Some(true)
+        || value.get("endpoint_independent_nat").and_then(Value::as_bool) == Some(true)
         || ["sniff", "sniff_override_destination", "udp_disable_domain_unmapping"]
             .iter().any(|key| value.get(*key).is_some_and(|field| field.as_bool() == Some(true)))
-        || value.get("sniff_timeout").is_some_and(|field| !field.is_null() && !field.as_str().is_some_and(|s| s == "0" || valid_go_duration_text(s)))
-        || value.get("domain_strategy").is_some_and(|field| !field.is_null() && !field.as_str().is_some_and(|s| s.is_empty() || s == "as_is"))
+        || value.get("sniff_timeout").is_some_and(|field| {
+            !valid_go_duration(Some(field))
+                || !field.as_str().is_some_and(|duration| matches!(duration, "0" | "0s"))
+        })
+        || value.get("domain_strategy").is_some_and(|field| {
+            !field.is_null() && !field.as_str().is_some_and(str::is_empty)
+        })
     {
         return false;
     }
