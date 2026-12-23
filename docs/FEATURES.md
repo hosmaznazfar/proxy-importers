@@ -7,7 +7,8 @@ Feature availability means that the importer is compiled into the consumer; it d
 | Feature | Format |
 |---|---|
 | `share-link` | URI links and Base64 text subscriptions |
-| `sing-box` | sing-box JSON using the stable 1.14.10 schema (backwards-compatible facade) |
+| `sing-box-core` | Shared sing-box importer implementation; does not select or auto-register a schema version |
+| `sing-box` | Backwards-compatible facade for the stable 1.14.10 schema and legacy structured importer registration |
 | `sing-box-1-14` | Explicit sing-box 1.14.10 schema track |
 | `sing-box-1-15` | Explicit sing-box 1.15.0-beta.4 prerelease schema track |
 | `xray` | Xray JSON, including the representable TCP HTTP header subset |
@@ -55,7 +56,7 @@ Multiple formats:
 proxy-import = { version = "1.0.0", default-features = false, features = ["share-link", "sing-box", "mihomo", "ovpn", "wireguard", "amneziawg", "mobile-cleartext"] }
 ```
 
-For explicit sing-box schema selection, enable `sing-box-1-14` or `sing-box-1-15` and call `proxy_import::structured::parse_profile_detailed_with_singbox_version` with `SingBoxVersion::V1_14_10` or `SingBoxVersion::V1_15_0Beta4`. The legacy `sing-box` feature retains the stable 1.14.10 default. If both tracks are enabled, select the version explicitly; a 1.15-only field must not be accepted under 1.14.10.
+For explicit sing-box schema selection, enable `sing-box-1-14` and/or `sing-box-1-15`, then register `proxy_import::structured::SingBoxJsonImporter::new(SingBoxVersion::V1_14_10)` or `SingBoxJsonImporter::new(SingBoxVersion::V1_15_0Beta4)`. These versioned importer instances have distinct registry IDs and can coexist in one registry. The lower-level `parse_profile_detailed_with_singbox_version` API is also available. Version-only features do not add a guessed sing-box importer to `default_registry()`; the application must register the version matching its target core. The legacy `sing-box` feature retains stable 1.14.10 defaults and its historical automatic registration. A 1.15-only field must never be accepted under 1.14.10.
 
 ## WireGuard-family scope
 
