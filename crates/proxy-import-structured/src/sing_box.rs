@@ -6247,6 +6247,210 @@ fn valid_singbox_shadowsocks_inbound(value: &Value) -> bool {
         })
 }
 
+fn valid_singbox_http_header(value: Option<&Value>) -> bool {
+    value.is_none_or(|headers| {
+        headers.is_null()
+            || headers.as_object().is_some_and(|headers| {
+                headers
+                    .values()
+                    .all(|values| valid_singbox_tls_string_list(Some(values)))
+            })
+    })
+}
+
+fn valid_singbox_v2ray_transport(value: Option<&Value>) -> bool {
+    let Some(transport) = value else {
+        return true;
+    };
+    if transport.is_null() {
+        return true;
+    }
+    let Some(kind) = transport.get("type").and_then(Value::as_str) else {
+        return false;
+    };
+    match kind {
+        "http" => {
+            has_only_keys(
+                transport,
+                &["type", "host", "path", "method", "headers", "idle_timeout", "ping_timeout"],
+            ) && valid_singbox_tls_string_list(transport.get("host"))
+                && optional_string(transport.get("path"))
+                && optional_string(transport.get("method"))
+                && valid_singbox_http_header(transport.get("headers"))
+                && valid_go_duration(transport.get("idle_timeout"))
+                && valid_go_duration(transport.get("ping_timeout"))
+        }
+        "ws" => {
+            has_only_keys(
+                transport,
+                &["type", "path", "headers", "max_early_data", "early_data_header_name"],
+            ) && optional_string(transport.get("path"))
+                && valid_singbox_http_header(transport.get("headers"))
+                && optional_string(transport.get("early_data_header_name"))
+                && transport.get("max_early_data").is_none_or(|maximum| {
+                    maximum.is_null()
+                        || maximum
+                            .as_u64()
+                            .is_some_and(|maximum| maximum <= u32::MAX as u64)
+                })
+        }
+        "quic" => has_only_keys(transport, &["type"]),
+        "grpc" => {
+            has_only_keys(
+                transport,
+                &["type", "service_name", "idle_timeout", "ping_timeout", "permit_without_stream"],
+            ) && optional_string(transport.get("service_name"))
+                && valid_go_duration(transport.get("idle_timeout"))
+                && valid_go_duration(transport.get("ping_timeout"))
+                && optional_bool(transport.get("permit_without_stream"))
+        }
+        "httpupgrade" => {
+            has_only_keys(transport, &["type", "host", "path", "headers"])
+                && optional_string(transport.get("host"))
+                && optional_string(transport.get("path"))
+                && valid_singbox_http_header(transport.get("headers"))
+        }
+        _ => false,
+    }
+}
+
+fn valid_singbox_inbound_tls_container(
+    value: Option<&Value>,
+    version: SingBoxVersion,
+) -> bool {
+    value.is_none_or(|container| {
+        container.is_null()
+            || (has_only_keys(container, &["tls"])
+                && container.get("tls").is_none_or(|tls| {
+                    tls.is_null() || valid_singbox_inbound_tls(Some(tls), version)
+                }))
+    })
+}
+
+fn singbox_inbound_tls_options(value: Option<&Value>) -> Option<&Value> {
+    let value = value?;
+    if value.is_null() {
+        return None;
+    }
+    match value.get("tls") {
+        Some(tls) if tls.is_null() => None,
+        Some(tls) => Some(tls),
+        None => Some(value),
+    }
+}
+
+fn valid_singbox_vmess_users(value: Option<&Value>) -> bool {
+    value.is_none_or(|users| {
+        users.is_null()
+            || users.as_array().is_some_and(|users| {
+                users.iter().all(|user| {
+                    has_only_keys(user, &["name", "uuid", "alterId"])
+                        && optional_string(user.get("name"))
+                        && user
+                            .get("uuid")
+                            .and_then(Value::as_str)
+                            .is_some_and(|uuid| !uuid.is_empty())
+                        && user.get("alterId").is_none_or(|alter_id| {
+                            alter_id.is_null()
+                                || alter_id.as_i64().is_some_and(|alter_id| alter_id >= 0)
+                        })
+                })
+            })
+    })
+}
+
+fn valid_singbox_vmess_inbound(value: &Value, version: SingBoxVersion) -> bool {
+    valid_singbox_inbound_keys(value, &["users", "tls", "multiplex", "transport"])
+        && valid_singbox_vmess_users(value.get("users"))
+        && valid_singbox_inbound_tls_container(value.get("tls"), version)
+        && valid_singbox_inbound_multiplex(value.get("multiplex"))
+        && valid_singbox_v2ray_transport(value.get("transport"))
+}
+
+fn valid_singbox_trojan_users(value: Option<&Value>) -> bool {
+    value.is_none_or(|users| {
+        users.is_null()
+            || users.as_array().is_some_and(|users| {
+                users.iter().all(|user| {
+                    has_only_keys(user, &["name", "password"])
+                        && optional_string(user.get("name"))
+                        && optional_string(user.get("password"))
+                })
+            })
+    })
+}
+
+fn valid_singbox_server_options(value: &Value, require_address: bool) -> bool {
+    has_only_keys(value, &["server", "server_port"])
+        && optional_string(value.get("server"))
+        && value.get("server_port").is_none_or(|port| {
+            port.is_null() || port.as_u64().is_some_and(|port| port <= u16::MAX as u64)
+        })
+        && if require_address {
+            value
+                .get("server")
+                .and_then(Value::as_str)
+                .is_some_and(valid_singbox_server)
+                && value
+                    .get("server_port")
+                    .and_then(Value::as_u64)
+                    .is_some_and(|port| port > 0 && port <= u16::MAX as u64)
+        } else {
+            let server = value
+                .get("server")
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            let port = value
+                .get("server_port")
+                .and_then(Value::as_u64)
+                .unwrap_or(0);
+            if server.is_empty() {
+                port == 0
+            } else {
+                valid_singbox_server(server) && port > 0
+            }
+        }
+}
+
+fn valid_singbox_trojan_fallback_for_alpn(value: Option<&Value>) -> bool {
+    value.is_none_or(|fallbacks| {
+        fallbacks.is_null()
+            || fallbacks.as_object().is_some_and(|fallbacks| {
+                fallbacks.iter().all(|(alpn, destination)| {
+                    !alpn.is_empty()
+                        && !destination.is_null()
+                        && valid_singbox_server_options(destination, true)
+                })
+            })
+    })
+}
+
+fn valid_singbox_trojan_inbound(value: &Value, version: SingBoxVersion) -> bool {
+    if !valid_singbox_inbound_keys(
+        value,
+        &["users", "tls", "fallback", "fallback_for_alpn", "multiplex", "transport"],
+    ) || !valid_singbox_trojan_users(value.get("users"))
+        || !valid_singbox_inbound_tls_container(value.get("tls"), version)
+        || !valid_singbox_inbound_multiplex(value.get("multiplex"))
+        || !valid_singbox_v2ray_transport(value.get("transport"))
+        || !valid_singbox_trojan_fallback_for_alpn(value.get("fallback_for_alpn"))
+        || !value.get("fallback").is_none_or(|fallback| {
+            fallback.is_null() || valid_singbox_server_options(fallback, false)
+        })
+    {
+        return false;
+    }
+    let fallback_for_alpn_count = value
+        .get("fallback_for_alpn")
+        .and_then(Value::as_object)
+        .map_or(0, |fallbacks| fallbacks.len());
+    let tls_enabled = singbox_inbound_tls_options(value.get("tls"))
+        .and_then(|tls| tls.get("enabled"))
+        .and_then(Value::as_bool)
+        == Some(true);
+    fallback_for_alpn_count == 0 || tls_enabled
+}
+
 fn valid_singbox_snell_inbound(value: &Value) -> bool {
     if !valid_singbox_inbound_keys(
         value,
@@ -6413,6 +6617,8 @@ pub(super) fn valid_singbox_inbound(value: &Value, version: SingBoxVersion) -> b
         }
         "shadowsocks" => valid_singbox_shadowsocks_inbound(value),
         "snell" => valid_singbox_snell_inbound(value),
+        "vmess" => valid_singbox_vmess_inbound(value, version),
+        "trojan" => valid_singbox_trojan_inbound(value, version),
         _ => true,
     }
 }
