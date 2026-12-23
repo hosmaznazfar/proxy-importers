@@ -6155,20 +6155,27 @@ fn valid_singbox_inbound_multiplex(value: Option<&Value>) -> bool {
         })
 }
 
+fn valid_singbox_shadowsocks_2022_password_string(
+    password: &str,
+    key_length: usize,
+) -> bool {
+    if password.is_empty() {
+        return false;
+    }
+    let normalized = password
+        .chars()
+        .filter(|character| !matches!(*character, '\\r' | '\\n'))
+        .collect::<String>();
+    base64::engine::general_purpose::STANDARD
+        .decode(normalized)
+        .is_ok_and(|key| key.len() >= key_length)
+}
+
 fn valid_singbox_shadowsocks_2022_password(value: Option<&Value>, key_length: usize) -> bool {
     value
         .and_then(Value::as_str)
         .is_some_and(|password| {
-            if password.is_empty() {
-                return false;
-            }
-            let normalized = password
-                .chars()
-                .filter(|character| !matches!(character, '\\r' | '\\n'))
-                .collect::<String>();
-            base64::engine::general_purpose::STANDARD
-                .decode(normalized)
-                .is_ok_and(|key| key.len() >= key_length)
+            valid_singbox_shadowsocks_2022_password_string(password, key_length)
         })
 }
 
@@ -6198,10 +6205,7 @@ fn valid_singbox_shadowsocks_users(
                     };
                     names.insert(name)
                         && if is_2022 {
-                            valid_singbox_shadowsocks_2022_password(
-                                Some(&Value::String(password.to_owned())),
-                                key_length,
-                            )
+                            valid_singbox_shadowsocks_2022_password_string(password, key_length)
                         } else {
                             !password.is_empty()
                         }
@@ -6247,10 +6251,7 @@ fn valid_singbox_shadowsocks_destinations(
                             && server.is_some_and(valid_singbox_server)
                             && port.is_some_and(|port| port > 0 && port <= u16::MAX as u64)
                             && password.is_some_and(|password| {
-                                valid_singbox_shadowsocks_2022_password(
-                                    Some(&Value::String(password.to_owned())),
-                                    key_length,
-                                )
+                                valid_singbox_shadowsocks_2022_password_string(password, key_length)
                             })
                     })
                 })
