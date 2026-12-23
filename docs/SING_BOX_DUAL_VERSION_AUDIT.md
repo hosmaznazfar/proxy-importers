@@ -139,3 +139,21 @@ The importer currently archives selected root sections. Each endpoint type and n
 - [ ] Maintainer Rust validation across isolated 1.14, isolated 1.15, both-version and all-feature builds.
 - [ ] Native v1.14.10 validation.
 - [ ] Native v1.15.0-beta.4 validation.
+
+
+## 2026-12-23 implementation batch — nested DNS transport baseline
+
+The first nested DNS batch now validates the common transport schemas against the pinned option/dns.go definitions for both tracks:
+
+- TCP and UDP remote transports: strict type/tag/server/port/dialer field admission.
+- TLS transport: remote dialer fields plus the version-aware outbound TLS schema.
+- HTTPS transport: TLS plus path, method and HTTP-header shape checks.
+- Hosts transport: listable hosts paths and predefined domain-to-IP mappings.
+- Local transport: dialer options, prefer_go, and listable neighbor_domain.
+- mDNS transport: local fields plus listable interface selectors.
+- FakeIP transport: IPv4/IPv6 prefix validation.
+- Nested DNS transport bind addresses use the selected version's 1.14 IP-only versus 1.15 IP-or-prefix rule.
+
+DNS root fields and optimistic cache are still validated as before. DNS rule entries remain object-shape-only in this batch. The platform/build-integrated transports (resolved, QUIC, DHCP, Tailscale, OpenConnect, OpenVPN) currently have explicit registry-name admission but still need dedicated nested schema validators. The 1.15-only IKEv2 and SSTP DNS transport registrations are not yet enabled by the importer. These are open follow-up items, not complete DNS parity.
+
+Regression tests now exercise valid and invalid TCP, UDP, TLS, HTTPS, hosts, local, mDNS and FakeIP transport shapes, plus version-specific bind-address behavior. Commits: 5ab3a1ab, cde5759e, 1dfcfad1, 2c53413c. Maintainer verification pending.
