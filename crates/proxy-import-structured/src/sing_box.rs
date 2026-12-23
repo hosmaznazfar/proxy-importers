@@ -7727,7 +7727,7 @@ fn valid_singbox_hysteria2_obfs(value: Option<&Value>) -> bool {
 
 fn valid_singbox_hysteria2_masquerade_url(value: &str, file_allowed: bool) -> bool {
     if file_allowed && value.starts_with("file:") {
-        return !value.chars().any(char::is_control);
+        return url::Url::parse(value).is_ok_and(|url| url.scheme() == "file");
     }
     url::Url::parse(value).is_ok_and(|url| {
         matches!(url.scheme(), "http" | "https")
