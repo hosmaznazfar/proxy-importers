@@ -9816,7 +9816,7 @@ mod singbox_tls_schema_tests {
             serde_json::json!({
                 "type":"shadowsocks",
                 "method":"2022-blake3-aes-256-gcm",
-                "password":"AAAAAAAAAAAAAAAAAAAAAA==",
+                "password":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
                 "destinations":[{
                     "name":"relay",
                     "password":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
