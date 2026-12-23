@@ -11551,6 +11551,12 @@ mod singbox_tls_schema_tests {
             }),
             serde_json::json!({
                 "type":"shadowtls",
+                "version":2,
+                "password":"",
+                "handshake":{"server":"handshake.fixture.invalid","server_port":443}
+            }),
+            serde_json::json!({
+                "type":"shadowtls",
                 "version":3,
                 "users":[{"name":"alice","password":"shadowtls-v3-secret"}],
                 "handshake":{"server":"handshake.fixture.invalid","server_port":443},
@@ -11706,6 +11712,23 @@ mod singbox_tls_schema_tests {
             assert!(!valid_singbox_inbound(&invalid, v14), "invalid VLESS accepted: {invalid}");
             assert!(!valid_singbox_inbound(&invalid, v15), "invalid VLESS accepted on beta track: {invalid}");
         }
+
+        assert!(!valid_singbox_inbound(
+            &serde_json::json!({
+                "type":"anytls",
+                "users":[{"name":"empty-scheme","password":"secret"}],
+                "padding_scheme":[""]
+            }),
+            v14
+        ));
+        assert!(valid_singbox_inbound(
+            &serde_json::json!({
+                "type":"anytls",
+                "users":[{"name":"empty-scheme","password":"secret"}],
+                "padding_scheme":[""]
+            }),
+            v15
+        ));
 
         for valid in [
             serde_json::json!({
