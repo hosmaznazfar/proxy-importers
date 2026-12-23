@@ -3955,7 +3955,7 @@ fn valid_singbox_tun_inbound(value: &Value, version: SingBoxVersion) -> bool {
         || !valid_singbox_tls_enum(value.get("udp_mapping"), &["", "endpoint_independent", "address_dependent", "address_and_port_dependent"])
         || !valid_singbox_tls_enum(value.get("udp_filtering"), &["", "endpoint_independent", "address_dependent", "address_and_port_dependent"])
         || value.get("udp_nat_max").is_some_and(|field| !field.is_null() && field.as_u64().is_none_or(|n| n > u32::MAX as u64))
-        || !valid_singbox_tls_enum(value.get("stack"), if version == SingBoxVersion::V1_14_10 { &["", "system", "gvisor", "mixed"] } else { &["", "system", "gvisor", "mixed", "go"] })
+        || !valid_singbox_tls_enum(value.get("stack"), if version == SingBoxVersion::V1_14_10 { &["", "system", "gvisor", "mixed"][..] } else { &["", "system", "gvisor", "mixed", "go"][..] })
         || (version == SingBoxVersion::V1_14_10 && value.get("multi_queue").is_some())
         || !optional_bool(value.get("multi_queue"))
         || !valid_singbox_tun_platform(value.get("platform"))
