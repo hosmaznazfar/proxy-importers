@@ -4252,6 +4252,14 @@ fn valid_singbox_dns_rule_maps(value: &Value, version: SingBoxVersion) -> bool {
     true
 }
 
+fn singbox_dns_rule_has_response_match(value: &Value) -> bool {
+    value.get("match_response").is_some_and(|response| {
+        response.as_bool() == Some(true) || response.as_str().is_some_and(|tag| !tag.is_empty())
+    }) || value.get("rules").and_then(Value::as_array).is_some_and(|rules| {
+        rules.iter().any(singbox_dns_rule_has_response_match)
+    })
+}
+
 fn valid_singbox_dns_rule_action(value: &Value, nested: bool) -> bool {
     if nested {
         return value.get("action").is_none()
@@ -4268,13 +4276,7 @@ fn valid_singbox_dns_rule_action(value: &Value, nested: bool) -> bool {
     }
     let race = value.get("race").and_then(Value::as_bool).unwrap_or(false);
     if race {
-        let has_response_match = value.get("match_response").is_some_and(|v| {
-            v.as_bool() == Some(true) || v.as_str().is_some_and(|tag| !tag.is_empty())
-        }) || value.get("rules").and_then(Value::as_array).is_some_and(|rules| {
-            rules.iter().any(|rule| rule.get("match_response").is_some_and(|v| {
-                v.as_bool() == Some(true) || v.as_str().is_some_and(|tag| !tag.is_empty())
-            }))
-        });
+        let has_response_match = singbox_dns_rule_has_response_match(value);
         if !has_response_match { return false; }
     }
     let common_route = ["timeout", "strategy", "disable_cache", "disable_optimistic_cache",
@@ -5899,7 +5901,7 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"action":"predefined","rcode":"NXDOMAIN","answer":"fixture.invalid. 60 IN A 192.0.2.1"})
         ] {
             let mut rule = serde_json::json!({"domain":"fixture.invalid"});
-            for (key, value) in action.as_object().unwrap() { rule[key] = value.clone(); }
+            for (key, value) in action.as_object().unwrap() { rule[key.as_str()] = value.clone(); }
             assert!(valid_singbox_dns_rule(&rule, v14, 0), "valid action rejected: {rule}");
         }
         for invalid in [
