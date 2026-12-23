@@ -9117,6 +9117,11 @@ pub(super) fn parse_singbox_with_version(v: &Value, version: SingBoxVersion) -> 
     {
         return None;
     }
+    if matches!(kind, "hysteria" | "hysteria2" | "tuic")
+        && !valid_singbox_quic_proxy_outbound(v, version)
+    {
+        return None;
+    }
     if !matches!(
         kind,
         "vless"
@@ -11172,6 +11177,11 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
                 kind,
                 "snell" | "ssh" | "socks" | "http" | "anytls" | "shadowtls" | "naive"
             ) && !valid_singbox_extended_proxy_outbound(outbound, version)
+            {
+                return false;
+            }
+            if matches!(kind, "hysteria" | "hysteria2" | "tuic")
+                && !valid_singbox_quic_proxy_outbound(outbound, version)
             {
                 return false;
             }
