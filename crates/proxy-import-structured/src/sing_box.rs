@@ -9363,6 +9363,7 @@ fn singbox_outbound_reference_tag<'a>(
     version: SingBoxVersion,
 ) -> Option<&'a str> {
     match value {
+        Value::Null => Some(""),
         Value::String(tag) => Some(tag),
         Value::Object(object) if version == SingBoxVersion::V1_15_0Beta4 => object
             .get("tag")
@@ -9419,7 +9420,7 @@ fn valid_singbox_outbound_group(
         }
     }
     if kind == "selector"
-        && let Some(default) = value.get("default")
+        && let Some(default) = value.get("default").filter(|default| !default.is_null())
     {
         let Some(default_tag) = singbox_outbound_reference_tag(default, version) else {
             return false;
