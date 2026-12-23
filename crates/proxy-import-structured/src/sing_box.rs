@@ -3926,6 +3926,7 @@ fn valid_singbox_headless_rule(
         "default_interface_address", "invert",
     ];
     if !has_only_keys(value, &allowed)
+        || !valid_singbox_domain_match_lists(value)
         || !valid_singbox_dns_query_type_list(value.get("query_type").unwrap_or(&Value::Null))
         || !valid_singbox_string_enum_list(value.get("network").unwrap_or(&Value::Null), &["tcp", "udp", "icmp"])
         || !valid_singbox_listable_strings(value.get("domain"))
@@ -4156,6 +4157,15 @@ fn singbox_route_default_rule_has_content(value: &Value) -> bool {
     })
 }
 
+fn valid_singbox_domain_match_lists(value: &Value) -> bool {
+    ["domain", "domain_suffix"].iter().all(|key| {
+        value.get(*key).is_none_or(|items| {
+            singbox_dns_string_values(items)
+                .is_some_and(|items| items.iter().all(|item| !item.is_empty()))
+        })
+    })
+}
+
 fn valid_singbox_route_match_fields(value: &Value, version: SingBoxVersion) -> bool {
     const PROTOCOLS_1_14: &[&str] = &[
         "tls", "http", "quic", "dns", "stun", "bittorrent", "dtls", "ssh", "rdp", "ntp",
@@ -4235,12 +4245,7 @@ fn valid_singbox_route_match_fields(value: &Value, version: SingBoxVersion) -> b
         ]
         .iter()
         .all(|key| valid_singbox_listable_strings(value.get(*key)))
-        && ["domain", "domain_suffix"].iter().all(|key| {
-            value.get(*key).is_none_or(|items| {
-                singbox_dns_string_values(items)
-                    .is_some_and(|items| items.iter().all(|item| !item.is_empty()))
-            })
-        })
+        && valid_singbox_domain_match_lists(value)
         && removed_geo_fields_valid
         && cidr_fields_valid
         && value.get("source_ip_is_private").is_none_or(optional_bool_value)
@@ -4925,6 +4930,7 @@ fn valid_singbox_dns_rule(value: &Value, version: SingBoxVersion, depth: usize) 
         "gateway_mac_address",
     ];
     if list_strings.iter().any(|key| !valid_singbox_listable_strings(value.get(*key)))
+        || !valid_singbox_domain_match_lists(value)
         || ["query_dnssec", "source_ip_is_private", "network_is_expensive",
             "network_is_constrained", "rule_set_ip_cidr_match_source", "ip_is_private",
             "ip_accept_any", "invert"].iter().any(|key| !optional_bool(value.get(*key)))
@@ -8142,6 +8148,18 @@ mod singbox_tls_schema_tests {
         assert!(!valid_singbox_route_options(&serde_json::json!({"rules":{}}), v14));
     }
  
+    #[test]
+    fn singbox_domain_matchers_reject_empty_values_across_rule_families() {
+        let v14 = SingBoxVersion::V1_14_10;
+        for field in ["domain", "domain_suffix"] {
+            let empty = serde_json::json!({field:[""]});
+            assert!(!valid_singbox_route_match_fields(&empty, v14));
+            assert!(!valid_singbox_headless_rule(&empty, v14, 0));
+            let dns_rule = serde_json::json!({field:[""],"server":"local-dns"});
+            assert!(!valid_singbox_dns_rule(&dns_rule, v14, 0));
+        }
+    }
+
     #[test]
     fn singbox_route_profile_references_resolve_declared_targets() {
         let v14 = SingBoxVersion::V1_14_10;
