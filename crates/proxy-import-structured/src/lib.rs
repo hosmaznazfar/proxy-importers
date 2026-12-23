@@ -10,9 +10,9 @@ use serde_json::Value;
 
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]
 pub enum SingBoxVersion {
-    /// Stable sing-box 1.14 schema track (currently pinned to 1.14.10).
+    /// Stable sing-box 1.14 schema track (currently pinned to 1.14.11). The V1_14_10 variant name is retained for API compatibility.
     V1_14_10,
-    /// Prerelease sing-box 1.15 schema track (currently pinned to 1.15.0-beta.4).
+    /// Prerelease sing-box 1.15 schema track (currently pinned to 1.15.0-beta.5). The V1_15_0Beta4 variant name is retained for API compatibility.
     V1_15_0Beta4,
 }
 
