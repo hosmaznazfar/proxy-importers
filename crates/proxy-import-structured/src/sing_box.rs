@@ -4162,9 +4162,7 @@ fn valid_singbox_dns_rule(value: &Value, version: SingBoxVersion, depth: usize) 
         || value.get("match_response").is_some_and(|v| {
             !v.is_null() && !v.is_boolean() && v.as_str().is_none_or(str::is_empty)
         })
-        || (["ip_cidr", "ip_is_private", "ip_accept_any", "response_rcode",
-            "response_answer", "response_ns", "response_extra"]
-            .iter().any(|key| value.get(*key).is_some())
+        || (singbox_dns_has_response_match_fields(value)
             && !singbox_dns_match_response_enabled(value))
         || value.get("response_rcode").is_some_and(|v| {
             !v.is_null() && !v.is_i64() && !valid_singbox_dns_rcode(v)
@@ -4633,6 +4631,24 @@ pub(super) fn valid_singbox_dns_options(value: &Value, version: SingBoxVersion) 
             })
     });
     rules_valid && valid_singbox_dns_references(value)
+}
+
+fn singbox_dns_has_response_match_fields(rule: &Value) -> bool {
+    rule.get("ip_cidr")
+        .and_then(singbox_dns_string_values)
+        .is_some_and(|values| !values.is_empty())
+        || rule.get("ip_is_private").and_then(Value::as_bool) == Some(true)
+        || rule.get("ip_accept_any").and_then(Value::as_bool) == Some(true)
+        || rule
+            .get("response_rcode")
+            .is_some_and(|rcode| !rcode.is_null())
+        || ["response_answer", "response_ns", "response_extra"]
+            .iter()
+            .any(|key| {
+                rule.get(*key)
+                    .and_then(singbox_dns_string_values)
+                    .is_some_and(|records| !records.is_empty())
+            })
 }
 
 fn singbox_dns_match_response_enabled(rule: &Value) -> bool {
@@ -6430,6 +6446,13 @@ mod singbox_tls_schema_tests {
         assert!(!valid_singbox_dns_options(&serde_json::json!({"rules":[{"action":"invalid"}]}), v14));
         assert!(valid_singbox_dns_options(
             &serde_json::json!({"servers":null,"rules":null}),
+            v14
+        ));
+        assert!(valid_singbox_dns_options(
+            &serde_json::json!({
+                "servers":[{"type":"local","tag":"local"}],
+                "rules":[{"server":"local","ip_cidr":[],"ip_is_private":false}]
+            }),
             v14
         ));
         assert!(valid_singbox_dns_options(
