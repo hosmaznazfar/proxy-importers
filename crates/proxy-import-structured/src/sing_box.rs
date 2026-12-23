@@ -3425,7 +3425,10 @@ pub(super) fn parse_singbox_with_version(v: &Value, version: SingBoxVersion) -> 
     Some(node(p, server, port, name, identity, secret, e))
 }
 
-pub(super) fn valid_singbox_cloudflare_origin_ca_provider(value: &Value) -> bool {
+pub(super) fn valid_singbox_cloudflare_origin_ca_provider(
+    value: &Value,
+    version: SingBoxVersion,
+) -> bool {
     let allowed = [
         "type",
         "tag",
@@ -3465,7 +3468,7 @@ pub(super) fn valid_singbox_cloudflare_origin_ca_provider(value: &Value) -> bool
                 Some(0 | 7 | 30 | 90 | 365 | 730 | 1095 | 5475)
             )
         })
-        || !valid_singbox_http_client_options(value.get("http_client"), SingBoxVersion::V1_14_10)
+        || !valid_singbox_http_client_options(value.get("http_client"), version)
     {
         return false;
     }
@@ -4127,7 +4130,10 @@ pub(super) fn valid_singbox_service(value: &Value) -> bool {
     }
 }
 
-pub(super) fn valid_singbox_acme_certificate_provider(value: &Value) -> bool {
+pub(super) fn valid_singbox_acme_certificate_provider(
+    value: &Value,
+    version: SingBoxVersion,
+) -> bool {
     let allowed = [
         "type",
         "tag",
