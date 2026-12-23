@@ -6984,10 +6984,11 @@ pub(super) fn valid_singbox_dns_profile_references(
         }
     }
     if let Some(route) = root.get("route").and_then(Value::as_object) {
-        if let Some(tag) = route.get("default_http_client").and_then(Value::as_str) {
-            if !tag.is_empty() && !http_client_tags.contains(tag) {
-                return false;
-            }
+        if let Some(tag) = route.get("default_http_client").and_then(Value::as_str)
+            && !tag.is_empty()
+            && !http_client_tags.contains(tag)
+        {
+            return false;
         }
         if let Some(resolver) = route.get("default_domain_resolver") {
             let server_tag = match resolver {
@@ -7006,38 +7007,40 @@ pub(super) fn valid_singbox_dns_profile_references(
             if rule_set.get("type").and_then(Value::as_str) != Some("remote") {
                 continue;
             }
-            if let Some(http_client_tag) = rule_set.get("http_client").and_then(Value::as_str) {
-                if !http_client_tags.contains(http_client_tag) {
-                    return false;
-                }
+            if let Some(http_client_tag) = rule_set.get("http_client").and_then(Value::as_str)
+                && !http_client_tags.contains(http_client_tag)
+            {
+                return false;
             }
-            if let Some(download_detour) = rule_set.get("download_detour").and_then(Value::as_str) {
-                if !download_detour.is_empty() && !outbound_tags.contains(download_detour) {
-                    return false;
-                }
+            if let Some(download_detour) = rule_set.get("download_detour").and_then(Value::as_str)
+                && !download_detour.is_empty()
+                && !outbound_tags.contains(download_detour)
+            {
+                return false;
             }
         }
     }
 
     if let Some(route) = root.get("route").and_then(Value::as_object) {
-        if let Some(final_tag) = route.get("final").and_then(Value::as_str) {
-            if !final_tag.is_empty() && !outbound_tags.contains(final_tag) {
-                return false;
-            }
+        if let Some(final_tag) = route.get("final").and_then(Value::as_str)
+            && !final_tag.is_empty()
+            && !outbound_tags.contains(final_tag)
+        {
+            return false;
         }
         for key in ["geoip", "geosite"] {
             if let Some(download_detour) = route
                 .get(key)
                 .and_then(|options| options.get("download_detour"))
                 .and_then(Value::as_str)
+                && !download_detour.is_empty()
+                && !outbound_tags.contains(download_detour)
             {
-                if !download_detour.is_empty() && !outbound_tags.contains(download_detour) {
-                    return false;
-                }
+                return false;
             }
         }
-        if let Some(rules) = route.get("rules").and_then(Value::as_array) {
-            if !rules.iter().all(|rule| {
+        if let Some(rules) = route.get("rules").and_then(Value::as_array)
+            && !rules.iter().all(|rule| {
                 valid_singbox_route_rule_references(
                     rule,
                     &inbound_tags,
@@ -7047,61 +7050,61 @@ pub(super) fn valid_singbox_dns_profile_references(
                     &preferred_by_tags,
                     true,
                 )
-            }) {
-                return false;
-            }
+            })
+        {
+            return false;
         }
     }
 
     if let Some(inbounds) = root.get("inbounds").and_then(Value::as_array) {
         for inbound in inbounds {
-            if let Some(detour) = inbound.get("detour").and_then(Value::as_str) {
-                if !detour.is_empty() && !inbound_tags.contains(detour) {
+            if let Some(detour) = inbound.get("detour").and_then(Value::as_str)
+                && !detour.is_empty()
+                && !inbound_tags.contains(detour)
+            {
+                return false;
+            }
+            if let Some(resolver) = inbound.get("domain_resolver")
+                && !resolver.is_null()
+            {
+                let Some(server) = singbox_domain_resolver_server(resolver) else {
+                    return false;
+                };
+                if !server.is_empty() && !dns_server_tags.contains(server) {
                     return false;
                 }
             }
-            if let Some(resolver) = inbound.get("domain_resolver") {
-                if !resolver.is_null() {
-                    let Some(server) = singbox_domain_resolver_server(resolver) else {
-                        return false;
-                    };
-                    if !server.is_empty() && !dns_server_tags.contains(server) {
-                        return false;
-                    }
-                }
-            }
             if let Some(tls) = singbox_inbound_tls_options(inbound.get("tls")) {
-                if let Some(provider) = tls.get("certificate_provider").and_then(Value::as_str) {
-                    if !certificate_provider_tags.contains(provider) {
-                        return false;
-                    }
+                if let Some(provider) = tls.get("certificate_provider").and_then(Value::as_str)
+                    && !certificate_provider_tags.contains(provider)
+                {
+                    return false;
                 }
-                if let Some(provider) = tls.get("certificate_provider").and_then(Value::as_object) {
-                    if let Some(http_client_tag) =
+                if let Some(provider) = tls.get("certificate_provider").and_then(Value::as_object)
+                    && let Some(http_client_tag) =
                         provider.get("http_client").and_then(Value::as_str)
-                    {
-                        if !http_client_tags.contains(http_client_tag) {
-                            return false;
-                        }
-                    }
+                    && !http_client_tags.contains(http_client_tag)
+                {
+                    return false;
                 }
                 if let Some(handshake) = tls
                     .get("reality")
                     .and_then(|reality| reality.get("handshake"))
                 {
-                    if let Some(detour) = handshake.get("detour").and_then(Value::as_str) {
-                        if !detour.is_empty() && !outbound_tags.contains(detour) {
-                            return false;
-                        }
+                    if let Some(detour) = handshake.get("detour").and_then(Value::as_str)
+                        && !detour.is_empty()
+                        && !outbound_tags.contains(detour)
+                    {
+                        return false;
                     }
-                    if let Some(resolver) = handshake.get("domain_resolver") {
-                        if !resolver.is_null() {
-                            let Some(server) = singbox_domain_resolver_server(resolver) else {
-                                return false;
-                            };
-                            if !server.is_empty() && !dns_server_tags.contains(server) {
-                                return false;
-                            }
+                    if let Some(resolver) = handshake.get("domain_resolver")
+                        && !resolver.is_null()
+                    {
+                        let Some(server) = singbox_domain_resolver_server(resolver) else {
+                            return false;
+                        };
+                        if !server.is_empty() && !dns_server_tags.contains(server) {
+                            return false;
                         }
                     }
                 }
