@@ -124,6 +124,40 @@ fn valid_go_duration_text(value: &str) -> bool {
     saw_component
 }
 
+fn valid_go_duration_is_zero(value: &str) -> bool {
+    if !valid_go_duration_text(value) {
+        return false;
+    }
+    if value == "0" {
+        return true;
+    }
+    let mut rest = value
+        .strip_prefix('+')
+        .or_else(|| value.strip_prefix('-'))
+        .unwrap_or(value);
+    while !rest.is_empty() {
+        let number_end = rest
+            .char_indices()
+            .find_map(|(index, ch)| (!ch.is_ascii_digit() && ch != '.').then_some(index))
+            .unwrap_or(rest.len());
+        let Ok(amount) = rest[..number_end].parse::<f64>() else {
+            return false;
+        };
+        if amount != 0.0 {
+            return false;
+        }
+        rest = &rest[number_end..];
+        let unit = ["ns", "us", "µs", "μs", "ms", "s", "m", "h", "d"]
+            .into_iter()
+            .find(|unit| rest.starts_with(*unit));
+        let Some(unit) = unit else {
+            return false;
+        };
+        rest = &rest[unit.len()..];
+    }
+    true
+}
+
 fn valid_go_duration(value: Option<&Value>) -> bool {
     value.is_none_or(|value| value.as_str().is_some_and(valid_go_duration_text))
 }
@@ -4060,8 +4094,7 @@ fn valid_singbox_tun_inbound(value: &Value, version: SingBoxVersion) -> bool {
         || ["sniff", "sniff_override_destination", "udp_disable_domain_unmapping"]
             .iter().any(|key| value.get(*key).is_some_and(|field| field.as_bool() == Some(true)))
         || value.get("sniff_timeout").is_some_and(|field| {
-            !valid_go_duration(Some(field))
-                || !field.as_str().is_some_and(|duration| matches!(duration, "0" | "0s"))
+            !field.as_str().is_some_and(valid_go_duration_is_zero)
         })
         || value.get("domain_strategy").is_some_and(|field| {
             !field.is_null() && !field.as_str().is_some_and(str::is_empty)
