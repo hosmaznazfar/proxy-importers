@@ -7271,13 +7271,8 @@ fn valid_singbox_acme_dns01(value: Option<&Value>) -> bool {
 pub(super) fn valid_singbox_tailscale_certificate_provider(value: &Value) -> bool {
     has_only_keys(value, &["type", "tag", "endpoint"])
         && value.get("type").and_then(Value::as_str) == Some("tailscale")
-        && !value
-            .get("tag")
-            .is_some_and(|tag| !optional_string(Some(tag)))
-        && value
-            .get("endpoint")
-            .and_then(Value::as_str)
-            .is_some_and(|endpoint| !endpoint.trim().is_empty())
+        && optional_string(value.get("tag"))
+        && optional_string(value.get("endpoint"))
 }
 
 #[cfg(test)]
