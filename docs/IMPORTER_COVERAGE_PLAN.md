@@ -6,6 +6,8 @@
 
 This document is the working plan for completing and accurately documenting importer coverage across the source formats and runtime ecosystems relevant to Proxyctl. It supplements the existing importer implementation/status documents; it does not replace their history or declare every listed protocol universally supported.
 
+**Current sing-box gate (2026-12-23):** do not advance to the next coverage phase yet. The already-committed sing-box dual-version work is undergoing a regression-repair pass on `main`; the latest code and fixture corrections are recorded in [FORMAT_STATUS.md](FORMAT_STATUS.md). The gate remains open until the maintainer reports clean formatting, focused sing-box tests, both feature tracks, full workspace all-target/all-feature tests, and warning-denied Clippy. This repair work does not create a new phase or change the core-first sequence.
+
 ## 1. Architecture boundaries — fixed decisions
 
 - `proxy-importers` owns source-format detection, decoding where licensed and documented, parsing, normalized core-neutral protocol/node/profile data, import reports, and importer tests.
