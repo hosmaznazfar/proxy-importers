@@ -4068,6 +4068,52 @@ mod tests {
             );
         }
     }
+    #[cfg(all(feature = "sing-box-1-14", feature = "sing-box-1-15"))]
+    #[test]
+    fn singbox_bind_address_schema_is_versioned() {
+        let address = |value: &str| {
+            format!(
+                r#"{{"outbounds":[{{"type":"vless","server":"bind-address.fixture.invalid","server_port":443,"uuid":"synthetic-bind-address","inet4_bind_address":"{value}"}}]}}"#
+            )
+        };
+
+        assert!(
+            parse_profile_detailed_with_singbox_version(
+                &address("192.0.2.10"),
+                SingBoxVersion::V1_14_10
+            )
+            .unwrap()
+            .nodes
+            .len()
+                == 1
+        );
+        assert!(
+            parse_profile_detailed_with_singbox_version(
+                &address("192.0.2.0/24"),
+                SingBoxVersion::V1_14_10
+            )
+            .is_err(),
+            "1.14.10 Addr must reject CIDR prefixes"
+        );
+        assert!(
+            parse_profile_detailed_with_singbox_version(
+                &address("192.0.2.0/24"),
+                SingBoxVersion::V1_15_0Beta4
+            )
+            .unwrap()
+            .nodes
+            .len()
+                == 1
+        );
+        assert!(
+            parse_profile_detailed_with_singbox_version(
+                &address("192.0.2.999/99"),
+                SingBoxVersion::V1_15_0Beta4
+            )
+            .is_err()
+        );
+    }
+
     #[cfg(feature = "sing-box-1-14")]
     #[test]
     fn explicit_singbox_114_schema_rejects_115_certificate_pin() {
