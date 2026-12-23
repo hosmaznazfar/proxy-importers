@@ -401,7 +401,7 @@ fn parse_profile_detailed_inner(
     #[cfg(feature = "sing-box-core")]
     if root.get("route").is_some_and(|route| {
         route.as_object().is_none_or(|route| {
-            !sing_box::valid_singbox_route_options(&Value::Object(route.clone()))
+            !sing_box::valid_singbox_route_options(&Value::Object(route.clone()), sing_box_version)
         })
     }) {
         return Err(ProfileError::InvalidProfileSection);
