@@ -7112,9 +7112,10 @@ pub(super) fn valid_singbox_dns_profile_references(
         }
     }
 
-    if let Some(dns) = dns {
-        if let Some(servers) = dns.get("servers").and_then(Value::as_array) {
-            for server in servers {
+    if let Some(dns) = dns
+        && let Some(servers) = dns.get("servers").and_then(Value::as_array)
+    {
+        for server in servers {
             let kind = server.get("type").and_then(Value::as_str).unwrap_or("");
             match kind {
                 "tailscale" | "openconnect" | "openvpn" | "ikev2" | "sstp" => {
@@ -7154,16 +7155,16 @@ pub(super) fn valid_singbox_dns_profile_references(
                 }
                 _ => {}
             }
-            }
         }
-
-        if let Some(rules) = dns.get("rules").and_then(Value::as_array) {
-            for rule in rules {
-                if !valid_singbox_dns_rule_set_references(rule, &rule_set_tags)
-                    || !valid_singbox_preferred_by_references(rule, &preferred_by_tags)
-                {
-                    return false;
-                }
+    }
+    if let Some(dns) = dns
+        && let Some(rules) = dns.get("rules").and_then(Value::as_array)
+    {
+        for rule in rules {
+            if !valid_singbox_dns_rule_set_references(rule, &rule_set_tags)
+                || !valid_singbox_preferred_by_references(rule, &preferred_by_tags)
+            {
+                return false;
             }
         }
     }
@@ -7184,16 +7185,13 @@ fn valid_singbox_route_rule_references(
         ("rule_set", rule_set_tags),
         ("preferred_by", preferred_by_tags),
     ] {
-        if let Some(value) = rule.get(field) {
-            let Some(tags) = singbox_dns_string_values(value) else {
-                return false;
-            };
-            if tags
-                .into_iter()
-                .any(|tag| tag.is_empty() || !allowed.contains(tag))
-            {
-                return false;
-            }
+        if let Some(value) = rule.get(field)
+            && singbox_dns_string_values(value).is_none_or(|tags| {
+                tags.into_iter()
+                    .any(|tag| tag.is_empty() || !allowed.contains(tag))
+            })
+        {
+            return false;
         }
     }
 
@@ -7207,17 +7205,19 @@ fn valid_singbox_route_rule_references(
                 }
             }
             "bypass" => {
-                if let Some(outbound) = rule.get("outbound").and_then(Value::as_str) {
-                    if !outbound.is_empty() && !outbound_tags.contains(outbound) {
-                        return false;
-                    }
+                if let Some(outbound) = rule.get("outbound").and_then(Value::as_str)
+                    && !outbound.is_empty()
+                    && !outbound_tags.contains(outbound)
+                {
+                    return false;
                 }
             }
             "resolve" => {
-                if let Some(server) = rule.get("server").and_then(Value::as_str) {
-                    if !server.is_empty() && !dns_server_tags.contains(server) {
-                        return false;
-                    }
+                if let Some(server) = rule.get("server").and_then(Value::as_str)
+                    && !server.is_empty()
+                    && !dns_server_tags.contains(server)
+                {
+                    return false;
                 }
             }
             _ => {}
@@ -7245,16 +7245,13 @@ fn valid_singbox_preferred_by_references(
     rule: &Value,
     preferred_by_tags: &std::collections::HashSet<String>,
 ) -> bool {
-    if let Some(value) = rule.get("preferred_by") {
-        let Some(tags) = singbox_dns_string_values(value) else {
-            return false;
-        };
-        if tags
-            .into_iter()
-            .any(|tag| tag.is_empty() || !preferred_by_tags.contains(tag))
-        {
-            return false;
-        }
+    if let Some(value) = rule.get("preferred_by")
+        && singbox_dns_string_values(value).is_none_or(|tags| {
+            tags.into_iter()
+                .any(|tag| tag.is_empty() || !preferred_by_tags.contains(tag))
+        })
+    {
+        return false;
     }
     rule.get("rules")
         .and_then(Value::as_array)
@@ -7269,16 +7266,13 @@ fn valid_singbox_dns_rule_set_references(
     rule: &Value,
     rule_set_tags: &std::collections::HashSet<String>,
 ) -> bool {
-    if let Some(tag_value) = rule.get("rule_set") {
-        let Some(tags) = singbox_dns_string_values(tag_value) else {
-            return false;
-        };
-        if tags
-            .into_iter()
-            .any(|tag| tag.is_empty() || !rule_set_tags.contains(tag))
-        {
-            return false;
-        }
+    if let Some(tag_value) = rule.get("rule_set")
+        && singbox_dns_string_values(tag_value).is_none_or(|tags| {
+            tags.into_iter()
+                .any(|tag| tag.is_empty() || !rule_set_tags.contains(tag))
+        })
+    {
+        return false;
     }
     rule.get("rules")
         .and_then(Value::as_array)
