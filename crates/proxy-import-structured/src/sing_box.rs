@@ -15391,6 +15391,17 @@ mod singbox_tls_schema_tests {
         assert!(valid_singbox_core_proxy_outbound(&shadowsocks, v14));
         assert!(valid_singbox_core_proxy_outbound(&shadowsocks, v15));
 
+        let shadowsocks_uot_disables_multiplex = serde_json::json!({
+            "type":"shadowsocks","server":"edge.fixture.invalid","server_port":8388,
+            "method":"aes-256-gcm","password":"fixture-password",
+            "udp_over_tcp":true,
+            "multiplex":{"enabled":true,"brutal":{"enabled":true,"up_mbps":0,"down_mbps":0}}
+        });
+        assert!(valid_singbox_core_proxy_outbound(
+            &shadowsocks_uot_disables_multiplex,
+            v14
+        ));
+
         let shadowsocks_2022 = serde_json::json!({
             "type":"shadowsocks","server":"edge.fixture.invalid","server_port":8388,
             "method":"2022-blake3-aes-128-gcm","password":"AQEBAQEBAQEBAQEBAQEBAQ=="
