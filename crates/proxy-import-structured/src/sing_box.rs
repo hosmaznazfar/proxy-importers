@@ -384,9 +384,12 @@ fn valid_singbox_domain_resolver(value: Option<&Value>) -> bool {
                         ]
                         .contains(&strategy)
                     });
-            let rewrite_ttl_valid = object
-                .get("rewrite_ttl")
-                .is_none_or(|ttl| ttl.as_u64().is_some_and(|number| number <= u32::MAX as u64));
+            let rewrite_ttl_valid = object.get("rewrite_ttl").is_none_or(|ttl| {
+                ttl.is_null() || ttl.as_u64().is_some_and(|number| number <= u32::MAX as u64)
+            });
+            let client_subnet_valid = object.get("client_subnet").is_none_or(|subnet| {
+                subnet.is_null() || valid_singbox_prefix(subnet)
+            });
             object
                 .get("server")
                 .and_then(Value::as_str)
@@ -398,7 +401,7 @@ fn valid_singbox_domain_resolver(value: Option<&Value>) -> bool {
                         && optional_bool(object.get("disable_cache"))
                         && optional_bool(object.get("disable_optimistic_cache"))
                         && rewrite_ttl_valid
-                        && optional_string(object.get("client_subnet"))
+                        && client_subnet_valid
                         && has_only_keys(
                             value,
                             &[
