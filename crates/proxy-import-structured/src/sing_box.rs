@@ -9438,17 +9438,23 @@ fn valid_singbox_outbound_group(
 }
 
 fn valid_singbox_tailcat_derp_server(value: &Value, version: SingBoxVersion) -> bool {
-    has_only_keys(value, &["server", "server_port", "stun_port", "tls"])
-        && value
-            .get("server")
-            .and_then(Value::as_str)
-            .is_some_and(|server| !server.is_empty() && valid_singbox_server(server))
-        && ["server_port", "stun_port"].iter().all(|key| {
-            value.get(*key).is_none_or(|port| {
-                port.is_null() || port.as_u64().is_some_and(|port| port <= u16::MAX as u64)
-            })
-        })
-        && valid_singbox_http_client_tls(None, value.get("tls"), version)
+    match value {
+        Value::String(server) => !server.is_empty() && valid_singbox_server(server),
+        Value::Object(_) => {
+            has_only_keys(value, &["server", "server_port", "stun_port", "tls"])
+                && value
+                    .get("server")
+                    .and_then(Value::as_str)
+                    .is_some_and(|server| !server.is_empty() && valid_singbox_server(server))
+                && ["server_port", "stun_port"].iter().all(|key| {
+                    value.get(*key).is_none_or(|port| {
+                        port.is_null() || port.as_u64().is_some_and(|port| port <= u16::MAX as u64)
+                    })
+                })
+                && valid_singbox_http_client_tls(None, value.get("tls"), version)
+        }
+        _ => false,
+    }
 }
 
 fn valid_singbox_tailcat_outbound(value: &Value, version: SingBoxVersion) -> bool {
@@ -9512,14 +9518,14 @@ fn valid_singbox_tailcat_outbound(value: &Value, version: SingBoxVersion) -> boo
                 .is_some_and(|key| key.is_empty() || decode_singbox_tailcat_key(key).is_some())
     });
     let derp_servers_nonempty = value.get("derp_servers").is_some_and(|servers| match servers {
-        Value::Object(_) => true,
+        Value::String(_) | Value::Object(_) => true,
         Value::Array(servers) => !servers.is_empty(),
         _ => false,
     });
     let derp_servers_valid = value.get("derp_servers").is_none_or(|servers| {
         servers.is_null()
             || match servers {
-                Value::Object(_) => valid_singbox_tailcat_derp_server(servers, version),
+                Value::String(_) | Value::Object(_) => valid_singbox_tailcat_derp_server(servers, version),
                 Value::Array(servers) => {
                     servers.iter().all(|server| valid_singbox_tailcat_derp_server(server, version))
                 }
