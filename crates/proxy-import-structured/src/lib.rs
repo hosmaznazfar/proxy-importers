@@ -1655,6 +1655,7 @@ mod tests {
             r#"{"type":"tproxy","tag":"tproxy-fixture","listen":"127.0.0.1","network":"udp","udp_mapping":null,"udp_filtering":null,"udp_nat_max":null}"#,
             r#"{"type":"tproxy","udp_mapping":"address_dependent","udp_filtering":"endpoint_independent","udp_nat_max":1024}"#,
             r#"{"type":"socks","tag":"socks-fixture","listen":"127.0.0.1","users":[{"username":"fixture-user","password":"fixture-password"}],"domain_resolver":null}"#,
+            r#"{"type":"socks","domain_resolver":{"server":"dns-fixture","client_subnet":"192.0.2.0/24","rewrite_ttl":null}}"#,
             r#"{"type":"direct","listen":"192.0.2.1","listen_port":1080,"bind_interface":"eth0","routing_mark":"0x45bc","reuse_addr":true,"netns":"fixture-netns","disable_tcp_keep_alive":true,"tcp_keep_alive":"5m","tcp_keep_alive_interval":"30s","tcp_fast_open":true,"tcp_multi_path":false,"udp_fragment":true,"udp_timeout":30}"#,
             r#"{"type":"socks","listen":null,"listen_port":null,"sniff":false,"sniff_override_destination":false,"sniff_timeout":"0s","domain_strategy":"as_is","udp_disable_domain_unmapping":false}"#,
         ] {
@@ -1685,6 +1686,8 @@ mod tests {
             r#"{"type":"tproxy","udp_nat_max":4294967296}"#,
             r#"{"type":"socks","users":[{"username":42,"password":"secret"}]}"#,
             r#"{"type":"socks","domain_resolver":{"server":42}}"#,
+            r#"{"type":"socks","domain_resolver":{"server":"dns-fixture","client_subnet":"not-an-ip"}}"#,
+            r#"{"type":"socks","domain_resolver":{"server":"dns-fixture","rewrite_ttl":4294967296}}"#,
             r#"{"type":"redirect","proxy_protocol":true}"#,
             r#"{"type":"socks","sniff":true}"#,
         ] {
