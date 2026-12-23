@@ -502,13 +502,13 @@ fn valid_singbox_dial_fields(value: &Value) -> bool {
             address.is_null()
                 || address
                     .as_str()
-                    .is_some_and(|address| address.parse::<std::net::Ipv4Addr>().is_ok())
+                    .is_some_and(|address| valid_singbox_ip_address_family(address, true))
         })
         && value.get("inet6_bind_address").is_none_or(|address| {
             address.is_null()
                 || address
                     .as_str()
-                    .is_some_and(|address| address.parse::<std::net::Ipv6Addr>().is_ok())
+                    .is_some_and(|address| valid_singbox_ip_address_family(address, false))
         })
         && [
             "bind_address_no_port",
@@ -5491,12 +5491,33 @@ fn valid_singbox_udp_timeout(value: Option<&Value>) -> bool {
     })
 }
 
+fn valid_singbox_ip_address_text(address: &str) -> bool {
+    if address.parse::<std::net::IpAddr>().is_ok() {
+        return true;
+    }
+    address.split_once('%').is_some_and(|(address, zone)| {
+        !zone.is_empty() && address.parse::<std::net::Ipv6Addr>().is_ok()
+    })
+}
+
+fn valid_singbox_ip_address_family(address: &str, ipv4: bool) -> bool {
+    if ipv4 {
+        address.parse::<std::net::Ipv4Addr>().is_ok()
+    } else {
+        let (address, zone) = address
+            .split_once('%')
+            .map_or((address, None), |(address, zone)| (address, Some(zone)));
+        zone.is_none_or(|zone| !zone.is_empty())
+            && address.parse::<std::net::Ipv6Addr>().is_ok()
+    }
+}
+
 fn valid_singbox_listen_options(value: &Value) -> bool {
     value.get("listen").is_none_or(|listen| {
         listen.is_null()
             || listen
                 .as_str()
-                .is_some_and(|address| address.parse::<std::net::IpAddr>().is_ok())
+                .is_some_and(valid_singbox_ip_address_text)
     }) && value.get("listen_port").is_none_or(|port| {
             port.as_u64().is_some_and(|port| port <= u16::MAX as u64)
         })
@@ -9112,6 +9133,9 @@ mod singbox_tls_schema_tests {
             "inet6_bind_address":null,
             "domain_resolver":null
         })));
+        assert!(valid_singbox_dial_fields(&serde_json::json!({
+            "inet6_bind_address":"fe80::1%wlan0"
+        })));
         assert!(!valid_singbox_dial_fields(&serde_json::json!({"network_strategy":"parallel"})));
         assert!(!valid_singbox_dial_fields(&serde_json::json!({"network_type":["wifi","satellite"]})));
         assert!(!valid_singbox_dial_fields(&serde_json::json!({"inet4_bind_address":"2001:db8::10"})));
@@ -9493,6 +9517,10 @@ mod singbox_tls_schema_tests {
                 "override_port":443,
                 "routing_mark":"0x45bc5b54"
             }),
+            v14
+        ));
+        assert!(valid_singbox_inbound(
+            &serde_json::json!({"type":"direct","listen":"fe80::1%wlan0"}),
             v14
         ));
         assert!(valid_singbox_inbound(&serde_json::json!({"type":"redirect"}), v14));
