@@ -431,16 +431,9 @@ fn parse_profile_detailed_inner(
             .as_array()
             .ok_or(ProfileError::InvalidProfileSection)?;
         if inbounds.len() > MAX_OUTBOUND_ENTRIES
-            || inbounds.iter().any(|inbound| {
-                let Some(inbound) = inbound.as_object() else {
-                    return true;
-                };
-                inbound
-                    .get("type")
-                    .and_then(Value::as_str)
-                    .is_none_or(str::is_empty)
-                    || inbound.get("tag").is_some_and(|value| !value.is_string())
-            })
+            || inbounds
+                .iter()
+                .any(|inbound| !sing_box::valid_singbox_inbound(inbound, sing_box_version))
         {
             return Err(ProfileError::InvalidProfileSection);
         }
