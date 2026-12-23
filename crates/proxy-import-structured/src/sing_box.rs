@@ -11048,9 +11048,7 @@ mod singbox_tls_schema_tests {
                 }
             }),
             serde_json::json!({"type":"shadowsocks","method":"none"}),
-            // The upstream constructor ignores the optional top-level password
-            // for the unauthenticated none method.
-
+            serde_json::json!({"type":"shadowsocks","method":"none","password":"ignored"}),
             serde_json::json!({
                 "type":"shadowsocks",
                 "method":"2022-blake3-chacha20-poly1305",
@@ -11139,7 +11137,7 @@ mod singbox_tls_schema_tests {
                 }]
             }),
             serde_json::json!({"type":"shadowsocks","method":"aes-256-gcm"}),
-            serde_json::json!({"type":"shadowsocks","method":"none","password":"ignored"}),
+
 
             serde_json::json!({
                 "type":"shadowsocks","method":"none",
