@@ -4401,7 +4401,7 @@ pub(super) fn valid_singbox_dns_options(value: &Value, version: SingBoxVersion) 
         })
         || value
             .get("client_subnet")
-            .is_some_and(|subnet| !subnet.is_string())
+            .is_some_and(|subnet| !valid_singbox_prefixable(subnet))
     {
         return false;
     }
@@ -4418,6 +4418,20 @@ pub(super) fn valid_singbox_dns_options(value: &Value, version: SingBoxVersion) 
             }
             _ => return false,
         }
+    }
+    let optimistic_enabled = match value.get("optimistic") {
+        Some(Value::Bool(enabled)) => *enabled,
+        Some(Value::Object(options)) => options
+            .get("enabled")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
+        _ => false,
+    };
+    if optimistic_enabled
+        && (value.get("disable_cache").and_then(Value::as_bool) == Some(true)
+            || value.get("disable_expire").and_then(Value::as_bool) == Some(true))
+    {
+        return false;
     }
     if let Some(servers) = value.get("servers") {
         let Some(servers) = servers.as_array() else {
@@ -5947,6 +5961,26 @@ mod singbox_tls_schema_tests {
         assert!(valid_singbox_dns_rule(&base, v15, 0));
         assert!(valid_singbox_dns_options(&serde_json::json!({"rules":[base.clone()]}), v14));
         assert!(!valid_singbox_dns_options(&serde_json::json!({"rules":[{"action":"invalid"}]}), v14));
+        assert!(valid_singbox_dns_options(
+            &serde_json::json!({"client_subnet":"192.0.2.1","optimistic":true}),
+            v14
+        ));
+        assert!(valid_singbox_dns_options(
+            &serde_json::json!({"client_subnet":"2001:db8::/48","optimistic":{"enabled":true,"timeout":"3d"}}),
+            v15
+        ));
+        assert!(!valid_singbox_dns_options(
+            &serde_json::json!({"client_subnet":"dns.fixture.invalid"}),
+            v14
+        ));
+        assert!(!valid_singbox_dns_options(
+            &serde_json::json!({"optimistic":true,"disable_cache":true}),
+            v14
+        ));
+        assert!(!valid_singbox_dns_options(
+            &serde_json::json!({"optimistic":{"enabled":true,"timeout":"3d"},"disable_expire":true}),
+            v15
+        ));
         let logical = serde_json::json!({
             "type":"logical","mode":"and","rules":[
                 {"domain_suffix":"example.org"},{"query_type":"A","ip_version":4}
