@@ -4630,7 +4630,8 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
 
     if let Some(inbounds) = root.get("inbounds").and_then(Value::as_array) {
         for inbound in inbounds {
-            if let Some(detour) = inbound.get("detour").and_then(Value::as_str)
+            if inbound.get("type").and_then(Value::as_str) != Some("tailcat")
+                && let Some(detour) = inbound.get("detour").and_then(Value::as_str)
                 && !detour.is_empty()
                 && !inbound_tags.contains(detour)
             {
@@ -9293,6 +9294,73 @@ mod singbox_tls_schema_tests {
         ] {
             assert!(!valid_singbox_inbound(&invalid, v15), "invalid Tailcat accepted: {invalid}");
         }
+    }
+
+    #[test]
+    fn singbox_special_inbound_profile_references_resolve_correct_managers() {
+        let v14 = SingBoxVersion::V1_14_10;
+        let v15 = SingBoxVersion::V1_15_0Beta4;
+        let valid = serde_json::json!({
+            "inbounds":[
+                {"type":"tun","tag":"tun-in","route_address_set":["geo-rules"]},
+                {
+                    "type":"cloudflared","tag":"cloud-in",
+                    "control_dialer":{"detour":"proxy-out","domain_resolver":"local-dns"},
+                    "tunnel_dialer":{"detour":"proxy-out"}
+                },
+                {
+                    "type":"tailcat","tag":"tail-in",
+                    "private_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+                    "detour":"proxy-out",
+                    "domain_resolver":"local-dns",
+                    "http_client":"derp-http",
+                    "derp_region":1
+                }
+            ],
+            "outbounds":[
+                {"type":"direct","tag":"proxy-out"}
+            ],
+            "dns":{"servers":[{"type":"local","tag":"local-dns"}]},
+            "http_clients":[{"tag":"derp-http"}],
+            "route":{"rule_set":[{"type":"inline","tag":"geo-rules","rules":[{"domain":"example.org"}]}]}
+        });
+        assert!(valid_singbox_dns_profile_references(&valid, v15));
+        assert!(!valid_singbox_dns_profile_references(&valid, v14));
+
+        let missing_tun_rule_set = serde_json::json!({
+            "inbounds":[{"type":"tun","route_exclude_address_set":"missing"}]
+        });
+        assert!(!valid_singbox_dns_profile_references(&missing_tun_rule_set, v14));
+
+        let missing_cloudflared_detour = serde_json::json!({
+            "inbounds":[{"type":"cloudflared","control_dialer":{"detour":"missing"}}]
+        });
+        assert!(!valid_singbox_dns_profile_references(&missing_cloudflared_detour, v14));
+
+        let missing_cloudflared_dns = serde_json::json!({
+            "inbounds":[{"type":"cloudflared","tunnel_dialer":{"domain_resolver":"missing"}}]
+        });
+        assert!(!valid_singbox_dns_profile_references(&missing_cloudflared_dns, v14));
+
+        let missing_tailcat_detour = serde_json::json!({
+            "inbounds":[{
+                "type":"tailcat",
+                "private_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+                "detour":"missing",
+                "derp_region":1
+            }]
+        });
+        assert!(!valid_singbox_dns_profile_references(&missing_tailcat_detour, v15));
+
+        let missing_tailcat_http_client = serde_json::json!({
+            "inbounds":[{
+                "type":"tailcat",
+                "private_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+                "http_client":"missing",
+                "derp_region":1
+            }]
+        });
+        assert!(!valid_singbox_dns_profile_references(&missing_tailcat_http_client, v15));
     }
 
     #[test]
