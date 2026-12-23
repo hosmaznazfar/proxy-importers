@@ -11451,11 +11451,22 @@ mod singbox_tls_schema_tests {
             }),
             serde_json::json!({
                 "type":"shadowtls",
+                "version":2,
+                "handshake":{"server":"handshake.fixture.invalid","server_port":443}
+            }),
+            serde_json::json!({
+                "type":"shadowtls",
                 "version":3,
                 "users":[{"name":"alice","password":"shadowtls-v3-secret"}],
                 "handshake":{"server":"handshake.fixture.invalid","server_port":443},
                 "strict_mode":true,
                 "wildcard_sni":"authed"
+            }),
+            serde_json::json!({
+                "type":"shadowtls",
+                "version":3,
+                "users":[{"name":"alice"}],
+                "handshake":{"server":"handshake.fixture.invalid","server_port":443}
             }),
             serde_json::json!({
                 "type":"shadowtls",
@@ -11482,11 +11493,6 @@ mod singbox_tls_schema_tests {
             serde_json::json!({
                 "type":"shadowtls",
                 "version":2,
-                "handshake":{"server":"host.invalid","server_port":443}
-            }),
-            serde_json::json!({
-                "type":"shadowtls",
-                "version":2,
                 "password":"v2-secret",
                 "users":[{"name":"not-v2","password":"secret"}],
                 "handshake":{"server":"host.invalid","server_port":443}
@@ -11500,14 +11506,14 @@ mod singbox_tls_schema_tests {
             serde_json::json!({
                 "type":"shadowtls",
                 "version":3,
-                "password":"not-available-in-v3",
-                "users":[{"name":"alice","password":"secret"}],
+                "users":[{"name":"alice","password":123}],
                 "handshake":{"server":"host.invalid","server_port":443}
             }),
             serde_json::json!({
                 "type":"shadowtls",
                 "version":3,
-                "users":[{"name":"alice"}],
+                "password":"not-available-in-v3",
+                "users":[{"name":"alice","password":"secret"}],
                 "handshake":{"server":"host.invalid","server_port":443}
             }),
             serde_json::json!({
