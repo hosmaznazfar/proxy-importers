@@ -4219,20 +4219,16 @@ fn valid_singbox_dns_rcode(value: &Value) -> bool {
         ].contains(&name))
 }
 
-fn valid_singbox_prefix_list(value: &Value) -> bool {
-    let valid = valid_singbox_prefixable;
-    if let Some(items) = value.as_array() {
-        !items.is_empty() && items.iter().all(valid)
-    } else {
-        valid(value)
-    }
-}
-
 fn valid_singbox_dns_rule_maps(value: &Value, version: SingBoxVersion) -> bool {
     for key in ["interface_address", "network_interface_address"] {
         if let Some(map) = value.get(key) {
             let Some(entries) = map.as_object() else { return false };
-            if entries.iter().any(|(name, values)| name.is_empty() || !valid_singbox_prefixable_list(values)) {
+            if entries.iter().any(|(name, values)| {
+                name.is_empty()
+                    || (key == "network_interface_address"
+                        && !["wifi", "cellular", "ethernet", "other"].contains(&name.as_str()))
+                    || !valid_singbox_prefixable_list(values)
+            }) {
                 return false;
             }
         }
@@ -5910,6 +5906,7 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"action":"unknown"}),
             serde_json::json!({"action":"reject","method":"drop","no_drop":true}),
             serde_json::json!({"action":"route","race":true,"speculative":true}),
+            serde_json::json!({"action":"route","race":true}),
             serde_json::json!({"action":"route","timeout":"tomorrow"}),
             serde_json::json!({"ip_version":7}), serde_json::json!({"port":65536}),
             serde_json::json!({"match_response":""})
