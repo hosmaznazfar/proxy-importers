@@ -8312,6 +8312,96 @@ mod singbox_tls_schema_tests {
     }
  
     #[test]
+    fn singbox_simple_inbounds_validate_common_and_type_specific_options() {
+        let v14 = SingBoxVersion::V1_14_10;
+        let v15 = SingBoxVersion::V1_15_0Beta4;
+
+        assert!(valid_singbox_inbound(
+            &serde_json::json!({
+                "type":"direct",
+                "tag":"direct-in",
+                "listen":"127.0.0.1",
+                "listen_port":1080,
+                "network":"tcp",
+                "override_address":"127.0.0.1",
+                "override_port":443,
+                "routing_mark":"0x45bc5b54"
+            }),
+            v14
+        ));
+        assert!(valid_singbox_inbound(&serde_json::json!({"type":"redirect"}), v14));
+        assert!(valid_singbox_inbound(
+            &serde_json::json!({
+                "type":"tproxy",
+                "network":["tcp","udp"],
+                "udp_mapping":"address_dependent",
+                "udp_filtering":"address_and_port_dependent",
+                "udp_nat_max":4096,
+                "udp_timeout":"30s"
+            }),
+            v14
+        ));
+        assert!(valid_singbox_inbound(
+            &serde_json::json!({
+                "type":"socks",
+                "users":[{"username":"user","password":"secret"}],
+                "domain_resolver":{
+                    "server":"local-dns",
+                    "strategy":"prefer_ipv4",
+                    "timeout":"2s",
+                    "rewrite_ttl":30,
+                    "client_subnet":"192.0.2.0/24"
+                }
+            }),
+            v14
+        ));
+        assert!(valid_singbox_inbound(
+            &serde_json::json!({
+                "type":"socks",
+                "domain_resolver":"local-dns",
+                "sniff":false,
+                "sniff_timeout":"0s",
+                "domain_strategy":"as_is"
+            }),
+            v15
+        ));
+
+        for invalid in [
+            serde_json::json!({"type":"unknown"}),
+            serde_json::json!({"type":"shadowsocksr"}),
+            serde_json::json!({"type":"direct","unexpected":true}),
+            serde_json::json!({"type":"direct","network":"icmp"}),
+            serde_json::json!({"type":"direct","listen_port":65536}),
+            serde_json::json!({"type":"direct","override_port":65536}),
+            serde_json::json!({"type":"direct","listen":123}),
+            serde_json::json!({"type":"direct","routing_mark":"0x100000000"}),
+            serde_json::json!({"type":"direct","tcp_keep_alive":"not-a-duration"}),
+            serde_json::json!({"type":"direct","udp_timeout":1.5}),
+            serde_json::json!({"type":"direct","sniff":true}),
+            serde_json::json!({"type":"direct","sniff_timeout":"1s"}),
+            serde_json::json!({"type":"tproxy","udp_mapping":"invalid"}),
+            serde_json::json!({"type":"tproxy","udp_nat_max":4294967296u64}),
+            serde_json::json!({"type":"socks","users":[{"username":"u","password":"p","extra":true}]}),
+            serde_json::json!({"type":"socks","domain_resolver":{}}),
+            serde_json::json!({"type":"socks","tag":1}),
+        ] {
+            assert!(
+                !valid_singbox_inbound(&invalid, v14),
+                "invalid inbound accepted: {invalid}"
+            );
+        }
+
+        assert!(!valid_singbox_inbound(
+            &serde_json::json!({"type":"tailcat","private_key":"key"}),
+            v14
+        ));
+        assert!(valid_singbox_inbound(
+            &serde_json::json!({"type":"tailcat","private_key":"key"}),
+            v15
+        ));
+    }
+
+    #[test]
     fn singbox_domain_matchers_reject_empty_values_across_rule_families() {
         let v14 = SingBoxVersion::V1_14_10;
         for (empty, dns_rule) in [
