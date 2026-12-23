@@ -9799,22 +9799,27 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"shadowsocks","method":"none"}),
             serde_json::json!({
                 "type":"shadowsocks",
+                "method":"2022-blake3-chacha20-poly1305",
+                "password":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+            }),
+            serde_json::json!({
+                "type":"shadowsocks",
                 "method":"aes-128-gcm",
                 "users":[{"name":"alice","password":"user-password"}]
             }),
             serde_json::json!({
                 "type":"shadowsocks",
                 "method":"2022-blake3-aes-128-gcm",
-                "password":"server-password",
-                "users":[{"name":"alice","password":"user-key"}]
+                "password":"AAAAAAAAAAAAAAAAAAAAAA==",
+                "users":[{"name":"alice","password":"AAAAAAAAAAAAAAAAAAAAAA=="}]
             }),
             serde_json::json!({
                 "type":"shadowsocks",
                 "method":"2022-blake3-aes-256-gcm",
-                "password":"server-password",
+                "password":"AAAAAAAAAAAAAAAAAAAAAA==",
                 "destinations":[{
                     "name":"relay",
-                    "password":"destination-key",
+                    "password":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
                     "server":"relay.fixture.invalid",
                     "server_port":8388
                 }]
@@ -9830,6 +9835,24 @@ mod singbox_tls_schema_tests {
 
         for invalid in [
             serde_json::json!({"type":"shadowsocks","method":"unknown","password":"p"}),
+            serde_json::json!({"type":"shadowsocks","method":"2022-blake3-aes-128-gcm","password":"not-base64"}),
+            serde_json::json!({"type":"shadowsocks","method":"2022-blake3-aes-128-gcm","password":"AA=="}),
+            serde_json::json!({
+                "type":"shadowsocks",
+                "method":"2022-blake3-chacha20-poly1305",
+                "password":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+                "users":[{"password":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}]
+            }),
+            serde_json::json!({
+                "type":"shadowsocks",
+                "method":"2022-blake3-chacha20-poly1305",
+                "password":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+                "destinations":[{
+                    "password":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+                    "server":"relay.fixture.invalid",
+                    "server_port":8388
+                }]
+            }),
             serde_json::json!({"type":"shadowsocks","method":"aes-256-gcm"}),
             serde_json::json!({"type":"shadowsocks","method":"none","password":"ignored"}),
             serde_json::json!({
@@ -9843,7 +9866,7 @@ mod singbox_tls_schema_tests {
             serde_json::json!({
                 "type":"shadowsocks","method":"aes-256-gcm",
                 "users":[{"password":"user-password"}],
-                "destinations":[{"password":"destination-key","server":"relay.fixture.invalid","server_port":8388}]
+                "destinations":[{"password":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","server":"relay.fixture.invalid","server_port":8388}]
             }),
             serde_json::json!({
                 "type":"shadowsocks","method":"aes-256-gcm",
@@ -9851,17 +9874,42 @@ mod singbox_tls_schema_tests {
             }),
             serde_json::json!({
                 "type":"shadowsocks","method":"aes-256-gcm",
-                "destinations":[{"password":"destination-key","server":"relay.fixture.invalid","server_port":8388}]
+                "destinations":[{"password":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","server":"relay.fixture.invalid","server_port":8388}]
             }),
             serde_json::json!({
                 "type":"shadowsocks","method":"2022-blake3-aes-128-gcm",
-                "password":"server-password",
+                "password":"AAAAAAAAAAAAAAAAAAAAAA==",
                 "users":[{"name":"alice"}]
             }),
             serde_json::json!({
+                "type":"shadowsocks","method":"aes-128-gcm",
+                "users":[
+                    {"name":"same","password":"first"},
+                    {"name":"same","password":"second"}
+                ]
+            }),
+            serde_json::json!({
                 "type":"shadowsocks","method":"2022-blake3-aes-128-gcm",
-                "password":"server-password",
+                "password":"AAAAAAAAAAAAAAAAAAAAAA==",
+                "users":[{"password":"AA=="}]
+            }),
+            serde_json::json!({
+                "type":"shadowsocks","method":"2022-blake3-aes-128-gcm",
+                "password":"AAAAAAAAAAAAAAAAAAAAAA==",
                 "destinations":[{"name":"relay","server":"relay.fixture.invalid","server_port":8388}]
+            }),
+            serde_json::json!({
+                "type":"shadowsocks","method":"2022-blake3-aes-128-gcm",
+                "password":"AAAAAAAAAAAAAAAAAAAAAA==",
+                "destinations":[
+                    {"name":"same","password":"AAAAAAAAAAAAAAAAAAAAAA==","server":"relay.fixture.invalid","server_port":8388},
+                    {"name":"same","password":"AAAAAAAAAAAAAAAAAAAAAA==","server":"relay.fixture.invalid","server_port":8388}
+                ]
+            }),
+            serde_json::json!({
+                "type":"shadowsocks","method":"2022-blake3-aes-128-gcm",
+                "password":"AAAAAAAAAAAAAAAAAAAAAA==",
+                "destinations":[{"password":"AAAAAAAAAAAAAAAAAAAAAA==","server":"relay.fixture.invalid"}]
             }),
             serde_json::json!({"type":"shadowsocks","method":"aes-256-gcm","password":"p","network":["icmp"]}),
             serde_json::json!({"type":"shadowsocks","method":"aes-256-gcm","password":"p","multiplex":{"unknown":true}}),
@@ -9889,14 +9937,14 @@ mod singbox_tls_schema_tests {
             serde_json::json!({
                 "type":"snell",
                 "version":6,
-                "psk":"server-psk",
+                "psk":"server-psk-12",
                 "v6_options":{"mode":"unsafe-raw"},
                 "users":[{"name":"alice","userkey":"user-key"}]
             }),
             serde_json::json!({
                 "type":"snell",
                 "version":6,
-                "psk":"server-psk",
+                "psk":"server-psk-12",
                 "v6_options":{"mode":"default"}
             }),
         ] {
@@ -9909,10 +9957,19 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"snell","version":5,"psk":""}),
             serde_json::json!({"type":"snell","version":5,"psk":"server-psk","obfs_options":{"obfs_mode":"invalid"}}),
             serde_json::json!({"type":"snell","version":5,"psk":"server-psk","v6_options":{"mode":"unsafe-raw"}}),
-            serde_json::json!({"type":"snell","version":6,"psk":"server-psk","obfs_options":{"obfs_mode":"tls"}}),
-            serde_json::json!({"type":"snell","version":6,"psk":"server-psk","v6_options":{"mode":"invalid"}}),
+            serde_json::json!({"type":"snell","version":6,"psk":"server-psk-12","obfs_options":{"obfs_mode":"tls"}}),
+            serde_json::json!({"type":"snell","version":6,"psk":"server-psk-12","v6_options":{"mode":"invalid"}}),
             serde_json::json!({"type":"snell","version":5,"psk":"server-psk","users":[{"name":"alice"}]}),
             serde_json::json!({"type":"snell","version":5,"psk":"server-psk","unknown":true}),
+            serde_json::json!({"type":"snell","version":6,"psk":"server-psk"}),
+            serde_json::json!({
+                "type":"snell","version":5,"psk":"server-psk",
+                "users":[{"userkey":"duplicate"},{"userkey":"duplicate"}]
+            }),
+            serde_json::json!({
+                "type":"snell","version":5,"psk":"server-psk",
+                "users":[{"userkey":""}]
+            }),
         ] {
             assert!(!valid_singbox_inbound(&invalid, v14), "invalid Snell accepted: {invalid}");
         }
