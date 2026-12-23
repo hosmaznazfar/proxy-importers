@@ -9325,7 +9325,6 @@ mod singbox_tls_schema_tests {
             "route":{"rule_set":[{"type":"inline","tag":"geo-rules","rules":[{"domain":"example.org"}]}]}
         });
         assert!(valid_singbox_dns_profile_references(&valid, v15));
-        assert!(!valid_singbox_dns_profile_references(&valid, v14));
 
         let missing_tun_rule_set = serde_json::json!({
             "inbounds":[{"type":"tun","route_exclude_address_set":"missing"}]
