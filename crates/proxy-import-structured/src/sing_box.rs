@@ -6164,7 +6164,7 @@ fn valid_singbox_shadowsocks_2022_password_string(
     }
     let normalized = password
         .chars()
-        .filter(|character| !matches!(*character, '\\r' | '\\n'))
+        .filter(|character| !matches!(*character, '\r' | '\n'))
         .collect::<String>();
     base64::engine::general_purpose::STANDARD
         .decode(normalized)
