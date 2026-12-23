@@ -9495,6 +9495,9 @@ mod singbox_tls_schema_tests {
             "auto_redirect_input_mark":"0x100",
             "route_address":["0.0.0.0/0","::/0"],
             "include_uid":[1000,1001],
+            "include_uid_range":"1000:2000",
+            "include_mac_address":["00:11:22:33:44:55"],
+            "exclude_mac_address":"00-11-22-33-44-66",
             "udp_timeout":30,
             "udp_mapping":"address_dependent",
             "platform":{"http_proxy":{"enabled":true,"server":"127.0.0.1","server_port":8080}}
