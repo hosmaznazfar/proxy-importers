@@ -938,3 +938,27 @@ This registry table is distinct from the shared model's protocol enum, other run
 
 
 **M14 verification:** maintainer reports the focused Mihomo tests, workspace all-target/all-feature tests, formatting, and warning-denied workspace Clippy passed after the final lint correction (2026-12-22). M14 is maintainer-verified; M15–M17 remain pending campaign verification.
+
+
+## sing-box outbound registry evidence — SB-3 (2026-12-23)
+
+The outbound inventory below is derived from the exact pinned include/registry.go files and their build-tag helpers, not from protocol enum presence or documentation page availability. A registered schema may be a build stub and does not imply the running binary includes the implementation.
+
+| Type | v1.14.11 stable | v1.15.0-beta.5 prerelease | Importer disposition / SB-3 treatment |
+|---|---|---|---|
+| direct, block, bridge | Registered | Registered | Graph/system behavior; preserve in profile data, validate strict options, never flatten to a proxy node. Direct has common dialer options and rejects removed destination overrides; bridge has interface/bridge/table/rule fields; block uses empty StubOptions. |
+| selector, urltest | Registered | Registered | Outbound groups, not standalone nodes. Validate nonempty unique member lists, references and selector default; URL-test duration/tolerance and constructor interval/idle-timeout relation. |
+| socks, http, shadowsocks, snell, vmess, trojan, ssh, shadowtls, vless, anytls | Registered | Registered | Standalone proxy-node candidates; each requires a strict protocol-specific schema and constructor-contract tests in SB-3.2/SB-3.3. |
+| naive | Registered through real or !with_naive_outbound stub | Same | Schema remains registered in both builds. TLS/QUIC and option checks are separate from whether the binary was built with with_naive_outbound. |
+| hysteria, hysteria2, tuic | Registered through real or !with_quic stub | Same | Schema remains registered in both builds; runtime availability depends on with_quic. |
+| tor | Registered | Registered | Local Tor process/service outbound; no standalone ProxyNode mapping. Preserve profile data and skip with a precise reason. |
+| shadowsocksr | Registered removed-type error stub | Same | Removed since sing-box 1.6.0; do not treat as a usable outbound. |
+| wireguard | Registered removed-type error stub | Same | Removed since sing-box 1.13.0; WireGuard is endpoint-oriented. Do not flatten this type into a standalone outbound node. |
+| tailcat | Not registered | Registered through real or !with_tailscale stub | Beta-only overlay outbound; preserve as profile data and do not flatten. |
+| dns | Explicitly rejected as removed | Same | Deprecated and removed in sing-box 1.13.0; use route actions. |
+| masque | Not registered as outbound | Not registered as outbound | MASQUE is endpoint-only in the pinned beta registry; keep endpoint handling in SB-4. |
+| Unknown types / importer-only aliases | Not registered | Not registered | Reject or report as unsupported; never infer registration from a shared Protocol enum or URI scheme. |
+
+Primary upstream references: [v1.14.11 outbound registry](https://github.com/SagerNet/sing-box/blob/v1.14.11/include/registry.go), [v1.15.0-beta.5 outbound registry](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/include/registry.go), [stable QUIC registration](https://github.com/SagerNet/sing-box/blob/v1.14.11/include/quic.go), [stable QUIC stubs](https://github.com/SagerNet/sing-box/blob/v1.14.11/include/quic_stub.go), [Naive real registration](https://github.com/SagerNet/sing-box/blob/v1.14.11/include/naive_outbound.go), [Naive stub registration](https://github.com/SagerNet/sing-box/blob/v1.14.11/include/naive_outbound_stub.go), [beta Tailcat registration](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/include/tailscale.go), [beta Tailcat stub](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/include/tailscale_stub.go), [common outbound option structs](https://github.com/SagerNet/sing-box/blob/v1.14.11/option/outbound.go), [group option structs](https://github.com/SagerNet/sing-box/blob/v1.14.11/option/group.go), [selector constructor](https://github.com/SagerNet/sing-box/blob/v1.14.11/protocol/group/selector.go), [URL-test constructor](https://github.com/SagerNet/sing-box/blob/v1.14.11/protocol/group/urltest.go), [Tor option struct](https://github.com/SagerNet/sing-box/blob/v1.14.11/option/tor.go), and [direct option struct](https://github.com/SagerNet/sing-box/blob/v1.14.11/option/direct.go).
+
+This is a registry disposition baseline, not a claim that every standalone protocol's fields are fully validated. The detailed protocol schemas, group/dialer reference validation, and maintainer test evidence remain SB-3 work.
