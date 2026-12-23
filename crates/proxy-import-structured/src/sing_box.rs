@@ -6097,6 +6097,202 @@ fn valid_singbox_http_mixed_inbound(
     valid_singbox_http2_inbound_fields(value, has_http3)
 }
 
+fn valid_singbox_inbound_keys(value: &Value, protocol_keys: &[&str]) -> bool {
+    let mut allowed = vec![
+        "type", "tag", "listen", "listen_port", "bind_interface", "routing_mark",
+        "reuse_addr", "netns", "disable_tcp_keep_alive", "tcp_keep_alive",
+        "tcp_keep_alive_interval", "tcp_fast_open", "tcp_multi_path", "udp_fragment",
+        "udp_timeout", "detour", "proxy_protocol", "proxy_protocol_accept_no_header",
+        "sniff", "sniff_override_destination", "sniff_timeout", "domain_strategy",
+        "udp_disable_domain_unmapping",
+    ];
+    allowed.extend_from_slice(protocol_keys);
+    has_only_keys(value, &allowed) && optional_string(value.get("tag"))
+}
+
+fn valid_singbox_network_list(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| {
+        if value.is_null() {
+            return true;
+        }
+        let valid = |network: &Value| {
+            network
+                .as_str()
+                .is_some_and(|network| matches!(network, "tcp" | "udp"))
+        };
+        match value {
+            Value::String(_) => valid(value),
+            Value::Array(networks) => networks.iter().all(valid),
+            _ => false,
+        }
+    })
+}
+
+fn valid_singbox_inbound_multiplex(value: Option<&Value>) -> bool {
+    let Some(multiplex) = value else {
+        return true;
+    };
+    if multiplex.is_null() {
+        return true;
+    }
+    has_only_keys(multiplex, &["enabled", "padding", "brutal"])
+        && optional_bool(multiplex.get("enabled"))
+        && optional_bool(multiplex.get("padding"))
+        && multiplex.get("brutal").is_none_or(|brutal| {
+            brutal.is_null()
+                || (has_only_keys(brutal, &["enabled", "up_mbps", "down_mbps"])
+                    && optional_bool(brutal.get("enabled"))
+                    && ["up_mbps", "down_mbps"].iter().all(|key| {
+                        brutal.get(*key).is_none_or(|value| {
+                            value.is_null() || value.as_i64().is_some()
+                        })
+                    }))
+        })
+}
+
+fn valid_singbox_shadowsocks_inbound(value: &Value) -> bool {
+    let methods = [
+        "none",
+        "aes-128-gcm",
+        "aes-192-gcm",
+        "aes-256-gcm",
+        "chacha20-ietf-poly1305",
+        "xchacha20-ietf-poly1305",
+        "2022-blake3-aes-128-gcm",
+        "2022-blake3-aes-256-gcm",
+        "2022-blake3-chacha20-poly1305",
+    ];
+    if !valid_singbox_inbound_keys(
+        value,
+        &[
+            "network", "method", "password", "users", "destinations", "multiplex", "managed",
+        ],
+    ) || !valid_singbox_network_list(value.get("network"))
+        || !value
+            .get("method")
+            .and_then(Value::as_str)
+            .is_some_and(|method| methods.contains(&method))
+        || !optional_string(value.get("password"))
+        || !optional_bool(value.get("managed"))
+        || !valid_singbox_inbound_multiplex(value.get("multiplex"))
+    {
+        return false;
+    }
+    let users = value
+        .get("users")
+        .and_then(Value::as_array)
+        .map_or(0, Vec::len);
+    let destinations = value
+        .get("destinations")
+        .and_then(Value::as_array)
+        .map_or(0, Vec::len);
+    let managed = value.get("managed").and_then(Value::as_bool) == Some(true);
+    let method = value.get("method").and_then(Value::as_str).unwrap_or("");
+    let is_2022 = method.starts_with("2022-");
+    let password_present = value
+        .get("password")
+        .and_then(Value::as_str)
+        .is_some_and(|password| !password.is_empty());
+    let password_required = method != "none"
+        && ((users == 0 && destinations == 0 && !managed) || is_2022);
+    let users_valid = value.get("users").is_none_or(|users| {
+        users.is_null()
+            || users.as_array().is_some_and(|users| {
+                users.iter().all(|user| {
+                    has_only_keys(user, &["name", "password"])
+                        && optional_string(user.get("name"))
+                        && user
+                            .get("password")
+                            .and_then(Value::as_str)
+                            .is_some_and(|password| !password.is_empty())
+                })
+            })
+    });
+    let destinations_valid = value.get("destinations").is_none_or(|destinations| {
+        destinations.is_null()
+            || destinations.as_array().is_some_and(|destinations| {
+                destinations.iter().all(|destination| {
+                    has_only_keys(
+                        destination,
+                        &["name", "password", "server", "server_port"],
+                    ) && optional_string(destination.get("name"))
+                        && destination
+                            .get("password")
+                            .and_then(Value::as_str)
+                            .is_some_and(|password| !password.is_empty())
+                        && optional_string(destination.get("server"))
+                        && destination.get("server_port").is_none_or(|port| {
+                            port.is_null()
+                                || port.as_u64().is_some_and(|port| port <= u16::MAX as u64)
+                        })
+                })
+            })
+    });
+    users_valid
+        && destinations_valid
+        && !(users > 0 && destinations > 0)
+        && !(managed && (users > 0 || destinations > 0))
+        && !(destinations > 0 && !is_2022)
+        && !((users > 0 || managed) && method == "none")
+        && if password_required {
+            password_present
+        } else {
+            !password_present
+        }
+}
+
+fn valid_singbox_snell_inbound(value: &Value) -> bool {
+    if !valid_singbox_inbound_keys(
+        value,
+        &["version", "psk", "users", "obfs_options", "v6_options"],
+    ) || !value
+        .get("version")
+        .and_then(Value::as_i64)
+        .is_some_and(|version| matches!(version, 5 | 6))
+        || !value
+            .get("psk")
+            .and_then(Value::as_str)
+            .is_some_and(|psk| !psk.is_empty())
+        || !value.get("users").is_none_or(|users| {
+            users.is_null()
+                || users.as_array().is_some_and(|users| {
+                    users.iter().all(|user| {
+                        has_only_keys(user, &["name", "userkey"])
+                            && optional_string(user.get("name"))
+                            && user
+                                .get("userkey")
+                                .and_then(Value::as_str)
+                                .is_some_and(|userkey| !userkey.is_empty())
+                    })
+                })
+        })
+    {
+        return false;
+    }
+    let version = value.get("version").and_then(Value::as_i64).unwrap_or(0);
+    let obfs_mode = value
+        .get("obfs_options")
+        .and_then(|options| options.get("obfs_mode"))
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    let v6_mode = value
+        .get("v6_options")
+        .and_then(|options| options.get("mode"))
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    value.get("obfs_options").is_none_or(|options| {
+        options.is_null()
+            || (has_only_keys(options, &["obfs_mode"])
+                && optional_string(options.get("obfs_mode"))
+                && matches!(obfs_mode, "" | "none" | "http" | "tls"))
+    }) && value.get("v6_options").is_none_or(|options| {
+        options.is_null()
+            || (has_only_keys(options, &["mode"])
+                && optional_string(options.get("mode"))
+                && matches!(v6_mode, "" | "default" | "unshaped" | "unsafe-raw"))
+    }) && (version == 5 && v6_mode.is_empty() || version == 6 && obfs_mode.is_empty())
+}
+
 pub(super) fn valid_singbox_inbound(value: &Value, version: SingBoxVersion) -> bool {
     if !value.is_object() {
         return false;
@@ -6205,6 +6401,8 @@ pub(super) fn valid_singbox_inbound(value: &Value, version: SingBoxVersion) -> b
         "http" | "mixed" => {
             valid_singbox_http_mixed_inbound(value, version, kind == "http")
         }
+        "shadowsocks" => valid_singbox_shadowsocks_inbound(value),
+        "snell" => valid_singbox_snell_inbound(value),
         _ => true,
     }
 }
