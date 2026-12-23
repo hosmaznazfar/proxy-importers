@@ -8007,6 +8007,29 @@ fn valid_singbox_optional_string_list_is_empty(value: Option<&Value>) -> bool {
     })
 }
 
+fn singbox_string_list_is_present(value: Option<&Value>) -> bool {
+    match value {
+        Some(Value::String(_)) => true,
+        Some(Value::Array(values)) => !values.is_empty(),
+        _ => false,
+    }
+}
+
+fn valid_singbox_naive_headers(value: Option<&Value>) -> bool {
+    value.is_none_or(|headers| {
+        headers.is_null()
+            || headers.as_object().is_some_and(|headers| {
+                headers.values().all(|values| match values {
+                    Value::String(_) => true,
+                    Value::Array(values) => {
+                        values.len() <= 1 && values.iter().all(Value::is_string)
+                    }
+                    _ => false,
+                })
+            })
+    })
+}
+
 fn singbox_http_header_has_host(value: Option<&Value>) -> bool {
     value
         .and_then(Value::as_object)
@@ -8074,6 +8097,25 @@ fn valid_singbox_naive_tls(value: Option<&Value>, version: SingBoxVersion) -> bo
         .and_then(|reality| reality.get("enabled"))
         .and_then(Value::as_bool)
         != Some(true);
+    let ech = tls.get("ech");
+    let ech_legacy_flags_disabled = [
+        "pq_signature_schemes_enabled",
+        "dynamic_record_sizing_disabled",
+    ]
+    .iter()
+    .all(|key| ech.and_then(|ech| ech.get(*key)).and_then(Value::as_bool) != Some(true));
+    let ech_config_not_duplicated = !(ech.is_some_and(|ech| {
+        singbox_string_list_is_present(ech.get("config"))
+            && ech
+                .get("config_path")
+                .and_then(Value::as_str)
+                .is_some_and(|path| !path.is_empty())
+    }));
+    let certificate_not_duplicated = !(singbox_string_list_is_present(tls.get("certificate"))
+        && tls
+            .get("certificate_path")
+            .and_then(Value::as_str)
+            .is_some_and(|path| !path.is_empty()));
     tls.get("enabled").and_then(Value::as_bool) == Some(true)
         && valid_singbox_outbound_tls(Some(tls), version)
         && no_enabled_unsupported_options
@@ -8083,6 +8125,9 @@ fn valid_singbox_naive_tls(value: Option<&Value>, version: SingBoxVersion) -> bo
         && valid_go_duration_is_zero(tls.get("fragment_fallback_delay"))
         && utls_disabled
         && reality_disabled
+        && ech_legacy_flags_disabled
+        && ech_config_not_duplicated
+        && certificate_not_duplicated
 }
 
 fn valid_singbox_snell_outbound(value: &Value) -> bool {
@@ -8181,6 +8226,20 @@ fn valid_singbox_ssh_outbound(value: &Value) -> bool {
         ]
         .iter()
         .all(|key| optional_string_or_array(value.get(*key)))
+        && !(singbox_string_list_is_present(value.get("private_key"))
+            && value
+                .get("private_key_path")
+                .and_then(Value::as_str)
+                .is_some_and(|path| !path.is_empty()))
+        && (value
+            .get("private_key_passphrase")
+            .and_then(Value::as_str)
+            .is_none_or(str::is_empty)
+            || singbox_string_list_is_present(value.get("private_key"))
+            || value
+                .get("private_key_path")
+                .and_then(Value::as_str)
+                .is_some_and(|path| !path.is_empty()))
 }
 
 fn valid_singbox_socks_outbound(value: &Value) -> bool {
@@ -8373,6 +8432,14 @@ fn valid_singbox_shadowtls_outbound(value: &Value, version: SingBoxVersion) -> b
         && tls_enabled
         && valid_singbox_outbound_tls(value.get("tls"), version)
         && (shadowtls_version == 2 || !ech_enabled)
+        && (shadowtls_version != 1
+            || ["min_version", "max_version"].iter().all(|key| {
+                value
+                    .get("tls")
+                    .and_then(|tls| tls.get(*key))
+                    .and_then(Value::as_str)
+                    .is_none_or(|tls_version| tls_version.is_empty() || tls_version == "1.2")
+            }))
 }
 
 fn valid_singbox_naive_outbound(value: &Value, version: SingBoxVersion) -> bool {
@@ -8403,7 +8470,7 @@ fn valid_singbox_naive_outbound(value: &Value, version: SingBoxVersion) -> bool 
         && value.get("insecure_concurrency").is_none_or(|count| {
             count.is_null() || count.as_i64().is_some()
         })
-        && valid_singbox_http_header(value.get("extra_headers"))
+        && valid_singbox_naive_headers(value.get("extra_headers"))
         && ["stream_receive_window", "quic_session_receive_window"]
             .iter()
             .all(|key| value.get(*key).is_none_or(valid_singbox_memory_bytes))
