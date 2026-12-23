@@ -3834,26 +3834,21 @@ fn valid_go_base0_uint32(value: &str) -> bool {
     if value.is_empty() {
         return false;
     }
-    let (radix, digits) = if value.len() >= 3 && value.starts_with("0x")
-        || value.len() >= 3 && value.starts_with("0X")
-    {
-        (16, &value[2..])
-    } else if value.len() >= 3 && value.starts_with("0b")
-        || value.len() >= 3 && value.starts_with("0B")
-    {
-        (2, &value[2..])
-    } else if value.len() >= 3 && value.starts_with("0o")
-        || value.len() >= 3 && value.starts_with("0O")
-    {
-        (8, &value[2..])
-    } else if value.len() > 1 && value.starts_with('0') {
-        (8, &value[1..])
-    } else {
-        (10, value)
+    let prefix = value
+        .as_bytes()
+        .get(1)
+        .copied()
+        .map(|byte| byte.to_ascii_lowercase());
+    let has_prefix = value.len() >= 3
+        && value.starts_with('0')
+        && matches!(prefix, Some(b'x' | b'b' | b'o'));
+    let (radix, digits) = match (has_prefix, prefix) {
+        (true, Some(b'x')) => (16, &value[2..]),
+        (true, Some(b'b')) => (2, &value[2..]),
+        (true, Some(b'o')) => (8, &value[2..]),
+        _ if value.len() > 1 && value.starts_with('0') => (8, &value[1..]),
+        _ => (10, value),
     };
-
-    let has_prefix = radix != 10 && value.starts_with('0')
-        && matches!(value.as_bytes().get(1), Some(b'x' | b'X' | b'b' | b'B' | b'o' | b'O'));
     let legacy_octal_prefix = radix == 8
         && value.len() > 1
         && value.starts_with('0')
