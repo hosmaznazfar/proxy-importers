@@ -92,6 +92,8 @@ Primary source pins: [v1.14.10 include/registry.go](https://github.com/SagerNet/
 
 The importer currently archives selected root sections. Each endpoint type and nested schema must be independently audited before the importer claims validation; archival alone is not schema validation.
 
+- Changelog additions in the beta series include MASQUE, Tailcat, SSTP and other profile/service features. Classify them by exact tag and endpoint/service semantics; do not promote them into the 1.14 stable baseline.
+
 ### Inbound registry audit — SB-2 (2026-12-23)
 
 The exact tagged `include/registry.go` registries and their helper files were compared. Both versions register the same stable inbound families: `tun`, `redirect`, `tproxy`, `direct`, `socks`, `http`, `mixed`, `shadowsocks`, `snell`, `vmess`, `trojan`, `naive`, `shadowtls`, `vless`, and `anytls`. `include/quic.go` or `include/quic_stub.go` registers `hysteria`, `tuic`, and `hysteria2`; `include/cloudflared.go` or its stub registers `cloudflared`. The beta registry additionally registers `tailcat` through `include/tailscale.go` or `include/tailscale_stub.go`. Both registries also register `shadowsocksr` as a removed/deprecated stub that returns an error, not a usable inbound.
@@ -119,7 +121,7 @@ Schema-specific findings:
 - Standard bool/integer fields use Go `encoding/json` behavior; custom duration/address/enum types must be checked independently rather than applying a blanket null rule.
 - `proxy_protocol` and `proxy_protocol_accept_no_header` are still represented in the Go struct with deprecated/removed comments and hidden schema tags. The importer deliberately rejects `true` because the setting has no active behavior to preserve; false/null are inert. Legacy inbound sniff/domain fields are accepted only at their zero value by the tagged custom inbound decoder.
 
-Implementation in this sub-phase aligns the Rust allowlists and scalar/null handling for the four basic types, including negative unknown-field/type tests, listen address/port boundaries, network enum rejection, fwmark base-0 parsing, and TProxy NAT enum/range validation. The importer continues to archive inbound objects as profile data only; no listener, transparent proxy socket, or system configuration is created.
+Implementation in this sub-phase aligns the Rust allowlists and scalar/null handling for the four basic types, including negative unknown-field/type tests, common listener option type and legacy-field rejection, listen address/port boundaries, network enum rejection, fwmark base-0 parsing (including Go underscore rules), SOCKS domain-resolver prefix validation, and TProxy NAT enum/range validation. The tests exercise both schema tracks independently and include a declared local DNS server for the inbound resolver reference. The importer continues to archive inbound objects as profile data only; no listener, transparent proxy socket, or system configuration is created.
 
 Relevant source pins: [v1.14.10 `option/direct.go`](https://github.com/SagerNet/sing-box/blob/v1.14.10/option/direct.go), [v1.14.10 `option/redir.go`](https://github.com/SagerNet/sing-box/blob/v1.14.10/option/redir.go), [v1.14.10 `option/simple.go`](https://github.com/SagerNet/sing-box/blob/v1.14.10/option/simple.go), [v1.14.10 `option/types.go`](https://github.com/SagerNet/sing-box/blob/v1.14.10/option/types.go), [v1.14.10 `option/tun.go`](https://github.com/SagerNet/sing-box/blob/v1.14.10/option/tun.go), [v1.14.10 `protocol/direct/inbound.go`](https://github.com/SagerNet/sing-box/blob/v1.14.10/protocol/direct/inbound.go), [v1.14.10 `protocol/redirect/redirect.go`](https://github.com/SagerNet/sing-box/blob/v1.14.10/protocol/redirect/redirect.go), [v1.14.10 `protocol/redirect/tproxy.go`](https://github.com/SagerNet/sing-box/blob/v1.14.10/protocol/redirect/tproxy.go), [v1.14.10 `protocol/socks/inbound.go`](https://github.com/SagerNet/sing-box/blob/v1.14.10/protocol/socks/inbound.go), and the shared [sing `badoption/netip.go`](https://github.com/SagerNet/sing/blob/36ef201ba83372f2b3da4c424476d817f0c6074b/common/json/badoption/netip.go).
 
@@ -128,7 +130,6 @@ SB-2.1 follow-up audit: the SOCKS `domain_resolver` shares `option.DomainResolve
 
 **SB-2.1 status:** implementation and synthetic positive/negative regressions are committed; static review is complete. Maintainer formatting, focused tests, isolated 1.14/1.15 tests, workspace tests and warning-denied Clippy are still pending. Native behavior remains outside this sub-phase and is not claimed.
 
-- Changelog additions in the beta series include MASQUE, Tailcat, SSTP and other profile/service features. Classify them by exact tag and endpoint/service semantics; do not promote them into the 1.14 stable baseline.
 
 ## Implementation sequence
 
