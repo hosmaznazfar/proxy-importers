@@ -9707,14 +9707,22 @@ mod singbox_tls_schema_tests {
                 "transport":{"type":"ws","path":"/vmess"}
             }),
             serde_json::json!({"type":"vmess","users":null,"tls":{}}),
+            serde_json::json!({"type":"vmess","users":[{"uuid":"","alterId":-1}]}),
         ] {
             assert!(valid_singbox_inbound(&valid, v14), "valid VMess rejected: {valid}");
         }
 
         for invalid in [
             serde_json::json!({"type":"vmess","users":[{"name":"alice"}]}),
-            serde_json::json!({"type":"vmess","users":[{"uuid":""}]}),
-            serde_json::json!({"type":"vmess","users":[{"uuid":"uuid","alterId":-1}]}),
+            serde_json::json!({"type":"vmess","users":[{"uuid":123}]}),
+            serde_json::json!({"type":"vmess","users":[{"uuid":"uuid","alterId":"not-an-int"}]}),
+            serde_json::json!({
+                "type":"vmess",
+                "users":[
+                    {"uuid":"same-id"},
+                    {"uuid":"same-id"}
+                ]
+            }),
             serde_json::json!({"type":"vmess","tls":{"enabled":true}}),
             serde_json::json!({"type":"vmess","tls":{"unknown":true}}),
             serde_json::json!({"type":"vmess","tls":{"tls":{"enabled":true}}}),
