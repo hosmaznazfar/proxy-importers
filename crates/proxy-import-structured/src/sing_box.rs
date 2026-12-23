@@ -6297,6 +6297,21 @@ pub(super) fn valid_singbox_dns_profile_references(
         }
     }
 
+    let mut certificate_provider_tags = std::collections::HashSet::<String>::new();
+    if let Some(providers) = root.get("certificate_providers").and_then(Value::as_array) {
+        for (index, provider) in providers.iter().enumerate() {
+            let tag = provider
+                .get("tag")
+                .and_then(Value::as_str)
+                .filter(|tag| !tag.is_empty())
+                .map(str::to_owned)
+                .unwrap_or_else(|| index.to_string());
+            if !certificate_provider_tags.insert(tag) {
+                return false;
+            }
+        }
+    }
+
     let mut http_client_tags = std::collections::HashSet::<String>::new();
     if let Some(http_clients) = root.get("http_clients").and_then(Value::as_array) {
         for http_client in http_clients {
@@ -6425,6 +6440,33 @@ pub(super) fn valid_singbox_dns_profile_references(
                     };
                     if !server.is_empty() && !dns_server_tags.contains(server) {
                         return false;
+                    }
+                }
+            }
+            if let Some(tls) = inbound.get("tls").and_then(Value::as_object) {
+                if let Some(provider) = tls.get("certificate_provider").and_then(Value::as_str) {
+                    if !certificate_provider_tags.contains(provider) {
+                        return false;
+                    }
+                }
+                if let Some(handshake) = tls
+                    .get("reality")
+                    .and_then(|reality| reality.get("handshake"))
+                {
+                    if let Some(detour) = handshake.get("detour").and_then(Value::as_str) {
+                        if !detour.is_empty() && !outbound_tags.contains(detour) {
+                            return false;
+                        }
+                    }
+                    if let Some(resolver) = handshake.get("domain_resolver") {
+                        if !resolver.is_null() {
+                            let Some(server) = singbox_domain_resolver_server(resolver) else {
+                                return false;
+                            };
+                            if !server.is_empty() && !dns_server_tags.contains(server) {
+                                return false;
+                            }
+                        }
                     }
                 }
             }
@@ -9036,6 +9078,44 @@ mod singbox_tls_schema_tests {
                 "invalid HTTP inbound accepted: {invalid}"
             );
         }
+    }
+
+    #[test]
+    fn singbox_inbound_tls_certificate_and_reality_references_are_checked() {
+        let v14 = SingBoxVersion::V1_14_10;
+        let shared_provider = serde_json::json!({
+            "certificate_providers":[
+                {"type":"tailscale","tag":"shared-tls","endpoint":"https://tailscale.fixture.invalid"}
+            ],
+            "inbounds":[{"type":"http","tag":"http-in","tls":{"certificate_provider":"shared-tls"}}]
+        });
+        assert!(valid_singbox_dns_profile_references(&shared_provider, v14));
+
+        let missing_provider = serde_json::json!({
+            "inbounds":[{"type":"http","tag":"http-in","tls":{"certificate_provider":"missing"}}]
+        });
+        assert!(!valid_singbox_dns_profile_references(&missing_provider, v14));
+
+        let reality_references = serde_json::json!({
+            "outbounds":[{"type":"direct","tag":"direct-out"}],
+            "dns":{"servers":[{"type":"local","tag":"local-dns"}]},
+            "inbounds":[{
+                "type":"http","tag":"http-in",
+                "tls":{"reality":{"handshake":{
+                    "detour":"direct-out",
+                    "domain_resolver":{"server":"local-dns"}
+                }}}
+            }]
+        });
+        assert!(valid_singbox_dns_profile_references(&reality_references, v14));
+
+        let missing_reality_detour = serde_json::json!({
+            "inbounds":[{
+                "type":"http","tag":"http-in",
+                "tls":{"reality":{"handshake":{"detour":"missing"}}}
+            }]
+        });
+        assert!(!valid_singbox_dns_profile_references(&missing_reality_detour, v14));
     }
 
     #[test]
