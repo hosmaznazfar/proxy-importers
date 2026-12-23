@@ -5911,7 +5911,7 @@ fn valid_singbox_inbound_tls(value: Option<&Value>, version: SingBoxVersion) -> 
     let acme = tls.get("acme").filter(|acme| !acme.is_null());
     let acme_has_domains = acme
         .and_then(|acme| acme.get("domain"))
-        .is_some_and(singbox_tls_list_has_values);
+        .is_some_and(|domains| singbox_tls_list_has_values(Some(domains)));
     let insecure = tls.get("insecure").and_then(Value::as_bool) == Some(true);
     let has_certificate = singbox_tls_list_has_values(tls.get("certificate"))
         || tls
@@ -9242,7 +9242,7 @@ mod singbox_tls_schema_tests {
         ] {
             let mut tls = reality.clone();
             for (key, value) in conflict.as_object().unwrap() {
-                tls[key] = value.clone();
+                tls[key.as_str()] = value.clone();
             }
             assert!(
                 !valid_singbox_inbound_tls(Some(&tls), v14),
