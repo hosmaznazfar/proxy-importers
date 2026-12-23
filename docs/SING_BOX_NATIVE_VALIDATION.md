@@ -187,7 +187,7 @@ The positive fixture must pass. The negative fixture must fail with a schema/dec
 
 ## DNS matcher semantic fixtures (both versions)
 
-Run these fixtures with both exact binaries after recording each `sing-box version`. The same CIDR strings are intentional: v1.14.10 consumes listable strings, while v1.15.0-beta.5 consumes Prefixable values.
+Run these fixtures with both exact binaries after recording each `sing-box version`. The same CIDR strings are intentional: v1.14.11 consumes listable strings, while v1.15.0-beta.5 consumes Prefixable values.
 
 Save as `/tmp/sing-box-dns-positive.json`:
 
