@@ -11476,6 +11476,51 @@ mod singbox_tls_schema_tests {
         let v14 = SingBoxVersion::V1_14_10;
         let v15 = SingBoxVersion::V1_15_0Beta4;
 
+        assert!(valid_singbox_inbound(
+            &serde_json::json!({
+                "type":"shadowtls",
+                "handshake":{
+                    "server":"handshake.fixture.invalid",
+                    "server_port":443,
+                    "detour":"upstream"
+                }
+            }),
+            v14
+        ));
+        assert!(!valid_singbox_inbound(
+            &serde_json::json!({
+                "type":"shadowtls",
+                "handshake":{
+                    "server":"handshake.fixture.invalid",
+                    "server_port":443,
+                    "detour":{"tag":"upstream"}
+                }
+            }),
+            v14
+        ));
+        assert!(valid_singbox_inbound(
+            &serde_json::json!({
+                "type":"shadowtls",
+                "handshake":{
+                    "server":"handshake.fixture.invalid",
+                    "server_port":443,
+                    "detour":{"tag":"upstream"}
+                }
+            }),
+            v15
+        ));
+        assert!(!valid_singbox_inbound(
+            &serde_json::json!({
+                "type":"shadowtls",
+                "handshake":{
+                    "server":"handshake.fixture.invalid",
+                    "server_port":443,
+                    "detour":{"other":"upstream"}
+                }
+            }),
+            v15
+        ));
+
         for valid in [
             serde_json::json!({
                 "type":"shadowtls",
