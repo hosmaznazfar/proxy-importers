@@ -108,7 +108,7 @@ Primary source pins: [v1.14.10 `include/registry.go`](https://github.com/SagerNe
 
 #### SB-2.1 source reconciliation — shared listener and basic inbounds
 
-Sub-phase SB-2.1 covers `direct`, `redirect`, `tproxy`, and `socks`, plus their shared listener options. The exact option structs and constructors were checked in both pinned tags. `option/direct.go`, `option/redir.go`, `protocol/direct/inbound.go`, `protocol/redirect/redirect.go`, `protocol/redirect/tproxy.go`, `option/simple.go` (`SocksInboundOptions`), and `protocol/socks/inbound.go` are byte-identical between v1.14.10 and beta4 for these types. The shared `ListenOptions` fields are likewise structurally unchanged; only the migration URL text differs between `option/inbound.go` versions.
+Sub-phase SB-2.1 covers `direct`, `redirect`, `tproxy`, and `socks`, plus their shared listener options. The exact option structs and constructors were checked in both pinned tags. `option/direct.go`, `option/redir.go`, `protocol/direct/inbound.go`, `protocol/redirect/redirect.go`, `protocol/redirect/tproxy.go`, the `SocksInboundOptions` struct in `option/simple.go`, and `protocol/socks/inbound.go` are identical between v1.14.10 and beta4 for these types. The `option/simple.go` file as a whole does differ because beta4 adds HTTP inbound option structures; those belong to SB-2.2. The shared `ListenOptions` fields are structurally unchanged; only the migration URL text differs between `option/inbound.go` versions.
 
 Schema-specific findings:
 
