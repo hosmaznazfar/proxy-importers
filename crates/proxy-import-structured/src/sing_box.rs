@@ -16027,6 +16027,8 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"ssh","server":"ssh.fixture.invalid","server_port":65536}),
             serde_json::json!({"type":"ssh","server":"ssh.fixture.invalid","private_key":7}),
             serde_json::json!({"type":"ssh","server":"ssh.fixture.invalid","host_key_algorithms":[1]}),
+            serde_json::json!({"type":"ssh","server":"ssh.fixture.invalid","private_key":"synthetic-key","private_key_path":"/tmp/key"}),
+            serde_json::json!({"type":"ssh","server":"ssh.fixture.invalid","private_key_passphrase":"orphan-passphrase"}),
             serde_json::json!({"type":"ssh","server":"ssh.fixture.invalid","unexpected":true}),
         ] {
             assert!(!valid_singbox_extended_proxy_outbound(&invalid, v14), "invalid SSH accepted: {invalid}");
@@ -16102,6 +16104,7 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"shadowtls","server":"shadowtls.fixture.invalid","server_port":443}),
             serde_json::json!({"type":"shadowtls","server":"shadowtls.fixture.invalid","server_port":443,"version":4,"tls":{"enabled":true}}),
             serde_json::json!({"type":"shadowtls","server":"shadowtls.fixture.invalid","server_port":443,"version":3,"tls":{"enabled":true,"ech":{"enabled":true}}}),
+            serde_json::json!({"type":"shadowtls","server":"shadowtls.fixture.invalid","server_port":443,"version":1,"tls":{"enabled":true,"min_version":"1.3"}}),
             serde_json::json!({"type":"shadowtls","server":"shadowtls.fixture.invalid","server_port":443,"version":2,"tls":{"enabled":false}}),
             serde_json::json!({"type":"shadowtls","server":"shadowtls.fixture.invalid","server_port":443,"version":2,"tls":{"enabled":true},"unexpected":true}),
         ] {
@@ -16149,6 +16152,10 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"naive","server":"naive.fixture.invalid","server_port":443,"tls":{"enabled":true,"alpn":["h2"]}}),
             serde_json::json!({"type":"naive","server":"naive.fixture.invalid","server_port":443,"tls":{"enabled":true,"fragment":true}}),
             serde_json::json!({"type":"naive","server":"naive.fixture.invalid","server_port":443,"tls":{"enabled":true,"client_certificate":["synthetic"]}}),
+            serde_json::json!({"type":"naive","server":"naive.fixture.invalid","server_port":443,"tls":{"enabled":true,"certificate":["synthetic-cert"],"certificate_path":"/tmp/cert"}}),
+            serde_json::json!({"type":"naive","server":"naive.fixture.invalid","server_port":443,"tls":{"enabled":true,"ech":{"enabled":true,"config":["synthetic"],"config_path":"/tmp/ech"}}),
+            serde_json::json!({"type":"naive","server":"naive.fixture.invalid","server_port":443,"tls":{"enabled":true,"ech":{"enabled":true,"pq_signature_schemes_enabled":true}}}),
+            serde_json::json!({"type":"naive","server":"naive.fixture.invalid","server_port":443,"extra_headers":{"X-Trace":["first","second"]},"tls":{"enabled":true}}),
             serde_json::json!({"type":"naive","server":"naive.fixture.invalid","server_port":443,"tls":{"enabled":true,"utls":{"enabled":true}}}),
             serde_json::json!({"type":"naive","server":"naive.fixture.invalid","server_port":443,"tls":{"enabled":true},"stream_receive_window":"-1mb"}),
             serde_json::json!({"type":"naive","server":"naive.fixture.invalid","server_port":443,"tls":{"enabled":true},"quic_congestion_control":"unknown"}),
