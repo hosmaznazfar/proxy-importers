@@ -5763,20 +5763,6 @@ fn valid_singbox_inbound_reality(value: Option<&Value>, tls_enabled: bool) -> bo
                     port.is_null()
                         || port.as_u64().is_some_and(|port| port <= u16::MAX as u64)
                 })
-                && handshake
-                    .get("inet4_bind_address")
-                    .is_none_or(|address| {
-                        address
-                            .as_str()
-                            .is_some_and(|address| address.parse::<std::net::Ipv4Addr>().is_ok())
-                    })
-                && handshake
-                    .get("inet6_bind_address")
-                    .is_none_or(|address| {
-                        address
-                            .as_str()
-                            .is_some_and(|address| address.parse::<std::net::Ipv6Addr>().is_ok())
-                    })
                 && valid_singbox_dial_fields(handshake))
     });
     if !has_only_keys(
