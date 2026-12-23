@@ -11022,6 +11022,23 @@ mod singbox_tls_schema_tests {
                 "multiplex":{"enabled":true},
                 "transport":{"type":"grpc","service_name":"trojan"}
             }),
+            // The upstream authenticator groups password lists by username;
+            // the same password may be shared by different users.
+            serde_json::json!({
+                "type":"trojan",
+                "users":[
+                    {"name":"first","password":"same-password"},
+                    {"name":"second","password":"same-password"}
+                ]
+            }),
+            // Multiple passwords for one username are also retained upstream.
+            serde_json::json!({
+                "type":"trojan",
+                "users":[
+                    {"name":"shared","password":"first-password"},
+                    {"name":"shared","password":"second-password"}
+                ]
+            }),
             serde_json::json!({
                 "type":"trojan",
                 "users":[{"password":"fallback-user"}],
@@ -11085,23 +11102,6 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"trojan","transport":{"type":"unknown"}}),
             serde_json::json!({"type":"trojan","multiplex":{"unknown":true}}),
             serde_json::json!({"type":"trojan","unknown":true}),
-            // The upstream authenticator groups password lists by username;
-            // the same password may be shared by different users.
-            serde_json::json!({
-                "type":"trojan",
-                "users":[
-                    {"name":"first","password":"same-password"},
-                    {"name":"second","password":"same-password"}
-                ]
-            }),
-            // Multiple passwords for one username are also retained upstream.
-            serde_json::json!({
-                "type":"trojan",
-                "users":[
-                    {"name":"shared","password":"first-password"},
-                    {"name":"shared","password":"second-password"}
-                ]
-            }),
         ] {
             assert!(
                 !valid_singbox_inbound(&invalid, v14),
