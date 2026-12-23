@@ -4667,6 +4667,149 @@ fn singbox_dns_string_values<'a>(value: &'a Value) -> Option<Vec<&'a str>> {
     }
 }
 
+pub(super) fn valid_singbox_dns_profile_references(
+    root: &Value,
+    version: SingBoxVersion,
+) -> bool {
+    let Some(dns) = root.get("dns").and_then(Value::as_object) else {
+        return root.get("dns").is_none();
+    };
+
+    let mut endpoint_types = std::collections::HashMap::<String, String>::new();
+    if let Some(endpoints) = root.get("endpoints").and_then(Value::as_array) {
+        for endpoint in endpoints {
+            let Some(tag) = endpoint.get("tag").and_then(Value::as_str) else {
+                continue;
+            };
+            if tag.is_empty() {
+                continue;
+            }
+            let Some(kind) = endpoint.get("type").and_then(Value::as_str) else {
+                return false;
+            };
+            if endpoint_types.insert(tag.to_owned(), kind.to_owned()).is_some() {
+                return false;
+            }
+        }
+    }
+
+    let mut service_types = std::collections::HashMap::<String, String>::new();
+    if let Some(services) = root.get("services").and_then(Value::as_array) {
+        for service in services {
+            let Some(tag) = service.get("tag").and_then(Value::as_str) else {
+                continue;
+            };
+            if tag.is_empty() {
+                continue;
+            }
+            let Some(kind) = service.get("type").and_then(Value::as_str) else {
+                return false;
+            };
+            if service_types.insert(tag.to_owned(), kind.to_owned()).is_some() {
+                return false;
+            }
+        }
+    }
+
+    let mut rule_set_tags = std::collections::HashSet::<String>::new();
+    if let Some(rule_sets) = root
+        .get("route")
+        .and_then(|route| route.get("rule_set"))
+        .and_then(Value::as_array)
+    {
+        for rule_set in rule_sets {
+            let Some(tag_value) = rule_set.get("tag") else {
+                return false;
+            };
+            let Some(tags) = singbox_dns_string_values(tag_value) else {
+                return false;
+            };
+            if tags.is_empty()
+                || tags
+                    .into_iter()
+                    .any(|tag| tag.is_empty() || !rule_set_tags.insert(tag.to_owned()))
+            {
+                return false;
+            }
+        }
+    }
+
+    if let Some(servers) = dns.get("servers").and_then(Value::as_array) {
+        for server in servers {
+            let kind = server.get("type").and_then(Value::as_str).unwrap_or("");
+            match kind {
+                "tailscale" | "openconnect" | "openvpn" | "ikev2" | "sstp" => {
+                    if matches!(kind, "ikev2" | "sstp")
+                        && version != SingBoxVersion::V1_15_0Beta4
+                    {
+                        return false;
+                    }
+                    let endpoint_tag = server
+                        .get("endpoint")
+                        .and_then(Value::as_str)
+                        .unwrap_or("");
+                    let expected_type = match kind {
+                        "tailscale" => "tailscale",
+                        "openconnect" => "openconnect",
+                        "openvpn" => "openvpn-client",
+                        "ikev2" => "ikev2-client",
+                        "sstp" => "sstp-client",
+                        _ => unreachable!(),
+                    };
+                    if endpoint_types.get(endpoint_tag).map(String::as_str)
+                        != Some(expected_type)
+                    {
+                        return false;
+                    }
+                }
+                "resolved" => {
+                    let service_tag = server
+                        .get("service")
+                        .and_then(Value::as_str)
+                        .unwrap_or("");
+                    if service_types.get(service_tag).map(String::as_str) != Some("resolved") {
+                        return false;
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    if let Some(rules) = dns.get("rules").and_then(Value::as_array) {
+        for rule in rules {
+            if !valid_singbox_dns_rule_set_references(rule, &rule_set_tags) {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+fn valid_singbox_dns_rule_set_references(
+    rule: &Value,
+    rule_set_tags: &std::collections::HashSet<String>,
+) -> bool {
+    if let Some(tag_value) = rule.get("rule_set") {
+        let Some(tags) = singbox_dns_string_values(tag_value) else {
+            return false;
+        };
+        if tags
+            .into_iter()
+            .any(|tag| tag.is_empty() || !rule_set_tags.contains(tag))
+        {
+            return false;
+        }
+    }
+    rule.get("rules")
+        .and_then(Value::as_array)
+        .is_none_or(|rules| {
+            rules
+                .iter()
+                .all(|rule| valid_singbox_dns_rule_set_references(rule, rule_set_tags))
+        })
+}
+
 fn valid_singbox_dns_references(value: &Value) -> bool {
     let mut server_types = std::collections::HashMap::<String, String>::new();
     let mut first_server = None;
