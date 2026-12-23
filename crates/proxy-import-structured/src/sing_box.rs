@@ -3902,7 +3902,9 @@ fn valid_singbox_dns_transport(value: &Value, version: SingBoxVersion) -> bool {
         return false;
     };
     if kind.is_empty()
-        || value.get("tag").is_some_and(|tag| tag.as_str().is_none_or(str::is_empty))
+        || value
+            .get("tag")
+            .is_some_and(|tag| tag.as_str().is_none_or(str::is_empty))
     {
         return false;
     }
@@ -3938,9 +3940,9 @@ fn valid_singbox_dns_transport(value: &Value, version: SingBoxVersion) -> bool {
             .get("server")
             .and_then(Value::as_str)
             .is_some_and(valid_singbox_server)
-            && value.get("server_port").is_none_or(|port| {
-                port.as_u64().is_some_and(|port| port <= u16::MAX as u64)
-            })
+            && value
+                .get("server_port")
+                .is_none_or(|port| port.as_u64().is_some_and(|port| port <= u16::MAX as u64))
             && valid_singbox_dial_fields(value)
             && valid_singbox_versioned_bind_addresses(value, version)
     };
@@ -3975,7 +3977,9 @@ fn valid_singbox_dns_transport(value: &Value, version: SingBoxVersion) -> bool {
                         entries.iter().all(|(domain, addresses)| {
                             !domain.is_empty()
                                 && match addresses {
-                                    Value::String(address) => address.parse::<std::net::IpAddr>().is_ok(),
+                                    Value::String(address) => {
+                                        address.parse::<std::net::IpAddr>().is_ok()
+                                    }
                                     Value::Array(items) => items.iter().all(|item| {
                                         item.as_str().is_some_and(|address| {
                                             address.parse::<std::net::IpAddr>().is_ok()
@@ -4009,24 +4013,52 @@ fn valid_singbox_dns_transport(value: &Value, version: SingBoxVersion) -> bool {
         "fakeip" => {
             has_only_keys(value, &["type", "tag", "inet4_range", "inet6_range"])
                 && ["inet4_range", "inet6_range"].iter().all(|key| {
-                    value.get(*key).is_none_or(|prefix| valid_singbox_prefix(prefix))
+                    value
+                        .get(*key)
+                        .is_none_or(|prefix| valid_singbox_prefix(prefix))
                 })
         }
         // These platform/build-integrated transports have dedicated schema
         // validators in the next DNS coverage batches. Keep their registry
         // admission explicit rather than treating arbitrary names as valid.
-        "resolved" | "quic" | "dhcp" | "tailscale" | "openconnect" | "openvpn" => {
-            has_only_keys(value, &[
-                "type", "tag", "server", "server_port", "tls", "path", "method",
-                "headers", "interface", "prefer_go", "neighbor_domain",
-                "detour", "bind_interface", "inet4_bind_address", "inet6_bind_address",
-                "bind_address_no_port", "protect_path", "routing_mark", "reuse_addr",
-                "netns", "connect_timeout", "tcp_fast_open", "tcp_multi_path",
-                "disable_tcp_keep_alive", "tcp_keep_alive", "tcp_keep_alive_interval",
-                "udp_fragment", "domain_resolver", "network_strategy", "network_type",
-                "fallback_network_type", "fallback_delay", "domain_strategy",
-            ])
-        }
+        "resolved" | "quic" | "dhcp" | "tailscale" | "openconnect" | "openvpn" => has_only_keys(
+            value,
+            &[
+                "type",
+                "tag",
+                "server",
+                "server_port",
+                "tls",
+                "path",
+                "method",
+                "headers",
+                "interface",
+                "prefer_go",
+                "neighbor_domain",
+                "detour",
+                "bind_interface",
+                "inet4_bind_address",
+                "inet6_bind_address",
+                "bind_address_no_port",
+                "protect_path",
+                "routing_mark",
+                "reuse_addr",
+                "netns",
+                "connect_timeout",
+                "tcp_fast_open",
+                "tcp_multi_path",
+                "disable_tcp_keep_alive",
+                "tcp_keep_alive",
+                "tcp_keep_alive_interval",
+                "udp_fragment",
+                "domain_resolver",
+                "network_strategy",
+                "network_type",
+                "fallback_network_type",
+                "fallback_delay",
+                "domain_strategy",
+            ],
+        ),
         _ => false,
     }
 }
@@ -4096,9 +4128,9 @@ pub(super) fn valid_singbox_dns_options(value: &Value, version: SingBoxVersion) 
             return false;
         };
         if servers.len() > 1024
-            || servers.iter().any(|server| {
-                !valid_singbox_dns_transport(server, version)
-            })
+            || servers
+                .iter()
+                .any(|server| !valid_singbox_dns_transport(server, version))
         {
             return false;
         }
@@ -5532,7 +5564,7 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"hosts","tag":"hosts","path":["/etc/hosts"],"predefined":{"fixture.invalid":["192.0.2.1","2001:db8::1"]}}),
             serde_json::json!({"type":"local","tag":"local","prefer_go":true,"neighbor_domain":["lan"]}),
             serde_json::json!({"type":"mdns","tag":"mdns","interface":["eth0","wlan0"],"neighbor_domain":"local"}),
-            serde_json::json!({"type":"fakeip","tag":"fakeip","inet4_range":"198.18.0.0/15","inet6_range":"2001:2::/48"})
+            serde_json::json!({"type":"fakeip","tag":"fakeip","inet4_range":"198.18.0.0/15","inet6_range":"2001:2::/48"}),
         ];
         for transport in valid_transports {
             assert!(
@@ -5549,7 +5581,7 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"hosts","predefined":{"fixture.invalid":"not-an-ip"}}),
             serde_json::json!({"type":"local","prefer_go":"yes"}),
             serde_json::json!({"type":"mdns","interface":[1]}),
-            serde_json::json!({"type":"fakeip","inet4_range":"198.18.0.0/33"})
+            serde_json::json!({"type":"fakeip","inet4_range":"198.18.0.0/33"}),
         ];
         for transport in invalid_transports {
             assert!(
