@@ -888,6 +888,31 @@ impl Importer for SingBoxJsonImporter {
     }
 }
 
+#[cfg(feature = "sing-box-core")]
+fn looks_like_singbox_profile(input: &str) -> bool {
+    let Ok(root) = serde_json::from_str::<Value>(input) else {
+        return false;
+    };
+    let has_typed_outbound = |value: &Value| {
+        value
+            .get("outbounds")
+            .and_then(Value::as_array)
+            .is_some_and(|items| items.iter().any(|item| item.get("type").is_some()))
+    };
+    match &root {
+        Value::Object(object) => {
+            has_typed_outbound(&root)
+                || ["endpoints", "inbounds", "route", "dns", "experimental"]
+                    .iter()
+                    .any(|key| object.contains_key(*key))
+        }
+        Value::Array(items) => items.iter().any(|item| {
+            item.get("type").is_some() || has_typed_outbound(item)
+        }),
+        _ => false,
+    }
+}
+
 pub struct StructuredJsonImporter;
 impl Importer for StructuredJsonImporter {
     fn metadata(&self) -> ImporterMetadata {
@@ -898,7 +923,7 @@ impl Importer for StructuredJsonImporter {
             extensions: vec!["json".into()],
             mime_types: vec!["application/json".into()],
             formats: [
-                #[cfg(feature = "sing-box-core")]
+                #[cfg(feature = "sing-box")]
                 "sing-box",
                 #[cfg(feature = "xray")]
                 "xray",
@@ -915,6 +940,10 @@ impl Importer for StructuredJsonImporter {
             return DetectionResult::none();
         };
         let t = t.trim_start_matches('\u{feff}').trim_start();
+        #[cfg(feature = "sing-box-core")]
+        if !cfg!(feature = "sing-box") && looks_like_singbox_profile(t) {
+            return DetectionResult::none();
+        }
         if (t.starts_with('{') || t.starts_with('['))
             && (t.contains("outbounds")
                 || t.contains("endpoints")
@@ -937,6 +966,12 @@ impl Importer for StructuredJsonImporter {
         options: &ImportOptions,
     ) -> Result<ImportDocument, ImportError> {
         let t = input.text()?;
+        #[cfg(all(feature = "sing-box-core", not(feature = "sing-box")))]
+        if looks_like_singbox_profile(t) {
+            return Err(ImportError::InvalidInput(
+                "register SingBoxJsonImporter with an explicit target schema version for sing-box JSON".into(),
+            ));
+        }
         if options
             .max_input_bytes
             .is_some_and(|m| input.bytes.len() > m)
