@@ -6186,11 +6186,11 @@ fn valid_singbox_shadowsocks_inbound(value: &Value) -> bool {
     let users = value
         .get("users")
         .and_then(Value::as_array)
-        .map_or(0, Vec::len);
+        .map_or(0, |users| users.len());
     let destinations = value
         .get("destinations")
         .and_then(Value::as_array)
-        .map_or(0, Vec::len);
+        .map_or(0, |destinations| destinations.len());
     let managed = value.get("managed").and_then(Value::as_bool) == Some(true);
     let method = value.get("method").and_then(Value::as_str).unwrap_or("");
     let is_2022 = method.starts_with("2022-");
@@ -6239,11 +6239,11 @@ fn valid_singbox_shadowsocks_inbound(value: &Value) -> bool {
         && !(managed && (users > 0 || destinations > 0))
         && !(destinations > 0 && !is_2022)
         && !((users > 0 || managed) && method == "none")
-        && if password_required {
+        && (if password_required {
             password_present
         } else {
             !password_present
-        }
+        })
 }
 
 fn valid_singbox_snell_inbound(value: &Value) -> bool {
@@ -9865,6 +9865,10 @@ mod singbox_tls_schema_tests {
             v14
         ));
         assert!(valid_singbox_inbound(&serde_json::json!({"type":"redirect"}), v14));
+        assert!(valid_singbox_inbound(
+            &serde_json::json!({"type":"direct","listen_port":null}),
+            v14
+        ));
         assert!(valid_singbox_inbound(
             &serde_json::json!({
                 "type":"tproxy",
