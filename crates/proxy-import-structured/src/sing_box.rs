@@ -4293,14 +4293,6 @@ fn valid_singbox_cloudflared_inbound(value: &Value, version: SingBoxVersion) -> 
         && valid_singbox_cloudflared_dialer(value.get("tunnel_dialer"), version)
 }
 
-fn valid_singbox_outbound_tls_container(value: Option<&Value>, version: SingBoxVersion) -> bool {
-    value.is_none_or(|value| {
-        value.is_null()
-            || (has_only_keys(value, &["tls"])
-                && valid_singbox_http_client_tls(None, value.get("tls"), version))
-    })
-}
-
 fn decode_singbox_tailcat_key(value: &str) -> Option<Vec<u8>> {
     let normalized = value
         .chars()
@@ -4351,7 +4343,7 @@ fn valid_singbox_tailcat_inbound(value: &Value, version: SingBoxVersion) -> bool
                             || port.as_u64().is_some_and(|port| port <= u16::MAX as u64)
                     })
                 })
-                && valid_singbox_outbound_tls_container(server.get("tls"), version)
+                && valid_singbox_http_client_tls(None, server.get("tls"), version)
         }
         _ => false,
     };
@@ -9655,7 +9647,7 @@ mod singbox_tls_schema_tests {
                 "detour":{"tag":"direct"},
                 "derp_servers":[
                     "derp-one.example.invalid",
-                    {"server":"derp-two.example.invalid","stun_port":3478}
+                    {"server":"derp-two.example.invalid","stun_port":3478,"tls":{"enabled":true,"server_name":"derp-two.example.invalid"}}
                 ]
             }),
             v15
