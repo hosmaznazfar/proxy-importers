@@ -16090,6 +16090,26 @@ mod singbox_tls_schema_tests {
         ] {
             assert!(!valid_singbox_extended_proxy_outbound(&invalid, v15), "invalid Naive accepted: {invalid}");
         }
+
+        let valid_profile = serde_json::json!({
+            "outbounds":[
+                {"type":"snell","tag":"snell","server":"snell.fixture.invalid","server_port":443,"version":4,"psk":"synthetic-psk"},
+                {"type":"direct","tag":"direct"}
+            ]
+        });
+        assert!(valid_singbox_dns_profile_references(&valid_profile, v14));
+        let invalid_profile = serde_json::json!({
+            "outbounds":[
+                {"type":"socks","tag":"socks","server":"socks.fixture.invalid","server_port":1080,"version":"6"}
+            ]
+        });
+        assert!(!valid_singbox_dns_profile_references(&invalid_profile, v14));
+        let invalid_core_profile = serde_json::json!({
+            "outbounds":[
+                {"type":"vless","tag":"vless","server":"vless.fixture.invalid","server_port":443,"uuid":"id","unexpected":true}
+            ]
+        });
+        assert!(!valid_singbox_dns_profile_references(&invalid_core_profile, v15));
     }
 
     #[test]
