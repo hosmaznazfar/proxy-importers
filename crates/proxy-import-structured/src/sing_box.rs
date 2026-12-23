@@ -11137,8 +11137,6 @@ mod singbox_tls_schema_tests {
                 }]
             }),
             serde_json::json!({"type":"shadowsocks","method":"aes-256-gcm"}),
-
-
             serde_json::json!({
                 "type":"shadowsocks","method":"none",
                 "users":[{"password":"user-password"}]
