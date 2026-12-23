@@ -62,6 +62,24 @@ The pinned `option/outbound.go` definitions confirm a concrete version differenc
 - v1.15.0-beta.4 changes both fields to `*BindAddress`. Its text decoder accepts either an IP address or a CIDR prefix; single-IP prefixes normalize to an address and wider prefixes are masked.
 
 The importer now applies version-sensitive recursive validation to these two keys throughout profile objects: 1.14 accepts IP-address strings only; 1.15 accepts IP-address or valid CIDR strings. Non-string and malformed values fail closed, and explicit JSON null remains valid for the optional pointer fields. Added positive/negative version-boundary regression coverage. Maintainer verification is pending.
+### Exact outbound and endpoint registries
+
+The tagged `include/registry.go` files provide the authoritative compiled registry inventory; this is more precise than protocol names in the documentation or the shared model. The QUIC outbound registrations are in `include/quic.go` and are guarded by the upstream `with_quic` build tag.
+
+| Registry family | v1.14.10 | v1.15.0-beta.4 | Importer disposition |
+|---|---|---|---|
+| Ordinary proxy outbounds | direct, bridge, block, selector, urltest, socks, http, shadowsocks, snell, vmess, trojan, naive, tor, ssh, shadowtls, vless, anytls | Same, plus Tailcat | Map only representable standalone endpoint/credential types; groups, internal actions, Tor and Tailcat must not be flattened. |
+| QUIC outbounds (`with_quic`) | Hysteria, Hysteria2, TUIC | Same | Keep versioned fixtures and explicit QUIC build-profile note. |
+| Removed outbound stubs | ShadowsocksR and WireGuard | ShadowsocksR and WireGuard | These names remain registered only as stubs that return errors; do not treat them as usable proxy outbounds. |
+| Endpoints | WireGuard, OpenConnect, OpenVPN client/server, Tailscale | Same, plus IKEv2, SSTP and MASQUE | Archive endpoint graphs as profile data; validate each endpoint schema independently; do not flatten into `ProxyNode`. |
+| Inbounds | TUN, redirect, TProxy, direct, SOCKS, HTTP, mixed, Shadowsocks, Snell, VMess, Trojan, Naive, ShadowTLS, VLESS, AnyTLS, plus build-tagged QUIC/Cloudflared | Same, plus Tailcat inbound | Archive profile configuration only; no listener activation. |
+| Services | API, resolved, SSM API, QUIC/DERP/OOM-killer/USBIP and removed-service stubs | Same registry additions in the pinned beta | Validate/archive service objects; no service activation. |
+| DNS transports | TCP, UDP, TLS, HTTPS, hosts, local, mDNS, fakeip, resolved, plus optional QUIC/DHCP/Tailscale/OpenConnect/OpenVPN | Same, plus IKEv2 and SSTP transports | Root DNS data remains profile data; nested transport validation must match each tagged registry. |
+
+Implementation correction: the importer previously shared a broad protocol-name mapper that included importer-only aliases and types not registered as usable sing-box proxy outbounds (including `hy2`, `socks5`, Juicity, MASQUE and the removed WireGuard outbound). The parser now has an explicit native/mappable outbound admission list, and a regression ensures these non-native, endpoint-only, removed-stub, or non-standalone types are skipped instead of becoming `ProxyNode` values. Tailcat is registered only in the beta outbound registry but remains outside the standalone node mapping.
+
+Primary source pins: [v1.14.10 include/registry.go](https://github.com/SagerNet/sing-box/blob/v1.14.10/include/registry.go), [v1.15.0-beta.4 include/registry.go](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.4/include/registry.go), [v1.14.10 include/quic.go](https://github.com/SagerNet/sing-box/blob/v1.14.10/include/quic.go), [v1.15.0-beta.4 include/quic.go](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.4/include/quic.go).
+
 ### Endpoint and profile-level additions
 
 - v1.14.10 already has endpoint-oriented OpenVPN, OpenConnect, WireGuard and Tailscale schemas in the audited source files. Endpoint objects are profile data, not standalone `ProxyNode` records.
@@ -110,7 +128,7 @@ The importer now applies version-sensitive recursive validation to these two key
 - [ ] 1.15.0-beta.4 TLS schema independently validated (initial certificate pin and fragment version gates implemented; maintainer verification pending).
 - [x] Version-gated dialer bind-address schema (implementation and regression committed; maintainer verification pending).
 - [ ] Endpoint/profile schema inventory and diagnostics.
-- [ ] Complete outbound registry disposition per version.
+- [x] Compare exact tagged outbound/endpoint/inbound/service/DNS registries and reject unsupported/non-mappable outbound names (implementation and regression committed; maintainer verification pending).
 - [ ] Positive/negative fixtures for each version.
 - [ ] Maintainer Rust validation.
 - [ ] Native v1.14.10 validation.
