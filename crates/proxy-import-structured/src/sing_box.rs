@@ -4724,17 +4724,16 @@ pub(super) fn valid_singbox_route_options(value: &Value, version: SingBoxVersion
             return false;
         }
     }
-    if let Some(rules) = value.get("rules") {
-        if !rules.is_null()
-            && rules.as_array().is_none_or(|rules| {
-                rules.len() > 4096
-                    || rules
-                        .iter()
-                        .any(|rule| !valid_singbox_route_rule(rule, version, 0))
-            })
-        {
-            return false;
-        }
+    if let Some(rules) = value.get("rules")
+        && !rules.is_null()
+        && rules.as_array().is_none_or(|rules| {
+            rules.len() > 4096
+                || rules
+                    .iter()
+                    .any(|rule| !valid_singbox_route_rule(rule, version, 0))
+        })
+    {
+        return false;
     }
     if value.get("rule_set").is_some_and(|items| {
         !items.is_null()
@@ -5543,7 +5542,7 @@ fn valid_singbox_ip_address_text(address: &str) -> bool {
 
 fn valid_singbox_ip_address_family(address: &str, ipv4: bool) -> bool {
     if let Some((address, prefix)) = address.split_once('/') {
-        if address.contains('%') {
+        if address.contains('%') || prefix.parse::<u8>().is_err() {
             return false;
         }
         let Ok(prefix) = prefix.parse::<u8>() else {
@@ -6983,13 +6982,14 @@ pub(super) fn valid_singbox_dns_profile_references(
             return false;
         }
     }
+    if let Some(route) = root.get("route").and_then(Value::as_object)
+        && let Some(tag) = route.get("default_http_client").and_then(Value::as_str)
+        && !tag.is_empty()
+        && !http_client_tags.contains(tag)
+    {
+        return false;
+    }
     if let Some(route) = root.get("route").and_then(Value::as_object) {
-        if let Some(tag) = route.get("default_http_client").and_then(Value::as_str)
-            && !tag.is_empty()
-            && !http_client_tags.contains(tag)
-        {
-            return false;
-        }
         if let Some(resolver) = route.get("default_domain_resolver") {
             let server_tag = match resolver {
                 Value::String(tag) => tag.as_str(),
@@ -7021,13 +7021,14 @@ pub(super) fn valid_singbox_dns_profile_references(
         }
     }
 
+    if let Some(route) = root.get("route").and_then(Value::as_object)
+        && let Some(final_tag) = route.get("final").and_then(Value::as_str)
+        && !final_tag.is_empty()
+        && !outbound_tags.contains(final_tag)
+    {
+        return false;
+    }
     if let Some(route) = root.get("route").and_then(Value::as_object) {
-        if let Some(final_tag) = route.get("final").and_then(Value::as_str)
-            && !final_tag.is_empty()
-            && !outbound_tags.contains(final_tag)
-        {
-            return false;
-        }
         for key in ["geoip", "geosite"] {
             if let Some(download_detour) = route
                 .get(key)
@@ -7074,19 +7075,21 @@ pub(super) fn valid_singbox_dns_profile_references(
                     return false;
                 }
             }
+            if let Some(tls) = singbox_inbound_tls_options(inbound.get("tls"))
+                && let Some(provider) = tls.get("certificate_provider").and_then(Value::as_str)
+                && !certificate_provider_tags.contains(provider)
+            {
+                return false;
+            }
+            if let Some(tls) = singbox_inbound_tls_options(inbound.get("tls"))
+                && let Some(provider) = tls.get("certificate_provider").and_then(Value::as_object)
+                && let Some(http_client_tag) =
+                    provider.get("http_client").and_then(Value::as_str)
+                && !http_client_tags.contains(http_client_tag)
+            {
+                return false;
+            }
             if let Some(tls) = singbox_inbound_tls_options(inbound.get("tls")) {
-                if let Some(provider) = tls.get("certificate_provider").and_then(Value::as_str)
-                    && !certificate_provider_tags.contains(provider)
-                {
-                    return false;
-                }
-                if let Some(provider) = tls.get("certificate_provider").and_then(Value::as_object)
-                    && let Some(http_client_tag) =
-                        provider.get("http_client").and_then(Value::as_str)
-                    && !http_client_tags.contains(http_client_tag)
-                {
-                    return false;
-                }
                 if let Some(handshake) = tls
                     .get("reality")
                     .and_then(|reality| reality.get("handshake"))
@@ -7378,10 +7381,10 @@ fn valid_singbox_dns_rule_references(
     }
 
     let match_response = rule.get("match_response");
-    if let Some(tag) = match_response.and_then(Value::as_str) {
-        if !evaluate_tags.contains(tag) {
-            return false;
-        }
+    if let Some(tag) = match_response.and_then(Value::as_str)
+        && !evaluate_tags.contains(tag)
+    {
+        return false;
     } else if match_response.and_then(Value::as_bool) == Some(true) && !*anonymous_evaluate {
         return false;
     }
@@ -7415,10 +7418,10 @@ fn valid_singbox_dns_rule_action_reference(
             return false;
         }
     }
+    if action == "evaluate" && server.is_empty() {
+        return false;
+    }
     if action == "evaluate" {
-        if server.is_empty() {
-            return false;
-        }
         let tag = rule.get("tag").and_then(Value::as_str).unwrap_or("");
         if tag.is_empty() {
             *anonymous_evaluate = true;
