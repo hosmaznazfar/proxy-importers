@@ -6429,6 +6429,10 @@ mod singbox_tls_schema_tests {
         ));
         assert!(!valid_singbox_dns_options(&serde_json::json!({"rules":[{"action":"invalid"}]}), v14));
         assert!(valid_singbox_dns_options(
+            &serde_json::json!({"servers":null,"rules":null}),
+            v14
+        ));
+        assert!(valid_singbox_dns_options(
             &serde_json::json!({"client_subnet":"192.0.2.1","optimistic":true}),
             v14
         ));
