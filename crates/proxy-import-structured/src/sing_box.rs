@@ -9549,6 +9549,7 @@ mod singbox_tls_schema_tests {
         assert!(valid_singbox_inbound(&cloudflared, v15));
         let cloudflared_beta_detour = serde_json::json!({
             "type":"cloudflared",
+            "token":"eyJhIjoic3ludGhldGljLWFjY291bnQiLCJzIjoiQXdNREF3TURBd01EQXdNREF3TURBd01EQXdNREF3TURBd01EQXdNREF3TT0iLCJ0IjoiNTUwZTg0MDAtZTI5Yi00MWQ0LWE3MTYtNDQ2NjU1NDQwMDAwIn0=",
             "control_dialer":{"detour":{"tag":"direct"}}
         });
         assert!(!valid_singbox_inbound(&cloudflared_beta_detour, v14));
@@ -9556,7 +9557,7 @@ mod singbox_tls_schema_tests {
         for invalid in [
             serde_json::json!({"type":"cloudflared","token":"eyJhIjoic3ludGhldGljLWFjY291bnQiLCJzIjoiQXdNREF3TURBd01EQXdNREF3TURBd01EQXdNREF3TURBd01EQXdNREF3TT0iLCJ0IjoiNTUwZTg0MDAtZTI5Yi00MWQ0LWE3MTYtNDQ2NjU1NDQwMDAwIn0=","protocol":"wireguard"}),
             serde_json::json!({"type":"cloudflared","token":"eyJhIjoic3ludGhldGljLWFjY291bnQiLCJzIjoiQXdNREF3TURBd01EQXdNREF3TURBd01EQXdNREF3TURBd01EQXdNREF3TT0iLCJ0IjoiNTUwZTg0MDAtZTI5Yi00MWQ0LWE3MTYtNDQ2NjU1NDQwMDAwIn0=","edge_ip_version":5}),
-            serde_json::json!({"type":"cloudflared","token":"eyJhIjoic3ludGhldGljLWFjY291bnQiLCJzIjoiQXdNREF3TURBd01EQXdNREF3TURBd01EQXdNREF3TURBd01EQXdNREF3TT0iLCJ0IjoiNTUwZTg0MDAtZTI5Yi00MWQ0LWE3MTYtNDQ2NjU1NDQwMDAwIn0=","grace_period":"-1s"}),
+            serde_json::json!({"type":"cloudflared","token":"eyJhIjoic3ludGhldGljLWFjY291bnQiLCJzIjoiQXdNREF3TURBd01EQXdNREF3TURBd01EQXdNREF3TURBd01EQXdNREF3TT0iLCJ0IjoiNTUwZTg0MDAtZTI5Yi00MWQ0LWE3MTYtNDQ2NjU1NDQwMDAwIn0=","grace_period":"not-a-duration"}),
             serde_json::json!({"type":"cloudflared","token":"eyJhIjoic3ludGhldGljLWFjY291bnQiLCJzIjoiQXdNREF3TURBd01EQXdNREF3TURBd01EQXdNREF3TURBd01EQXdNREF3TT0iLCJ0IjoiNTUwZTg0MDAtZTI5Yi00MWQ0LWE3MTYtNDQ2NjU1NDQwMDAwIn0=","control_dialer":{"unexpected":true}})
         ] {
             assert!(!valid_singbox_inbound(&invalid, v14), "invalid Cloudflared accepted: {invalid}");
