@@ -4316,6 +4316,49 @@ fn singbox_dns_rule_has_response_match(value: &Value) -> bool {
     })
 }
 
+fn singbox_go_duration_is_nonzero(value: &Value) -> bool {
+    let Some(mut rest) = value.as_str() else {
+        return false;
+    };
+    rest = rest.strip_prefix('+').unwrap_or(rest);
+    while !rest.is_empty() {
+        let number_end = rest
+            .char_indices()
+            .find_map(|(index, ch)| (!ch.is_ascii_digit() && ch != '.').then_some(index))
+            .unwrap_or(rest.len());
+        if number_end == 0 {
+            return false;
+        }
+        if rest[..number_end].parse::<f64>().is_ok_and(|amount| amount > 0.0) {
+            return true;
+        }
+        rest = &rest[number_end..];
+        let Some((unit, _)) = [
+            ("ns", 1), ("us", 1), ("µs", 1), ("μs", 1), ("ms", 1),
+            ("s", 1), ("m", 1), ("h", 1), ("d", 1),
+        ]
+        .into_iter()
+        .find(|(unit, _)| rest.starts_with(*unit))
+        else {
+            return false;
+        };
+        rest = &rest[unit.len()..];
+    }
+    false
+}
+
+fn singbox_dns_route_options_nonempty(value: &Value) -> bool {
+    value.get("timeout").is_some_and(singbox_go_duration_is_nonzero)
+        || value.get("strategy").and_then(Value::as_str).is_some_and(|strategy| {
+            !strategy.is_empty() && strategy != "as_is"
+        })
+        || ["disable_cache", "disable_optimistic_cache", "remove_client_subnet"]
+            .iter()
+            .any(|key| value.get(*key).and_then(Value::as_bool) == Some(true))
+        || value.get("rewrite_ttl").is_some()
+        || value.get("client_subnet").is_some()
+}
+
 fn valid_singbox_dns_rule_action(value: &Value, nested: bool) -> bool {
     if nested {
         return value.get("action").is_none()
@@ -4370,7 +4413,7 @@ fn valid_singbox_dns_rule_action(value: &Value, nested: bool) -> bool {
             "method", "no_drop", "rcode", "answer", "ns", "extra"].iter().all(|k| value.get(*k).is_none()),
         "route-options" => ["server", "tag", "speculative", "method", "no_drop", "rcode",
             "answer", "ns", "extra"].iter().all(|k| value.get(*k).is_none())
-            && (common_route.iter().any(|k| value.get(*k).is_some())),
+            && singbox_dns_route_options_nonempty(value),
         "reject" => {
             let method = value.get("method").and_then(Value::as_str).unwrap_or("default");
             matches!(method, "default" | "drop" | "reply")
@@ -6310,6 +6353,8 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"action":"route","race":true}),
             serde_json::json!({"action":"evaluate","server":"dns","race":true,"match_response":true}),
             serde_json::json!({"action":"route-options","race":true,"disable_cache":true}),
+            serde_json::json!({"action":"route-options","strategy":"as_is"}),
+            serde_json::json!({"action":"route-options","timeout":"0s"}),
             serde_json::json!({"action":"route","timeout":"tomorrow"}),
             serde_json::json!({"ip_version":7}), serde_json::json!({"port":65536}),
             serde_json::json!({"match_response":""})
