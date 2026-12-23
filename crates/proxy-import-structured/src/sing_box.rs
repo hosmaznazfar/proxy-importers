@@ -3948,7 +3948,8 @@ fn valid_singbox_listable_ip_values(value: Option<&Value>) -> bool {
         Value::Null => true,
         Value::String(text) => text.parse::<std::net::IpAddr>().is_ok(),
         Value::Array(values) => values.iter().all(|item| {
-            item.as_str().is_some_and(|text| text.parse::<std::net::IpAddr>().is_ok())
+            item.as_str()
+                .is_some_and(|text| text.parse::<std::net::IpAddr>().is_ok())
         }),
         _ => false,
     })
@@ -3966,9 +3967,12 @@ fn valid_singbox_listable_prefix_values(value: Option<&Value>) -> bool {
 fn valid_singbox_listable_u32_values(value: Option<&Value>) -> bool {
     value.is_none_or(|value| match value {
         Value::Null => true,
-        Value::Number(number) => number.as_u64().is_some_and(|number| number <= u32::MAX as u64),
+        Value::Number(number) => number
+            .as_u64()
+            .is_some_and(|number| number <= u32::MAX as u64),
         Value::Array(values) => values.iter().all(|item| {
-            item.as_u64().is_some_and(|number| number <= u32::MAX as u64)
+            item.as_u64()
+                .is_some_and(|number| number <= u32::MAX as u64)
         }),
         _ => false,
     })
@@ -4027,14 +4031,14 @@ fn valid_singbox_mac_values(value: Option<&Value>) -> bool {
                 && parts.iter().all(|part| {
                     part.len() == 2 && part.bytes().all(|byte| byte.is_ascii_hexdigit())
                 })
-                || (parts.len() == 3 && parts.iter().all(|part| {
-                    part.len() == 4 && part.bytes().all(|byte| byte.is_ascii_hexdigit())
-                }))
+                || (parts.len() == 3
+                    && parts.iter().all(|part| {
+                        part.len() == 4 && part.bytes().all(|byte| byte.is_ascii_hexdigit())
+                    }))
         }
         Value::Array(values) => values.iter().all(|item| {
-            item.as_str().is_some_and(|text| {
-                valid_singbox_mac_values(Some(&Value::String(text.to_owned())))
-            })
+            item.as_str()
+                .is_some_and(|text| valid_singbox_mac_values(Some(&Value::String(text.to_owned()))))
         }),
         _ => false,
     })
@@ -4058,9 +4062,14 @@ fn valid_singbox_tun_platform(value: Option<&Value>) -> bool {
                     .unwrap_or(0);
                 has_only_keys(
                     proxy,
-                    &["enabled", "server", "server_port", "bypass_domain", "match_domain"],
-                )
-                    && optional_bool(proxy.get("enabled"))
+                    &[
+                        "enabled",
+                        "server",
+                        "server_port",
+                        "bypass_domain",
+                        "match_domain",
+                    ],
+                ) && optional_bool(proxy.get("enabled"))
                     && server.is_some()
                     && optional_string(proxy.get("server"))
                     && proxy.get("server_port").is_none_or(|port| {
@@ -4069,8 +4078,7 @@ fn valid_singbox_tun_platform(value: Option<&Value>) -> bool {
                     && (!enabled
                         || server.is_some_and(|server| {
                             !server.is_empty() && valid_singbox_server(server)
-                        })
-                            && (1..=u16::MAX as u64).contains(&server_port))
+                        }) && (1..=u16::MAX as u64).contains(&server_port))
                     && valid_singbox_listable_string_values(proxy.get("bypass_domain"))
                     && valid_singbox_listable_string_values(proxy.get("match_domain"))
             })
@@ -4091,32 +4099,73 @@ fn valid_singbox_tun_udp_timeout(value: Option<&Value>) -> bool {
         Value::Number(number) => number
             .as_u64()
             .is_some_and(|seconds| seconds <= u32::MAX as u64),
-        Value::String(duration) => {
-            !duration.starts_with('-') && valid_go_duration_text(duration)
-        }
+        Value::String(duration) => !duration.starts_with('-') && valid_go_duration_text(duration),
         _ => false,
     })
 }
 
 fn valid_singbox_tun_inbound(value: &Value, version: SingBoxVersion) -> bool {
     let allowed = [
-        "type", "tag", "interface_name", "netns", "mtu", "address", "dns_mode",
-        "dns_address", "auto_route", "iproute2_table_index", "iproute2_rule_index",
-        "auto_redirect", "auto_redirect_input_mark", "auto_redirect_output_mark",
-        "auto_redirect_reset_mark", "auto_redirect_nfqueue",
-        "auto_redirect_iproute2_fallback_rule_index", "exclude_mptcp", "loopback_address",
-        "strict_route", "route_address", "route_address_set", "route_exclude_address",
-        "route_exclude_address_set", "include_interface", "exclude_interface", "include_uid",
-        "include_uid_range", "exclude_uid", "exclude_uid_range", "include_android_user",
-        "include_package", "exclude_package", "include_mac_address", "exclude_mac_address",
-        "udp_timeout", "udp_mapping", "udp_filtering", "udp_nat_max", "stack", "multi_queue",
-        "platform", "gso", "inet4_address", "inet6_address", "inet4_route_address",
-        "inet6_route_address", "inet4_route_exclude_address", "inet6_route_exclude_address",
-        "endpoint_independent_nat", "sniff", "sniff_override_destination", "sniff_timeout",
-        "domain_strategy", "udp_disable_domain_unmapping",
+        "type",
+        "tag",
+        "interface_name",
+        "netns",
+        "mtu",
+        "address",
+        "dns_mode",
+        "dns_address",
+        "auto_route",
+        "iproute2_table_index",
+        "iproute2_rule_index",
+        "auto_redirect",
+        "auto_redirect_input_mark",
+        "auto_redirect_output_mark",
+        "auto_redirect_reset_mark",
+        "auto_redirect_nfqueue",
+        "auto_redirect_iproute2_fallback_rule_index",
+        "exclude_mptcp",
+        "loopback_address",
+        "strict_route",
+        "route_address",
+        "route_address_set",
+        "route_exclude_address",
+        "route_exclude_address_set",
+        "include_interface",
+        "exclude_interface",
+        "include_uid",
+        "include_uid_range",
+        "exclude_uid",
+        "exclude_uid_range",
+        "include_android_user",
+        "include_package",
+        "exclude_package",
+        "include_mac_address",
+        "exclude_mac_address",
+        "udp_timeout",
+        "udp_mapping",
+        "udp_filtering",
+        "udp_nat_max",
+        "stack",
+        "multi_queue",
+        "platform",
+        "gso",
+        "inet4_address",
+        "inet6_address",
+        "inet4_route_address",
+        "inet6_route_address",
+        "inet4_route_exclude_address",
+        "inet6_route_exclude_address",
+        "endpoint_independent_nat",
+        "sniff",
+        "sniff_override_destination",
+        "sniff_timeout",
+        "domain_strategy",
+        "udp_disable_domain_unmapping",
     ];
     if !has_only_keys(value, &allowed)
-        || ["interface_name", "netns"].iter().any(|key| !optional_string(value.get(*key)))
+        || ["interface_name", "netns"]
+            .iter()
+            .any(|key| !optional_string(value.get(*key)))
         || value.get("mtu").is_some_and(|field| {
             !field.is_null() && field.as_u64().is_none_or(|n| n > u32::MAX as u64)
         })
@@ -4144,8 +4193,13 @@ fn valid_singbox_tun_inbound(value: &Value, version: SingBoxVersion) -> bool {
                 .get(*key)
                 .is_some_and(|field| !field.is_null() && field.as_i64().is_none())
         })
-        || ["auto_redirect_input_mark", "auto_redirect_output_mark", "auto_redirect_reset_mark"]
-            .iter().any(|key| !valid_singbox_fwmark(value.get(*key)))
+        || [
+            "auto_redirect_input_mark",
+            "auto_redirect_output_mark",
+            "auto_redirect_reset_mark",
+        ]
+        .iter()
+        .any(|key| !valid_singbox_fwmark(value.get(*key)))
         || value.get("auto_redirect_nfqueue").is_some_and(|field| {
             !field.is_null() && field.as_u64().is_none_or(|n| n > u16::MAX as u64)
         })
@@ -4154,8 +4208,14 @@ fn valid_singbox_tun_inbound(value: &Value, version: SingBoxVersion) -> bool {
         || !valid_singbox_listable_string_values(value.get("route_address_set"))
         || !valid_singbox_listable_prefix_values(value.get("route_exclude_address"))
         || !valid_singbox_listable_string_values(value.get("route_exclude_address_set"))
-        || ["include_interface", "exclude_interface", "include_package", "exclude_package"]
-            .iter().any(|key| !valid_singbox_listable_string_values(value.get(*key)))
+        || [
+            "include_interface",
+            "exclude_interface",
+            "include_package",
+            "exclude_package",
+        ]
+        .iter()
+        .any(|key| !valid_singbox_listable_string_values(value.get(*key)))
         || !valid_singbox_uid_range_values(value.get("include_uid_range"))
         || !valid_singbox_uid_range_values(value.get("exclude_uid_range"))
         || !valid_singbox_mac_values(value.get("include_mac_address"))
@@ -4166,11 +4226,21 @@ fn valid_singbox_tun_inbound(value: &Value, version: SingBoxVersion) -> bool {
         || !valid_singbox_tun_udp_timeout(value.get("udp_timeout"))
         || !valid_singbox_tls_enum(
             value.get("udp_mapping"),
-            &["", "endpoint_independent", "address_dependent", "address_and_port_dependent"],
+            &[
+                "",
+                "endpoint_independent",
+                "address_dependent",
+                "address_and_port_dependent",
+            ],
         )
         || !valid_singbox_tls_enum(
             value.get("udp_filtering"),
-            &["", "endpoint_independent", "address_dependent", "address_and_port_dependent"],
+            &[
+                "",
+                "endpoint_independent",
+                "address_dependent",
+                "address_and_port_dependent",
+            ],
         )
         || value.get("udp_nat_max").is_some_and(|field| {
             !field.is_null() && field.as_u64().is_none_or(|n| n > u32::MAX as u64)
@@ -4186,21 +4256,43 @@ fn valid_singbox_tun_inbound(value: &Value, version: SingBoxVersion) -> bool {
         || (version == SingBoxVersion::V1_14_10 && value.get("multi_queue").is_some())
         || !optional_bool(value.get("multi_queue"))
         || (value.get("multi_queue").and_then(Value::as_bool) == Some(true)
-            && !matches!(value.get("stack").and_then(Value::as_str).unwrap_or(""), "" | "go"))
+            && !matches!(
+                value.get("stack").and_then(Value::as_str).unwrap_or(""),
+                "" | "go"
+            ))
         || !valid_singbox_tun_platform(value.get("platform"))
-        || ["inet4_address", "inet6_address", "inet4_route_address", "inet6_route_address",
-            "inet4_route_exclude_address", "inet6_route_exclude_address"]
-            .iter().any(|key| !valid_singbox_tun_legacy_addresses(value.get(*key)))
+        || [
+            "inet4_address",
+            "inet6_address",
+            "inet4_route_address",
+            "inet6_route_address",
+            "inet4_route_exclude_address",
+            "inet6_route_exclude_address",
+        ]
+        .iter()
+        .any(|key| !valid_singbox_tun_legacy_addresses(value.get(*key)))
         || value.get("gso").and_then(Value::as_bool) == Some(true)
-        || value.get("endpoint_independent_nat").and_then(Value::as_bool) == Some(true)
-        || ["sniff", "sniff_override_destination", "udp_disable_domain_unmapping"]
-            .iter().any(|key| value.get(*key).is_some_and(|field| field.as_bool() == Some(true)))
-        || value.get("sniff_timeout").is_some_and(|field| {
-            !field.as_str().is_some_and(valid_go_duration_is_zero)
+        || value
+            .get("endpoint_independent_nat")
+            .and_then(Value::as_bool)
+            == Some(true)
+        || [
+            "sniff",
+            "sniff_override_destination",
+            "udp_disable_domain_unmapping",
+        ]
+        .iter()
+        .any(|key| {
+            value
+                .get(*key)
+                .is_some_and(|field| field.as_bool() == Some(true))
         })
-        || value.get("domain_strategy").is_some_and(|field| {
-            !field.is_null() && !field.as_str().is_some_and(str::is_empty)
-        })
+        || value
+            .get("sniff_timeout")
+            .is_some_and(|field| !field.as_str().is_some_and(valid_go_duration_is_zero))
+        || value
+            .get("domain_strategy")
+            .is_some_and(|field| !field.is_null() && !field.as_str().is_some_and(str::is_empty))
     {
         return false;
     }
@@ -4211,15 +4303,33 @@ fn valid_singbox_tun_inbound(value: &Value, version: SingBoxVersion) -> bool {
 fn valid_singbox_cloudflared_dialer(value: Option<&Value>, version: SingBoxVersion) -> bool {
     value.is_none_or(|value| {
         value.is_null()
-            || (has_only_keys(value, &[
-                "detour", "bind_interface", "inet4_bind_address", "inet6_bind_address",
-                "bind_address_no_port", "protect_path", "routing_mark", "reuse_addr", "netns",
-                "connect_timeout", "tcp_fast_open", "tcp_multi_path", "disable_tcp_keep_alive",
-                "tcp_keep_alive", "tcp_keep_alive_interval", "udp_fragment", "domain_resolver",
-                "network_strategy", "network_type", "fallback_network_type", "fallback_delay",
-                "domain_strategy",
-            ])
-                && valid_singbox_dial_fields_for_version(value, version)
+            || (has_only_keys(
+                value,
+                &[
+                    "detour",
+                    "bind_interface",
+                    "inet4_bind_address",
+                    "inet6_bind_address",
+                    "bind_address_no_port",
+                    "protect_path",
+                    "routing_mark",
+                    "reuse_addr",
+                    "netns",
+                    "connect_timeout",
+                    "tcp_fast_open",
+                    "tcp_multi_path",
+                    "disable_tcp_keep_alive",
+                    "tcp_keep_alive",
+                    "tcp_keep_alive_interval",
+                    "udp_fragment",
+                    "domain_resolver",
+                    "network_strategy",
+                    "network_type",
+                    "fallback_network_type",
+                    "fallback_delay",
+                    "domain_strategy",
+                ],
+            ) && valid_singbox_dial_fields_for_version(value, version)
                 && valid_singbox_versioned_bind_addresses(value, version)
                 && valid_singbox_domain_resolver(value.get("domain_resolver")))
     })
@@ -4237,7 +4347,10 @@ fn singbox_uuid_bytes(value: &str) -> Option<[u8; 16]> {
         if bytes[8] != b'-' || bytes[13] != b'-' || bytes[18] != b'-' || bytes[23] != b'-' {
             return None;
         }
-        value.chars().filter(|character| *character != '-').collect::<String>()
+        value
+            .chars()
+            .filter(|character| *character != '-')
+            .collect::<String>()
     } else if value.len() == 32 && !value.contains('-') {
         value.to_owned()
     } else {
@@ -4295,15 +4408,29 @@ fn valid_singbox_cloudflared_inbound(value: &Value, version: SingBoxVersion) -> 
     let Some(token_has_endpoint) = valid_singbox_cloudflared_token(value.get("token")) else {
         return false;
     };
-    has_only_keys(value, &[
-        "type", "tag", "token", "ha_connections", "protocol", "post_quantum",
-        "edge_ip_version", "datagram_version", "grace_period", "region",
-        "control_dialer", "tunnel_dialer",
-    ])
-        && value
-            .get("ha_connections")
-            .is_none_or(|field| field.is_null() || field.as_i64().is_some())
-        && valid_singbox_tls_enum(value.get("protocol"), &["", "auto", "quic", "http2", "h2mux"])
+    has_only_keys(
+        value,
+        &[
+            "type",
+            "tag",
+            "token",
+            "ha_connections",
+            "protocol",
+            "post_quantum",
+            "edge_ip_version",
+            "datagram_version",
+            "grace_period",
+            "region",
+            "control_dialer",
+            "tunnel_dialer",
+        ],
+    ) && value
+        .get("ha_connections")
+        .is_none_or(|field| field.is_null() || field.as_i64().is_some())
+        && valid_singbox_tls_enum(
+            value.get("protocol"),
+            &["", "auto", "quic", "http2", "h2mux"],
+        )
         && optional_bool(value.get("post_quantum"))
         && value
             .get("edge_ip_version")
@@ -4366,27 +4493,29 @@ fn valid_singbox_tailcat_inbound(value: &Value, version: SingBoxVersion) -> bool
                     .is_some_and(|server| !server.is_empty() && valid_singbox_server(server))
                 && ["server_port", "stun_port"].iter().all(|key| {
                     server.get(*key).is_none_or(|port| {
-                        port.is_null()
-                            || port.as_u64().is_some_and(|port| port <= u16::MAX as u64)
+                        port.is_null() || port.as_u64().is_some_and(|port| port <= u16::MAX as u64)
                     })
                 })
                 && valid_singbox_http_client_tls(None, server.get("tls"), version)
         }
         _ => false,
     };
-    let derp_servers_nonempty = value.get("derp_servers").is_some_and(|servers| match servers {
-        Value::String(server) => !server.is_empty(),
-        Value::Object(_) => true,
-        Value::Array(servers) => !servers.is_empty(),
-        Value::Null => false,
-        _ => false,
-    });
-    let derp_servers_valid = value.get("derp_servers").is_none_or(|servers| {
-        servers.is_null() || match servers {
-            Value::String(_) | Value::Object(_) => valid_derp_server(servers),
-            Value::Array(servers) => servers.iter().all(valid_derp_server),
+    let derp_servers_nonempty = value
+        .get("derp_servers")
+        .is_some_and(|servers| match servers {
+            Value::String(server) => !server.is_empty(),
+            Value::Object(_) => true,
+            Value::Array(servers) => !servers.is_empty(),
+            Value::Null => false,
             _ => false,
-        }
+        });
+    let derp_servers_valid = value.get("derp_servers").is_none_or(|servers| {
+        servers.is_null()
+            || match servers {
+                Value::String(_) | Value::Object(_) => valid_derp_server(servers),
+                Value::Array(servers) => servers.iter().all(valid_derp_server),
+                _ => false,
+            }
     });
     let derp_region = value
         .get("derp_region")
@@ -4407,16 +4536,44 @@ fn valid_singbox_tailcat_inbound(value: &Value, version: SingBoxVersion) -> bool
         Some(Value::String(key)) => decode_singbox_tailcat_key(key).is_some(),
         _ => false,
     };
-    has_only_keys(value, &[
-        "type", "tag", "private_key", "pre_shared_key", "users", "derp_map_url",
-        "derp_region", "derp_servers", "http_client", "detour", "bind_interface",
-        "inet4_bind_address", "inet6_bind_address", "bind_address_no_port", "protect_path",
-        "routing_mark", "reuse_addr", "netns", "connect_timeout", "tcp_fast_open",
-        "tcp_multi_path", "disable_tcp_keep_alive", "tcp_keep_alive",
-        "tcp_keep_alive_interval", "udp_fragment", "domain_resolver", "network_strategy",
-        "network_type", "fallback_network_type", "fallback_delay", "domain_strategy",
-    ])
-        && private_key.as_ref().is_some_and(|key| key.iter().any(|byte| *byte != 0))
+    has_only_keys(
+        value,
+        &[
+            "type",
+            "tag",
+            "private_key",
+            "pre_shared_key",
+            "users",
+            "derp_map_url",
+            "derp_region",
+            "derp_servers",
+            "http_client",
+            "detour",
+            "bind_interface",
+            "inet4_bind_address",
+            "inet6_bind_address",
+            "bind_address_no_port",
+            "protect_path",
+            "routing_mark",
+            "reuse_addr",
+            "netns",
+            "connect_timeout",
+            "tcp_fast_open",
+            "tcp_multi_path",
+            "disable_tcp_keep_alive",
+            "tcp_keep_alive",
+            "tcp_keep_alive_interval",
+            "udp_fragment",
+            "domain_resolver",
+            "network_strategy",
+            "network_type",
+            "fallback_network_type",
+            "fallback_delay",
+            "domain_strategy",
+        ],
+    ) && private_key
+        .as_ref()
+        .is_some_and(|key| key.iter().any(|byte| *byte != 0))
         && pre_shared_key_valid
         && users_valid
         && optional_string(value.get("derp_map_url"))
@@ -5009,7 +5166,11 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
             return false;
         };
         for namespace in namespaces {
-            let Some(tag) = namespace.get("tag").and_then(Value::as_str).filter(|tag| !tag.is_empty()) else {
+            let Some(tag) = namespace
+                .get("tag")
+                .and_then(Value::as_str)
+                .filter(|tag| !tag.is_empty())
+            else {
                 return false;
             };
             if !network_namespace_tags.insert(tag.to_owned()) {
@@ -5048,7 +5209,11 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
                 &[][..]
             };
             for key in dialer_keys {
-                let dialer = if key.is_empty() { Some(inbound) } else { inbound.get(*key) };
+                let dialer = if key.is_empty() {
+                    Some(inbound)
+                } else {
+                    inbound.get(*key)
+                };
                 let Some(dialer) = dialer else {
                     continue;
                 };
@@ -8213,8 +8378,14 @@ mod singbox_tls_schema_tests {
                 }
             }),
         ] {
-            assert!(valid_singbox_inbound(&valid, v14), "valid Hysteria2 rejected: {valid}");
-            assert!(valid_singbox_inbound(&valid, v15), "valid Hysteria2 rejected on beta track: {valid}");
+            assert!(
+                valid_singbox_inbound(&valid, v14),
+                "valid Hysteria2 rejected: {valid}"
+            );
+            assert!(
+                valid_singbox_inbound(&valid, v15),
+                "valid Hysteria2 rejected on beta track: {valid}"
+            );
         }
 
         for invalid in [
@@ -8274,8 +8445,14 @@ mod singbox_tls_schema_tests {
                 }
             }),
         ] {
-            assert!(!valid_singbox_inbound(&invalid, v14), "invalid Hysteria2 accepted: {invalid}");
-            assert!(!valid_singbox_inbound(&invalid, v15), "invalid Hysteria2 accepted on beta track: {invalid}");
+            assert!(
+                !valid_singbox_inbound(&invalid, v14),
+                "invalid Hysteria2 accepted: {invalid}"
+            );
+            assert!(
+                !valid_singbox_inbound(&invalid, v15),
+                "invalid Hysteria2 accepted on beta track: {invalid}"
+            );
         }
     }
 
@@ -8320,8 +8497,14 @@ mod singbox_tls_schema_tests {
                 "users":[]
             }),
         ] {
-            assert!(valid_singbox_inbound(&valid, v14), "valid Hysteria rejected: {valid}");
-            assert!(valid_singbox_inbound(&valid, v15), "valid Hysteria rejected on beta track: {valid}");
+            assert!(
+                valid_singbox_inbound(&valid, v14),
+                "valid Hysteria rejected: {valid}"
+            );
+            assert!(
+                valid_singbox_inbound(&valid, v15),
+                "valid Hysteria rejected on beta track: {valid}"
+            );
         }
 
         for invalid in [
@@ -8340,8 +8523,14 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"hysteria","tls":{"enabled":true},"disable_mtu_discovery":"no"}),
             serde_json::json!({"type":"hysteria","tls":{"enabled":true},"unknown":true}),
         ] {
-            assert!(!valid_singbox_inbound(&invalid, v14), "invalid Hysteria accepted: {invalid}");
-            assert!(!valid_singbox_inbound(&invalid, v15), "invalid Hysteria accepted on beta track: {invalid}");
+            assert!(
+                !valid_singbox_inbound(&invalid, v14),
+                "invalid Hysteria accepted: {invalid}"
+            );
+            assert!(
+                !valid_singbox_inbound(&invalid, v15),
+                "invalid Hysteria accepted on beta track: {invalid}"
+            );
         }
 
         for valid in [
@@ -8371,8 +8560,14 @@ mod singbox_tls_schema_tests {
             }),
             serde_json::json!({"type":"tuic","tls":{"enabled":true}}),
         ] {
-            assert!(valid_singbox_inbound(&valid, v14), "valid TUIC rejected: {valid}");
-            assert!(valid_singbox_inbound(&valid, v15), "valid TUIC rejected on beta track: {valid}");
+            assert!(
+                valid_singbox_inbound(&valid, v14),
+                "valid TUIC rejected: {valid}"
+            );
+            assert!(
+                valid_singbox_inbound(&valid, v15),
+                "valid TUIC rejected on beta track: {valid}"
+            );
         }
 
         for invalid in [
@@ -8395,8 +8590,14 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"tuic","tls":{"enabled":true},"heartbeat":true}),
             serde_json::json!({"type":"tuic","tls":{"enabled":true},"unknown":true}),
         ] {
-            assert!(!valid_singbox_inbound(&invalid, v14), "invalid TUIC accepted: {invalid}");
-            assert!(!valid_singbox_inbound(&invalid, v15), "invalid TUIC accepted on beta track: {invalid}");
+            assert!(
+                !valid_singbox_inbound(&invalid, v14),
+                "invalid TUIC accepted: {invalid}"
+            );
+            assert!(
+                !valid_singbox_inbound(&invalid, v15),
+                "invalid TUIC accepted on beta track: {invalid}"
+            );
         }
     }
 
@@ -8497,8 +8698,14 @@ mod singbox_tls_schema_tests {
                 "wildcard_sni":"all"
             }),
         ] {
-            assert!(valid_singbox_inbound(&valid, v14), "valid ShadowTLS rejected: {valid}");
-            assert!(valid_singbox_inbound(&valid, v15), "valid ShadowTLS rejected on beta track: {valid}");
+            assert!(
+                valid_singbox_inbound(&valid, v14),
+                "valid ShadowTLS rejected: {valid}"
+            );
+            assert!(
+                valid_singbox_inbound(&valid, v15),
+                "valid ShadowTLS rejected on beta track: {valid}"
+            );
         }
 
         for invalid in [
@@ -8573,8 +8780,14 @@ mod singbox_tls_schema_tests {
                 "strict_mode":true
             }),
         ] {
-            assert!(!valid_singbox_inbound(&invalid, v14), "invalid ShadowTLS accepted: {invalid}");
-            assert!(!valid_singbox_inbound(&invalid, v15), "invalid ShadowTLS accepted on beta track: {invalid}");
+            assert!(
+                !valid_singbox_inbound(&invalid, v14),
+                "invalid ShadowTLS accepted: {invalid}"
+            );
+            assert!(
+                !valid_singbox_inbound(&invalid, v15),
+                "invalid ShadowTLS accepted on beta track: {invalid}"
+            );
         }
     }
 
@@ -8605,8 +8818,14 @@ mod singbox_tls_schema_tests {
                 ]
             }),
         ] {
-            assert!(valid_singbox_inbound(&valid, v14), "valid VLESS rejected: {valid}");
-            assert!(valid_singbox_inbound(&valid, v15), "valid VLESS rejected on beta track: {valid}");
+            assert!(
+                valid_singbox_inbound(&valid, v14),
+                "valid VLESS rejected: {valid}"
+            );
+            assert!(
+                valid_singbox_inbound(&valid, v15),
+                "valid VLESS rejected on beta track: {valid}"
+            );
         }
 
         for invalid in [
@@ -8629,8 +8848,14 @@ mod singbox_tls_schema_tests {
             }),
             serde_json::json!({"type":"vless","users":[{"uuid":"dddddddd-dddd-4ddd-8ddd-dddddddddddd","flow":"unknown-flow"}]}),
         ] {
-            assert!(!valid_singbox_inbound(&invalid, v14), "invalid VLESS accepted: {invalid}");
-            assert!(!valid_singbox_inbound(&invalid, v15), "invalid VLESS accepted on beta track: {invalid}");
+            assert!(
+                !valid_singbox_inbound(&invalid, v14),
+                "invalid VLESS accepted: {invalid}"
+            );
+            assert!(
+                !valid_singbox_inbound(&invalid, v15),
+                "invalid VLESS accepted on beta track: {invalid}"
+            );
         }
 
         assert!(!valid_singbox_inbound(
@@ -8667,8 +8892,14 @@ mod singbox_tls_schema_tests {
                 "tls":{"enabled":true}
             }),
         ] {
-            assert!(valid_singbox_inbound(&valid, v14), "valid AnyTLS rejected: {valid}");
-            assert!(valid_singbox_inbound(&valid, v15), "valid AnyTLS rejected on beta track: {valid}");
+            assert!(
+                valid_singbox_inbound(&valid, v14),
+                "valid AnyTLS rejected: {valid}"
+            );
+            assert!(
+                valid_singbox_inbound(&valid, v15),
+                "valid AnyTLS rejected on beta track: {valid}"
+            );
         }
 
         for invalid in [
@@ -8685,8 +8916,14 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"anytls","users":[{"password":"secret"}],"padding_scheme":["stop=invalid"]}),
             serde_json::json!({"type":"anytls","users":[{"password":"secret"}],"padding_scheme":[1]}),
         ] {
-            assert!(!valid_singbox_inbound(&invalid, v14), "invalid AnyTLS accepted: {invalid}");
-            assert!(!valid_singbox_inbound(&invalid, v15), "invalid AnyTLS accepted on beta track: {invalid}");
+            assert!(
+                !valid_singbox_inbound(&invalid, v14),
+                "invalid AnyTLS accepted: {invalid}"
+            );
+            assert!(
+                !valid_singbox_inbound(&invalid, v15),
+                "invalid AnyTLS accepted on beta track: {invalid}"
+            );
         }
 
         for valid in [
@@ -8727,8 +8964,14 @@ mod singbox_tls_schema_tests {
                 "network":"tcp"
             }),
         ] {
-            assert!(valid_singbox_inbound(&valid, v14), "valid Naive rejected: {valid}");
-            assert!(valid_singbox_inbound(&valid, v15), "valid Naive rejected on beta track: {valid}");
+            assert!(
+                valid_singbox_inbound(&valid, v14),
+                "valid Naive rejected: {valid}"
+            );
+            assert!(
+                valid_singbox_inbound(&valid, v15),
+                "valid Naive rejected on beta track: {valid}"
+            );
         }
 
         for invalid in [
@@ -8749,8 +8992,14 @@ mod singbox_tls_schema_tests {
                 "quic_congestion_control":"copa"
             }),
         ] {
-            assert!(!valid_singbox_inbound(&invalid, v14), "invalid Naive accepted: {invalid}");
-            assert!(!valid_singbox_inbound(&invalid, v15), "invalid Naive accepted on beta track: {invalid}");
+            assert!(
+                !valid_singbox_inbound(&invalid, v14),
+                "invalid Naive accepted: {invalid}"
+            );
+            assert!(
+                !valid_singbox_inbound(&invalid, v15),
+                "invalid Naive accepted on beta track: {invalid}"
+            );
         }
     }
 
@@ -9616,9 +9865,12 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"tun","domain_strategy":"as_is"}),
             serde_json::json!({"type":"tun","unknown":true}),
             serde_json::json!({"type":"tun","multi_queue":true,"stack":"gvisor"}),
-            serde_json::json!({"type":"tun","udp_timeout":4294967296u64})
+            serde_json::json!({"type":"tun","udp_timeout":4294967296u64}),
         ] {
-            assert!(!valid_singbox_inbound(&invalid, v14), "invalid TUN accepted: {invalid}");
+            assert!(
+                !valid_singbox_inbound(&invalid, v14),
+                "invalid TUN accepted: {invalid}"
+            );
         }
 
         let cloudflared = serde_json::json!({
@@ -9659,7 +9911,7 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"cloudflared","token":CLOUDFLARED_TOKEN,"protocol":"wireguard"}),
             serde_json::json!({"type":"cloudflared","token":CLOUDFLARED_TOKEN,"edge_ip_version":5}),
             serde_json::json!({"type":"cloudflared","token":CLOUDFLARED_TOKEN,"grace_period":"not-a-duration"}),
-            serde_json::json!({"type":"cloudflared","token":CLOUDFLARED_TOKEN,"control_dialer":{"unexpected":true}})
+            serde_json::json!({"type":"cloudflared","token":CLOUDFLARED_TOKEN,"control_dialer":{"unexpected":true}}),
         ] {
             assert!(
                 !valid_singbox_inbound(&invalid, v14),
@@ -9707,9 +9959,12 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"tailcat","private_key":TAILCAT_PRIVATE_KEY,"derp_region":0}),
             serde_json::json!({"type":"tailcat","private_key":TAILCAT_PRIVATE_KEY,"derp_region":1,"derp_servers":[{"server":"derp.example.invalid"}]}),
             serde_json::json!({"type":"tailcat","private_key":TAILCAT_PRIVATE_KEY,"derp_map_url":"file:///tmp/derp","derp_region":1}),
-            serde_json::json!({"type":"tailcat","private_key":TAILCAT_PRIVATE_KEY,"derp_region":1,"users":[{"public_key":"AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="},{"public_key":"AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="}]})
+            serde_json::json!({"type":"tailcat","private_key":TAILCAT_PRIVATE_KEY,"derp_region":1,"users":[{"public_key":"AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="},{"public_key":"AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="}]}),
         ] {
-            assert!(!valid_singbox_inbound(&invalid, v15), "invalid Tailcat accepted: {invalid}");
+            assert!(
+                !valid_singbox_inbound(&invalid, v15),
+                "invalid Tailcat accepted: {invalid}"
+            );
         }
     }
 
@@ -9748,27 +10003,42 @@ mod singbox_tls_schema_tests {
         let duplicate_network_namespaces = serde_json::json!({
             "network_namespaces":[{"tag":"same"},{"tag":"same"}]
         });
-        assert!(!valid_singbox_dns_profile_references(&duplicate_network_namespaces, v15));
+        assert!(!valid_singbox_dns_profile_references(
+            &duplicate_network_namespaces,
+            v15
+        ));
 
         let missing_network_namespace = serde_json::json!({
             "inbounds":[{"type":"tun","netns":"missing"}]
         });
-        assert!(!valid_singbox_dns_profile_references(&missing_network_namespace, v15));
+        assert!(!valid_singbox_dns_profile_references(
+            &missing_network_namespace,
+            v15
+        ));
 
         let missing_tun_rule_set = serde_json::json!({
             "inbounds":[{"type":"tun","route_exclude_address_set":"missing"}]
         });
-        assert!(!valid_singbox_dns_profile_references(&missing_tun_rule_set, v14));
+        assert!(!valid_singbox_dns_profile_references(
+            &missing_tun_rule_set,
+            v14
+        ));
 
         let missing_cloudflared_detour = serde_json::json!({
             "inbounds":[{"type":"cloudflared","control_dialer":{"detour":"missing"}}]
         });
-        assert!(!valid_singbox_dns_profile_references(&missing_cloudflared_detour, v14));
+        assert!(!valid_singbox_dns_profile_references(
+            &missing_cloudflared_detour,
+            v14
+        ));
 
         let missing_cloudflared_dns = serde_json::json!({
             "inbounds":[{"type":"cloudflared","tunnel_dialer":{"domain_resolver":"missing"}}]
         });
-        assert!(!valid_singbox_dns_profile_references(&missing_cloudflared_dns, v14));
+        assert!(!valid_singbox_dns_profile_references(
+            &missing_cloudflared_dns,
+            v14
+        ));
 
         let missing_tailcat_detour = serde_json::json!({
             "inbounds":[{
@@ -9778,7 +10048,10 @@ mod singbox_tls_schema_tests {
                 "derp_region":1
             }]
         });
-        assert!(!valid_singbox_dns_profile_references(&missing_tailcat_detour, v15));
+        assert!(!valid_singbox_dns_profile_references(
+            &missing_tailcat_detour,
+            v15
+        ));
 
         let missing_tailcat_http_client = serde_json::json!({
             "inbounds":[{
@@ -9788,7 +10061,10 @@ mod singbox_tls_schema_tests {
                 "derp_region":1
             }]
         });
-        assert!(!valid_singbox_dns_profile_references(&missing_tailcat_http_client, v15));
+        assert!(!valid_singbox_dns_profile_references(
+            &missing_tailcat_http_client,
+            v15
+        ));
     }
 
     #[test]
