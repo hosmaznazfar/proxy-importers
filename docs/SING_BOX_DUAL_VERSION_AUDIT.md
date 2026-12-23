@@ -195,3 +195,7 @@ The first nested DNS batch now validates the common transport schemas against th
 DNS root fields and optimistic cache are still validated as before. DNS rule entries remain object-shape-only in this batch. The platform/build-integrated transports (resolved, QUIC, DHCP, Tailscale, OpenConnect, OpenVPN) currently have explicit registry-name admission but still need dedicated nested schema validators. The 1.15-only IKEv2 and SSTP DNS transport registrations are not yet enabled by the importer. These are open follow-up items, not complete DNS parity.
 
 Regression tests now exercise valid and invalid TCP, UDP, TLS, HTTPS, hosts, local, mDNS and FakeIP transport shapes, plus version-specific bind-address behavior. Commits: 5ab3a1ab, cde5759e, 1dfcfad1, 2c53413c. Maintainer verification pending.
+
+### 2026-12-23 compiler-feedback correction
+
+The active nested-DNS/schema implementation received a compile-correction commit on main (`8c5caa653d065472901ba1a1bb0f3f5024b2044b`). It repairs the invalid DNS port/list predicate, the route-match versioned allowlist's mismatched fixed-array lengths, parent-module visibility for the route-options validator, the Go-duration helper argument, and a missing comma in the REALITY short-ID match. This is not a schema-completion or verification milestone. The nested DNS transport batch and subsequent SB-2 work remain in progress; maintainer feature-matrix tests, workspace checks, Clippy, and native checks remain pending.
