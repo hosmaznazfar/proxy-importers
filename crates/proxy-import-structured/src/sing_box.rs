@@ -3828,29 +3828,34 @@ fn valid_singbox_http_client_tls(
 }
 
 fn valid_singbox_fwmark(value: Option<&Value>) -> bool {
-    value.is_none_or(|mark| mark.is_null() || match mark {
-        Value::Number(number) => number
-            .as_u64()
-            .is_some_and(|number| number <= u32::MAX as u64),
-        Value::String(text) => {
-            let (radix, digits) = if let Some(digits) =
-                text.strip_prefix("0x").or_else(|| text.strip_prefix("0X"))
-            {
-                (16, digits)
-            } else if let Some(digits) = text.strip_prefix("0b").or_else(|| text.strip_prefix("0B"))
-            {
-                (2, digits)
-            } else if let Some(digits) = text.strip_prefix("0o").or_else(|| text.strip_prefix("0O"))
-            {
-                (8, digits)
-            } else if text.len() > 1 && text.starts_with('0') {
-                (8, &text[1..])
-            } else {
-                (10, text.as_str())
-            };
-            !digits.is_empty() && u32::from_str_radix(digits, radix).is_ok()
-        }
-        _ => false,
+    value.is_none_or(|mark| {
+        mark.is_null()
+            || match mark {
+                Value::Number(number) => number
+                    .as_u64()
+                    .is_some_and(|number| number <= u32::MAX as u64),
+                Value::String(text) => {
+                    let (radix, digits) = if let Some(digits) =
+                        text.strip_prefix("0x").or_else(|| text.strip_prefix("0X"))
+                    {
+                        (16, digits)
+                    } else if let Some(digits) =
+                        text.strip_prefix("0b").or_else(|| text.strip_prefix("0B"))
+                    {
+                        (2, digits)
+                    } else if let Some(digits) =
+                        text.strip_prefix("0o").or_else(|| text.strip_prefix("0O"))
+                    {
+                        (8, digits)
+                    } else if text.len() > 1 && text.starts_with('0') {
+                        (8, &text[1..])
+                    } else {
+                        (10, text.as_str())
+                    };
+                    !digits.is_empty() && u32::from_str_radix(digits, radix).is_ok()
+                }
+                _ => false,
+            }
     })
 }
 
