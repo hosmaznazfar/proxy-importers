@@ -4748,13 +4748,15 @@ pub(super) fn valid_singbox_dns_profile_references(
                         .get("endpoint")
                         .and_then(Value::as_str)
                         .unwrap_or("");
-                    let expected_type = match kind {
-                        "tailscale" => "tailscale",
-                        "openconnect" => "openconnect",
-                        "openvpn" => "openvpn-client",
-                        "ikev2" => "ikev2-client",
-                        "sstp" => "sstp-client",
-                        _ => unreachable!(),
+                    let Some(expected_type) = (match kind {
+                        "tailscale" => Some("tailscale"),
+                        "openconnect" => Some("openconnect"),
+                        "openvpn" => Some("openvpn-client"),
+                        "ikev2" => Some("ikev2-client"),
+                        "sstp" => Some("sstp-client"),
+                        _ => None,
+                    }) else {
+                        return false;
                     };
                     if endpoint_types.get(endpoint_tag).map(String::as_str)
                         != Some(expected_type)
