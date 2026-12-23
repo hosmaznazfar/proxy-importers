@@ -7676,6 +7676,30 @@ fn valid_singbox_shadowtls_users(value: Option<&Value>) -> bool {
         })
 }
 
+fn valid_singbox_dial_fields_for_version(value: &Value, version: SingBoxVersion) -> bool {
+    let detour_valid = match version {
+        SingBoxVersion::V1_14_10 => optional_string(value.get("detour")),
+        SingBoxVersion::V1_15_0Beta4 => value.get("detour").is_none_or(|detour| {
+            detour.is_null()
+                || detour.is_string()
+                || detour.as_object().is_some_and(|object| {
+                    object
+                        .get("tag")
+                        .and_then(Value::as_str)
+                        .is_some_and(|tag| !tag.is_empty())
+                })
+        }),
+    };
+    if !detour_valid {
+        return false;
+    }
+    let mut value_without_detour = value.clone();
+    if let Some(object) = value_without_detour.as_object_mut() {
+        object.remove("detour");
+    }
+    valid_singbox_dial_fields(&value_without_detour)
+}
+
 fn valid_singbox_shadowtls_handshake(
     value: &Value,
     version: SingBoxVersion,
@@ -7708,7 +7732,7 @@ fn valid_singbox_shadowtls_handshake(
         "domain_strategy",
     ];
     if !has_only_keys(value, &allowed)
-        || !valid_singbox_dial_fields(value)
+        || !valid_singbox_dial_fields_for_version(value, version)
         || !valid_singbox_versioned_bind_addresses(value, version)
         || value
             .get("server")
