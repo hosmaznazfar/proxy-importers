@@ -4337,9 +4337,10 @@ pub(super) fn valid_singbox_dns_options(value: &Value, version: SingBoxVersion) 
         }
     }
     value.get("rules").is_none_or(|rules| {
-        rules
-            .as_array()
-            .is_some_and(|rules| rules.len() <= 4096 && rules.iter().all(Value::is_object))
+        rules.as_array().is_some_and(|rules| {
+            rules.len() <= 4096
+                && rules.iter().all(|rule| valid_singbox_dns_rule(rule, version, 0))
+        })
     })
 }
 
