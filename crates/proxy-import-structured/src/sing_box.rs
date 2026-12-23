@@ -5487,7 +5487,8 @@ pub(super) fn valid_singbox_dns_profile_references(
                     &outbound_tags,
                     &dns_server_tags,
                     &rule_set_tags,
-                    &preferred_by_tags,
+                    &preferred_by_tags,,
+                    true
                 )
             }) {
                 return false;
@@ -5722,6 +5723,7 @@ fn valid_singbox_route_rule_references(
     dns_server_tags: &std::collections::HashSet<String>,
     rule_set_tags: &std::collections::HashSet<String>,
     preferred_by_tags: &std::collections::HashSet<String>,
+    has_action: bool,
 ) -> bool {
     for (field, allowed) in [
         ("inbound", inbound_tags),
@@ -5741,29 +5743,31 @@ fn valid_singbox_route_rule_references(
         }
     }
 
-    let action = rule.get("action").and_then(Value::as_str).unwrap_or("route");
-    match action {
-        "route" => {
-            let outbound = rule.get("outbound").and_then(Value::as_str).unwrap_or("");
-            if outbound.is_empty() || !outbound_tags.contains(outbound) {
-                return false;
-            }
-        }
-        "bypass" => {
-            if let Some(outbound) = rule.get("outbound").and_then(Value::as_str) {
-                if !outbound.is_empty() && !outbound_tags.contains(outbound) {
+    if has_action {
+        let action = rule.get("action").and_then(Value::as_str).unwrap_or("route");
+        match action {
+            "route" => {
+                let outbound = rule.get("outbound").and_then(Value::as_str).unwrap_or("");
+                if outbound.is_empty() || !outbound_tags.contains(outbound) {
                     return false;
                 }
             }
-        }
-        "resolve" => {
-            if let Some(server) = rule.get("server").and_then(Value::as_str) {
-                if !server.is_empty() && !dns_server_tags.contains(server) {
-                    return false;
+            "bypass" => {
+                if let Some(outbound) = rule.get("outbound").and_then(Value::as_str) {
+                    if !outbound.is_empty() && !outbound_tags.contains(outbound) {
+                        return false;
+                    }
                 }
             }
+            "resolve" => {
+                if let Some(server) = rule.get("server").and_then(Value::as_str) {
+                    if !server.is_empty() && !dns_server_tags.contains(server) {
+                        return false;
+                    }
+                }
+            }
+            _ => {}
         }
-        _ => {}
     }
 
     rule.get("rules")
@@ -5776,7 +5780,8 @@ fn valid_singbox_route_rule_references(
                     outbound_tags,
                     dns_server_tags,
                     rule_set_tags,
-                    preferred_by_tags,
+                    preferred_by_tags,,
+                    false
                 )
             })
         })
