@@ -8935,7 +8935,8 @@ fn valid_singbox_hysteria2_realm_outbound(value: Option<&Value>, version: SingBo
     let mapping_has_ignored_timing = !port_mapping_enabled
         && (mapping_timeout.is_some_and(singbox_go_duration_is_nonzero)
             || mapping_lifetime.is_some_and(singbox_go_duration_is_nonzero));
-    !(ip_version == 6 && port_mapping_enabled) && !mapping_has_ignored_timing
+    !(ip_version == 6 && port_mapping.is_some_and(|mapping| !mapping.is_null()))
+        && !mapping_has_ignored_timing
 }
 
 fn valid_singbox_hysteria2_outbound(value: &Value, version: SingBoxVersion) -> bool {
@@ -16898,6 +16899,7 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"hysteria2","realm":{"server_url":"https://realm.fixture.invalid","realm_id":"realm","stun_servers":["invalid-stun"]},"tls":{"enabled":true}}),
             serde_json::json!({"type":"hysteria2","realm":{"server_url":"https://realm.fixture.invalid","realm_id":"realm","stun_servers":["stun.fixture.invalid:3478"],"ip_version":7},"tls":{"enabled":true}}),
             serde_json::json!({"type":"hysteria2","realm":{"server_url":"https://realm.fixture.invalid","realm_id":"realm","stun_servers":["stun.fixture.invalid:3478"],"ip_version":6,"port_mapping":{"enabled":true}},"tls":{"enabled":true}}),
+            serde_json::json!({"type":"hysteria2","realm":{"server_url":"https://realm.fixture.invalid","realm_id":"realm","stun_servers":["stun.fixture.invalid:3478"],"ip_version":6,"port_mapping":{"enabled":false}},"tls":{"enabled":true}}),
             serde_json::json!({"type":"hysteria2","realm":{"server_url":"https://realm.fixture.invalid","realm_id":"realm","stun_servers":["stun.fixture.invalid:3478"],"port_mapping":{"enabled":false,"timeout":"10s"}},"tls":{"enabled":true}}),
             serde_json::json!({"type":"hysteria2","realm":{"server_url":"https://realm.fixture.invalid","realm_id":"realm","stun_servers":["stun.fixture.invalid:3478"],"stun_domain_resolver":"local-dns"},"tls":{"enabled":true}}),
             serde_json::json!({"type":"hysteria2","realm":{"server_url":"https://realm.fixture.invalid","realm_id":"realm","stun_servers":["stun.fixture.invalid:3478"]},"tls":{"enabled":false}}),
