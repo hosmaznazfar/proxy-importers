@@ -12227,6 +12227,14 @@ mod singbox_tls_schema_tests {
             &remote_http_client,
             v14
         ));
+        let derp_server_string = serde_json::json!({
+            "type":"tailcat",
+            "server_public_key":"AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+            "server_disco_key":"AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=",
+            "derp_servers":"derp.fixture.invalid"
+        });
+        assert!(valid_singbox_tailcat_outbound(&derp_server_string, v15));
+
         let inline_http_client = serde_json::json!({
             "type":"tailcat",
             "server_public_key":"AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
@@ -15202,6 +15210,12 @@ mod singbox_tls_schema_tests {
                 "server_disco_key":"AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=",
                 "derp_servers":[{"server":"derp.fixture.invalid"}],
                 "derp_map_url":"https://derp.fixture.invalid/map"
+            }),
+            serde_json::json!({
+                "type":"tailcat",
+                "server_public_key":"AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+                "server_disco_key":"AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=",
+                "derp_servers":""
             }),
             serde_json::json!({
                 "type":"tailcat",
