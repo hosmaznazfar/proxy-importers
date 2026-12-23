@@ -3897,7 +3897,142 @@ pub(super) fn valid_singbox_route_options(value: &Value) -> bool {
     true
 }
 
-pub(super) fn valid_singbox_dns_options(value: &Value) -> bool {
+fn valid_singbox_dns_transport(value: &Value, version: SingBoxVersion) -> bool {
+    let Some(kind) = value.get("type").and_then(Value::as_str) else {
+        return false;
+    };
+    if kind.is_empty()
+        || value.get("tag").is_some_and(|tag| tag.as_str().is_none_or(str::is_empty))
+    {
+        return false;
+    }
+
+    let dial_keys = [
+        "detour",
+        "bind_interface",
+        "inet4_bind_address",
+        "inet6_bind_address",
+        "bind_address_no_port",
+        "protect_path",
+        "routing_mark",
+        "reuse_addr",
+        "netns",
+        "connect_timeout",
+        "tcp_fast_open",
+        "tcp_multi_path",
+        "disable_tcp_keep_alive",
+        "tcp_keep_alive",
+        "tcp_keep_alive_interval",
+        "udp_fragment",
+        "domain_resolver",
+        "network_strategy",
+        "network_type",
+        "fallback_network_type",
+        "fallback_delay",
+        "domain_strategy",
+    ];
+    let mut remote_keys = vec!["type", "tag", "server", "server_port"];
+    remote_keys.extend(dial_keys);
+    let valid_remote = || {
+        has_only_keys(value, &remote_keys)
+            && value
+                .get("server")
+                .and_then(Value::as_str)
+                .is_some_and(valid_singbox_server)
+            && value.get("server_port").is_none_or(|port| {
+                port.as_u64().is_some_and(|port| port <= u16::MAX as u64)
+            })
+            && valid_singbox_dial_fields(value)
+            && valid_singbox_versioned_bind_addresses(value, version)
+    };
+    match kind {
+        "tcp" | "udp" => valid_remote(),
+        "tls" => {
+            let mut allowed = remote_keys.clone();
+            allowed.push("tls");
+            valid_remote()
+                && has_only_keys(value, &allowed)
+                && value
+                    .get("tls")
+                    .is_none_or(|tls| parse_singbox_tls(Some(tls), version).is_some())
+        }
+        "https" => {
+            let mut allowed = remote_keys.clone();
+            allowed.extend(["tls", "path", "method", "headers"]);
+            valid_remote()
+                && has_only_keys(value, &allowed)
+                && value
+                    .get("tls")
+                    .is_none_or(|tls| parse_singbox_tls(Some(tls), version).is_some())
+                && optional_string(value.get("path"))
+                && optional_string(value.get("method"))
+                && valid_singbox_headers(value.get("headers"))
+        }
+        "hosts" => {
+            has_only_keys(value, &["type", "tag", "path", "predefined"])
+                && valid_singbox_listable_strings(value.get("path"))
+                && value.get("predefined").is_none_or(|predefined| {
+                    predefined.as_object().is_some_and(|entries| {
+                        entries.iter().all(|(domain, addresses)| {
+                            !domain.is_empty()
+                                && match addresses {
+                                    Value::String(address) => address.parse::<std::net::IpAddr>().is_ok(),
+                                    Value::Array(items) => items.iter().all(|item| {
+                                        item.as_str().is_some_and(|address| {
+                                            address.parse::<std::net::IpAddr>().is_ok()
+                                        })
+                                    }),
+                                    _ => false,
+                                }
+                        })
+                    })
+                })
+        }
+        "local" => {
+            let mut allowed = vec!["type", "tag", "prefer_go", "neighbor_domain"];
+            allowed.extend(dial_keys);
+            has_only_keys(value, &allowed)
+                && valid_singbox_dial_fields(value)
+                && valid_singbox_versioned_bind_addresses(value, version)
+                && optional_bool(value.get("prefer_go"))
+                && valid_singbox_listable_strings(value.get("neighbor_domain"))
+        }
+        "mdns" => {
+            let mut allowed = vec!["type", "tag", "prefer_go", "neighbor_domain", "interface"];
+            allowed.extend(dial_keys);
+            has_only_keys(value, &allowed)
+                && valid_singbox_dial_fields(value)
+                && valid_singbox_versioned_bind_addresses(value, version)
+                && optional_bool(value.get("prefer_go"))
+                && valid_singbox_listable_strings(value.get("neighbor_domain"))
+                && valid_singbox_listable_strings(value.get("interface"))
+        }
+        "fakeip" => {
+            has_only_keys(value, &["type", "tag", "inet4_range", "inet6_range"])
+                && ["inet4_range", "inet6_range"].iter().all(|key| {
+                    value.get(*key).is_none_or(|prefix| valid_singbox_prefix(prefix))
+                })
+        }
+        // These platform/build-integrated transports have dedicated schema
+        // validators in the next DNS coverage batches. Keep their registry
+        // admission explicit rather than treating arbitrary names as valid.
+        "resolved" | "quic" | "dhcp" | "tailscale" | "openconnect" | "openvpn" => {
+            has_only_keys(value, &[
+                "type", "tag", "server", "server_port", "tls", "path", "method",
+                "headers", "interface", "prefer_go", "neighbor_domain",
+                "detour", "bind_interface", "inet4_bind_address", "inet6_bind_address",
+                "bind_address_no_port", "protect_path", "routing_mark", "reuse_addr",
+                "netns", "connect_timeout", "tcp_fast_open", "tcp_multi_path",
+                "disable_tcp_keep_alive", "tcp_keep_alive", "tcp_keep_alive_interval",
+                "udp_fragment", "domain_resolver", "network_strategy", "network_type",
+                "fallback_network_type", "fallback_delay", "domain_strategy",
+            ])
+        }
+        _ => false,
+    }
+}
+
+pub(super) fn valid_singbox_dns_options(value: &Value, version: SingBoxVersion) -> bool {
     let allowed = [
         "servers",
         "rules",
@@ -3961,38 +4096,18 @@ pub(super) fn valid_singbox_dns_options(value: &Value) -> bool {
         let Some(servers) = servers.as_array() else {
             return false;
         };
-        if servers.iter().any(|server| {
-            let Some(server) = server.as_object() else {
-                return true;
-            };
-            let Some(kind) = server.get("type").and_then(Value::as_str) else {
-                return true;
-            };
-            !matches!(
-                kind,
-                "tcp"
-                    | "udp"
-                    | "tls"
-                    | "https"
-                    | "hosts"
-                    | "local"
-                    | "mdns"
-                    | "fakeip"
-                    | "resolved"
-                    | "quic"
-                    | "dhcp"
-                    | "tailscale"
-                    | "openconnect"
-                    | "openvpn"
-            ) || server.get("tag").is_some_and(|tag| !tag.is_string())
-        }) {
+        if servers.len() > 1024
+            || servers.iter().any(|server| {
+                !valid_singbox_dns_transport(server, version)
+            })
+        {
             return false;
         }
     }
     value.get("rules").is_none_or(|rules| {
         rules
             .as_array()
-            .is_some_and(|rules| rules.iter().all(Value::is_object))
+            .is_some_and(|rules| rules.len() <= 4096 && rules.iter().all(Value::is_object))
     })
 }
 
