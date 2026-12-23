@@ -13,6 +13,7 @@ pub use proxy_import_report as report;
 pub use proxy_import_share_link as share_link;
 #[cfg(any(
     feature = "sing-box",
+    feature = "sing-box-core",
     feature = "sing-box-1-14",
     feature = "sing-box-1-15",
     feature = "xray",
@@ -57,9 +58,7 @@ mod tests {
             + cfg!(any(
                 feature = "sing-box",
                 feature = "xray",
-                feature = "sip008",
-                feature = "sing-box-1-14",
-                feature = "sing-box-1-15"
+                feature = "sip008"
             )) as usize
             + cfg!(feature = "mihomo") as usize
             + cfg!(feature = "ovpn") as usize
