@@ -7657,6 +7657,168 @@ fn valid_singbox_anytls_inbound(value: &Value, version: SingBoxVersion) -> bool 
         && valid_singbox_inbound_tls_container(value.get("tls"), version)
 }
 
+fn valid_singbox_shadowtls_users(value: Option<&Value>) -> bool {
+    let Some(users) = value.and_then(Value::as_array) else {
+        return false;
+    };
+    !users.is_empty()
+        && users.iter().all(|user| {
+            has_only_keys(user, &["name", "password"])
+                && user.get("name").is_some_and(Value::is_string)
+                && user.get("password").is_some_and(Value::is_string)
+        })
+}
+
+fn valid_singbox_shadowtls_handshake(
+    value: &Value,
+    version: SingBoxVersion,
+    server_required: bool,
+) -> bool {
+    let allowed = [
+        "server",
+        "server_port",
+        "detour",
+        "bind_interface",
+        "inet4_bind_address",
+        "inet6_bind_address",
+        "routing_mark",
+        "reuse_addr",
+        "bind_address_no_port",
+        "protect_path",
+        "netns",
+        "connect_timeout",
+        "tcp_fast_open",
+        "tcp_multi_path",
+        "udp_fragment",
+        "disable_tcp_keep_alive",
+        "tcp_keep_alive",
+        "tcp_keep_alive_interval",
+        "domain_resolver",
+        "network_strategy",
+        "network_type",
+        "fallback_network_type",
+        "fallback_delay",
+        "domain_strategy",
+    ];
+    if !has_only_keys(value, &allowed)
+        || !valid_singbox_dial_fields(value)
+        || !valid_singbox_versioned_bind_addresses(value, version)
+        || value
+            .get("server")
+            .is_some_and(|server| !server.is_string())
+        || value.get("server_port").is_some_and(|port| {
+            !port.is_null()
+                && port
+                    .as_u64()
+                    .is_none_or(|port| port > u16::MAX as u64)
+        })
+    {
+        return false;
+    }
+    let server = value.get("server").and_then(Value::as_str).unwrap_or("");
+    let port = value
+        .get("server_port")
+        .and_then(Value::as_u64)
+        .unwrap_or(0);
+    if server_required {
+        valid_singbox_server(server) && port > 0
+    } else if server.is_empty() {
+        port == 0
+    } else {
+        valid_singbox_server(server) && port > 0
+    }
+}
+
+fn valid_singbox_shadowtls_handshake_map(
+    value: Option<&Value>,
+    version: SingBoxVersion,
+) -> bool {
+    value.is_none_or(|value| {
+        value.is_null()
+            || value.as_object().is_some_and(|handshakes| {
+                handshakes.iter().all(|(server_name, handshake)| {
+                    valid_singbox_server(server_name)
+                        && valid_singbox_shadowtls_handshake(handshake, version, true)
+                })
+            })
+    })
+}
+
+fn valid_singbox_shadowtls_inbound(value: &Value, version: SingBoxVersion) -> bool {
+    if !valid_singbox_inbound_keys(
+        value,
+        &[
+            "version",
+            "password",
+            "users",
+            "handshake",
+            "handshake_for_server_name",
+            "strict_mode",
+            "wildcard_sni",
+        ],
+    ) {
+        return false;
+    }
+    let protocol_version = match value.get("version") {
+        None => 1,
+        Some(version) => {
+            let Some(version) = version.as_i64() else {
+                return false;
+            };
+            version
+        }
+    };
+    if !matches!(protocol_version, 1..=3)
+        || !value
+            .get("strict_mode")
+            .is_none_or(|strict_mode| optional_bool(Some(strict_mode)))
+        || !valid_singbox_tls_enum(value.get("wildcard_sni"), &["", "off", "authed", "all"])
+    {
+        return false;
+    }
+    let wildcard_sni = value
+        .get("wildcard_sni")
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    let handshake = value.get("handshake");
+    if !handshake.is_some_and(|handshake| {
+        !handshake.is_null()
+            && valid_singbox_shadowtls_handshake(
+                handshake,
+                version,
+                wildcard_sni != "all",
+            )
+    }) {
+        return false;
+    }
+    let handshake_map_valid =
+        valid_singbox_shadowtls_handshake_map(value.get("handshake_for_server_name"), version);
+    if !handshake_map_valid {
+        return false;
+    }
+    match protocol_version {
+        1 => {
+            ["password", "users", "handshake_for_server_name", "strict_mode", "wildcard_sni"]
+                .iter()
+                .all(|key| value.get(*key).is_none_or(Value::is_null))
+        }
+        2 => {
+            value
+                .get("password")
+                .and_then(Value::as_str)
+                .is_some_and(|password| !password.is_empty())
+                && value.get("users").is_none_or(Value::is_null)
+                && value.get("strict_mode").is_none_or(Value::is_null)
+                && value.get("wildcard_sni").is_none_or(Value::is_null)
+        }
+        3 => {
+            value.get("password").is_none_or(Value::is_null)
+                && valid_singbox_shadowtls_users(value.get("users"))
+        }
+        _ => false,
+    }
+}
+
 fn valid_singbox_snell_inbound(value: &Value) -> bool {
     if !valid_singbox_inbound_keys(value, &["version", "psk", "users", "obfs_mode", "mode"])
         || !value
@@ -7943,6 +8105,7 @@ pub(super) fn valid_singbox_inbound(value: &Value, version: SingBoxVersion) -> b
         "naive" => valid_singbox_naive_inbound(value, version),
         "vless" => valid_singbox_vless_inbound(value, version),
         "anytls" => valid_singbox_anytls_inbound(value, version),
+        "shadowtls" => valid_singbox_shadowtls_inbound(value, version),
         _ => true,
     }
 }
