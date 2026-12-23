@@ -5059,10 +5059,6 @@ fn valid_singbox_dns_rule(value: &Value, version: SingBoxVersion, depth: usize) 
     valid_singbox_dns_rule_action(value, depth > 0)
 }
 
-fn valid_singbox_string_enum(value: &Value, allowed: &[&str]) -> bool {
-    value.as_str().is_some_and(|text| allowed.contains(&text))
-}
-
 fn valid_singbox_string_enum_list(value: &Value, allowed: &[&str]) -> bool {
     if value.is_null() {
         return true;
@@ -5520,7 +5516,7 @@ fn singbox_dns_match_response_enabled(rule: &Value) -> bool {
     })
 }
 
-fn singbox_dns_string_values<'a>(value: &'a Value) -> Option<Vec<&'a str>> {
+fn singbox_dns_string_values(value: &Value) -> Option<Vec<&str>> {
     if value.is_null() {
         Some(Vec::new())
     } else if let Some(items) = value.as_array() {
@@ -5884,7 +5880,7 @@ fn valid_singbox_inbound_reality(value: Option<&Value>, tls_enabled: bool) -> bo
 
 fn valid_singbox_reality_short_id(value: &str) -> bool {
     value.len() <= 16
-        && value.len() % 2 == 0
+        && value.len().is_multiple_of(2)
         && value.chars().all(|character| character.is_ascii_hexdigit())
 }
 
@@ -7424,12 +7420,11 @@ fn valid_singbox_dns_rule_action_reference(
         } else if !evaluate_tags.insert(tag.to_owned()) {
             return false;
         }
-    } else if action == "respond" {
-        if rule.get("match_response").and_then(Value::as_str).is_none()
-            && !*anonymous_evaluate
-        {
-            return false;
-        }
+    } else if action == "respond"
+        && rule.get("match_response").and_then(Value::as_str).is_none()
+        && !*anonymous_evaluate
+    {
+        return false;
     }
     true
 }
