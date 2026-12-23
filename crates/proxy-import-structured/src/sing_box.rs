@@ -4016,47 +4016,67 @@ fn valid_singbox_dns_transport(value: &Value, version: SingBoxVersion) -> bool {
                     .iter()
                     .all(|key| value.get(*key).is_none_or(valid_singbox_prefix))
         }
-        // These platform/build-integrated transports have dedicated schema
-        // validators in the next DNS coverage batches. Keep their registry
-        // admission explicit rather than treating arbitrary names as valid.
-        "resolved" | "quic" | "dhcp" | "tailscale" | "openconnect" | "openvpn" => has_only_keys(
-            value,
-            &[
-                "type",
-                "tag",
-                "server",
-                "server_port",
-                "tls",
-                "path",
-                "method",
-                "headers",
-                "interface",
-                "prefer_go",
-                "neighbor_domain",
-                "detour",
-                "bind_interface",
-                "inet4_bind_address",
-                "inet6_bind_address",
-                "bind_address_no_port",
-                "protect_path",
-                "routing_mark",
-                "reuse_addr",
-                "netns",
-                "connect_timeout",
-                "tcp_fast_open",
-                "tcp_multi_path",
-                "disable_tcp_keep_alive",
-                "tcp_keep_alive",
-                "tcp_keep_alive_interval",
-                "udp_fragment",
-                "domain_resolver",
-                "network_strategy",
-                "network_type",
-                "fallback_network_type",
-                "fallback_delay",
-                "domain_strategy",
-            ],
-        ),
+        "quic" => {
+            let mut allowed = remote_keys.clone();
+            allowed.push("tls");
+            valid_remote()
+                && has_only_keys(value, &allowed)
+                && value
+                    .get("tls")
+                    .is_none_or(|tls| parse_singbox_tls(Some(tls), version).is_some())
+        }
+        "h3" => {
+            let mut allowed = remote_keys.clone();
+            allowed.extend(["tls", "path", "method", "headers"]);
+            valid_remote()
+                && has_only_keys(value, &allowed)
+                && value
+                    .get("tls")
+                    .is_none_or(|tls| parse_singbox_tls(Some(tls), version).is_some())
+                && optional_string(value.get("path"))
+                && optional_string(value.get("method"))
+                && valid_singbox_headers(value.get("headers"))
+        }
+        "dhcp" => {
+            let mut allowed = vec!["type", "tag", "interface", "prefer_go", "neighbor_domain"];
+            allowed.extend(dial_keys);
+            has_only_keys(value, &allowed)
+                && optional_string(value.get("interface"))
+                && valid_singbox_dial_fields(value)
+                && valid_singbox_versioned_bind_addresses(value, version)
+                && optional_bool(value.get("prefer_go"))
+                && valid_singbox_listable_strings(value.get("neighbor_domain"))
+        }
+        "resolved" => {
+            has_only_keys(value, &["type", "tag", "service", "accept_default_resolvers"])
+                && value
+                    .get("service")
+                    .and_then(Value::as_str)
+                    .is_some_and(|service| !service.is_empty())
+                && optional_bool(value.get("accept_default_resolvers"))
+        }
+        "tailscale" | "openconnect" | "openvpn" => {
+            has_only_keys(
+                value,
+                &["type", "tag", "endpoint", "accept_default_resolvers", "accept_search_domain"],
+            ) && value
+                .get("endpoint")
+                .and_then(Value::as_str)
+                .is_some_and(|endpoint| !endpoint.is_empty())
+                && optional_bool(value.get("accept_default_resolvers"))
+                && optional_bool(value.get("accept_search_domain"))
+        }
+        "ikev2" | "sstp" if version == SingBoxVersion::V1_15_0Beta4 => {
+            has_only_keys(
+                value,
+                &["type", "tag", "endpoint", "accept_default_resolvers", "accept_search_domain"],
+            ) && value
+                .get("endpoint")
+                .and_then(Value::as_str)
+                .is_some_and(|endpoint| !endpoint.is_empty())
+                && optional_bool(value.get("accept_default_resolvers"))
+                && optional_bool(value.get("accept_search_domain"))
+        },
         _ => false,
     }
 }
@@ -5842,6 +5862,13 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"local","tag":"local","prefer_go":true,"neighbor_domain":["lan"]}),
             serde_json::json!({"type":"mdns","tag":"mdns","interface":["eth0","wlan0"],"neighbor_domain":"local"}),
             serde_json::json!({"type":"fakeip","tag":"fakeip","inet4_range":"198.18.0.0/15","inet6_range":"2001:2::/48"}),
+            serde_json::json!({"type":"resolved","tag":"resolved","service":"system-resolved"}),
+            serde_json::json!({"type":"quic","tag":"quic","server":"dns.fixture.invalid","tls":{}}),
+            serde_json::json!({"type":"h3","tag":"h3","server":"dns.fixture.invalid","path":"/dns-query","headers":{"Accept":"application/dns-message"},"tls":{}}),
+            serde_json::json!({"type":"dhcp","tag":"dhcp","interface":"eth0","prefer_go":true}),
+            serde_json::json!({"type":"tailscale","tag":"tailscale","endpoint":"ts-client","accept_search_domain":true}),
+            serde_json::json!({"type":"openconnect","tag":"openconnect","endpoint":"oc-client"}),
+            serde_json::json!({"type":"openvpn","tag":"openvpn","endpoint":"ovpn-client"}),
         ];
         for transport in valid_transports {
             assert!(
@@ -5849,6 +5876,26 @@ mod singbox_tls_schema_tests {
                 "valid DNS transport rejected: {transport}"
             );
         }
+
+        for kind in ["ikev2", "sstp"] {
+            let beta_transport = serde_json::json!({
+                "type": kind, "tag": kind, "endpoint": "vpn-client",
+                "accept_default_resolvers": true, "accept_search_domain": true
+            });
+            assert!(!valid_singbox_dns_transport(&beta_transport, version));
+            assert!(valid_singbox_dns_transport(
+                &beta_transport,
+                SingBoxVersion::V1_15_0Beta4
+            ));
+        }
+        assert!(!valid_singbox_dns_transport(
+            &serde_json::json!({"type":"resolved","service":""}),
+            version
+        ));
+        assert!(!valid_singbox_dns_transport(
+            &serde_json::json!({"type":"h3","server":"dns.fixture.invalid","headers":{"X-Test":true}}),
+            version
+        ));
 
         let invalid_transports = [
             serde_json::json!({"type":"tcp","server":"dns.fixture.invalid","unknown":true}),
