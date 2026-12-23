@@ -392,8 +392,9 @@ fn parse_profile_detailed_inner(
     }
     #[cfg(feature = "sing-box-core")]
     if root.get("dns").is_some_and(|dns| {
-        dns.as_object()
-            .is_none_or(|dns| !sing_box::valid_singbox_dns_options(&Value::Object(dns.clone()), version))
+        dns.as_object().is_none_or(|dns| {
+            !sing_box::valid_singbox_dns_options(&Value::Object(dns.clone()), sing_box_version)
+        })
     }) {
         return Err(ProfileError::InvalidProfileSection);
     }
