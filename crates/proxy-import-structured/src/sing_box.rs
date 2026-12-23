@@ -7786,7 +7786,10 @@ fn valid_singbox_stun_server(value: &str) -> bool {
     let Some((host, port)) = value.rsplit_once(':') else {
         return false;
     };
-    if port.parse::<u16>().is_err_or(|port| port == 0) {
+    let Ok(port) = port.parse::<u16>() else {
+        return false;
+    };
+    if port == 0 {
         return false;
     }
     if host.starts_with('[') && host.ends_with(']') {
