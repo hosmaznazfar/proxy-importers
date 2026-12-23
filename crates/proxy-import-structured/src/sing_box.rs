@@ -6442,6 +6442,8 @@ mod singbox_tls_schema_tests {
         for invalid in [
             serde_json::json!({"type":"logical","mode":"xor","rules":[{"domain":"x"}]}),
             serde_json::json!({"type":"logical","mode":"and","rules":[]}),
+            serde_json::json!({"type":"logical","mode":"and","rules":[{}]}),
+            serde_json::json!({"type":"logical","mode":"and","rules":[{"invert":true}]}),
             serde_json::json!({"action":"unknown"}),
             serde_json::json!({"action":"reject","method":"drop","no_drop":true}),
             serde_json::json!({"action":"reject","method":"reply"}),
@@ -6455,6 +6457,10 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"action":"route","client_subnet":"192.0.2.1","remove_client_subnet":true}),
             serde_json::json!({"ip_version":7}), serde_json::json!({"port":65536}),
             serde_json::json!({"query_type":"NOT_A_DNS_TYPE"}),
+            serde_json::json!({"source_ip_cidr":"dns.fixture.invalid"}),
+            serde_json::json!({"ip_cidr":"192.0.2.0/33"}),
+            serde_json::json!({"port_range":"443"}),
+            serde_json::json!({"source_port_range":"65536:80"}),
             serde_json::json!({"response_rcode":"BADVERS"}),
             serde_json::json!({"match_response":""})
         ] {
@@ -6473,6 +6479,16 @@ mod singbox_tls_schema_tests {
         assert!(valid_singbox_dns_rule(&serde_json::json!({"query_type":[],"source_ip_cidr":[],"user_id":[]}), v14, 0));
         assert!(valid_singbox_dns_rule(&serde_json::json!({"user_id":[1000,1001]}), v14, 0));
         assert!(!valid_singbox_dns_rule(&serde_json::json!({"user_id":[1000,2147483648i64]}), v14, 0));
+        assert!(valid_singbox_dns_rule(
+            &serde_json::json!({"source_ip_cidr":"192.0.2.1","ip_cidr":"2001:db8::/32","port_range":["1000:2000",":3000","4000:"]}),
+            v14,
+            0
+        ));
+        assert!(valid_singbox_dns_rule(
+            &serde_json::json!({"source_ip_cidr":"192.0.2.1","ip_cidr":"2001:db8::1","source_port_range":"90:80"}),
+            v15,
+            0
+        ));
         assert!(valid_singbox_dns_rule(&serde_json::json!({"response_rcode":"DSOTYPENI","match_response":true}), v14, 0));
         assert!(valid_singbox_dns_rule(&serde_json::json!({"response_rcode":"NOTIMPL","match_response":true}), v14, 0));
         let beta_protocol = serde_json::json!({"protocol":"wireguard"});
