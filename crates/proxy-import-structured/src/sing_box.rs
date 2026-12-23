@@ -11989,6 +11989,146 @@ mod singbox_tls_schema_tests {
     }
 
     #[test]
+    fn singbox_hysteria2_inbound_obfs_masquerade_and_realm_validate() {
+        let v14 = SingBoxVersion::V1_14_10;
+        let v15 = SingBoxVersion::V1_15_0Beta4;
+
+        for valid in [
+            serde_json::json!({
+                "type":"hysteria2",
+                "listen":"0.0.0.0",
+                "up_mbps":100,
+                "down_mbps":50,
+                "users":[
+                    {"name":"alice","password":"hysteria2-secret"},
+                    {"name":"bob","password":"other-secret"}
+                ],
+                "obfs":{"type":"salamander","password":"obfs-secret"},
+                "ignore_client_bandwidth":false,
+                "tls":{"enabled":true},
+                "idle_timeout":"30s",
+                "keep_alive_period":"10s",
+                "stream_receive_window":"4 MB",
+                "connection_receive_window":65536,
+                "max_concurrent_streams":100,
+                "initial_packet_size":1200,
+                "disable_path_mtu_discovery":true,
+                "masquerade":"https://masquerade.fixture.invalid",
+                "bbr_profile":"aggressive",
+                "brutal_debug":true
+            }),
+            serde_json::json!({
+                "type":"hysteria2",
+                "tls":{"enabled":true},
+                "obfs":{"type":"gecko","password":"gecko-secret","min_packet_size":128,"max_packet_size":1200},
+                "masquerade":{
+                    "type":"string",
+                    "status_code":204,
+                    "headers":{"X-Test":["one","two"]},
+                    "content":"OK"
+                }
+            }),
+            serde_json::json!({
+                "type":"hysteria2",
+                "tls":{"enabled":true},
+                "masquerade":{"type":"file","directory":"/srv/www"}
+            }),
+            serde_json::json!({
+                "type":"hysteria2",
+                "tls":{"enabled":true},
+                "masquerade":{"type":"proxy","url":"https://origin.fixture.invalid/path","rewrite_host":true}
+            }),
+            serde_json::json!({
+                "type":"hysteria2",
+                "listen":"0.0.0.0",
+                "tls":{"enabled":true},
+                "realm":{
+                    "server_url":"https://realm.fixture.invalid",
+                    "realm_id":"fixture-realm",
+                    "stun_servers":["stun.l.google.com:19302","192.0.2.1:3478"],
+                    "ip_version":4,
+                    "port_mapping":{"enabled":true,"timeout":"30s","lifetime":"5m"},
+                    "stun_domain_resolver":"resolver-tag"
+                }
+            }),
+            serde_json::json!({
+                "type":"hysteria2",
+                "tls":{"enabled":true},
+                "realm":{
+                    "server_url":"https://realm.fixture.invalid",
+                    "realm_id":"fixture-realm",
+                    "stun_servers":"[2001:db8::1]:3478",
+                    "ip_version":6
+                }
+            }),
+        ] {
+            assert!(valid_singbox_inbound(&valid, v14), "valid Hysteria2 rejected: {valid}");
+            assert!(valid_singbox_inbound(&valid, v15), "valid Hysteria2 rejected on beta track: {valid}");
+        }
+
+        for invalid in [
+            serde_json::json!({"type":"hysteria2"}),
+            serde_json::json!({"type":"hysteria2","tls":{"enabled":false}}),
+            serde_json::json!({"type":"hysteria2","tls":{"enabled":true},"up_mbps":-1}),
+            serde_json::json!({"type":"hysteria2","tls":{"enabled":true},"down_mbps":-1}),
+            serde_json::json!({"type":"hysteria2","tls":{"enabled":true},"users":[{"password":"same"},{"name":"duplicate","password":"same"}]}),
+            serde_json::json!({"type":"hysteria2","tls":{"enabled":true},"obfs":{"type":"salamander","password":""}}),
+            serde_json::json!({"type":"hysteria2","tls":{"enabled":true},"obfs":{"type":"unknown","password":"secret"}}),
+            serde_json::json!({"type":"hysteria2","tls":{"enabled":true},"obfs":{"type":"salamander","password":"secret","min_packet_size":100}}),
+            serde_json::json!({"type":"hysteria2","tls":{"enabled":true},"masquerade":"ftp://masquerade.fixture.invalid"}),
+            serde_json::json!({"type":"hysteria2","tls":{"enabled":true},"masquerade":{"type":"file"}}),
+            serde_json::json!({"type":"hysteria2","tls":{"enabled":true},"masquerade":{"type":"proxy","url":"not-a-url"}}),
+            serde_json::json!({"type":"hysteria2","tls":{"enabled":true},"masquerade":{"type":"string","content":"bad","status_code":9999}}),
+            serde_json::json!({"type":"hysteria2","tls":{"enabled":true},"masquerade":{"type":"string","content":"bad","headers":{"X-Test":"bad\r\nheader"}}}),
+            serde_json::json!({
+                "type":"hysteria2",
+                "tls":{"enabled":true},
+                "realm":{"server_url":"https://realm.fixture.invalid","realm_id":"fixture-realm","stun_servers":[]}
+            }),
+            serde_json::json!({
+                "type":"hysteria2",
+                "tls":{"enabled":true},
+                "realm":{"server_url":"not-a-url","realm_id":"fixture-realm","stun_servers":["stun.fixture.invalid:3478"]}
+            }),
+            serde_json::json!({
+                "type":"hysteria2",
+                "tls":{"enabled":true},
+                "realm":{
+                    "server_url":"https://realm.fixture.invalid",
+                    "realm_id":"fixture-realm",
+                    "stun_servers":["stun.fixture.invalid:3478"],
+                    "ip_version":7
+                }
+            }),
+            serde_json::json!({
+                "type":"hysteria2",
+                "listen":"0.0.0.0",
+                "tls":{"enabled":true},
+                "realm":{
+                    "server_url":"https://realm.fixture.invalid",
+                    "realm_id":"fixture-realm",
+                    "stun_servers":["stun.fixture.invalid:3478"],
+                    "ip_version":6
+                }
+            }),
+            serde_json::json!({
+                "type":"hysteria2",
+                "tls":{"enabled":true},
+                "realm":{
+                    "server_url":"https://realm.fixture.invalid",
+                    "realm_id":"fixture-realm",
+                    "stun_servers":["stun.fixture.invalid:3478"],
+                    "ip_version":6,
+                    "port_mapping":{"enabled":true}
+                }
+            }),
+        ] {
+            assert!(!valid_singbox_inbound(&invalid, v14), "invalid Hysteria2 accepted: {invalid}");
+            assert!(!valid_singbox_inbound(&invalid, v15), "invalid Hysteria2 accepted on beta track: {invalid}");
+        }
+    }
+
+    #[test]
     fn singbox_hysteria_and_tuic_inbound_schemas_validate() {
         let v14 = SingBoxVersion::V1_14_10;
         let v15 = SingBoxVersion::V1_15_0Beta4;
