@@ -121,9 +121,9 @@ The importer currently archives selected root sections. Each endpoint type and n
 ## Initial repository findings
 
 - The structured crate now has shared `sing-box-core` and independent `sing-box-1-14` / `sing-box-1-15` feature tracks, an explicit `SingBoxVersion` parse API, and a `SingBoxJsonImporter` adapter for version-selected `ImportDocument` creation. The 1.14 and 1.15 importer instances use distinct IDs and can coexist. The facade's version-only builds require explicit registration; the legacy `sing-box` feature and `StructuredJsonImporter` remain backward-compatible.
-- `parse_singbox_tls` currently allowlists and validates `certificate_sha256` unconditionally, despite the plan's prior statement that it must be 1.15-only.
-- The existing TLS tests currently exercise `certificate_sha256` through the unversioned parser and therefore need to be made version-explicit.
-- The shared dial-field validator currently treats bind addresses as strings and does not distinguish the 1.14 address-only type from the 1.15 address-or-prefix type.
+- The TLS validator now receives the selected schema version: outbound `certificate_sha256` is rejected under 1.14.10 and accepted under beta4; legacy boolean `fragment` and `record_fragment` handling follows each tagged core's behavior.
+- Version-specific bind-address validation now distinguishes 1.14 IP-only strings from beta4 IP-or-prefix strings. The generic dial-field validator remains shared; the versioned address check is applied to sing-box profile trees and direct outbound parsing.
+- The beta-only `connection_rotation_interval` field is now gated for Naive outbound and shared HTTP-client options. Further protocol-specific field and nested option audits remain open.
 - Root `endpoints` are archived as profile metadata, but the current root endpoint checks are shallow and do not constitute full schema validation.
 - Existing parser coverage for ShadowTLS, SSH, Snell, TLS, OpenVPN and WireGuard is a starting point for the version-by-version audit, not a declaration of full parity.
 
