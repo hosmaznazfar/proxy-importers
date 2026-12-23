@@ -27,13 +27,9 @@ pub fn default_registry() -> ImporterRegistry {
     let mut registry = ImporterRegistry::new();
     #[cfg(feature = "share-link")]
     registry.register(proxy_import_share_link::ShareLinkImporter);
-    #[cfg(any(
-        feature = "sing-box",
-        feature = "sing-box-1-14",
-        feature = "sing-box-1-15",
-        feature = "xray",
-        feature = "sip008"
-    ))]
+    // Version-only sing-box builds require explicit registration of
+    // SingBoxJsonImporter so the target core schema is never guessed.
+    #[cfg(any(feature = "sing-box", feature = "xray", feature = "sip008"))]
     registry.register(proxy_import_structured::StructuredJsonImporter);
     #[cfg(feature = "mihomo")]
     registry.register(proxy_import_mihomo::MihomoImporter);
