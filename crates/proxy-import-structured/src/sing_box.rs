@@ -4062,6 +4062,7 @@ fn valid_singbox_dns_transport(value: &Value, version: SingBoxVersion) -> bool {
 }
 
 fn valid_singbox_dns_rule(value: &Value, version: SingBoxVersion, depth: usize) -> bool {
+    // Bound recursive logical rules to avoid stack exhaustion on untrusted imports.
     if depth > 16 || !value.is_object() {
         return false;
     }
@@ -4079,7 +4080,7 @@ fn valid_singbox_dns_rule(value: &Value, version: SingBoxVersion, depth: usize) 
             && matches!(value.get("mode").and_then(Value::as_str), Some("and" | "or"))
             && value.get("invert").is_none_or(Value::is_boolean)
             && value.get("rules").and_then(Value::as_array).is_some_and(|rules| {
-                !rules.is_empty() && rules.len() <= 256
+                !rules.is_empty() && rules.len() <= 4096
                     && rules.iter().all(|rule| valid_singbox_dns_rule(rule, version, depth + 1))
             })
             && valid_singbox_dns_rule_action(value, depth > 0);
@@ -5897,6 +5898,8 @@ mod singbox_tls_schema_tests {
         });
         assert!(valid_singbox_dns_rule(&base, v14, 0));
         assert!(valid_singbox_dns_rule(&base, v15, 0));
+        assert!(valid_singbox_dns_options(&serde_json::json!({"rules":[base.clone()]}), v14));
+        assert!(!valid_singbox_dns_options(&serde_json::json!({"rules":[{"action":"invalid"}]}), v14));
         let logical = serde_json::json!({
             "type":"logical","mode":"and","rules":[
                 {"domain_suffix":"example.org"},{"query_type":"A","ip_version":4}
