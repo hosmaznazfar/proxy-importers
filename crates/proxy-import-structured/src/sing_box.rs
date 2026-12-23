@@ -4958,6 +4958,19 @@ pub(super) fn valid_singbox_dns_profile_references(
         }
     };
 
+    let mut dns_server_tags = std::collections::HashSet::<String>::new();
+    if let Some(dns) = dns {
+        if let Some(servers) = dns.get("servers").and_then(Value::as_array) {
+            for server in servers {
+                if let Some(tag) = server.get("tag").and_then(Value::as_str) {
+                    if !tag.is_empty() && !dns_server_tags.insert(tag.to_owned()) {
+                        return false;
+                    }
+                }
+            }
+        }
+    }
+
     let mut endpoint_types = std::collections::HashMap::<String, String>::new();
     if let Some(endpoints) = root.get("endpoints").and_then(Value::as_array) {
         for endpoint in endpoints {
@@ -5037,6 +5050,24 @@ pub(super) fn valid_singbox_dns_profile_references(
             }
         }
     }
+    if let Some(route) = root.get("route").and_then(Value::as_object) {
+        if let Some(tag) = route.get("default_http_client").and_then(Value::as_str) {
+            if !tag.is_empty() && !http_client_tags.contains(tag) {
+                return false;
+            }
+        }
+        if let Some(resolver) = route.get("default_domain_resolver") {
+            let server_tag = match resolver {
+                Value::String(tag) => tag.as_str(),
+                Value::Object(options) => options.get("server").and_then(Value::as_str).unwrap_or(""),
+                _ => "",
+            };
+            if !server_tag.is_empty() && !dns_server_tags.contains(server_tag) {
+                return false;
+            }
+        }
+    }
+
     if let Some(rule_sets) = route_rule_sets {
         for rule_set in rule_sets {
             if rule_set.get("type").and_then(Value::as_str) != Some("remote") {
