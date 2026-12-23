@@ -8609,7 +8609,9 @@ fn valid_singbox_hop_intervals(
 
 fn valid_singbox_quic_outbound_options(value: &Value) -> bool {
     valid_nonnegative_go_duration(value.get("idle_timeout"))
+        && singbox_go_duration_nanos(value.get("idle_timeout")).is_some()
         && valid_nonnegative_go_duration(value.get("keep_alive_period"))
+        && singbox_go_duration_nanos(value.get("keep_alive_period")).is_some()
         && ["stream_receive_window", "connection_receive_window"]
             .iter()
             .all(|key| value.get(*key).is_none_or(valid_singbox_memory_bytes))
@@ -8914,7 +8916,9 @@ fn valid_singbox_hysteria2_realm_outbound(value: Option<&Value>, version: SingBo
             if !has_only_keys(mapping, &["enabled", "timeout", "lifetime"])
                 || !optional_bool(mapping.get("enabled"))
                 || !valid_nonnegative_go_duration(mapping.get("timeout"))
+                || singbox_go_duration_nanos(mapping.get("timeout")).is_none()
                 || !valid_nonnegative_go_duration(mapping.get("lifetime"))
+                || singbox_go_duration_nanos(mapping.get("lifetime")).is_none()
             {
                 return false;
             }
@@ -9065,6 +9069,7 @@ fn valid_singbox_tuic_outbound(value: &Value, version: SingBoxVersion) -> bool {
                 .and_then(Value::as_str)
                 .is_some_and(|mode| !mode.is_empty()))
         && valid_nonnegative_go_duration(value.get("heartbeat"))
+        && singbox_go_duration_nanos(value.get("heartbeat")).is_some()
         && valid_singbox_network_list(value.get("network"))
         && value
             .get("tls")
