@@ -1046,3 +1046,7 @@ The maintainer requested M15, M16 and M17 together. M15 cross-protocol TLS/trans
 
 
 **M14 acceptance update (2026-12-22):** maintainer reports formatting, focused Mihomo tests, full workspace all-target/all-feature tests, and warning-denied workspace Clippy all passed after the final Clippy correction. M14 is complete. M15–M17 remain in progress; their new code/docs still require local verification.
+
+## sing-box nested DNS/schema compiler correction — 2026-12-23
+
+A compile-feedback correction was committed to GitHub main (`8c5caa653d065472901ba1a1bb0f3f5024b2044b`). It fixes the invalid DNS port/list predicate expression, the 1.14/1.15 route-match allowlist array-length mismatch by using a shared slice type, parent-module visibility for `valid_singbox_route_options`, the `singbox_go_duration_is_nonzero` argument type, and the missing comma in the REALITY short-ID match. This does not close the active DNS schema batch or establish test success. Maintainer formatting, isolated 1.14 and 1.15 tests, both-version/all-feature workspace tests, and warning-denied Clippy are pending.
