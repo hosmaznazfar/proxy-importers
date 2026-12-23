@@ -16793,6 +16793,160 @@ mod singbox_tls_schema_tests {
     }
 
     #[test]
+    fn singbox_hysteria_hysteria2_and_tuic_outbound_schemas_are_strict() {
+        let v14 = SingBoxVersion::V1_14_10;
+        let v15 = SingBoxVersion::V1_15_0Beta4;
+
+        let hysteria = serde_json::json!({
+            "type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,
+            "up_mbps":1,"down_mbps":2,"auth":"c2VjcmV0",
+            "tls":{"enabled":true,"server_name":"hysteria.fixture.invalid"}
+        });
+        assert!(valid_singbox_quic_proxy_outbound(&hysteria, v14));
+        assert!(parse_singbox_with_version(&hysteria, v14).is_some());
+        let hysteria_bytes = serde_json::json!({
+            "type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,
+            "up":"2MBps","down":"1Mbps","auth_str":"fixture-auth",
+            "tls":{"enabled":true}
+        });
+        assert!(valid_singbox_quic_proxy_outbound(&hysteria_bytes, v15));
+        let hysteria_hopping = serde_json::json!({
+            "type":"hysteria","server":"hysteria.fixture.invalid","server_port":0,
+            "server_ports":["2000:3000","4000:4000"],"hop_interval":"5s",
+            "up_mbps":1,"down_mbps":1,"tls":{"enabled":true}
+        });
+        assert!(valid_singbox_quic_proxy_outbound(&hysteria_hopping, v14));
+        for invalid in [
+            serde_json::json!({"type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,"down_mbps":1,"tls":{"enabled":true}}),
+            serde_json::json!({"type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,"up_mbps":1,"tls":{"enabled":true}}),
+            serde_json::json!({"type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,"up_mbps":0,"down_mbps":1,"tls":{"enabled":true}}),
+            serde_json::json!({"type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,"up":"1Kbps","down_mbps":1,"tls":{"enabled":true}}),
+            serde_json::json!({"type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,"up_mbps":-1,"down_mbps":1,"tls":{"enabled":true}}),
+            serde_json::json!({"type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,"up_mbps":1,"down_mbps":1,"auth":"not-base64","tls":{"enabled":true}}),
+            serde_json::json!({"type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,"up_mbps":1,"down_mbps":1,"auth":"c2VjcmV0","auth_str":"override","tls":{"enabled":true}}),
+            serde_json::json!({"type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,"up_mbps":1,"down_mbps":1,"hop_interval":"5s","tls":{"enabled":true}}),
+            serde_json::json!({"type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,"server_ports":["2000:3000"],"hop_interval":"4s","up_mbps":1,"down_mbps":1,"tls":{"enabled":true}}),
+            serde_json::json!({"type":"hysteria","server":"hysteria.fixture.invalid","server_port":0,"server_ports":["bad-range"],"up_mbps":1,"down_mbps":1,"tls":{"enabled":true}}),
+            serde_json::json!({"type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,"up_mbps":1,"down_mbps":1,"recv_window":1048576,"tls":{"enabled":true}}),
+            serde_json::json!({"type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,"up_mbps":1,"down_mbps":1,"idle_timeout":"-1s","tls":{"enabled":true}}),
+            serde_json::json!({"type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,"up_mbps":1,"down_mbps":1,"initial_packet_size":65536,"tls":{"enabled":true}}),
+            serde_json::json!({"type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,"up_mbps":1,"down_mbps":1,"tls":{"enabled":false}}),
+            serde_json::json!({"type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,"up_mbps":1,"down_mbps":1,"unexpected":true,"tls":{"enabled":true}}),
+        ] {
+            assert!(!valid_singbox_quic_proxy_outbound(&invalid, v14), "invalid Hysteria accepted: {invalid}");
+        }
+
+        let hysteria2 = serde_json::json!({
+            "type":"hysteria2","server":"hysteria2.fixture.invalid","server_port":443,
+            "password":"fixture-password","up_mbps":10,"down_mbps":20,
+            "obfs":{"type":"salamander","password":"obfs-secret"},
+            "network":["tcp","udp"],"bbr_profile":"conservative",
+            "tls":{"enabled":true,"server_name":"hysteria2.fixture.invalid"}
+        });
+        assert!(valid_singbox_quic_proxy_outbound(&hysteria2, v14));
+        assert!(parse_singbox_with_version(&hysteria2, v14).is_some());
+        let hysteria2_gecko = serde_json::json!({
+            "type":"hysteria2","server":"hysteria2.fixture.invalid","server_port":443,
+            "obfs":{"type":"gecko","password":"gecko-secret","min_packet_size":512,"max_packet_size":1200},
+            "tls":{"enabled":true}
+        });
+        assert!(valid_singbox_quic_proxy_outbound(&hysteria2_gecko, v15));
+        let hysteria2_hopping = serde_json::json!({
+            "type":"hysteria2","server":"hysteria2.fixture.invalid","server_port":0,
+            "server_ports":"2000:3000","hop_interval":"5s","hop_interval_max":"10s",
+            "tls":{"enabled":true}
+        });
+        assert!(valid_singbox_quic_proxy_outbound(&hysteria2_hopping, v14));
+        let hysteria2_realm = serde_json::json!({
+            "type":"hysteria2",
+            "realm":{
+                "server_url":"https://realm.fixture.invalid/api",
+                "realm_id":"fixture-realm",
+                "token":"fixture-token",
+                "stun_servers":["stun.fixture.invalid:3478","192.0.2.10:3478"],
+                "ip_version":4,
+                "port_mapping":{"enabled":true,"timeout":"10s","lifetime":"10m"},
+                "http_client":"realm-http"
+            },
+            "tls":{"enabled":true,"server_name":"realm.fixture.invalid"}
+        });
+        assert!(valid_singbox_quic_proxy_outbound(&hysteria2_realm, v14));
+        assert!(parse_singbox_with_version(&hysteria2_realm, v14).is_some());
+        for invalid in [
+            serde_json::json!({"type":"hysteria2","server":"hysteria2.fixture.invalid","server_port":443}),
+            serde_json::json!({"type":"hysteria2","server":"hysteria2.fixture.invalid","server_port":443,"tls":{"enabled":true},"obfs":{"type":"unknown","password":"secret"}}),
+            serde_json::json!({"type":"hysteria2","server":"hysteria2.fixture.invalid","server_port":443,"tls":{"enabled":true},"obfs":{"type":"salamander","password":""}}),
+            serde_json::json!({"type":"hysteria2","server":"hysteria2.fixture.invalid","server_port":443,"tls":{"enabled":true},"obfs":{"type":"gecko","password":"secret","min_packet_size":1201,"max_packet_size":1200}}),
+            serde_json::json!({"type":"hysteria2","server":"hysteria2.fixture.invalid","server_port":443,"tls":{"enabled":true},"obfs":{"type":"gecko","password":"secret","max_packet_size":2049}}),
+            serde_json::json!({"type":"hysteria2","server":"hysteria2.fixture.invalid","server_port":443,"tls":{"enabled":true},"obfs":{"type":"gecko","password":"secret","min_packet_size":-1}}),
+            serde_json::json!({"type":"hysteria2","server":"hysteria2.fixture.invalid","server_port":443,"server_ports":["bad"],"tls":{"enabled":true}}),
+            serde_json::json!({"type":"hysteria2","server":"hysteria2.fixture.invalid","server_port":443,"server_ports":["2000:3000"],"hop_interval":"4s","tls":{"enabled":true}}),
+            serde_json::json!({"type":"hysteria2","server":"hysteria2.fixture.invalid","server_port":443,"server_ports":["2000:3000"],"hop_interval":"10s","hop_interval_max":"5s","tls":{"enabled":true}}),
+            serde_json::json!({"type":"hysteria2","server":"hysteria2.fixture.invalid","server_port":443,"hop_interval":"5s","tls":{"enabled":true}}),
+            serde_json::json!({"type":"hysteria2","server":"hysteria2.fixture.invalid","server_port":443,"up_mbps":-1,"tls":{"enabled":true}}),
+            serde_json::json!({"type":"hysteria2","server":"hysteria2.fixture.invalid","server_port":443,"tls":{"enabled":true},"idle_timeout":"-1s"}),
+            serde_json::json!({"type":"hysteria2","server":"hysteria2.fixture.invalid","server_port":443,"tls":{"enabled":true},"max_concurrent_streams":-1}),
+            serde_json::json!({"type":"hysteria2","server":"hysteria2.fixture.invalid","server_port":443,"tls":{"enabled":true},"initial_packet_size":65536}),
+            serde_json::json!({"type":"hysteria2","server":"hysteria2.fixture.invalid","server_port":443,"tls":{"enabled":true},"bbr_profile":"unknown"}),
+            serde_json::json!({"type":"hysteria2","server":"hysteria2.fixture.invalid","server_port":443,"realm":{"server_url":"https://realm.fixture.invalid","realm_id":"realm","stun_servers":["stun.fixture.invalid:3478"]},"tls":{"enabled":true}}),
+            serde_json::json!({"type":"hysteria2","server_ports":["2000:3000"],"realm":{"server_url":"https://realm.fixture.invalid","realm_id":"realm","stun_servers":["stun.fixture.invalid:3478"]},"tls":{"enabled":true}}),
+            serde_json::json!({"type":"hysteria2","realm":{"server_url":"https://realm.fixture.invalid","realm_id":"realm","stun_servers":["invalid-stun"]},"tls":{"enabled":true}}),
+            serde_json::json!({"type":"hysteria2","realm":{"server_url":"https://realm.fixture.invalid","realm_id":"realm","stun_servers":["stun.fixture.invalid:3478"],"ip_version":7},"tls":{"enabled":true}}),
+            serde_json::json!({"type":"hysteria2","realm":{"server_url":"https://realm.fixture.invalid","realm_id":"realm","stun_servers":["stun.fixture.invalid:3478"],"ip_version":6,"port_mapping":{"enabled":true}},"tls":{"enabled":true}}),
+            serde_json::json!({"type":"hysteria2","realm":{"server_url":"https://realm.fixture.invalid","realm_id":"realm","stun_servers":["stun.fixture.invalid:3478"],"port_mapping":{"enabled":false,"timeout":"10s"}},"tls":{"enabled":true}}),
+            serde_json::json!({"type":"hysteria2","realm":{"server_url":"https://realm.fixture.invalid","realm_id":"realm","stun_servers":["stun.fixture.invalid:3478"],"stun_domain_resolver":"local-dns"},"tls":{"enabled":true}}),
+            serde_json::json!({"type":"hysteria2","realm":{"server_url":"https://realm.fixture.invalid","realm_id":"realm","stun_servers":["stun.fixture.invalid:3478"]},"tls":{"enabled":false}}),
+        ] {
+            assert!(!valid_singbox_quic_proxy_outbound(&invalid, v15), "invalid Hysteria2 accepted: {invalid}");
+        }
+        assert!(!valid_singbox_quic_proxy_outbound(&hysteria2_realm, v15) == false);
+
+        let tuic = serde_json::json!({
+            "type":"tuic","server":"tuic.fixture.invalid","server_port":443,
+            "uuid":"12345678-1234-4234-8234-123456789abc","password":"fixture-password",
+            "congestion_control":"new_reno","udp_relay_mode":"quic",
+            "heartbeat":"10s","zero_rtt_handshake":true,
+            "tls":{"enabled":true,"server_name":"tuic.fixture.invalid"}
+        });
+        assert!(valid_singbox_quic_proxy_outbound(&tuic, v14));
+        assert!(parse_singbox_with_version(&tuic, v14).is_some());
+        let tuic_stream = serde_json::json!({
+            "type":"tuic","server":"tuic.fixture.invalid","server_port":443,
+            "uuid":"{12345678-1234-4234-8234-123456789abc}",
+            "udp_over_stream":true,"tls":{"enabled":true}
+        });
+        assert!(valid_singbox_quic_proxy_outbound(&tuic_stream, v15));
+        for invalid in [
+            serde_json::json!({"type":"tuic","server":"tuic.fixture.invalid","server_port":443,"tls":{"enabled":true}}),
+            serde_json::json!({"type":"tuic","server":"tuic.fixture.invalid","server_port":443,"uuid":"not-a-uuid","tls":{"enabled":true}}),
+            serde_json::json!({"type":"tuic","server":"tuic.fixture.invalid","server_port":443,"uuid":"12345678-1234-4234-8234-123456789abc","congestion_control":"invalid","tls":{"enabled":true}}),
+            serde_json::json!({"type":"tuic","server":"tuic.fixture.invalid","server_port":443,"uuid":"12345678-1234-4234-8234-123456789abc","udp_relay_mode":"invalid","tls":{"enabled":true}}),
+            serde_json::json!({"type":"tuic","server":"tuic.fixture.invalid","server_port":443,"uuid":"12345678-1234-4234-8234-123456789abc","udp_over_stream":true,"udp_relay_mode":"native","tls":{"enabled":true}}),
+            serde_json::json!({"type":"tuic","server":"tuic.fixture.invalid","server_port":443,"uuid":"12345678-1234-4234-8234-123456789abc","heartbeat":"-1s","tls":{"enabled":true}}),
+            serde_json::json!({"type":"tuic","server":"tuic.fixture.invalid","server_port":443,"uuid":"12345678-1234-4234-8234-123456789abc","idle_timeout":"-1s","tls":{"enabled":true}}),
+            serde_json::json!({"type":"tuic","server":"tuic.fixture.invalid","server_port":443,"uuid":"12345678-1234-4234-8234-123456789abc","initial_packet_size":65536,"tls":{"enabled":true}}),
+            serde_json::json!({"type":"tuic","server":"tuic.fixture.invalid","server_port":443,"uuid":"12345678-1234-4234-8234-123456789abc","tls":{"enabled":false}}),
+            serde_json::json!({"type":"tuic","server":"tuic.fixture.invalid","server_port":443,"uuid":"12345678-1234-4234-8234-123456789abc","unexpected":true,"tls":{"enabled":true}}),
+        ] {
+            assert!(!valid_singbox_quic_proxy_outbound(&invalid, v14), "invalid TUIC accepted: {invalid}");
+        }
+
+        let valid_profile = serde_json::json!({
+            "outbounds":[
+                {"type":"tuic","tag":"tuic","server":"tuic.fixture.invalid","server_port":443,"uuid":"12345678-1234-4234-8234-123456789abc","tls":{"enabled":true}},
+                {"type":"direct","tag":"direct"}
+            ]
+        });
+        assert!(valid_singbox_dns_profile_references(&valid_profile, v14));
+        let invalid_profile = serde_json::json!({
+            "outbounds":[
+                {"type":"hysteria","tag":"hysteria","server":"hysteria.fixture.invalid","server_port":443,"up_mbps":1,"tls":{"enabled":true}}
+            ]
+        });
+        assert!(!valid_singbox_dns_profile_references(&invalid_profile, v15));
+    }
+
+    #[test]
     fn singbox_outbound_groups_and_common_dialer_references_are_validated() {
         let v14 = SingBoxVersion::V1_14_10;
         let v15 = SingBoxVersion::V1_15_0Beta4;
