@@ -259,6 +259,25 @@ fn parse_profile_detailed_inner(
         return Err(ProfileError::InvalidProfileSection);
     }
     #[cfg(feature = "sing-box-core")]
+    if let Some(http_clients) = root.get("http_clients") {
+        let http_clients = http_clients
+            .as_array()
+            .ok_or(ProfileError::InvalidProfileSection)?;
+        let mut http_client_tags = std::collections::BTreeSet::new();
+        if http_clients.iter().any(|http_client| {
+            !sing_box::valid_singbox_http_client_definition(http_client, sing_box_version)
+                || !http_client_tags.insert(
+                    http_client
+                        .get("tag")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_owned(),
+                )
+        }) {
+            return Err(ProfileError::InvalidProfileSection);
+        }
+    }
+    #[cfg(feature = "sing-box-core")]
     if let Some(providers) = root.get("certificate_providers") {
         let providers = providers
             .as_array()
