@@ -151,7 +151,9 @@ fn parse_profile_detailed_inner(
     }
     let root: Value = serde_json::from_str(input).map_err(|_| ProfileError::InvalidJson)?;
     #[cfg(feature = "sing-box-core")]
-    if !sing_box::valid_singbox_versioned_bind_addresses(&root, sing_box_version) {
+    if looks_like_singbox_profile(input)
+        && !sing_box::valid_singbox_versioned_bind_addresses(&root, sing_box_version)
+    {
         return Err(ProfileError::InvalidProfileSection);
     }
     #[cfg(feature = "sip008")]
