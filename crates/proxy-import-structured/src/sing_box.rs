@@ -9499,12 +9499,16 @@ fn valid_singbox_tailcat_outbound(value: &Value, version: SingBoxVersion) -> boo
         return false;
     };
     let private_key_valid = value.get("private_key").is_none_or(|key| {
-        key.as_str()
-            .is_some_and(|key| key.is_empty() || decode_singbox_tailcat_key(key).is_some())
+        key.is_null()
+            || key
+                .as_str()
+                .is_some_and(|key| key.is_empty() || decode_singbox_tailcat_key(key).is_some())
     });
     let pre_shared_key_valid = value.get("pre_shared_key").is_none_or(|key| {
-        key.as_str()
-            .is_some_and(|key| key.is_empty() || decode_singbox_tailcat_key(key).is_some())
+        key.is_null()
+            || key
+                .as_str()
+                .is_some_and(|key| key.is_empty() || decode_singbox_tailcat_key(key).is_some())
     });
     let derp_servers_nonempty = value.get("derp_servers").is_some_and(|servers| match servers {
         Value::Object(_) => true,
@@ -9524,8 +9528,6 @@ fn valid_singbox_tailcat_outbound(value: &Value, version: SingBoxVersion) -> boo
     let derp_region = value.get("derp_region").and_then(Value::as_i64).unwrap_or(0);
     let derp_map_url = value.get("derp_map_url").and_then(Value::as_str).unwrap_or("");
     has_only_keys(value, &allowed)
-        && server_public_key.iter().any(|byte| *byte != 0)
-        && server_disco_key.iter().any(|byte| *byte != 0)
         && private_key_valid
         && pre_shared_key_valid
         && optional_string(value.get("derp_map_url"))
