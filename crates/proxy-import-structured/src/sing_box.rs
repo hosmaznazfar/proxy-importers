@@ -6233,12 +6233,13 @@ fn valid_singbox_shadowsocks_inbound(value: &Value) -> bool {
                 })
             })
     });
+    // The upstream multi-user AEAD and "none" paths do not consume the top-level password.
     users_valid
         && destinations_valid
-        && !(users > 0 && destinations > 0)
-        && !(managed && (users > 0 || destinations > 0))
-        && !(destinations > 0 && !is_2022)
-        && !((users > 0 || managed) && method == "none")
+        && (users == 0 || destinations == 0)
+        && (!managed || (users == 0 && destinations == 0))
+        && (destinations == 0 || is_2022)
+        && (method != "none" || (users == 0 && !managed))
         && (if password_required {
             password_present
         } else {
@@ -6295,7 +6296,11 @@ fn valid_singbox_snell_inbound(value: &Value) -> bool {
             || (has_only_keys(options, &["mode"])
                 && optional_string(options.get("mode"))
                 && matches!(v6_mode, "" | "default" | "unshaped" | "unsafe-raw"))
-    }) && (version == 5 && v6_mode.is_empty() || version == 6 && obfs_mode.is_empty())
+    }) && match version {
+        5 => v6_mode.is_empty(),
+        6 => obfs_mode.is_empty(),
+        _ => false,
+    }
 }
 
 pub(super) fn valid_singbox_inbound(value: &Value, version: SingBoxVersion) -> bool {
