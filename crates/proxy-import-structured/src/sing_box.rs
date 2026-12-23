@@ -7238,7 +7238,10 @@ fn valid_singbox_shadowsocks_inbound(value: &Value) -> bool {
             password_present
         }
     } else {
-        !password_present
+        // The upstream option struct accepts Password in every mode, but the
+        // constructor ignores it for "none" and for AEAD multi-user/managed
+        // inbounds. Do not reject an otherwise valid configuration for it.
+        true
     };
     users_valid
         && destinations_valid
@@ -7480,13 +7483,11 @@ fn valid_singbox_trojan_inbound(value: &Value, version: SingBoxVersion) -> bool 
 }
 
 fn valid_singbox_snell_inbound(value: &Value) -> bool {
-    if !valid_singbox_inbound_keys(
-        value,
-        &["version", "psk", "users", "obfs_options", "v6_options"],
-    ) || !value
-        .get("version")
-        .and_then(Value::as_i64)
-        .is_some_and(|version| matches!(version, 5 | 6))
+    if !valid_singbox_inbound_keys(value, &["version", "psk", "users", "obfs_mode", "mode"])
+        || !value
+            .get("version")
+            .and_then(Value::as_i64)
+            .is_some_and(|version| matches!(version, 5 | 6))
     {
         return false;
     }
@@ -7520,31 +7521,25 @@ fn valid_singbox_snell_inbound(value: &Value) -> bool {
     if !users_valid {
         return false;
     }
-    let obfs_mode = value
-        .get("obfs_options")
-        .and_then(|options| options.get("obfs_mode"))
-        .and_then(Value::as_str)
-        .unwrap_or("");
-    let v6_mode = value
-        .get("v6_options")
-        .and_then(|options| options.get("mode"))
-        .and_then(Value::as_str)
-        .unwrap_or("");
-    value.get("obfs_options").is_none_or(|options| {
-        options.is_null()
-            || (has_only_keys(options, &["obfs_mode"])
-                && optional_string(options.get("obfs_mode"))
-                && matches!(obfs_mode, "" | "none" | "http" | "tls"))
-    }) && value.get("v6_options").is_none_or(|options| {
-        options.is_null()
-            || (has_only_keys(options, &["mode"])
-                && optional_string(options.get("mode"))
-                && matches!(v6_mode, "" | "default" | "unshaped" | "unsafe-raw"))
-    }) && (match version {
-        5 => v6_mode.is_empty(),
-        6 => obfs_mode.is_empty(),
-        _ => false,
-    })
+    let obfs_mode = value.get("obfs_mode").and_then(Value::as_str).unwrap_or("");
+    let v6_mode = value.get("mode").and_then(Value::as_str).unwrap_or("");
+    let obfs_valid = value.get("obfs_mode").is_none_or(|mode| {
+        optional_string(Some(mode)) && matches!(obfs_mode, "" | "none" | "http" | "tls")
+    });
+    let v6_valid = value.get("mode").is_none_or(|mode| {
+        optional_string(Some(mode))
+            && matches!(v6_mode, "" | "default" | "unshaped" | "unsafe-raw")
+    });
+    users_valid
+        && obfs_valid
+        && v6_valid
+        && match version {
+            // Snell's versioned option decoder flattens these fields and
+            // rejects every key belonging to the other version.
+            5 => !value.contains_key("mode"),
+            6 => !value.contains_key("obfs_mode"),
+            _ => false,
+        }
 }
 
 pub(super) fn valid_singbox_inbound(value: &Value, version: SingBoxVersion) -> bool {
@@ -11196,7 +11191,7 @@ mod singbox_tls_schema_tests {
                 "type":"snell",
                 "version":5,
                 "psk":"server-psk",
-                "obfs_options":{"obfs_mode":"http"},
+                "obfs_mode":"http",
                 "users":[{"name":"alice","userkey":"user-key"}]
             }),
             serde_json::json!({
@@ -11212,14 +11207,14 @@ mod singbox_tls_schema_tests {
                 "type":"snell",
                 "version":6,
                 "psk":"server-psk-12",
-                "v6_options":{"mode":"unsafe-raw"},
+                "mode":"unsafe-raw",
                 "users":[{"name":"alice","userkey":"user-key"}]
             }),
             serde_json::json!({
                 "type":"snell",
                 "version":6,
                 "psk":"server-psk-12",
-                "v6_options":{"mode":"default"}
+                "mode":"default"
             }),
         ] {
             assert!(
@@ -11232,12 +11227,13 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"snell","psk":"server-psk"}),
             serde_json::json!({"type":"snell","version":4,"psk":"server-psk"}),
             serde_json::json!({"type":"snell","version":5,"psk":""}),
-            serde_json::json!({"type":"snell","version":5,"psk":"server-psk","obfs_options":{"obfs_mode":"invalid"}}),
-            serde_json::json!({"type":"snell","version":5,"psk":"server-psk","v6_options":{"mode":"unsafe-raw"}}),
-            serde_json::json!({"type":"snell","version":6,"psk":"server-psk-12","obfs_options":{"obfs_mode":"tls"}}),
-            serde_json::json!({"type":"snell","version":6,"psk":"server-psk-12","v6_options":{"mode":"invalid"}}),
+            serde_json::json!({"type":"snell","version":5,"psk":"server-psk","obfs_mode":"invalid"}),
+            serde_json::json!({"type":"snell","version":5,"psk":"server-psk","mode":"unsafe-raw"}),
+            serde_json::json!({"type":"snell","version":6,"psk":"server-psk-12","obfs_mode":"tls"}),
+            serde_json::json!({"type":"snell","version":6,"psk":"server-psk-12","mode":"invalid"}),
             serde_json::json!({"type":"snell","version":5,"psk":"server-psk","users":[{"name":"alice"}]}),
             serde_json::json!({"type":"snell","version":5,"psk":"server-psk","unknown":true}),
+            serde_json::json!({"type":"snell","version":5,"psk":"server-psk","obfs_options":{"obfs_mode":"http"}}),
             serde_json::json!({"type":"snell","version":6,"psk":"server-psk"}),
             serde_json::json!({
                 "type":"snell","version":5,"psk":"server-psk",
