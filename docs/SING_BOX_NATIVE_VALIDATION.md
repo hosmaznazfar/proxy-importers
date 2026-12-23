@@ -185,6 +185,111 @@ sing-box check -c /tmp/sing-box-1.15-negative.json
 
 The positive fixture must pass. The negative fixture must fail with a schema/decoder error.
 
+## DNS matcher semantic fixtures (both versions)
+
+Run these fixtures with both exact binaries after recording each `sing-box version`. The same CIDR strings are intentional: v1.14.10 consumes listable strings, while v1.15.0-beta.4 consumes Prefixable values.
+
+Save as `/tmp/sing-box-dns-positive.json`:
+
+```json
+{
+  "dns": {
+    "servers": [
+      { "type": "local", "tag": "dns-local" }
+    ],
+    "final": "dns-local",
+    "rules": [
+      {
+        "domain_regex": ["^stun\\..+"],
+        "source_ip_cidr": ["10.0.0.0/24", "192.0.2.1"],
+        "port_range": ["1000:2000", ":3000", "4000:"],
+        "source_port_range": "5000:6000",
+        "server": "dns-local"
+      },
+      {
+        "action": "evaluate",
+        "server": "dns-local",
+        "tag": "response-eval"
+      },
+      {
+        "match_response": "response-eval",
+        "ip_cidr": "198.51.100.0/24",
+        "server": "dns-local"
+      },
+      {
+        "action": "respond",
+        "match_response": "response-eval"
+      }
+    ]
+  }
+}
+```
+
+Save the following independent negative fixtures:
+
+`/tmp/sing-box-dns-port-negative.json`
+
+```json
+{
+  "dns": {
+    "servers": [{ "type": "local", "tag": "dns-local" }],
+    "rules": [{ "port_range": "443", "server": "dns-local" }]
+  }
+}
+```
+
+`/tmp/sing-box-dns-cidr-negative.json`
+
+```json
+{
+  "dns": {
+    "servers": [{ "type": "local", "tag": "dns-local" }],
+    "rules": [{ "source_ip_cidr": "192.0.2.0/33", "server": "dns-local" }]
+  }
+}
+```
+
+`/tmp/sing-box-dns-regex-negative.json`
+
+```json
+{
+  "dns": {
+    "servers": [{ "type": "local", "tag": "dns-local" }],
+    "rules": [{ "domain_regex": "[", "server": "dns-local" }]
+  }
+}
+```
+
+`/tmp/sing-box-dns-record-negative.json`
+
+```json
+{
+  "dns": {
+    "servers": [{ "type": "local", "tag": "dns-local" }],
+    "rules": [
+      { "action": "evaluate", "server": "dns-local" },
+      {
+        "match_response": true,
+        "response_answer": "not a DNS resource record",
+        "server": "dns-local"
+      }
+    ]
+  }
+}
+```
+
+Expected results for both binaries:
+
+```fish
+sing-box check -c /tmp/sing-box-dns-positive.json
+sing-box check -c /tmp/sing-box-dns-port-negative.json
+sing-box check -c /tmp/sing-box-dns-cidr-negative.json
+sing-box check -c /tmp/sing-box-dns-regex-negative.json
+sing-box check -c /tmp/sing-box-dns-record-negative.json
+```
+
+The positive fixture must pass; each negative fixture must fail. The importer validates CIDR and port-range syntax, but regex compilation and full DNS resource-record parsing are intentionally left to these exact native binaries because upstream uses Go RE2 and miekg/dns zone/base64 record parsers. Do not mark this semantic portion complete until both versions produce the expected results.
+
 ## Rust feature-matrix acceptance
 
 Run from the repository root:
