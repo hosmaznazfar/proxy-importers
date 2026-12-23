@@ -788,7 +788,8 @@ impl Importer for SingBoxJsonImporter {
                 || text.contains("inbounds")
                 || text.contains("route")
                 || text.contains("\"dns\"")
-                || text.contains("experimental"))
+                || text.contains("experimental")
+                || text.contains("\"type\""))
         {
             DetectionResult::probable(self.importer_id())
         } else {
