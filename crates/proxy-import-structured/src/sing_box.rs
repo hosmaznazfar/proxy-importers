@@ -539,7 +539,9 @@ fn valid_singbox_dial_fields(value: &Value) -> bool {
             }
             _ => false,
         })
-        && valid_singbox_domain_resolver(value.get("domain_resolver"))
+        && value.get("domain_resolver").is_none_or(|resolver| {
+            resolver.is_null() || valid_singbox_domain_resolver(Some(resolver))
+        })
         && optional_string(value.get("network_strategy"))
         && value
             .get("network_strategy")
@@ -5734,7 +5736,8 @@ fn valid_singbox_inbound_reality(value: Option<&Value>, tls_enabled: bool) -> bo
             || (has_only_keys(handshake, &handshake_keys)
                 && optional_string(handshake.get("server"))
                 && handshake.get("server_port").is_none_or(|port| {
-                    port.as_u64().is_some_and(|port| port <= u16::MAX as u64)
+                    port.is_null()
+                        || port.as_u64().is_some_and(|port| port <= u16::MAX as u64)
                 })
                 && handshake
                     .get("inet4_bind_address")
@@ -7124,6 +7127,9 @@ fn valid_singbox_acme_external_account(value: Option<&Value>) -> bool {
     let Some(value) = value else {
         return true;
     };
+    if value.is_null() {
+        return true;
+    }
     has_only_keys(value, &["key_id", "mac_key"])
         && optional_string(value.get("key_id"))
         && optional_string(value.get("mac_key"))
@@ -7133,6 +7139,9 @@ fn valid_singbox_acme_dns01(value: Option<&Value>) -> bool {
     let Some(value) = value else {
         return true;
     };
+    if value.is_null() {
+        return true;
+    }
     let provider = value.get("provider").and_then(Value::as_str);
     let common_valid = ["ttl", "propagation_delay", "propagation_timeout"]
         .iter()
