@@ -11,7 +11,9 @@
 - v1.14.10 is the stable compatibility baseline.
 - v1.15.0-beta.4 is a prerelease audit target. It is not stable and is not described as LTS.
 - Existing APIs and the existing `sing-box` feature must remain backward compatible.
+- `sing-box-core` is the shared implementation feature; `sing-box-1-14` and `sing-box-1-15` are independent schema feature tracks.
 - A caller must be able to select the schema version explicitly when both tracks are compiled.
+- Version-specific importer instances have distinct registry IDs and may coexist in one registry. Version-only builds must not auto-register a schema-defaulted importer.
 - A field accepted only by 1.15 must fail closed under the 1.14.10 schema. Do not silently downgrade, ignore, or reinterpret it.
 - Shared fields should have one implementation only when the two tagged source definitions and validation behavior agree. Differences belong in version-specific validation/normalization paths.
 
@@ -65,7 +67,9 @@ The initial audit found a regression test accepting `certificate_sha256` through
 1. **Version API and feature topology**
    - Preserve existing `parse_profile` and `parse_profile_detailed` behavior as v1.14.10.
    - Add an explicit version enum and version-selecting parse entry points.
-   - Add Cargo feature tracks for v1.14 and v1.15 while retaining the legacy `sing-box` feature as a compatibility facade.
+   - Add shared `sing-box-core` plus independent v1.14 and v1.15 Cargo feature tracks while retaining the legacy `sing-box` feature as a compatibility facade.
+   - Give each explicitly versioned importer a stable, distinct registry ID so multiple target cores can be registered together.
+   - Keep version-only facade builds explicit: do not auto-register a default-version importer in `default_registry()`.
    - Test default, legacy, each version alone, both versions, and no-default-feature combinations; test facade feature forwarding in `proxy-import`.
 2. **TLS schema split**
    - Separate v1.14 and v1.15 field allowlists and value checks.
@@ -85,7 +89,7 @@ The initial audit found a regression test accepting `certificate_sha256` through
 
 ## Initial repository findings
 
-- The structured crate now has `sing-box-1-14` and `sing-box-1-15` feature tracks, an explicit `SingBoxVersion` parse API, and a `SingBoxJsonImporter` adapter for version-selected `ImportDocument` creation. The legacy `sing-box` feature and `StructuredJsonImporter` remain backward-compatible.
+- The structured crate now has shared `sing-box-core` and independent `sing-box-1-14` / `sing-box-1-15` feature tracks, an explicit `SingBoxVersion` parse API, and a `SingBoxJsonImporter` adapter for version-selected `ImportDocument` creation. The 1.14 and 1.15 importer instances use distinct IDs and can coexist. The facade's version-only builds require explicit registration; the legacy `sing-box` feature and `StructuredJsonImporter` remain backward-compatible.
 - `parse_singbox_tls` currently allowlists and validates `certificate_sha256` unconditionally, despite the plan's prior statement that it must be 1.15-only.
 - The existing TLS tests currently exercise `certificate_sha256` through the unversioned parser and therefore need to be made version-explicit.
 - The shared dial-field validator currently treats bind addresses as strings and does not distinguish the 1.14 address-only type from the 1.15 address-or-prefix type.
@@ -94,7 +98,7 @@ The initial audit found a regression test accepting `certificate_sha256` through
 
 ## Acceptance state
 
-- [x] Initial versioned public parse API, importer adapter and feature topology (maintainer verification pending).
+- [x] Shared/version-specific feature topology, explicit versioned parse API, importer adapter and distinct per-version registry IDs (maintainer verification pending).
 - [ ] 1.14.10 TLS schema independently validated (initial certificate pin and fragment version gates implemented; maintainer verification pending).
 - [ ] 1.15.0-beta.4 TLS schema independently validated (initial certificate pin and fragment version gates implemented; maintainer verification pending).
 - [ ] Version-gated dialer address schema.
