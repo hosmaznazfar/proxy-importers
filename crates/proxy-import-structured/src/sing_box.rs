@@ -9531,6 +9531,9 @@ mod singbox_tls_schema_tests {
 
     #[test]
     fn singbox_special_inbounds_validate_tun_cloudflared_and_tailcat_schemas() {
+        const CLOUDFLARED_TOKEN: &str = CLOUDFLARED_TOKEN;
+        const CLOUDFLARED_TOKEN_WITH_ENDPOINT: &str = CLOUDFLARED_TOKEN_WITH_ENDPOINT;
+        const TAILCAT_PRIVATE_KEY: &str = TAILCAT_PRIVATE_KEY;
         let v14 = SingBoxVersion::V1_14_10;
         let v15 = SingBoxVersion::V1_15_0Beta4;
 
@@ -9586,7 +9589,7 @@ mod singbox_tls_schema_tests {
 
         let cloudflared = serde_json::json!({
             "type":"cloudflared",
-            "token":"eyJhIjoic3ludGhldGljLWFjY291bnQiLCJzIjoiQXdNREF3TURBd01EQXdNREF3TURBd01EQXdNREF3TURBd01EQXdNREF3TT0iLCJ0IjoiNTUwZTg0MDAtZTI5Yi00MWQ0LWE3MTYtNDQ2NjU1NDQwMDAwIn0=",
+            "token":CLOUDFLARED_TOKEN,
             "ha_connections":4,
             "protocol":"quic",
             "post_quantum":true,
@@ -9606,30 +9609,30 @@ mod singbox_tls_schema_tests {
         assert!(!valid_singbox_inbound(
             &serde_json::json!({
                 "type":"cloudflared",
-                "token":"eyJhIjoic3ludGhldGljLWFjY291bnQiLCJzIjoiQXdNREF3TURBd01EQXdNREF3TURBd01EQXdNREF3TURBd01EQXdNREF3TT0iLCJ0IjoiNTUwZTg0MDAtZTI5Yi00MWQ0LWE3MTYtNDQ2NjU1NDQwMDAwIiwiZSI6InN5bnRoZXRpYy1lbmRwb2ludCJ9",
+                "token":CLOUDFLARED_TOKEN_WITH_ENDPOINT,
                 "region":"us"
             }),
             v14
         ));
         let cloudflared_beta_detour = serde_json::json!({
             "type":"cloudflared",
-            "token":"eyJhIjoic3ludGhldGljLWFjY291bnQiLCJzIjoiQXdNREF3TURBd01EQXdNREF3TURBd01EQXdNREF3TURBd01EQXdNREF3TT0iLCJ0IjoiNTUwZTg0MDAtZTI5Yi00MWQ0LWE3MTYtNDQ2NjU1NDQwMDAwIn0=",
+            "token":CLOUDFLARED_TOKEN,
             "control_dialer":{"detour":{"tag":"direct"}}
         });
         assert!(!valid_singbox_inbound(&cloudflared_beta_detour, v14));
         assert!(valid_singbox_inbound(&cloudflared_beta_detour, v15));
         for invalid in [
-            serde_json::json!({"type":"cloudflared","token":"eyJhIjoic3ludGhldGljLWFjY291bnQiLCJzIjoiQXdNREF3TURBd01EQXdNREF3TURBd01EQXdNREF3TURBd01EQXdNREF3TT0iLCJ0IjoiNTUwZTg0MDAtZTI5Yi00MWQ0LWE3MTYtNDQ2NjU1NDQwMDAwIn0=","protocol":"wireguard"}),
-            serde_json::json!({"type":"cloudflared","token":"eyJhIjoic3ludGhldGljLWFjY291bnQiLCJzIjoiQXdNREF3TURBd01EQXdNREF3TURBd01EQXdNREF3TURBd01EQXdNREF3TT0iLCJ0IjoiNTUwZTg0MDAtZTI5Yi00MWQ0LWE3MTYtNDQ2NjU1NDQwMDAwIn0=","edge_ip_version":5}),
-            serde_json::json!({"type":"cloudflared","token":"eyJhIjoic3ludGhldGljLWFjY291bnQiLCJzIjoiQXdNREF3TURBd01EQXdNREF3TURBd01EQXdNREF3TURBd01EQXdNREF3TT0iLCJ0IjoiNTUwZTg0MDAtZTI5Yi00MWQ0LWE3MTYtNDQ2NjU1NDQwMDAwIn0=","grace_period":"not-a-duration"}),
-            serde_json::json!({"type":"cloudflared","token":"eyJhIjoic3ludGhldGljLWFjY291bnQiLCJzIjoiQXdNREF3TURBd01EQXdNREF3TURBd01EQXdNREF3TURBd01EQXdNREF3TT0iLCJ0IjoiNTUwZTg0MDAtZTI5Yi00MWQ0LWE3MTYtNDQ2NjU1NDQwMDAwIn0=","control_dialer":{"unexpected":true}})
+            serde_json::json!({"type":"cloudflared","token":CLOUDFLARED_TOKEN,"protocol":"wireguard"}),
+            serde_json::json!({"type":"cloudflared","token":CLOUDFLARED_TOKEN,"edge_ip_version":5}),
+            serde_json::json!({"type":"cloudflared","token":CLOUDFLARED_TOKEN,"grace_period":"not-a-duration"}),
+            serde_json::json!({"type":"cloudflared","token":CLOUDFLARED_TOKEN,"control_dialer":{"unexpected":true}})
         ] {
             assert!(!valid_singbox_inbound(&invalid, v14), "invalid Cloudflared accepted: {invalid}");
         }
 
         let tailcat = serde_json::json!({
             "type":"tailcat",
-            "private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+            "private_key":TAILCAT_PRIVATE_KEY,
             "pre_shared_key":"AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=",
             "users":[{"name":"peer","public_key":"AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="}],
             "derp_region":1,
@@ -9640,7 +9643,7 @@ mod singbox_tls_schema_tests {
         assert!(valid_singbox_inbound(
             &serde_json::json!({
                 "type":"tailcat",
-                "private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+                "private_key":TAILCAT_PRIVATE_KEY,
                 "derp_servers":"derp.example.invalid"
             }),
             v15
@@ -9648,7 +9651,7 @@ mod singbox_tls_schema_tests {
         assert!(valid_singbox_inbound(
             &serde_json::json!({
                 "type":"tailcat",
-                "private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+                "private_key":TAILCAT_PRIVATE_KEY,
                 "detour":{"tag":"direct"},
                 "derp_servers":[
                     "derp-one.example.invalid",
@@ -9659,11 +9662,11 @@ mod singbox_tls_schema_tests {
         ));
         for invalid in [
             serde_json::json!({"type":"tailcat","private_key":"key","derp_region":1}),
-            serde_json::json!({"type":"tailcat","private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="}),
-            serde_json::json!({"type":"tailcat","private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","derp_region":0}),
-            serde_json::json!({"type":"tailcat","private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","derp_region":1,"derp_servers":[{"server":"derp.example.invalid"}]}),
-            serde_json::json!({"type":"tailcat","private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","derp_map_url":"file:///tmp/derp","derp_region":1}),
-            serde_json::json!({"type":"tailcat","private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","derp_region":1,"users":[{"public_key":"AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="},{"public_key":"AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="}]})
+            serde_json::json!({"type":"tailcat","private_key":TAILCAT_PRIVATE_KEY}),
+            serde_json::json!({"type":"tailcat","private_key":TAILCAT_PRIVATE_KEY,"derp_region":0}),
+            serde_json::json!({"type":"tailcat","private_key":TAILCAT_PRIVATE_KEY,"derp_region":1,"derp_servers":[{"server":"derp.example.invalid"}]}),
+            serde_json::json!({"type":"tailcat","private_key":TAILCAT_PRIVATE_KEY,"derp_map_url":"file:///tmp/derp","derp_region":1}),
+            serde_json::json!({"type":"tailcat","private_key":TAILCAT_PRIVATE_KEY,"derp_region":1,"users":[{"public_key":"AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="},{"public_key":"AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="}]})
         ] {
             assert!(!valid_singbox_inbound(&invalid, v15), "invalid Tailcat accepted: {invalid}");
         }
