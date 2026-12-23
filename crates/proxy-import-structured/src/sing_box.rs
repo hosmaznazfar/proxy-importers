@@ -6430,16 +6430,21 @@ fn valid_singbox_vmess_users(value: Option<&Value>) -> bool {
     value.is_none_or(|users| {
         users.is_null()
             || users.as_array().is_some_and(|users| {
+                let mut user_ids = std::collections::HashSet::new();
                 users.iter().all(|user| {
-                    has_only_keys(user, &["name", "uuid", "alterId"])
-                        && optional_string(user.get("name"))
-                        && user
-                            .get("uuid")
-                            .and_then(Value::as_str)
-                            .is_some_and(|uuid| !uuid.is_empty())
+                    if !has_only_keys(user, &["name", "uuid", "alterId"])
+                        || !optional_string(user.get("name"))
+                        || !optional_string(user.get("uuid"))
+                    {
+                        return false;
+                    }
+                    let uuid = user
+                        .get("uuid")
+                        .and_then(Value::as_str)
+                        .unwrap_or("");
+                    user_ids.insert(uuid.to_owned())
                         && user.get("alterId").is_none_or(|alter_id| {
-                            alter_id.is_null()
-                                || alter_id.as_i64().is_some_and(|alter_id| alter_id >= 0)
+                            alter_id.is_null() || alter_id.as_i64().is_some()
                         })
                 })
             })
