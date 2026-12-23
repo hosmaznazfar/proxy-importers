@@ -633,6 +633,11 @@ fn valid_singbox_dial_fields(value: &Value) -> bool {
             .is_none_or(|_| value.get("bind_interface").is_none())
 }
 
+fn valid_singbox_dial_fields_for_version(value: &Value, version: SingBoxVersion) -> bool {
+    valid_singbox_dial_fields(value)
+        && valid_singbox_versioned_bind_addresses(value, version)
+}
+
 fn valid_singbox_listable_strings(value: Option<&Value>) -> bool {
     value.is_none_or(|value| match value {
         Value::String(_) => true,
