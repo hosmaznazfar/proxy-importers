@@ -2364,6 +2364,28 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "sing-box-core")]
+    #[test]
+    fn singbox_does_not_import_non_mappable_or_non_native_outbound_aliases() {
+        let input = r#"{"outbounds":[
+            {"type":"wireguard"},
+            {"type":"masque"},
+            {"type":"juicity"},
+            {"type":"socks5"},
+            {"type":"hy2"},
+            {"type":"tor"},
+            {"type":"tailcat"},
+            {"type":"direct"},
+            {"type":"selector"},
+            {"type":"urltest"},
+            {"type":"block"},
+            {"type":"bridge"}
+        ]}"#;
+        let parsed = parse_profile_detailed(input).unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 12);
+    }
+
     #[test]
     fn skips_direct() {
         assert_eq!(parse_profile(r#"{"outbounds":[{"type":"direct"},{"type":"vless","server":"x.invalid","server_port":1,"uuid":"x"}]}"#).unwrap().len(),1);
