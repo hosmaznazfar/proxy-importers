@@ -4946,8 +4946,14 @@ pub(super) fn valid_singbox_dns_profile_references(
     root: &Value,
     version: SingBoxVersion,
 ) -> bool {
-    let Some(dns) = root.get("dns").and_then(Value::as_object) else {
-        return root.get("dns").is_none();
+    let dns = match root.get("dns") {
+        None => None,
+        Some(dns) => {
+            let Some(dns) = dns.as_object() else {
+                return false;
+            };
+            Some(dns)
+        }
     };
 
     let mut endpoint_types = std::collections::HashMap::<String, String>::new();
@@ -5047,8 +5053,9 @@ pub(super) fn valid_singbox_dns_profile_references(
         }
     }
 
-    if let Some(servers) = dns.get("servers").and_then(Value::as_array) {
-        for server in servers {
+    if let Some(dns) = dns {
+        if let Some(servers) = dns.get("servers").and_then(Value::as_array) {
+            for server in servers {
             let kind = server.get("type").and_then(Value::as_str).unwrap_or("");
             match kind {
                 "tailscale" | "openconnect" | "openvpn" | "ikev2" | "sstp" => {
@@ -5088,13 +5095,14 @@ pub(super) fn valid_singbox_dns_profile_references(
                 }
                 _ => {}
             }
+            }
         }
-    }
 
-    if let Some(rules) = dns.get("rules").and_then(Value::as_array) {
-        for rule in rules {
-            if !valid_singbox_dns_rule_set_references(rule, &rule_set_tags) {
-                return false;
+        if let Some(rules) = dns.get("rules").and_then(Value::as_array) {
+            for rule in rules {
+                if !valid_singbox_dns_rule_set_references(rule, &rule_set_tags) {
+                    return false;
+                }
             }
         }
     }
