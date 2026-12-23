@@ -5221,10 +5221,7 @@ fn valid_singbox_dns_record_list(value: Option<&Value>) -> bool {
 
 fn valid_singbox_dns_rule_maps(value: &Value, version: SingBoxVersion) -> bool {
     for key in ["interface_address", "network_interface_address"] {
-        if let Some(map) = value.get(key) {
-            if map.is_null() {
-                continue;
-            }
+        if let Some(map) = value.get(key).filter(|map| !map.is_null()) {
             let Some(entries) = map.as_object() else { return false };
             if entries.iter().any(|(name, values)| {
                 name.is_empty()
@@ -5541,28 +5538,28 @@ fn valid_singbox_ip_address_text(address: &str) -> bool {
 }
 
 fn valid_singbox_ip_address_family(address: &str, ipv4: bool) -> bool {
-    if let Some((address, prefix)) = address.split_once('/') {
-        if address.contains('%') || prefix.parse::<u8>().is_err() {
-            return false;
+    match address.split_once('/') {
+        Some((address, prefix)) => {
+            if address.contains('%') {
+                return false;
+            }
+            let Ok(prefix) = prefix.parse::<u8>() else {
+                return false;
+            };
+            if ipv4 {
+                prefix <= 32 && address.parse::<std::net::Ipv4Addr>().is_ok()
+            } else {
+                prefix <= 128 && address.parse::<std::net::Ipv6Addr>().is_ok()
+            }
         }
-        let Ok(prefix) = prefix.parse::<u8>() else {
-            return false;
-        };
-        return if ipv4 {
-            prefix <= 32 && address.parse::<std::net::Ipv4Addr>().is_ok()
-        } else {
-            prefix <= 128 && address.parse::<std::net::Ipv6Addr>().is_ok()
-        };
-    }
-
-    if ipv4 {
-        address.parse::<std::net::Ipv4Addr>().is_ok()
-    } else {
-        let (address, zone) = address
-            .split_once('%')
-            .map_or((address, None), |(address, zone)| (address, Some(zone)));
-        zone.is_none_or(|zone| !zone.is_empty())
-            && address.parse::<std::net::Ipv6Addr>().is_ok()
+        None if ipv4 => address.parse::<std::net::Ipv4Addr>().is_ok(),
+        None => {
+            let (address, zone) = address
+                .split_once('%')
+                .map_or((address, None), |(address, zone)| (address, Some(zone)));
+            zone.is_none_or(|zone| !zone.is_empty())
+                && address.parse::<std::net::Ipv6Addr>().is_ok()
+        }
     }
 }
 
@@ -7089,26 +7086,24 @@ pub(super) fn valid_singbox_dns_profile_references(
             {
                 return false;
             }
-            if let Some(tls) = singbox_inbound_tls_options(inbound.get("tls")) {
-                if let Some(handshake) = tls
-                    .get("reality")
-                    .and_then(|reality| reality.get("handshake"))
+            if let Some(handshake) = singbox_inbound_tls_options(inbound.get("tls"))
+                .and_then(|tls| tls.get("reality"))
+                .and_then(|reality| reality.get("handshake"))
+            {
+                if let Some(detour) = handshake.get("detour").and_then(Value::as_str)
+                    && !detour.is_empty()
+                    && !outbound_tags.contains(detour)
                 {
-                    if let Some(detour) = handshake.get("detour").and_then(Value::as_str)
-                        && !detour.is_empty()
-                        && !outbound_tags.contains(detour)
-                    {
+                    return false;
+                }
+                if let Some(resolver) = handshake.get("domain_resolver")
+                    && !resolver.is_null()
+                {
+                    let Some(server) = singbox_domain_resolver_server(resolver) else {
                         return false;
-                    }
-                    if let Some(resolver) = handshake.get("domain_resolver")
-                        && !resolver.is_null()
-                    {
-                        let Some(server) = singbox_domain_resolver_server(resolver) else {
-                            return false;
-                        };
-                        if !server.is_empty() && !dns_server_tags.contains(server) {
-                            return false;
-                        }
+                    };
+                    if !server.is_empty() && !dns_server_tags.contains(server) {
+                        return false;
                     }
                 }
             }
