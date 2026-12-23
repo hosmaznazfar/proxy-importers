@@ -1639,6 +1639,64 @@ mod tests {
     }
 
     #[cfg(feature = "sing-box-core")]
+    fn assert_singbox_basic_inbound_schema(version: SingBoxVersion) {
+        let parse = |inbound: &str| {
+            let input = format!(r#"{{"inbounds":[{inbound}]}}"#);
+            parse_profile_detailed_with_singbox_version(&input, version)
+        };
+
+        for valid in [
+            r#"{"type":"direct","tag":"direct-fixture","listen":"127.0.0.1","listen_port":0,"routing_mark":null,"network":["tcp","udp"],"override_address":"192.0.2.10","override_port":null}"#,
+            r#"{"type":"redirect","tag":"redirect-fixture","listen":"0.0.0.0","listen_port":1234,"proxy_protocol":false}"#,
+            r#"{"type":"tproxy","tag":"tproxy-fixture","listen":"127.0.0.1","network":"udp","udp_mapping":null,"udp_filtering":null,"udp_nat_max":null}"#,
+            r#"{"type":"socks","tag":"socks-fixture","listen":"127.0.0.1","users":[{"username":"fixture-user","password":"fixture-password"}],"domain_resolver":null}"#,
+            r#"{"type":"socks","listen":null,"listen_port":null,"sniff":false,"sniff_override_destination":false,"sniff_timeout":"0s","domain_strategy":"as_is","udp_disable_domain_unmapping":false}"#,
+        ] {
+            assert!(
+                parse(valid).is_ok(),
+                "valid basic inbound must be accepted for {version:?}: {valid}"
+            );
+        }
+
+        for invalid in [
+            r#"{"type":"direct","unknown_option":true}"#,
+            r#"{"type":"redirect","network":"tcp"}"#,
+            r#"{"type":"tproxy","unknown_option":true}"#,
+            r#"{"type":"socks","unknown_option":true}"#,
+            r#"{"type":"direct","network":"icmp"}"#,
+            r#"{"type":"tproxy","network":["tcp","icmp"]}"#,
+            r#"{"type":"direct","listen_port":65536}"#,
+            r#"{"type":"direct","routing_mark":4294967296}"#,
+            r#"{"type":"direct","routing_mark":"not-a-mark"}"#,
+            r#"{"type":"direct","override_port":65536}"#,
+            r#"{"type":"tproxy","udp_mapping":"symmetric"}"#,
+            r#"{"type":"tproxy","udp_filtering":"symmetric"}"#,
+            r#"{"type":"tproxy","udp_nat_max":4294967296}"#,
+            r#"{"type":"socks","users":[{"username":42,"password":"secret"}]}"#,
+            r#"{"type":"socks","domain_resolver":{"server":42}}"#,
+            r#"{"type":"redirect","proxy_protocol":true}"#,
+            r#"{"type":"socks","sniff":true}"#,
+        ] {
+            assert!(
+                parse(invalid).is_err(),
+                "invalid basic inbound must be rejected for {version:?}: {invalid}"
+            );
+        }
+    }
+
+    #[cfg(all(feature = "sing-box-core", feature = "sing-box-1-14"))]
+    #[test]
+    fn singbox_114_basic_inbound_schemas_match_tagged_options() {
+        assert_singbox_basic_inbound_schema(SingBoxVersion::V1_14_10);
+    }
+
+    #[cfg(all(feature = "sing-box-core", feature = "sing-box-1-15"))]
+    #[test]
+    fn singbox_115_basic_inbound_schemas_match_tagged_options() {
+        assert_singbox_basic_inbound_schema(SingBoxVersion::V1_15_0Beta4);
+    }
+
+    #[cfg(feature = "sing-box-core")]
     #[test]
     fn singbox_route_only_profiles_are_archived_without_activation() {
         let input = r#"{
