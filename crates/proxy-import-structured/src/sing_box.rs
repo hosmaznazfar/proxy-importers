@@ -10963,6 +10963,20 @@ mod singbox_tls_schema_tests {
             );
         }
 
+        let v15 = SingBoxVersion::V1_15_0Beta4;
+        assert!(valid_singbox_inbound(
+            &serde_json::json!({
+                "type":"vmess",
+                "users":[{"uuid":"77777777-7777-4777-8777-777777777777","alterId":1}],
+                "transport":{"type":"ws","path":"/beta"}
+            }),
+            v15
+        ));
+        assert!(!valid_singbox_inbound(
+            &serde_json::json!({"type":"vmess","users":[{"uuid":"invalid"}]}),
+            v15
+        ));
+
         for invalid in [
             serde_json::json!({"type":"vmess"}),
             serde_json::json!({"type":"vmess","users":null}),
@@ -11029,6 +11043,25 @@ mod singbox_tls_schema_tests {
                 "valid Trojan rejected: {valid}"
             );
         }
+
+        let v15 = SingBoxVersion::V1_15_0Beta4;
+        assert!(valid_singbox_inbound(
+            &serde_json::json!({
+                "type":"trojan",
+                "users":[{"name":"beta-user","password":"beta-password"}],
+                "tls":{"enabled":true},
+                "fallback_for_alpn":{"h2":{"server":"h2.fixture.invalid","server_port":443}}
+            }),
+            v15
+        ));
+        assert!(!valid_singbox_inbound(
+            &serde_json::json!({
+                "type":"trojan",
+                "users":[{"name":"beta-user","password":"beta-password"}],
+                "fallback_for_alpn":{"h2":{"server":"h2.fixture.invalid","server_port":443}}
+            }),
+            v15
+        ));
 
         for invalid in [
             serde_json::json!({
