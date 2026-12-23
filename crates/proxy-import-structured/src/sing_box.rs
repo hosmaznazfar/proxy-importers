@@ -7870,7 +7870,8 @@ mod singbox_tls_schema_tests {
         let beta_protocol = serde_json::json!({"protocol":"wireguard"});
         assert!(!valid_singbox_dns_rule(&beta_protocol, v14, 0));
         assert!(valid_singbox_dns_rule(&beta_protocol, v15, 0));
-    } 
+    }
+
     #[test]
     fn singbox_route_rules_validate_matchers_logical_rules_and_actions() {
         let v14 = SingBoxVersion::V1_14_10;
@@ -7900,7 +7901,10 @@ mod singbox_tls_schema_tests {
             "action":"reject",
             "method":"default"
         });
-        assert!(valid_singbox_route_options(&serde_json::json!({"rules":[logical]}), v14));
+        assert!(valid_singbox_route_options(
+            &serde_json::json!({"rules":[logical]}),
+            v14
+        ));
 
         let route_options = serde_json::json!({
             "domain":"example.org",
@@ -7987,7 +7991,10 @@ mod singbox_tls_schema_tests {
             );
         }
 
-        assert!(valid_singbox_route_options(&serde_json::json!({"rules":null}), v14));
+        assert!(valid_singbox_route_options(
+            &serde_json::json!({"rules":null}),
+            v14
+        ));
         assert!(valid_singbox_route_options(&serde_json::json!({"rules":[]}), v14));
         assert!(!valid_singbox_route_options(&serde_json::json!({"rules":[null]}), v14));
         assert!(!valid_singbox_route_options(&serde_json::json!({"rules":{}}), v14));
