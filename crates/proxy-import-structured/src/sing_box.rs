@@ -6620,6 +6620,268 @@ fn valid_singbox_v2ray_transport(value: Option<&Value>) -> bool {
     }
 }
 
+fn valid_singbox_outbound_tls(value: Option<&Value>, version: SingBoxVersion) -> bool {
+    value.is_none_or(|tls| tls.is_null() || parse_singbox_tls(Some(tls), version).is_some())
+}
+
+fn valid_singbox_outbound_multiplex(value: Option<&Value>) -> bool {
+    let Some(multiplex) = value else {
+        return true;
+    };
+    if multiplex.is_null() {
+        return true;
+    }
+    let valid_brutal = multiplex.get("brutal").is_none_or(|brutal| {
+        if brutal.is_null() {
+            return true;
+        }
+        if !has_only_keys(brutal, &["enabled", "up_mbps", "down_mbps"])
+            || !optional_bool(brutal.get("enabled"))
+            || !["up_mbps", "down_mbps"].iter().all(|key| {
+                brutal
+                    .get(*key)
+                    .is_none_or(|speed| speed.is_null() || speed.as_i64().is_some())
+            })
+        {
+            return false;
+        }
+        if brutal.get("enabled").and_then(Value::as_bool) != Some(true) {
+            return true;
+        }
+        ["up_mbps", "down_mbps"].iter().all(|key| {
+            brutal.get(*key).and_then(Value::as_i64).is_some_and(|speed| {
+                speed > 0 && speed <= i64::MAX / 125_000
+            })
+        })
+    });
+    has_only_keys(
+        multiplex,
+        &[
+            "enabled",
+            "protocol",
+            "max_connections",
+            "min_streams",
+            "max_streams",
+            "padding",
+            "brutal",
+        ],
+    ) && optional_bool(multiplex.get("enabled"))
+        && valid_singbox_tls_enum(multiplex.get("protocol"), &["", "h2mux", "smux", "yamux"])
+        && ["max_connections", "min_streams", "max_streams"]
+            .iter()
+            .all(|key| {
+                multiplex
+                    .get(*key)
+                    .is_none_or(|number| number.is_null() || number.as_i64().is_some())
+            })
+        && optional_bool(multiplex.get("padding"))
+        && valid_brutal
+}
+
+fn valid_singbox_udp_over_tcp(value: Option<&Value>) -> bool {
+    let Some(options) = value else {
+        return true;
+    };
+    if options.is_null() || options.as_bool().is_some() {
+        return true;
+    }
+    has_only_keys(options, &["enabled", "version"])
+        && optional_bool(options.get("enabled"))
+        && options.get("version").is_none_or(|version| {
+            version.is_null() || version.as_u64().is_some_and(|version| version <= 2)
+        })
+}
+
+fn valid_singbox_outbound_server(value: &Value) -> bool {
+    value
+        .get("server")
+        .and_then(Value::as_str)
+        .is_some_and(valid_singbox_server)
+        && value
+            .get("server_port")
+            .and_then(Value::as_u64)
+            .is_some_and(|port| port > 0 && port <= u16::MAX as u64)
+}
+
+fn valid_singbox_outbound_transport(
+    value: Option<&Value>,
+    tls_enabled: bool,
+) -> bool {
+    valid_singbox_v2ray_transport(value)
+        && value
+            .and_then(|transport| transport.get("type"))
+            .and_then(Value::as_str)
+            .is_none_or(|kind| kind != "quic" || tls_enabled)
+}
+
+fn valid_singbox_core_proxy_outbound(value: &Value, version: SingBoxVersion) -> bool {
+    const DIALER_FIELDS: &[&str] = &[
+        "detour",
+        "bind_interface",
+        "inet4_bind_address",
+        "inet6_bind_address",
+        "bind_address_no_port",
+        "protect_path",
+        "routing_mark",
+        "reuse_addr",
+        "netns",
+        "connect_timeout",
+        "tcp_fast_open",
+        "tcp_multi_path",
+        "disable_tcp_keep_alive",
+        "tcp_keep_alive",
+        "tcp_keep_alive_interval",
+        "udp_fragment",
+        "domain_resolver",
+        "network_strategy",
+        "network_type",
+        "fallback_network_type",
+        "fallback_delay",
+        "domain_strategy",
+    ];
+    let kind = value.get("type").and_then(Value::as_str).unwrap_or("");
+    match kind {
+        "vless" => {
+            let mut allowed = vec![
+                "type", "tag", "server", "server_port", "uuid", "flow", "network", "tls",
+                "multiplex", "transport", "packet_encoding",
+            ];
+            allowed.extend_from_slice(DIALER_FIELDS);
+            let flow = value.get("flow").and_then(Value::as_str).unwrap_or("");
+            let tls_enabled = value
+                .get("tls")
+                .and_then(|tls| tls.get("enabled"))
+                .and_then(Value::as_bool)
+                == Some(true);
+            has_only_keys(value, &allowed)
+                && valid_singbox_outbound_server(value)
+                && value.get("uuid").and_then(Value::as_str).is_some_and(|uuid| !uuid.is_empty())
+                && optional_string(value.get("flow"))
+                && matches!(flow, "" | "xtls-rprx-vision")
+                && valid_singbox_network_list(value.get("network"))
+                && valid_singbox_outbound_tls(value.get("tls"), version)
+                && valid_singbox_outbound_multiplex(value.get("multiplex"))
+                && valid_singbox_outbound_transport(value.get("transport"), tls_enabled)
+                && value.get("packet_encoding").is_none_or(|encoding| {
+                    encoding.is_null()
+                        || encoding.as_str().is_some_and(|encoding| {
+                            matches!(encoding, "" | "packetaddr" | "xudp")
+                        })
+                })
+                && (flow != "xtls-rprx-vision"
+                    || (tls_enabled && value.get("transport").is_none_or(Value::is_null)))
+        }
+        "vmess" => {
+            let mut allowed = vec![
+                "type", "tag", "server", "server_port", "uuid", "security", "alter_id",
+                "global_padding", "authenticated_length", "network", "tls", "packet_encoding",
+                "multiplex", "transport",
+            ];
+            allowed.extend_from_slice(DIALER_FIELDS);
+            let tls_enabled = value
+                .get("tls")
+                .and_then(|tls| tls.get("enabled"))
+                .and_then(Value::as_bool)
+                == Some(true);
+            has_only_keys(value, &allowed)
+                && valid_singbox_outbound_server(value)
+                && value.get("uuid").and_then(Value::as_str).is_some_and(|uuid| !uuid.is_empty())
+                && valid_singbox_tls_enum(
+                    value.get("security"),
+                    &["", "auto", "none", "zero", "aes-128-cfb", "aes-128-gcm", "chacha20-poly1305"],
+                )
+                && value.get("alter_id").is_none_or(|alter_id| {
+                    alter_id.is_null() || alter_id.as_i64().is_some()
+                })
+                && optional_bool(value.get("global_padding"))
+                && optional_bool(value.get("authenticated_length"))
+                && valid_singbox_network_list(value.get("network"))
+                && valid_singbox_outbound_tls(value.get("tls"), version)
+                && value.get("packet_encoding").is_none_or(|encoding| {
+                    encoding.is_null()
+                        || encoding.as_str().is_some_and(|encoding| {
+                            matches!(encoding, "" | "packetaddr" | "xudp")
+                        })
+                })
+                && valid_singbox_outbound_multiplex(value.get("multiplex"))
+                && valid_singbox_outbound_transport(value.get("transport"), tls_enabled)
+        }
+        "trojan" => {
+            let mut allowed = vec![
+                "type", "tag", "server", "server_port", "password", "network", "tls",
+                "multiplex", "transport",
+            ];
+            allowed.extend_from_slice(DIALER_FIELDS);
+            let tls_enabled = value
+                .get("tls")
+                .and_then(|tls| tls.get("enabled"))
+                .and_then(Value::as_bool)
+                == Some(true);
+            has_only_keys(value, &allowed)
+                && valid_singbox_outbound_server(value)
+                && value.get("password").is_some_and(Value::is_string)
+                && valid_singbox_network_list(value.get("network"))
+                && valid_singbox_outbound_tls(value.get("tls"), version)
+                && valid_singbox_outbound_multiplex(value.get("multiplex"))
+                && valid_singbox_outbound_transport(value.get("transport"), tls_enabled)
+        }
+        "shadowsocks" => {
+            let mut allowed = vec![
+                "type", "tag", "server", "server_port", "method", "password", "plugin",
+                "plugin_opts", "network", "udp_over_tcp", "multiplex",
+            ];
+            allowed.extend_from_slice(DIALER_FIELDS);
+            let methods = [
+                "none",
+                "aes-128-gcm",
+                "aes-192-gcm",
+                "aes-256-gcm",
+                "chacha20-ietf-poly1305",
+                "xchacha20-ietf-poly1305",
+                "2022-blake3-aes-128-gcm",
+                "2022-blake3-aes-256-gcm",
+                "2022-blake3-chacha20-poly1305",
+                "aes-128-ctr",
+                "aes-192-ctr",
+                "aes-256-ctr",
+                "aes-128-cfb",
+                "aes-192-cfb",
+                "aes-256-cfb",
+                "rc4-md5",
+                "chacha20-ietf",
+                "xchacha20",
+            ];
+            let method = value.get("method").and_then(Value::as_str).unwrap_or("");
+            let key_length = match method {
+                "2022-blake3-aes-128-gcm" => 16,
+                "2022-blake3-aes-256-gcm" | "2022-blake3-chacha20-poly1305" => 32,
+                _ => 0,
+            };
+            let password_valid = if method == "none" {
+                true
+            } else if key_length > 0 {
+                valid_singbox_shadowsocks_2022_password(value.get("password"), key_length)
+            } else {
+                value
+                    .get("password")
+                    .and_then(Value::as_str)
+                    .is_some_and(|password| !password.is_empty())
+            };
+            has_only_keys(value, &allowed)
+                && valid_singbox_outbound_server(value)
+                && methods.contains(&method)
+                && optional_string(value.get("password"))
+                && password_valid
+                && optional_string(value.get("plugin"))
+                && optional_string(value.get("plugin_opts"))
+                && valid_singbox_network_list(value.get("network"))
+                && valid_singbox_udp_over_tcp(value.get("udp_over_tcp"))
+                && valid_singbox_outbound_multiplex(value.get("multiplex"))
+        }
+        _ => true,
+    }
+}
+
 fn valid_singbox_inbound_tls_container(value: Option<&Value>, version: SingBoxVersion) -> bool {
     // InboundTLSOptionsContainer embeds InboundTLSOptions directly; the
     // "tls" field is the options object, not another { "tls": ... } wrapper.
@@ -7664,6 +7926,11 @@ pub(super) fn parse_singbox_with_version(v: &Value, version: SingBoxVersion) -> 
     // Keep this admission list aligned with the pinned sing-box outbound
     // registry and the standalone ProxyNode mapping. Endpoint-only, removed
     // stub, overlay, and importer-only aliases must not become proxy nodes.
+    if matches!(kind, "vless" | "vmess" | "trojan" | "shadowsocks")
+        && !valid_singbox_core_proxy_outbound(v, version)
+    {
+        return None;
+    }
     if !matches!(
         kind,
         "vless"
@@ -9842,6 +10109,11 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
             if kind == "tailcat"
                 && version == SingBoxVersion::V1_15_0Beta4
                 && !valid_singbox_tailcat_outbound(outbound, version)
+            {
+                return false;
+            }
+            if matches!(kind, "vless" | "vmess" | "trojan" | "shadowsocks")
+                && !valid_singbox_core_proxy_outbound(outbound, version)
             {
                 return false;
             }
