@@ -5780,8 +5780,8 @@ fn valid_singbox_route_rule_references(
                     outbound_tags,
                     dns_server_tags,
                     rule_set_tags,
-                    preferred_by_tags,,
-                    false
+                    preferred_by_tags,
+                    false,
                 )
             })
         })
