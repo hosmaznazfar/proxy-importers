@@ -3934,11 +3934,10 @@ fn valid_singbox_dns_transport(value: &Value, version: SingBoxVersion) -> bool {
     let mut remote_keys = vec!["type", "tag", "server", "server_port"];
     remote_keys.extend(dial_keys);
     let valid_remote = || {
-        has_only_keys(value, &remote_keys)
-            && value
-                .get("server")
-                .and_then(Value::as_str)
-                .is_some_and(valid_singbox_server)
+        value
+            .get("server")
+            .and_then(Value::as_str)
+            .is_some_and(valid_singbox_server)
             && value.get("server_port").is_none_or(|port| {
                 port.as_u64().is_some_and(|port| port <= u16::MAX as u64)
             })
@@ -3946,7 +3945,7 @@ fn valid_singbox_dns_transport(value: &Value, version: SingBoxVersion) -> bool {
             && valid_singbox_versioned_bind_addresses(value, version)
     };
     match kind {
-        "tcp" | "udp" => valid_remote(),
+        "tcp" | "udp" => has_only_keys(value, &remote_keys) && valid_remote(),
         "tls" => {
             let mut allowed = remote_keys.clone();
             allowed.push("tls");
