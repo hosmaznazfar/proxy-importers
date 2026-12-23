@@ -7571,7 +7571,12 @@ fn valid_singbox_required_auth_users(value: Option<&Value>) -> bool {
     let Some(users) = value.and_then(Value::as_array) else {
         return false;
     };
-    !users.is_empty() && valid_singbox_auth_users(value)
+    !users.is_empty()
+        && users.iter().all(|user| {
+            has_only_keys(user, &["username", "password"])
+                && user.get("username").is_some_and(Value::is_string)
+                && user.get("password").is_some_and(Value::is_string)
+        })
 }
 
 fn valid_singbox_naive_inbound(value: &Value, version: SingBoxVersion) -> bool {
