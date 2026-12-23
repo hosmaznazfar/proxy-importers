@@ -9694,13 +9694,13 @@ mod singbox_tls_schema_tests {
                 {"type":"tun","tag":"tun-in","netns":"fixture-ns","route_address_set":["geo-rules"]},
                 {
                     "type":"cloudflared","tag":"cloud-in",
-                    "control_dialer":{"detour":"proxy-out","domain_resolver":"local-dns","netns":"fixture-ns"},
+                    "control_dialer":{"detour":{"tag":"proxy-out"},"domain_resolver":"local-dns","netns":"fixture-ns"},
                     "tunnel_dialer":{"detour":"proxy-out"}
                 },
                 {
                     "type":"tailcat","tag":"tail-in",
                     "private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
-                    "detour":"proxy-out",
+                    "detour":{"tag":"proxy-out"},
                     "domain_resolver":"local-dns",
                     "netns":"fixture-ns",
                     "http_client":"derp-http",
