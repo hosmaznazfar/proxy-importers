@@ -4119,25 +4119,34 @@ fn valid_singbox_dns_rule(value: &Value, version: SingBoxVersion, depth: usize) 
             "network_is_constrained", "rule_set_ip_cidr_match_source", "ip_is_private",
             "ip_accept_any", "invert"].iter().any(|key| !optional_bool(value.get(*key)))
         || value.get("ip_version").is_some_and(|v| !matches!(v.as_u64(), Some(4 | 6)))
-        || value.get("user_id").is_some_and(|v| v.as_i64().is_none_or(|n| n < 0 || n > i32::MAX as i64))
+        || value.get("user_id").is_some_and(|v| v.as_i64().is_none_or(|n| n < i32::MIN as i64 || n > i32::MAX as i64))
         || ["source_port", "port"].iter().any(|key| value.get(*key).is_some_and(|v| {
             let valid = |item: &Value| item.as_u64().is_some_and(|n| n <= u16::MAX as u64);
             if let Some(items) = v.as_array() { items.iter().all(valid) } else { valid(v) } == false
         }))
         || value.get("network").is_some_and(|v| !valid_singbox_string_enum_list(v, &["tcp", "udp"]))
         || value.get("protocol").is_some_and(|v| !valid_singbox_string_enum_list(v,
-            &["tls", "http", "quic", "dns", "stun", "bittorrent", "dtls", "ssh", "rdp", "ntp",
-              "wireguard", "tailscale-disco"]))
+            if version == SingBoxVersion::V1_15_0Beta4 {
+                &["tls", "http", "quic", "dns", "stun", "bittorrent", "dtls", "ssh", "rdp", "ntp", "wireguard", "tailscale-disco"]
+            } else {
+                &["tls", "http", "quic", "dns", "stun", "bittorrent", "dtls", "ssh", "rdp", "ntp"]
+            }))
         || value.get("network_type").is_some_and(|v| !valid_singbox_string_enum_list(v,
             &["wifi", "cellular", "ethernet", "other", "unknown"]))
         || value.get("clash_mode").is_some_and(|v| !v.is_string())
         || value.get("match_response").is_some_and(|v| {
             !v.is_boolean() && v.as_str().is_none_or(str::is_empty)
         })
-        || value.get("response_rcode").is_some_and(|v| !valid_singbox_string_enum(v,
-            &["NOERROR", "FORMERR", "SERVFAIL", "NXDOMAIN", "NOTIMP", "REFUSED"]))
-        || ["query_client_subnet", "default_interface_address", "ip_cidr"].iter().any(|key| {
+        || value.get("response_rcode").is_some_and(|v| {
+            !v.is_i64() && !valid_singbox_string_enum(v,
+                &["NOERROR", "FORMERR", "SERVFAIL", "NXDOMAIN", "NOTIMP", "REFUSED"])
+        })
+        || ["query_client_subnet", "default_interface_address"].iter().any(|key| {
             value.get(*key).is_some_and(|v| !valid_singbox_prefix_list(v))
+        })
+        || value.get("ip_cidr").is_some_and(|v| {
+            if version == SingBoxVersion::V1_15_0Beta4 { !valid_singbox_prefix_list(v) }
+            else { !valid_singbox_listable_strings(Some(v)) }
         })
         || (version == SingBoxVersion::V1_14_10
             && value.get("source_ip_cidr").is_some_and(|v| !valid_singbox_listable_strings(Some(v))))
@@ -5808,5 +5817,63 @@ mod singbox_tls_schema_tests {
             &transport,
             SingBoxVersion::V1_15_0Beta4
         ));
+    }
+
+    #[test]
+    fn singbox_dns_rules_validate_matchers_logical_rules_and_actions() {
+        let v14 = SingBoxVersion::V1_14_10;
+        let v15 = SingBoxVersion::V1_15_0Beta4;
+        let base = serde_json::json!({
+            "domain_suffix": ["example.org", "fixture.invalid"],
+            "query_type": ["A", "AAAA"], "query_dnssec": true,
+            "source_ip_cidr": ["192.0.2.0/24"], "ip_cidr": "198.51.100.0/24",
+            "match_response": "prior-response", "action": "route", "server": "dns-local",
+            "timeout": "2s", "disable_optimistic_cache": true
+        });
+        assert!(valid_singbox_dns_rule(&base, v14, 0));
+        assert!(valid_singbox_dns_rule(&base, v15, 0));
+        let logical = serde_json::json!({
+            "type":"logical","mode":"and","rules":[
+                {"domain_suffix":"example.org"},{"query_type":"A","ip_version":4}
+            ]
+        });
+        assert!(valid_singbox_dns_rule(&logical, v14, 0));
+        for action in [
+            serde_json::json!({"action":"route","server":"dns","race":true,"match_response":true}),
+            serde_json::json!({"action":"evaluate","server":"dns","tag":"evaluated","speculative":true}),
+            serde_json::json!({"action":"respond","race":true}),
+            serde_json::json!({"action":"route-options","disable_cache":true}),
+            serde_json::json!({"action":"reject","method":"drop"}),
+            serde_json::json!({"action":"predefined","rcode":"NXDOMAIN","answer":"fixture.invalid. 60 IN A 192.0.2.1"})
+        ] {
+            let mut rule = serde_json::json!({"domain":"fixture.invalid"});
+            for (key, value) in action.as_object().unwrap() { rule[key] = value.clone(); }
+            assert!(valid_singbox_dns_rule(&rule, v14, 0), "valid action rejected: {rule}");
+        }
+        for invalid in [
+            serde_json::json!({"type":"logical","mode":"xor","rules":[{"domain":"x"}]}),
+            serde_json::json!({"type":"logical","mode":"and","rules":[]}),
+            serde_json::json!({"action":"unknown"}),
+            serde_json::json!({"action":"reject","method":"drop","no_drop":true}),
+            serde_json::json!({"action":"route","race":true,"speculative":true}),
+            serde_json::json!({"action":"route","timeout":"tomorrow"}),
+            serde_json::json!({"ip_version":7}), serde_json::json!({"port":65536}),
+            serde_json::json!({"match_response":""})
+        ] {
+            assert!(!valid_singbox_dns_rule(&invalid, v14, 0), "invalid rule accepted: {invalid}");
+        }
+        let beta_fields = serde_json::json!({
+            "gateway_mac_address":"00:11:22:33:44:55",
+            "dns_server_address":{"eth0":["192.0.2.53/32"]},
+            "dns_search_domain":{"eth0":["example.org"]}
+        });
+        assert!(!valid_singbox_dns_rule(&beta_fields, v14, 0));
+        assert!(valid_singbox_dns_rule(&beta_fields, v15, 0));
+        let beta_cidr = serde_json::json!({"source_ip_cidr":"192.0.2.0/24"});
+        assert!(!valid_singbox_dns_rule(&beta_cidr, v14, 0));
+        assert!(valid_singbox_dns_rule(&beta_cidr, v15, 0));
+        let beta_protocol = serde_json::json!({"protocol":"wireguard"});
+        assert!(!valid_singbox_dns_rule(&beta_protocol, v14, 0));
+        assert!(valid_singbox_dns_rule(&beta_protocol, v15, 0));
     }
 }
