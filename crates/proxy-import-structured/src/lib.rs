@@ -4069,6 +4069,22 @@ mod tests {
         ));
     }
 
+    #[cfg(all(feature = "sing-box-1-14", feature = "sing-box-1-15"))]
+    #[test]
+    fn versioned_singbox_importers_have_distinct_registry_ids() {
+        let stable = SingBoxJsonImporter::new(SingBoxVersion::V1_14_10);
+        let beta = SingBoxJsonImporter::new(SingBoxVersion::V1_15_0Beta4);
+        assert_eq!(stable.metadata().id, "sing-box-json-v1-14");
+        assert_eq!(beta.metadata().id, "sing-box-json-v1-15");
+
+        let input = ImportInput {
+            name: Some("sing-box.json"),
+            bytes: br#"{"outbounds":[{"type":"vless","server":"registry.fixture.invalid","server_port":443,"uuid":"synthetic"}]}"#,
+        };
+        assert_eq!(stable.detect(&input).importer_id, "sing-box-json-v1-14");
+        assert_eq!(beta.detect(&input).importer_id, "sing-box-json-v1-15");
+    }
+
     #[cfg(feature = "sing-box-1-15")]
     #[test]
     fn versioned_singbox_importer_builds_document_with_beta_schema() {
