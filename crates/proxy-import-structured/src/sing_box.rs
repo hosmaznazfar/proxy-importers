@@ -4613,7 +4613,7 @@ pub(super) fn valid_singbox_dns_options(value: &Value, version: SingBoxVersion) 
     {
         return false;
     }
-    if let Some(servers) = value.get("servers") {
+    if let Some(servers) = value.get("servers").filter(|servers| !servers.is_null()) {
         let Some(servers) = servers.as_array() else {
             return false;
         };
@@ -4626,10 +4626,11 @@ pub(super) fn valid_singbox_dns_options(value: &Value, version: SingBoxVersion) 
         }
     }
     let rules_valid = value.get("rules").is_none_or(|rules| {
-        rules.as_array().is_some_and(|rules| {
-            rules.len() <= 4096
-                && rules.iter().all(|rule| valid_singbox_dns_rule(rule, version, 0))
-        })
+        rules.is_null()
+            || rules.as_array().is_some_and(|rules| {
+                rules.len() <= 4096
+                    && rules.iter().all(|rule| valid_singbox_dns_rule(rule, version, 0))
+            })
     });
     rules_valid && valid_singbox_dns_references(value)
 }
