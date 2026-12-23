@@ -419,6 +419,9 @@ fn valid_singbox_domain_resolver(value: Option<&Value>) -> bool {
 
 fn valid_singbox_network_type(value: Option<&Value>) -> bool {
     value.is_none_or(|value| {
+        if value.is_null() {
+            return true;
+        }
         let valid = |item: &Value| {
             item.as_str()
                 .is_some_and(|kind| ["wifi", "cellular", "ethernet", "other"].contains(&kind))
@@ -495,6 +498,18 @@ fn valid_singbox_dial_fields(value: &Value) -> bool {
     ["detour", "bind_interface", "protect_path", "netns"]
         .iter()
         .all(|key| optional_string(value.get(*key)))
+        && value.get("inet4_bind_address").is_none_or(|address| {
+            address.is_null()
+                || address
+                    .as_str()
+                    .is_some_and(|address| address.parse::<std::net::Ipv4Addr>().is_ok())
+        })
+        && value.get("inet6_bind_address").is_none_or(|address| {
+            address.is_null()
+                || address
+                    .as_str()
+                    .is_some_and(|address| address.parse::<std::net::Ipv6Addr>().is_ok())
+        })
         && [
             "bind_address_no_port",
             "reuse_addr",
@@ -9092,6 +9107,29 @@ mod singbox_tls_schema_tests {
                 "invalid HTTP inbound accepted: {invalid}"
             );
         }
+    }
+
+    #[test]
+    fn singbox_dialer_network_and_bind_address_fields_validate() {
+        assert!(valid_singbox_dial_fields(&serde_json::json!({
+            "network_strategy":"fallback",
+            "network_type":["wifi","cellular"],
+            "fallback_network_type":"ethernet",
+            "inet4_bind_address":"192.0.2.10",
+            "inet6_bind_address":"2001:db8::10"
+        })));
+        assert!(valid_singbox_dial_fields(&serde_json::json!({
+            "network_strategy":null,
+            "network_type":null,
+            "fallback_network_type":null,
+            "inet4_bind_address":null,
+            "inet6_bind_address":null,
+            "domain_resolver":null
+        })));
+        assert!(!valid_singbox_dial_fields(&serde_json::json!({"network_strategy":"parallel"})));
+        assert!(!valid_singbox_dial_fields(&serde_json::json!({"network_type":["wifi","satellite"]})));
+        assert!(!valid_singbox_dial_fields(&serde_json::json!({"inet4_bind_address":"2001:db8::10"})));
+        assert!(!valid_singbox_dial_fields(&serde_json::json!({"inet6_bind_address":"192.0.2.10"})));
     }
 
     #[test]
