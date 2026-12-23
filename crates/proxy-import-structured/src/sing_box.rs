@@ -11434,6 +11434,127 @@ mod singbox_tls_schema_tests {
     }
 
     #[test]
+    fn singbox_shadowtls_inbound_versions_and_handshakes_validate() {
+        let v14 = SingBoxVersion::V1_14_10;
+        let v15 = SingBoxVersion::V1_15_0Beta4;
+
+        for valid in [
+            serde_json::json!({
+                "type":"shadowtls",
+                "handshake":{"server":"handshake.fixture.invalid","server_port":443}
+            }),
+            serde_json::json!({
+                "type":"shadowtls",
+                "version":2,
+                "password":"shadowtls-v2-secret",
+                "handshake":{"server":"handshake.fixture.invalid","server_port":443},
+                "handshake_for_server_name":{
+                    "example.fixture.invalid":{"server":"sni.fixture.invalid","server_port":443}
+                }
+            }),
+            serde_json::json!({
+                "type":"shadowtls",
+                "version":3,
+                "users":[{"name":"alice","password":"shadowtls-v3-secret"}],
+                "handshake":{"server":"handshake.fixture.invalid","server_port":443},
+                "strict_mode":true,
+                "wildcard_sni":"authed"
+            }),
+            serde_json::json!({
+                "type":"shadowtls",
+                "version":3,
+                "users":[{"name":"wildcard","password":"secret"}],
+                "handshake":{},
+                "wildcard_sni":"all"
+            }),
+        ] {
+            assert!(valid_singbox_inbound(&valid, v14), "valid ShadowTLS rejected: {valid}");
+            assert!(valid_singbox_inbound(&valid, v15), "valid ShadowTLS rejected on beta track: {valid}");
+        }
+
+        for invalid in [
+            serde_json::json!({"type":"shadowtls"}),
+            serde_json::json!({"type":"shadowtls","version":0,"handshake":{"server":"host.invalid","server_port":443}}),
+            serde_json::json!({"type":"shadowtls","version":4,"handshake":{"server":"host.invalid","server_port":443}}),
+            serde_json::json!({
+                "type":"shadowtls",
+                "version":1,
+                "password":"not-available-in-v1",
+                "handshake":{"server":"host.invalid","server_port":443}
+            }),
+            serde_json::json!({
+                "type":"shadowtls",
+                "version":2,
+                "handshake":{"server":"host.invalid","server_port":443}
+            }),
+            serde_json::json!({
+                "type":"shadowtls",
+                "version":2,
+                "password":"v2-secret",
+                "users":[{"name":"not-v2","password":"secret"}],
+                "handshake":{"server":"host.invalid","server_port":443}
+            }),
+            serde_json::json!({
+                "type":"shadowtls",
+                "version":3,
+                "users":[],
+                "handshake":{"server":"host.invalid","server_port":443}
+            }),
+            serde_json::json!({
+                "type":"shadowtls",
+                "version":3,
+                "password":"not-available-in-v3",
+                "users":[{"name":"alice","password":"secret"}],
+                "handshake":{"server":"host.invalid","server_port":443}
+            }),
+            serde_json::json!({
+                "type":"shadowtls",
+                "version":3,
+                "users":[{"name":"alice"}],
+                "handshake":{"server":"host.invalid","server_port":443}
+            }),
+            serde_json::json!({
+                "type":"shadowtls",
+                "version":3,
+                "users":[{"name":"alice","password":"secret"}],
+                "handshake":{"server":"host.invalid","server_port":443},
+                "wildcard_sni":"invalid"
+            }),
+            serde_json::json!({
+                "type":"shadowtls",
+                "version":3,
+                "users":[{"name":"alice","password":"secret"}],
+                "handshake":{"server":"host.invalid","server_port":443},
+                "strict_mode":"yes"
+            }),
+            serde_json::json!({
+                "type":"shadowtls",
+                "version":3,
+                "users":[{"name":"alice","password":"secret"}],
+                "handshake":{"server":"host.invalid","server_port":0}
+            }),
+            serde_json::json!({
+                "type":"shadowtls",
+                "version":2,
+                "password":"v2-secret",
+                "handshake":{"server":"host.invalid","server_port":443},
+                "handshake_for_server_name":{
+                    "example.fixture.invalid":{"server":"missing-port.fixture.invalid"}
+                }
+            }),
+            serde_json::json!({
+                "type":"shadowtls",
+                "version":1,
+                "handshake":{"server":"host.invalid","server_port":443},
+                "strict_mode":true
+            }),
+        ] {
+            assert!(!valid_singbox_inbound(&invalid, v14), "invalid ShadowTLS accepted: {invalid}");
+            assert!(!valid_singbox_inbound(&invalid, v15), "invalid ShadowTLS accepted on beta track: {invalid}");
+        }
+    }
+
+    #[test]
     fn singbox_vless_anytls_and_naive_inbound_schemas_validate() {
         let v14 = SingBoxVersion::V1_14_10;
         let v15 = SingBoxVersion::V1_15_0Beta4;
