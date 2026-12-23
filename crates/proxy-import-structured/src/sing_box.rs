@@ -7358,7 +7358,7 @@ fn singbox_inbound_tls_options(value: Option<&Value>) -> Option<&Value> {
     }
 }
 
-fn singbox_vmess_uuid_bytes(value: &str) -> Option<[u8; 16]> {
+fn singbox_uuid_bytes(value: &str) -> Option<[u8; 16]> {
     let value = value.strip_prefix("urn:uuid:").unwrap_or(value);
     let value = if value.starts_with('{') && value.ends_with('}') {
         &value[1..value.len().checked_sub(1)?]
@@ -7399,7 +7399,7 @@ fn valid_singbox_vmess_users(value: Option<&Value>) -> bool {
             return false;
         }
         let Some(uuid) = user.get("uuid").and_then(Value::as_str)
-            .and_then(singbox_vmess_uuid_bytes)
+            .and_then(singbox_uuid_bytes)
         else {
             return false;
         };
@@ -7503,6 +7503,164 @@ fn valid_singbox_trojan_inbound(value: &Value, version: SingBoxVersion) -> bool 
         .and_then(Value::as_bool)
         == Some(true);
     fallback_for_alpn_count == 0 || tls_enabled
+}
+
+fn valid_singbox_vless_users(value: Option<&Value>) -> bool {
+    let Some(users) = value.and_then(Value::as_array) else {
+        return false;
+    };
+    if users.is_empty() {
+        return false;
+    }
+    let mut user_ids = std::collections::HashSet::new();
+    users.iter().all(|user| {
+        if !has_only_keys(user, &["name", "uuid", "flow"])
+            || !optional_string(user.get("name"))
+            || !optional_string(user.get("flow"))
+            || !user
+                .get("flow")
+                .and_then(Value::as_str)
+                .is_none_or(|flow| matches!(flow, "" | "xtls-rprx-vision"))
+        {
+            return false;
+        }
+        let Some(uuid) = user
+            .get("uuid")
+            .and_then(Value::as_str)
+            .and_then(singbox_uuid_bytes)
+        else {
+            return false;
+        };
+        user_ids.insert(uuid)
+    })
+}
+
+fn valid_singbox_vless_inbound(value: &Value, version: SingBoxVersion) -> bool {
+    if !valid_singbox_inbound_keys(value, &["users", "tls", "multiplex", "transport"])
+        || !valid_singbox_vless_users(value.get("users"))
+        || !valid_singbox_inbound_tls_container(value.get("tls"), version)
+        || !valid_singbox_inbound_multiplex(value.get("multiplex"))
+        || !valid_singbox_v2ray_transport(value.get("transport"))
+    {
+        return false;
+    }
+    let has_vision_flow = value
+        .get("users")
+        .and_then(Value::as_array)
+        .is_some_and(|users| {
+            users.iter().any(|user| {
+                user.get("flow").and_then(Value::as_str) == Some("xtls-rprx-vision")
+            })
+        });
+    let tls_enabled = singbox_inbound_tls_options(value.get("tls"))
+        .and_then(|tls| tls.get("enabled"))
+        .and_then(Value::as_bool)
+        == Some(true);
+    !has_vision_flow
+        || (tls_enabled && value.get("transport").is_none_or(Value::is_null))
+}
+
+fn valid_singbox_required_auth_users(value: Option<&Value>) -> bool {
+    value
+        .and_then(Value::as_array)
+        .is_some_and(|users| !users.is_empty() && valid_singbox_auth_users(Some(value.unwrap())))
+}
+
+fn valid_singbox_naive_inbound(value: &Value, version: SingBoxVersion) -> bool {
+    if !valid_singbox_inbound_keys(
+        value,
+        &["users", "network", "quic_congestion_control", "tls"],
+    ) || !valid_singbox_required_auth_users(value.get("users"))
+        || !valid_singbox_network_list(value.get("network"))
+        || !valid_singbox_tls_enum(
+            value.get("quic_congestion_control"),
+            &["", "bbr", "cubic", "reno"],
+        )
+        || !valid_singbox_inbound_tls_container(value.get("tls"), version)
+    {
+        return false;
+    }
+    let uses_udp = match value.get("network") {
+        None | Some(Value::Null) => true,
+        Some(Value::String(network)) => network.is_empty() || network == "udp",
+        Some(Value::Array(networks)) => {
+            networks.is_empty()
+                || networks
+                    .iter()
+                    .any(|network| network.as_str() == Some("udp"))
+        }
+        _ => false,
+    };
+    !uses_udp
+        || singbox_inbound_tls_options(value.get("tls"))
+            .and_then(|tls| tls.get("enabled"))
+            .and_then(Value::as_bool)
+            == Some(true)
+}
+
+fn valid_singbox_anytls_users(value: Option<&Value>) -> bool {
+    let Some(users) = value.and_then(Value::as_array) else {
+        return false;
+    };
+    if users.is_empty() {
+        return false;
+    }
+    let mut passwords = std::collections::HashSet::new();
+    users.iter().all(|user| {
+        if !has_only_keys(user, &["name", "password"])
+            || !optional_string(user.get("name"))
+            || !optional_string(user.get("password"))
+        {
+            return false;
+        }
+        let password = user
+            .get("password")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        passwords.insert(password.to_owned())
+    })
+}
+
+fn valid_singbox_anytls_padding_scheme(value: Option<&Value>) -> bool {
+    let Some(value) = value else {
+        return true;
+    };
+    if value.is_null() {
+        return true;
+    }
+    let lines = match value {
+        Value::String(value) => value.split('\n').collect::<Vec<_>>(),
+        Value::Array(values) if values.iter().all(Value::is_string) => values
+            .iter()
+            .filter_map(Value::as_str)
+            .flat_map(str::split)
+            .collect::<Vec<_>>(),
+        _ => return false,
+    };
+    let raw_is_empty = match value {
+        Value::String(value) => value.is_empty(),
+        Value::Array(values) => values.iter().all(|line| line.as_str() == Some("")),
+        _ => false,
+    };
+    if raw_is_empty {
+        return true;
+    }
+    let mut stop = None;
+    for line in lines {
+        if let Some((key, value)) = line.split_once('=')
+            && key == "stop"
+        {
+            stop = Some(value);
+        }
+    }
+    stop.is_some_and(|value| value.parse::<i64>().is_ok())
+}
+
+fn valid_singbox_anytls_inbound(value: &Value, version: SingBoxVersion) -> bool {
+    valid_singbox_inbound_keys(value, &["users", "padding_scheme", "tls"])
+        && valid_singbox_anytls_users(value.get("users"))
+        && valid_singbox_anytls_padding_scheme(value.get("padding_scheme"))
+        && valid_singbox_inbound_tls_container(value.get("tls"), version)
 }
 
 fn valid_singbox_snell_inbound(value: &Value) -> bool {
@@ -7788,6 +7946,9 @@ pub(super) fn valid_singbox_inbound(value: &Value, version: SingBoxVersion) -> b
         "snell" => valid_singbox_snell_inbound(value),
         "vmess" => valid_singbox_vmess_inbound(value, version),
         "trojan" => valid_singbox_trojan_inbound(value, version),
+        "naive" => valid_singbox_naive_inbound(value, version),
+        "vless" => valid_singbox_vless_inbound(value, version),
+        "anytls" => valid_singbox_anytls_inbound(value, version),
         _ => true,
     }
 }
