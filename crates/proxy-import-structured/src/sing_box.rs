@@ -7865,7 +7865,7 @@ fn valid_singbox_hysteria2_realm(
         return false;
     }
     let stun_servers = match value.get("stun_servers") {
-        Some(Value::String(server)) => vec![server.as_str()],
+        Some(Value::String(server)) => Some(vec![server.as_str()]),
         Some(Value::Array(servers)) => servers.iter().map(Value::as_str).collect::<Option<Vec<_>>>(),
         _ => None,
     };
