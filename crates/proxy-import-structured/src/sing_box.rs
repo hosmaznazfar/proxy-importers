@@ -6682,10 +6682,7 @@ fn valid_singbox_trojan_users(value: Option<&Value>) -> bool {
         && users.iter().all(|user| {
             has_only_keys(user, &["name", "password"])
                 && optional_string(user.get("name"))
-                && user
-                    .get("password")
-                    .and_then(Value::as_str)
-                    .is_some_and(|password| !password.is_empty())
+                && user.get("password").is_some_and(Value::is_string)
         })
 }
 
