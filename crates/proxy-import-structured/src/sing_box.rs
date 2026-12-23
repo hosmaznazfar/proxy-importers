@@ -9715,6 +9715,11 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
             {
                 return false;
             }
+            if matches!(kind, "selector" | "urltest")
+                && !valid_singbox_outbound_group(outbound, version, &outbound_tags)
+            {
+                return false;
+            }
             if matches!(
                 kind,
                 "direct" | "socks" | "http" | "shadowsocks" | "snell" | "vmess"
@@ -9724,7 +9729,9 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
                 if !valid_singbox_dial_fields_for_version(outbound, version) {
                     return false;
                 }
-                if let Some(detour) = outbound.get("detour") {
+                if kind != "direct"
+                    && let Some(detour) = outbound.get("detour")
+                {
                     let Some(detour_tag) = singbox_outbound_reference_tag(detour, version) else {
                         return false;
                     };
@@ -14848,6 +14855,144 @@ mod singbox_tls_schema_tests {
             assert!(!valid_singbox_headless_rule(&empty, v14, 0));
             assert!(!valid_singbox_dns_rule(&dns_rule, v14, 0));
         }
+    }
+
+    #[test]
+    fn singbox_outbound_groups_and_common_dialer_references_are_validated() {
+        let v14 = SingBoxVersion::V1_14_10;
+        let v15 = SingBoxVersion::V1_15_0Beta4;
+
+        let selector = serde_json::json!({
+            "outbounds":[
+                {"type":"selector","tag":"select","outbounds":["proxy","direct"],"default":"proxy"},
+                {"type":"vless","tag":"proxy","server":"proxy.fixture.invalid","server_port":443,"uuid":"synthetic"},
+                {"type":"direct","tag":"direct"}
+            ]
+        });
+        assert!(valid_singbox_dns_profile_references(&selector, v14));
+
+        let missing_group_member = serde_json::json!({
+            "outbounds":[{"type":"selector","tag":"select","outbounds":["missing"]}]
+        });
+        assert!(!valid_singbox_dns_profile_references(&missing_group_member, v14));
+
+        let duplicate_group_member = serde_json::json!({
+            "outbounds":[
+                {"type":"selector","tag":"select","outbounds":["direct","direct"]},
+                {"type":"direct","tag":"direct"}
+            ]
+        });
+        assert!(!valid_singbox_dns_profile_references(&duplicate_group_member, v14));
+
+        let default_not_in_group = serde_json::json!({
+            "outbounds":[
+                {"type":"selector","tag":"select","outbounds":["direct"],"default":"other"},
+                {"type":"direct","tag":"direct"},
+                {"type":"block","tag":"other"}
+            ]
+        });
+        assert!(!valid_singbox_dns_profile_references(&default_not_in_group, v14));
+
+        let invalid_urltest = serde_json::json!({
+            "outbounds":[
+                {"type":"urltest","tag":"test","outbounds":["direct"],"interval":false},
+                {"type":"direct","tag":"direct"}
+            ]
+        });
+        assert!(!valid_singbox_dns_profile_references(&invalid_urltest, v14));
+
+        let missing_detour = serde_json::json!({
+            "outbounds":[{
+                "type":"vless","tag":"proxy","server":"proxy.fixture.invalid",
+                "server_port":443,"uuid":"synthetic","detour":"missing"
+            }]
+        });
+        assert!(!valid_singbox_dns_profile_references(&missing_detour, v14));
+
+        let direct_detour = serde_json::json!({
+            "outbounds":[
+                {"type":"direct","tag":"direct","detour":"proxy"},
+                {"type":"block","tag":"proxy"}
+            ]
+        });
+        assert!(!valid_singbox_dns_profile_references(&direct_detour, v14));
+
+        let missing_outbound_resolver = serde_json::json!({
+            "outbounds":[{
+                "type":"vless","tag":"proxy","server":"proxy.fixture.invalid",
+                "server_port":443,"uuid":"synthetic","domain_resolver":"missing"
+            }]
+        });
+        assert!(!valid_singbox_dns_profile_references(&missing_outbound_resolver, v14));
+
+        let valid_resolver_and_netns = serde_json::json!({
+            "network_namespaces":[{"tag":"ns"}],
+            "dns":{"servers":[{"type":"local","tag":"dns"}]},
+            "outbounds":[{
+                "type":"vless","tag":"proxy","server":"proxy.fixture.invalid",
+                "server_port":443,"uuid":"synthetic","domain_resolver":"dns","netns":"ns"
+            }]
+        });
+        assert!(valid_singbox_dns_profile_references(&valid_resolver_and_netns, v14));
+
+        let missing_netns = serde_json::json!({
+            "outbounds":[{
+                "type":"vless","tag":"proxy","server":"proxy.fixture.invalid",
+                "server_port":443,"uuid":"synthetic","netns":"missing"
+            }]
+        });
+        assert!(!valid_singbox_dns_profile_references(&missing_netns, v14));
+
+        let beta_object_reference = serde_json::json!({
+            "outbounds":[
+                {"type":"selector","tag":"select","outbounds":[{"tag":"direct","network":"tcp"}]},
+                {"type":"direct","tag":"direct"}
+            ]
+        });
+        assert!(!valid_singbox_dns_profile_references(&beta_object_reference, v14));
+        assert!(valid_singbox_dns_profile_references(&beta_object_reference, v15));
+
+        let beta_object_detour = serde_json::json!({
+            "outbounds":[
+                {"type":"vless","tag":"proxy","server":"proxy.fixture.invalid",
+                 "server_port":443,"uuid":"synthetic","detour":{"tag":"direct","network":"tcp"}},
+                {"type":"direct","tag":"direct"}
+            ]
+        });
+        assert!(!valid_singbox_dns_profile_references(&beta_object_detour, v14));
+        assert!(valid_singbox_dns_profile_references(&beta_object_detour, v15));
+    }
+
+    #[test]
+    fn singbox_non_node_outbound_options_are_strict() {
+        let v14 = SingBoxVersion::V1_14_10;
+        assert!(valid_singbox_dns_profile_references(
+            &serde_json::json!({"outbounds":[
+                {"type":"direct","tag":"direct"},
+                {"type":"block","tag":"block"},
+                {"type":"bridge","tag":"bridge","interface":"br0","bridge_name":"br0",
+                 "iproute2_table_index":100,"iproute2_rule_index":200},
+                {"type":"tor","tag":"tor","executable_path":"/usr/bin/tor",
+                 "extra_args":["--quiet"],"torrc":{"SocksPort":"0"}}
+            ]}),
+            v14
+        ));
+        assert!(!valid_singbox_dns_profile_references(
+            &serde_json::json!({"outbounds":[{"type":"block","tag":"block","unexpected":true}]}),
+            v14
+        ));
+        assert!(!valid_singbox_dns_profile_references(
+            &serde_json::json!({"outbounds":[{"type":"bridge","tag":"bridge","iproute2_table_index":"100"}]}),
+            v14
+        ));
+        assert!(!valid_singbox_dns_profile_references(
+            &serde_json::json!({"outbounds":[{"type":"direct","tag":"direct","override_address":"192.0.2.1"}]}),
+            v14
+        ));
+        assert!(!valid_singbox_dns_profile_references(
+            &serde_json::json!({"outbounds":[{"type":"tor","tag":"tor","torrc":{"SocksPort":1080}}]}),
+            v14
+        ));
     }
 
     #[test]
