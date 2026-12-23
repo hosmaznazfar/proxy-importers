@@ -6121,6 +6121,83 @@ mod singbox_tls_schema_tests {
     }
 
     #[test]
+    fn singbox_dns_server_and_rule_references_are_validated() {
+        let v14 = SingBoxVersion::V1_14_10;
+        let local = serde_json::json!({"type":"local","tag":"local"});
+        let valid = serde_json::json!({
+            "servers":[local.clone()],
+            "final":"local",
+            "rules":[{"domain":"fixture.invalid","server":"local","preferred_by":"local"}]
+        });
+        assert!(valid_singbox_dns_options(&valid, v14));
+
+        for invalid in [
+            serde_json::json!({"servers":[local.clone()],"final":"missing"}),
+            serde_json::json!({"servers":[local.clone(),local.clone()]}),
+            serde_json::json!({"servers":[{"type":"local","tag":""}]}),
+            serde_json::json!({"servers":[{"type":"fakeip","tag":"fake"}]}),
+            serde_json::json!({"servers":[local.clone()],"rules":[{"server":"missing"}]}),
+            serde_json::json!({"servers":[{"type":"quic","tag":"quic","server":"dns.fixture.invalid"}],
+                "rules":[{"preferred_by":"quic"}]}),
+            serde_json::json!({"servers":[local.clone()],"rules":[{"action":"respond"}]}),
+            serde_json::json!({"servers":[local.clone()],"rules":[{"match_response":true}]}),
+            serde_json::json!({"servers":[local.clone()],"rules":[{"ip_cidr":"192.0.2.0/24"}]}),
+            serde_json::json!({"servers":[local.clone()],"rules":[
+                {"action":"evaluate","server":"local","tag":"same"},
+                {"action":"evaluate","server":"local","tag":"same"}
+            ]}),
+            serde_json::json!({"servers":[{"type":"fakeip","tag":"fake"},{"type":"local","tag":"local"}],
+                "final":"local","rules":[{"action":"evaluate","server":"fake"}]})
+        ] {
+            assert!(!valid_singbox_dns_options(&invalid, v14), "invalid DNS references accepted: {invalid}");
+        }
+
+        let tagged_respond = serde_json::json!({
+            "servers":[local.clone()],
+            "rules":[
+                {"action":"evaluate","server":"local","tag":"result"},
+                {"action":"respond","match_response":"result"}
+            ]
+        });
+        assert!(valid_singbox_dns_options(&tagged_respond, v14));
+
+        let anonymous_respond = serde_json::json!({
+            "servers":[local.clone()],
+            "rules":[
+                {"action":"evaluate","server":"local"},
+                {"action":"respond"}
+            ]
+        });
+        assert!(valid_singbox_dns_options(&anonymous_respond, v14));
+
+        let response_match = serde_json::json!({
+            "servers":[local.clone()],
+            "rules":[
+                {"action":"evaluate","server":"local"},
+                {"match_response":true,"ip_cidr":"192.0.2.0/24"}
+            ]
+        });
+        assert!(valid_singbox_dns_options(&response_match, v14));
+
+        let nested_tagged_respond = serde_json::json!({
+            "servers":[local.clone()],
+            "rules":[
+                {"action":"evaluate","server":"local","tag":"result"},
+                {"type":"logical","mode":"and","rules":[{"match_response":"result"}],"action":"respond"}
+            ]
+        });
+        assert!(!valid_singbox_dns_options(&nested_tagged_respond, v14));
+
+        let beta_map = serde_json::json!({
+            "rules":[{"dns_server_address":{"local":["192.0.2.53"]},"dns_search_domain":{"dhcp":"example.org"}}]
+        });
+        assert!(valid_singbox_dns_options(&beta_map, SingBoxVersion::V1_15_0Beta4));
+        assert!(!valid_singbox_dns_options(&serde_json::json!({
+            "rules":[{"dns_server_address":{"quic":["192.0.2.53"]}}]
+        }), SingBoxVersion::V1_15_0Beta4));
+    }
+
+    #[test]
     fn singbox_dns_transport_bind_address_uses_selected_schema() {
         let transport = serde_json::json!({
             "type": "udp",
@@ -6214,8 +6291,8 @@ mod singbox_tls_schema_tests {
         }
         let beta_fields = serde_json::json!({
             "gateway_mac_address":"00:11:22:33:44:55",
-            "dns_server_address":{"eth0":["192.0.2.53/32"]},
-            "dns_search_domain":{"eth0":["example.org"]}
+            "dns_server_address":{"local":["192.0.2.53/32"]},
+            "dns_search_domain":{"dhcp":["example.org"]}
         });
         assert!(!valid_singbox_dns_rule(&beta_fields, v14, 0));
         assert!(valid_singbox_dns_rule(&beta_fields, v15, 0));
