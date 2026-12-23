@@ -3994,6 +3994,9 @@ fn singbox_rule_set_default_format(path: &str) -> Option<&'static str> {
 fn valid_singbox_rule_set_format(value: Option<&Value>, path: &str) -> bool {
     match value {
         Some(format) if format.is_null() => singbox_rule_set_default_format(path).is_some(),
+        Some(format) if format.as_str() == Some("") => {
+            singbox_rule_set_default_format(path).is_some()
+        }
         Some(format) => format
             .as_str()
             .is_some_and(|format| matches!(format, "source" | "binary")),
