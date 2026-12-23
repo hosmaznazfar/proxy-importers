@@ -7664,8 +7664,8 @@ fn valid_singbox_shadowtls_users(value: Option<&Value>) -> bool {
     !users.is_empty()
         && users.iter().all(|user| {
             has_only_keys(user, &["name", "password"])
-                && user.get("name").is_some_and(Value::is_string)
-                && user.get("password").is_some_and(Value::is_string)
+                && optional_string(user.get("name"))
+                && optional_string(user.get("password"))
         })
 }
 
@@ -7803,10 +7803,7 @@ fn valid_singbox_shadowtls_inbound(value: &Value, version: SingBoxVersion) -> bo
                 .all(|key| value.get(*key).is_none_or(Value::is_null))
         }
         2 => {
-            value
-                .get("password")
-                .and_then(Value::as_str)
-                .is_some_and(|password| !password.is_empty())
+            optional_string(value.get("password"))
                 && value.get("users").is_none_or(Value::is_null)
                 && value.get("strict_mode").is_none_or(Value::is_null)
                 && value.get("wildcard_sni").is_none_or(Value::is_null)
