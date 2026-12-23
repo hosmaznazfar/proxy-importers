@@ -3,6 +3,16 @@
 **Reviewed:** 2026-12-21  
 **Purpose:** Record source-backed boundaries before the next importer implementation batches. These notes distinguish official format behavior from third-party reverse-engineering evidence and from this repository's parser coverage.
 
+## sing-box 1.14.10 / 1.15.0-beta.4 schema split
+
+Exact source pins used by the dual-version audit:
+- `SagerNet/sing-box@v1.14.10`: `option/tls.go`, `option/outbound.go`, `option/naive.go`, `option/http.go`, `option/hysteria.go`, `option/hysteria2.go`, `option/ssh.go`, `option/ikev2.go`/`sstp.go`/`masque.go` absence, and `include/registry.go`/`include/quic.go`.
+- `SagerNet/sing-box@v1.15.0-beta.4`: corresponding option files and registries.
+
+Confirmed differences implemented or tracked in `SING_BOX_DUAL_VERSION_AUDIT.md`: outbound TLS `certificate_sha256` exists only in beta4; TLS `fragment` changes from bool to enum while beta4's custom unmarshal retains documented legacy bool/`record_fragment` behavior; dialer `inet4_bind_address`/`inet6_bind_address` change from IP-only `badoption.Addr` to IP-or-prefix `BindAddress`; `connection_rotation_interval` is added to Naive outbound and shared HTTP client transport options in beta4; beta4 adds IKEv2, SSTP and MASQUE endpoint types and Tailcat registry entries. Hysteria/Hysteria2 listable field types also change to legacy listable aliases in beta4 and remain under compatibility review.
+
+Do not infer that every registered upstream type maps to a standalone `ProxyNode`. The exact outbound registry includes groups/internal actions and removed stubs; endpoint-only and overlay types remain archived profile data. The optional `with_quic` build tag affects Hysteria, Hysteria2 and TUIC registration and must be recorded during native validation.
+
 ## sing-box 1.14.10 and 1.15 schema/version boundary
 
 Reviewed: 2026-12-21.
