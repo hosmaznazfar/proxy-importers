@@ -270,10 +270,12 @@ fn parse_profile_detailed_inner(
             match provider_type {
                 "cloudflare-origin-ca" => !sing_box::valid_singbox_cloudflare_origin_ca_provider(
                     &Value::Object(provider.clone()),
+                    sing_box_version,
                 ),
-                "acme" => !sing_box::valid_singbox_acme_certificate_provider(&Value::Object(
-                    provider.clone(),
-                )),
+                "acme" => !sing_box::valid_singbox_acme_certificate_provider(
+                    &Value::Object(provider.clone()),
+                    sing_box_version,
+                ),
                 "tailscale" => !sing_box::valid_singbox_tailscale_certificate_provider(
                     &Value::Object(provider.clone()),
                 ),
