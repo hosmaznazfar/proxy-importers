@@ -9304,6 +9304,10 @@ mod singbox_tls_schema_tests {
             &serde_json::json!({"type":"tun","multi_queue":true}),
             v14
         ));
+        assert!(!valid_singbox_inbound(
+            &serde_json::json!({"type":"tun","multi_queue":true,"stack":"gvisor"}),
+            v15
+        ));
         for invalid in [
             serde_json::json!({"type":"tun","address":"192.0.2.1/33"}),
             serde_json::json!({"type":"tun","dns_mode":"invalid"}),
