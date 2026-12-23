@@ -10500,6 +10500,18 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
     if let Some(outbounds) = root.get("outbounds").and_then(Value::as_array) {
         for outbound in outbounds {
             let kind = outbound.get("type").and_then(Value::as_str).unwrap_or("");
+            if matches!(kind, "vless" | "vmess" | "trojan" | "shadowsocks")
+                && !valid_singbox_core_proxy_outbound(outbound, version)
+            {
+                return false;
+            }
+            if matches!(
+                kind,
+                "snell" | "ssh" | "socks" | "http" | "anytls" | "shadowtls" | "naive"
+            ) && !valid_singbox_extended_proxy_outbound(outbound, version)
+            {
+                return false;
+            }
             if matches!(kind, "direct" | "block" | "bridge" | "selector" | "urltest" | "tor")
                 && !valid_singbox_non_node_outbound(outbound, version)
             {
