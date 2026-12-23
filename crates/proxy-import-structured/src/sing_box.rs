@@ -6996,7 +6996,8 @@ fn valid_singbox_server_options(value: &Value, require_address: bool) -> bool {
     has_only_keys(value, &["server", "server_port"])
         && optional_string(value.get("server"))
         && value.get("server_port").is_none_or(|port| {
-            port.is_null() || port.as_u64().is_some_and(|port| port <= u16::MAX as u64)
+            port.as_u64()
+                .is_some_and(|port| port > 0 && port <= u16::MAX as u64)
         })
         && (if require_address {
             value
@@ -8089,9 +8090,10 @@ fn valid_singbox_snell_outbound(value: &Value) -> bool {
         return false;
     };
     let user_key_valid = value.get("userkey").is_none_or(|user_key| {
-        user_key
-            .as_str()
-            .is_some_and(|user_key| user_key.len() <= 255)
+        user_key.is_null()
+            || user_key
+                .as_str()
+                .is_some_and(|user_key| user_key.len() <= 255)
     });
     has_only_singbox_outbound_fields(
         value,
@@ -8477,7 +8479,6 @@ pub(super) fn parse_singbox_with_version(v: &Value, version: SingBoxVersion) -> 
         proto(kind)?
     };
     let ssh = p == Protocol::Ssh;
-    let snell = p == Protocol::Snell;
     let server = v.get("server")?.as_str()?.to_owned();
     if !valid_singbox_server(&server) || v.get("tag").is_some_and(|tag| !tag.is_string()) {
         return None;
