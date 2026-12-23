@@ -6986,16 +6986,18 @@ pub(super) fn valid_singbox_dns_profile_references(
     {
         return false;
     }
-    if let Some(route) = root.get("route").and_then(Value::as_object) {
-        if let Some(resolver) = route.get("default_domain_resolver") {
-            let server_tag = match resolver {
-                Value::String(tag) => tag.as_str(),
-                Value::Object(options) => options.get("server").and_then(Value::as_str).unwrap_or(""),
-                _ => "",
-            };
-            if !server_tag.is_empty() && !dns_server_tags.contains(server_tag) {
-                return false;
-            }
+    if let Some(resolver) = root
+        .get("route")
+        .and_then(Value::as_object)
+        .and_then(|route| route.get("default_domain_resolver"))
+    {
+        let server_tag = match resolver {
+            Value::String(tag) => tag.as_str(),
+            Value::Object(options) => options.get("server").and_then(Value::as_str).unwrap_or(""),
+            _ => "",
+        };
+        if !server_tag.is_empty() && !dns_server_tags.contains(server_tag) {
+            return false;
         }
     }
 
