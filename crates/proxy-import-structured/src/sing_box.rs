@@ -11081,6 +11081,11 @@ mod singbox_tls_schema_tests {
         ));
 
         for invalid in [
+            serde_json::json!({"type":"trojan"}),
+            serde_json::json!({"type":"trojan","users":null}),
+            serde_json::json!({"type":"trojan","users":[]}),
+            serde_json::json!({"type":"trojan","users":[{"name":"missing-password"}]}),
+            serde_json::json!({"type":"trojan","users":[{"name":"null-password","password":null}]}),
             serde_json::json!({
                 "type":"trojan",
                 "fallback_for_alpn":{"h2":{"server":"h2.fixture.invalid","server_port":443}}
