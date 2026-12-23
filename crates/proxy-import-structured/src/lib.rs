@@ -150,6 +150,10 @@ fn parse_profile_detailed_inner(
         return Err(ProfileError::ResourceLimitExceeded);
     }
     let root: Value = serde_json::from_str(input).map_err(|_| ProfileError::InvalidJson)?;
+    #[cfg(feature = "sing-box-core")]
+    if !sing_box::valid_singbox_versioned_bind_addresses(&root, sing_box_version) {
+        return Err(ProfileError::InvalidProfileSection);
+    }
     #[cfg(feature = "sip008")]
     validate_sip008_root(&root)?;
     #[cfg(feature = "sing-box-core")]
