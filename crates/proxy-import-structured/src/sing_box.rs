@@ -4015,7 +4015,7 @@ fn valid_singbox_dns_transport(value: &Value, version: SingBoxVersion) -> bool {
                 && ["inet4_range", "inet6_range"].iter().all(|key| {
                     value
                         .get(*key)
-                        .is_none_or(|prefix| valid_singbox_prefix(prefix))
+                        .is_none_or(valid_singbox_prefix)
                 })
         }
         // These platform/build-integrated transports have dedicated schema
