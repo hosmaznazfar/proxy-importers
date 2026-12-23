@@ -6723,18 +6723,22 @@ fn valid_singbox_shadowsocks_2022_outbound_password(
     let Some(password) = value.and_then(Value::as_str).filter(|password| !password.is_empty()) else {
         return false;
     };
-    let keys = password.split(':').collect::<Vec<_>>();
-    if (!allow_multiple_keys && keys.len() != 1) || keys.iter().any(|key| key.is_empty()) {
+    let mut keys = password.split(':');
+    let Some(first_key) = keys.next() else {
+        return false;
+    };
+    if first_key.is_empty() || (!allow_multiple_keys && keys.next().is_some()) {
         return false;
     }
-    keys.iter().all(|key| {
+    std::iter::once(first_key).chain(keys).all(|key| {
         let normalized = key
             .chars()
             .filter(|character| !matches!(*character, '\r' | '\n'))
             .collect::<String>();
-        base64::engine::general_purpose::STANDARD
-            .decode(normalized)
-            .is_ok_and(|decoded| decoded.len() == key_length)
+        !key.is_empty()
+            && base64::engine::general_purpose::STANDARD
+                .decode(normalized)
+                .is_ok_and(|decoded| decoded.len() == key_length)
     })
 }
 
