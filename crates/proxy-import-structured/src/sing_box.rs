@@ -7723,7 +7723,7 @@ fn valid_singbox_shadowtls_handshake(
     if server_required {
         valid_singbox_server(server) && port > 0
     } else if server.is_empty() {
-        port == 0
+        true
     } else {
         valid_singbox_server(server) && port > 0
     }
@@ -11464,7 +11464,7 @@ mod singbox_tls_schema_tests {
                 "type":"shadowtls",
                 "version":3,
                 "users":[{"name":"wildcard","password":"secret"}],
-                "handshake":{},
+                "handshake":{"server_port":443},
                 "wildcard_sni":"all"
             }),
         ] {
