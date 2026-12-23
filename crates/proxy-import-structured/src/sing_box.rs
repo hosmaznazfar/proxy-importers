@@ -8850,7 +8850,7 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
                         let Some(tags) = singbox_dns_string_values(value) else {
                             return false;
                         };
-                        if tags.iter().any(|tag| !rule_set_tags.contains(tag.as_ref())) {
+                        if tags.iter().any(|tag| !rule_set_tags.contains(*tag)) {
                             return false;
                         }
                     }
