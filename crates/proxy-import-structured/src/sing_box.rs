@@ -4633,11 +4633,11 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
             }
 
             let dialer_keys: &[&str] = if kind == "cloudflared" {
-                &["control_dialer", "tunnel_dialer"]
+                &["control_dialer", "tunnel_dialer"][..]
             } else if kind == "tailcat" {
-                &[""]
+                &[""][..]
             } else {
-                &[]
+                &[][..]
             };
             for key in dialer_keys {
                 let dialer = if key.is_empty() { Some(inbound) } else { inbound.get(*key) };
