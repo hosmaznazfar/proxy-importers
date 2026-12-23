@@ -4350,7 +4350,7 @@ fn valid_singbox_dns_rule_action(value: &Value, nested: bool) -> bool {
             .get("server")
             .and_then(Value::as_str)
             .is_some_and(|server| !server.is_empty())
-            && value.get("tag").is_some_and(|v| v.as_str().is_some_and(|s| !s.is_empty()))
+            && optional_string(value.get("tag"))
             && optional_bool(value.get("speculative"))
             && !(race && value.get("speculative").and_then(Value::as_bool) == Some(true))
             && ["method", "no_drop", "rcode", "answer", "ns", "extra"].iter().all(|k| value.get(*k).is_none()),
@@ -6168,7 +6168,7 @@ mod singbox_tls_schema_tests {
         let anonymous_respond = serde_json::json!({
             "servers":[local.clone()],
             "rules":[
-                {"action":"evaluate","server":"local"},
+                {"action":"evaluate","server":"local","tag":""},
                 {"action":"respond"}
             ]
         });
