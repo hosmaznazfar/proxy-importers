@@ -3854,7 +3854,11 @@ fn valid_go_base0_uint32(value: &str) -> bool {
 
     let has_prefix = radix != 10 && value.starts_with('0')
         && matches!(value.as_bytes().get(1), Some(b'x' | b'X' | b'b' | b'B' | b'o' | b'O'));
-    let mut saw_digit = has_prefix;
+    let legacy_octal_prefix = radix == 8
+        && value.len() > 1
+        && value.starts_with('0')
+        && !has_prefix;
+    let mut saw_digit = has_prefix || legacy_octal_prefix;
     let mut previous_underscore = false;
     let mut normalized = String::with_capacity(digits.len());
     for byte in digits.bytes() {
