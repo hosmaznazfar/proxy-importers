@@ -4590,6 +4590,7 @@ fn valid_singbox_dns_references(value: &Value) -> bool {
                 &server_types,
                 &mut evaluate_tags,
                 &mut anonymous_evaluate,
+                false,
             ) {
                 return false;
             }
@@ -4610,6 +4611,7 @@ fn valid_singbox_dns_rule_references(
     server_types: &std::collections::HashMap<String, String>,
     evaluate_tags: &mut std::collections::HashSet<String>,
     anonymous_evaluate: &mut bool,
+    nested: bool,
 ) -> bool {
     if let Some(preferred_by) = rule.get("preferred_by") {
         let Some(tags) = singbox_dns_string_values(preferred_by) else {
@@ -4637,6 +4639,7 @@ fn valid_singbox_dns_rule_references(
                     server_types,
                     evaluate_tags,
                     anonymous_evaluate,
+                    true,
                 ) {
                     return false;
                 }
@@ -4652,6 +4655,7 @@ fn valid_singbox_dns_rule_references(
             server_types,
             evaluate_tags,
             anonymous_evaluate,
+            nested,
         );
     }
 
@@ -4669,6 +4673,7 @@ fn valid_singbox_dns_rule_references(
         server_types,
         evaluate_tags,
         anonymous_evaluate,
+        nested,
     )
 }
 
@@ -4677,9 +4682,13 @@ fn valid_singbox_dns_rule_action_reference(
     server_types: &std::collections::HashMap<String, String>,
     evaluate_tags: &mut std::collections::HashSet<String>,
     anonymous_evaluate: &mut bool,
+    nested: bool,
 ) -> bool {
     let action = rule.get("action").and_then(Value::as_str).unwrap_or("route");
     let server = rule.get("server").and_then(Value::as_str).unwrap_or("");
+    if !nested && matches!(action, "route" | "evaluate") && server.is_empty() {
+        return false;
+    }
     if !server.is_empty() {
         let Some(kind) = server_types.get(server) else {
             return false;
