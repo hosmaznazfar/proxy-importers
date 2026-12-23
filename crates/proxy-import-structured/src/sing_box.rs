@@ -6155,6 +6155,108 @@ fn valid_singbox_inbound_multiplex(value: Option<&Value>) -> bool {
         })
 }
 
+fn valid_singbox_shadowsocks_2022_password(value: Option<&Value>, key_length: usize) -> bool {
+    value
+        .and_then(Value::as_str)
+        .is_some_and(|password| {
+            if password.is_empty() {
+                return false;
+            }
+            let normalized = password
+                .chars()
+                .filter(|character| !matches!(character, '\\r' | '\\n'))
+                .collect::<String>();
+            base64::engine::general_purpose::STANDARD
+                .decode(normalized)
+                .is_ok_and(|key| key.len() >= key_length)
+        })
+}
+
+fn valid_singbox_shadowsocks_users(
+    value: Option<&Value>,
+    is_2022: bool,
+    key_length: usize,
+) -> bool {
+    value.is_none_or(|users| {
+        users.is_null()
+            || users.as_array().is_some_and(|users| {
+                let mut names = std::collections::HashSet::new();
+                users.iter().enumerate().all(|(index, user)| {
+                    if !has_only_keys(user, &["name", "password"])
+                        || !optional_string(user.get("name"))
+                    {
+                        return false;
+                    }
+                    let name = user
+                        .get("name")
+                        .and_then(Value::as_str)
+                        .filter(|name| !name.is_empty())
+                        .map(str::to_owned)
+                        .unwrap_or_else(|| index.to_string());
+                    let Some(password) = user.get("password").and_then(Value::as_str) else {
+                        return false;
+                    };
+                    names.insert(name)
+                        && if is_2022 {
+                            valid_singbox_shadowsocks_2022_password(
+                                Some(&Value::String(password.to_owned())),
+                                key_length,
+                            )
+                        } else {
+                            !password.is_empty()
+                        }
+                })
+            })
+    })
+}
+
+fn valid_singbox_shadowsocks_destinations(
+    value: Option<&Value>,
+    key_length: usize,
+) -> bool {
+    value.is_none_or(|destinations| {
+        destinations.is_null()
+            || destinations
+                .as_array()
+                .is_some_and(|destinations| {
+                    let mut names = std::collections::HashSet::new();
+                    destinations.iter().enumerate().all(|(index, destination)| {
+                        if !has_only_keys(
+                            destination,
+                            &["name", "password", "server", "server_port"],
+                        ) || !optional_string(destination.get("name"))
+                        {
+                            return false;
+                        }
+                        let name = destination
+                            .get("name")
+                            .and_then(Value::as_str)
+                            .filter(|name| !name.is_empty())
+                            .map(str::to_owned)
+                            .unwrap_or_else(|| index.to_string());
+                        let server = destination
+                            .get("server")
+                            .and_then(Value::as_str);
+                        let port = destination
+                            .get("server_port")
+                            .and_then(Value::as_u64);
+                        let password = destination
+                            .get("password")
+                            .and_then(Value::as_str);
+                        names.insert(name)
+                            && server.is_some_and(valid_singbox_server)
+                            && port.is_some_and(|port| port > 0 && port <= u16::MAX as u64)
+                            && password.is_some_and(|password| {
+                                valid_singbox_shadowsocks_2022_password(
+                                    Some(&Value::String(password.to_owned())),
+                                    key_length,
+                                )
+                            })
+                    })
+                })
+    })
+}
+
 fn valid_singbox_shadowsocks_inbound(value: &Value) -> bool {
     let methods = [
         "none",
@@ -6194,57 +6296,41 @@ fn valid_singbox_shadowsocks_inbound(value: &Value) -> bool {
     let managed = value.get("managed").and_then(Value::as_bool) == Some(true);
     let method = value.get("method").and_then(Value::as_str).unwrap_or("");
     let is_2022 = method.starts_with("2022-");
+    let key_length = match method {
+        "2022-blake3-aes-128-gcm" => 16,
+        "2022-blake3-aes-256-gcm" | "2022-blake3-chacha20-poly1305" => 32,
+        _ => 0,
+    };
     let password_present = value
         .get("password")
         .and_then(Value::as_str)
         .is_some_and(|password| !password.is_empty());
     let password_required = method != "none"
         && ((users == 0 && destinations == 0 && !managed) || is_2022);
-    let users_valid = value.get("users").is_none_or(|users| {
-        users.is_null()
-            || users.as_array().is_some_and(|users| {
-                users.iter().all(|user| {
-                    has_only_keys(user, &["name", "password"])
-                        && optional_string(user.get("name"))
-                        && user
-                            .get("password")
-                            .and_then(Value::as_str)
-                            .is_some_and(|password| !password.is_empty())
-                })
-            })
-    });
-    let destinations_valid = value.get("destinations").is_none_or(|destinations| {
-        destinations.is_null()
-            || destinations.as_array().is_some_and(|destinations| {
-                destinations.iter().all(|destination| {
-                    has_only_keys(
-                        destination,
-                        &["name", "password", "server", "server_port"],
-                    ) && optional_string(destination.get("name"))
-                        && destination
-                            .get("password")
-                            .and_then(Value::as_str)
-                            .is_some_and(|password| !password.is_empty())
-                        && optional_string(destination.get("server"))
-                        && destination.get("server_port").is_none_or(|port| {
-                            port.is_null()
-                                || port.as_u64().is_some_and(|port| port <= u16::MAX as u64)
-                        })
-                })
-            })
-    });
-    // The upstream multi-user AEAD and "none" paths do not consume the top-level password.
+    let users_valid =
+        valid_singbox_shadowsocks_users(value.get("users"), is_2022, key_length);
+    let destinations_valid =
+        valid_singbox_shadowsocks_destinations(value.get("destinations"), key_length);
+    let multi_or_relay = users > 0 || destinations > 0 || managed;
+    let password_valid = if password_required {
+        if is_2022 {
+            valid_singbox_shadowsocks_2022_password(value.get("password"), key_length)
+        } else {
+            password_present
+        }
+    } else {
+        !password_present
+    };
     users_valid
         && destinations_valid
         && (users == 0 || destinations == 0)
         && (!managed || (users == 0 && destinations == 0))
         && (destinations == 0 || is_2022)
+        && !(is_2022
+            && multi_or_relay
+            && method == "2022-blake3-chacha20-poly1305")
         && (method != "none" || (users == 0 && !managed))
-        && (if password_required {
-            password_present
-        } else {
-            !password_present
-        })
+        && password_valid
 }
 
 fn valid_singbox_http_header(value: Option<&Value>) -> bool {
@@ -6459,27 +6545,41 @@ fn valid_singbox_snell_inbound(value: &Value) -> bool {
         .get("version")
         .and_then(Value::as_i64)
         .is_some_and(|version| matches!(version, 5 | 6))
-        || !value
-            .get("psk")
-            .and_then(Value::as_str)
-            .is_some_and(|psk| !psk.is_empty())
-        || !value.get("users").is_none_or(|users| {
-            users.is_null()
-                || users.as_array().is_some_and(|users| {
-                    users.iter().all(|user| {
-                        has_only_keys(user, &["name", "userkey"])
-                            && optional_string(user.get("name"))
-                            && user
-                                .get("userkey")
-                                .and_then(Value::as_str)
-                                .is_some_and(|userkey| !userkey.is_empty())
-                    })
-                })
-        })
     {
         return false;
     }
     let version = value.get("version").and_then(Value::as_i64).unwrap_or(0);
+    let Some(psk) = value.get("psk").and_then(Value::as_str) else {
+        return false;
+    };
+    let psk_length = psk.len();
+    if (version == 5 && psk_length == 0)
+        || (version == 6 && !(12..=255).contains(&psk_length))
+    {
+        return false;
+    }
+    let users_valid = value.get("users").is_none_or(|users| {
+        users.is_null()
+            || users.as_array().is_some_and(|users| {
+                let mut user_keys = std::collections::HashSet::new();
+                users.iter().all(|user| {
+                    if !has_only_keys(user, &["name", "userkey"])
+                        || !optional_string(user.get("name"))
+                    {
+                        return false;
+                    }
+                    let Some(userkey) = user.get("userkey").and_then(Value::as_str) else {
+                        return false;
+                    };
+                    !userkey.is_empty()
+                        && userkey.len() <= 255
+                        && user_keys.insert(userkey.to_owned())
+                })
+            })
+    });
+    if !users_valid {
+        return false;
+    }
     let obfs_mode = value
         .get("obfs_options")
         .and_then(|options| options.get("obfs_mode"))
