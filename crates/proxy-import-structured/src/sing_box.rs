@@ -3828,7 +3828,7 @@ fn valid_singbox_http_client_tls(
 }
 
 fn valid_singbox_fwmark(value: Option<&Value>) -> bool {
-    value.is_none_or(|mark| match mark {
+    value.is_none_or(|mark| mark.is_null() || match mark {
         Value::Number(number) => number
             .as_u64()
             .is_some_and(|number| number <= u32::MAX as u64),
@@ -6672,7 +6672,8 @@ pub(super) fn valid_singbox_inbound(value: &Value, version: SingBoxVersion) -> b
                 &["tcp", "udp"],
             ) && optional_string(value.get("override_address"))
                 && value.get("override_port").is_none_or(|port| {
-                    port.as_u64().is_some_and(|port| port <= u16::MAX as u64)
+                    port.is_null()
+                        || port.as_u64().is_some_and(|port| port <= u16::MAX as u64)
                 })
         }
         "redirect" => has_only_keys(
@@ -6701,14 +6702,21 @@ pub(super) fn valid_singbox_inbound(value: &Value, version: SingBoxVersion) -> b
             ) && valid_singbox_string_enum_list(
                 value.get("network").unwrap_or(&Value::Null),
                 &["tcp", "udp"],
-            ) && valid_singbox_tls_enum(
-                value.get("udp_mapping"),
-                &["", "endpoint_independent", "address_dependent", "address_and_port_dependent"],
-            ) && valid_singbox_tls_enum(
-                value.get("udp_filtering"),
-                &["", "endpoint_independent", "address_dependent", "address_and_port_dependent"],
-            ) && value.get("udp_nat_max").is_none_or(|maximum| {
-                maximum.as_u64().is_some_and(|maximum| maximum <= u32::MAX as u64)
+            ) && value.get("udp_mapping").is_none_or(|field| {
+                field.is_null()
+                    || valid_singbox_tls_enum(
+                        Some(field),
+                        &["", "endpoint_independent", "address_dependent", "address_and_port_dependent"],
+                    )
+            }) && value.get("udp_filtering").is_none_or(|field| {
+                field.is_null()
+                    || valid_singbox_tls_enum(
+                        Some(field),
+                        &["", "endpoint_independent", "address_dependent", "address_and_port_dependent"],
+                    )
+            }) && value.get("udp_nat_max").is_none_or(|maximum| {
+                maximum.is_null()
+                    || maximum.as_u64().is_some_and(|maximum| maximum <= u32::MAX as u64)
             })
         }
         "socks" => {
