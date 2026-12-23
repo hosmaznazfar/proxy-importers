@@ -937,9 +937,9 @@ fn looks_like_singbox_profile(input: &str) -> bool {
                     .iter()
                     .any(|key| object.contains_key(*key))
         }
-        Value::Array(items) => items.iter().any(|item| {
-            item.get("type").is_some() || has_typed_outbound(item)
-        }),
+        Value::Array(items) => items
+            .iter()
+            .any(|item| item.get("type").is_some() || has_typed_outbound(item)),
         _ => false,
     }
 }
@@ -4160,8 +4160,9 @@ mod tests {
     #[test]
     fn singbox_114_rejects_endpoint_types_added_in_115() {
         let input = r#"{"endpoints":[{"type":"ikev2-client","tag":"ikev2-fixture"}]}"#;
-        assert!(parse_profile_detailed_with_singbox_version(input, SingBoxVersion::V1_14_10)
-            .is_err());
+        assert!(
+            parse_profile_detailed_with_singbox_version(input, SingBoxVersion::V1_14_10).is_err()
+        );
     }
 
     #[cfg(feature = "sing-box-1-15")]
@@ -4189,7 +4190,9 @@ mod tests {
                 &ImportOptions::default(),
             )
             .unwrap();
-        let profile = document.profile.expect("beta endpoint profile should be archived");
+        let profile = document
+            .profile
+            .expect("beta endpoint profile should be archived");
         let endpoints = &profile.sections["sing-box"].fields["endpoints"];
         assert_eq!(endpoints.as_array().unwrap().len(), 6);
         assert_eq!(endpoints[0]["type"], "ikev2-client");
@@ -4248,8 +4251,7 @@ mod tests {
     fn singbox_114_rejects_naive_connection_rotation_interval() {
         let input = r#"{"outbounds":[{"type":"naive","server":"naive-v114.fixture.invalid","server_port":443,"username":"synthetic-user","password":"synthetic-password","connection_rotation_interval":"30s"}]}"#;
         let parsed =
-            parse_profile_detailed_with_singbox_version(input, SingBoxVersion::V1_14_10)
-                .unwrap();
+            parse_profile_detailed_with_singbox_version(input, SingBoxVersion::V1_14_10).unwrap();
         assert!(parsed.nodes.is_empty());
         assert_eq!(parsed.skipped.len(), 1);
     }
@@ -4269,8 +4271,7 @@ mod tests {
     fn singbox_114_rejects_http_client_connection_rotation_interval() {
         let input = r#"{"outbounds":[{"type":"vless","server":"http-client-v114.fixture.invalid","server_port":443,"uuid":"synthetic"}],"http_clients":[{"tag":"http-client","version":2,"connection_rotation_interval":"30s"}]}"#;
         assert!(
-            parse_profile_detailed_with_singbox_version(input, SingBoxVersion::V1_14_10)
-                .is_err()
+            parse_profile_detailed_with_singbox_version(input, SingBoxVersion::V1_14_10).is_err()
         );
     }
 
@@ -4288,8 +4289,9 @@ mod tests {
     #[test]
     fn singbox_114_bind_address_rejects_prefixes() {
         let input = r#"{"outbounds":[{"type":"vless","server":"bind-v114.fixture.invalid","server_port":443,"uuid":"synthetic","inet4_bind_address":"192.0.2.0/24"}]}"#;
-        assert!(parse_profile_detailed_with_singbox_version(input, SingBoxVersion::V1_14_10)
-            .is_err());
+        assert!(
+            parse_profile_detailed_with_singbox_version(input, SingBoxVersion::V1_14_10).is_err()
+        );
     }
 
     #[cfg(feature = "sing-box-1-15")]
@@ -4344,8 +4346,14 @@ mod tests {
             name: Some("sing-box.json"),
             bytes: br#"{"outbounds":[{"type":"vless","server":"registry.fixture.invalid","server_port":443,"uuid":"synthetic"}]}"#,
         };
-        assert_eq!(stable.detect(&input).format.as_deref(), Some("sing-box-json-v1-14"));
-        assert_eq!(beta.detect(&input).format.as_deref(), Some("sing-box-json-v1-15"));
+        assert_eq!(
+            stable.detect(&input).format.as_deref(),
+            Some("sing-box-json-v1-14")
+        );
+        assert_eq!(
+            beta.detect(&input).format.as_deref(),
+            Some("sing-box-json-v1-15")
+        );
     }
 
     #[cfg(feature = "sing-box-1-15")]
@@ -4408,6 +4416,4 @@ mod tests {
             proxy_import_api::DetectionConfidence::None
         );
     }
-
-
 }

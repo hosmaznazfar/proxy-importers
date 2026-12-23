@@ -475,7 +475,11 @@ pub(super) fn valid_singbox_versioned_bind_addresses(
         Value::Object(object) => {
             ["inet4_bind_address", "inet6_bind_address"]
                 .iter()
-                .all(|key| object.get(*key).is_none_or(|address| valid_address(address, version)))
+                .all(|key| {
+                    object
+                        .get(*key)
+                        .is_none_or(|address| valid_address(address, version))
+                })
                 && object
                     .values()
                     .all(|child| valid_singbox_versioned_bind_addresses(child, version))
@@ -3079,9 +3083,7 @@ pub(super) fn parse_singbox(v: &Value) -> Option<ProxyNode> {
 }
 
 pub(super) fn parse_singbox_with_version(v: &Value, version: SingBoxVersion) -> Option<ProxyNode> {
-    if !valid_singbox_dial_fields(v)
-        || !valid_singbox_versioned_bind_addresses(v, version)
-    {
+    if !valid_singbox_dial_fields(v) || !valid_singbox_versioned_bind_addresses(v, version) {
         return None;
     }
     let kind = v.get("type")?.as_str()?;
@@ -3115,8 +3117,7 @@ pub(super) fn parse_singbox_with_version(v: &Value, version: SingBoxVersion) -> 
     let ssh = p == Protocol::Ssh;
     let snell = p == Protocol::Snell;
     if p == Protocol::Naive
-        && (version == SingBoxVersion::V1_14_10
-            && v.get("connection_rotation_interval").is_some()
+        && (version == SingBoxVersion::V1_14_10 && v.get("connection_rotation_interval").is_some()
             || !valid_go_duration(v.get("connection_rotation_interval")))
     {
         return None;
