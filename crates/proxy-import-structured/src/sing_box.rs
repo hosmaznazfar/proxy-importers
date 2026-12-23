@@ -11574,6 +11574,9 @@ mod singbox_tls_schema_tests {
                 "users":[{"uuid":"99999999999949999999999999999999"}],
                 "transport":{"type":"ws","path":"/vless"}
             }),
+            // sing-vmess derives UUIDv5 for non-UUID strings.
+            serde_json::json!({"type":"vless","users":[{"uuid":"same-invalid-id"},{"uuid":"same-invalid-id"}]}),
+            serde_json::json!({"type":"vless","users":[{"uuid":""}]}),
         ] {
             assert!(valid_singbox_inbound(&valid, v14), "valid VLESS rejected: {valid}");
             assert!(valid_singbox_inbound(&valid, v15), "valid VLESS rejected on beta track: {valid}");
