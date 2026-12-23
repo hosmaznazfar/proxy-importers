@@ -5518,6 +5518,204 @@ fn valid_singbox_auth_users(value: Option<&Value>) -> bool {
     })
 }
 
+fn valid_singbox_inbound_tls(value: Option<&Value>, version: SingBoxVersion) -> bool {
+    let Some(tls) = value else {
+        return true;
+    };
+    if tls.is_null() {
+        return true;
+    }
+    let mut allowed = vec![
+        "enabled",
+        "server_name",
+        "insecure",
+        "alpn",
+        "min_version",
+        "max_version",
+        "cipher_suites",
+        "curve_preferences",
+        "certificate",
+        "certificate_path",
+        "client_authentication",
+        "client_certificate",
+        "client_certificate_path",
+        "client_certificate_public_key_sha256",
+        "key",
+        "key_path",
+        "kernel_tx",
+        "kernel_rx",
+        "handshake_timeout",
+        "certificate_provider",
+        "acme",
+        "ech",
+        "reality",
+    ];
+    if version == SingBoxVersion::V1_15_0Beta4 {
+        allowed.push("client_certificate_sha256");
+    }
+    has_only_keys(tls, &allowed)
+        && optional_bool(tls.get("enabled"))
+        && optional_string(tls.get("server_name"))
+        && optional_bool(tls.get("insecure"))
+        && valid_singbox_tls_string_list(tls.get("alpn"))
+        && (tls.get("min_version").is_none_or(|field| {
+            field.is_null()
+                || valid_singbox_tls_enum(Some(field), &["", "1.0", "1.1", "1.2", "1.3"])
+        }))
+        && (tls.get("max_version").is_none_or(|field| {
+            field.is_null()
+                || valid_singbox_tls_enum(Some(field), &["", "1.0", "1.1", "1.2", "1.3"])
+        }))
+        && valid_singbox_tls_string_list(tls.get("cipher_suites"))
+        && (tls.get("curve_preferences").is_none_or(|field| {
+            field.is_null()
+                || valid_singbox_tls_list(
+                    Some(field),
+                    &[
+                        "P256", "P384", "P521", "X25519", "X25519MLKEM768",
+                        "p256", "p384", "p521", "x25519", "x25519mlkem768",
+                    ],
+                )
+        }))
+        && valid_singbox_tls_string_list(tls.get("certificate"))
+        && optional_string(tls.get("certificate_path"))
+        && valid_singbox_tls_enum(
+            tls.get("client_authentication"),
+            &["no", "request", "require-any", "verify-if-given", "require-and-verify"],
+        )
+        && valid_singbox_tls_string_list(tls.get("client_certificate"))
+        && valid_singbox_tls_string_list(tls.get("client_certificate_path"))
+        && tls.get("client_certificate_public_key_sha256").is_none_or(|field| {
+            field.is_null() || valid_singbox_sha256_pins(Some(field))
+        })
+        && (version == SingBoxVersion::V1_14_10
+            || tls.get("client_certificate_sha256").is_none_or(|field| {
+                field.is_null() || valid_singbox_sha256_pins(Some(field))
+            }))
+        && valid_singbox_tls_string_list(tls.get("key"))
+        && optional_string(tls.get("key_path"))
+        && optional_bool(tls.get("kernel_tx"))
+        && optional_bool(tls.get("kernel_rx"))
+        && valid_go_duration(tls.get("handshake_timeout"))
+        && tls.get("certificate_provider").is_none_or(|provider| {
+            provider.is_null()
+                || provider
+                    .as_str()
+                    .is_some_and(|tag| !tag.trim().is_empty())
+                || provider.is_object()
+        })
+        && ["acme", "ech", "reality"].iter().all(|key| {
+            tls.get(*key)
+                .is_none_or(|nested| nested.is_null() || nested.is_object())
+        })
+}
+
+fn singbox_http_inbound_versions(value: Option<&Value>) -> Option<Vec<i64>> {
+    match value {
+        None | Some(Value::Null) => Some(vec![1, 2]),
+        Some(Value::Number(number)) => number.as_i64().map(|version| vec![version]),
+        Some(Value::Array(versions)) if versions.is_empty() => Some(vec![1, 2]),
+        Some(Value::Array(versions)) => versions.iter().map(Value::as_i64).collect(),
+        _ => None,
+    }
+}
+
+fn valid_singbox_http2_inbound_fields(value: &Value, allow_quic: bool) -> bool {
+    value.get("idle_timeout").is_none_or(|field| valid_go_duration(Some(field)))
+        && value
+            .get("keep_alive_period")
+            .is_none_or(|field| valid_go_duration(Some(field)))
+        && ["stream_receive_window", "connection_receive_window"]
+            .iter()
+            .all(|key| {
+                value.get(*key).is_none_or(|window| {
+                    window.is_null() || window.is_string() || window.as_u64().is_some()
+                })
+            })
+        && value
+            .get("max_concurrent_streams")
+            .is_none_or(|number| number.as_i64().is_some())
+        && (allow_quic
+            || (value.get("initial_packet_size").is_none()
+                && value.get("disable_path_mtu_discovery").is_none()))
+        && (!allow_quic
+            || (value
+                .get("initial_packet_size")
+                .is_none_or(|number| number.as_i64().is_some())
+                && optional_bool(value.get("disable_path_mtu_discovery"))))
+}
+
+fn valid_singbox_http_mixed_inbound(
+    value: &Value,
+    version: SingBoxVersion,
+    http_inbound: bool,
+) -> bool {
+    let beta_http = http_inbound && version == SingBoxVersion::V1_15_0Beta4;
+    let mut allowed = vec![
+        "type", "tag", "listen", "listen_port", "bind_interface", "routing_mark",
+        "reuse_addr", "netns", "disable_tcp_keep_alive", "tcp_keep_alive",
+        "tcp_keep_alive_interval", "tcp_fast_open", "tcp_multi_path", "udp_fragment",
+        "udp_timeout", "detour", "proxy_protocol", "proxy_protocol_accept_no_header",
+        "sniff", "sniff_override_destination", "sniff_timeout", "domain_strategy",
+        "udp_disable_domain_unmapping", "users", "domain_resolver", "set_system_proxy", "tls",
+    ];
+    if beta_http {
+        allowed.extend([
+            "version", "idle_timeout", "keep_alive_period", "stream_receive_window",
+            "connection_receive_window", "max_concurrent_streams", "initial_packet_size",
+            "disable_path_mtu_discovery",
+        ]);
+    }
+    if !has_only_keys(value, &allowed)
+        || !valid_singbox_auth_users(value.get("users"))
+        || !optional_bool(value.get("set_system_proxy"))
+        || !valid_singbox_inbound_tls(value.get("tls"), version)
+        || value.get("domain_resolver").is_some_and(|resolver| {
+            !resolver.is_null() && !valid_singbox_domain_resolver(Some(resolver))
+        })
+    {
+        return false;
+    }
+    if !beta_http {
+        return true;
+    }
+
+    let Some(versions) = singbox_http_inbound_versions(value.get("version")) else {
+        return false;
+    };
+    if versions.iter().any(|version| !matches!(version, 1..=3)) {
+        return false;
+    }
+    let has_http2_fields = [
+        "idle_timeout",
+        "keep_alive_period",
+        "stream_receive_window",
+        "connection_receive_window",
+        "max_concurrent_streams",
+    ]
+    .iter()
+    .any(|key| value.get(*key).is_some());
+    let has_quic_fields = ["initial_packet_size", "disable_path_mtu_discovery"]
+        .iter()
+        .any(|key| value.get(*key).is_some());
+    let has_http2 = versions.iter().any(|version| matches!(version, 2 | 3));
+    let has_http3 = versions.contains(&3);
+    if (has_http2_fields && !has_http2)
+        || (has_quic_fields && !has_http3)
+        || (has_http3
+            && value
+                .get("tls")
+                .and_then(|tls| tls.get("enabled"))
+                .and_then(Value::as_bool)
+                != Some(true))
+        || (value.get("set_system_proxy").and_then(Value::as_bool) == Some(true)
+            && !versions.iter().any(|version| matches!(version, 1 | 2)))
+    {
+        return false;
+    }
+    valid_singbox_http2_inbound_fields(value, has_http3)
+}
+
 pub(super) fn valid_singbox_inbound(value: &Value, version: SingBoxVersion) -> bool {
     if !value.is_object() {
         return false;
@@ -5622,6 +5820,9 @@ pub(super) fn valid_singbox_inbound(value: &Value, version: SingBoxVersion) -> b
                 && value.get("domain_resolver").is_none_or(|resolver| {
                     resolver.is_null() || valid_singbox_domain_resolver(Some(resolver))
                 })
+        }
+        "http" | "mixed" => {
+            valid_singbox_http_mixed_inbound(value, version, kind == "http")
         }
         _ => true,
     }
