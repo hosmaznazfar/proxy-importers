@@ -4119,6 +4119,7 @@ fn valid_singbox_dns_rule(value: &Value, version: SingBoxVersion, depth: usize) 
             "network_is_constrained", "rule_set_ip_cidr_match_source", "ip_is_private",
             "ip_accept_any", "invert"].iter().any(|key| !optional_bool(value.get(*key)))
         || value.get("ip_version").is_some_and(|v| !matches!(v.as_u64(), Some(4 | 6)))
+        || value.get("query_type").is_some_and(|v| !valid_singbox_dns_query_type_list(v))
         || value.get("user_id").is_some_and(|v| v.as_i64().is_none_or(|n| n < i32::MIN as i64 || n > i32::MAX as i64))
         || ["source_port", "port"].iter().any(|key| value.get(*key).is_some_and(|v| {
             let valid = |item: &Value| item.as_u64().is_some_and(|n| n <= u16::MAX as u64);
@@ -4132,26 +4133,25 @@ fn valid_singbox_dns_rule(value: &Value, version: SingBoxVersion, depth: usize) 
                 &["tls", "http", "quic", "dns", "stun", "bittorrent", "dtls", "ssh", "rdp", "ntp"]
             }))
         || value.get("network_type").is_some_and(|v| !valid_singbox_string_enum_list(v,
-            &["wifi", "cellular", "ethernet", "other", "unknown"]))
+            &["wifi", "cellular", "ethernet", "other"]))
         || value.get("clash_mode").is_some_and(|v| !v.is_string())
         || value.get("match_response").is_some_and(|v| {
             !v.is_boolean() && v.as_str().is_none_or(str::is_empty)
         })
         || value.get("response_rcode").is_some_and(|v| {
-            !v.is_i64() && !valid_singbox_string_enum(v,
-                &["NOERROR", "FORMERR", "SERVFAIL", "NXDOMAIN", "NOTIMP", "REFUSED"])
+            !v.is_i64() && !valid_singbox_dns_rcode(v)
         })
         || ["query_client_subnet", "default_interface_address"].iter().any(|key| {
-            value.get(*key).is_some_and(|v| !valid_singbox_prefix_list(v))
+            value.get(*key).is_some_and(|v| !valid_singbox_prefixable_list(v))
         })
         || value.get("ip_cidr").is_some_and(|v| {
-            if version == SingBoxVersion::V1_15_0Beta4 { !valid_singbox_prefix_list(v) }
+            if version == SingBoxVersion::V1_15_0Beta4 { !valid_singbox_prefixable_list(v) }
             else { !valid_singbox_listable_strings(Some(v)) }
         })
         || (version == SingBoxVersion::V1_14_10
             && value.get("source_ip_cidr").is_some_and(|v| !valid_singbox_listable_strings(Some(v))))
         || (version == SingBoxVersion::V1_15_0Beta4
-            && value.get("source_ip_cidr").is_some_and(|v| !valid_singbox_prefix_list(v)))
+            && value.get("source_ip_cidr").is_some_and(|v| !valid_singbox_prefixable_list(v)))
         || !valid_singbox_dns_rule_maps(value, version)
         || ["response_answer", "response_ns", "response_extra", "answer", "ns", "extra"]
             .iter().any(|key| !valid_singbox_listable_strings(value.get(*key)))
@@ -4174,8 +4174,53 @@ fn valid_singbox_string_enum_list(value: &Value, allowed: &[&str]) -> bool {
     }
 }
 
+fn valid_singbox_prefixable(value: &Value) -> bool {
+    value.as_str().is_some_and(|text| {
+        text.parse::<std::net::IpAddr>().is_ok() || {
+            let Some((address, prefix)) = text.split_once('/') else { return false };
+            let Ok(prefix) = prefix.parse::<u8>() else { return false };
+            match address.parse::<std::net::IpAddr>() {
+                Ok(std::net::IpAddr::V4(_)) => prefix <= 32,
+                Ok(std::net::IpAddr::V6(_)) => prefix <= 128,
+                Err(_) => false,
+            }
+        }
+    })
+}
+
+fn valid_singbox_prefixable_list(value: &Value) -> bool {
+    let valid = |item: &Value| valid_singbox_prefixable(item);
+    if let Some(items) = value.as_array() {
+        !items.is_empty() && items.iter().all(valid)
+    } else {
+        valid(value)
+    }
+}
+
+fn valid_singbox_dns_query_type_list(value: &Value) -> bool {
+    let valid = |item: &Value| {
+        item.as_u64().is_some_and(|n| n <= u16::MAX as u64)
+            || item.as_str().is_some_and(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'-'))
+    };
+    if let Some(items) = value.as_array() {
+        !items.is_empty() && items.iter().all(valid)
+    } else {
+        valid(value)
+    }
+}
+
+fn valid_singbox_dns_rcode(value: &Value) -> bool {
+    value.as_i64().is_some()
+        || value.as_str().is_some_and(|name| [
+            "NOERROR", "FORMERR", "SERVFAIL", "NXDOMAIN", "NOTIMP", "REFUSED",
+            "YXDOMAIN", "YXRRSET", "NXRRSET", "NOTAUTH", "NOTZONE", "BADVERS",
+            "BADSIG", "BADKEY", "BADTIME", "BADMODE", "BADNAME", "BADALG",
+            "BADTRUNC", "BADCOOKIE",
+        ].contains(&name))
+}
+
 fn valid_singbox_prefix_list(value: &Value) -> bool {
-    let valid = |item: &Value| item.as_str().is_some_and(valid_singbox_prefix);
+    let valid = valid_singbox_prefixable;
     if let Some(items) = value.as_array() {
         !items.is_empty() && items.iter().all(valid)
     } else {
@@ -4187,7 +4232,7 @@ fn valid_singbox_dns_rule_maps(value: &Value, version: SingBoxVersion) -> bool {
     for key in ["interface_address", "network_interface_address"] {
         if let Some(map) = value.get(key) {
             let Some(entries) = map.as_object() else { return false };
-            if entries.iter().any(|(name, values)| name.is_empty() || !valid_singbox_prefix_list(values)) {
+            if entries.iter().any(|(name, values)| name.is_empty() || !valid_singbox_prefixable_list(values)) {
                 return false;
             }
         }
@@ -4266,8 +4311,7 @@ fn valid_singbox_dns_rule_action(value: &Value, nested: bool) -> bool {
         "predefined" => ["server", "tag", "speculative", "timeout", "strategy", "disable_cache",
             "disable_optimistic_cache", "rewrite_ttl", "client_subnet", "remove_client_subnet",
             "method", "no_drop"].iter().all(|k| value.get(*k).is_none())
-            && value.get("rcode").is_none_or(|v| valid_singbox_string_enum(v,
-                &["NOERROR", "FORMERR", "SERVFAIL", "NXDOMAIN", "NOTIMP", "REFUSED"]))
+            && value.get("rcode").is_none_or(valid_singbox_dns_rcode)
             && ["answer", "ns", "extra"].iter().all(|k| valid_singbox_listable_strings(value.get(*k))),
         _ => false,
     }
