@@ -84,7 +84,9 @@ Primary source pins: [v1.14.10 include/registry.go](https://github.com/SagerNet/
 
 - v1.14.10 already has endpoint-oriented OpenVPN, OpenConnect, WireGuard and Tailscale schemas in the audited source files. Endpoint objects are profile data, not standalone `ProxyNode` records.
 - v1.15.0-beta.4 adds a MASQUE endpoint schema; it remains endpoint/profile data and must not be flattened into a normal proxy node.
-- The importer currently archives selected root sections. Each endpoint type and nested schema must be independently audited before the importer claims validation; archival alone is not schema validation.
+- The beta-only endpoint registry names are now version-gated at the root envelope: `ikev2-client`, `ikev2-server`, `sstp-client`, `sstp-server`, `masque-client`, and `masque-server` are accepted only by the 1.15.0-beta.4 track. The complete endpoint objects are preserved as profile data and are not flattened into standalone nodes. This is registry/type-envelope coverage, not complete nested IKEv2/SSTP/MASQUE field validation; the nested client/server option schemas and native endpoint lifecycle remain explicit follow-up work. Regression coverage confirms 1.14 rejects the beta-only endpoint names and 1.15 archives all six without node conversion.
+
+The importer currently archives selected root sections. Each endpoint type and nested schema must be independently audited before the importer claims validation; archival alone is not schema validation.
 - Changelog additions in the beta series include MASQUE, Tailcat, SSTP and other profile/service features. Classify them by exact tag and endpoint/service semantics; do not promote them into the 1.14 stable baseline.
 
 ## Implementation sequence
@@ -127,7 +129,7 @@ Primary source pins: [v1.14.10 include/registry.go](https://github.com/SagerNet/
 - [ ] 1.14.10 TLS schema independently validated (initial certificate pin and fragment version gates implemented; maintainer verification pending).
 - [ ] 1.15.0-beta.4 TLS schema independently validated (initial certificate pin and fragment version gates implemented; maintainer verification pending).
 - [x] Version-gated dialer bind-address schema (implementation and regression committed; maintainer verification pending).
-- [ ] Endpoint/profile schema inventory and diagnostics.
+- [ ] Complete nested endpoint/profile schema validation (beta-only endpoint registry names are version-gated and full objects archived; nested IKEv2/SSTP/MASQUE schema checks remain open).
 - [x] Compare exact tagged outbound/endpoint/inbound/service/DNS registries and reject unsupported/non-mappable outbound names (implementation and regression committed; maintainer verification pending).
 - [x] Add positive/negative native fixture instructions for both exact versions in [SING_BOX_NATIVE_VALIDATION.md](SING_BOX_NATIVE_VALIDATION.md); execution remains pending.
 - [ ] Maintainer Rust validation across isolated 1.14, isolated 1.15, both-version and all-feature builds.
