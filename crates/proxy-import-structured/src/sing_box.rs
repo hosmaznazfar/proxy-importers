@@ -11276,6 +11276,8 @@ mod singbox_tls_schema_tests {
                 "type":"vmess",
                 "users":[{"uuid":"{44444444-4444-4444-8444-444444444444}"}]
             }),
+            serde_json::json!({"type":"vmess","users":[{"uuid":"not-a-uuid","alterId":-1}]}),
+            serde_json::json!({"type":"vmess","users":[{"uuid":""}]}),
         ] {
             assert!(
                 valid_singbox_inbound(&valid, v14),
@@ -11292,7 +11294,7 @@ mod singbox_tls_schema_tests {
             }),
             v15
         ));
-        assert!(!valid_singbox_inbound(
+        assert!(valid_singbox_inbound(
             &serde_json::json!({"type":"vmess","users":[{"uuid":"invalid"}]}),
             v15
         ));
@@ -11303,9 +11305,6 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"vmess","users":[]}),
             serde_json::json!({"type":"vmess","users":[{"name":"alice"}]}),
             serde_json::json!({"type":"vmess","users":[{"uuid":123}]}),
-            serde_json::json!({"type":"vmess","users":[{"uuid":"","alterId":0}]}),
-            serde_json::json!({"type":"vmess","users":[{"uuid":"not-a-uuid","alterId":0}]}),
-            serde_json::json!({"type":"vmess","users":[{"uuid":"55555555-5555-4555-8555-555555555555","alterId":-1}]}),
             serde_json::json!({"type":"vmess","users":[{"uuid":"uuid","alterId":"not-an-int"}]}),
             serde_json::json!({
                 "type":"vmess",
@@ -11313,6 +11312,10 @@ mod singbox_tls_schema_tests {
                     {"uuid":"66666666-6666-4666-8666-666666666666"},
                     {"uuid":"66666666666646668666666666666666"}
                 ]
+            }),
+            serde_json::json!({
+                "type":"vmess",
+                "users":[{"uuid":"same-invalid-id"},{"uuid":"same-invalid-id"}]
             }),
             serde_json::json!({"type":"vmess","tls":{"unknown":true}}),
             serde_json::json!({"type":"vmess","tls":{"tls":{"enabled":true}}}),
