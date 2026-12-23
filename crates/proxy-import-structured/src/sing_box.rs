@@ -3869,10 +3869,10 @@ fn valid_go_base0_uint32(value: &str) -> bool {
             b'a'..=b'f' | b'A'..=b'F' if radix == 16 => byte.to_ascii_lowercase() - b'a' + 10,
             _ => return false,
         };
-        if digit >= radix {
+        if u32::from(digit) >= radix {
             return false;
         }
-        normalized.push(byte as char);
+        normalized.push(char::from(byte));
         saw_digit = true;
         previous_underscore = false;
     }
