@@ -383,6 +383,95 @@ sing-box check -c /tmp/sing-box-rule-set-multiple-tags.json
 
 The inline fixture must pass; each negative fixture must fail. The importer validates inline headless-rule schemas, local/remote format inference, and multi-tag placeholder requirements. Regex syntax inside headless rules remains part of native Go RE2 validation.
 
+## Route matcher semantic fixtures (both versions)
+
+Run these fixtures with both pinned binaries. They exercise the route matchers that construct Go regexes at runtime and verify empty domain matcher handling.
+
+Save as `/tmp/sing-box-route-matchers-positive.json`:
+
+```json
+{
+  "outbounds": [{ "type": "direct", "tag": "direct" }],
+  "route": {
+    "rules": [{
+      "domain_regex": ["^fixture\\..+$"],
+      "process_path_regex": ["(?i)^/usr/bin/fixture$"],
+      "package_name_regex": ["^org\\.example\\.fixture$"],
+      "source_ip_cidr": ["10.0.0.0/24", "192.0.2.1"],
+      "ip_cidr": "198.51.100.0/24",
+      "source_port_range": "5000:6000",
+      "port_range": [":3000", "4000:"],
+      "action": "reject"
+    }]
+  }
+}
+```
+
+Save these independent negative fixtures:
+
+`/tmp/sing-box-route-domain-empty-negative.json`
+
+```json
+{
+  "route": {
+    "rules": [{ "domain": [""], "action": "reject" }]
+  }
+}
+```
+
+`/tmp/sing-box-route-domain-suffix-empty-negative.json`
+
+```json
+{
+  "route": {
+    "rules": [{ "domain_suffix": [""], "action": "reject" }]
+  }
+}
+```
+
+`/tmp/sing-box-route-domain-regex-negative.json`
+
+```json
+{
+  "route": {
+    "rules": [{ "domain_regex": "[", "action": "reject" }]
+  }
+}
+```
+
+`/tmp/sing-box-route-process-path-regex-negative.json`
+
+```json
+{
+  "route": {
+    "rules": [{ "process_path_regex": "(", "action": "reject" }]
+  }
+}
+```
+
+`/tmp/sing-box-route-package-name-regex-negative.json`
+
+```json
+{
+  "route": {
+    "rules": [{ "package_name_regex": "[", "action": "reject" }]
+  }
+}
+```
+
+Run with both exact binaries:
+
+```fish
+sing-box check -c /tmp/sing-box-route-matchers-positive.json
+sing-box check -c /tmp/sing-box-route-domain-empty-negative.json
+sing-box check -c /tmp/sing-box-route-domain-suffix-empty-negative.json
+sing-box check -c /tmp/sing-box-route-domain-regex-negative.json
+sing-box check -c /tmp/sing-box-route-process-path-regex-negative.json
+sing-box check -c /tmp/sing-box-route-package-name-regex-negative.json
+```
+
+The positive fixture must pass; each negative fixture must fail. The importer validates list/value types, rejects empty `domain` and `domain_suffix` entries across route, DNS, and headless rule schemas, and validates CIDR and port-range syntax. Regex compilation remains a native-only check because sing-box uses Go RE2; do not substitute Rust regex compilation, whose accepted syntax and semantics are not identical.
+
 ## Rust feature-matrix acceptance
 
 Run from the repository root:
