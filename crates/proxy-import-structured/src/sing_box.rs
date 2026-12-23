@@ -6924,14 +6924,14 @@ fn valid_singbox_http2_inbound_fields(value: &Value, allow_quic: bool) -> bool {
             .all(|key| value.get(*key).is_none_or(valid_singbox_memory_bytes))
         && value
             .get("max_concurrent_streams")
-            .is_none_or(|number| number.as_i64().is_some())
+            .is_none_or(|number| number.is_null() || number.as_i64().is_some())
         && (allow_quic
             || (value.get("initial_packet_size").is_none()
                 && value.get("disable_path_mtu_discovery").is_none()))
         && (!allow_quic
             || (value
                 .get("initial_packet_size")
-                .is_none_or(|number| number.as_i64().is_some())
+                .is_none_or(|number| number.is_null() || number.as_i64().is_some())
                 && optional_bool(value.get("disable_path_mtu_discovery"))))
 }
 
@@ -10771,6 +10771,19 @@ mod singbox_tls_schema_tests {
             }),
             v15
         ));
+        assert!(valid_singbox_inbound(
+            &serde_json::json!({"type":"http","version":[2],"max_concurrent_streams":null}),
+            v15
+        ));
+        assert!(valid_singbox_inbound(
+            &serde_json::json!({
+                "type":"http",
+                "version":[3],
+                "tls":{"enabled":true},
+                "initial_packet_size":null
+            }),
+            v15
+        ));
         assert!(!valid_singbox_inbound(
             &serde_json::json!({"type":"http","version":[1],"idle_timeout":"30s"}),
             v15
@@ -10838,6 +10851,7 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"http","version":[4]}),
             serde_json::json!({"type":"http","version":"2"}),
             serde_json::json!({"type":"http","version":[1,2],"initial_packet_size":1200}),
+            serde_json::json!({"type":"http","version":[1],"max_concurrent_streams":null}),
             serde_json::json!({"type":"http","version":[2],"stream_receive_window":"4KiB"}),
             serde_json::json!({"type":"http","version":[2],"connection_receive_window":"1.5MB"}),
             serde_json::json!({"type":"http","version":[2],"stream_receive_window":"4"}),
