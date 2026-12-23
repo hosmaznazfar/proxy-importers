@@ -4315,77 +4315,6 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
     };
 
     let mut dns_server_tags = std::collections::HashSet::<String>::new();
-    if let Some(inbounds) = root.get("inbounds").and_then(Value::as_array) {
-        for inbound in inbounds {
-            let kind = inbound.get("type").and_then(Value::as_str).unwrap_or("");
-            if kind == "tun" {
-                for key in ["route_address_set", "route_exclude_address_set"] {
-                    if let Some(value) = inbound.get(key) {
-                        let Some(tags) = singbox_dns_string_values(value) else {
-                            return false;
-                        };
-                        if tags.iter().any(|tag| !rule_set_tags.contains(*tag)) {
-                            return false;
-                        }
-                    }
-                }
-            }
-
-            let dialer_keys: &[&str] = if kind == "cloudflared" {
-                &["control_dialer", "tunnel_dialer"]
-            } else if kind == "tailcat" {
-                &[""]
-            } else {
-                &[]
-            };
-            for key in dialer_keys {
-                let dialer = if key.is_empty() { Some(inbound) } else { inbound.get(*key) };
-                let Some(dialer) = dialer else {
-                    continue;
-                };
-                if let Some(detour) = dialer.get("detour") {
-                    let detour_tag = match detour {
-                        Value::String(tag) => Some(tag.as_str()),
-                        Value::Object(object) => object.get("tag").and_then(Value::as_str),
-                        _ => None,
-                    };
-                    if let Some(detour_tag) = detour_tag
-                        && !detour_tag.is_empty()
-                        && !outbound_tags.contains(detour_tag)
-                    {
-                        return false;
-                    }
-                }
-                if let Some(resolver) = dialer.get("domain_resolver")
-                    && !resolver.is_null()
-                {
-                    let Some(server) = singbox_domain_resolver_server(resolver) else {
-                        return false;
-                    };
-                    if !server.is_empty() && !dns_server_tags.contains(server) {
-                        return false;
-                    }
-                }
-            }
-
-            if kind == "tailcat"
-                && let Some(http_client) = inbound.get("http_client")
-            {
-                let http_client_tag = match http_client {
-                    Value::String(tag) => Some(tag.as_str()),
-                    Value::Object(object) => object.get("tag").and_then(Value::as_str),
-                    _ => None,
-                };
-                if let Some(tag) = http_client_tag
-                    && !tag.is_empty()
-                    && !http_client_tags.contains(tag)
-                {
-                    return false;
-                }
-            }
-        }
-    }
-
     if let Some(dns) = dns
         && let Some(servers) = dns.get("servers").and_then(Value::as_array)
     {
@@ -4682,6 +4611,77 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
                     if !server.is_empty() && !dns_server_tags.contains(server) {
                         return false;
                     }
+                }
+            }
+        }
+    }
+
+    if let Some(inbounds) = root.get("inbounds").and_then(Value::as_array) {
+        for inbound in inbounds {
+            let kind = inbound.get("type").and_then(Value::as_str).unwrap_or("");
+            if kind == "tun" {
+                for key in ["route_address_set", "route_exclude_address_set"] {
+                    if let Some(value) = inbound.get(key) {
+                        let Some(tags) = singbox_dns_string_values(value) else {
+                            return false;
+                        };
+                        if tags.iter().any(|tag| !rule_set_tags.contains(tag.as_ref())) {
+                            return false;
+                        }
+                    }
+                }
+            }
+
+            let dialer_keys: &[&str] = if kind == "cloudflared" {
+                &["control_dialer", "tunnel_dialer"]
+            } else if kind == "tailcat" {
+                &[""]
+            } else {
+                &[]
+            };
+            for key in dialer_keys {
+                let dialer = if key.is_empty() { Some(inbound) } else { inbound.get(*key) };
+                let Some(dialer) = dialer else {
+                    continue;
+                };
+                if let Some(detour) = dialer.get("detour") {
+                    let detour_tag = match detour {
+                        Value::String(tag) => Some(tag.as_str()),
+                        Value::Object(object) => object.get("tag").and_then(Value::as_str),
+                        _ => None,
+                    };
+                    if let Some(detour_tag) = detour_tag
+                        && !detour_tag.is_empty()
+                        && !outbound_tags.contains(detour_tag)
+                    {
+                        return false;
+                    }
+                }
+                if let Some(resolver) = dialer.get("domain_resolver")
+                    && !resolver.is_null()
+                {
+                    let Some(server) = singbox_domain_resolver_server(resolver) else {
+                        return false;
+                    };
+                    if !server.is_empty() && !dns_server_tags.contains(server) {
+                        return false;
+                    }
+                }
+            }
+
+            if kind == "tailcat"
+                && let Some(http_client) = inbound.get("http_client")
+            {
+                let http_client_tag = match http_client {
+                    Value::String(tag) => Some(tag.as_str()),
+                    Value::Object(object) => object.get("tag").and_then(Value::as_str),
+                    _ => None,
+                };
+                if let Some(tag) = http_client_tag
+                    && !tag.is_empty()
+                    && !http_client_tags.contains(tag)
+                {
+                    return false;
                 }
             }
         }
