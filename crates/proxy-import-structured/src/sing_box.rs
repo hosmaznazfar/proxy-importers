@@ -3611,12 +3611,21 @@ pub(super) fn valid_singbox_cloudflare_origin_ca_provider(
         || !optional_string(value.get("data_directory"))
         || !optional_string(value.get("api_token"))
         || !optional_string(value.get("origin_ca_key"))
-        || !valid_singbox_tls_enum(value.get("request_type"), &["", "origin-rsa", "origin-ecc"])
+        || !value.get("request_type").is_none_or(|request_type| {
+            request_type.is_null()
+                || request_type.as_str().is_some_and(|request_type| {
+                    matches!(
+                        request_type.to_ascii_lowercase().as_str(),
+                        "" | "origin-rsa" | "origin-ecc"
+                    )
+                })
+        })
         || value.get("requested_validity").is_some_and(|validity| {
-            !matches!(
-                validity.as_u64(),
-                Some(0 | 7 | 30 | 90 | 365 | 730 | 1095 | 5475)
-            )
+            !validity.is_null()
+                && !matches!(
+                    validity.as_u64(),
+                    Some(0 | 7 | 30 | 90 | 365 | 730 | 1095 | 5475)
+                )
         })
         || !valid_singbox_http_client_options(value.get("http_client"), version)
     {
@@ -5771,14 +5780,6 @@ fn valid_singbox_inbound_reality(value: Option<&Value>, tls_enabled: bool) -> bo
         let key_valid = base64::engine::general_purpose::URL_SAFE_NO_PAD
             .decode(private_key)
             .is_ok_and(|key| key.len() == 32);
-        let Some(handshake) = reality.get("handshake").and_then(Value::as_object) else {
-            return false;
-        };
-        let server = handshake.get("server").and_then(Value::as_str).unwrap_or("");
-        let port = handshake
-            .get("server_port")
-            .and_then(Value::as_u64)
-            .unwrap_or(0);
         let short_ids_valid = match reality.get("short_id") {
             None | Some(Value::Null) => true,
             Some(Value::String(short_id)) => valid_singbox_reality_short_id(short_id),
@@ -5791,11 +5792,7 @@ fn valid_singbox_inbound_reality(value: Option<&Value>, tls_enabled: bool) -> bo
             }
             _ => false,
         };
-        key_valid
-            && valid_singbox_server(server)
-            && port > 0
-            && port <= u16::MAX as u64
-            && short_ids_valid
+        key_valid && short_ids_valid
     } else {
         true
     }
@@ -7133,10 +7130,15 @@ pub(super) fn valid_singbox_acme_certificate_provider(
             })
         || !valid_singbox_acme_external_account(value.get("external_account"))
         || !valid_singbox_acme_dns01(value.get("dns01_challenge"))
-        || !valid_singbox_tls_enum(
-            value.get("key_type"),
-            &["", "ed25519", "p256", "p384", "rsa2048", "rsa4096"],
-        )
+        || !value.get("key_type").is_none_or(|key_type| {
+            key_type.is_null()
+                || key_type.as_str().is_some_and(|key_type| {
+                    matches!(
+                        key_type.to_ascii_lowercase().as_str(),
+                        "" | "ed25519" | "p256" | "p384" | "rsa2048" | "rsa4096"
+                    )
+                })
+        })
         || !valid_singbox_http_client_options(value.get("http_client"), version))
 }
 
