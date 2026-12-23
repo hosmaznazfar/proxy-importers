@@ -431,6 +431,25 @@ fn valid_singbox_network_type(value: Option<&Value>) -> bool {
     })
 }
 
+/// Exact endpoint names registered by the pinned sing-box build.
+pub(super) fn valid_singbox_endpoint_type(kind: &str, version: SingBoxVersion) -> bool {
+    let common = matches!(
+        kind,
+        "wireguard" | "openconnect" | "openvpn-client" | "openvpn-server" | "tailscale"
+    );
+    common
+        || (version == SingBoxVersion::V1_15_0Beta4
+            && matches!(
+                kind,
+                "ikev2-client"
+                    | "ikev2-server"
+                    | "sstp-client"
+                    | "sstp-server"
+                    | "masque-client"
+                    | "masque-server"
+            ))
+}
+
 /// Validate the version-sensitive address representation shared by dialer options.
 pub(super) fn valid_singbox_versioned_bind_addresses(
     value: &Value,
