@@ -6881,6 +6881,37 @@ fn singbox_http_inbound_versions(value: Option<&Value>) -> Option<Vec<i64>> {
     }
 }
 
+fn valid_singbox_memory_bytes(value: &Value) -> bool {
+    match value {
+        Value::Null => true,
+        Value::Number(number) => number.as_i64().is_some_and(|number| number >= 0),
+        Value::String(text) => {
+            let Some(unit_start) = text.bytes().position(|byte| !byte.is_ascii_digit()) else {
+                return false;
+            };
+            if unit_start == 0 {
+                return false;
+            }
+            let Ok(amount) = text[..unit_start].parse::<u64>() else {
+                return false;
+            };
+            let unit = text[unit_start..].trim().to_ascii_lowercase();
+            let multiplier = match unit.as_str() {
+                "b" => 1,
+                "k" | "kb" => 1_u64 << 10,
+                "m" | "mb" => 1_u64 << 20,
+                "g" | "gb" => 1_u64 << 30,
+                "t" | "tb" => 1_u64 << 40,
+                "p" | "pb" => 1_u64 << 50,
+                "e" | "eb" => 1_u64 << 60,
+                _ => return false,
+            };
+            amount.checked_mul(multiplier).is_some()
+        }
+        _ => false,
+    }
+}
+
 fn valid_singbox_http2_inbound_fields(value: &Value, allow_quic: bool) -> bool {
     value
         .get("idle_timeout")
@@ -6890,11 +6921,7 @@ fn valid_singbox_http2_inbound_fields(value: &Value, allow_quic: bool) -> bool {
             .is_none_or(|field| valid_go_duration(Some(field)))
         && ["stream_receive_window", "connection_receive_window"]
             .iter()
-            .all(|key| {
-                value.get(*key).is_none_or(|window| {
-                    window.is_null() || window.is_string() || window.as_u64().is_some()
-                })
-            })
+            .all(|key| value.get(*key).is_none_or(valid_singbox_memory_bytes))
         && value
             .get("max_concurrent_streams")
             .is_none_or(|number| number.as_i64().is_some())
@@ -10735,6 +10762,15 @@ mod singbox_tls_schema_tests {
             &serde_json::json!({"type":"http","version":[2],"max_concurrent_streams":100}),
             v15
         ));
+        assert!(valid_singbox_inbound(
+            &serde_json::json!({
+                "type":"http",
+                "version":[2],
+                "stream_receive_window":"4 MB",
+                "connection_receive_window":65536
+            }),
+            v15
+        ));
         assert!(!valid_singbox_inbound(
             &serde_json::json!({"type":"http","version":[1],"idle_timeout":"30s"}),
             v15
@@ -10802,6 +10838,11 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"http","version":[4]}),
             serde_json::json!({"type":"http","version":"2"}),
             serde_json::json!({"type":"http","version":[1,2],"initial_packet_size":1200}),
+            serde_json::json!({"type":"http","version":[2],"stream_receive_window":"4KiB"}),
+            serde_json::json!({"type":"http","version":[2],"connection_receive_window":"1.5MB"}),
+            serde_json::json!({"type":"http","version":[2],"stream_receive_window":"4"}),
+            serde_json::json!({"type":"http","version":[2],"stream_receive_window":-1}),
+            serde_json::json!({"type":"http","version":[2],"stream_receive_window":"18446744073709551615EB"}),
         ] {
             assert!(
                 !valid_singbox_inbound(&invalid, v15),
