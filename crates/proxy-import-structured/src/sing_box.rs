@@ -9081,6 +9081,203 @@ mod singbox_tls_schema_tests {
     }
 
     #[test]
+    fn singbox_inbound_tls_nested_options_and_cross_constraints_validate() {
+        let v14 = SingBoxVersion::V1_14_10;
+        let certificate_and_key = serde_json::json!({
+            "enabled":true,
+            "certificate":"synthetic-certificate",
+            "key":"synthetic-key"
+        });
+        assert!(valid_singbox_inbound_tls(Some(&certificate_and_key), v14));
+        assert!(!valid_singbox_inbound_tls(
+            Some(&serde_json::json!({"enabled":true})),
+            v14
+        ));
+        assert!(!valid_singbox_inbound_tls(
+            Some(&serde_json::json!({"enabled":true,"certificate":"certificate"})),
+            v14
+        ));
+        assert!(valid_singbox_inbound_tls(
+            Some(&serde_json::json!({"enabled":true,"insecure":true})),
+            v14
+        ));
+
+        let inline_acme = serde_json::json!({
+            "enabled":true,
+            "acme":{
+                "domain":["example.org"],
+                "provider":"zerossl",
+                "external_account":{"key_id":"eab-id","mac_key":"eab-secret"},
+                "dns01_challenge":{"provider":"cloudflare","api_token":"dns-token"}
+            }
+        });
+        assert!(valid_singbox_inbound_tls(Some(&inline_acme), v14));
+        assert!(!valid_singbox_inbound_tls(
+            Some(&serde_json::json!({
+                "enabled":true,
+                "acme":{"domain":["example.org"],"provider":"http://ca.fixture.invalid"}
+            })),
+            v14
+        ));
+        assert!(!valid_singbox_inbound_tls(
+            Some(&serde_json::json!({
+                "enabled":true,
+                "acme":{"domain":["example.org"],"dns01_challenge":{"provider":"unknown"}}
+            })),
+            v14
+        ));
+        assert!(!valid_singbox_inbound_tls(
+            Some(&serde_json::json!({
+                "enabled":true,
+                "acme":{"domain":["example.org"],"unknown":true}
+            })),
+            v14
+        ));
+
+        for provider in [
+            serde_json::json!({"type":"acme","domain":"example.org"}),
+            serde_json::json!({"type":"tailscale","endpoint":"https://tailscale.fixture.invalid"}),
+            serde_json::json!({
+                "type":"cloudflare-origin-ca",
+                "domain":"example.org",
+                "api_token":"cloudflare-token",
+                "requested_validity":365
+            }),
+        ] {
+            assert!(valid_singbox_inbound_tls(
+                Some(&serde_json::json!({"enabled":true,"certificate_provider":provider})),
+                v14
+            ));
+        }
+        assert!(!valid_singbox_inbound_tls(
+            Some(&serde_json::json!({
+                "enabled":true,
+                "certificate_provider":{"type":"unknown"}
+            })),
+            v14
+        ));
+        assert!(!valid_singbox_inbound_tls(
+            Some(&serde_json::json!({
+                "enabled":true,
+                "certificate_provider":{"type":"acme","domain":"example.org"},
+                "acme":{"domain":["example.org"]}
+            })),
+            v14
+        ));
+        assert!(!valid_singbox_inbound_tls(
+            Some(&serde_json::json!({
+                "enabled":true,
+                "insecure":true,
+                "certificate_provider":{"type":"tailscale","endpoint":"https://tailscale.fixture.invalid"}
+            })),
+            v14
+        ));
+
+        assert!(valid_singbox_inbound_tls(
+            Some(&serde_json::json!({
+                "enabled":true,
+                "certificate":"certificate",
+                "key":"key",
+                "ech":{"enabled":true,"key":"synthetic-ech-key"}
+            })),
+            v14
+        ));
+        assert!(!valid_singbox_inbound_tls(
+            Some(&serde_json::json!({
+                "enabled":true,
+                "certificate":"certificate",
+                "key":"key",
+                "ech":{"enabled":true}
+            })),
+            v14
+        ));
+        assert!(!valid_singbox_inbound_tls(
+            Some(&serde_json::json!({
+                "enabled":true,
+                "certificate":"certificate",
+                "key":"key",
+                "ech":{"enabled":true,"key":"key","pq_signature_schemes_enabled":true}
+            })),
+            v14
+        ));
+
+        let reality = serde_json::json!({
+            "enabled":true,
+            "reality":{
+                "enabled":true,
+                "private_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+                "short_id":["a1b2",""],
+                "handshake":{"server":"reality.fixture.invalid","server_port":443}
+            }
+        });
+        assert!(valid_singbox_inbound_tls(Some(&reality), v14));
+        assert!(!valid_singbox_inbound_tls(
+            Some(&serde_json::json!({
+                "enabled":true,
+                "reality":{"enabled":true,"handshake":{"server":"reality.fixture.invalid","server_port":443}}
+            })),
+            v14
+        ));
+        assert!(!valid_singbox_inbound_tls(
+            Some(&serde_json::json!({
+                "enabled":true,
+                "reality":{
+                    "enabled":true,
+                    "private_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+                    "short_id":"a1b",
+                    "handshake":{"server":"reality.fixture.invalid","server_port":443}
+                }
+            })),
+            v14
+        ));
+        for conflict in [
+            serde_json::json!({"certificate":"certificate"}),
+            serde_json::json!({"key":"key"}),
+            serde_json::json!({"client_authentication":"require-any"}),
+            serde_json::json!({"certificate_provider":"shared"}),
+            serde_json::json!({"ech":{"enabled":true,"key":"ech-key"}}),
+            serde_json::json!({"acme":{"domain":["example.org"]}}),
+        ] {
+            let mut tls = reality.clone();
+            for (key, value) in conflict.as_object().unwrap() {
+                tls[key] = value.clone();
+            }
+            assert!(
+                !valid_singbox_inbound_tls(Some(&tls), v14),
+                "Reality conflict accepted: {conflict}"
+            );
+        }
+
+        assert!(!valid_singbox_inbound_tls(
+            Some(&serde_json::json!({
+                "enabled":true,
+                "client_authentication":"require-and-verify"
+            })),
+            v14
+        ));
+        assert!(valid_singbox_inbound_tls(
+            Some(&serde_json::json!({
+                "enabled":true,
+                "certificate":"certificate",
+                "key":"key",
+                "client_authentication":"require-and-verify",
+                "client_certificate":"client-ca"
+            })),
+            v14
+        ));
+        assert!(!valid_singbox_inbound_tls(
+            Some(&serde_json::json!({
+                "enabled":true,
+                "certificate":"certificate",
+                "key":"key",
+                "client_certificate":"client-ca",
+                "client_certificate_public_key_sha256":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+            })),
+            v14
+        ));
+    }
+
+    #[test]
     fn singbox_inbound_tls_certificate_and_reality_references_are_checked() {
         let v14 = SingBoxVersion::V1_14_10;
         let shared_provider = serde_json::json!({
