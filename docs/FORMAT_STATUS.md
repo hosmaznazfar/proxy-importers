@@ -1072,3 +1072,6 @@ A compile-feedback correction was committed to GitHub main (`8c5caa653d065472901
 
 
 Sing-box SB-2 compiler follow-up (2026-12-23): fixed an ambiguous `HashSet<String>::contains` type in TUN route-address-set reference validation by passing the iterator's `&str` value directly (`*tag`) instead of the ambiguous `tag.as_ref()`. Commit: `ea3b5d45edf1e6e630262988fcf0b1161f2540d0`. This is a compile-feedback correction only; maintainer verification remains pending and SB-2 is not yet closed.
+
+
+Sing-box SB-2 maintainer test-feedback repair (2026-12-23): restored the missing protocol-specific inbound validators and explicit dispatch for Naive, VLESS, AnyTLS, ShadowTLS, Hysteria, Hysteria2 and TUIC; unknown/unhandled inbound types now fail closed. Restored the 1.14 string-only versus 1.15 string-or-tag-object detour distinction. Code commit: 7b2a914b465829632df33c4f9591750c78397791. UUID parsing was also changed to fixed-size as_chunks::<2>() to satisfy Clippy's chunks_exact_to_as_chunks lint (commit 72128b96e59eca92c3e5da5a314da0505ec9344e). The direct-inbound expanded fixture still needs diagnosis and all focused/workspace checks remain pending; SB-2 remains open.
