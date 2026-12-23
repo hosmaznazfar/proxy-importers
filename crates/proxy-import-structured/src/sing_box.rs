@@ -7650,8 +7650,8 @@ fn valid_singbox_anytls_padding_scheme(value: Option<&Value>, version: SingBoxVe
     };
     if raw.is_empty() {
         return match (version, value) {
-            (SingBoxVersion::V1_14_10, Some(Value::String(_))) => false,
-            (SingBoxVersion::V1_14_10, Some(Value::Array(values))) => values.is_empty(),
+            (SingBoxVersion::V1_14_10, Value::String(_)) => false,
+            (SingBoxVersion::V1_14_10, Value::Array(values)) => values.is_empty(),
             _ => true,
         };
     }
