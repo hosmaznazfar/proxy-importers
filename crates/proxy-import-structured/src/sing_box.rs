@@ -9638,10 +9638,7 @@ fn valid_singbox_non_node_outbound(value: &Value, version: SingBoxVersion) -> bo
                         })
                     })
         }
-        "selector" | "urltest" => {
-            let _ = DIALER_FIELDS;
-            true
-        }
+        "selector" | "urltest" => true,
         "tor" => {
             let mut allowed = vec!["type", "tag", "executable_path", "extra_args", "data_directory", "torrc"];
             allowed.extend_from_slice(DIALER_FIELDS);
@@ -12224,6 +12221,15 @@ mod singbox_tls_schema_tests {
             &remote_http_client,
             v14
         ));
+        let inline_http_client = serde_json::json!({
+            "type":"tailcat",
+            "server_public_key":"AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+            "server_disco_key":"AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=",
+            "derp_region":1,
+            "http_client":{"version":2,"headers":{"User-Agent":"fixture"}}
+        });
+        assert!(valid_singbox_tailcat_outbound(&inline_http_client, v15));
+
         let missing_http_client = serde_json::json!({
             "route":{"rule_set":[{
                 "type":"remote","tag":"remote","url":"https://rules.example/rules.json",
