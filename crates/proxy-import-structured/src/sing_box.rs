@@ -3985,12 +3985,14 @@ fn singbox_rule_set_default_format(path: &str) -> Option<&'static str> {
         .rsplit(|character| character == '/' || character == '\\')
         .next()
         .unwrap_or(path);
-    if file_name.ends_with(".json") {
-        Some("source")
-    } else if file_name.ends_with(".srs") {
-        Some("binary")
-    } else {
-        None
+    let (base, extension) = file_name.rsplit_once('.')?;
+    if base.is_empty() {
+        return None;
+    }
+    match extension {
+        "json" => Some("source"),
+        "srs" => Some("binary"),
+        _ => None,
     }
 }
 
@@ -7040,6 +7042,10 @@ mod singbox_tls_schema_tests {
         let local_binary = serde_json::json!({"type":"local","tag":"local-binary","path":"rules.srs"});
         assert!(valid_singbox_rule_set(&local_json, v14));
         assert!(valid_singbox_rule_set(&local_binary, v14));
+        assert!(!valid_singbox_rule_set(
+            &serde_json::json!({"type":"local","tag":"dotfile","path":".json"}),
+            v14
+        ));
         assert!(!valid_singbox_rule_set(
             &serde_json::json!({"type":"local","tag":"local","path":"rules.txt"}),
             v14
