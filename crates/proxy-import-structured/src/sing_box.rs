@@ -9484,20 +9484,16 @@ fn valid_singbox_tailcat_outbound(value: &Value, version: SingBoxVersion) -> boo
         "fallback_delay",
         "domain_strategy",
     ];
-    let Some(server_public_key) = value
+    let server_public_key_valid = value
         .get("server_public_key")
         .and_then(Value::as_str)
         .and_then(decode_singbox_tailcat_key)
-    else {
-        return false;
-    };
-    let Some(server_disco_key) = value
+        .is_some();
+    let server_disco_key_valid = value
         .get("server_disco_key")
         .and_then(Value::as_str)
         .and_then(decode_singbox_tailcat_key)
-    else {
-        return false;
-    };
+        .is_some();
     let private_key_valid = value.get("private_key").is_none_or(|key| {
         key.is_null()
             || key
@@ -9528,6 +9524,8 @@ fn valid_singbox_tailcat_outbound(value: &Value, version: SingBoxVersion) -> boo
     let derp_region = value.get("derp_region").and_then(Value::as_i64).unwrap_or(0);
     let derp_map_url = value.get("derp_map_url").and_then(Value::as_str).unwrap_or("");
     has_only_keys(value, &allowed)
+        && server_public_key_valid
+        && server_disco_key_valid
         && private_key_valid
         && pre_shared_key_valid
         && optional_string(value.get("derp_map_url"))
