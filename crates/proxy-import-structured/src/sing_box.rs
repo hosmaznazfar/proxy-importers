@@ -4280,6 +4280,7 @@ fn singbox_dns_default_rule_has_content(value: &Value) -> bool {
             "query_dnssec" | "source_ip_is_private" | "network_is_expensive"
             | "network_is_constrained" | "rule_set_ip_cidr_match_source"
             | "ip_is_private" | "ip_accept_any" => field.as_bool() == Some(true),
+            "match_response" => singbox_dns_match_response_enabled(value),
             "ip_version" => field.as_i64().is_some_and(|version| version != 0),
             "clash_mode" => field.as_str().is_some_and(|mode| !mode.is_empty()),
             _ => true,
@@ -6444,6 +6445,7 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"logical","mode":"and","rules":[]}),
             serde_json::json!({"type":"logical","mode":"and","rules":[{}]}),
             serde_json::json!({"type":"logical","mode":"and","rules":[{"invert":true}]}),
+            serde_json::json!({"type":"logical","mode":"and","rules":[{"match_response":false}]}),
             serde_json::json!({"action":"unknown"}),
             serde_json::json!({"action":"reject","method":"drop","no_drop":true}),
             serde_json::json!({"action":"reject","method":"reply"}),
