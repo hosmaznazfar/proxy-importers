@@ -15323,6 +15323,15 @@ mod singbox_tls_schema_tests {
         assert!(valid_singbox_core_proxy_outbound(&vless, v14));
         assert!(valid_singbox_core_proxy_outbound(&vless, v15));
 
+        let empty_uuid_vless = serde_json::json!({
+            "type":"vless","server":"edge.fixture.invalid","server_port":443,"uuid":""
+        });
+        let empty_uuid_vmess = serde_json::json!({
+            "type":"vmess","server":"edge.fixture.invalid","server_port":443,"uuid":""
+        });
+        assert!(valid_singbox_core_proxy_outbound(&empty_uuid_vless, v14));
+        assert!(valid_singbox_core_proxy_outbound(&empty_uuid_vmess, v14));
+
         let vmess = serde_json::json!({
             "type":"vmess","tag":"vmess","server":"edge.fixture.invalid","server_port":443,
             "uuid":"synthetic-vmess","security":"auto","alter_id":0,
@@ -15364,6 +15373,13 @@ mod singbox_tls_schema_tests {
             "method":"2022-blake3-aes-128-gcm","password":"AQEBAQEBAQEBAQEBAQEBAQ=="
         });
         assert!(valid_singbox_core_proxy_outbound(&shadowsocks_2022, v14));
+
+        let shadowsocks_2022_multiple_keys = serde_json::json!({
+            "type":"shadowsocks","server":"edge.fixture.invalid","server_port":8388,
+            "method":"2022-blake3-aes-128-gcm",
+            "password":"AQEBAQEBAQEBAQEBAQEBAQ==:AgICAgICAgICAgICAgICAgICAg=="
+        });
+        assert!(valid_singbox_core_proxy_outbound(&shadowsocks_2022_multiple_keys, v14));
 
         let shadowsocks_none = serde_json::json!({
             "type":"shadowsocks","server":"edge.fixture.invalid","server_port":8388,
@@ -15461,6 +15477,13 @@ mod singbox_tls_schema_tests {
                 "invalid outbound accepted: {value}"
             );
         }
+
+        let chacha_2022_multiple_keys = serde_json::json!({
+            "type":"shadowsocks","server":"edge.fixture.invalid","server_port":8388,
+            "method":"2022-blake3-chacha20-poly1305",
+            "password":"AQEBAQEBAQEBAQEBAQEBAQ==:AgICAgICAgICAgICAgICAgICAg=="
+        });
+        assert!(!valid_singbox_core_proxy_outbound(&chacha_2022_multiple_keys, v14));
 
         let quic_without_tls = serde_json::json!({
             "type":"vmess","server":"edge.fixture.invalid","server_port":443,
