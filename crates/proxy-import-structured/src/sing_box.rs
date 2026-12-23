@@ -5462,40 +5462,6 @@ pub(super) fn valid_singbox_dns_profile_references(
     };
 
     let mut dns_server_tags = std::collections::HashSet::<String>::new();
-    if let Some(route) = root.get("route").and_then(Value::as_object) {
-        if let Some(final_tag) = route.get("final").and_then(Value::as_str) {
-            if !final_tag.is_empty() && !outbound_tags.contains(final_tag) {
-                return false;
-            }
-        }
-        for key in ["geoip", "geosite"] {
-            if let Some(download_detour) = route
-                .get(key)
-                .and_then(|options| options.get("download_detour"))
-                .and_then(Value::as_str)
-            {
-                if !download_detour.is_empty() && !outbound_tags.contains(download_detour) {
-                    return false;
-                }
-            }
-        }
-        if let Some(rules) = route.get("rules").and_then(Value::as_array) {
-            if !rules.iter().all(|rule| {
-                valid_singbox_route_rule_references(
-                    rule,
-                    &inbound_tags,
-                    &outbound_tags,
-                    &dns_server_tags,
-                    &rule_set_tags,
-                    &preferred_by_tags,
-                    true,
-                )
-            }) {
-                return false;
-            }
-        }
-    }
-
     if let Some(dns) = dns {
         if let Some(servers) = dns.get("servers").and_then(Value::as_array) {
             for server in servers {
@@ -5654,6 +5620,40 @@ pub(super) fn valid_singbox_dns_profile_references(
                 if !download_detour.is_empty() && !outbound_tags.contains(download_detour) {
                     return false;
                 }
+            }
+        }
+    }
+
+    if let Some(route) = root.get("route").and_then(Value::as_object) {
+        if let Some(final_tag) = route.get("final").and_then(Value::as_str) {
+            if !final_tag.is_empty() && !outbound_tags.contains(final_tag) {
+                return false;
+            }
+        }
+        for key in ["geoip", "geosite"] {
+            if let Some(download_detour) = route
+                .get(key)
+                .and_then(|options| options.get("download_detour"))
+                .and_then(Value::as_str)
+            {
+                if !download_detour.is_empty() && !outbound_tags.contains(download_detour) {
+                    return false;
+                }
+            }
+        }
+        if let Some(rules) = route.get("rules").and_then(Value::as_array) {
+            if !rules.iter().all(|rule| {
+                valid_singbox_route_rule_references(
+                    rule,
+                    &inbound_tags,
+                    &outbound_tags,
+                    &dns_server_tags,
+                    &rule_set_tags,
+                    &preferred_by_tags,
+                    true,
+                )
+            }) {
+                return false;
             }
         }
     }
