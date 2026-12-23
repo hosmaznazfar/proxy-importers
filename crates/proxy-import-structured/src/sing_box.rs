@@ -9771,7 +9771,7 @@ mod singbox_tls_schema_tests {
             serde_json::json!({
                 "type":"vmess",
                 "users":[{"uuid":"22222222-2222-4222-8222-222222222222","alterId":8}],
-                "tls":{"tls":{"enabled":true,"certificate":"certificate","key":"key"}},
+                "tls":{"enabled":true,"certificate":"certificate","key":"key"},
                 "multiplex":{"enabled":true,"padding":true},
                 "transport":{"type":"ws","path":"/vmess"}
             }),
@@ -10419,7 +10419,7 @@ mod singbox_tls_schema_tests {
             "certificate_providers":[{"type":"tailscale","tag":"shared-tls"}],
             "inbounds":[{
                 "type":"vmess","tag":"vmess-in",
-                "tls":{"tls":{
+                "tls":{
                     "certificate_provider":"shared-tls",
                     "reality":{"handshake":{
                         "detour":"direct-out",
@@ -10434,9 +10434,9 @@ mod singbox_tls_schema_tests {
             "http_clients":[{"type":"http","tag":"acme-client","server":"client.fixture.invalid","server_port":443}],
             "inbounds":[{
                 "type":"trojan","tag":"trojan-in",
-                "tls":{"tls":{"certificate_provider":{
+                "tls":{"certificate_provider":{
                     "type":"acme","domain":"example.org","http_client":"acme-client"
-                }}}
+                }}
             }]
         });
         assert!(valid_singbox_dns_profile_references(&nested_tls_http_client_reference, v14));
@@ -10444,7 +10444,7 @@ mod singbox_tls_schema_tests {
         let missing_nested_tls_provider = serde_json::json!({
             "inbounds":[{
                 "type":"vmess","tag":"vmess-in",
-                "tls":{"tls":{"certificate_provider":"missing"}}
+                "tls":{"certificate_provider":"missing"}
             }]
         });
         assert!(!valid_singbox_dns_profile_references(&missing_nested_tls_provider, v14));
