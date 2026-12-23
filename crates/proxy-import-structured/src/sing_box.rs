@@ -16899,7 +16899,7 @@ mod singbox_tls_schema_tests {
         ] {
             assert!(!valid_singbox_quic_proxy_outbound(&invalid, v15), "invalid Hysteria2 accepted: {invalid}");
         }
-        assert!(!valid_singbox_quic_proxy_outbound(&hysteria2_realm, v15) == false);
+        assert!(valid_singbox_quic_proxy_outbound(&hysteria2_realm, v15));
 
         let tuic = serde_json::json!({
             "type":"tuic","server":"tuic.fixture.invalid","server_port":443,
