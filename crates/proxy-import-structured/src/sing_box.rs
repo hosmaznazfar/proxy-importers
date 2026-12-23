@@ -7657,7 +7657,7 @@ pub(super) fn parse_singbox(v: &Value) -> Option<ProxyNode> {
 }
 
 pub(super) fn parse_singbox_with_version(v: &Value, version: SingBoxVersion) -> Option<ProxyNode> {
-    if !valid_singbox_dial_fields(v) || !valid_singbox_versioned_bind_addresses(v, version) {
+    if !valid_singbox_dial_fields_for_version(v, version) {
         return None;
     }
     let kind = v.get("type")?.as_str()?;
@@ -9363,7 +9363,7 @@ fn singbox_outbound_reference_tag<'a>(
     version: SingBoxVersion,
 ) -> Option<&'a str> {
     match value {
-        Value::String(tag) if !tag.is_empty() => Some(tag),
+        Value::String(tag) => Some(tag),
         Value::Object(object) if version == SingBoxVersion::V1_15_0Beta4 => object
             .get("tag")
             .and_then(Value::as_str)
@@ -9414,7 +9414,7 @@ fn valid_singbox_outbound_group(
         let Some(tag) = singbox_outbound_reference_tag(reference, version) else {
             return false;
         };
-        if !outbound_tags.contains(tag) || !members.insert(tag.to_owned()) {
+        if tag.is_empty() || !outbound_tags.contains(tag) || !members.insert(tag.to_owned()) {
             return false;
         }
     }
@@ -9735,7 +9735,7 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
                     let Some(detour_tag) = singbox_outbound_reference_tag(detour, version) else {
                         return false;
                     };
-                    if !outbound_tags.contains(detour_tag) {
+                    if !detour_tag.is_empty() && !outbound_tags.contains(detour_tag) {
                         return false;
                     }
                 }
@@ -14951,6 +14951,22 @@ mod singbox_tls_schema_tests {
         });
         assert!(!valid_singbox_dns_profile_references(&beta_object_reference, v14));
         assert!(valid_singbox_dns_profile_references(&beta_object_reference, v15));
+
+        let empty_detour = serde_json::json!({
+            "outbounds":[{
+                "type":"vless","tag":"proxy","server":"proxy.fixture.invalid",
+                "server_port":443,"uuid":"synthetic","detour":""
+            }]
+        });
+        assert!(valid_singbox_dns_profile_references(&empty_detour, v14));
+
+        let beta_proxy = serde_json::json!({
+            "type":"vless","tag":"proxy","server":"proxy.fixture.invalid",
+            "server_port":443,"uuid":"synthetic",
+            "detour":{"tag":"direct","network":"tcp"}
+        });
+        assert!(parse_singbox_with_version(&beta_proxy, v15).is_some());
+        assert!(parse_singbox_with_version(&beta_proxy, v14).is_none());
 
         let beta_object_detour = serde_json::json!({
             "outbounds":[
