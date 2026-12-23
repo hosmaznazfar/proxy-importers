@@ -5895,7 +5895,7 @@ mod singbox_tls_schema_tests {
         for action in [
             serde_json::json!({"action":"route","server":"dns","race":true,"match_response":true}),
             serde_json::json!({"action":"evaluate","server":"dns","tag":"evaluated","speculative":true}),
-            serde_json::json!({"action":"respond","race":true}),
+            serde_json::json!({"action":"respond","race":true,"match_response":true}),
             serde_json::json!({"action":"route-options","disable_cache":true}),
             serde_json::json!({"action":"reject","method":"drop"}),
             serde_json::json!({"action":"predefined","rcode":"NXDOMAIN","answer":"fixture.invalid. 60 IN A 192.0.2.1"})
