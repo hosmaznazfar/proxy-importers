@@ -3552,3 +3552,7 @@ Next batches, in order:
 7. Close cross-version differential fixtures and native checks with sing-box v1.14.10 and v1.15.0-beta.4. Native validation remains a separate acceptance gate.
 
 Maintainer verification is pending for the newly committed DNS batch. Do not start mobile formats until sing-box and Xray core coverage are complete.
+
+### 2026-12-23 sing-box DNS batch compiler correction
+
+GitHub main received a focused compile-correction commit (`8c5caa653d065472901ba1a1bb0f3f5024b2044b`) for the active sing-box nested-DNS/schema work. It fixes the DNS port/list invalidity expression, makes the route-options validator visible to its parent module, uses a slice for the version-dependent 1.14/1.15 route-match allowlists, corrects the Go-duration helper argument, and repairs a missing match-arm comma. This is a source-level correction only. Maintainer formatting, focused tests for isolated 1.14 and 1.15, both-version/all-feature tests, and warning-denied workspace Clippy remain pending; do not mark the batch verified until the maintainer reports those results.
