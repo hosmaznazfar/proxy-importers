@@ -127,6 +127,11 @@ pub(super) fn optional_bool(value: Option<&Value>) -> bool {
     value.is_none_or(Value::is_boolean)
 }
 
+#[cfg(feature = "xray")]
+pub(super) fn optional_number(value: Option<&Value>) -> bool {
+    value.is_none_or(Value::is_number)
+}
+
 #[cfg(any(feature = "sing-box-core", feature = "xray"))]
 pub(super) fn optional_string_or_array(value: Option<&Value>) -> bool {
     value.is_none_or(|value| {
