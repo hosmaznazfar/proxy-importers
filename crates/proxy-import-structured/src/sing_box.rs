@@ -4388,6 +4388,11 @@ fn valid_singbox_dns_rule_action(value: &Value, nested: bool) -> bool {
     }
     let common_route = ["timeout", "strategy", "disable_cache", "disable_optimistic_cache",
         "rewrite_ttl", "client_subnet", "remove_client_subnet"];
+    if value.get("remove_client_subnet").and_then(Value::as_bool) == Some(true)
+        && value.get("client_subnet").is_some_and(|subnet| !subnet.is_null())
+    {
+        return false;
+    }
     if common_route.iter().any(|key| match *key {
         "timeout" => !valid_go_duration(value.get(*key)),
         "strategy" => !valid_singbox_tls_enum(value.get(*key),
@@ -4421,7 +4426,7 @@ fn valid_singbox_dns_rule_action(value: &Value, nested: bool) -> bool {
             && singbox_dns_route_options_nonempty(value),
         "reject" => {
             let method = value.get("method").and_then(Value::as_str).unwrap_or("default");
-            matches!(method, "default" | "drop" | "reply")
+            matches!(method, "default" | "drop")
                 && optional_bool(value.get("no_drop"))
                 && !(method == "drop" && value.get("no_drop").and_then(Value::as_bool) == Some(true))
                 && ["server", "tag", "speculative", "timeout", "strategy", "disable_cache",
@@ -6367,6 +6372,7 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"logical","mode":"and","rules":[]}),
             serde_json::json!({"action":"unknown"}),
             serde_json::json!({"action":"reject","method":"drop","no_drop":true}),
+            serde_json::json!({"action":"reject","method":"reply"}),
             serde_json::json!({"action":"route","race":true,"speculative":true}),
             serde_json::json!({"action":"route","race":true}),
             serde_json::json!({"action":"evaluate","server":"dns","race":true,"match_response":true}),
@@ -6374,6 +6380,7 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"action":"route-options","strategy":"as_is"}),
             serde_json::json!({"action":"route-options","timeout":"0s"}),
             serde_json::json!({"action":"route","timeout":"tomorrow"}),
+            serde_json::json!({"action":"route","client_subnet":"192.0.2.1","remove_client_subnet":true}),
             serde_json::json!({"ip_version":7}), serde_json::json!({"port":65536}),
             serde_json::json!({"query_type":"NOT_A_DNS_TYPE"}),
             serde_json::json!({"response_rcode":"BADVERS"}),
