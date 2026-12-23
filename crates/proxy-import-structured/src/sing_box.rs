@@ -10070,19 +10070,11 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
             }
             if kind == "tailcat"
                 && let Some(http_client) = outbound.get("http_client")
-                && !http_client.is_null()
+                && let Some(tag) = http_client.as_str()
+                && !tag.is_empty()
+                && !http_client_tags.contains(tag)
             {
-                let http_client_tag = match http_client {
-                    Value::String(tag) => Some(tag.as_str()),
-                    Value::Object(object) => object.get("tag").and_then(Value::as_str),
-                    _ => None,
-                };
-                if let Some(tag) = http_client_tag
-                    && !tag.is_empty()
-                    && !http_client_tags.contains(tag)
-                {
-                    return false;
-                }
+                return false;
             }
         }
     }
