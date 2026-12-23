@@ -6463,10 +6463,19 @@ fn valid_singbox_trojan_users(value: Option<&Value>) -> bool {
     value.is_none_or(|users| {
         users.is_null()
             || users.as_array().is_some_and(|users| {
+                let mut passwords = std::collections::HashSet::new();
                 users.iter().all(|user| {
-                    has_only_keys(user, &["name", "password"])
-                        && optional_string(user.get("name"))
-                        && optional_string(user.get("password"))
+                    if !has_only_keys(user, &["name", "password"])
+                        || !optional_string(user.get("name"))
+                        || !optional_string(user.get("password"))
+                    {
+                        return false;
+                    }
+                    let password = user
+                        .get("password")
+                        .and_then(Value::as_str)
+                        .unwrap_or("");
+                    passwords.insert(password.to_owned())
                 })
             })
     })
@@ -9788,6 +9797,13 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"trojan","transport":{"type":"unknown"}}),
             serde_json::json!({"type":"trojan","multiplex":{"unknown":true}}),
             serde_json::json!({"type":"trojan","unknown":true}),
+            serde_json::json!({
+                "type":"trojan",
+                "users":[
+                    {"name":"first","password":"same-password"},
+                    {"name":"second","password":"same-password"}
+                ]
+            }),
         ] {
             assert!(!valid_singbox_inbound(&invalid, v14), "invalid Trojan accepted: {invalid}");
         }
