@@ -232,7 +232,13 @@ fn valid_singbox_tls_system_engine_fields(
     };
     let fragment_enabled = match version {
         SingBoxVersion::V1_14_10 => enabled("fragment"),
-        SingBoxVersion::V1_15_0Beta4 => enabled("fragment") || object.get("fragment").and_then(Value::as_str).is_some_and(|value| !value.is_empty()),
+        SingBoxVersion::V1_15_0Beta4 => {
+            enabled("fragment")
+                || object
+                    .get("fragment")
+                    .and_then(Value::as_str)
+                    .is_some_and(|value| !value.is_empty())
+        }
     };
     if enabled("disable_sni")
         || list_nonempty("cipher_suites")
@@ -2534,20 +2540,65 @@ fn parse_singbox_tls(value: Option<&Value>, version: SingBoxVersion) -> Option<V
     let object = tls.as_object()?;
     let allowed_keys: &[&str] = match version {
         SingBoxVersion::V1_14_10 => &[
-            "enabled", "server_name", "insecure", "disable_sni", "alpn", "utls", "reality",
-            "engine", "min_version", "max_version", "cipher_suites", "curve_preferences",
-            "certificate", "certificate_path", "certificate_public_key_sha256",
-            "client_certificate", "client_certificate_path", "client_key", "client_key_path",
-            "fragment", "fragment_fallback_delay", "record_fragment", "kernel_tx", "kernel_rx",
-            "handshake_timeout", "ech", "spoof", "spoof_method",
+            "enabled",
+            "server_name",
+            "insecure",
+            "disable_sni",
+            "alpn",
+            "utls",
+            "reality",
+            "engine",
+            "min_version",
+            "max_version",
+            "cipher_suites",
+            "curve_preferences",
+            "certificate",
+            "certificate_path",
+            "certificate_public_key_sha256",
+            "client_certificate",
+            "client_certificate_path",
+            "client_key",
+            "client_key_path",
+            "fragment",
+            "fragment_fallback_delay",
+            "record_fragment",
+            "kernel_tx",
+            "kernel_rx",
+            "handshake_timeout",
+            "ech",
+            "spoof",
+            "spoof_method",
         ],
         SingBoxVersion::V1_15_0Beta4 => &[
-            "enabled", "server_name", "insecure", "disable_sni", "alpn", "utls", "reality",
-            "engine", "min_version", "max_version", "cipher_suites", "curve_preferences",
-            "certificate", "certificate_path", "certificate_sha256", "certificate_public_key_sha256",
-            "client_certificate", "client_certificate_path", "client_key", "client_key_path",
-            "fragment", "fragment_fallback_delay", "record_fragment", "kernel_tx", "kernel_rx",
-            "handshake_timeout", "ech", "spoof", "spoof_method",
+            "enabled",
+            "server_name",
+            "insecure",
+            "disable_sni",
+            "alpn",
+            "utls",
+            "reality",
+            "engine",
+            "min_version",
+            "max_version",
+            "cipher_suites",
+            "curve_preferences",
+            "certificate",
+            "certificate_path",
+            "certificate_sha256",
+            "certificate_public_key_sha256",
+            "client_certificate",
+            "client_certificate_path",
+            "client_key",
+            "client_key_path",
+            "fragment",
+            "fragment_fallback_delay",
+            "record_fragment",
+            "kernel_tx",
+            "kernel_rx",
+            "handshake_timeout",
+            "ech",
+            "spoof",
+            "spoof_method",
         ],
     };
     if !valid_singbox_utls(object.get("utls"))
@@ -2572,12 +2623,20 @@ fn parse_singbox_tls(value: Option<&Value>, version: SingBoxVersion) -> Option<V
     };
     let fragment_valid = match version {
         SingBoxVersion::V1_14_10 => optional_bool(object.get("fragment")),
-        SingBoxVersion::V1_15_0Beta4 => object.get("fragment").is_none_or(|value| value.as_bool().is_some() || value.as_str().is_some_and(|method| ["", "segment", "disorder", "record"].contains(&method))),
+        SingBoxVersion::V1_15_0Beta4 => object.get("fragment").is_none_or(|value| {
+            value.as_bool().is_some()
+                || value
+                    .as_str()
+                    .is_some_and(|method| ["", "segment", "disorder", "record"].contains(&method))
+        }),
     };
     let record_fragment_valid = optional_bool(object.get("record_fragment"))
         && !(version == SingBoxVersion::V1_15_0Beta4
             && object.get("record_fragment").and_then(Value::as_bool) == Some(true)
-            && object.get("fragment").is_some_and(|fragment| fragment.as_bool() == Some(true) || fragment.as_str().is_some_and(|method| !method.is_empty())));
+            && object.get("fragment").is_some_and(|fragment| {
+                fragment.as_bool() == Some(true)
+                    || fragment.as_str().is_some_and(|method| !method.is_empty())
+            }));
     if !certificate_sha256_valid
         || !valid_singbox_sha256_pins(object.get("certificate_public_key_sha256"))
         || !valid_singbox_tls_list(
@@ -3500,10 +3559,7 @@ fn valid_singbox_cloudflare_origin_ca_domain(domain: &str) -> bool {
     true
 }
 
-fn valid_singbox_http_client_options(
-    value: Option<&Value>,
-    version: SingBoxVersion,
-) -> bool {
+fn valid_singbox_http_client_options(value: Option<&Value>, version: SingBoxVersion) -> bool {
     let Some(value) = value else {
         return true;
     };
@@ -4067,10 +4123,7 @@ pub(super) fn valid_singbox_network_namespace(value: &Value) -> bool {
     }
 }
 
-pub(super) fn valid_singbox_http_client_definition(
-    value: &Value,
-    version: SingBoxVersion,
-) -> bool {
+pub(super) fn valid_singbox_http_client_definition(value: &Value, version: SingBoxVersion) -> bool {
     value
         .get("tag")
         .and_then(Value::as_str)

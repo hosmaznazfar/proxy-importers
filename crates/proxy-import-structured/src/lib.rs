@@ -797,25 +797,26 @@ impl Importer for SingBoxJsonImporter {
                 "input exceeds the configured size limit".into(),
             ));
         }
-        let parsed = parse_profile_detailed_with_singbox_version(text, self.version).map_err(
-            |error| match error {
-                ProfileError::ResourceLimitExceeded => ImportError::ResourceLimitExceeded(
-                    "sing-box profile exceeds importer resource limits".into(),
-                ),
-                ProfileError::InvalidJson => {
-                    ImportError::InvalidInput("sing-box JSON profile could not be parsed".into())
+        let parsed =
+            parse_profile_detailed_with_singbox_version(text, self.version).map_err(|error| {
+                match error {
+                    ProfileError::ResourceLimitExceeded => ImportError::ResourceLimitExceeded(
+                        "sing-box profile exceeds importer resource limits".into(),
+                    ),
+                    ProfileError::InvalidJson => ImportError::InvalidInput(
+                        "sing-box JSON profile could not be parsed".into(),
+                    ),
+                    ProfileError::MissingOutbounds => ImportError::InvalidInput(
+                        "sing-box profile contains no outbound entries".into(),
+                    ),
+                    ProfileError::InvalidProfileSection => ImportError::InvalidInput(
+                        "sing-box profile section is malformed or exceeds importer limits".into(),
+                    ),
+                    ProfileError::UnsupportedSingBoxVersion => ImportError::InvalidInput(
+                        "the requested sing-box schema version is not enabled in this build".into(),
+                    ),
                 }
-                ProfileError::MissingOutbounds => ImportError::InvalidInput(
-                    "sing-box profile contains no outbound entries".into(),
-                ),
-                ProfileError::InvalidProfileSection => ImportError::InvalidInput(
-                    "sing-box profile section is malformed or exceeds importer limits".into(),
-                ),
-                ProfileError::UnsupportedSingBoxVersion => ImportError::InvalidInput(
-                    "the requested sing-box schema version is not enabled in this build".into(),
-                ),
-            },
-        )?;
+            })?;
         let mut document = ImportDocument {
             source: Some(proxy_import_model::ImportSource {
                 importer_id: "sing-box-json".into(),
@@ -829,11 +830,21 @@ impl Importer for SingBoxJsonImporter {
         if let Some(profile) = singbox_profile_metadata(text) {
             for section in profile.sections["sing-box"].fields.keys() {
                 let reason = match section.as_str() {
-                    "endpoints" => "sing-box endpoint objects were archived as profile data; they are not standalone proxy nodes",
-                    "inbounds" => "sing-box inbound objects were archived as profile data; they are not standalone proxy nodes",
-                    "route" => "sing-box route settings were archived as profile data; routing rules are not activated",
-                    "dns" => "sing-box DNS settings were archived as profile data; DNS configuration is not activated",
-                    "experimental" => "sing-box experimental settings were archived as profile data; experimental features are not activated",
+                    "endpoints" => {
+                        "sing-box endpoint objects were archived as profile data; they are not standalone proxy nodes"
+                    }
+                    "inbounds" => {
+                        "sing-box inbound objects were archived as profile data; they are not standalone proxy nodes"
+                    }
+                    "route" => {
+                        "sing-box route settings were archived as profile data; routing rules are not activated"
+                    }
+                    "dns" => {
+                        "sing-box DNS settings were archived as profile data; DNS configuration is not activated"
+                    }
+                    "experimental" => {
+                        "sing-box experimental settings were archived as profile data; experimental features are not activated"
+                    }
                     _ => "sing-box profile section was archived without runtime activation",
                 };
                 document.report.skipped.push(SkippedEntry {
@@ -4023,7 +4034,8 @@ mod tests {
     #[test]
     fn explicit_singbox_114_schema_rejects_115_certificate_pin() {
         let input = r#"{"outbounds":[{"type":"vless","server":"version.fixture.invalid","server_port":443,"uuid":"synthetic-version","tls":{"enabled":true,"certificate_sha256":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}}]}"#;
-        let parsed = parse_profile_detailed_with_singbox_version(input, SingBoxVersion::V1_14_10).unwrap();
+        let parsed =
+            parse_profile_detailed_with_singbox_version(input, SingBoxVersion::V1_14_10).unwrap();
         assert!(parsed.nodes.is_empty());
         assert_eq!(parsed.skipped.len(), 1);
     }
@@ -4032,7 +4044,9 @@ mod tests {
     #[test]
     fn explicit_singbox_115_schema_accepts_115_certificate_pin() {
         let input = r#"{"outbounds":[{"type":"vless","server":"version.fixture.invalid","server_port":443,"uuid":"synthetic-version","tls":{"enabled":true,"certificate_sha256":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}}]}"#;
-        let parsed = parse_profile_detailed_with_singbox_version(input, SingBoxVersion::V1_15_0Beta4).unwrap();
+        let parsed =
+            parse_profile_detailed_with_singbox_version(input, SingBoxVersion::V1_15_0Beta4)
+                .unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
     }
@@ -4069,9 +4083,10 @@ mod tests {
             name: Some("sing-box-legacy.json"),
             bytes: input_text.as_bytes(),
         };
-        let document = StructuredJsonImporter.import(&input, &ImportOptions::default()).unwrap();
+        let document = StructuredJsonImporter
+            .import(&input, &ImportOptions::default())
+            .unwrap();
         assert!(document.nodes.is_empty());
         assert_eq!(document.report.rejected_entries, 1);
     }
-
 }

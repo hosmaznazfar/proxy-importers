@@ -156,7 +156,10 @@ fn skip_reason(value: &Value) -> &'static str {
     ) {
         return "The checked Mihomo Meta v1.19.29 and v1.19.34 cores do not support this proxy type; retain/import it through a client or core that implements the protocol";
     }
-    if matches!(kind_lower.as_str(), "gost-relay" | "direct" | "dns" | "reject" | "rematch") {
+    if matches!(
+        kind_lower.as_str(),
+        "gost-relay" | "direct" | "dns" | "reject" | "rematch"
+    ) {
         return "Mihomo registers this outbound type, but it is not represented as an independently importable server/port proxy node by this importer";
     }
     if matches!(kind_lower.as_str(), "tailscale" | "zerotier" | "easytier") {
@@ -2537,7 +2540,10 @@ mod tests {
         let parsed = parse_profile_detailed(null_udp).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
-        assert_eq!(parsed.nodes[0].option("udp"), Some(&serde_json::Value::Null));
+        assert_eq!(
+            parsed.nodes[0].option("udp"),
+            Some(&serde_json::Value::Null)
+        );
 
         for (udp, expected) in [("false", false), ("true", true)] {
             let yaml = format!(
@@ -4426,7 +4432,10 @@ mod tests {
         let parsed = parse_profile_detailed(&null_dialer).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
-        assert_eq!(parsed.nodes[0].option("dialer-proxy"), Some(&serde_json::Value::Null));
+        assert_eq!(
+            parsed.nodes[0].option("dialer-proxy"),
+            Some(&serde_json::Value::Null)
+        );
     }
 
     #[test]
@@ -4495,7 +4504,11 @@ mod tests {
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert_eq!(parsed.nodes.len(), 1, "{value}");
             assert!(parsed.skipped.is_empty(), "{value}");
-            assert_eq!(parsed.nodes[0].option("routing-mark"), Some(&expected), "{value}");
+            assert_eq!(
+                parsed.nodes[0].option("routing-mark"),
+                Some(&expected),
+                "{value}"
+            );
         }
 
         for value in ["true", "[]", "not-an-integer", "0x", "\"1_000\""] {
@@ -4511,7 +4524,11 @@ mod tests {
     #[test]
     fn mihomo_common_proxy_name_and_server_require_strings() {
         for (name, server, description) in [
-            ("name: 123", "server: endpoint.fixture.invalid", "numeric name"),
+            (
+                "name: 123",
+                "server: endpoint.fixture.invalid",
+                "numeric name",
+            ),
             ("name: endpoint-invalid", "server: 123", "numeric server"),
         ] {
             let yaml = format!(

@@ -589,9 +589,7 @@ fn mihomo_field<'a>(value: &'a Value, field: &str) -> Option<Option<&'a Value>> 
         let Some(key) = key.as_str() else {
             continue;
         };
-        if key.replace('_', "-").eq_ignore_ascii_case(field)
-            && matched.replace(value).is_some()
-        {
+        if key.replace('_', "-").eq_ignore_ascii_case(field) && matched.replace(value).is_some() {
             return None;
         }
     }
@@ -626,11 +624,20 @@ fn mihomo_weak_int(value: Option<&Value>) -> Option<i64> {
             } else {
                 (false, value.strip_prefix('+').unwrap_or(value))
             };
-            let (radix, digits) = if let Some(value) = unsigned.strip_prefix("0x").or_else(|| unsigned.strip_prefix("0X")) {
+            let (radix, digits) = if let Some(value) = unsigned
+                .strip_prefix("0x")
+                .or_else(|| unsigned.strip_prefix("0X"))
+            {
                 (16, value)
-            } else if let Some(value) = unsigned.strip_prefix("0o").or_else(|| unsigned.strip_prefix("0O")) {
+            } else if let Some(value) = unsigned
+                .strip_prefix("0o")
+                .or_else(|| unsigned.strip_prefix("0O"))
+            {
                 (8, value)
-            } else if let Some(value) = unsigned.strip_prefix("0b").or_else(|| unsigned.strip_prefix("0B")) {
+            } else if let Some(value) = unsigned
+                .strip_prefix("0b")
+                .or_else(|| unsigned.strip_prefix("0B"))
+            {
                 (2, value)
             } else if unsigned.len() > 1 && unsigned.starts_with('0') {
                 (8, &unsigned[1..])
@@ -638,7 +645,11 @@ fn mihomo_weak_int(value: Option<&Value>) -> Option<i64> {
                 (10, unsigned)
             };
             let parsed = i64::from_str_radix(digits, radix).ok()?;
-            Some(if negative { parsed.checked_neg()? } else { parsed })
+            Some(if negative {
+                parsed.checked_neg()?
+            } else {
+                parsed
+            })
         }
         _ => None,
     }
@@ -777,8 +788,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     {
         return None;
     }
-    if udp.is_some_and(|value| mihomo_weak_bool(Some(value), false).is_none())
-    {
+    if udp.is_some_and(|value| mihomo_weak_bool(Some(value), false).is_none()) {
         return None;
     }
     if mihomo_field(v, "dialer-proxy")?.is_some_and(|value| {
@@ -5319,8 +5329,7 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
         "http" => Protocol::Http,
         _ => return None,
     };
-    if v
-        .get("name")
+    if v.get("name")
         .is_some_and(|value| !value.is_null() && !value.is_string())
     {
         return None;
