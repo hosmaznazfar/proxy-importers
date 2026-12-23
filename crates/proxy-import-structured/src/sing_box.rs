@@ -10140,11 +10140,6 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
             {
                 return false;
             }
-            if matches!(kind, "vless" | "vmess" | "trojan" | "shadowsocks")
-                && !valid_singbox_core_proxy_outbound(outbound, version)
-            {
-                return false;
-            }
             if matches!(
                 kind,
                 "direct" | "socks" | "http" | "shadowsocks" | "snell" | "vmess"
