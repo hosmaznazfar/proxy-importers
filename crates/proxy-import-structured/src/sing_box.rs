@@ -5783,13 +5783,11 @@ fn valid_singbox_inbound_reality(value: Option<&Value>, tls_enabled: bool) -> bo
         let short_ids_valid = match reality.get("short_id") {
             None | Some(Value::Null) => true,
             Some(Value::String(short_id)) => valid_singbox_reality_short_id(short_id),
-            Some(Value::Array(short_ids)) => {
-                short_ids.iter().all(|short_id| {
-                    short_id
-                        .as_str()
-                        .is_some_and(valid_singbox_reality_short_id)
-                })
-            }
+            Some(Value::Array(short_ids)) => short_ids.first().is_none_or(|short_id| {
+                short_id
+                    .as_str()
+                    .is_none_or(valid_singbox_reality_short_id)
+            })
             _ => false,
         };
         key_valid && short_ids_valid
@@ -9261,6 +9259,17 @@ mod singbox_tls_schema_tests {
                     "private_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
                     "short_id":"a1b",
                     "handshake":{"server":"reality.fixture.invalid","server_port":443}
+                }
+            })),
+            v14
+        ));
+        assert!(valid_singbox_inbound_tls(
+            Some(&serde_json::json!({
+                "enabled":true,
+                "reality":{
+                    "enabled":true,
+                    "private_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+                    "short_id":["a1b2","not-used-by-upstream"]
                 }
             })),
             v14
