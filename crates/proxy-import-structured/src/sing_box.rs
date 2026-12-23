@@ -8488,13 +8488,6 @@ pub(super) fn valid_singbox_inbound(value: &Value, version: SingBoxVersion) -> b
         "snell" => valid_singbox_snell_inbound(value),
         "vmess" => valid_singbox_vmess_inbound(value, version),
         "trojan" => valid_singbox_trojan_inbound(value, version),
-        "naive" => valid_singbox_naive_inbound(value, version),
-        "vless" => valid_singbox_vless_inbound(value, version),
-        "anytls" => valid_singbox_anytls_inbound(value, version),
-        "shadowtls" => valid_singbox_shadowtls_inbound(value, version),
-        "hysteria" => valid_singbox_hysteria_inbound(value, version),
-        "hysteria2" => valid_singbox_hysteria2_inbound(value, version),
-        "tuic" => valid_singbox_tuic_inbound(value, version),
         _ => true,
     }
 }
