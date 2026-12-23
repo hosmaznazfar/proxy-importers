@@ -9410,12 +9410,17 @@ fn valid_singbox_outbound_group(
     {
         return false;
     }
+    let group_tag = value.get("tag").and_then(Value::as_str).unwrap_or("");
     let mut members = std::collections::HashSet::<String>::new();
     for reference in references {
         let Some(tag) = singbox_outbound_reference_tag(reference, version) else {
             return false;
         };
-        if tag.is_empty() || !outbound_tags.contains(tag) || !members.insert(tag.to_owned()) {
+        if tag.is_empty()
+            || tag == group_tag
+            || !outbound_tags.contains(tag)
+            || !members.insert(tag.to_owned())
+        {
             return false;
         }
     }
@@ -9425,7 +9430,7 @@ fn valid_singbox_outbound_group(
         let Some(default_tag) = singbox_outbound_reference_tag(default, version) else {
             return false;
         };
-        if !members.contains(default_tag) {
+        if !default_tag.is_empty() && !members.contains(default_tag) {
             return false;
         }
     }
@@ -9852,7 +9857,10 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
                     let Some(detour_tag) = singbox_outbound_reference_tag(detour, version) else {
                         return false;
                     };
-                    if !detour_tag.is_empty() && !outbound_tags.contains(detour_tag) {
+                    let outbound_tag = outbound.get("tag").and_then(Value::as_str).unwrap_or("");
+                    if !detour_tag.is_empty()
+                        && (detour_tag == outbound_tag || !outbound_tags.contains(detour_tag))
+                    {
                         return false;
                     }
                 }
