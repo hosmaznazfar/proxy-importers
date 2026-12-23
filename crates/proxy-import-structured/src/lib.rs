@@ -1652,9 +1652,8 @@ mod tests {
             "route": {
                 "rules": [{
                     "domain": ["example.invalid"],
-                    "outbound": "direct"
-                }],
-                "final": "proxy"
+                    "action": "reject"
+                }]
             }
         }"#;
         let importer = StructuredJsonImporter;
@@ -1670,8 +1669,8 @@ mod tests {
             .profile
             .expect("profile section should be archived");
         assert_eq!(
-            profile.sections["sing-box"].fields["route"]["final"],
-            "proxy"
+            profile.sections["sing-box"].fields["route"]["rules"][0]["action"],
+            "reject"
         );
         assert_eq!(
             document.report.skipped[0].reason,
@@ -3399,7 +3398,12 @@ mod tests {
     #[test]
     fn singbox_route_root_schema_is_validated_and_archived() {
         let valid = r#"{
-            "outbounds": [],
+            "outbounds": [
+                {"type": "direct", "tag": "direct"},
+                {"type": "direct", "tag": "proxy"}
+            ],
+            "dns": {"servers": [{"type": "local", "tag": "dns-local"}]},
+            "http_clients": [{"tag": "http-client", "engine": "go"}],
             "route": {
                 "geoip": {"path": "geoip.db", "download_url": "https://example.invalid/geoip.db", "download_detour": "direct"},
                 "geosite": {"path": "geosite.db"},
