@@ -6714,6 +6714,29 @@ fn valid_singbox_outbound_transport(
             .is_none_or(|kind| kind != "quic" || tls_enabled)
 }
 
+fn valid_singbox_shadowsocks_2022_outbound_password(
+    value: Option<&Value>,
+    key_length: usize,
+    allow_multiple_keys: bool,
+) -> bool {
+    let Some(password) = value.and_then(Value::as_str).filter(|password| !password.is_empty()) else {
+        return false;
+    };
+    let keys = password.split(':').collect::<Vec<_>>();
+    if (!allow_multiple_keys && keys.len() != 1) || keys.iter().any(|key| key.is_empty()) {
+        return false;
+    }
+    keys.iter().all(|key| {
+        let normalized = key
+            .chars()
+            .filter(|character| !matches!(*character, '\r' | '\n'))
+            .collect::<String>();
+        base64::engine::general_purpose::STANDARD
+            .decode(normalized)
+            .is_ok_and(|decoded| decoded.len() == key_length)
+    })
+}
+
 fn valid_singbox_core_proxy_outbound(value: &Value, version: SingBoxVersion) -> bool {
     const DIALER_FIELDS: &[&str] = &[
         "detour",
@@ -6755,7 +6778,7 @@ fn valid_singbox_core_proxy_outbound(value: &Value, version: SingBoxVersion) -> 
                 == Some(true);
             has_only_keys(value, &allowed)
                 && valid_singbox_outbound_server(value)
-                && value.get("uuid").and_then(Value::as_str).is_some_and(|uuid| !uuid.is_empty())
+                && value.get("uuid").is_some_and(Value::is_string)
                 && optional_string(value.get("flow"))
                 && matches!(flow, "" | "xtls-rprx-vision")
                 && valid_singbox_network_list(value.get("network"))
@@ -6785,7 +6808,7 @@ fn valid_singbox_core_proxy_outbound(value: &Value, version: SingBoxVersion) -> 
                 == Some(true);
             has_only_keys(value, &allowed)
                 && valid_singbox_outbound_server(value)
-                && value.get("uuid").and_then(Value::as_str).is_some_and(|uuid| !uuid.is_empty())
+                && value.get("uuid").is_some_and(Value::is_string)
                 && valid_singbox_tls_enum(
                     value.get("security"),
                     &["", "auto", "none", "zero", "aes-128-cfb", "aes-128-gcm", "chacha20-poly1305"],
@@ -6860,7 +6883,11 @@ fn valid_singbox_core_proxy_outbound(value: &Value, version: SingBoxVersion) -> 
             let password_valid = if method == "none" {
                 true
             } else if key_length > 0 {
-                valid_singbox_shadowsocks_2022_password(value.get("password"), key_length)
+                valid_singbox_shadowsocks_2022_outbound_password(
+                    value.get("password"),
+                    key_length,
+                    method != "2022-blake3-chacha20-poly1305",
+                )
             } else {
                 value
                     .get("password")
