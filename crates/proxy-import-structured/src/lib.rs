@@ -1679,6 +1679,7 @@ mod tests {
             r#"{"type":"tproxy","network":["tcp","icmp"]}"#,
             r#"{"type":"direct","listen_port":65536}"#,
             r#"{"type":"direct","listen":"listener.fixture.invalid"}"#,
+            r#"{"type":"direct","listen":"fe80::1%"}"#,
             r#"{"type":"direct","listen_port":"1080"}"#,
             r#"{"type":"direct","bind_interface":42}"#,
             r#"{"type":"direct","reuse_addr":"true"}"#,
