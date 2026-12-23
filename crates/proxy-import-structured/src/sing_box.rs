@@ -5521,4 +5521,59 @@ mod singbox_tls_schema_tests {
         conflict["network_strategy"] = serde_json::json!("hybrid");
         assert!(parse_singbox(&conflict).is_none());
     }
+    #[test]
+    fn singbox_dns_transport_schemas_validate_nested_fields() {
+        let version = SingBoxVersion::V1_14_10;
+        let valid_transports = [
+            serde_json::json!({"type":"tcp","tag":"tcp","server":"dns.fixture.invalid","server_port":53}),
+            serde_json::json!({"type":"udp","tag":"udp","server":"dns.fixture.invalid","server_port":53}),
+            serde_json::json!({"type":"tls","tag":"tls","server":"dns.fixture.invalid","tls":{}}),
+            serde_json::json!({"type":"https","tag":"https","server":"dns.fixture.invalid","path":"/dns-query","method":"POST","headers":{"Accept":"application/dns-message"},"tls":{}}),
+            serde_json::json!({"type":"hosts","tag":"hosts","path":["/etc/hosts"],"predefined":{"fixture.invalid":["192.0.2.1","2001:db8::1"]}}),
+            serde_json::json!({"type":"local","tag":"local","prefer_go":true,"neighbor_domain":["lan"]}),
+            serde_json::json!({"type":"mdns","tag":"mdns","interface":["eth0","wlan0"],"neighbor_domain":"local"}),
+            serde_json::json!({"type":"fakeip","tag":"fakeip","inet4_range":"198.18.0.0/15","inet6_range":"2001:2::/48"})
+        ];
+        for transport in valid_transports {
+            assert!(
+                valid_singbox_dns_transport(&transport, version),
+                "valid DNS transport rejected: {transport}"
+            );
+        }
+
+        let invalid_transports = [
+            serde_json::json!({"type":"tcp","server":"dns.fixture.invalid","unknown":true}),
+            serde_json::json!({"type":"udp","server":"dns.fixture.invalid","server_port":65536}),
+            serde_json::json!({"type":"tls","server":"dns.fixture.invalid","tls":{"unknown":true}}),
+            serde_json::json!({"type":"https","server":"dns.fixture.invalid","headers":{"X-Test":true}}),
+            serde_json::json!({"type":"hosts","predefined":{"fixture.invalid":"not-an-ip"}}),
+            serde_json::json!({"type":"local","prefer_go":"yes"}),
+            serde_json::json!({"type":"mdns","interface":[1]}),
+            serde_json::json!({"type":"fakeip","inet4_range":"198.18.0.0/33"})
+        ];
+        for transport in invalid_transports {
+            assert!(
+                !valid_singbox_dns_transport(&transport, version),
+                "invalid DNS transport accepted: {transport}"
+            );
+        }
+    }
+
+    #[test]
+    fn singbox_dns_transport_bind_address_uses_selected_schema() {
+        let transport = serde_json::json!({
+            "type": "udp",
+            "server": "dns.fixture.invalid",
+            "inet4_bind_address": "192.0.2.10/24"
+        });
+        assert!(!valid_singbox_dns_transport(
+            &transport,
+            SingBoxVersion::V1_14_10
+        ));
+        assert!(valid_singbox_dns_transport(
+            &transport,
+            SingBoxVersion::V1_15_0Beta4
+        ));
+    }
+
 }
