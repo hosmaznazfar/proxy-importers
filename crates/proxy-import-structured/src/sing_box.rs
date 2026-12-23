@@ -5518,6 +5518,292 @@ fn valid_singbox_auth_users(value: Option<&Value>) -> bool {
     })
 }
 
+fn valid_singbox_inbound_acme_dns01(value: Option<&Value>) -> bool {
+    let Some(value) = value else {
+        return true;
+    };
+    if value.is_null() {
+        return true;
+    }
+    match value.get("provider").and_then(Value::as_str) {
+        Some("alidns") => {
+            has_only_keys(
+                value,
+                &[
+                    "provider", "access_key_id", "access_key_secret", "region_id", "security_token",
+                ],
+            ) && ["access_key_id", "access_key_secret", "region_id", "security_token"]
+                .iter()
+                .all(|key| optional_string(value.get(*key)))
+        }
+        Some("cloudflare") => {
+            has_only_keys(value, &["provider", "api_token", "zone_token"])
+                && ["api_token", "zone_token"]
+                    .iter()
+                    .all(|key| optional_string(value.get(*key)))
+        }
+        Some("acmedns") => {
+            has_only_keys(
+                value,
+                &["provider", "username", "password", "subdomain", "server_url"],
+            ) && ["username", "password", "subdomain", "server_url"]
+                .iter()
+                .all(|key| optional_string(value.get(*key)))
+        }
+        _ => false,
+    }
+}
+
+fn valid_singbox_inbound_acme(value: Option<&Value>) -> bool {
+    let Some(acme) = value else {
+        return true;
+    };
+    if acme.is_null() {
+        return true;
+    }
+    has_only_keys(
+        acme,
+        &[
+            "domain",
+            "data_directory",
+            "default_server_name",
+            "email",
+            "provider",
+            "disable_http_challenge",
+            "disable_tls_alpn_challenge",
+            "alternative_http_port",
+            "alternative_tls_port",
+            "external_account",
+            "dns01_challenge",
+            "profile",
+        ],
+    ) && acme.get("domain").is_none_or(|domains| {
+        domains.is_null()
+            || match domains {
+                Value::String(domain) => {
+                    !domain.trim().is_empty()
+                        && !domain.chars().any(|ch| ch.is_whitespace() || ch.is_control())
+                }
+                Value::Array(domains) => domains.iter().all(|domain| {
+                    domain.as_str().is_some_and(|domain| {
+                        !domain.trim().is_empty()
+                            && !domain.chars().any(|ch| ch.is_whitespace() || ch.is_control())
+                    })
+                }),
+                _ => false,
+            }
+    }) && [
+        "data_directory",
+        "default_server_name",
+        "email",
+        "provider",
+        "profile",
+    ]
+    .iter()
+    .all(|key| optional_string(acme.get(*key)))
+        && acme
+            .get("provider")
+            .and_then(Value::as_str)
+            .is_none_or(|provider| {
+                provider.is_empty()
+                    || matches!(provider, "letsencrypt" | "zerossl")
+                    || provider.starts_with("https://")
+            })
+        && ["disable_http_challenge", "disable_tls_alpn_challenge"]
+            .iter()
+            .all(|key| optional_bool(acme.get(*key)))
+        && ["alternative_http_port", "alternative_tls_port"]
+            .iter()
+            .all(|key| {
+                acme.get(*key).is_none_or(|port| {
+                    port.as_u64().is_some_and(|port| port <= u16::MAX as u64)
+                })
+            })
+        && valid_singbox_acme_external_account(acme.get("external_account"))
+        && valid_singbox_inbound_acme_dns01(acme.get("dns01_challenge"))
+}
+
+fn valid_singbox_certificate_provider_option(
+    value: Option<&Value>,
+    version: SingBoxVersion,
+) -> bool {
+    let Some(provider) = value else {
+        return true;
+    };
+    if provider.is_null() {
+        return true;
+    }
+    if let Some(tag) = provider.as_str() {
+        return !tag.trim().is_empty();
+    }
+    match provider.get("type").and_then(Value::as_str) {
+        Some("acme") => valid_singbox_acme_certificate_provider(provider, version),
+        Some("tailscale") => valid_singbox_tailscale_certificate_provider(provider),
+        Some("cloudflare-origin-ca") => {
+            valid_singbox_cloudflare_origin_ca_provider(provider, version)
+        }
+        _ => false,
+    }
+}
+
+fn valid_singbox_inbound_ech(value: Option<&Value>, tls_enabled: bool) -> bool {
+    let Some(ech) = value else {
+        return true;
+    };
+    if ech.is_null() {
+        return true;
+    }
+    if !has_only_keys(
+        ech,
+        &[
+            "enabled",
+            "key",
+            "key_path",
+            "pq_signature_schemes_enabled",
+            "dynamic_record_sizing_disabled",
+        ],
+    ) || !optional_bool(ech.get("enabled"))
+        || !valid_singbox_tls_string_list(ech.get("key"))
+        || !optional_string(ech.get("key_path"))
+        || !optional_bool(ech.get("pq_signature_schemes_enabled"))
+        || !optional_bool(ech.get("dynamic_record_sizing_disabled"))
+    {
+        return false;
+    }
+    if tls_enabled && ech.get("enabled").and_then(Value::as_bool) == Some(true) {
+        !ech.get("pq_signature_schemes_enabled")
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+            && !ech
+                .get("dynamic_record_sizing_disabled")
+                .and_then(Value::as_bool)
+                .unwrap_or(false)
+            && (singbox_tls_list_has_values(ech.get("key"))
+                || ech
+                    .get("key_path")
+                    .and_then(Value::as_str)
+                    .is_some_and(|path| !path.is_empty()))
+    } else {
+        true
+    }
+}
+
+fn singbox_tls_list_has_values(value: Option<&Value>) -> bool {
+    match value {
+        Some(Value::String(_)) => true,
+        Some(Value::Array(values)) => !values.is_empty(),
+        _ => false,
+    }
+}
+
+fn valid_singbox_inbound_reality(value: Option<&Value>, tls_enabled: bool) -> bool {
+    let Some(reality) = value else {
+        return true;
+    };
+    if reality.is_null() {
+        return true;
+    }
+    let handshake_keys = [
+        "server",
+        "server_port",
+        "detour",
+        "bind_interface",
+        "inet4_bind_address",
+        "inet6_bind_address",
+        "bind_address_no_port",
+        "protect_path",
+        "routing_mark",
+        "reuse_addr",
+        "netns",
+        "connect_timeout",
+        "tcp_fast_open",
+        "tcp_multi_path",
+        "disable_tcp_keep_alive",
+        "tcp_keep_alive",
+        "tcp_keep_alive_interval",
+        "udp_fragment",
+        "domain_resolver",
+        "network_strategy",
+        "network_type",
+        "fallback_network_type",
+        "fallback_delay",
+        "domain_strategy",
+    ];
+    let handshake_valid = reality.get("handshake").is_none_or(|handshake| {
+        handshake.is_null()
+            || (has_only_keys(handshake, &handshake_keys)
+                && optional_string(handshake.get("server"))
+                && handshake.get("server_port").is_none_or(|port| {
+                    port.as_u64().is_some_and(|port| port <= u16::MAX as u64)
+                })
+                && handshake
+                    .get("inet4_bind_address")
+                    .is_none_or(|address| {
+                        address
+                            .as_str()
+                            .is_some_and(|address| address.parse::<std::net::Ipv4Addr>().is_ok())
+                    })
+                && handshake
+                    .get("inet6_bind_address")
+                    .is_none_or(|address| {
+                        address
+                            .as_str()
+                            .is_some_and(|address| address.parse::<std::net::Ipv6Addr>().is_ok())
+                    })
+                && valid_singbox_dial_fields(handshake))
+    });
+    if !has_only_keys(
+        reality,
+        &["enabled", "handshake", "private_key", "short_id", "max_time_difference"],
+    ) || !optional_bool(reality.get("enabled"))
+        || !handshake_valid
+        || !optional_string(reality.get("private_key"))
+        || !valid_singbox_tls_string_list(reality.get("short_id"))
+        || !valid_go_duration(reality.get("max_time_difference"))
+    {
+        return false;
+    }
+    if tls_enabled && reality.get("enabled").and_then(Value::as_bool) == Some(true) {
+        let private_key = reality.get("private_key").and_then(Value::as_str).unwrap_or("");
+        let key_valid = base64::engine::general_purpose::URL_SAFE_NO_PAD
+            .decode(private_key)
+            .is_ok_and(|key| key.len() == 32);
+        let Some(handshake) = reality.get("handshake").and_then(Value::as_object) else {
+            return false;
+        };
+        let server = handshake.get("server").and_then(Value::as_str).unwrap_or("");
+        let port = handshake
+            .get("server_port")
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
+        let short_ids_valid = match reality.get("short_id") {
+            None | Some(Value::Null) => true,
+            Some(Value::String(short_id)) => valid_singbox_reality_short_id(short_id),
+            Some(Value::Array(short_ids)) => {
+                short_ids.iter().all(|short_id| {
+                    short_id
+                        .as_str()
+                        .is_some_and(valid_singbox_reality_short_id)
+                })
+            }
+            _ => false,
+        };
+        key_valid
+            && valid_singbox_server(server)
+            && port > 0
+            && port <= u16::MAX as u64
+            && short_ids_valid
+    } else {
+        true
+    }
+}
+
+fn valid_singbox_reality_short_id(value: &str) -> bool {
+    value.len() <= 16
+        && value.len() % 2 == 0
+        && value.chars().all(|character| character.is_ascii_hexdigit())
+}
+
 fn valid_singbox_inbound_tls(value: Option<&Value>, version: SingBoxVersion) -> bool {
     let Some(tls) = value else {
         return true;
@@ -5553,21 +5839,32 @@ fn valid_singbox_inbound_tls(value: Option<&Value>, version: SingBoxVersion) -> 
     if version == SingBoxVersion::V1_15_0Beta4 {
         allowed.push("client_certificate_sha256");
     }
-    has_only_keys(tls, &allowed)
-        && optional_bool(tls.get("enabled"))
-        && optional_string(tls.get("server_name"))
-        && optional_bool(tls.get("insecure"))
-        && valid_singbox_tls_string_list(tls.get("alpn"))
-        && (tls.get("min_version").is_none_or(|field| {
+    let tls_enabled = tls.get("enabled").and_then(Value::as_bool) == Some(true);
+    let reality_enabled = tls
+        .get("reality")
+        .and_then(|reality| reality.get("enabled"))
+        .and_then(Value::as_bool)
+        == Some(true);
+    let ech_enabled = tls
+        .get("ech")
+        .and_then(|ech| ech.get("enabled"))
+        .and_then(Value::as_bool)
+        == Some(true);
+    if !has_only_keys(tls, &allowed)
+        || !optional_bool(tls.get("enabled"))
+        || !optional_string(tls.get("server_name"))
+        || !optional_bool(tls.get("insecure"))
+        || !valid_singbox_tls_string_list(tls.get("alpn"))
+        || !tls.get("min_version").is_none_or(|field| {
             field.is_null()
                 || valid_singbox_tls_enum(Some(field), &["", "1.0", "1.1", "1.2", "1.3"])
-        }))
-        && (tls.get("max_version").is_none_or(|field| {
+        })
+        || !tls.get("max_version").is_none_or(|field| {
             field.is_null()
                 || valid_singbox_tls_enum(Some(field), &["", "1.0", "1.1", "1.2", "1.3"])
-        }))
-        && valid_singbox_tls_string_list(tls.get("cipher_suites"))
-        && (tls.get("curve_preferences").is_none_or(|field| {
+        })
+        || !valid_singbox_tls_string_list(tls.get("cipher_suites"))
+        || !tls.get("curve_preferences").is_none_or(|field| {
             field.is_null()
                 || valid_singbox_tls_list(
                     Some(field),
@@ -5576,40 +5873,104 @@ fn valid_singbox_inbound_tls(value: Option<&Value>, version: SingBoxVersion) -> 
                         "p256", "p384", "p521", "x25519", "x25519mlkem768",
                     ],
                 )
-        }))
-        && valid_singbox_tls_string_list(tls.get("certificate"))
-        && optional_string(tls.get("certificate_path"))
-        && valid_singbox_tls_enum(
+        })
+        || !valid_singbox_tls_string_list(tls.get("certificate"))
+        || !optional_string(tls.get("certificate_path"))
+        || !valid_singbox_tls_enum(
             tls.get("client_authentication"),
             &["no", "request", "require-any", "verify-if-given", "require-and-verify"],
         )
-        && valid_singbox_tls_string_list(tls.get("client_certificate"))
-        && valid_singbox_tls_string_list(tls.get("client_certificate_path"))
-        && tls.get("client_certificate_public_key_sha256").is_none_or(|field| {
+        || !valid_singbox_tls_string_list(tls.get("client_certificate"))
+        || !valid_singbox_tls_string_list(tls.get("client_certificate_path"))
+        || !tls.get("client_certificate_public_key_sha256").is_none_or(|field| {
             field.is_null() || valid_singbox_sha256_pins(Some(field))
         })
-        && (version == SingBoxVersion::V1_14_10
-            || tls.get("client_certificate_sha256").is_none_or(|field| {
+        || (version == SingBoxVersion::V1_15_0Beta4
+            && !tls.get("client_certificate_sha256").is_none_or(|field| {
                 field.is_null() || valid_singbox_sha256_pins(Some(field))
             }))
-        && valid_singbox_tls_string_list(tls.get("key"))
-        && optional_string(tls.get("key_path"))
-        && optional_bool(tls.get("kernel_tx"))
-        && optional_bool(tls.get("kernel_rx"))
-        && valid_go_duration(tls.get("handshake_timeout"))
-        && tls.get("certificate_provider").is_none_or(|provider| {
-            provider.is_null()
-                || provider
-                    .as_str()
-                    .is_some_and(|tag| !tag.trim().is_empty())
-                || provider.is_object()
-        })
-        && ["acme", "ech", "reality"].iter().all(|key| {
-            tls.get(*key)
-                .is_none_or(|nested| nested.is_null() || nested.is_object())
-        })
-}
+        || !valid_singbox_tls_string_list(tls.get("key"))
+        || !optional_string(tls.get("key_path"))
+        || !optional_bool(tls.get("kernel_tx"))
+        || !optional_bool(tls.get("kernel_rx"))
+        || !valid_go_duration(tls.get("handshake_timeout"))
+        || !valid_singbox_certificate_provider_option(tls.get("certificate_provider"), version)
+        || !valid_singbox_inbound_acme(tls.get("acme"))
+        || !valid_singbox_inbound_ech(tls.get("ech"), tls_enabled)
+        || !valid_singbox_inbound_reality(tls.get("reality"), tls_enabled)
+    {
+        return false;
+    }
+    if !tls_enabled {
+        return true;
+    }
 
+    let certificate_provider = tls
+        .get("certificate_provider")
+        .filter(|provider| !provider.is_null());
+    let acme = tls.get("acme").filter(|acme| !acme.is_null());
+    let acme_has_domains = acme
+        .and_then(|acme| acme.get("domain"))
+        .is_some_and(singbox_tls_list_has_values);
+    let insecure = tls.get("insecure").and_then(Value::as_bool) == Some(true);
+    let has_certificate = singbox_tls_list_has_values(tls.get("certificate"))
+        || tls
+            .get("certificate_path")
+            .and_then(Value::as_str)
+            .is_some_and(|path| !path.is_empty());
+    let has_key = singbox_tls_list_has_values(tls.get("key"))
+        || tls
+            .get("key_path")
+            .and_then(Value::as_str)
+            .is_some_and(|path| !path.is_empty());
+    let client_auth = tls
+        .get("client_authentication")
+        .and_then(Value::as_str)
+        .unwrap_or("no");
+    let client_certificates = singbox_tls_list_has_values(tls.get("client_certificate"))
+        || singbox_tls_list_has_values(tls.get("client_certificate_path"));
+    let client_pins = singbox_tls_list_has_values(tls.get("client_certificate_public_key_sha256"))
+        || singbox_tls_list_has_values(tls.get("client_certificate_sha256"));
+    let client_material = client_certificates || client_pins;
+    let verify_client = matches!(client_auth, "verify-if-given" | "require-and-verify")
+        || (client_auth == "no" && client_material);
+
+    if reality_enabled {
+        let curve_preferences_present = singbox_tls_list_has_values(tls.get("curve_preferences"));
+        if certificate_provider.is_some()
+            || acme_has_domains
+            || ech_enabled
+            || curve_preferences_present
+            || has_certificate
+            || client_auth != "no"
+            || client_material
+            || has_key
+        {
+            return false;
+        }
+    } else {
+        if certificate_provider.is_some() && acme.is_some() {
+            return false;
+        }
+        if certificate_provider.is_some() && insecure {
+            return false;
+        }
+        if certificate_provider.is_none()
+            && !acme_has_domains
+            && !insecure
+            && (!has_certificate || !has_key)
+        {
+            return false;
+        }
+        if matches!(client_auth, "verify-if-given" | "require-and-verify") && !client_material {
+            return false;
+        }
+        if verify_client && client_pins && client_certificates {
+            return false;
+        }
+    }
+    true
+}
 fn singbox_http_inbound_versions(value: Option<&Value>) -> Option<Vec<i64>> {
     match value {
         None | Some(Value::Null) => Some(vec![1, 2]),
