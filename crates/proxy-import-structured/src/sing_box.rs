@@ -3825,7 +3825,243 @@ fn valid_singbox_fwmark(value: Option<&Value>) -> bool {
     })
 }
 
-pub(super) fn valid_singbox_route_options(value: &Value) -> bool {
+pub(super) fn valid_singbox_u16_list(value: &Value) -> bool {
+    if value.is_null() {
+        return true;
+    }
+    let valid = |item: &Value| item.as_u64().is_some_and(|number| number <= u16::MAX as u64);
+    if let Some(items) = value.as_array() {
+        items.iter().all(valid)
+    } else {
+        valid(value)
+    }
+}
+
+fn valid_singbox_headless_rule_maps(value: &Value) -> bool {
+    let Some(map) = value.get("network_interface_address") else {
+        return true;
+    };
+    if map.is_null() {
+        return true;
+    }
+    let Some(entries) = map.as_object() else {
+        return false;
+    };
+    const INTERFACE_TYPES: &[&str] = &["wifi", "cellular", "ethernet", "other"];
+    entries.iter().all(|(name, addresses)| {
+        INTERFACE_TYPES.contains(&name.as_str()) && valid_singbox_prefixable_list(addresses)
+    })
+}
+
+fn singbox_headless_rule_has_content(value: &Value) -> bool {
+    const MATCH_FIELDS: &[&str] = &[
+        "query_type", "network", "domain", "domain_suffix", "domain_keyword", "domain_regex",
+        "source_ip_cidr", "ip_cidr", "source_port", "source_port_range", "port", "port_range",
+        "process_name", "process_path", "process_path_regex", "package_name",
+        "package_name_regex", "network_type", "network_is_expensive", "network_is_constrained",
+        "wifi_ssid", "wifi_bssid", "network_interface_address", "default_interface_address",
+    ];
+    MATCH_FIELDS.iter().any(|key| {
+        let Some(field) = value.get(*key) else {
+            return false;
+        };
+        if field.is_null() {
+            return false;
+        }
+        match *key {
+            "network_is_expensive" | "network_is_constrained" => {
+                field.as_bool() == Some(true)
+            }
+            _ => true,
+        }
+    })
+}
+
+fn valid_singbox_headless_rule(
+    value: &Value,
+    version: SingBoxVersion,
+    depth: usize,
+) -> bool {
+    if depth > 16 {
+        return false;
+    }
+    let Some(kind) = value.get("type").and_then(Value::as_str).or(Some("")) else {
+        return false;
+    };
+    if kind == "logical" {
+        return has_only_keys(value, &["type", "mode", "rules", "invert"])
+            && valid_singbox_tls_enum(value.get("mode"), &["and", "or"])
+            && optional_bool(value.get("invert"))
+            && value.get("rules").is_some_and(|rules| {
+                rules.as_array().is_some_and(|rules| {
+                    !rules.is_empty()
+                        && rules.len() <= 4096
+                        && rules.iter().all(|rule| {
+                            valid_singbox_headless_rule(rule, version, depth + 1)
+                        })
+                })
+            });
+    }
+    if !matches!(kind, "" | "default") {
+        return false;
+    }
+    let allowed = [
+        "type", "query_type", "network", "domain", "domain_suffix", "domain_keyword",
+        "domain_regex", "source_ip_cidr", "ip_cidr", "source_port", "source_port_range",
+        "port", "port_range", "process_name", "process_path", "process_path_regex",
+        "package_name", "package_name_regex", "network_type", "network_is_expensive",
+        "network_is_constrained", "wifi_ssid", "wifi_bssid", "network_interface_address",
+        "default_interface_address", "invert",
+    ];
+    if !has_only_keys(value, &allowed)
+        || !valid_singbox_dns_query_type_list(value.get("query_type").unwrap_or(&Value::Null))
+        || !valid_singbox_string_enum_list(value.get("network").unwrap_or(&Value::Null), &["tcp", "udp", "icmp"])
+        || !valid_singbox_listable_strings(value.get("domain"))
+        || !valid_singbox_listable_strings(value.get("domain_suffix"))
+        || !valid_singbox_listable_strings(value.get("domain_keyword"))
+        || !valid_singbox_listable_strings(value.get("domain_regex"))
+        || !valid_singbox_listable_strings(value.get("process_name"))
+        || !valid_singbox_listable_strings(value.get("process_path"))
+        || !valid_singbox_listable_strings(value.get("process_path_regex"))
+        || !valid_singbox_listable_strings(value.get("package_name"))
+        || !valid_singbox_listable_strings(value.get("package_name_regex"))
+        || !valid_singbox_string_enum_list(
+            value.get("network_type").unwrap_or(&Value::Null),
+            &["wifi", "cellular", "ethernet", "other"],
+        )
+        || !optional_bool(value.get("network_is_expensive"))
+        || !optional_bool(value.get("network_is_constrained"))
+        || !valid_singbox_listable_strings(value.get("wifi_ssid"))
+        || !valid_singbox_listable_strings(value.get("wifi_bssid"))
+        || !valid_singbox_headless_rule_maps(value)
+        || !value
+            .get("default_interface_address")
+            .is_none_or(valid_singbox_prefixable_list)
+        || !value.get("source_port").is_none_or(valid_singbox_u16_list)
+        || !value.get("port").is_none_or(valid_singbox_u16_list)
+        || !value
+            .get("source_port_range")
+            .is_none_or(valid_singbox_port_range_list)
+        || !value.get("port_range").is_none_or(valid_singbox_port_range_list)
+        || (version == SingBoxVersion::V1_14_10
+            && ["source_ip_cidr", "ip_cidr"].iter().any(|key| {
+                value.get(*key).is_some_and(|items| !valid_singbox_ip_cidr_list(items))
+            }))
+        || (version == SingBoxVersion::V1_15_0Beta4
+            && ["source_ip_cidr", "ip_cidr"].iter().any(|key| {
+                value
+                    .get(*key)
+                    .is_some_and(|items| !valid_singbox_prefixable_list(items))
+            }))
+        || !optional_bool(value.get("invert"))
+    {
+        return false;
+    }
+    depth == 0 || singbox_headless_rule_has_content(value)
+}
+
+fn singbox_rule_set_default_format(path: &str) -> Option<&'static str> {
+    let path = path.split('#').next().unwrap_or(path);
+    let path = path.split('?').next().unwrap_or(path);
+    let path = if let Some((_, rest)) = path.split_once("://") {
+        let slash = rest.find('/')?;
+        &rest[slash..]
+    } else {
+        path
+    };
+    let file_name = path.rsplit(['/', '\\']).next().unwrap_or(path);
+    if file_name.ends_with(".json") {
+        Some("source")
+    } else if file_name.ends_with(".srs") {
+        Some("binary")
+    } else {
+        None
+    }
+}
+
+fn valid_singbox_rule_set_format(value: Option<&Value>, path: &str) -> bool {
+    match value {
+        Some(format) if format.is_null() => singbox_rule_set_default_format(path).is_some(),
+        Some(format) => format
+            .as_str()
+            .is_some_and(|format| matches!(format, "source" | "binary")),
+        None => singbox_rule_set_default_format(path).is_some(),
+    }
+}
+
+fn valid_singbox_rule_set(value: &Value, version: SingBoxVersion) -> bool {
+    let Some(kind) = value.get("type").and_then(Value::as_str).or(Some("")) else {
+        return false;
+    };
+    let Some(tags) = value.get("tag").and_then(singbox_dns_string_values) else {
+        return false;
+    };
+    if tags.is_empty()
+        || tags.iter().any(|tag| tag.is_empty())
+        || tags.iter().collect::<std::collections::HashSet<_>>().len() != tags.len()
+    {
+        return false;
+    }
+    match kind {
+        "" | "inline" => {
+            tags.len() == 1
+                && has_only_keys(value, &["type", "tag", "rules"])
+                && value.get("rules").is_some_and(|rules| {
+                    rules.as_array().is_some_and(|rules| {
+                        !rules.is_empty()
+                            && rules.len() <= 4096
+                            && rules.iter().all(|rule| {
+                                valid_singbox_headless_rule(rule, version, 0)
+                            })
+                    })
+                })
+        }
+        "local" => {
+            has_only_keys(value, &["type", "tag", "format", "path"])
+                && value
+                    .get("path")
+                    .and_then(Value::as_str)
+                    .is_some_and(|path| !path.is_empty())
+                && value.get("path").and_then(Value::as_str).is_some_and(|path| {
+                    (tags.len() <= 1 || path.contains("{tag}"))
+                        && valid_singbox_rule_set_format(value.get("format"), path)
+                })
+        }
+        "remote" => {
+            let Some(url) = value.get("url").and_then(Value::as_str) else {
+                return false;
+            };
+            let initial_path = value.get("initial_path").and_then(Value::as_str);
+            let http_client = value.get("http_client");
+            let download_detour = value.get("download_detour").and_then(Value::as_str);
+            has_only_keys(
+                value,
+                &[
+                    "type", "tag", "format", "url", "initial_path", "http_client",
+                    "update_interval", "download_detour",
+                ],
+            ) && !url.is_empty()
+                && (tags.len() <= 1 || url.contains("{tag}"))
+                && initial_path.is_none_or(|path| {
+                    !path.is_empty() || tags.len() <= 1 || path.contains("{tag}")
+                })
+                && (tags.len() <= 1
+                    || initial_path.is_none_or(|path| path.contains("{tag}")))
+                && valid_singbox_rule_set_format(value.get("format"), url)
+                && optional_string(value.get("initial_path"))
+                && valid_go_duration(value.get("update_interval"))
+                && valid_singbox_http_client_options(http_client, version)
+                && optional_string(value.get("download_detour"))
+                && !(http_client.is_some_and(|client| {
+                    !client.is_null()
+                        && !(client.as_object().is_some_and(|object| object.is_empty()))
+                }) && download_detour.is_some_and(|detour| !detour.is_empty()))
+        }
+        _ => false,
+    }
+}
+
+fn valid_singbox_route_options(value: &Value, version: SingBoxVersion) -> bool {
     let allowed = [
         "geoip",
         "geosite",
@@ -3885,14 +4121,19 @@ pub(super) fn valid_singbox_route_options(value: &Value) -> bool {
             return false;
         }
     }
-    for key in ["rules", "rule_set"] {
-        if value.get(key).is_some_and(|items| {
-            items
-                .as_array()
-                .is_none_or(|items| items.iter().any(|item| !item.is_object()))
-        }) {
-            return false;
-        }
+    if value.get("rules").is_some_and(|items| {
+        items.as_array().is_none_or(|items| items.iter().any(|item| !item.is_object()))
+    }) {
+        return false;
+    }
+    if value.get("rule_set").is_some_and(|items| {
+        !items.is_null()
+            && items.as_array().is_none_or(|items| {
+                items.len() > 1024
+                    || items.iter().any(|item| !valid_singbox_rule_set(item, version))
+            })
+    }) {
+        return false;
     }
     true
 }
