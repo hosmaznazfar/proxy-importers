@@ -3890,6 +3890,35 @@ fn valid_go_base0_uint32(value: &str) -> bool {
     saw_digit && !previous_underscore && u32::from_str_radix(&normalized, radix).is_ok()
 }
 
+fn valid_singbox_uid_range_values(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| match value {
+        Value::Null => true,
+        Value::String(range) => {
+            let Some((start, end)) = range.split_once(':') else {
+                return false;
+            };
+            !start.is_empty()
+                && !end.is_empty()
+                && !end.contains(':')
+                && valid_go_base0_uint32(start)
+                && valid_go_base0_uint32(end)
+        }
+        Value::Array(ranges) => ranges.iter().all(|range| {
+            range.as_str().is_some_and(|range| {
+                let Some((start, end)) = range.split_once(':') else {
+                    return false;
+                };
+                !start.is_empty()
+                    && !end.is_empty()
+                    && !end.contains(':')
+                    && valid_go_base0_uint32(start)
+                    && valid_go_base0_uint32(end)
+            })
+        }),
+        _ => false,
+    })
+}
+
 fn valid_singbox_mac_values(value: Option<&Value>) -> bool {
     value.is_none_or(|value| match value {
         Value::Null => true,
@@ -3973,9 +4002,10 @@ fn valid_singbox_tun_inbound(value: &Value, version: SingBoxVersion) -> bool {
         || !valid_singbox_listable_string_values(value.get("route_address_set"))
         || !valid_singbox_listable_prefix_values(value.get("route_exclude_address"))
         || !valid_singbox_listable_string_values(value.get("route_exclude_address_set"))
-        || ["include_interface", "exclude_interface", "include_uid_range", "exclude_uid_range",
-            "include_package", "exclude_package"]
+        || ["include_interface", "exclude_interface", "include_package", "exclude_package"]
             .iter().any(|key| !valid_singbox_listable_string_values(value.get(*key)))
+        || !valid_singbox_uid_range_values(value.get("include_uid_range"))
+        || !valid_singbox_uid_range_values(value.get("exclude_uid_range"))
         || !valid_singbox_mac_values(value.get("include_mac_address"))
         || !valid_singbox_mac_values(value.get("exclude_mac_address"))
         || !valid_singbox_listable_u32_values(value.get("include_uid"))
@@ -9212,6 +9242,9 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"tun","auto_redirect":true}),
             serde_json::json!({"type":"tun","auto_redirect_input_mark":"0x100000000"}),
             serde_json::json!({"type":"tun","include_uid":"not-a-number"}),
+            serde_json::json!({"type":"tun","include_uid_range":"1000-2000"}),
+            serde_json::json!({"type":"tun","exclude_uid_range":"1000:"}),
+            serde_json::json!({"type":"tun","include_mac_address":"not-a-mac"}),
             serde_json::json!({"type":"tun","gso":true}),
             serde_json::json!({"type":"tun","unknown":true})
         ] {
