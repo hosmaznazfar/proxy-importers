@@ -6217,17 +6217,18 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"servers":[local.clone()],"rules":[{"server":"missing"}]}),
             serde_json::json!({"servers":[local.clone()],"rules":[{"domain":"example.org"}]}),
             serde_json::json!({"servers":[{"type":"quic","tag":"quic","server":"dns.fixture.invalid"}],
-                "rules":[{"preferred_by":"quic"}]}),
+                "rules":[{"preferred_by":"quic","action":"route-options","disable_cache":true}]}),
             serde_json::json!({"servers":[local.clone()],"rules":[{"action":"respond"}]}),
             serde_json::json!({"servers":[local.clone()],"rules":[{"action":"evaluate","tag":"missing-server"}]}),
-            serde_json::json!({"servers":[local.clone()],"rules":[{"match_response":true}]}),
-            serde_json::json!({"servers":[local.clone()],"rules":[{"ip_cidr":"192.0.2.0/24"}]}),
+            serde_json::json!({"servers":[local.clone()],"rules":[{"server":"local","match_response":true}]}),
+            serde_json::json!({"servers":[local.clone()],"rules":[{"server":"local","ip_cidr":"192.0.2.0/24"}]}),
             serde_json::json!({"servers":[local.clone()],"rules":[
                 {"action":"evaluate","server":"local","tag":"same"},
                 {"action":"evaluate","server":"local","tag":"same"}
             ]}),
             serde_json::json!({"servers":[{"type":"fakeip","tag":"fake"},{"type":"local","tag":"local"}],
-                "final":"local","rules":[{"action":"evaluate","server":"fake"}]})
+                "final":"local","rules":[{"action":"evaluate","server":"fake"}]}),
+            serde_json::json!({"servers":[{"type":"fakeip","tag":"fake"}],"final":"fake"})
         ] {
             assert!(!valid_singbox_dns_options(&invalid, v14), "invalid DNS references accepted: {invalid}");
         }
