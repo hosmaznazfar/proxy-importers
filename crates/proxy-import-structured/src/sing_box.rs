@@ -5039,8 +5039,8 @@ fn valid_singbox_dns_rule(value: &Value, version: SingBoxVersion, depth: usize) 
                 !valid_singbox_ip_cidr_list(v)
             }
         })
-        || (version == SingBoxVersion::V1_14_10
-            && value.get("source_ip_cidr").is_some_and(|v| !valid_singbox_ip_cidr_list(v)))
+        // In v1.14, source_ip_cidr is Listable[string], not a parsed Prefixable.
+        // Preserve arbitrary string values exactly as the upstream option decoder does.
         || ["source_port_range", "port_range"].iter().any(|key| {
             value.get(*key).is_some_and(|ranges| !valid_singbox_port_range_list(ranges))
         })
@@ -6449,13 +6449,9 @@ fn valid_singbox_inbound_tls_container(
     value: Option<&Value>,
     version: SingBoxVersion,
 ) -> bool {
-    value.is_none_or(|container| {
-        container.is_null()
-            || (has_only_keys(container, &["tls"])
-                && container.get("tls").is_none_or(|tls| {
-                    tls.is_null() || valid_singbox_inbound_tls(Some(tls), version)
-                }))
-    })
+    // InboundTLSOptionsContainer embeds InboundTLSOptions directly; the
+    // "tls" field is the options object, not another { "tls": ... } wrapper.
+    valid_singbox_inbound_tls(value, version)
 }
 
 fn singbox_inbound_tls_options(value: Option<&Value>) -> Option<&Value> {
@@ -7902,7 +7898,8 @@ pub(super) fn valid_singbox_tailscale_certificate_provider(value: &Value) -> boo
         && optional_string(value.get("tag"))
         && value
             .get("endpoint")
-            .is_none_or(|endpoint| endpoint.is_null() || endpoint.is_string())
+            .and_then(Value::as_str)
+            .is_some_and(|endpoint| !endpoint.trim().is_empty())
 }
 
 #[cfg(test)]
@@ -10102,11 +10099,13 @@ mod singbox_tls_schema_tests {
             "key":"synthetic-key"
         });
         assert!(valid_singbox_inbound_tls(Some(&certificate_and_key), v14));
-        assert!(!valid_singbox_inbound_tls(
+        // The upstream InboundTLSOptions struct does not enforce certificate/key
+        // presence during JSON decoding; runtime material loading is separate.
+        assert!(valid_singbox_inbound_tls(
             Some(&serde_json::json!({"enabled":true})),
             v14
         ));
-        assert!(!valid_singbox_inbound_tls(
+        assert!(valid_singbox_inbound_tls(
             Some(&serde_json::json!({"enabled":true,"certificate":"certificate"})),
             v14
         ));
