@@ -426,6 +426,10 @@ fn parse_profile_detailed_inner(
             return Err(ProfileError::InvalidProfileSection);
         }
     }
+    #[cfg(feature = "sing-box-core")]
+    if !sing_box::valid_singbox_dns_profile_references(&root, sing_box_version) {
+        return Err(ProfileError::InvalidProfileSection);
+    }
     let mut outbounds = Vec::new();
 
     match &root {
