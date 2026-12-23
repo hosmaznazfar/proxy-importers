@@ -15991,7 +15991,7 @@ mod singbox_tls_schema_tests {
         });
         assert!(valid_singbox_extended_proxy_outbound(&http3, v15));
         for invalid in [
-            serde_json::json!({"type":"http","server":"http.fixture.invalid","server_port":8080,"version":2}),
+            serde_json::json!({"type":"http","server":"http.fixture.invalid","server_port":8080,"version":2,"disable_version_fallback":true}),
             serde_json::json!({"type":"http","server":"http.fixture.invalid","server_port":443,"version":4}),
             serde_json::json!({"type":"http","server":"http.fixture.invalid","server_port":443,"version":3}),
             serde_json::json!({"type":"http","server":"http.fixture.invalid","server_port":443,"version":2,"path":"/not-http2"}),
