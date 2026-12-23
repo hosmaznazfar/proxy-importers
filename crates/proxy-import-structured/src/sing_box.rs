@@ -4167,7 +4167,7 @@ fn valid_singbox_dns_rule(value: &Value, version: SingBoxVersion, depth: usize) 
             .iter().any(|key| value.get(*key).is_some())
             && !singbox_dns_match_response_enabled(value))
         || value.get("response_rcode").is_some_and(|v| {
-            !v.is_i64() && !valid_singbox_dns_rcode(v)
+            !v.is_null() && !v.is_i64() && !valid_singbox_dns_rcode(v)
         })
         || ["query_client_subnet", "default_interface_address"].iter().any(|key| {
             value.get(*key).is_some_and(|v| !valid_singbox_prefixable_list(v))
@@ -4431,7 +4431,9 @@ fn valid_singbox_dns_rule_action(value: &Value, nested: bool) -> bool {
         "predefined" => ["server", "tag", "speculative", "timeout", "strategy", "disable_cache",
             "disable_optimistic_cache", "rewrite_ttl", "client_subnet", "remove_client_subnet",
             "method", "no_drop"].iter().all(|k| value.get(*k).is_none())
-            && value.get("rcode").is_none_or(valid_singbox_dns_rcode)
+            && value
+                .get("rcode")
+                .is_none_or(|rcode| rcode.is_null() || valid_singbox_dns_rcode(rcode))
             && ["answer", "ns", "extra"].iter().all(|k| valid_singbox_listable_strings(value.get(*k))),
         _ => false,
     }
