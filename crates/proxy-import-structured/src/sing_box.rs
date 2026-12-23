@@ -4147,7 +4147,7 @@ fn valid_singbox_dns_rule(value: &Value, version: SingBoxVersion, depth: usize) 
         || value.get("user_id").is_some_and(|v| !valid_singbox_listable_i32(v))
         || ["source_port", "port"].iter().any(|key| value.get(*key).is_some_and(|v| {
             let valid = |item: &Value| item.as_u64().is_some_and(|n| n <= u16::MAX as u64);
-            if v.is_null() { false } else if let Some(items) = v.as_array() { items.iter().all(valid) } else { valid(v) } == false
+            if v.is_null() { true } else if let Some(items) = v.as_array() { items.iter().all(valid) } else { valid(v) } == false
         }))
         || value.get("network").is_some_and(|v| !valid_singbox_string_enum_list(v, &["tcp", "udp"]))
         || value.get("protocol").is_some_and(|v| !valid_singbox_string_enum_list(v,
@@ -4384,10 +4384,7 @@ fn valid_singbox_dns_rule_maps(value: &Value, version: SingBoxVersion) -> bool {
         let allowed_sources = [
             "local", "dhcp", "resolved", "tailscale", "openvpn", "openconnect", "ikev2", "sstp",
         ];
-        if let Some(map) = value.get("dns_server_address") {
-            if map.is_null() {
-                return true;
-            }
+        if let Some(map) = value.get("dns_server_address").filter(|map| !map.is_null()) {
             let Some(entries) = map.as_object() else { return false };
             if entries.iter().any(|(name, values)| {
                 !allowed_sources.contains(&name.as_str()) || !valid_singbox_prefixable_list(values)
@@ -4395,10 +4392,7 @@ fn valid_singbox_dns_rule_maps(value: &Value, version: SingBoxVersion) -> bool {
                 return false;
             }
         }
-        if let Some(map) = value.get("dns_search_domain") {
-            if map.is_null() {
-                return true;
-            }
+        if let Some(map) = value.get("dns_search_domain").filter(|map| !map.is_null()) {
             let Some(entries) = map.as_object() else { return false };
             if entries.iter().any(|(name, values)| {
                 !allowed_sources.contains(&name.as_str())
