@@ -9525,8 +9525,17 @@ mod singbox_tls_schema_tests {
 
     #[test]
     fn singbox_special_inbounds_validate_tun_cloudflared_and_tailcat_schemas() {
-        const CLOUDFLARED_TOKEN: &str = "eyJhIjoic3ludGhldGljLWFjY291bnQiLCJzIjoiQXdNREF3TURBd01EQXdNREF3TURBd01EQXdNREF3TURBd01EQXdNREF3TT0iLCJ0IjoiNTUwZTg0MDAtZTI5Yi00MWQ0LWE3MTYtNDQ2NjU1NDQwMDAwIn0=";
-        const CLOUDFLARED_TOKEN_WITH_ENDPOINT: &str = "eyJhIjoic3ludGhldGljLWFjY291bnQiLCJzIjoiQXdNREF3TURBd01EQXdNREF3TURBd01EQXdNREF3TURBd01EQXdNREF3TT0iLCJ0IjoiNTUwZTg0MDAtZTI5Yi00MWQ0LWE3MTYtNDQ2NjU1NDQwMDAwIiwiZSI6InN5bnRoZXRpYy1lbmRwb2ludCJ9";
+        const CLOUDFLARED_TOKEN: &str = concat!(
+            "eyJhIjoic3ludGhldGljLWFjY291bnQiLCJzIjoiQXdNREF3TURBd01EQXdN",
+            "REF3TURBd01EQXdNREF3TURBd01EQXdNREF3TT0iLCJ0IjoiNTUwZTg0MDAt",
+            "ZTI5Yi00MWQ0LWE3MTYtNDQ2NjU1NDQwMDAwIn0=",
+        );
+        const CLOUDFLARED_TOKEN_WITH_ENDPOINT: &str = concat!(
+            "eyJhIjoic3ludGhldGljLWFjY291bnQiLCJzIjoiQXdNREF3TURBd01EQXdN",
+            "REF3TURBd01EQXdNREF3TURBd01EQXdNREF3TT0iLCJ0IjoiNTUwZTg0MDAt",
+            "ZTI5Yi00MWQ0LWE3MTYtNDQ2NjU1NDQwMDAwIiwiZSI6InN5bnRoZXRpYy1l",
+            "bmRwb2ludCJ9",
+        );
         const TAILCAT_PRIVATE_KEY: &str = "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=";
         let v14 = SingBoxVersion::V1_14_10;
         let v15 = SingBoxVersion::V1_15_0Beta4;
@@ -9621,7 +9630,10 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"cloudflared","token":CLOUDFLARED_TOKEN,"grace_period":"not-a-duration"}),
             serde_json::json!({"type":"cloudflared","token":CLOUDFLARED_TOKEN,"control_dialer":{"unexpected":true}})
         ] {
-            assert!(!valid_singbox_inbound(&invalid, v14), "invalid Cloudflared accepted: {invalid}");
+            assert!(
+                !valid_singbox_inbound(&invalid, v14),
+                "invalid Cloudflared accepted: {invalid}"
+            );
         }
 
         let tailcat = serde_json::json!({
@@ -9649,7 +9661,11 @@ mod singbox_tls_schema_tests {
                 "detour":{"tag":"direct"},
                 "derp_servers":[
                     "derp-one.example.invalid",
-                    {"server":"derp-two.example.invalid","stun_port":3478,"tls":{"enabled":true,"server_name":"derp-two.example.invalid"}}
+                    {
+                        "server":"derp-two.example.invalid",
+                        "stun_port":3478,
+                        "tls":{"enabled":true,"server_name":"derp-two.example.invalid"}
+                    }
                 ]
             }),
             v15
