@@ -4082,7 +4082,9 @@ fn valid_singbox_tun_legacy_addresses(value: Option<&Value>) -> bool {
 fn valid_singbox_tun_udp_timeout(value: Option<&Value>) -> bool {
     value.is_none_or(|value| match value {
         Value::Null => true,
-        Value::Number(number) => number.as_i64().is_some_and(|seconds| seconds >= 0),
+        Value::Number(number) => number
+            .as_u64()
+            .is_some_and(|seconds| seconds <= u32::MAX as u64),
         Value::String(duration) => {
             !duration.starts_with('-') && valid_go_duration_text(duration)
         }
@@ -9527,7 +9529,8 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"tun","gso":true}),
             serde_json::json!({"type":"tun","domain_strategy":"as_is"}),
             serde_json::json!({"type":"tun","unknown":true}),
-            serde_json::json!({"type":"tun","multi_queue":true,"stack":"gvisor"})
+            serde_json::json!({"type":"tun","multi_queue":true,"stack":"gvisor"}),
+            serde_json::json!({"type":"tun","udp_timeout":4294967296u64})
         ] {
             assert!(!valid_singbox_inbound(&invalid, v14), "invalid TUN accepted: {invalid}");
         }
@@ -9547,6 +9550,18 @@ mod singbox_tls_schema_tests {
         });
         assert!(valid_singbox_inbound(&cloudflared, v14));
         assert!(valid_singbox_inbound(&cloudflared, v15));
+        assert!(!valid_singbox_inbound(
+            &serde_json::json!({"type":"cloudflared","token":"synthetic-token"}),
+            v14
+        ));
+        assert!(!valid_singbox_inbound(
+            &serde_json::json!({
+                "type":"cloudflared",
+                "token":"eyJhIjoic3ludGhldGljLWFjY291bnQiLCJzIjoiQXdNREF3TURBd01EQXdNREF3TURBd01EQXdNREF3TURBd01EQXdNREF3TT0iLCJ0IjoiNTUwZTg0MDAtZTI5Yi00MWQ0LWE3MTYtNDQ2NjU1NDQwMDAwIiwiZSI6InN5bnRoZXRpYy1lbmRwb2ludCJ9",
+                "region":"us"
+            }),
+            v14
+        ));
         let cloudflared_beta_detour = serde_json::json!({
             "type":"cloudflared",
             "token":"eyJhIjoic3ludGhldGljLWFjY291bnQiLCJzIjoiQXdNREF3TURBd01EQXdNREF3TURBd01EQXdNREF3TURBd01EQXdNREF3TT0iLCJ0IjoiNTUwZTg0MDAtZTI5Yi00MWQ0LWE3MTYtNDQ2NjU1NDQwMDAwIn0=",
@@ -9597,7 +9612,9 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"tailcat","private_key":"key","derp_region":1}),
             serde_json::json!({"type":"tailcat","private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="}),
             serde_json::json!({"type":"tailcat","private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","derp_region":0}),
-            serde_json::json!({"type":"tailcat","private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","derp_region":1,"derp_servers":[{"server":"derp.example.invalid"}]})
+            serde_json::json!({"type":"tailcat","private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","derp_region":1,"derp_servers":[{"server":"derp.example.invalid"}]}),
+            serde_json::json!({"type":"tailcat","private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","derp_map_url":"file:///tmp/derp","derp_region":1}),
+            serde_json::json!({"type":"tailcat","private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","derp_region":1,"users":[{"public_key":"AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="},{"public_key":"AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="}]})
         ] {
             assert!(!valid_singbox_inbound(&invalid, v15), "invalid Tailcat accepted: {invalid}");
         }
