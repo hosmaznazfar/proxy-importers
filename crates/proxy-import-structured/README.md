@@ -13,9 +13,9 @@ This crate is part of [Proxy Importers](https://github.com/hosmaznazfar/proxy-im
 
 ## sing-box schema versions
 
-The legacy `sing-box` Cargo feature retains the stable sing-box 1.14.10 schema behavior. Enable `sing-box-1-14` or `sing-box-1-15` to compile the corresponding explicit schema track. The 1.15 track currently targets prerelease `1.15.0-beta.4`; it is not labelled stable or LTS.
+The shared `sing-box-core` feature compiles the common importer implementation. The independently selectable `sing-box-1-14` and `sing-box-1-15` features compile the stable 1.14.10 and prerelease 1.15.0-beta.4 schema tracks respectively. The 1.15 track is not labelled stable or LTS. The legacy `sing-box` feature remains a backwards-compatible facade for the stable 1.14.10 track.
 
-Use `SingBoxJsonImporter::new(SingBoxVersion::V1_14_10)` or `SingBoxJsonImporter::new(SingBoxVersion::V1_15_0Beta4)` when importing a full `ImportDocument` with an explicitly selected version. The lower-level `parse_profile_detailed_with_singbox_version` API is also available. The legacy `StructuredJsonImporter` remains version-defaulted for compatibility. When both tracks are enabled, register only the version-selected importer you intend to use; the two instances share the same importer ID.
+For a core-specific registry, register `SingBoxJsonImporter::new(SingBoxVersion::V1_14_10)` or `SingBoxJsonImporter::new(SingBoxVersion::V1_15_0Beta4)` explicitly. Each instance has its own stable registry ID (`sing-box-json-v1-14` or `sing-box-json-v1-15`), so both versions can coexist in one registry. The lower-level `parse_profile_detailed_with_singbox_version` API is also available. The legacy `StructuredJsonImporter` remains available for compatibility and defaults to stable 1.14.10 when both tracks are compiled. Version-only builds do not silently register the legacy importer in `proxy_import::default_registry()`; the application must register the version it is targeting.
 
 ## Version
 
