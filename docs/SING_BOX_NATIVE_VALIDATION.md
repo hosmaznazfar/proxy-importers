@@ -290,6 +290,99 @@ sing-box check -c /tmp/sing-box-dns-record-negative.json
 
 The positive fixture must pass; each negative fixture must fail. The importer validates CIDR and port-range syntax, but regex compilation and full DNS resource-record parsing are intentionally left to these exact native binaries because upstream uses Go RE2 and miekg/dns zone/base64 record parsers. Do not mark this semantic portion complete until both versions produce the expected results.
 
+## Route rule-set fixtures (both versions)
+
+Save as `/tmp/sing-box-rule-set-positive.json`:
+
+```json
+{
+  "route": {
+    "rule_set": [
+      {
+        "type": "inline",
+        "tag": "inline-test",
+        "rules": [
+          { "domain_suffix": ["example.org"] },
+          { "network": ["tcp", "udp"], "query_type": ["A", "AAAA"] }
+        ]
+      }
+    ]
+  },
+  "dns": {
+    "servers": [{ "type": "local", "tag": "dns-local" }],
+    "rules": [
+      { "rule_set": "inline-test", "server": "dns-local" }
+    ]
+  }
+}
+```
+
+Save these independent negative fixtures:
+
+`/tmp/sing-box-rule-set-empty.json`
+
+```json
+{
+  "route": {
+    "rule_set": [
+      { "type": "inline", "tag": "empty", "rules": [] }
+    ]
+  }
+}
+```
+
+`/tmp/sing-box-rule-set-empty-headless-rule.json`
+
+```json
+{
+  "route": {
+    "rule_set": [
+      { "type": "inline", "tag": "empty-rule", "rules": [{}] }
+    ]
+  }
+}
+```
+
+`/tmp/sing-box-rule-set-missing-format.json`
+
+```json
+{
+  "route": {
+    "rule_set": [
+      { "type": "local", "tag": "local", "path": "rules.unknown" }
+    ]
+  }
+}
+```
+
+`/tmp/sing-box-rule-set-multiple-tags.json`
+
+```json
+{
+  "route": {
+    "rule_set": [
+      {
+        "type": "remote",
+        "tag": ["one", "two"],
+        "url": "https://rules.example/rules.srs"
+      }
+    ]
+  }
+}
+```
+
+Run with both exact binaries:
+
+```fish
+sing-box check -c /tmp/sing-box-rule-set-positive.json
+sing-box check -c /tmp/sing-box-rule-set-empty.json
+sing-box check -c /tmp/sing-box-rule-set-empty-headless-rule.json
+sing-box check -c /tmp/sing-box-rule-set-missing-format.json
+sing-box check -c /tmp/sing-box-rule-set-multiple-tags.json
+```
+
+The inline fixture must pass; each negative fixture must fail. The importer validates inline headless-rule schemas, local/remote format inference, and multi-tag placeholder requirements. Regex syntax inside headless rules remains part of native Go RE2 validation.
+
 ## Rust feature-matrix acceptance
 
 Run from the repository root:
