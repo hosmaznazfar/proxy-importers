@@ -14,9 +14,13 @@ description = "Feature-selectable facade for reusable proxy and VPN importers"
 [features]
 default = ["share-link", "sing-box", "xray", "sip008", "mihomo", "ovpn", "wireguard", "amneziawg", "mobile-cleartext", "mobile-http-injector", "mobile-http-custom", "mobile-ha-tunnel"]
 share-link = ["dep:proxy-import-share-link", "proxy-import-core/base64-subscriptions"]
-sing-box = ["dep:proxy-import-structured", "proxy-import-structured/sing-box", "proxy-import-core/base64-subscriptions"]
-sing-box-1-14 = ["dep:proxy-import-structured", "proxy-import-structured/sing-box-1-14", "proxy-import-core/base64-subscriptions"]
-sing-box-1-15 = ["dep:proxy-import-structured", "proxy-import-structured/sing-box-1-15", "proxy-import-core/base64-subscriptions"]
+# Shared structured sing-box importer implementation; does not choose a schema track.
+sing-box-core = ["dep:proxy-import-structured", "proxy-import-structured/sing-box-core", "proxy-import-core/base64-subscriptions"]
+# Version-specific schema tracks are independently selectable.
+sing-box-1-14 = ["sing-box-core", "proxy-import-structured/sing-box-1-14"]
+sing-box-1-15 = ["sing-box-core", "proxy-import-structured/sing-box-1-15"]
+# Backwards-compatible facade: stable 1.14 schema plus the legacy structured importer registration.
+sing-box = ["sing-box-1-14", "proxy-import-structured/sing-box"]
 xray = ["dep:proxy-import-structured", "proxy-import-structured/xray", "proxy-import-core/base64-subscriptions"]
 sip008 = ["dep:proxy-import-structured", "proxy-import-structured/sip008", "proxy-import-core/base64-subscriptions"]
 structured = ["sing-box", "xray", "sip008"]
