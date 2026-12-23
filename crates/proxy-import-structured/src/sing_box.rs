@@ -6210,6 +6210,7 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"servers":[{"type":"local","tag":""}]}),
             serde_json::json!({"servers":[{"type":"fakeip","tag":"fake"}]}),
             serde_json::json!({"servers":[local.clone()],"rules":[{"server":"missing"}]}),
+            serde_json::json!({"servers":[local.clone()],"rules":[{"domain":"example.org"}]}),
             serde_json::json!({"servers":[{"type":"quic","tag":"quic","server":"dns.fixture.invalid"}],
                 "rules":[{"preferred_by":"quic"}]}),
             serde_json::json!({"servers":[local.clone()],"rules":[{"action":"respond"}]}),
@@ -6248,7 +6249,7 @@ mod singbox_tls_schema_tests {
             "servers":[local.clone()],
             "rules":[
                 {"action":"evaluate","server":"local"},
-                {"match_response":true,"ip_cidr":"192.0.2.0/24"}
+                {"server":"local","match_response":true,"ip_cidr":"192.0.2.0/24"}
             ]
         });
         assert!(valid_singbox_dns_options(&response_match, v14));
@@ -6264,7 +6265,7 @@ mod singbox_tls_schema_tests {
 
         let beta_preferred_by = serde_json::json!({
             "servers":[{"type":"ikev2","tag":"vpn-dns","endpoint":"vpn-client"}],
-            "rules":[{"preferred_by":"vpn-dns"}]
+            "rules":[{"preferred_by":"vpn-dns","action":"route-options","disable_cache":true}]
         });
         assert!(!valid_singbox_dns_options(&beta_preferred_by, v14));
         assert!(valid_singbox_dns_options(
@@ -6273,7 +6274,8 @@ mod singbox_tls_schema_tests {
         ));
 
         let beta_map = serde_json::json!({
-            "rules":[{"dns_server_address":{"local":["192.0.2.53"]},"dns_search_domain":{"dhcp":"example.org"}}]
+            "servers":[{"type":"local","tag":"local"}],
+            "rules":[{"server":"local","dns_server_address":{"local":["192.0.2.53"]},"dns_search_domain":{"dhcp":"example.org"}}]
         });
         assert!(valid_singbox_dns_options(&beta_map, SingBoxVersion::V1_15_0Beta4));
         assert!(!valid_singbox_dns_options(&serde_json::json!({
