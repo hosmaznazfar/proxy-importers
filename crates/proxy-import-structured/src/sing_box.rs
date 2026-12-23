@@ -15017,6 +15017,19 @@ mod singbox_tls_schema_tests {
         });
         assert!(!valid_singbox_dns_profile_references(&missing_group_member, v14));
 
+        let self_referencing_group = serde_json::json!({
+            "outbounds":[{"type":"selector","tag":"select","outbounds":["select"]}]
+        });
+        assert!(!valid_singbox_dns_profile_references(&self_referencing_group, v14));
+
+        let empty_default = serde_json::json!({
+            "outbounds":[
+                {"type":"selector","tag":"select","outbounds":["direct"],"default":""},
+                {"type":"direct","tag":"direct"}
+            ]
+        });
+        assert!(valid_singbox_dns_profile_references(&empty_default, v14));
+
         let duplicate_group_member = serde_json::json!({
             "outbounds":[
                 {"type":"selector","tag":"select","outbounds":["direct","direct"]},
@@ -15049,6 +15062,14 @@ mod singbox_tls_schema_tests {
             }]
         });
         assert!(!valid_singbox_dns_profile_references(&missing_detour, v14));
+
+        let self_detour = serde_json::json!({
+            "outbounds":[{
+                "type":"vless","tag":"proxy","server":"proxy.fixture.invalid",
+                "server_port":443,"uuid":"synthetic","detour":"proxy"
+            }]
+        });
+        assert!(!valid_singbox_dns_profile_references(&self_detour, v14));
 
         let direct_detour = serde_json::json!({
             "outbounds":[
