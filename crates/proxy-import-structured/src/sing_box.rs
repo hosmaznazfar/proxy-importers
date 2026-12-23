@@ -4240,7 +4240,7 @@ fn valid_singbox_dns_rule_maps(value: &Value, version: SingBoxVersion) -> bool {
     if version == SingBoxVersion::V1_15_0Beta4 {
         if let Some(map) = value.get("dns_server_address") {
             let Some(entries) = map.as_object() else { return false };
-            if entries.iter().any(|(name, values)| name.is_empty() || !valid_singbox_prefix_list(values)) {
+            if entries.iter().any(|(name, values)| name.is_empty() || !valid_singbox_prefixable_list(values)) {
                 return false;
             }
         }
@@ -4269,6 +4269,16 @@ fn valid_singbox_dns_rule_action(value: &Value, nested: bool) -> bool {
         return false;
     }
     let race = value.get("race").and_then(Value::as_bool).unwrap_or(false);
+    if race {
+        let has_response_match = value.get("match_response").is_some_and(|v| {
+            v.as_bool() == Some(true) || v.as_str().is_some_and(|tag| !tag.is_empty())
+        }) || value.get("rules").and_then(Value::as_array).is_some_and(|rules| {
+            rules.iter().any(|rule| rule.get("match_response").is_some_and(|v| {
+                v.as_bool() == Some(true) || v.as_str().is_some_and(|tag| !tag.is_empty())
+            }))
+        });
+        if !has_response_match { return false; }
+    }
     let common_route = ["timeout", "strategy", "disable_cache", "disable_optimistic_cache",
         "rewrite_ttl", "client_subnet", "remove_client_subnet"];
     if common_route.iter().any(|key| match *key {
@@ -4277,7 +4287,7 @@ fn valid_singbox_dns_rule_action(value: &Value, nested: bool) -> bool {
             &["", "as_is", "prefer_ipv4", "prefer_ipv6", "ipv4_only", "ipv6_only"]),
         "disable_cache" | "disable_optimistic_cache" | "remove_client_subnet" => !optional_bool(value.get(*key)),
         "rewrite_ttl" => value.get(*key).is_some_and(|v| v.as_u64().is_none_or(|n| n > u32::MAX as u64)),
-        "client_subnet" => value.get(*key).is_some_and(|v| !valid_singbox_prefix(v)),
+        "client_subnet" => value.get(*key).is_some_and(|v| !valid_singbox_prefixable(v)),
         _ => false,
     }) {
         return false;
