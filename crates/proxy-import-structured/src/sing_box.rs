@@ -4394,7 +4394,9 @@ fn valid_singbox_tailcat_inbound(value: &Value, version: SingBoxVersion) -> bool
         && users_valid
         && optional_string(value.get("derp_map_url"))
         && derp_map_url_valid
-        && value.get("derp_region").is_none_or(|region| region.is_null() || region.as_i64().is_some_and(|region| region >= 0))
+        && value.get("derp_region").is_none_or(|region| {
+            region.is_null() || region.as_i64().is_some_and(|region| region >= 0)
+        })
         && derp_servers_valid
         && valid_singbox_http_client_options(value.get("http_client"), version)
         && valid_singbox_dial_fields_for_version(value, version)
