@@ -2579,6 +2579,23 @@ mod tests {
         let parsed = parse_profile_detailed(input).unwrap();
         assert!(parsed.nodes.is_empty());
         assert_eq!(parsed.skipped.len(), 12);
+        let expected = [
+            "sing-box WireGuard outbound is a removed error stub; retain the endpoint form as profile data",
+            "MASQUE is registered as an endpoint, not a sing-box proxy outbound",
+            "outbound name is not a native sing-box type; importer-only aliases are not accepted",
+            "outbound name is not a native sing-box type; importer-only aliases are not accepted",
+            "outbound name is not a native sing-box type; importer-only aliases are not accepted",
+            "Tor outbound launches a local Tor service and has no standalone ProxyNode mapping",
+            "Tailcat is an overlay outbound without a standalone ProxyNode mapping",
+            "direct outbound configures local dialer behavior and is not a standalone proxy node",
+            "selector outbound is a group and requires its referenced outbound graph",
+            "urltest outbound is a group and requires its referenced outbound graph",
+            "block outbound is a local policy sink and is not a standalone proxy node",
+            "bridge outbound creates a virtual network bridge and requires profile-level routing state",
+        ];
+        for (skipped, reason) in parsed.skipped.iter().zip(expected) {
+            assert_eq!(skipped.reason, reason);
+        }
     }
 
     #[test]
