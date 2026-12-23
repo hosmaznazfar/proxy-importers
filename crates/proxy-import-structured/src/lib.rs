@@ -1662,7 +1662,10 @@ mod tests {
         assert!(importer.import(&input, &ImportOptions::default()).is_err());
     }
 
-    #[cfg(feature = "sing-box-core")]
+    #[cfg(all(
+        feature = "sing-box-core",
+        any(feature = "sing-box-1-14", feature = "sing-box-1-15")
+    ))]
     #[test]
     fn singbox_dns_only_profiles_are_archived_without_activation() {
         let input = r#"{
@@ -1676,7 +1679,7 @@ mod tests {
                 "final": "dns-fixture"
             }
         }"#;
-        let importer = StructuredJsonImporter;
+        let importer = SingBoxJsonImporter::new(default_singbox_version());
         let input = ImportInput {
             name: Some("sing-box-dns.json"),
             bytes: input.as_bytes(),
@@ -1709,7 +1712,10 @@ mod tests {
         assert!(importer.import(&input, &ImportOptions::default()).is_err());
     }
 
-    #[cfg(feature = "sing-box-core")]
+    #[cfg(all(
+        feature = "sing-box-core",
+        any(feature = "sing-box-1-14", feature = "sing-box-1-15")
+    ))]
     #[test]
     fn singbox_experimental_only_profiles_are_archived_without_activation() {
         let input = r#"{
@@ -1724,7 +1730,7 @@ mod tests {
                 }
             }
         }"#;
-        let importer = StructuredJsonImporter;
+        let importer = SingBoxJsonImporter::new(default_singbox_version());
         let input = ImportInput {
             name: Some("sing-box-experimental.json"),
             bytes: input.as_bytes(),
@@ -4338,8 +4344,8 @@ mod tests {
             name: Some("sing-box.json"),
             bytes: br#"{"outbounds":[{"type":"vless","server":"registry.fixture.invalid","server_port":443,"uuid":"synthetic"}]}"#,
         };
-        assert_eq!(stable.detect(&input).format.as_deref(), "sing-box-json-v1-14");
-        assert_eq!(beta.detect(&input).format.as_deref(), "sing-box-json-v1-15");
+        assert_eq!(stable.detect(&input).format.as_deref(), Some("sing-box-json-v1-14"));
+        assert_eq!(beta.detect(&input).format.as_deref(), Some("sing-box-json-v1-15"));
     }
 
     #[cfg(feature = "sing-box-1-15")]
