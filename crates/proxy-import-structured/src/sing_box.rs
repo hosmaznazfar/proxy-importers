@@ -10425,7 +10425,7 @@ mod singbox_tls_schema_tests {
                         "detour":"direct-out",
                         "domain_resolver":{"server":"local-dns"}
                     }}
-                }}
+                }
             }]
         });
         assert!(valid_singbox_dns_profile_references(&nested_tls_references, v14));
