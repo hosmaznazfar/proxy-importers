@@ -6547,6 +6547,75 @@ mod singbox_tls_schema_tests {
     }
 
     #[test]
+    fn singbox_dns_profile_references_validate_endpoints_services_and_rule_sets() {
+        let v14 = SingBoxVersion::V1_14_10;
+        let v15 = SingBoxVersion::V1_15_0Beta4;
+
+        for (dns_type, endpoint_type, tag) in [
+            ("tailscale", "tailscale", "ts-endpoint"),
+            ("openconnect", "openconnect", "oc-endpoint"),
+            ("openvpn", "openvpn-client", "ovpn-endpoint"),
+        ] {
+            let profile = serde_json::json!({
+                "dns":{"servers":[{"type":dns_type,"tag":"dns","endpoint":tag}]},
+                "endpoints":[{"type":endpoint_type,"tag":tag}]
+            });
+            assert!(valid_singbox_dns_profile_references(&profile, v14));
+        }
+
+        let wrong_endpoint = serde_json::json!({
+            "dns":{"servers":[{"type":"openvpn","tag":"dns","endpoint":"vpn"}]},
+            "endpoints":[{"type":"openvpn-server","tag":"vpn"}]
+        });
+        assert!(!valid_singbox_dns_profile_references(&wrong_endpoint, v14));
+
+        let resolved = serde_json::json!({
+            "dns":{"servers":[{"type":"resolved","tag":"dns","service":"system-resolved"}]},
+            "services":[{"type":"resolved","tag":"system-resolved"}]
+        });
+        assert!(valid_singbox_dns_profile_references(&resolved, v14));
+        let wrong_service = serde_json::json!({
+            "dns":{"servers":[{"type":"resolved","tag":"dns","service":"system-resolved"}]},
+            "services":[{"type":"api","tag":"system-resolved"}]
+        });
+        assert!(!valid_singbox_dns_profile_references(&wrong_service, v14));
+
+        let ikev2 = serde_json::json!({
+            "dns":{"servers":[{"type":"ikev2","tag":"dns","endpoint":"ike-client"}]},
+            "endpoints":[{"type":"ikev2-client","tag":"ike-client"}]
+        });
+        assert!(!valid_singbox_dns_profile_references(&ikev2, v14));
+        assert!(valid_singbox_dns_profile_references(&ikev2, v15));
+
+        let rule_set = serde_json::json!({
+            "dns":{"rules":[{"rule_set":["dns-geosite","dns-adblock"],"action":"route-options","disable_cache":true}]},
+            "route":{"rule_set":[{"type":"inline","tag":["dns-geosite","dns-adblock"]}]}
+        });
+        assert!(valid_singbox_dns_profile_references(&rule_set, v14));
+
+        let missing_rule_set = serde_json::json!({
+            "dns":{"rules":[{"rule_set":"dns-missing","action":"route-options","disable_cache":true}]},
+            "route":{"rule_set":[{"type":"inline","tag":"dns-geosite"}]}
+        });
+        assert!(!valid_singbox_dns_profile_references(&missing_rule_set, v14));
+
+        let nested_rule_set = serde_json::json!({
+            "dns":{"rules":[{"type":"logical","mode":"and","rules":[{"rule_set":"dns-geosite"}],"action":"route-options","disable_cache":true}]},
+            "route":{"rule_set":[{"type":"inline","tag":"dns-geosite"}]}
+        });
+        assert!(valid_singbox_dns_profile_references(&nested_rule_set, v14));
+
+        let duplicate_rule_set_tags = serde_json::json!({
+            "dns":{"rules":[{"rule_set":"dns-geosite","action":"route-options","disable_cache":true}]},
+            "route":{"rule_set":[
+                {"type":"inline","tag":"dns-geosite"},
+                {"type":"inline","tag":"dns-geosite"}
+            ]}
+        });
+        assert!(!valid_singbox_dns_profile_references(&duplicate_rule_set_tags, v14));
+    }
+
+    #[test]
     fn singbox_dns_transport_bind_address_uses_selected_schema() {
         let transport = serde_json::json!({
             "type": "udp",
