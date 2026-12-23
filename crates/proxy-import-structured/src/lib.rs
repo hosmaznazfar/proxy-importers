@@ -4374,6 +4374,20 @@ mod tests {
         assert!(document.nodes.is_empty());
         assert_eq!(document.report.rejected_entries, 1);
     }
+    #[cfg(all(
+        feature = "sing-box-core",
+        not(feature = "sing-box-1-14"),
+        not(feature = "sing-box-1-15")
+    ))]
+    #[test]
+    fn singbox_core_without_a_schema_track_rejects_singbox_profiles() {
+        let input = r#"{"outbounds":[{"type":"vless","server":"no-schema.fixture.invalid","server_port":443,"uuid":"synthetic"}]}"#;
+        assert!(matches!(
+            parse_profile_detailed(input),
+            Err(ProfileError::UnsupportedSingBoxVersion)
+        ));
+    }
+
     #[cfg(all(feature = "sing-box-core", not(feature = "sing-box")))]
     #[test]
     fn legacy_structured_importer_is_not_auto_detected_for_version_only_singbox_builds() {
