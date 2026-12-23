@@ -7725,9 +7725,31 @@ fn valid_singbox_hysteria2_obfs(value: Option<&Value>) -> bool {
         })
 }
 
+fn valid_singbox_url_percent_escapes(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    let mut index = 0;
+    while index < bytes.len() {
+        if bytes[index] == b'%' {
+            if index + 2 >= bytes.len()
+                || !bytes[index + 1].is_ascii_hexdigit()
+                || !bytes[index + 2].is_ascii_hexdigit()
+            {
+                return false;
+            }
+            index += 3;
+        } else {
+            if bytes[index].is_ascii_control() {
+                return false;
+            }
+            index += 1;
+        }
+    }
+    true
+}
+
 fn valid_singbox_hysteria2_masquerade_url(value: &str, file_allowed: bool) -> bool {
     if file_allowed && value.starts_with("file:") {
-        return url::Url::parse(value).is_ok_and(|url| url.scheme() == "file");
+        return valid_singbox_url_percent_escapes(value);
     }
     url::Url::parse(value).is_ok_and(|url| {
         matches!(url.scheme(), "http" | "https")
