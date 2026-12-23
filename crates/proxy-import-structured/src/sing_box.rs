@@ -4188,7 +4188,7 @@ fn valid_singbox_dns_rule(value: &Value, version: SingBoxVersion, depth: usize) 
             && value.get("source_ip_cidr").is_some_and(|v| !valid_singbox_prefixable_list(v)))
         || !valid_singbox_dns_rule_maps(value, version)
         || ["response_answer", "response_ns", "response_extra", "answer", "ns", "extra"]
-            .iter().any(|key| !valid_singbox_listable_strings(value.get(*key)))
+            .iter().any(|key| !valid_singbox_dns_record_list(value.get(*key)))
     {
         return false;
     }
@@ -4341,6 +4341,17 @@ fn valid_singbox_dns_rcode(value: &Value) -> bool {
             "BADSIG", "BADKEY", "BADTIME", "BADMODE", "BADNAME", "BADALG",
             "BADTRUNC", "BADCOOKIE", "NOTIMPL",
         ].contains(&name))
+}
+
+fn valid_singbox_dns_record_list(value: Option<&Value>) -> bool {
+    let Some(value) = value else {
+        return true;
+    };
+    if value.is_null() {
+        return true;
+    }
+    singbox_dns_string_values(value)
+        .is_some_and(|records| records.into_iter().all(|record| !record.is_empty()))
 }
 
 fn valid_singbox_dns_rule_maps(value: &Value, version: SingBoxVersion) -> bool {
@@ -6434,7 +6445,8 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"action":"respond","race":true,"match_response":true}),
             serde_json::json!({"action":"route-options","disable_cache":true}),
             serde_json::json!({"action":"reject","method":"drop"}),
-            serde_json::json!({"action":"predefined","rcode":"NXDOMAIN","answer":"fixture.invalid. 60 IN A 192.0.2.1"})
+            serde_json::json!({"action":"predefined","rcode":"NXDOMAIN","answer":"fixture.invalid. 60 IN A 192.0.2.1"}),
+            serde_json::json!({"action":"predefined","answer":""})
         ] {
             let mut rule = serde_json::json!({"domain":"fixture.invalid"});
             for (key, value) in action.as_object().unwrap() { rule[key.as_str()] = value.clone(); }
