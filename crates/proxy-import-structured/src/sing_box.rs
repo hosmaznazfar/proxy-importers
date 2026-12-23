@@ -8406,11 +8406,9 @@ fn valid_singbox_naive_outbound(value: &Value, version: SingBoxVersion) -> bool 
         && valid_singbox_http_header(value.get("extra_headers"))
         && ["stream_receive_window", "quic_session_receive_window"]
             .iter()
-            .all(|key| value.get(*key).is_none_or(valid_singbox_memory_bytes))
+            .all(|key| valid_singbox_memory_bytes(value.get(*key)))
         && (!beta
-            || (value
-                .get("connection_receive_window")
-                .is_none_or(valid_singbox_memory_bytes)
+            || (valid_singbox_memory_bytes(value.get("connection_receive_window"))
                 && valid_go_duration(value.get("connection_rotation_interval"))))
         && valid_singbox_udp_over_tcp(value.get("udp_over_tcp"))
         && optional_bool(value.get("quic"))
