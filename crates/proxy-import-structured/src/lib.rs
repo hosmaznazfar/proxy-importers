@@ -4132,6 +4132,46 @@ mod tests {
             );
         }
     }
+    #[cfg(feature = "sing-box-1-14")]
+    #[test]
+    fn singbox_114_rejects_endpoint_types_added_in_115() {
+        let input = r#"{"endpoints":[{"type":"ikev2-client","tag":"ikev2-fixture"}]}"#;
+        assert!(parse_profile_detailed_with_singbox_version(input, SingBoxVersion::V1_14_10)
+            .is_err());
+    }
+
+    #[cfg(feature = "sing-box-1-15")]
+    #[test]
+    fn singbox_115_archives_new_endpoint_families_without_flattening() {
+        let input = r#"{"endpoints":[
+            {"type":"ikev2-client","tag":"ikev2-client-fixture","server":"vpn.fixture.invalid"},
+            {"type":"ikev2-server","tag":"ikev2-server-fixture","address":["192.0.2.1/32"]},
+            {"type":"sstp-client","tag":"sstp-client-fixture","server":"vpn.fixture.invalid"},
+            {"type":"sstp-server","tag":"sstp-server-fixture","address":["192.0.2.2/32"]},
+            {"type":"masque-client","tag":"masque-client-fixture","server":"masque.fixture.invalid"},
+            {"type":"masque-server","tag":"masque-server-fixture","address":["192.0.2.3/32"]}
+        ]}"#;
+        let parsed =
+            parse_profile_detailed_with_singbox_version(input, SingBoxVersion::V1_15_0Beta4)
+                .unwrap();
+        assert!(parsed.nodes.is_empty());
+        let importer = SingBoxJsonImporter::new(SingBoxVersion::V1_15_0Beta4);
+        let document = importer
+            .import(
+                &ImportInput {
+                    name: Some("sing-box-beta-endpoints.json"),
+                    bytes: input.as_bytes(),
+                },
+                &ImportOptions::default(),
+            )
+            .unwrap();
+        let endpoints = &document.profile.unwrap().sections["sing-box"].fields["endpoints"];
+        assert_eq!(endpoints.as_array().unwrap().len(), 6);
+        assert_eq!(endpoints[0]["type"], "ikev2-client");
+        assert_eq!(endpoints[5]["type"], "masque-server");
+        assert!(document.nodes.is_empty());
+    }
+
     #[cfg(all(feature = "sing-box-1-14", feature = "sing-box-1-15"))]
     #[test]
     fn singbox_bind_address_schema_is_versioned() {
