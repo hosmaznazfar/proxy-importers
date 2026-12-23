@@ -124,6 +124,14 @@ fn valid_go_duration_text(value: &str) -> bool {
     saw_component
 }
 
+fn valid_go_duration_value_is_zero(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| {
+        value
+            .as_str()
+            .is_some_and(valid_go_duration_is_zero)
+    })
+}
+
 fn valid_go_duration_is_zero(value: &str) -> bool {
     if !valid_go_duration_text(value) {
         return false;
@@ -8121,8 +8129,8 @@ fn valid_singbox_naive_tls(value: Option<&Value>, version: SingBoxVersion) -> bo
         && no_enabled_unsupported_options
         && no_string_unsupported_options
         && no_list_unsupported_options
-        && valid_go_duration_is_zero(tls.get("handshake_timeout"))
-        && valid_go_duration_is_zero(tls.get("fragment_fallback_delay"))
+        && valid_go_duration_value_is_zero(tls.get("handshake_timeout"))
+        && valid_go_duration_value_is_zero(tls.get("fragment_fallback_delay"))
         && utls_disabled
         && reality_disabled
         && ech_legacy_flags_disabled
@@ -8339,7 +8347,7 @@ fn valid_singbox_http_outbound(value: &Value, version: SingBoxVersion) -> bool {
     } else {
         valid_go_duration(value.get("connection_rotation_interval"))
             && (http_version != 1
-                || valid_go_duration_is_zero(value.get("connection_rotation_interval")))
+                || valid_go_duration_value_is_zero(value.get("connection_rotation_interval")))
             && match http_version {
                 0 | 2 => valid_singbox_http2_inbound_fields(value, false),
                 3 => valid_singbox_http2_inbound_fields(value, true),
