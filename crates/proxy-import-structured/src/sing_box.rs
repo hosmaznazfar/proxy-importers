@@ -6641,23 +6641,27 @@ fn singbox_inbound_tls_options(value: Option<&Value>) -> Option<&Value> {
 }
 
 fn valid_singbox_vmess_users(value: Option<&Value>) -> bool {
-    value.is_none_or(|users| {
-        users.is_null()
-            || users.as_array().is_some_and(|users| {
-                let mut user_ids = std::collections::HashSet::new();
-                users.iter().all(|user| {
-                    if !has_only_keys(user, &["name", "uuid", "alterId"])
-                        || !optional_string(user.get("name"))
-                        || !user.get("uuid").is_some_and(Value::is_string)
-                    {
-                        return false;
-                    }
-                    let uuid = user.get("uuid").and_then(Value::as_str).unwrap_or("");
-                    user_ids.insert(uuid.to_owned())
-                        && user.get("alterId").is_none_or(|alter_id| {
-                            alter_id.is_null() || alter_id.as_i64().is_some()
-                        })
-                })
+    let Some(users) = value.and_then(Value::as_array) else {
+        return false;
+    };
+    if users.is_empty() {
+        return false;
+    }
+    let mut user_ids = std::collections::HashSet::new();
+    users.iter().all(|user| {
+        if !has_only_keys(user, &["name", "uuid", "alterId"])
+            || !optional_string(user.get("name"))
+            || !user.get("uuid").is_some_and(Value::is_string)
+        {
+            return false;
+        }
+        let uuid = user.get("uuid").and_then(Value::as_str).unwrap_or("");
+        let unique_id = singbox_uuid_bytes(uuid)
+            .map(|uuid| format!("uuid:{uuid:?}"))
+            .unwrap_or_else(|| format!("raw:{uuid}"));
+        user_ids.insert(unique_id)
+            && user.get("alterId").is_none_or(|alter_id| {
+                alter_id.is_null() || alter_id.as_i64().is_some()
             })
     })
 }
@@ -6671,22 +6675,18 @@ fn valid_singbox_vmess_inbound(value: &Value, version: SingBoxVersion) -> bool {
 }
 
 fn valid_singbox_trojan_users(value: Option<&Value>) -> bool {
-    value.is_none_or(|users| {
-        users.is_null()
-            || users.as_array().is_some_and(|users| {
-                let mut passwords = std::collections::HashSet::new();
-                users.iter().all(|user| {
-                    if !has_only_keys(user, &["name", "password"])
-                        || !optional_string(user.get("name"))
-                        || !optional_string(user.get("password"))
-                    {
-                        return false;
-                    }
-                    let password = user.get("password").and_then(Value::as_str).unwrap_or("");
-                    passwords.insert(password.to_owned())
-                })
-            })
-    })
+    let Some(users) = value.and_then(Value::as_array) else {
+        return false;
+    };
+    !users.is_empty()
+        && users.iter().all(|user| {
+            has_only_keys(user, &["name", "password"])
+                && optional_string(user.get("name"))
+                && user
+                    .get("password")
+                    .and_then(Value::as_str)
+                    .is_some_and(|password| !password.is_empty())
+        })
 }
 
 fn valid_singbox_server_options(value: &Value, require_address: bool) -> bool {
