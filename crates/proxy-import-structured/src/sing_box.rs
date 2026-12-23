@@ -10149,7 +10149,6 @@ mod singbox_tls_schema_tests {
         for provider in [
             serde_json::json!({"type":"acme","domain":"example.org"}),
             serde_json::json!({"type":"tailscale","endpoint":"https://tailscale.fixture.invalid"}),
-            serde_json::json!({"type":"tailscale"}),
             serde_json::json!({
                 "type":"cloudflare-origin-ca",
                 "domain":"example.org",
@@ -10162,6 +10161,10 @@ mod singbox_tls_schema_tests {
                 v14
             ));
         }
+        assert!(!valid_singbox_inbound_tls(
+            Some(&serde_json::json!({"enabled":true,"certificate_provider":{"type":"tailscale"}})),
+            v14
+        ));
         assert!(!valid_singbox_inbound_tls(
             Some(&serde_json::json!({
                 "enabled":true,
