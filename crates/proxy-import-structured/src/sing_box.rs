@@ -9358,6 +9358,195 @@ fn singbox_domain_resolver_server(value: &Value) -> Option<&str> {
     }
 }
 
+fn singbox_outbound_reference_tag<'a>(
+    value: &'a Value,
+    version: SingBoxVersion,
+) -> Option<&'a str> {
+    match value {
+        Value::String(tag) if !tag.is_empty() => Some(tag),
+        Value::Object(object) if version == SingBoxVersion::V1_15_0Beta4 => object
+            .get("tag")
+            .and_then(Value::as_str)
+            .filter(|tag| !tag.is_empty()),
+        _ => None,
+    }
+}
+
+fn valid_singbox_outbound_group(
+    value: &Value,
+    version: SingBoxVersion,
+    outbound_tags: &std::collections::HashSet<String>,
+) -> bool {
+    let kind = value.get("type").and_then(Value::as_str).unwrap_or("");
+    let allowed: &[&str] = if kind == "selector" {
+        &["type", "tag", "outbounds", "default", "interrupt_exist_connections"]
+    } else {
+        &[
+            "type",
+            "tag",
+            "outbounds",
+            "url",
+            "interval",
+            "tolerance",
+            "idle_timeout",
+            "interrupt_exist_connections",
+        ]
+    };
+    let Some(references) = value.get("outbounds").and_then(Value::as_array) else {
+        return false;
+    };
+    if !has_only_keys(value, allowed)
+        || references.is_empty()
+        || !optional_bool(value.get("interrupt_exist_connections"))
+        || (kind == "urltest"
+            && (!optional_string(value.get("url"))
+                || !valid_go_duration(value.get("interval"))
+                || !valid_go_duration(value.get("idle_timeout"))
+                || value.get("tolerance").is_some_and(|tolerance| {
+                    !tolerance.is_null()
+                        && tolerance.as_u64().is_none_or(|tolerance| tolerance > u16::MAX as u64)
+                })))
+    {
+        return false;
+    }
+    let mut members = std::collections::HashSet::<String>::new();
+    for reference in references {
+        let Some(tag) = singbox_outbound_reference_tag(reference, version) else {
+            return false;
+        };
+        if !outbound_tags.contains(tag) || !members.insert(tag.to_owned()) {
+            return false;
+        }
+    }
+    if kind == "selector"
+        && let Some(default) = value.get("default")
+    {
+        let Some(default_tag) = singbox_outbound_reference_tag(default, version) else {
+            return false;
+        };
+        if !members.contains(default_tag) {
+            return false;
+        }
+    }
+    true
+}
+
+fn valid_singbox_non_node_outbound(value: &Value, version: SingBoxVersion) -> bool {
+    const DIALER_FIELDS: &[&str] = &[
+        "detour",
+        "bind_interface",
+        "inet4_bind_address",
+        "inet6_bind_address",
+        "bind_address_no_port",
+        "protect_path",
+        "routing_mark",
+        "reuse_addr",
+        "netns",
+        "connect_timeout",
+        "tcp_fast_open",
+        "tcp_multi_path",
+        "disable_tcp_keep_alive",
+        "tcp_keep_alive",
+        "tcp_keep_alive_interval",
+        "udp_fragment",
+        "domain_resolver",
+        "network_strategy",
+        "network_type",
+        "fallback_network_type",
+        "fallback_delay",
+        "domain_strategy",
+    ];
+    let kind = value.get("type").and_then(Value::as_str).unwrap_or("");
+    match kind {
+        "direct" => {
+            let allowed = [
+                "type",
+                "tag",
+                "override_address",
+                "override_port",
+                "proxy_protocol",
+                "detour",
+                "bind_interface",
+                "inet4_bind_address",
+                "inet6_bind_address",
+                "bind_address_no_port",
+                "protect_path",
+                "routing_mark",
+                "reuse_addr",
+                "netns",
+                "connect_timeout",
+                "tcp_fast_open",
+                "tcp_multi_path",
+                "disable_tcp_keep_alive",
+                "tcp_keep_alive",
+                "tcp_keep_alive_interval",
+                "udp_fragment",
+                "domain_resolver",
+                "network_strategy",
+                "network_type",
+                "fallback_network_type",
+                "fallback_delay",
+                "domain_strategy",
+            ];
+            has_only_keys(value, &allowed)
+                && valid_singbox_dial_fields_for_version(value, version)
+                && value.get("detour").is_none_or(|detour| detour.is_null() || detour.as_str() == Some(""))
+                && optional_string(value.get("override_address"))
+                && value.get("override_address").and_then(Value::as_str).is_none_or(str::is_empty)
+                && value.get("override_port").is_none_or(|port| {
+                    port.is_null() || port.as_u64() == Some(0)
+                })
+                && value.get("proxy_protocol").is_none_or(|protocol| {
+                    protocol.is_null() || protocol.as_u64() == Some(0)
+                })
+        }
+        "block" => has_only_keys(value, &["type", "tag"]),
+        "bridge" => {
+            has_only_keys(
+                value,
+                &[
+                    "type",
+                    "tag",
+                    "interface",
+                    "bridge_name",
+                    "iproute2_table_index",
+                    "iproute2_rule_index",
+                ],
+            ) && optional_string(value.get("interface"))
+                && optional_string(value.get("bridge_name"))
+                && ["iproute2_table_index", "iproute2_rule_index"]
+                    .iter()
+                    .all(|key| {
+                        value.get(*key).is_none_or(|index| {
+                            index.is_null() || index.as_i64().is_some()
+                        })
+                    })
+        }
+        "selector" | "urltest" => {
+            let _ = DIALER_FIELDS;
+            true
+        }
+        "tor" => {
+            let mut allowed = vec!["type", "tag", "executable_path", "extra_args", "data_directory", "torrc"];
+            allowed.extend_from_slice(DIALER_FIELDS);
+            has_only_keys(value, &allowed)
+                && valid_singbox_dial_fields_for_version(value, version)
+                && optional_string(value.get("executable_path"))
+                && optional_string(value.get("data_directory"))
+                && value.get("extra_args").is_none_or(|args| {
+                    args.is_null() || args.as_array().is_some_and(|args| args.iter().all(Value::is_string))
+                })
+                && value.get("torrc").is_none_or(|options| {
+                    options.is_null()
+                        || options.as_object().is_some_and(|options| {
+                            options.values().all(Value::is_string)
+                        })
+                })
+        }
+        _ => true,
+    }
+}
+
 pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBoxVersion) -> bool {
     let dns = match root.get("dns") {
         None => None,
@@ -9514,6 +9703,34 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
                     && !preferred_by_tags.insert(tag.to_owned())
                 {
                     return false;
+                }
+            }
+        }
+    }
+    if let Some(outbounds) = root.get("outbounds").and_then(Value::as_array) {
+        for outbound in outbounds {
+            let kind = outbound.get("type").and_then(Value::as_str).unwrap_or("");
+            if matches!(kind, "direct" | "block" | "bridge" | "selector" | "urltest" | "tor")
+                && !valid_singbox_non_node_outbound(outbound, version)
+            {
+                return false;
+            }
+            if matches!(
+                kind,
+                "direct" | "socks" | "http" | "shadowsocks" | "snell" | "vmess"
+                    | "trojan" | "naive" | "tor" | "ssh" | "shadowtls" | "vless"
+                    | "anytls" | "hysteria" | "hysteria2" | "tuic" | "tailcat"
+            ) {
+                if !valid_singbox_dial_fields_for_version(outbound, version) {
+                    return false;
+                }
+                if let Some(detour) = outbound.get("detour") {
+                    let Some(detour_tag) = singbox_outbound_reference_tag(detour, version) else {
+                        return false;
+                    };
+                    if !outbound_tags.contains(detour_tag) {
+                        return false;
+                    }
                 }
             }
         }
@@ -9689,6 +9906,35 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
             };
             if !network_namespace_tags.insert(tag.to_owned()) {
                 return false;
+            }
+        }
+    }
+    if let Some(outbounds) = root.get("outbounds").and_then(Value::as_array) {
+        for outbound in outbounds {
+            let kind = outbound.get("type").and_then(Value::as_str).unwrap_or("");
+            if !matches!(
+                kind,
+                "direct" | "socks" | "http" | "shadowsocks" | "snell" | "vmess"
+                    | "trojan" | "naive" | "tor" | "ssh" | "shadowtls" | "vless"
+                    | "anytls" | "hysteria" | "hysteria2" | "tuic" | "tailcat"
+            ) {
+                continue;
+            }
+            if let Some(netns) = outbound.get("netns").and_then(Value::as_str)
+                && !netns.is_empty()
+                && !network_namespace_tags.contains(netns)
+            {
+                return false;
+            }
+            if let Some(resolver) = outbound.get("domain_resolver")
+                && !resolver.is_null()
+            {
+                let Some(server) = singbox_domain_resolver_server(resolver) else {
+                    return false;
+                };
+                if !server.is_empty() && !dns_server_tags.contains(server) {
+                    return false;
+                }
             }
         }
     }
