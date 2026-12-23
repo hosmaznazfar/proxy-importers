@@ -13342,7 +13342,7 @@ mod singbox_tls_schema_tests {
                 "type":"vless",
                 "users":[
                     {"uuid":"urn:uuid:{abcdefab-cdef-4abc-8def-abcdefabcdef}"},
-                    {"uuid":"abcdefab-cdef-4abc-8def-abcdefabcdef"}
+                    {"uuid":"12345678-1234-4234-8234-123456789abc"}
                 ]
             }),
         ] {
@@ -14325,7 +14325,10 @@ mod singbox_tls_schema_tests {
             v14
         ));
         assert!(valid_singbox_inbound(
-            &serde_json::json!({"type":"tailcat","private_key":"key"}),
+            &serde_json::json!({
+                "type":"tailcat",
+                "private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+            }),
             v15
         ));
     }
