@@ -1651,6 +1651,8 @@ mod tests {
         for valid in [
             r#"{"type":"direct","tag":"direct-fixture","listen":"127.0.0.1","listen_port":0,"network":["tcp","udp"],"override_address":"192.0.2.10","override_port":null}"#,
             r#"{"type":"direct","routing_mark":"0x45bc","override_port":443}"#,
+            r#"{"type":"direct","routing_mark":"1_000"}"#,
+            r#"{"type":"direct","routing_mark":"0_7"}"#,
             r#"{"type":"redirect","tag":"redirect-fixture","listen":"0.0.0.0","listen_port":1234,"proxy_protocol":false}"#,
             r#"{"type":"tproxy","tag":"tproxy-fixture","listen":"127.0.0.1","network":"udp","udp_mapping":null,"udp_filtering":null,"udp_nat_max":null}"#,
             r#"{"type":"tproxy","udp_mapping":"address_dependent","udp_filtering":"endpoint_independent","udp_nat_max":1024}"#,
@@ -1680,6 +1682,8 @@ mod tests {
             r#"{"type":"direct","routing_mark":null}"#,
             r#"{"type":"direct","routing_mark":4294967296}"#,
             r#"{"type":"direct","routing_mark":"not-a-mark"}"#,
+            r#"{"type":"direct","routing_mark":"1__000"}"#,
+            r#"{"type":"direct","routing_mark":"0x__45"}"#,
             r#"{"type":"direct","override_port":65536}"#,
             r#"{"type":"tproxy","udp_mapping":"symmetric"}"#,
             r#"{"type":"tproxy","udp_filtering":"symmetric"}"#,
