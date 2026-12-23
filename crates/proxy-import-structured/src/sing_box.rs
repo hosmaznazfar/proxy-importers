@@ -5041,13 +5041,35 @@ pub(super) fn valid_singbox_dns_profile_references(
         }
     }
     let mut outbound_tags = std::collections::HashSet::<String>::new();
+    let mut preferred_by_tags = std::collections::HashSet::<String>::new();
     if let Some(outbounds) = root.get("outbounds").and_then(Value::as_array) {
         for outbound in outbounds {
             if let Some(tag) = outbound.get("tag").and_then(Value::as_str) {
                 if !tag.is_empty() && !outbound_tags.insert(tag.to_owned()) {
                     return false;
                 }
+                if !tag.is_empty()
+                    && outbound.get("type").and_then(Value::as_str) == Some("bridge")
+                    && !preferred_by_tags.insert(tag.to_owned())
+                {
+                    return false;
+                }
             }
+        }
+    }
+    const PREFERRED_ENDPOINT_TYPES: &[&str] = &[
+        "wireguard", "openconnect", "openvpn-client", "tailscale",
+        "ikev2-client", "ikev2-server", "sstp-client", "sstp-server",
+        "masque-client", "masque-server",
+    ];
+    for (tag, kind) in &endpoint_types {
+        if outbound_tags.contains(tag) {
+            return false;
+        }
+        if PREFERRED_ENDPOINT_TYPES.contains(&kind.as_str())
+            && !preferred_by_tags.insert(tag.clone())
+        {
+            return false;
         }
     }
     if let Some(route) = root.get("route").and_then(Value::as_object) {
@@ -5133,13 +5155,39 @@ pub(super) fn valid_singbox_dns_profile_references(
 
         if let Some(rules) = dns.get("rules").and_then(Value::as_array) {
             for rule in rules {
-                if !valid_singbox_dns_rule_set_references(rule, &rule_set_tags) {
+                if !valid_singbox_dns_rule_set_references(rule, &rule_set_tags)
+                    || !valid_singbox_preferred_by_references(rule, &preferred_by_tags)
+                {
                     return false;
                 }
             }
         }
     }
     true
+}
+
+fn valid_singbox_preferred_by_references(
+    rule: &Value,
+    preferred_by_tags: &std::collections::HashSet<String>,
+) -> bool {
+    if let Some(value) = rule.get("preferred_by") {
+        let Some(tags) = singbox_dns_string_values(value) else {
+            return false;
+        };
+        if tags
+            .into_iter()
+            .any(|tag| tag.is_empty() || !preferred_by_tags.contains(tag))
+        {
+            return false;
+        }
+    }
+    rule.get("rules")
+        .and_then(Value::as_array)
+        .is_none_or(|rules| {
+            rules
+                .iter()
+                .all(|rule| valid_singbox_preferred_by_references(rule, preferred_by_tags))
+        })
 }
 
 fn valid_singbox_dns_rule_set_references(
@@ -5231,23 +5279,6 @@ fn valid_singbox_dns_rule_references(
     anonymous_evaluate: &mut bool,
     nested: bool,
 ) -> bool {
-    if let Some(preferred_by) = rule.get("preferred_by") {
-        let Some(tags) = singbox_dns_string_values(preferred_by) else {
-            return false;
-        };
-        for tag in tags {
-            let Some(kind) = server_types.get(tag) else {
-                return false;
-            };
-            if !matches!(
-                kind.as_str(),
-                "hosts" | "local" | "mdns" | "resolved" | "tailscale" | "openconnect" | "openvpn" | "ikev2" | "sstp"
-            ) {
-                return false;
-            }
-        }
-    }
-
     if rule.get("type").and_then(Value::as_str) == Some("logical") {
         let mut nested_tagged_match = false;
         if let Some(rules) = rule.get("rules").and_then(Value::as_array) {
