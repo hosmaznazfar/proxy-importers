@@ -5057,8 +5057,9 @@ pub(super) fn valid_singbox_dns_profile_references(
             }
         }
     }
-    const PREFERRED_ENDPOINT_TYPES: &[&str] = &[
-        "wireguard", "openconnect", "openvpn-client", "tailscale",
+    const STABLE_PREFERRED_ENDPOINT_TYPES: &[&str] =
+        &["wireguard", "openconnect", "openvpn-client", "tailscale"];
+    const BETA_PREFERRED_ENDPOINT_TYPES: &[&str] = &[
         "ikev2-client", "ikev2-server", "sstp-client", "sstp-server",
         "masque-client", "masque-server",
     ];
@@ -5066,9 +5067,10 @@ pub(super) fn valid_singbox_dns_profile_references(
         if outbound_tags.contains(tag) {
             return false;
         }
-        if PREFERRED_ENDPOINT_TYPES.contains(&kind.as_str())
-            && !preferred_by_tags.insert(tag.clone())
-        {
+        let supports_preferred_routes = STABLE_PREFERRED_ENDPOINT_TYPES.contains(&kind.as_str())
+            || (version == SingBoxVersion::V1_15_0Beta4
+                && BETA_PREFERRED_ENDPOINT_TYPES.contains(&kind.as_str()));
+        if supports_preferred_routes && !preferred_by_tags.insert(tag.clone()) {
             return false;
         }
     }
