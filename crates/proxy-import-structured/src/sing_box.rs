@@ -15115,6 +15115,79 @@ mod singbox_tls_schema_tests {
     }
 
     #[test]
+    fn singbox_beta_tailcat_outbound_schema_and_references_are_validated() {
+        let v14 = SingBoxVersion::V1_14_10;
+        let v15 = SingBoxVersion::V1_15_0Beta4;
+        let valid = serde_json::json!({
+            "outbounds":[
+                {
+                    "type":"tailcat","tag":"tailcat-out",
+                    "server_public_key":"AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+                    "server_disco_key":"AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=",
+                    "private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+                    "derp_region":1,
+                    "detour":"direct","domain_resolver":"dns","netns":"ns",
+                    "http_client":"tailcat-http"
+                },
+                {"type":"direct","tag":"direct"}
+            ],
+            "dns":{"servers":[{"type":"local","tag":"dns"}]},
+            "network_namespaces":[{"tag":"ns"}],
+            "http_clients":[{"tag":"tailcat-http"}]
+        });
+        assert!(valid_singbox_dns_profile_references(&valid, v15));
+
+        let missing_http_client = serde_json::json!({
+            "outbounds":[{
+                "type":"tailcat","tag":"tailcat-out",
+                "server_public_key":"AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+                "server_disco_key":"AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=",
+                "derp_region":1,"http_client":"missing"
+            }]
+        });
+        assert!(!valid_singbox_dns_profile_references(&missing_http_client, v15));
+
+        for invalid in [
+            serde_json::json!({
+                "type":"tailcat","server_public_key":"short",
+                "server_disco_key":"AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=",
+                "derp_region":1
+            }),
+            serde_json::json!({
+                "type":"tailcat",
+                "server_public_key":"AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+                "server_disco_key":"AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=",
+                "derp_region":0
+            }),
+            serde_json::json!({
+                "type":"tailcat",
+                "server_public_key":"AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+                "server_disco_key":"AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=",
+                "derp_region":1,"derp_servers":[{"server":"derp.fixture.invalid"}]
+            }),
+            serde_json::json!({
+                "type":"tailcat",
+                "server_public_key":"AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+                "server_disco_key":"AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=",
+                "derp_servers":[{"server":"derp.fixture.invalid"}],
+                "derp_map_url":"https://derp.fixture.invalid/map"
+            }),
+            serde_json::json!({
+                "type":"tailcat",
+                "server_public_key":"AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+                "server_disco_key":"AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=",
+                "derp_region":1,"unexpected":true
+            })
+        ] {
+            assert!(
+                !valid_singbox_tailcat_outbound(&invalid, v15),
+                "invalid Tailcat outbound accepted: {invalid}"
+            );
+        }
+        assert!(!valid_singbox_tailcat_outbound(&valid["outbounds"][0], v14));
+    }
+
+    #[test]
     fn singbox_non_node_outbound_options_are_strict() {
         let v14 = SingBoxVersion::V1_14_10;
         assert!(valid_singbox_dns_profile_references(
