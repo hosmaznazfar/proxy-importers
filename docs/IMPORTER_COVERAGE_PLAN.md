@@ -60,7 +60,7 @@ These are retained from the current format status and prior implementation notes
 ## Active roadmap order (corrected 2026-12-21)
 
 1. **Mihomo v1.19.34** — importer implementation and maintainer-reported Rust validation are complete; M17 native differential validation remains explicitly pending and does not block starting the next importer phase. Do not mark Mihomo fully closed until the pinned native positive/negative fixtures pass.
-2. **ACTIVE: sing-box 1.14.11 + 1.15.0-beta.5** — maintain two independently tested schema tracks in the same importer Cargo workspace. 1.14.10 remains the stable baseline; 1.15.0-beta.4 is prerelease, not stable or LTS. No 1.15-only field may leak into 1.14 validation.
+2. **ACTIVE: sing-box 1.14.11 + 1.15.0-beta.5** — maintain two independently tested schema tracks in the same importer Cargo workspace. 1.14.11 is the latest stable baseline; 1.15.0-beta.5 is prerelease, not stable or LTS. No 1.15-only field may leak into 1.14 validation.
 3. **Xray v26.11.9** — finish outbound, transport, TLS/REALITY, nested options and native-validator evidence.
 4. **Cross-core structured regression** — compare equivalent profiles, field preservation, version gates and adapter outcomes for the three core importers.
 5. **OpenVPN, WireGuard and AmneziaWG** — complete their dedicated format/version coverage.
@@ -72,7 +72,7 @@ The share-link work already completed in Steps 721–1500 remains valid complete
 ### Step 0 — Establish a versioned evidence baseline
 
 - [x] Record the initial source applications/formats and upstream runtime versions in scope, with checked date and authoritative documentation/release links; mobile-exporter generation versions remain explicitly unknown/pending.
-- [x] Keep sing-box 1.14.10 as the established stable compatibility baseline.
+- [x] Keep sing-box 1.14.11 as the established stable compatibility baseline.
 - [x] Add a parallel sing-box 1.15 prerelease audit track, pinned to the exact beta tag/commit; do not call 1.15 stable or LTS until upstream publishes that status.
 - [x] Establish the shared/versioned sing-box feature architecture: `sing-box-core` is shared; `sing-box-1-14` and `sing-box-1-15` compile independent schema tracks; legacy `sing-box` remains the stable 1.14 facade. Explicit importer instances have distinct registry IDs and may coexist. Maintainer verification of the new feature combinations is pending.
 - [ ] Keep the 1.14.10 and 1.15 schema fixtures, negative version-gate tests, and source references separate. When 1.15 becomes stable/LTS, promote its pinned release to the supported baseline without removing 1.14 compatibility.
@@ -114,7 +114,7 @@ The share-link work already completed in Steps 721–1500 remains valid complete
 
 ### Sing-box work is split into independently closable phases
 
-The sing-box campaign is one importer milestone, but it is **not one implementation batch**. Close each phase below with its own source audit, implementation commits, regression tests, plan/progress update, code review, and maintainer verification before starting the next phase. Keep both pinned schema tracks active throughout: stable **1.14.10** and prerelease **1.15.0-beta.4**. Do not describe beta4 as stable or LTS.
+The sing-box campaign is one importer milestone, but it is **not one implementation batch**. Close each phase below with its own source audit, implementation commits, regression tests, plan/progress update, code review, and maintainer verification before starting the next phase. Keep both pinned schema tracks active throughout: stable **1.14.11** and prerelease **1.15.0-beta.5**. Do not describe beta5 as stable or LTS.
 
 The phase boundaries follow the actual root configuration and registry structure in the [official configuration overview](https://sing-box.sagernet.org/en/docs/configuration/) and the [endpoint reference](https://sing-box.sagernet.org/en/docs/configuration/endpoint/). Each phase must inspect the tagged option structs, registration tables, constructors/runtime validation and documentation—not infer support from JSON shape alone.
 
@@ -131,12 +131,12 @@ The phase boundaries follow the actual root configuration and registry structure
 
 #### SB-2 inbound sub-phase sequence
 
-SB-2 is divided into the following local-test checkpoints. Complete one sub-phase, perform its full diff/code/format/test audit, and request maintainer verification before starting the next. Keep v1.14.10 and v1.15.0-beta.4 separate in every test and source comparison.
+SB-2 is divided into the following local-test checkpoints. Complete one sub-phase, perform its full diff/code/format/test audit, and request maintainer verification before starting the next. Keep v1.14.11 and v1.15.0-beta.5 separate in every test and source comparison.
 
 | Sub-phase | Scope | Current status |
 |---|---|---|
 | **SB-2.1 — Registry inventory, shared listener and basic inbounds** | Exact registry inventory for both tags; `ListenOptions` semantics and removed legacy fields; direct, redirect, TProxy and SOCKS inbound schemas; shared tag/network/listen constraints; profile-only preservation boundary. | **Implementation, static audit, and maintainer verification complete (2026-12-23).** |
-| **SB-2.2 — HTTP and mixed inbounds** | HTTP/mixed options, auth users, TLS/ACME/ECH/REALITY, domain resolver, HTTP protocol versions, HTTP/2/HTTP/3 settings, system-proxy flags and constructor constraints. | **Active: re-audit the existing strict validator and regression fixtures against v1.14.11 and v1.15.0-beta.5; close any version/schema gaps before SB-2.3.** |
+| **SB-2.2 — HTTP and mixed inbounds** | HTTP/mixed options, auth users, TLS/ACME/ECH/REALITY, domain resolver, HTTP protocol versions, HTTP/2/HTTP/3 settings, exact `MemoryBytes` receive-window units, system-proxy flags and constructor constraints. | **Active: re-audit the existing strict validator and regression fixtures against v1.14.11 and v1.15.0-beta.5; close any version/schema gaps before SB-2.3.** |
 | **SB-2.3 — Shadowsocks and Snell inbounds** | Cipher/method registry, standard and 2022 credentials, multi-user/managed/relay modes, relay destinations, UDP timeout/multiplex, Snell v5/v6 PSK/user-key/obfuscation modes and constructor behavior. | Existing implementation is present but unverified; dedicated source audit and corrections remain. |
 | **SB-2.4 — VMess and Trojan inbounds** | User identity and duplicate semantics, alterId/version behavior, TLS container and certificate references, V2Ray transports, multiplex, Trojan fallback and ALPN fallback requirements. | Latest implementation present; maintainer verification pending. |
 | **SB-2.5 — VLESS, AnyTLS, ShadowTLS and Naive inbounds** | Full option structs, auth/credential rules, TLS and REALITY combinations, transport/multiplex settings, fallback behavior, version gates and constructor validation. | Not complete; current catch-all admission is not accepted as schema coverage. |
@@ -299,6 +299,7 @@ Append one entry for each meaningful implementation commit. Record the repositor
 
 | Date | Step | Change | Commit | Verification / remaining work |
 |---|---|---|---|---|
+| 2026-12-23 | SB-2.2 / HTTP receive-window batch | Re-audited HTTP/mixed option structs and constructors against v1.14.11 and v1.15.0-beta.5; their HTTP inbound files are unchanged from the prior pins. Added exact `MemoryBytes` unit parsing for stream/connection receive windows, rejecting unsupported units, fractions, negative values and overflow while preserving valid numeric and unit-suffixed forms. | `7b87f533` | Code/diff audit complete; maintainer formatting, focused sing-box tests, both feature tracks, workspace tests and Clippy are pending. Native binary checks remain SB-7. |
 | 2026-12-23 | SB-1 / SB-2.1 acceptance and version refresh | Maintainer confirmed `cargo fmt --all -- --check`, both sing-box 1.14/1.15 structured feature suites, full workspace all-target/all-feature tests, and warning-denied Clippy pass. Refreshed the current source pins to sing-box 1.14.11 stable and 1.15.0-beta.5 prerelease; retained public enum variant names for source compatibility. SB-2.2 HTTP/mixed audit is now active. | Documentation/version-baseline update | SB-1 and SB-2.1 maintainer-verified. SB-2.2 verification against refreshed tags remains open; native binary validation remains deferred to SB-7. |
 | 2026-12-21 | Mihomo batch 1 / M1-01 | Validate v1.19.34 REALITY public keys as Raw URL-safe Base64 with exactly 32 decoded bytes; update existing REALITY/XHTTP fixtures and add malformed-alphabet and wrong-length cases | `46723372`, `fd8da808`, `675d9b43`, `8ad44749` | Source-pinned to `adapter/outbound/reality.go` at v1.19.34. Local focused tests, formatting, workspace tests and warning-denied Clippy pending. |
 | 2026-12-21 | Mihomo batch 1 / M1-02–M1-05 | Preserve empty REALITY objects without activating the mode; enforce protocol admission, TLS dependency and mutual exclusion with ShadowTLS/Restls/JLS/TLSMirror; add positive/negative regressions | `b4930d36`, `811fee4a`, `66c19b2d`, `64c9b9d9`, `d5393817`, `c0cb7e73` | Based on v1.19.34 `reality.go`, `vless.go`, `vmess.go`, and `trojan.go`. Local verification pending. |
