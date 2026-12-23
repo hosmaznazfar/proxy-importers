@@ -431,6 +431,43 @@ fn valid_singbox_network_type(value: Option<&Value>) -> bool {
     })
 }
 
+/// Validate the version-sensitive address representation shared by dialer options.
+pub(super) fn valid_singbox_versioned_bind_addresses(
+    value: &Value,
+    version: SingBoxVersion,
+) -> bool {
+    fn valid_address(value: &Value, version: SingBoxVersion) -> bool {
+        if value.is_null() {
+            return true;
+        }
+        let Some(text) = value.as_str() else {
+            return false;
+        };
+        match version {
+            SingBoxVersion::V1_14_10 => text.parse::<std::net::IpAddr>().is_ok(),
+            SingBoxVersion::V1_15_0Beta4 => {
+                text.parse::<std::net::IpAddr>().is_ok()
+                    || valid_singbox_prefix(&Value::String(text.to_owned()))
+            }
+        }
+    }
+
+    match value {
+        Value::Object(object) => {
+            ["inet4_bind_address", "inet6_bind_address"]
+                .iter()
+                .all(|key| object.get(*key).is_none_or(|address| valid_address(address, version)))
+                && object
+                    .values()
+                    .all(|child| valid_singbox_versioned_bind_addresses(child, version))
+        }
+        Value::Array(items) => items
+            .iter()
+            .all(|child| valid_singbox_versioned_bind_addresses(child, version)),
+        _ => true,
+    }
+}
+
 fn valid_singbox_dial_fields(value: &Value) -> bool {
     ["detour", "bind_interface", "protect_path", "netns"]
         .iter()
@@ -3023,7 +3060,9 @@ pub(super) fn parse_singbox(v: &Value) -> Option<ProxyNode> {
 }
 
 pub(super) fn parse_singbox_with_version(v: &Value, version: SingBoxVersion) -> Option<ProxyNode> {
-    if !valid_singbox_dial_fields(v) {
+    if !valid_singbox_dial_fields(v)
+        || !valid_singbox_versioned_bind_addresses(v, version)
+    {
         return None;
     }
     let kind = v.get("type")?.as_str()?;
