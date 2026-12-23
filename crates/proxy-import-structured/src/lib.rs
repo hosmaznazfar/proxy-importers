@@ -193,7 +193,10 @@ fn parse_profile_detailed_inner(
                 endpoint
                     .get("type")
                     .and_then(Value::as_str)
-                    .is_none_or(str::is_empty)
+                    .is_none_or(|kind| {
+                        kind.is_empty()
+                            || !sing_box::valid_singbox_endpoint_type(kind, sing_box_version)
+                    })
                     || endpoint.get("tag").is_some_and(|value| !value.is_string())
                     || (endpoint.get("type").and_then(Value::as_str) == Some("openvpn-client")
                         && !sing_box::valid_singbox_openvpn_client_endpoint(&Value::Object(
