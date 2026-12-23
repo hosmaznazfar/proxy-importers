@@ -5462,6 +5462,39 @@ pub(super) fn valid_singbox_dns_profile_references(
     };
 
     let mut dns_server_tags = std::collections::HashSet::<String>::new();
+    if let Some(route) = root.get("route").and_then(Value::as_object) {
+        if let Some(final_tag) = route.get("final").and_then(Value::as_str) {
+            if !final_tag.is_empty() && !outbound_tags.contains(final_tag) {
+                return false;
+            }
+        }
+        for key in ["geoip", "geosite"] {
+            if let Some(download_detour) = route
+                .get(key)
+                .and_then(|options| options.get("download_detour"))
+                .and_then(Value::as_str)
+            {
+                if !download_detour.is_empty() && !outbound_tags.contains(download_detour) {
+                    return false;
+                }
+            }
+        }
+        if let Some(rules) = route.get("rules").and_then(Value::as_array) {
+            if !rules.iter().all(|rule| {
+                valid_singbox_route_rule_references(
+                    rule,
+                    &inbound_tags,
+                    &outbound_tags,
+                    &dns_server_tags,
+                    &rule_set_tags,
+                    &preferred_by_tags,
+                )
+            }) {
+                return false;
+            }
+        }
+    }
+
     if let Some(dns) = dns {
         if let Some(servers) = dns.get("servers").and_then(Value::as_array) {
             for server in servers {
@@ -5529,6 +5562,17 @@ pub(super) fn valid_singbox_dns_profile_references(
                     .any(|tag| tag.is_empty() || !rule_set_tags.insert(tag.to_owned()))
             {
                 return false;
+            }
+        }
+    }
+
+    let mut inbound_tags = std::collections::HashSet::<String>::new();
+    if let Some(inbounds) = root.get("inbounds").and_then(Value::as_array) {
+        for inbound in inbounds {
+            if let Some(tag) = inbound.get("tag").and_then(Value::as_str) {
+                if !tag.is_empty() && !inbound_tags.insert(tag.to_owned()) {
+                    return false;
+                }
             }
         }
     }
@@ -5669,6 +5713,73 @@ pub(super) fn valid_singbox_dns_profile_references(
         }
     }
     true
+}
+
+fn valid_singbox_route_rule_references(
+    rule: &Value,
+    inbound_tags: &std::collections::HashSet<String>,
+    outbound_tags: &std::collections::HashSet<String>,
+    dns_server_tags: &std::collections::HashSet<String>,
+    rule_set_tags: &std::collections::HashSet<String>,
+    preferred_by_tags: &std::collections::HashSet<String>,
+) -> bool {
+    for (field, allowed) in [
+        ("inbound", inbound_tags),
+        ("rule_set", rule_set_tags),
+        ("preferred_by", preferred_by_tags),
+    ] {
+        if let Some(value) = rule.get(field) {
+            let Some(tags) = singbox_dns_string_values(value) else {
+                return false;
+            };
+            if tags
+                .into_iter()
+                .any(|tag| tag.is_empty() || !allowed.contains(tag))
+            {
+                return false;
+            }
+        }
+    }
+
+    let action = rule.get("action").and_then(Value::as_str).unwrap_or("route");
+    match action {
+        "route" => {
+            let outbound = rule.get("outbound").and_then(Value::as_str).unwrap_or("");
+            if outbound.is_empty() || !outbound_tags.contains(outbound) {
+                return false;
+            }
+        }
+        "bypass" => {
+            if let Some(outbound) = rule.get("outbound").and_then(Value::as_str) {
+                if !outbound.is_empty() && !outbound_tags.contains(outbound) {
+                    return false;
+                }
+            }
+        }
+        "resolve" => {
+            if let Some(server) = rule.get("server").and_then(Value::as_str) {
+                if !server.is_empty() && !dns_server_tags.contains(server) {
+                    return false;
+                }
+            }
+        }
+        _ => {}
+    }
+
+    rule.get("rules")
+        .and_then(Value::as_array)
+        .is_none_or(|rules| {
+            rules.iter().all(|rule| {
+                valid_singbox_route_rule_references(
+                    rule,
+                    inbound_tags,
+                    outbound_tags,
+                    dns_server_tags,
+                    rule_set_tags,
+                    preferred_by_tags,
+                )
+            })
+        })
 }
 
 fn valid_singbox_preferred_by_references(
@@ -7998,6 +8109,90 @@ mod singbox_tls_schema_tests {
         assert!(valid_singbox_route_options(&serde_json::json!({"rules":[]}), v14));
         assert!(!valid_singbox_route_options(&serde_json::json!({"rules":[null]}), v14));
         assert!(!valid_singbox_route_options(&serde_json::json!({"rules":{}}), v14));
+    }
+ 
+    #[test]
+    fn singbox_route_profile_references_resolve_declared_targets() {
+        let v14 = SingBoxVersion::V1_14_10;
+        let valid = serde_json::json!({
+            "inbounds":[{"type":"tun","tag":"tun-in"}],
+            "outbounds":[
+                {"type":"direct","tag":"direct"},
+                {"type":"bridge","tag":"bridge"}
+            ],
+            "dns":{"servers":[{"type":"local","tag":"local-dns"}]},
+            "route":{
+                "final":"direct",
+                "geoip":{"download_detour":"direct"},
+                "rules":[
+                    {"inbound":"tun-in","domain":"example.org","action":"route","outbound":"direct"},
+                    {"type":"logical","mode":"and","rules":[
+                        {"rule_set":"geo","preferred_by":"bridge"}
+                    ],"action":"resolve","server":"local-dns"}
+                ],
+                "rule_set":[{"type":"inline","tag":"geo","rules":[{"domain":"example.org"}]}]
+            }
+        });
+        assert!(valid_singbox_dns_profile_references(&valid, v14));
+
+        let missing_outbound = serde_json::json!({
+            "route":{"rules":[{"domain":"example.org","action":"route","outbound":"missing"}]}
+        });
+        assert!(!valid_singbox_dns_profile_references(&missing_outbound, v14));
+
+        let missing_final = serde_json::json!({
+            "route":{"final":"missing"}
+        });
+        assert!(!valid_singbox_dns_profile_references(&missing_final, v14));
+
+        let missing_detour = serde_json::json!({
+            "route":{"geosite":{"download_detour":"missing"}}
+        });
+        assert!(!valid_singbox_dns_profile_references(&missing_detour, v14));
+
+        let missing_inbound = serde_json::json!({
+            "route":{"rules":[{"inbound":"missing","domain":"example.org","outbound":"direct"}]},
+            "outbounds":[{"type":"direct","tag":"direct"}]
+        });
+        assert!(!valid_singbox_dns_profile_references(&missing_inbound, v14));
+
+        let missing_dns_server = serde_json::json!({
+            "route":{"rules":[{"domain":"example.org","action":"resolve","server":"missing"}]}
+        });
+        assert!(!valid_singbox_dns_profile_references(&missing_dns_server, v14));
+
+        let missing_rule_set = serde_json::json!({
+            "route":{
+                "rules":[{"domain":"example.org","rule_set":"missing","outbound":"direct"}],
+                "rule_set":[{"type":"inline","tag":"declared","rules":[{"domain":"example.org"}]}]
+            },
+            "outbounds":[{"type":"direct","tag":"direct"}]
+        });
+        assert!(!valid_singbox_dns_profile_references(&missing_rule_set, v14));
+
+        let unsupported_preferred_by = serde_json::json!({
+            "outbounds":[{"type":"direct","tag":"direct"}],
+            "route":{"rules":[{"domain":"example.org","preferred_by":"direct","outbound":"direct"}]}
+        });
+        assert!(!valid_singbox_dns_profile_references(&unsupported_preferred_by, v14));
+
+        let missing_preferred_by = serde_json::json!({
+            "route":{"rules":[{"domain":"example.org","preferred_by":"missing","outbound":"direct"}]},
+            "outbounds":[{"type":"direct","tag":"direct"}]
+        });
+        assert!(!valid_singbox_dns_profile_references(&missing_preferred_by, v14));
+
+        let missing_bypass = serde_json::json!({
+            "route":{"rules":[{"domain":"example.org","action":"bypass","outbound":"missing"}]}
+        });
+        assert!(!valid_singbox_dns_profile_references(&missing_bypass, v14));
+
+        let duplicate_inbound_tags = serde_json::json!({
+            "inbounds":[{"type":"tun","tag":"same"},{"type":"mixed","tag":"same"}],
+            "route":{"rules":[{"inbound":"same","domain":"example.org","outbound":"direct"}]},
+            "outbounds":[{"type":"direct","tag":"direct"}]
+        });
+        assert!(!valid_singbox_dns_profile_references(&duplicate_inbound_tags, v14));
     }
 
 }
