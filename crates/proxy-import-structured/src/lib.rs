@@ -501,21 +501,38 @@ fn skip_reason(value: &Value) -> &'static str {
     let Some(kind) = kind else {
         return "outbound entry has no recognized protocol field";
     };
+    match kind {
+        "wireguard" => {
+            return "sing-box WireGuard outbound is a removed error stub; retain the endpoint form as profile data";
+        }
+        "masque" => {
+            return "MASQUE is registered as an endpoint, not a sing-box proxy outbound";
+        }
+        "tailcat" => {
+            return "Tailcat is an overlay outbound without a standalone ProxyNode mapping";
+        }
+        "tor" => {
+            return "Tor outbound has no standalone ProxyNode mapping";
+        }
+        "juicity" | "hy2" | "socks5" => {
+            return "outbound name is not a native sing-box type; importer-only aliases are not accepted";
+        }
+        _ => {}
+    }
     if !matches!(
-        kind.to_ascii_lowercase().as_str(),
+        kind,
         "vless"
             | "vmess"
             | "trojan"
             | "shadowsocks"
             | "hysteria2"
-            | "hy2"
             | "shadowtls"
             | "hysteria"
             | "tuic"
             | "anytls"
+            | "naive"
             | "snell"
             | "socks"
-            | "socks5"
             | "http"
             | "ssh"
     ) {
