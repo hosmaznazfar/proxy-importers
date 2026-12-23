@@ -4105,13 +4105,16 @@ fn valid_singbox_cloudflared_token(value: Option<&Value>) -> Option<bool> {
     if account_tag.is_empty() {
         return None;
     }
-    let secret = token.get("s").and_then(Value::as_str)?;
-    let normalized_secret = secret
-        .chars()
-        .filter(|character| !matches!(*character, '\r' | '\n'))
-        .collect::<String>();
-    if STANDARD.decode(normalized_secret).ok()?.is_empty() {
-        return None;
+    match token.get("s") {
+        None | Some(Value::Null) => {}
+        Some(Value::String(secret)) => {
+            let normalized_secret = secret
+                .chars()
+                .filter(|character| !matches!(*character, '\r' | '\n'))
+                .collect::<String>();
+            STANDARD.decode(normalized_secret).ok()?;
+        }
+        _ => return None,
     }
     let tunnel_id = token
         .get("t")
