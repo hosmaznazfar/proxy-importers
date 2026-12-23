@@ -634,7 +634,27 @@ fn valid_singbox_dial_fields(value: &Value) -> bool {
 }
 
 fn valid_singbox_dial_fields_for_version(value: &Value, version: SingBoxVersion) -> bool {
-    valid_singbox_dial_fields(value)
+    let detour_valid = match version {
+        SingBoxVersion::V1_14_10 => optional_string(value.get("detour")),
+        SingBoxVersion::V1_15_0Beta4 => value.get("detour").is_none_or(|detour| {
+            detour.is_null()
+                || detour.is_string()
+                || detour.as_object().is_some_and(|object| {
+                    object
+                        .get("tag")
+                        .and_then(Value::as_str)
+                        .is_some_and(|tag| !tag.is_empty())
+                })
+        }),
+    };
+    if !detour_valid {
+        return false;
+    }
+    let mut value_without_detour = value.clone();
+    if let Some(object) = value_without_detour.as_object_mut() {
+        object.remove("detour");
+    }
+    valid_singbox_dial_fields(&value_without_detour)
         && valid_singbox_versioned_bind_addresses(value, version)
 }
 
@@ -6744,6 +6764,847 @@ fn valid_singbox_trojan_inbound(value: &Value, version: SingBoxVersion) -> bool 
     fallback_for_alpn_count == 0 || tls_enabled
 }
 
+fn valid_singbox_network_bytes_compat(value: Option<&Value>) -> bool {
+    let Some(value) = value else {
+        return true;
+    };
+    if value.is_null() {
+        return true;
+    }
+    match value {
+        Value::Number(number) => number.as_i64().is_some_and(|number| number >= 0),
+        Value::String(value) => {
+            let Some(unit_start) = value.bytes().position(|byte| !byte.is_ascii_digit()) else {
+                return false;
+            };
+            if unit_start == 0 {
+                return false;
+            }
+            let Ok(amount) = value[..unit_start].parse::<u64>() else {
+                return false;
+            };
+            let raw_unit = value[unit_start..].trim();
+            let network_multiplier = match raw_unit {
+                "Bps" => Some(1_u64),
+                "Kbps" => Some(1_000 / 8),
+                "KBps" => Some(1_000),
+                "Mbps" => Some(1_000_000 / 8),
+                "MBps" => Some(1_000_000),
+                "Gbps" => Some(1_000_000_000 / 8),
+                "GBps" => Some(1_000_000_000),
+                "Tbps" => Some(1_000_000_000_000 / 8),
+                "TBps" => Some(1_000_000_000_000),
+                "Pbps" => Some(1_000_000_000_000_000 / 8),
+                "PBps" => Some(1_000_000_000_000_000),
+                "Ebps" => Some(1_000_000_000_000_000_000 / 8),
+                "EBps" => Some(1_000_000_000_000_000_000),
+                _ => None,
+            };
+            let generic_multiplier = match raw_unit.to_ascii_lowercase().as_str() {
+                "b" => Some(1_u64),
+                "k" | "kb" => Some(1_000),
+                "ki" | "kib" => Some(1_u64 << 10),
+                "m" | "mb" => Some(1_000_000),
+                "mi" | "mib" => Some(1_u64 << 20),
+                "g" | "gb" => Some(1_000_000_000),
+                "gi" | "gib" => Some(1_u64 << 30),
+                "t" | "tb" => Some(1_000_000_000_000),
+                "ti" | "tib" => Some(1_u64 << 40),
+                "p" | "pb" => Some(1_000_000_000_000_000),
+                "pi" | "pib" => Some(1_u64 << 50),
+                "e" | "eb" => Some(1_000_000_000_000_000_000),
+                "ei" | "eib" => Some(1_u64 << 60),
+                _ => None,
+            };
+            network_multiplier
+                .or(generic_multiplier)
+                .is_some_and(|multiplier| amount.checked_mul(multiplier).is_some())
+        }
+        _ => false,
+    }
+}
+
+fn valid_singbox_hysteria_users(value: Option<&Value>) -> bool {
+    let Some(value) = value else {
+        return true;
+    };
+    if value.is_null() {
+        return true;
+    }
+    let Some(users) = value.as_array() else {
+        return false;
+    };
+    let mut passwords = std::collections::HashSet::new();
+    users.iter().all(|user| {
+        if !has_only_keys(user, &["name", "auth", "auth_str"])
+            || !optional_string(user.get("name"))
+            || !optional_string(user.get("auth_str"))
+        {
+            return false;
+        }
+        let auth = match user.get("auth") {
+            None | Some(Value::Null) => Vec::new(),
+            Some(Value::String(auth)) => {
+                let normalized = auth
+                    .chars()
+                    .filter(|character| !matches!(*character, '\r' | '\n'))
+                    .collect::<String>();
+                let Ok(auth) = STANDARD.decode(normalized) else {
+                    return false;
+                };
+                auth
+            }
+            _ => return false,
+        };
+        let auth_string = user
+            .get("auth_str")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        let password = if auth_string.is_empty() {
+            auth
+        } else {
+            auth_string.as_bytes().to_vec()
+        };
+        passwords.insert(password)
+    })
+}
+
+fn valid_singbox_hysteria_inbound(value: &Value, version: SingBoxVersion) -> bool {
+    let protocol_keys = [
+        "up",
+        "up_mbps",
+        "down",
+        "down_mbps",
+        "obfs",
+        "users",
+        "recv_window_conn",
+        "recv_window_client",
+        "max_conn_client",
+        "disable_mtu_discovery",
+        "tls",
+        "idle_timeout",
+        "keep_alive_period",
+        "stream_receive_window",
+        "connection_receive_window",
+        "max_concurrent_streams",
+        "initial_packet_size",
+        "disable_path_mtu_discovery",
+    ];
+    valid_singbox_inbound_keys(value, &protocol_keys)
+        && valid_singbox_network_bytes_compat(value.get("up"))
+        && valid_singbox_network_bytes_compat(value.get("down"))
+        && ["up_mbps", "down_mbps"].iter().all(|key| {
+            value
+                .get(*key)
+                .is_none_or(|number| number.is_null() || number.as_i64().is_some_and(|n| n >= 0))
+        })
+        && optional_string(value.get("obfs"))
+        && valid_singbox_hysteria_users(value.get("users"))
+        && ["recv_window_conn", "recv_window_client"].iter().all(|key| {
+            value
+                .get(*key)
+                .is_none_or(|number| number.is_null() || number.as_u64().is_some())
+        })
+        && value
+            .get("max_conn_client")
+            .is_none_or(|number| number.is_null() || number.as_i64().is_some())
+        && optional_bool(value.get("disable_mtu_discovery"))
+        && valid_singbox_inbound_tls_container(value.get("tls"), version)
+        && singbox_inbound_tls_options(value.get("tls"))
+            .and_then(|tls| tls.get("enabled"))
+            .and_then(Value::as_bool)
+            == Some(true)
+        && valid_singbox_http2_inbound_fields(value, true)
+}
+
+fn valid_singbox_hysteria2_users(value: Option<&Value>) -> bool {
+    let Some(value) = value else {
+        return true;
+    };
+    if value.is_null() {
+        return true;
+    }
+    let Some(users) = value.as_array() else {
+        return false;
+    };
+    let mut passwords = std::collections::HashSet::new();
+    users.iter().all(|user| {
+        if !has_only_keys(user, &["name", "password"])
+            || !optional_string(user.get("name"))
+            || !optional_string(user.get("password"))
+        {
+            return false;
+        }
+        let password = user
+            .get("password")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        passwords.insert(password.to_owned())
+    })
+}
+
+fn valid_singbox_hysteria2_obfs(value: Option<&Value>) -> bool {
+    let Some(value) = value else {
+        return true;
+    };
+    if value.is_null() {
+        return true;
+    }
+    let Some(kind) = value.get("type").and_then(Value::as_str) else {
+        return false;
+    };
+    let allowed = match kind {
+        "salamander" => &["type", "password"][..],
+        "gecko" => &["type", "password", "min_packet_size", "max_packet_size"][..],
+        _ => return false,
+    };
+    has_only_keys(value, allowed)
+        && value
+            .get("password")
+            .and_then(Value::as_str)
+            .is_some_and(|password| !password.is_empty())
+        && ["min_packet_size", "max_packet_size"].iter().all(|key| {
+            value
+                .get(*key)
+                .is_none_or(|number| number.is_null() || number.as_i64().is_some())
+        })
+}
+
+fn valid_singbox_url_percent_escapes(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    let mut index = 0;
+    while index < bytes.len() {
+        if bytes[index] == b'%' {
+            if index + 2 >= bytes.len()
+                || !bytes[index + 1].is_ascii_hexdigit()
+                || !bytes[index + 2].is_ascii_hexdigit()
+            {
+                return false;
+            }
+            index += 3;
+        } else {
+            if bytes[index].is_ascii_control() {
+                return false;
+            }
+            index += 1;
+        }
+    }
+    true
+}
+
+fn valid_singbox_hysteria2_masquerade_url(value: &str, file_allowed: bool) -> bool {
+    if file_allowed && value.starts_with("file:") {
+        return valid_singbox_url_percent_escapes(value);
+    }
+    url::Url::parse(value).is_ok_and(|url| {
+        matches!(url.scheme(), "http" | "https")
+            && url.host_str().is_some_and(|host| !host.is_empty())
+    })
+}
+
+fn valid_singbox_hysteria2_masquerade(value: Option<&Value>) -> bool {
+    let Some(value) = value else {
+        return true;
+    };
+    if value.is_null() {
+        return true;
+    }
+    if let Some(url) = value.as_str() {
+        return valid_singbox_hysteria2_masquerade_url(url, true);
+    }
+    let Some(kind) = value.get("type").and_then(Value::as_str) else {
+        return false;
+    };
+    match kind {
+        "file" => {
+            has_only_keys(value, &["type", "directory"])
+                && value.get("directory").is_some_and(Value::is_string)
+        }
+        "proxy" => {
+            has_only_keys(value, &["type", "url", "rewrite_host"])
+                && value
+                    .get("url")
+                    .and_then(Value::as_str)
+                    .is_some_and(|url| valid_singbox_hysteria2_masquerade_url(url, false))
+                && optional_bool(value.get("rewrite_host"))
+        }
+        "string" => {
+            has_only_keys(value, &["type", "status_code", "headers", "content"])
+                && value.get("content").is_some_and(Value::is_string)
+                && value.get("status_code").is_none_or(|status| {
+                    status.is_null()
+                        || status
+                            .as_i64()
+                            .is_some_and(|status| status == 0 || (100..=999).contains(&status))
+                })
+                && valid_singbox_headers(value.get("headers"))
+        }
+        _ => false,
+    }
+}
+
+fn valid_singbox_stun_server(value: &str) -> bool {
+    if value.is_empty() || value.chars().any(char::is_whitespace) {
+        return false;
+    }
+    if value.parse::<std::net::SocketAddr>().is_ok() {
+        return true;
+    }
+    let Some((host, port)) = value.rsplit_once(':') else {
+        return false;
+    };
+    let Ok(port) = port.parse::<u16>() else {
+        return false;
+    };
+    if port == 0 {
+        return false;
+    }
+    if host.starts_with('[') && host.ends_with(']') {
+        return host[1..host.len() - 1]
+            .parse::<std::net::Ipv6Addr>()
+            .is_ok();
+    }
+    !host.contains(':') && valid_singbox_server(host)
+}
+
+fn valid_singbox_hysteria2_realm(
+    value: Option<&Value>,
+    inbound: &Value,
+    version: SingBoxVersion,
+) -> bool {
+    let Some(value) = value else {
+        return true;
+    };
+    if value.is_null() {
+        return true;
+    }
+    if !has_only_keys(
+        value,
+        &[
+            "server_url",
+            "token",
+            "realm_id",
+            "stun_servers",
+            "ip_version",
+            "port_mapping",
+            "http_client",
+            "stun_domain_resolver",
+        ],
+    ) {
+        return false;
+    }
+    let Some(server_url) = value.get("server_url").and_then(Value::as_str) else {
+        return false;
+    };
+    let Some(realm_id) = value.get("realm_id").and_then(Value::as_str) else {
+        return false;
+    };
+    if server_url.is_empty()
+        || !url::Url::parse(server_url).is_ok_and(|url| {
+            matches!(url.scheme(), "http" | "https")
+                && url.host_str().is_some_and(|host| !host.is_empty())
+        })
+        || realm_id.is_empty()
+        || !optional_string(value.get("token"))
+    {
+        return false;
+    }
+    let stun_servers = match value.get("stun_servers") {
+        Some(Value::String(server)) => Some(vec![server.as_str()]),
+        Some(Value::Array(servers)) => servers.iter().map(Value::as_str).collect::<Option<Vec<_>>>(),
+        _ => None,
+    };
+    let Some(stun_servers) = stun_servers else {
+        return false;
+    };
+    if stun_servers.is_empty() || !stun_servers.iter().all(|server| valid_singbox_stun_server(server)) {
+        return false;
+    }
+    let ip_version = match value.get("ip_version") {
+        None | Some(Value::Null) => 0,
+        Some(version) => {
+            let Some(version) = version.as_i64() else {
+                return false;
+            };
+            version
+        }
+    };
+    if !matches!(ip_version, 0 | 4 | 6) {
+        return false;
+    }
+    let port_mapping = value.get("port_mapping");
+    let port_mapping_enabled = match port_mapping {
+        None | Some(Value::Null) => false,
+        Some(port_mapping) => {
+            if !has_only_keys(port_mapping, &["enabled", "timeout", "lifetime"])
+                || !optional_bool(port_mapping.get("enabled"))
+                || !valid_go_duration(port_mapping.get("timeout"))
+                || !valid_go_duration(port_mapping.get("lifetime"))
+            {
+                return false;
+            }
+            port_mapping
+                .get("enabled")
+                .and_then(Value::as_bool)
+                .unwrap_or(false)
+        }
+    };
+    if (ip_version == 6 && port_mapping_enabled)
+        || !valid_singbox_http_client_options(value.get("http_client"), version)
+        || !valid_singbox_domain_resolver(value.get("stun_domain_resolver"))
+    {
+        return false;
+    }
+    if ip_version != 0
+        && let Some(listen) = inbound.get("listen").and_then(Value::as_str)
+        && let Ok(address) = listen.parse::<std::net::IpAddr>()
+    {
+        let address = match address {
+            std::net::IpAddr::V6(address) => address
+                .to_ipv4_mapped()
+                .map(std::net::IpAddr::V4)
+                .unwrap_or(std::net::IpAddr::V6(address)),
+            address => address,
+        };
+        match (ip_version, address) {
+            (6, std::net::IpAddr::V4(_)) => return false,
+            (4, std::net::IpAddr::V6(address)) if !address.is_unspecified() => return false,
+            _ => {}
+        }
+    }
+    true
+}
+
+fn valid_singbox_hysteria2_inbound(value: &Value, version: SingBoxVersion) -> bool {
+    let protocol_keys = [
+        "up_mbps",
+        "down_mbps",
+        "obfs",
+        "users",
+        "ignore_client_bandwidth",
+        "tls",
+        "idle_timeout",
+        "keep_alive_period",
+        "stream_receive_window",
+        "connection_receive_window",
+        "max_concurrent_streams",
+        "initial_packet_size",
+        "disable_path_mtu_discovery",
+        "masquerade",
+        "bbr_profile",
+        "brutal_debug",
+        "realm",
+    ];
+    valid_singbox_inbound_keys(value, &protocol_keys)
+        && ["up_mbps", "down_mbps"].iter().all(|key| {
+            value
+                .get(*key)
+                .is_none_or(|number| number.is_null() || number.as_i64().is_some_and(|n| n >= 0))
+        })
+        && valid_singbox_hysteria2_obfs(value.get("obfs"))
+        && valid_singbox_hysteria2_users(value.get("users"))
+        && optional_bool(value.get("ignore_client_bandwidth"))
+        && valid_singbox_inbound_tls_container(value.get("tls"), version)
+        && singbox_inbound_tls_options(value.get("tls"))
+            .and_then(|tls| tls.get("enabled"))
+            .and_then(Value::as_bool)
+            == Some(true)
+        && valid_singbox_http2_inbound_fields(value, true)
+        && valid_singbox_hysteria2_masquerade(value.get("masquerade"))
+        && valid_singbox_tls_enum(
+            value.get("bbr_profile"),
+            &["", "standard", "conservative", "aggressive"],
+        )
+        && optional_bool(value.get("brutal_debug"))
+        && valid_singbox_hysteria2_realm(value.get("realm"), value, version)
+}
+
+fn valid_singbox_tuic_users(value: Option<&Value>) -> bool {
+    let Some(value) = value else {
+        return true;
+    };
+    if value.is_null() {
+        return true;
+    }
+    let Some(users) = value.as_array() else {
+        return false;
+    };
+    let mut user_ids = std::collections::HashSet::new();
+    users.iter().all(|user| {
+        if !has_only_keys(user, &["name", "uuid", "password"])
+            || !optional_string(user.get("name"))
+            || !optional_string(user.get("password"))
+        {
+            return false;
+        }
+        let Some(uuid) = user
+            .get("uuid")
+            .and_then(Value::as_str)
+            .and_then(singbox_uuid_bytes)
+        else {
+            return false;
+        };
+        user_ids.insert(uuid)
+    })
+}
+
+fn valid_singbox_tuic_inbound(value: &Value, version: SingBoxVersion) -> bool {
+    let protocol_keys = [
+        "users",
+        "congestion_control",
+        "auth_timeout",
+        "zero_rtt_handshake",
+        "heartbeat",
+        "tls",
+        "idle_timeout",
+        "keep_alive_period",
+        "stream_receive_window",
+        "connection_receive_window",
+        "max_concurrent_streams",
+        "initial_packet_size",
+        "disable_path_mtu_discovery",
+    ];
+    valid_singbox_inbound_keys(value, &protocol_keys)
+        && valid_singbox_tuic_users(value.get("users"))
+        && valid_singbox_tls_enum(
+            value.get("congestion_control"),
+            &["", "cubic", "new_reno", "bbr"],
+        )
+        && valid_nonnegative_go_duration(value.get("auth_timeout"))
+        && optional_bool(value.get("zero_rtt_handshake"))
+        && valid_nonnegative_go_duration(value.get("heartbeat"))
+        && valid_singbox_inbound_tls_container(value.get("tls"), version)
+        && singbox_inbound_tls_options(value.get("tls"))
+            .and_then(|tls| tls.get("enabled"))
+            .and_then(Value::as_bool)
+            == Some(true)
+        && valid_singbox_http2_inbound_fields(value, true)
+}
+
+fn valid_singbox_vless_users(value: Option<&Value>) -> bool {
+    let Some(users) = value.and_then(Value::as_array) else {
+        return false;
+    };
+    if users.is_empty() {
+        return false;
+    }
+    let mut parsed_user_ids = std::collections::HashSet::new();
+    let mut fallback_user_ids = std::collections::HashSet::new();
+    users.iter().all(|user| {
+        if !has_only_keys(user, &["name", "uuid", "flow"])
+            || !optional_string(user.get("name"))
+            || !optional_string(user.get("flow"))
+            || !user
+                .get("flow")
+                .and_then(Value::as_str)
+                .is_none_or(|flow| matches!(flow, "" | "xtls-rprx-vision"))
+        {
+            return false;
+        }
+        let Some(uuid) = user.get("uuid").and_then(Value::as_str) else {
+            return false;
+        };
+        if let Some(uuid) = singbox_uuid_bytes(uuid) {
+            parsed_user_ids.insert(uuid)
+        } else {
+            fallback_user_ids.insert(uuid.to_owned())
+        }
+    })
+}
+
+fn valid_singbox_vless_inbound(value: &Value, version: SingBoxVersion) -> bool {
+    if !valid_singbox_inbound_keys(value, &["users", "tls", "multiplex", "transport"])
+        || !valid_singbox_vless_users(value.get("users"))
+        || !valid_singbox_inbound_tls_container(value.get("tls"), version)
+        || !valid_singbox_inbound_multiplex(value.get("multiplex"))
+        || !valid_singbox_v2ray_transport(value.get("transport"))
+    {
+        return false;
+    }
+    let has_vision_flow = value
+        .get("users")
+        .and_then(Value::as_array)
+        .is_some_and(|users| {
+            users.iter().any(|user| {
+                user.get("flow").and_then(Value::as_str) == Some("xtls-rprx-vision")
+            })
+        });
+    let tls_enabled = singbox_inbound_tls_options(value.get("tls"))
+        .and_then(|tls| tls.get("enabled"))
+        .and_then(Value::as_bool)
+        == Some(true);
+    !has_vision_flow
+        || (tls_enabled && value.get("transport").is_none_or(Value::is_null))
+}
+
+fn valid_singbox_required_auth_users(value: Option<&Value>) -> bool {
+    let Some(users) = value.and_then(Value::as_array) else {
+        return false;
+    };
+    !users.is_empty()
+        && users.iter().all(|user| {
+            has_only_keys(user, &["username", "password"])
+                && user.get("username").is_some_and(Value::is_string)
+                && user.get("password").is_some_and(Value::is_string)
+        })
+}
+
+fn valid_singbox_naive_inbound(value: &Value, version: SingBoxVersion) -> bool {
+    if !valid_singbox_inbound_keys(
+        value,
+        &["users", "network", "quic_congestion_control", "tls"],
+    ) || !valid_singbox_required_auth_users(value.get("users"))
+        || !valid_singbox_network_list(value.get("network"))
+        || !valid_singbox_tls_enum(
+            value.get("quic_congestion_control"),
+            &["", "bbr", "cubic", "reno"],
+        )
+        || !valid_singbox_inbound_tls_container(value.get("tls"), version)
+    {
+        return false;
+    }
+    let uses_udp = match value.get("network") {
+        None | Some(Value::Null) => true,
+        Some(Value::String(network)) => network.is_empty() || network == "udp",
+        Some(Value::Array(networks)) => {
+            networks.is_empty()
+                || networks
+                    .iter()
+                    .any(|network| network.as_str() == Some("udp"))
+        }
+        _ => false,
+    };
+    !uses_udp
+        || singbox_inbound_tls_options(value.get("tls"))
+            .and_then(|tls| tls.get("enabled"))
+            .and_then(Value::as_bool)
+            == Some(true)
+}
+
+fn valid_singbox_anytls_users(value: Option<&Value>) -> bool {
+    let Some(users) = value.and_then(Value::as_array) else {
+        return false;
+    };
+    if users.is_empty() {
+        return false;
+    }
+    let mut passwords = std::collections::HashSet::new();
+    users.iter().all(|user| {
+        if !has_only_keys(user, &["name", "password"])
+            || !optional_string(user.get("name"))
+            || !optional_string(user.get("password"))
+        {
+            return false;
+        }
+        let password = user
+            .get("password")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        passwords.insert(password.to_owned())
+    })
+}
+
+fn valid_singbox_anytls_padding_scheme(value: Option<&Value>, version: SingBoxVersion) -> bool {
+    let Some(value) = value else {
+        return true;
+    };
+    if value.is_null() {
+        return true;
+    }
+    let raw = match value {
+        Value::String(value) => value.clone(),
+        Value::Array(values) if values.iter().all(Value::is_string) => values
+            .iter()
+            .filter_map(Value::as_str)
+            .collect::<Vec<_>>()
+            .join("\n"),
+        _ => return false,
+    };
+    if raw.is_empty() {
+        return match (version, value) {
+            (SingBoxVersion::V1_14_10, Value::String(_)) => false,
+            (SingBoxVersion::V1_14_10, Value::Array(values)) => values.is_empty(),
+            _ => true,
+        };
+    }
+    let mut stop = None;
+    for line in raw.split('\n') {
+        if let Some((key, value)) = line.split_once('=')
+            && key == "stop"
+        {
+            stop = Some(value);
+        }
+    }
+    stop.is_some_and(|value| value.parse::<i64>().is_ok())
+}
+
+fn valid_singbox_anytls_inbound(value: &Value, version: SingBoxVersion) -> bool {
+    valid_singbox_inbound_keys(value, &["users", "padding_scheme", "tls"])
+        && valid_singbox_anytls_users(value.get("users"))
+        && valid_singbox_anytls_padding_scheme(value.get("padding_scheme"), version)
+        && valid_singbox_inbound_tls_container(value.get("tls"), version)
+}
+
+fn valid_singbox_shadowtls_users(value: Option<&Value>) -> bool {
+    let Some(users) = value.and_then(Value::as_array) else {
+        return false;
+    };
+    !users.is_empty()
+        && users.iter().all(|user| {
+            has_only_keys(user, &["name", "password"])
+                && optional_string(user.get("name"))
+                && optional_string(user.get("password"))
+        })
+}
+
+fn valid_singbox_shadowtls_handshake(
+    value: &Value,
+    version: SingBoxVersion,
+    server_required: bool,
+) -> bool {
+    let allowed = [
+        "server",
+        "server_port",
+        "detour",
+        "bind_interface",
+        "inet4_bind_address",
+        "inet6_bind_address",
+        "routing_mark",
+        "reuse_addr",
+        "bind_address_no_port",
+        "protect_path",
+        "netns",
+        "connect_timeout",
+        "tcp_fast_open",
+        "tcp_multi_path",
+        "udp_fragment",
+        "disable_tcp_keep_alive",
+        "tcp_keep_alive",
+        "tcp_keep_alive_interval",
+        "domain_resolver",
+        "network_strategy",
+        "network_type",
+        "fallback_network_type",
+        "fallback_delay",
+        "domain_strategy",
+    ];
+    if !has_only_keys(value, &allowed)
+        || !valid_singbox_dial_fields_for_version(value, version)
+        || !valid_singbox_versioned_bind_addresses(value, version)
+        || value
+            .get("server")
+            .is_some_and(|server| !server.is_string())
+        || value.get("server_port").is_some_and(|port| {
+            !port.is_null()
+                && port
+                    .as_u64()
+                    .is_none_or(|port| port > u16::MAX as u64)
+        })
+    {
+        return false;
+    }
+    let server = value.get("server").and_then(Value::as_str).unwrap_or("");
+    let port = value
+        .get("server_port")
+        .and_then(Value::as_u64)
+        .unwrap_or(0);
+    if server_required {
+        valid_singbox_server(server) && port > 0
+    } else if server.is_empty() {
+        true
+    } else {
+        valid_singbox_server(server) && port > 0
+    }
+}
+
+fn valid_singbox_shadowtls_handshake_map(
+    value: Option<&Value>,
+    version: SingBoxVersion,
+) -> bool {
+    value.is_none_or(|value| {
+        value.is_null()
+            || value.as_object().is_some_and(|handshakes| {
+                handshakes.iter().all(|(server_name, handshake)| {
+                    valid_singbox_server(server_name)
+                        && valid_singbox_shadowtls_handshake(handshake, version, true)
+                })
+            })
+    })
+}
+
+fn valid_singbox_shadowtls_inbound(value: &Value, version: SingBoxVersion) -> bool {
+    if !valid_singbox_inbound_keys(
+        value,
+        &[
+            "version",
+            "password",
+            "users",
+            "handshake",
+            "handshake_for_server_name",
+            "strict_mode",
+            "wildcard_sni",
+        ],
+    ) {
+        return false;
+    }
+    let protocol_version = match value.get("version") {
+        None => 1,
+        Some(version) => {
+            let Some(version) = version.as_i64() else {
+                return false;
+            };
+            version
+        }
+    };
+    if !matches!(protocol_version, 1..=3)
+        || !value
+            .get("strict_mode")
+            .is_none_or(|strict_mode| optional_bool(Some(strict_mode)))
+        || !valid_singbox_tls_enum(value.get("wildcard_sni"), &["", "off", "authed", "all"])
+    {
+        return false;
+    }
+    let wildcard_sni = value
+        .get("wildcard_sni")
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    let handshake = value.get("handshake");
+    if !handshake.is_some_and(|handshake| {
+        !handshake.is_null()
+            && valid_singbox_shadowtls_handshake(
+                handshake,
+                version,
+                wildcard_sni != "all",
+            )
+    }) {
+        return false;
+    }
+    let handshake_map_valid =
+        valid_singbox_shadowtls_handshake_map(value.get("handshake_for_server_name"), version);
+    if !handshake_map_valid {
+        return false;
+    }
+    match protocol_version {
+        1 => {
+            ["password", "users", "handshake_for_server_name", "strict_mode", "wildcard_sni"]
+                .iter()
+                .all(|key| value.get(*key).is_none_or(Value::is_null))
+        }
+        2 => {
+            optional_string(value.get("password"))
+                && value.get("users").is_none_or(Value::is_null)
+                && value.get("strict_mode").is_none_or(Value::is_null)
+                && value.get("wildcard_sni").is_none_or(Value::is_null)
+        }
+        3 => {
+            value.get("password").is_none_or(Value::is_null)
+                && valid_singbox_shadowtls_users(value.get("users"))
+        }
+        _ => false,
+    }
+}
+
+
 fn valid_singbox_snell_inbound(value: &Value) -> bool {
     if !valid_singbox_inbound_keys(value, &["version", "psk", "users", "obfs_mode", "mode"])
         || !value
@@ -8488,7 +9349,14 @@ pub(super) fn valid_singbox_inbound(value: &Value, version: SingBoxVersion) -> b
         "snell" => valid_singbox_snell_inbound(value),
         "vmess" => valid_singbox_vmess_inbound(value, version),
         "trojan" => valid_singbox_trojan_inbound(value, version),
-        _ => true,
+        "naive" => valid_singbox_naive_inbound(value, version),
+        "vless" => valid_singbox_vless_inbound(value, version),
+        "anytls" => valid_singbox_anytls_inbound(value, version),
+        "shadowtls" => valid_singbox_shadowtls_inbound(value, version),
+        "hysteria" => valid_singbox_hysteria_inbound(value, version),
+        "hysteria2" => valid_singbox_hysteria2_inbound(value, version),
+        "tuic" => valid_singbox_tuic_inbound(value, version),
+        _ => false,
     }
 }
 
