@@ -3557,6 +3557,21 @@ mod tests {
     fn singbox_dns_root_and_transport_registry_are_validated() {
         let valid = r#"{
             "outbounds": [],
+            "endpoints": [
+                {"type": "tailscale", "tag": "tailscale-endpoint"},
+                {"type": "openconnect", "tag": "openconnect-endpoint", "server": "https://vpn.fixture.invalid"},
+                {
+                    "type": "openvpn-client",
+                    "tag": "openvpn-endpoint",
+                    "server": "vpn.fixture.invalid",
+                    "server_port": 1194,
+                    "username": "synthetic-user",
+                    "password": "synthetic-password",
+                    "tls": {},
+                    "pull_filters": [{"action": "accept", "text": "route"}]
+                }
+            ],
+            "services": [{"type": "resolved", "tag": "resolved-service"}],
             "dns": {
                 "servers": [
                     {"type": "udp", "tag": "dns-udp", "server": "1.1.1.1"},
@@ -3564,12 +3579,12 @@ mod tests {
                     {"type": "hosts", "tag": "dns-hosts", "path": ["/etc/hosts"]},
                     {"type": "local", "tag": "dns-local"},
                     {"type": "fakeip", "tag": "dns-fakeip", "inet4_range": "198.18.0.0/15"},
-                    {"type": "resolved", "tag": "dns-resolved"},
-                    {"type": "quic", "tag": "dns-quic"},
+                    {"type": "resolved", "tag": "dns-resolved", "service": "resolved-service"},
+                    {"type": "quic", "tag": "dns-quic", "server": "quic.fixture.invalid"},
                     {"type": "dhcp", "tag": "dns-dhcp"},
-                    {"type": "tailscale", "tag": "dns-tailscale"},
-                    {"type": "openconnect", "tag": "dns-openconnect"},
-                    {"type": "openvpn", "tag": "dns-openvpn"}
+                    {"type": "tailscale", "tag": "dns-tailscale", "endpoint": "tailscale-endpoint"},
+                    {"type": "openconnect", "tag": "dns-openconnect", "endpoint": "openconnect-endpoint"},
+                    {"type": "openvpn", "tag": "dns-openvpn", "endpoint": "openvpn-endpoint"}
                 ],
                 "rules": [{"domain_suffix": ["example.invalid"], "server": "dns-udp"}],
                 "final": "dns-https",
