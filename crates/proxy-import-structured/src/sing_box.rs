@@ -7632,7 +7632,7 @@ fn valid_singbox_anytls_users(value: Option<&Value>) -> bool {
     })
 }
 
-fn valid_singbox_anytls_padding_scheme(value: Option<&Value>) -> bool {
+fn valid_singbox_anytls_padding_scheme(value: Option<&Value>, version: SingBoxVersion) -> bool {
     let Some(value) = value else {
         return true;
     };
@@ -7649,7 +7649,11 @@ fn valid_singbox_anytls_padding_scheme(value: Option<&Value>) -> bool {
         _ => return false,
     };
     if raw.is_empty() {
-        return true;
+        return match (version, value) {
+            (SingBoxVersion::V1_14_10, Some(Value::String(_))) => false,
+            (SingBoxVersion::V1_14_10, Some(Value::Array(values))) => values.is_empty(),
+            _ => true,
+        };
     }
     let mut stop = None;
     for line in raw.split('\n') {
@@ -7665,7 +7669,7 @@ fn valid_singbox_anytls_padding_scheme(value: Option<&Value>) -> bool {
 fn valid_singbox_anytls_inbound(value: &Value, version: SingBoxVersion) -> bool {
     valid_singbox_inbound_keys(value, &["users", "padding_scheme", "tls"])
         && valid_singbox_anytls_users(value.get("users"))
-        && valid_singbox_anytls_padding_scheme(value.get("padding_scheme"))
+        && valid_singbox_anytls_padding_scheme(value.get("padding_scheme"), version)
         && valid_singbox_inbound_tls_container(value.get("tls"), version)
 }
 
