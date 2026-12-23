@@ -11780,6 +11780,17 @@ mod singbox_tls_schema_tests {
             serde_json::json!({
                 "type":"naive",
                 "users":[{"username":"proxy","password":"secret"}],
+                "network":["tcp"]
+            }),
+            serde_json::json!({
+                "type":"naive",
+                "users":[{"username":"proxy","password":"secret"}],
+                "network":["tcp","udp"],
+                "tls":{"enabled":true}
+            }),
+            serde_json::json!({
+                "type":"naive",
+                "users":[{"username":"proxy","password":"secret"}],
                 "network":"udp",
                 "tls":{"enabled":true},
                 "quic_congestion_control":"bbr"
@@ -11807,6 +11818,7 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"naive","users":[{"password":"secret"}],"network":"tcp"}),
             serde_json::json!({"type":"naive","users":[{"username":"proxy"}],"network":"tcp"}),
             serde_json::json!({"type":"naive","users":[{"username":null,"password":"secret"}],"network":"tcp"}),
+            serde_json::json!({"type":"naive","users":[{"username":"proxy","password":"secret"}],"network":["quic"]}),
             serde_json::json!({
                 "type":"naive",
                 "users":[{"username":"proxy","password":"secret"}],
