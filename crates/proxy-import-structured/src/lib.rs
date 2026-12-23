@@ -1638,7 +1638,10 @@ mod tests {
         }
     }
 
-    #[cfg(feature = "sing-box-core")]
+    #[cfg(all(
+        feature = "sing-box-core",
+        any(feature = "sing-box-1-14", feature = "sing-box-1-15")
+    ))]
     fn assert_singbox_basic_inbound_schema(version: SingBoxVersion) {
         let parse = |inbound: &str| {
             let input = format!(r#"{{"inbounds":[{inbound}]}}"#);
@@ -1647,8 +1650,10 @@ mod tests {
 
         for valid in [
             r#"{"type":"direct","tag":"direct-fixture","listen":"127.0.0.1","listen_port":0,"routing_mark":null,"network":["tcp","udp"],"override_address":"192.0.2.10","override_port":null}"#,
+            r#"{"type":"direct","routing_mark":"0x45bc","override_port":443}"#,
             r#"{"type":"redirect","tag":"redirect-fixture","listen":"0.0.0.0","listen_port":1234,"proxy_protocol":false}"#,
             r#"{"type":"tproxy","tag":"tproxy-fixture","listen":"127.0.0.1","network":"udp","udp_mapping":null,"udp_filtering":null,"udp_nat_max":null}"#,
+            r#"{"type":"tproxy","udp_mapping":"address_dependent","udp_filtering":"endpoint_independent","udp_nat_max":1024}"#,
             r#"{"type":"socks","tag":"socks-fixture","listen":"127.0.0.1","users":[{"username":"fixture-user","password":"fixture-password"}],"domain_resolver":null}"#,
             r#"{"type":"socks","listen":null,"listen_port":null,"sniff":false,"sniff_override_destination":false,"sniff_timeout":"0s","domain_strategy":"as_is","udp_disable_domain_unmapping":false}"#,
         ] {
