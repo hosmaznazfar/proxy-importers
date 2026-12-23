@@ -4122,7 +4122,7 @@ fn valid_singbox_dns_rule(value: &Value, version: SingBoxVersion, depth: usize) 
             "ip_accept_any", "invert"].iter().any(|key| !optional_bool(value.get(*key)))
         || value.get("ip_version").is_some_and(|v| !matches!(v.as_u64(), Some(4 | 6)))
         || value.get("query_type").is_some_and(|v| !valid_singbox_dns_query_type_list(v))
-        || value.get("user_id").is_some_and(|v| v.as_i64().is_none_or(|n| n < i32::MIN as i64 || n > i32::MAX as i64))
+        || value.get("user_id").is_some_and(|v| !valid_singbox_listable_i32(v))
         || ["source_port", "port"].iter().any(|key| value.get(*key).is_some_and(|v| {
             let valid = |item: &Value| item.as_u64().is_some_and(|n| n <= u16::MAX as u64);
             if let Some(items) = v.as_array() { items.iter().all(valid) } else { valid(v) } == false
@@ -4192,6 +4192,17 @@ fn valid_singbox_prefixable(value: &Value) -> bool {
 
 fn valid_singbox_prefixable_list(value: &Value) -> bool {
     let valid = |item: &Value| valid_singbox_prefixable(item);
+    if let Some(items) = value.as_array() {
+        !items.is_empty() && items.iter().all(valid)
+    } else {
+        valid(value)
+    }
+}
+
+fn valid_singbox_listable_i32(value: &Value) -> bool {
+    let valid = |item: &Value| item.as_i64().is_some_and(|n| {
+        (i32::MIN as i64..=i32::MAX as i64).contains(&n)
+    });
     if let Some(items) = value.as_array() {
         !items.is_empty() && items.iter().all(valid)
     } else {
@@ -5927,6 +5938,8 @@ mod singbox_tls_schema_tests {
         let beta_cidr = serde_json::json!({"source_ip_cidr":"192.0.2.0/24"});
         assert!(!valid_singbox_dns_rule(&beta_cidr, v14, 0));
         assert!(valid_singbox_dns_rule(&beta_cidr, v15, 0));
+        assert!(valid_singbox_dns_rule(&serde_json::json!({"user_id":[1000,1001]}), v14, 0));
+        assert!(!valid_singbox_dns_rule(&serde_json::json!({"user_id":[1000,2147483648i64]}), v14, 0));
         let beta_protocol = serde_json::json!({"protocol":"wireguard"});
         assert!(!valid_singbox_dns_rule(&beta_protocol, v14, 0));
         assert!(valid_singbox_dns_rule(&beta_protocol, v15, 0));
