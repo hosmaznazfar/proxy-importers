@@ -16153,7 +16153,7 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"naive","server":"naive.fixture.invalid","server_port":443,"tls":{"enabled":true,"fragment":true}}),
             serde_json::json!({"type":"naive","server":"naive.fixture.invalid","server_port":443,"tls":{"enabled":true,"client_certificate":["synthetic"]}}),
             serde_json::json!({"type":"naive","server":"naive.fixture.invalid","server_port":443,"tls":{"enabled":true,"certificate":["synthetic-cert"],"certificate_path":"/tmp/cert"}}),
-            serde_json::json!({"type":"naive","server":"naive.fixture.invalid","server_port":443,"tls":{"enabled":true,"ech":{"enabled":true,"config":["synthetic"],"config_path":"/tmp/ech"}}),
+            serde_json::json!({"type":"naive","server":"naive.fixture.invalid","server_port":443,"tls":{"enabled":true,"ech":{"enabled":true,"config":["synthetic"],"config_path":"/tmp/ech"}}}),
             serde_json::json!({"type":"naive","server":"naive.fixture.invalid","server_port":443,"tls":{"enabled":true,"ech":{"enabled":true,"pq_signature_schemes_enabled":true}}}),
             serde_json::json!({"type":"naive","server":"naive.fixture.invalid","server_port":443,"extra_headers":{"X-Trace":["first","second"]},"tls":{"enabled":true}}),
             serde_json::json!({"type":"naive","server":"naive.fixture.invalid","server_port":443,"tls":{"enabled":true,"utls":{"enabled":true}}}),
