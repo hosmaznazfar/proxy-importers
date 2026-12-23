@@ -5459,6 +5459,169 @@ fn singbox_dns_string_values<'a>(value: &'a Value) -> Option<Vec<&'a str>> {
     }
 }
 
+fn valid_singbox_udp_timeout(value: Option<&Value>) -> bool {
+    value.is_none_or(|timeout| {
+        timeout.is_null() || timeout.as_i64().is_some() || valid_go_duration(Some(timeout))
+    })
+}
+
+fn valid_singbox_listen_options(value: &Value) -> bool {
+    value.get("listen").is_none_or(optional_string)
+        && value.get("listen_port").is_none_or(|port| {
+            port.as_u64().is_some_and(|port| port <= u16::MAX as u64)
+        })
+        && optional_string(value.get("bind_interface"))
+        && valid_singbox_fwmark(value.get("routing_mark"))
+        && optional_bool(value.get("reuse_addr"))
+        && optional_string(value.get("netns"))
+        && optional_bool(value.get("disable_tcp_keep_alive"))
+        && valid_go_duration(value.get("tcp_keep_alive"))
+        && valid_go_duration(value.get("tcp_keep_alive_interval"))
+        && optional_bool(value.get("tcp_fast_open"))
+        && optional_bool(value.get("tcp_multi_path"))
+        && optional_bool(value.get("udp_fragment"))
+        && valid_singbox_udp_timeout(value.get("udp_timeout"))
+        && optional_string(value.get("detour"))
+        && optional_bool(value.get("proxy_protocol"))
+        && optional_bool(value.get("proxy_protocol_accept_no_header"))
+        && value.get("sniff").is_none_or(|field| field.is_null() || field.as_bool() == Some(false))
+        && value.get("sniff_override_destination").is_none_or(|field| {
+            field.is_null() || field.as_bool() == Some(false)
+        })
+        && value.get("sniff_timeout").is_none_or(|field| {
+            field.is_null()
+                || (valid_go_duration(Some(field)) && !singbox_go_duration_is_nonzero(Some(field)))
+        })
+        && value.get("domain_strategy").is_none_or(|field| {
+            field.is_null()
+                || field
+                    .as_str()
+                    .is_some_and(|strategy| strategy.is_empty() || strategy == "as_is")
+        })
+        && value.get("udp_disable_domain_unmapping").is_none_or(|field| {
+            field.is_null() || field.as_bool() == Some(false)
+        })
+}
+
+fn valid_singbox_auth_users(value: Option<&Value>) -> bool {
+    value.is_none_or(|users| {
+        users.as_array().is_some_and(|users| {
+            users.iter().all(|user| {
+                has_only_keys(user, &["username", "password"])
+                    && optional_string(user.get("username"))
+                    && optional_string(user.get("password"))
+            })
+        })
+    })
+}
+
+pub(super) fn valid_singbox_inbound(value: &Value, version: SingBoxVersion) -> bool {
+    if !value.is_object() {
+        return false;
+    }
+    let Some(kind) = value.get("type").and_then(Value::as_str) else {
+        return false;
+    };
+    let stable_types = [
+        "direct", "redirect", "tproxy", "tun", "socks", "http", "mixed",
+        "shadowsocks", "snell", "vmess", "trojan", "naive", "shadowtls",
+        "vless", "anytls", "hysteria", "tuic", "hysteria2", "cloudflared",
+        "shadowsocksr",
+    ];
+    let beta_types = ["tailcat"];
+    if !stable_types.contains(&kind)
+        && !(version == SingBoxVersion::V1_15_0Beta4 && beta_types.contains(&kind))
+    {
+        return false;
+    }
+    if value.get("tag").is_some_and(|tag| !optional_string(Some(tag))) {
+        return false;
+    }
+    if kind == "shadowsocksr" {
+        return false;
+    }
+
+    if matches!(kind, "tun" | "cloudflared" | "tailcat") {
+        return true;
+    }
+    if !valid_singbox_listen_options(value) {
+        return false;
+    }
+
+    match kind {
+        "direct" => {
+            has_only_keys(
+                value,
+                &[
+                    "type", "tag", "listen", "listen_port", "bind_interface", "routing_mark",
+                    "reuse_addr", "netns", "disable_tcp_keep_alive", "tcp_keep_alive",
+                    "tcp_keep_alive_interval", "tcp_fast_open", "tcp_multi_path", "udp_fragment",
+                    "udp_timeout", "detour", "proxy_protocol", "proxy_protocol_accept_no_header",
+                    "sniff", "sniff_override_destination", "sniff_timeout", "domain_strategy",
+                    "udp_disable_domain_unmapping", "network", "override_address", "override_port",
+                ],
+            ) && valid_singbox_string_enum_list(
+                value.get("network").unwrap_or(&Value::Null),
+                &["tcp", "udp"],
+            ) && optional_string(value.get("override_address"))
+                && value.get("override_port").is_none_or(|port| {
+                    port.as_u64().is_some_and(|port| port <= u16::MAX as u64)
+                })
+        }
+        "redirect" => has_only_keys(
+            value,
+            &[
+                "type", "tag", "listen", "listen_port", "bind_interface", "routing_mark",
+                "reuse_addr", "netns", "disable_tcp_keep_alive", "tcp_keep_alive",
+                "tcp_keep_alive_interval", "tcp_fast_open", "tcp_multi_path", "udp_fragment",
+                "udp_timeout", "detour", "proxy_protocol", "proxy_protocol_accept_no_header",
+                "sniff", "sniff_override_destination", "sniff_timeout", "domain_strategy",
+                "udp_disable_domain_unmapping",
+            ],
+        ),
+        "tproxy" => {
+            has_only_keys(
+                value,
+                &[
+                    "type", "tag", "listen", "listen_port", "bind_interface", "routing_mark",
+                    "reuse_addr", "netns", "disable_tcp_keep_alive", "tcp_keep_alive",
+                    "tcp_keep_alive_interval", "tcp_fast_open", "tcp_multi_path", "udp_fragment",
+                    "udp_timeout", "detour", "proxy_protocol", "proxy_protocol_accept_no_header",
+                    "sniff", "sniff_override_destination", "sniff_timeout", "domain_strategy",
+                    "udp_disable_domain_unmapping", "network", "udp_mapping", "udp_filtering",
+                    "udp_nat_max",
+                ],
+            ) && valid_singbox_string_enum_list(
+                value.get("network").unwrap_or(&Value::Null),
+                &["tcp", "udp"],
+            ) && valid_singbox_tls_enum(
+                value.get("udp_mapping"),
+                &["", "endpoint_independent", "address_dependent", "address_and_port_dependent"],
+            ) && valid_singbox_tls_enum(
+                value.get("udp_filtering"),
+                &["", "endpoint_independent", "address_dependent", "address_and_port_dependent"],
+            ) && value.get("udp_nat_max").is_none_or(|maximum| {
+                maximum.as_u64().is_some_and(|maximum| maximum <= u32::MAX as u64)
+            })
+        }
+        "socks" => {
+            has_only_keys(
+                value,
+                &[
+                    "type", "tag", "listen", "listen_port", "bind_interface", "routing_mark",
+                    "reuse_addr", "netns", "disable_tcp_keep_alive", "tcp_keep_alive",
+                    "tcp_keep_alive_interval", "tcp_fast_open", "tcp_multi_path", "udp_fragment",
+                    "udp_timeout", "detour", "proxy_protocol", "proxy_protocol_accept_no_header",
+                    "sniff", "sniff_override_destination", "sniff_timeout", "domain_strategy",
+                    "udp_disable_domain_unmapping", "users", "domain_resolver",
+                ],
+            ) && valid_singbox_auth_users(value.get("users"))
+                && valid_singbox_domain_resolver(value.get("domain_resolver"))
+        }
+        _ => true,
+    }
+}
+
 pub(super) fn valid_singbox_dns_profile_references(
     root: &Value,
     version: SingBoxVersion,
