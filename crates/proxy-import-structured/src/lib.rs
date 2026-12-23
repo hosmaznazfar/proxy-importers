@@ -4177,6 +4177,24 @@ mod tests {
 
     #[cfg(feature = "sing-box-1-14")]
     #[test]
+    fn singbox_114_bind_address_rejects_prefixes() {
+        let input = r#"{"outbounds":[{"type":"vless","server":"bind-v114.fixture.invalid","server_port":443,"uuid":"synthetic","inet4_bind_address":"192.0.2.0/24"}]}"#;
+        assert!(parse_profile_detailed_with_singbox_version(input, SingBoxVersion::V1_14_10)
+            .is_err());
+    }
+
+    #[cfg(feature = "sing-box-1-15")]
+    #[test]
+    fn singbox_115_bind_address_accepts_prefixes() {
+        let input = r#"{"outbounds":[{"type":"vless","server":"bind-v115.fixture.invalid","server_port":443,"uuid":"synthetic","inet4_bind_address":"192.0.2.0/24"}]}"#;
+        let parsed =
+            parse_profile_detailed_with_singbox_version(input, SingBoxVersion::V1_15_0Beta4)
+                .unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+    }
+
+    #[cfg(feature = "sing-box-1-14")]
+    #[test]
     fn explicit_singbox_114_schema_rejects_115_certificate_pin() {
         let input = r#"{"outbounds":[{"type":"vless","server":"version.fixture.invalid","server_port":443,"uuid":"synthetic-version","tls":{"enabled":true,"certificate_sha256":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}}]}"#;
         let parsed =
