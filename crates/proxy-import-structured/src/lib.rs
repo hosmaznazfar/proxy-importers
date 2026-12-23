@@ -4183,7 +4183,8 @@ mod tests {
                 &ImportOptions::default(),
             )
             .unwrap();
-        let endpoints = &document.profile.unwrap().sections["sing-box"].fields["endpoints"];
+        let profile = document.profile.expect("beta endpoint profile should be archived");
+        let endpoints = &profile.sections["sing-box"].fields["endpoints"];
         assert_eq!(endpoints.as_array().unwrap().len(), 6);
         assert_eq!(endpoints[0]["type"], "ikev2-client");
         assert_eq!(endpoints[5]["type"], "masque-server");
