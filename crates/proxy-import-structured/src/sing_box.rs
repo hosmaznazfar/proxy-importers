@@ -10749,6 +10749,14 @@ mod singbox_tls_schema_tests {
             &serde_json::json!({"type":"mixed","idle_timeout":"5s"}),
             v15
         ));
+        assert!(!valid_singbox_inbound(
+            &serde_json::json!({"type":"mixed","version":[2]}),
+            v15
+        ));
+        assert!(!valid_singbox_inbound(
+            &serde_json::json!({"type":"mixed","stream_receive_window":"4MB"}),
+            v15
+        ));
 
         assert!(valid_singbox_inbound(
             &serde_json::json!({"type":"http","version":1}),
