@@ -11700,6 +11700,125 @@ mod singbox_tls_schema_tests {
     }
 
     #[test]
+    fn singbox_hysteria_and_tuic_inbound_schemas_validate() {
+        let v14 = SingBoxVersion::V1_14_10;
+        let v15 = SingBoxVersion::V1_15_0Beta4;
+
+        for valid in [
+            serde_json::json!({
+                "type":"hysteria",
+                "up":"100 Mbps",
+                "down":"50 Mbps",
+                "up_mbps":100,
+                "down_mbps":50,
+                "obfs":"obfuscation-secret",
+                "users":[
+                    {"name":"primary","auth_str":"secret","auth":"c2VjcmV0"},
+                    {"name":"secondary","auth":"c2Vjb25k"}
+                ],
+                "tls":{"enabled":true},
+                "idle_timeout":"30s",
+                "keep_alive_period":"10s",
+                "stream_receive_window":"4 MB",
+                "connection_receive_window":65536,
+                "max_concurrent_streams":100,
+                "initial_packet_size":1200,
+                "disable_path_mtu_discovery":true,
+                "recv_window_conn":1048576,
+                "recv_window_client":2097152,
+                "max_conn_client":100,
+                "disable_mtu_discovery":false
+            }),
+            serde_json::json!({
+                "type":"hysteria",
+                "tls":{"enabled":true},
+                "users":[{"name":"base64","auth":"cGFzcw=="}]
+            }),
+            serde_json::json!({
+                "type":"hysteria",
+                "tls":{"enabled":true},
+                "users":[]
+            }),
+        ] {
+            assert!(valid_singbox_inbound(&valid, v14), "valid Hysteria rejected: {valid}");
+            assert!(valid_singbox_inbound(&valid, v15), "valid Hysteria rejected on beta track: {valid}");
+        }
+
+        for invalid in [
+            serde_json::json!({"type":"hysteria"}),
+            serde_json::json!({"type":"hysteria","tls":{"enabled":false}}),
+            serde_json::json!({"type":"hysteria","tls":{"enabled":true},"up":"100"}),
+            serde_json::json!({"type":"hysteria","tls":{"enabled":true},"down":"1.5 Mbps"}),
+            serde_json::json!({"type":"hysteria","tls":{"enabled":true},"up_mbps":-1}),
+            serde_json::json!({"type":"hysteria","tls":{"enabled":true},"users":[{"auth":"not-base64"}]}),
+            serde_json::json!({
+                "type":"hysteria",
+                "tls":{"enabled":true},
+                "users":[{"auth_str":"same"},{"auth":"c2FtZQ=="}]
+            }),
+            serde_json::json!({"type":"hysteria","tls":{"enabled":true},"recv_window_conn":-1}),
+            serde_json::json!({"type":"hysteria","tls":{"enabled":true},"disable_mtu_discovery":"no"}),
+            serde_json::json!({"type":"hysteria","tls":{"enabled":true},"unknown":true}),
+        ] {
+            assert!(!valid_singbox_inbound(&invalid, v14), "invalid Hysteria accepted: {invalid}");
+            assert!(!valid_singbox_inbound(&invalid, v15), "invalid Hysteria accepted on beta track: {invalid}");
+        }
+
+        for valid in [
+            serde_json::json!({
+                "type":"tuic",
+                "users":[
+                    {"name":"alice","uuid":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","password":"secret"},
+                    {"name":"bob","uuid":"{bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb}"}
+                ],
+                "congestion_control":"new_reno",
+                "auth_timeout":"3s",
+                "zero_rtt_handshake":false,
+                "heartbeat":"10s",
+                "tls":{"enabled":true},
+                "idle_timeout":"30s",
+                "keep_alive_period":"10s",
+                "stream_receive_window":"4 MB",
+                "connection_receive_window":65536,
+                "max_concurrent_streams":100,
+                "initial_packet_size":1200,
+                "disable_path_mtu_discovery":true
+            }),
+            serde_json::json!({
+                "type":"tuic",
+                "users":[{"uuid":"cccccccccccc4ccc8ccccccccccccccc","password":""}],
+                "tls":{"enabled":true}
+            }),
+            serde_json::json!({"type":"tuic","tls":{"enabled":true}}),
+        ] {
+            assert!(valid_singbox_inbound(&valid, v14), "valid TUIC rejected: {valid}");
+            assert!(valid_singbox_inbound(&valid, v15), "valid TUIC rejected on beta track: {valid}");
+        }
+
+        for invalid in [
+            serde_json::json!({"type":"tuic"}),
+            serde_json::json!({"type":"tuic","tls":{"enabled":false}}),
+            serde_json::json!({"type":"tuic","tls":{"enabled":true},"users":[{"name":"missing-uuid"}]}),
+            serde_json::json!({"type":"tuic","tls":{"enabled":true},"users":[{"uuid":"not-a-uuid"}]}),
+            serde_json::json!({
+                "type":"tuic",
+                "tls":{"enabled":true},
+                "users":[
+                    {"uuid":"dddddddd-dddd-4ddd-8ddd-dddddddddddd"},
+                    {"uuid":"dddddddddddd4ddd8ddddddddddddddd"}
+                ]
+            }),
+            serde_json::json!({"type":"tuic","tls":{"enabled":true},"congestion_control":"reno"}),
+            serde_json::json!({"type":"tuic","tls":{"enabled":true},"auth_timeout":"not-a-duration"}),
+            serde_json::json!({"type":"tuic","tls":{"enabled":true},"heartbeat":true}),
+            serde_json::json!({"type":"tuic","tls":{"enabled":true},"unknown":true}),
+        ] {
+            assert!(!valid_singbox_inbound(&invalid, v14), "invalid TUIC accepted: {invalid}");
+            assert!(!valid_singbox_inbound(&invalid, v15), "invalid TUIC accepted on beta track: {invalid}");
+        }
+    }
+
+    #[test]
     fn singbox_shadowtls_inbound_versions_and_handshakes_validate() {
         let v14 = SingBoxVersion::V1_14_10;
         let v15 = SingBoxVersion::V1_15_0Beta4;
