@@ -3652,6 +3652,9 @@ fn valid_singbox_http_client_options(value: Option<&Value>, version: SingBoxVers
     let Some(value) = value else {
         return true;
     };
+    if value.is_null() {
+        return true;
+    }
     if let Some(tag) = value.as_str() {
         return !tag.trim().is_empty();
     }
@@ -3885,12 +3888,21 @@ fn valid_singbox_headless_rule(
     if depth > 16 {
         return false;
     }
-    let Some(kind) = value.get("type").and_then(Value::as_str).or(Some("")) else {
-        return false;
+    let kind = match value.get("type") {
+        None => "",
+        Some(value) => {
+            let Some(kind) = value.as_str() else {
+                return false;
+            };
+            kind
+        }
     };
     if kind == "logical" {
         return has_only_keys(value, &["type", "mode", "rules", "invert"])
-            && valid_singbox_tls_enum(value.get("mode"), &["and", "or"])
+            && value
+                .get("mode")
+                .and_then(Value::as_str)
+                .is_some_and(|mode| matches!(mode, "and" | "or"))
             && optional_bool(value.get("invert"))
             && value.get("rules").is_some_and(|rules| {
                 rules.as_array().is_some_and(|rules| {
@@ -3957,7 +3969,7 @@ fn valid_singbox_headless_rule(
     {
         return false;
     }
-    depth == 0 || singbox_headless_rule_has_content(value)
+    singbox_headless_rule_has_content(value)
 }
 
 fn singbox_rule_set_default_format(path: &str) -> Option<&'static str> {
@@ -3990,8 +4002,14 @@ fn valid_singbox_rule_set_format(value: Option<&Value>, path: &str) -> bool {
 }
 
 fn valid_singbox_rule_set(value: &Value, version: SingBoxVersion) -> bool {
-    let Some(kind) = value.get("type").and_then(Value::as_str).or(Some("")) else {
-        return false;
+    let kind = match value.get("type") {
+        None => "",
+        Some(value) => {
+            let Some(kind) = value.as_str() else {
+                return false;
+            };
+            kind
+        }
     };
     let Some(tags) = value.get("tag").and_then(singbox_dns_string_values) else {
         return false;
@@ -4042,11 +4060,8 @@ fn valid_singbox_rule_set(value: &Value, version: SingBoxVersion) -> bool {
                 ],
             ) && !url.is_empty()
                 && (tags.len() <= 1 || url.contains("{tag}"))
-                && initial_path.is_none_or(|path| {
-                    !path.is_empty() || tags.len() <= 1 || path.contains("{tag}")
-                })
                 && (tags.len() <= 1
-                    || initial_path.is_none_or(|path| path.contains("{tag}")))
+                    || initial_path.is_none_or(|path| path.is_empty() || path.contains("{tag}")))
                 && valid_singbox_rule_set_format(value.get("format"), url)
                 && optional_string(value.get("initial_path"))
                 && valid_go_duration(value.get("update_interval"))
@@ -4134,6 +4149,17 @@ fn valid_singbox_route_options(value: &Value, version: SingBoxVersion) -> bool {
             })
     }) {
         return false;
+    }
+    let mut rule_set_tags = std::collections::HashSet::new();
+    if let Some(rule_sets) = value.get("rule_set").and_then(Value::as_array) {
+        for rule_set in rule_sets {
+            let Some(tags) = rule_set.get("tag").and_then(singbox_dns_string_values) else {
+                return false;
+            };
+            if tags.iter().any(|tag| !rule_set_tags.insert(*tag)) {
+                return false;
+            }
+        }
     }
     true
 }
