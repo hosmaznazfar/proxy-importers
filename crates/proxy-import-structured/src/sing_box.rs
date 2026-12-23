@@ -9544,6 +9544,12 @@ mod singbox_tls_schema_tests {
         });
         assert!(valid_singbox_inbound(&cloudflared, v14));
         assert!(valid_singbox_inbound(&cloudflared, v15));
+        let cloudflared_beta_detour = serde_json::json!({
+            "type":"cloudflared",
+            "control_dialer":{"detour":{"tag":"direct"}}
+        });
+        assert!(!valid_singbox_inbound(&cloudflared_beta_detour, v14));
+        assert!(valid_singbox_inbound(&cloudflared_beta_detour, v15));
         for invalid in [
             serde_json::json!({"type":"cloudflared","protocol":"wireguard"}),
             serde_json::json!({"type":"cloudflared","edge_ip_version":5}),
@@ -9568,6 +9574,18 @@ mod singbox_tls_schema_tests {
                 "type":"tailcat",
                 "private_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
                 "derp_servers":"derp.example.invalid"
+            }),
+            v15
+        ));
+        assert!(valid_singbox_inbound(
+            &serde_json::json!({
+                "type":"tailcat",
+                "private_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+                "detour":{"tag":"direct"},
+                "derp_servers":[
+                    "derp-one.example.invalid",
+                    {"server":"derp-two.example.invalid","stun_port":3478}
+                ]
             }),
             v15
         ));
