@@ -493,7 +493,7 @@ The isolated feature runs must not require Xray or SIP008 tests; those tests are
 
 ## Reporting
 
-Record exact `sing-box version` output, command, exit status, and complete diagnostic output for all four native checks. Do not include real credentials, private hostnames, or production configuration values.
+Record exact `sing-box version` output, command, exit status, and complete diagnostic output for every positive and negative native fixture. Do not include real credentials, private hostnames, or production configuration values.
 
 If a positive fixture fails, reduce it to the smallest failing outbound and compare the exact tagged option struct/custom unmarshal path before changing importer acceptance. If a negative fixture passes, add a regression and investigate the source mismatch before claiming the version gate is correct.
 
