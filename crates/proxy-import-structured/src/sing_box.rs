@@ -8151,11 +8151,18 @@ mod singbox_tls_schema_tests {
     #[test]
     fn singbox_domain_matchers_reject_empty_values_across_rule_families() {
         let v14 = SingBoxVersion::V1_14_10;
-        for field in ["domain", "domain_suffix"] {
-            let empty = serde_json::json!({field:[""]});
+        for (empty, dns_rule) in [
+            (
+                serde_json::json!({"domain":[""]}),
+                serde_json::json!({"domain":[""],"server":"local-dns"}),
+            ),
+            (
+                serde_json::json!({"domain_suffix":[""]}),
+                serde_json::json!({"domain_suffix":[""],"server":"local-dns"}),
+            ),
+        ] {
             assert!(!valid_singbox_route_match_fields(&empty, v14));
             assert!(!valid_singbox_headless_rule(&empty, v14, 0));
-            let dns_rule = serde_json::json!({field:[""],"server":"local-dns"});
             assert!(!valid_singbox_dns_rule(&dns_rule, v14, 0));
         }
     }
