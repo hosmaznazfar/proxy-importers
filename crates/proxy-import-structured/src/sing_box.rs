@@ -11514,7 +11514,7 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
                 .and_then(|options| options.get("download_detour"))
                 .and_then(Value::as_str)
                 && !download_detour.is_empty()
-                && !outbound_tags.contains(download_detour)
+                && !outbound_reference_tags.contains(download_detour)
             {
                 return false;
             }
@@ -17624,6 +17624,23 @@ mod singbox_tls_schema_tests {
             &missing_outbound,
             v14
         ));
+
+        let selector_to_endpoint = serde_json::json!({
+            "endpoints":[{"type":"wireguard","tag":"wg-endpoint"}],
+            "outbounds":[
+                {"type":"selector","tag":"selector","outbounds":["wg-endpoint"]}
+            ],
+            "route":{"final":"wg-endpoint"}
+        });
+        assert!(valid_singbox_dns_profile_references(&selector_to_endpoint, v14));
+
+        let endpoint_group_cycle = serde_json::json!({
+            "endpoints":[{"type":"wireguard","tag":"wg-endpoint","detour":"selector"}],
+            "outbounds":[
+                {"type":"selector","tag":"selector","outbounds":["wg-endpoint"]}
+            ]
+        });
+        assert!(!valid_singbox_dns_profile_references(&endpoint_group_cycle, v14));
 
         let cyclic_groups = serde_json::json!({
             "outbounds":[
