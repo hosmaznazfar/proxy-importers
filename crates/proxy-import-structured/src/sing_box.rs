@@ -2076,7 +2076,7 @@ pub(super) fn valid_singbox_openvpn_server_endpoint(
     if !has_only_keys(value, &allowed)
         || value.get("type").and_then(Value::as_str) != Some("openvpn-server")
         || value.get("tag").is_some_and(|tag| !tag.is_string())
-        || !valid_singbox_dial_fields_for_version(value, version)
+        || !valid_singbox_listen_options(value)
         || !optional_string(value.get("listen"))
         || value
             .get("listen_port")
