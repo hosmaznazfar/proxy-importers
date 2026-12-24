@@ -8781,12 +8781,12 @@ fn valid_singbox_memory_bytes(value: &Value) -> bool {
             let unit = text[unit_start..].trim().to_ascii_lowercase();
             let multiplier = match unit.as_str() {
                 "b" => 1,
-                "k" | "kb" | "ki" | "kib" => 1_u64 << 10,
-                "m" | "mb" | "mi" | "mib" => 1_u64 << 20,
-                "g" | "gb" | "gi" | "gib" => 1_u64 << 30,
-                "t" | "tb" | "ti" | "tib" => 1_u64 << 40,
-                "p" | "pb" | "pi" | "pib" => 1_u64 << 50,
-                "e" | "eb" | "ei" | "eib" => 1_u64 << 60,
+                "k" | "kb" => 1_u64 << 10,
+                "m" | "mb" => 1_u64 << 20,
+                "g" | "gb" => 1_u64 << 30,
+                "t" | "tb" => 1_u64 << 40,
+                "p" | "pb" => 1_u64 << 50,
+                "e" | "eb" => 1_u64 << 60,
                 _ => return false,
             };
             amount.checked_mul(multiplier).is_some()
@@ -18785,6 +18785,10 @@ mod singbox_tls_schema_tests {
             v14
         ));
         assert!(valid_singbox_cache_file(
+            &serde_json::json!({"buffer_size": "2 KB"}),
+            v15
+        ));
+        assert!(!valid_singbox_cache_file(
             &serde_json::json!({"buffer_size": "2 KiB"}),
             v15
         ));
