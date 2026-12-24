@@ -18085,6 +18085,14 @@ mod singbox_tls_schema_tests {
             }
         });
         assert!(valid_singbox_dns_profile_references(&parameterized_route, beta));
+        assert!(valid_singbox_route_options(
+            &parameterized_route["route"],
+            beta
+        ));
+        assert!(!valid_singbox_route_options(
+            &parameterized_route["route"],
+            stable
+        ));
 
         let missing_peer = serde_json::json!({
             "endpoints":[wireguard.clone()],
