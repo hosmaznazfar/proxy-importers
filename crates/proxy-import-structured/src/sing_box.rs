@@ -6697,11 +6697,11 @@ fn valid_singbox_route_rule_action(
                 SNIFFERS_1_14
             };
             valid_singbox_string_enum_list(value.get("sniffer").unwrap_or(&Value::Null), sniffers)
-                && valid_go_duration(value.get("timeout"))
+                && valid_singbox_badoption_duration(value.get("timeout"))
         }
         "resolve" => {
             value.get("server").is_none_or(optional_string_value)
-                && valid_go_duration(value.get("timeout"))
+                && valid_singbox_badoption_duration(value.get("timeout"))
                 && valid_singbox_tls_enum(
                     value.get("strategy"),
                     &[
@@ -18746,6 +18746,21 @@ mod singbox_tls_schema_tests {
         });
         assert!(valid_singbox_rule_set(&remote_http_client_day_durations, v14));
         assert!(valid_singbox_rule_set(&remote_http_client_day_durations, v15));
+        let remote_http_client_day_tls = serde_json::json!({
+            "type":"remote","tag":"remote-day-tls",
+            "url":"https://rules.example/rules.json",
+            "http_client": {
+                "engine":"go",
+                "tls": {
+                    "enabled":true,
+                    "server_name":"rules.fixture.invalid",
+                    "handshake_timeout":"1d",
+                    "fragment_fallback_delay":"1d"
+                }
+            }
+        });
+        assert!(valid_singbox_rule_set(&remote_http_client_day_tls, v14));
+        assert!(valid_singbox_rule_set(&remote_http_client_day_tls, v15));
         let beta_rotation_day = serde_json::json!({
             "type":"remote","tag":"remote-rotation-day",
             "url":"https://rules.example/rules.json",
