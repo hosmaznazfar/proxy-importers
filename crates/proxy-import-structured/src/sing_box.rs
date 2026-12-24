@@ -4188,7 +4188,7 @@ fn valid_singbox_masque_server_users(
                 .find(|(previous_username, _)| previous_username == username)
             {
                 Some((_, previous)) if previous != &user_routes => return false,
-                Some(_) => {}
+                Some(_) => {},
                 None => {
                     for route in &user_routes {
                         if !singbox_prefix_is_network(route.0, route.1)
