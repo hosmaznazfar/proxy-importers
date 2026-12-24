@@ -17582,6 +17582,28 @@ mod singbox_tls_schema_tests {
         });
         assert!(!valid_singbox_dns_profile_references(&wrong_service, v14));
 
+        let service_tls_provider_reference = serde_json::json!({
+            "certificate_providers":[{"type":"acme","tag":"service-cert"}],
+            "services":[{
+                "type":"derp","tag":"derp",
+                "tls":{"enabled":true,"certificate_provider":"service-cert"}
+            }]
+        });
+        assert!(valid_singbox_dns_profile_references(
+            &service_tls_provider_reference,
+            v14
+        ));
+        let missing_service_tls_provider = serde_json::json!({
+            "services":[{
+                "type":"derp","tag":"derp",
+                "tls":{"enabled":true,"certificate_provider":"missing"}
+            }]
+        });
+        assert!(!valid_singbox_dns_profile_references(
+            &missing_service_tls_provider,
+            v14
+        ));
+
         let namespace_references = serde_json::json!({
             "network_namespaces":[{"type":"default","tag":"ns","path":"/run/netns/proxy"}],
             "ntp":{"server":"time.fixture.invalid","netns":"ns"},
