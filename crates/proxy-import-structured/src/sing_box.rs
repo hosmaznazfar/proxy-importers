@@ -1949,13 +1949,21 @@ fn singbox_prefix_contains(
         return false;
     }
     match (parent.0, child.0) {
-        (std::net::IpAddr::V4(parent), std::net::IpAddr::V4(child)) => {
-            let mask = if parent.bits() == 0 { 0 } else { u32::MAX << (32 - parent.bits()) };
-            u32::from(parent) & mask == u32::from(child) & mask
+        (std::net::IpAddr::V4(parent_address), std::net::IpAddr::V4(child_address)) => {
+            let mask = if parent.1 == 0 {
+                0
+            } else {
+                u32::MAX << (32 - parent.1)
+            };
+            u32::from(parent_address) & mask == u32::from(child_address) & mask
         }
-        (std::net::IpAddr::V6(parent), std::net::IpAddr::V6(child)) => {
-            let mask = if parent.bits() == 0 { 0 } else { u128::MAX << (128 - parent.bits()) };
-            u128::from(parent) & mask == u128::from(child) & mask
+        (std::net::IpAddr::V6(parent_address), std::net::IpAddr::V6(child_address)) => {
+            let mask = if parent.1 == 0 {
+                0
+            } else {
+                u128::MAX << (128 - parent.1)
+            };
+            u128::from(parent_address) & mask == u128::from(child_address) & mask
         }
         _ => false,
     }
