@@ -14485,13 +14485,43 @@ pub(super) fn valid_singbox_profile_references_for_import(
     }
     if let Some(services) = root.get("services").and_then(Value::as_array) {
         for service in services {
-            if let Some(detour) = service.get("detour").and_then(Value::as_str)
+            let kind = service.get("type").and_then(Value::as_str).unwrap_or("");
+            if kind == "usbip-client" {
+                if let Some(detour) = service.get("detour").filter(|value| !value.is_null()) {
+                    if singbox_outbound_reference_resolved_tag(
+                        detour,
+                        version,
+                        &outbound_reference_tags,
+                        profile_endpoints,
+                    )
+                    .is_none()
+                    {
+                        return false;
+                    }
+                    let Some(tag) = singbox_outbound_reference_tag(detour, version) else {
+                        return false;
+                    };
+                    if !tag.is_empty() && !outbound_reference_tags.contains(tag) {
+                        return false;
+                    }
+                }
+                if let Some(resolver) = service.get("domain_resolver")
+                    && !resolver.is_null()
+                {
+                    let Some(tag) = singbox_domain_resolver_server(resolver) else {
+                        return false;
+                    };
+                    if !tag.is_empty() && !dns_server_tags.contains(tag) {
+                        return false;
+                    }
+                }
+            } else if let Some(detour) = service.get("detour").and_then(Value::as_str)
                 && !detour.is_empty()
                 && !inbound_tags.contains(detour)
             {
                 return false;
             }
-            if service.get("type").and_then(Value::as_str) == Some("derp")
+            if kind == "derp"
                 && let Some(stun) = service.get("stun")
             {
                 if let Some(netns) = stun.get("netns").and_then(Value::as_str)
