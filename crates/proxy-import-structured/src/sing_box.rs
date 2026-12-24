@@ -1476,7 +1476,7 @@ pub(super) fn valid_singbox_wireguard_endpoint(
     if !address_nonempty || !valid_singbox_listable_prefixes(Some(addresses)) {
         return false;
     }
-    if let Some(peers) = value.get("peers") {
+    if let Some(peers) = value.get("peers").filter(|peers| !peers.is_null()) {
         let Some(peers) = peers.as_array() else {
             return false;
         };
@@ -1507,7 +1507,7 @@ pub(super) fn valid_singbox_wireguard_endpoint(
     }
     let detour_active = value
         .get("detour")
-        .and_then(Value::as_str)
+        .and_then(|detour| singbox_outbound_reference_tag(detour, version))
         .is_some_and(|detour| !detour.is_empty());
     let listen_port_active = value
         .get("listen_port")
