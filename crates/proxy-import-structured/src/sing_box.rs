@@ -13735,6 +13735,13 @@ fn valid_singbox_non_node_outbound(value: &Value, version: SingBoxVersion) -> bo
     }
 }
 
+fn singbox_endpoint_uses_listener_detour(kind: &str) -> bool {
+    matches!(
+        kind,
+        "openvpn-server" | "ikev2-server" | "sstp-server" | "masque-server"
+    )
+}
+
 fn valid_singbox_outbound_dependency_graph(
     outbounds: &[Value],
     endpoints: &[Value],
@@ -13765,10 +13772,7 @@ fn valid_singbox_outbound_dependency_graph(
             continue;
         };
         let kind = endpoint.get("type").and_then(Value::as_str).unwrap_or("");
-        let listener_endpoint = matches!(
-            kind,
-            "openvpn-server" | "ikev2-server" | "sstp-server" | "masque-server"
-        );
+        let listener_endpoint = singbox_endpoint_uses_listener_detour(kind);
         let mut endpoint_dependencies = Vec::new();
         if !listener_endpoint
             && let Some(detour) = endpoint.get("detour")
@@ -14259,10 +14263,7 @@ pub(super) fn valid_singbox_profile_references_for_import(
     if let Some(endpoints) = root.get("endpoints").and_then(Value::as_array) {
         for endpoint in endpoints {
             let kind = endpoint.get("type").and_then(Value::as_str).unwrap_or("");
-            let listener_endpoint = matches!(
-                kind,
-                "openvpn-server" | "ikev2-server" | "sstp-server" | "masque-server"
-            );
+            let listener_endpoint = singbox_endpoint_uses_listener_detour(kind);
             if let Some(detour) = endpoint.get("detour") {
                 if listener_endpoint {
                     let Some(detour_tag) = detour.as_str() else {
