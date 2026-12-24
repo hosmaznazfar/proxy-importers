@@ -18012,6 +18012,19 @@ mod singbox_tls_schema_tests {
         });
         assert!(valid_singbox_wireguard_endpoint(&wireguard, beta));
         assert!(!valid_singbox_wireguard_endpoint(&wireguard, stable));
+        let legacy_wireguard = serde_json::json!({
+            "type":"wireguard","tag":"wg-legacy","private_key":key,
+            "address":["10.0.0.1/32"],
+            "peers":[{"public_key":key,"allowed_ips":["0.0.0.0/0"]}]
+        });
+        assert!(valid_singbox_wireguard_endpoint(&legacy_wireguard, stable));
+        assert!(valid_singbox_wireguard_endpoint(&legacy_wireguard, beta));
+        let mixed_peer_mode = serde_json::json!({
+            "type":"wireguard","tag":"wg-mixed","private_key":key,
+            "address":["10.0.0.1/32"],
+            "peers":[{"tag":"peer-a","public_key":key,"allowed_ips":["0.0.0.0/0"]}]
+        });
+        assert!(!valid_singbox_wireguard_endpoint(&mixed_peer_mode, beta));
 
         let parameterized_group = serde_json::json!({
             "endpoints":[wireguard.clone()],
