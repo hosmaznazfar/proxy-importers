@@ -12058,7 +12058,7 @@ pub(super) fn valid_singbox_cloudflare_origin_ca_provider(
         || value.get("type").and_then(Value::as_str) != Some("cloudflare-origin-ca")
         || value
             .get("tag")
-            .is_some_and(|tag| tag.as_str().is_none_or(str::is_empty))
+            .is_some_and(|tag| tag.as_str().is_none())
         || !valid_singbox_listable_strings(value.get("domain"))
         || !value.get("domain").is_some_and(|domains| match domains {
             Value::String(domain) => valid_singbox_cloudflare_origin_ca_domain(domain),
@@ -12107,7 +12107,8 @@ pub(super) fn valid_singbox_cloudflare_origin_ca_provider(
 }
 
 fn valid_singbox_cloudflare_origin_ca_domain(domain: &str) -> bool {
-    let domain = domain.trim().trim_end_matches('.').to_ascii_lowercase();
+    let domain = domain.trim();
+    let domain = domain.strip_suffix('.').unwrap_or(domain).to_ascii_lowercase();
     if domain.is_empty() || domain.parse::<std::net::IpAddr>().is_ok() {
         return false;
     }
