@@ -1137,7 +1137,7 @@ The exact per-tag registry and option-source comparison is complete for SB-5.1�
 | **SB-5.3** | ACME provider, ZeroSSL account/email condition, supported key types, DNS-01 AliDNS/Cloudflare/acme-dns variants, duration bounds and HTTP-client options. | Implemented; maintainer tests pending. |
 | **SB-5.4** | Tailscale endpoint requirement and inline option shape; Cloudflare Origin CA domain, credential exclusivity, request type, validity and HTTP-client options. | Implemented; maintainer tests pending. |
 
-SSM API inbound references, Tailscale endpoint tag resolution and broader provider/client reference closure remain scheduled for SB-5.7. SB-5.5–SB-5.7 have not started. No service is instantiated, no HTTP/provider request is made, no certificate is issued, and no host filesystem or network state is changed.
+The final source/diff pass includes DERP string/object/array verification URLs, object/numeric STUN forms, Hysteria Realm HTTP/2 fields, OOM default interval bounds, and positive ACME DNS-01 fixtures for AliDNS, Cloudflare and acme-dns. Latest service/provider implementation and fixture work is committed through 135784a5dd8ed3958e94249469c7187aa5f7136a. SSM API inbound references, Tailscale endpoint tag resolution and broader provider/client reference closure remain scheduled for SB-5.7. SB-5.5–SB-5.7 have not started. No service is instantiated, no HTTP/provider request is made, no certificate is issued, and no host filesystem or network state is changed.
 
 | Sub-phase | Planned coverage | Acceptance boundary |
 |---|---|---|
