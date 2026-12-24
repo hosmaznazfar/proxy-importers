@@ -569,7 +569,7 @@ sing-box check -c /tmp/sing-box-route-root-beta-object-references-positive.json
 sing-box check -c /tmp/sing-box-route-tls-spoof-method-without-spoof-negative.json
 ```
 
-The first three are version boundaries: stable route.final and GeoIP/Geosite download_detour are strings, while beta5 uses OutboundReference and accepts the tag objects. Run those same fixtures with stable (expected failure) and beta5 (expected success). The fourth reaches the route action constructor and must fail on both versions because tlsspoof.ParseOptions rejects a spoof method without a spoof SNI. The TLS spoof fixture intentionally does not include a positive spoof case because runtime support is platform-dependent.
+The first three are version boundaries: stable accepts string references; beta5's OutboundReference decoder accepts those same strings and additionally accepts tag objects. Run the object fixtures with stable (expected failure) and beta5 (expected success); string-form fixtures should pass on both. The fourth reaches the route action constructor and must fail on both versions because tlsspoof.ParseOptions rejects a spoof method without a spoof SNI. The TLS spoof fixture intentionally does not include a positive spoof case because runtime support is platform-dependent.
 
 Existing route matcher regex fixtures above remain required: Go RE2 compilation is native-only. Native check validates decoding/config construction, not connectivity or route behavior.
 
