@@ -15358,7 +15358,7 @@ fn valid_singbox_derp_verify_url(value: &Value, version: SingBoxVersion) -> bool
 
 fn valid_singbox_derp_mesh(value: &Value, version: SingBoxVersion) -> bool {
     has_only_keys(value, &[
-        "server", "server_port", "host", "tls", "detour", "bind_interface", "routing_mark",
+        "server", "server_port", "host", "stun_port", "tls", "detour", "bind_interface", "routing_mark",
         "protect_path", "netns", "inet4_bind_address", "inet6_bind_address",
         "bind_address_no_port", "reuse_addr", "tcp_fast_open", "tcp_multi_path",
         "disable_tcp_keep_alive", "udp_fragment", "connect_timeout", "tcp_keep_alive",
@@ -15368,6 +15368,7 @@ fn valid_singbox_derp_mesh(value: &Value, version: SingBoxVersion) -> bool {
         && value.get("server").and_then(Value::as_str).is_some_and(|server| valid_singbox_server(server))
         && value.get("server_port").is_none_or(|port| port.is_null() || port.as_u64().is_some_and(|port| port <= u16::MAX as u64))
         && optional_string(value.get("host"))
+        && value.get("stun_port").is_none_or(|port| port.is_null() || port.as_u64().is_some_and(|port| port <= u16::MAX as u64))
         && valid_singbox_outbound_tls(value.get("tls"), version)
         && valid_singbox_dial_fields_for_version(value, version)
 }
@@ -15493,8 +15494,8 @@ pub(super) fn valid_singbox_service(value: &Value, version: SingBoxVersion) -> b
             "type", "tag", "memory_limit", "safety_margin", "min_interval", "max_interval",
         ])
             && ["memory_limit", "safety_margin"].iter().all(|key| value.get(*key).is_none_or(valid_singbox_memory_bytes))
-            && valid_go_duration(value.get("min_interval"))
-            && valid_go_duration(value.get("max_interval"))
+            && valid_nonnegative_go_duration(value.get("min_interval"))
+            && valid_nonnegative_go_duration(value.get("max_interval"))
             && value.get("min_interval").zip(value.get("max_interval")).is_none_or(|(min, max)| {
                 match (singbox_go_duration_nanos(Some(min)), singbox_go_duration_nanos(Some(max))) {
                     (Some(min), Some(max)) => max == 0.0 || min <= max,
