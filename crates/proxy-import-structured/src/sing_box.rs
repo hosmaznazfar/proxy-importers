@@ -14100,6 +14100,43 @@ pub(super) fn valid_singbox_profile_references_for_import(
             }
         }
     }
+
+    // Service HTTP requests use the same shared-client registry as providers
+    // and remote rule sets. Inline client objects are validated by the service
+    // schema; string forms must resolve to a declared top-level client.
+    if let Some(services) = root.get("services").and_then(Value::as_array) {
+        for service in services {
+            let kind = service.get("type").and_then(Value::as_str).unwrap_or("");
+            if kind == "api"
+                && let Some(client) = service
+                    .get("dashboard")
+                    .and_then(Value::as_object)
+                    .and_then(|dashboard| dashboard.get("http_client"))
+                && let Some(tag) = client.as_str()
+                && !tag.is_empty()
+                && !http_client_tags.contains(tag)
+            {
+                return false;
+            }
+            if kind == "derp"
+                && let Some(verify_urls) = service.get("verify_client_url")
+            {
+                let urls: Vec<&Value> = match verify_urls {
+                    Value::Array(items) => items.iter().collect(),
+                    other => vec![other],
+                };
+                for url in urls {
+                    if let Some(client) = url.as_object().and_then(|object| object.get("http_client"))
+                        && let Some(tag) = client.as_str()
+                        && !tag.is_empty()
+                        && !http_client_tags.contains(tag)
+                    {
+                        return false;
+                    }
+                }
+            }
+        }
+    }
     let mut outbound_tags = std::collections::HashSet::<String>::new();
     let mut preferred_by_tags = std::collections::HashSet::<String>::new();
     if let Some(outbounds) = root.get("outbounds").and_then(Value::as_array) {
