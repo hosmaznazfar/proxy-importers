@@ -1149,3 +1149,6 @@ Positive registry/provider fixtures are exercised on both schema tracks when bot
 
 The final source/diff pass additionally checked DERP single/listable string and object forms, numeric/object STUN forms, Hysteria Realm HTTP/2 settings, OOM-killer default interval bounds, and all three ACME DNS-01 provider variants. Latest service/provider implementation and fixture work is committed through 135784a5dd8ed3958e94249469c7187aa5f7136a. Pinned tracks remain stable sing-box v1.14.11 and prerelease v1.15.0-beta.5. SB-5.1–SB-5.4 are **not maintainer-verified** until the maintainer reports the focused stable/beta tests, formatting, full workspace tests and warning-denied Clippy passed. Native exact-binary acceptance remains SB-7.
 
+
+
+**Sing-box SB-5 verification follow-up (2026-12-24):** after the maintainer reported three failing fixtures and one Clippy error, corrected the HTTP/3 negative fixtures to reject malformed numeric types (not valid HTTP/2 options embedded in QUIC), added the required managed Shadowsocks inbound referenced by the SSM API service fixture, and refactored HTTP-client reference arguments into a context struct. Commits: `6386880`, `6ef220e`, `b8aebbc`. Awaiting maintainer rerun; SB-5.5–SB-5.7 remain pending final local verification.
