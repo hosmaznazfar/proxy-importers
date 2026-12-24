@@ -3963,14 +3963,23 @@ mod tests {
         assert_eq!(fields["ntp"]["server"], "time.example.invalid");
         assert_eq!(fields["network_namespaces"].as_array().unwrap().len(), 2);
 
+        let disabled_ntp = r#"{"outbounds":[],"ntp":{"enabled":false}}"#;
+        let disabled_ntp_input = ImportInput {
+            name: Some("disabled-sing-box-ntp.json"),
+            bytes: disabled_ntp.as_bytes(),
+        };
+        importer
+            .import(&disabled_ntp_input, &ImportOptions::default())
+            .expect("disabled NTP does not require a server");
+
         for malformed in [
             r#"{"outbounds":[],"certificate":{"store":"invalid"}}"#,
             r#"{"outbounds":[],"certificate":{"certificate":[1]}}"#,
             r#"{"outbounds":[],"certificate":{"unknown":true}}"#,
             r#"{"outbounds":[],"log":{"level":"verbose"}}"#,
             r#"{"outbounds":[],"log":{"timestamp":"yes"}}"#,
-            r#"{"outbounds":[],"ntp":{"server":"time.example.invalid","server_port":65536}}"#,
-            r#"{"outbounds":[],"ntp":{"server":"bad host"}}"#,
+            r#"{"outbounds":[],"ntp":{"enabled":true,"server":"time.example.invalid","server_port":65536}}"#,
+            r#"{"outbounds":[],"ntp":{"enabled":true,"server":"bad host"}}"#,
             r#"{"outbounds":[],"ntp":{"server":"time.example.invalid","interval":"forever"}}"#,
             r#"{"outbounds":[],"network_namespaces":[{"tag":"ns"}]}"#,
             r#"{"outbounds":[],"network_namespaces":[{"tag":"ns","path":"/run/netns/a"},{"tag":"ns","path":"/run/netns/b"}]}"#,
