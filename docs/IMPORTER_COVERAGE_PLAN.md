@@ -156,7 +156,7 @@ For every sub-phase: add positive and negative fixtures for both applicable trac
 - [x] Source/diff audit reviewed root and nested allowed-key sets, feature-track dispatch, HTTP2/QUIC version gates, TLS and fallback cross-fields, URI-template expansion constraints, IP pool arithmetic, exact `buildAllowedRoutes` duplicate/overlap semantics, and fixture preservation. No network, TLS handshake, certificate read, auth exchange, listener, TUN interface, route or host mutation is performed during import.
 - [ ] Maintainer-local focused beta5 tests, formatting, workspace all-target/all-feature tests and warning-denied Clippy.
 
-**SB-4.5 disposition:** implementation and source/diff audit complete; maintainer-local verification pending. SB-4.6 endpoint-reference graph and regression closure remains the final SB-4 sub-phase.
+**SB-4.5 disposition:** implementation and source/diff audit complete; maintainer-local verification pending. The SB-4.6 endpoint-reference graph and regression closure is now implemented and source/diff-audited; the consolidated maintainer verification checkpoint covers SB-4.4–4.6.
 
 
 ### SB-4.6 endpoint graph and regression closure (2026-12-24)
