@@ -5290,6 +5290,71 @@ mod tests {
             &missing_endpoint_namespace,
             beta
         ));
+
+        let endpoint_certificate_provider = serde_json::json!({
+            "certificate_providers": [{"type": "acme", "tag": "acme-provider"}],
+            "endpoints": [{
+                "type": "ikev2-server",
+                "tag": "ikev2-server",
+                "certificate_provider": "acme-provider"
+            }]
+        });
+        assert!(sing_box::valid_singbox_profile_references_for_import(
+            &endpoint_certificate_provider,
+            beta
+        ));
+        let missing_endpoint_certificate_provider = serde_json::json!({
+            "endpoints": [{
+                "type": "ikev2-server",
+                "tag": "ikev2-server",
+                "certificate_provider": "missing-provider"
+            }]
+        });
+        assert!(!sing_box::valid_singbox_profile_references_for_import(
+            &missing_endpoint_certificate_provider,
+            beta
+        ));
+        let endpoint_tls_certificate_provider = serde_json::json!({
+            "certificate_providers": [{"type": "acme", "tag": "acme-provider"}],
+            "endpoints": [{
+                "type": "sstp-server",
+                "tag": "sstp-server",
+                "tls": {"certificate_provider": "acme-provider"}
+            }]
+        });
+        assert!(sing_box::valid_singbox_profile_references_for_import(
+            &endpoint_tls_certificate_provider,
+            beta
+        ));
+        let inline_endpoint_provider_http_client = serde_json::json!({
+            "http_clients": [{"tag": "http-client"}],
+            "endpoints": [{
+                "type": "ikev2-server",
+                "tag": "ikev2-server",
+                "certificate_provider": {
+                    "type": "acme",
+                    "http_client": "http-client"
+                }
+            }]
+        });
+        assert!(sing_box::valid_singbox_profile_references_for_import(
+            &inline_endpoint_provider_http_client,
+            beta
+        ));
+        let missing_endpoint_provider_http_client = serde_json::json!({
+            "endpoints": [{
+                "type": "ikev2-server",
+                "tag": "ikev2-server",
+                "certificate_provider": {
+                    "type": "acme",
+                    "http_client": "missing-http-client"
+                }
+            }]
+        });
+        assert!(!sing_box::valid_singbox_profile_references_for_import(
+            &missing_endpoint_provider_http_client,
+            beta
+        ));
     }
 
     #[cfg(feature = "sing-box-1-15")]
