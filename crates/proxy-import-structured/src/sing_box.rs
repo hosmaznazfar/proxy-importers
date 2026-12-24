@@ -5940,11 +5940,6 @@ fn singbox_percent_decode_path(path: &str) -> Option<String> {
 }
 
 fn singbox_rule_set_default_format(path: &str) -> Option<&'static str> {
-    let bytes = path.as_bytes();
-    let windows_drive_path = bytes.len() >= 3
-        && bytes[0].is_ascii_alphabetic()
-        && bytes[1] == b':'
-        && matches!(bytes[2], b'/' | b'\\');
     let has_url_scheme = path.find(':').is_some_and(|colon| {
         colon > 0
             && path[..colon].chars().enumerate().all(|(index, character)| {
@@ -5957,9 +5952,7 @@ fn singbox_rule_set_default_format(path: &str) -> Option<&'static str> {
             && !path[..colon].contains('/')
             && !path[..colon].contains('\\')
     });
-    let parsed_path = if windows_drive_path {
-        path.to_owned()
-    } else if has_url_scheme {
+    let parsed_path = if has_url_scheme {
         url::Url::parse(path)
             .map(|url| {
                 if url.cannot_be_a_base() {
@@ -18852,7 +18845,7 @@ mod singbox_tls_schema_tests {
             &serde_json::json!({"type":"local","tag":"opaque-url","path":"custom:rules.json"}),
             v14
         ));
-        assert!(valid_singbox_rule_set(
+        assert!(!valid_singbox_rule_set(
             &serde_json::json!({"type":"local","tag":"windows-path","path":"C:\\rules.json"}),
             v14
         ));
