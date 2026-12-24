@@ -1980,7 +1980,7 @@ fn singbox_prefix_contains(
 fn singbox_listable_prefix_parts(value: Option<&Value>) -> Option<Vec<(std::net::IpAddr, u8)>> {
     match value {
         None | Some(Value::Null) => Some(Vec::new()),
-        Some(Value::String(_)) => Some(vec![singbox_prefix_parts(value.as_ref()?)?]),
+        Some(Value::String(_)) => Some(vec![singbox_prefix_parts(value?)?]),
         Some(Value::Array(values)) => values.iter().map(singbox_prefix_parts).collect(),
         _ => None,
     }
