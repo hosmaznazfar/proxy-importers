@@ -1917,7 +1917,9 @@ fn valid_singbox_openvpn_server_user(value: &Value, version: SingBoxVersion) -> 
     has_only_keys(value, &allowed)
         && value.get("username").and_then(Value::as_str).is_some()
         && value.get("password").and_then(Value::as_str).is_some()
-        && valid_singbox_listable_prefixes(value.get("address"))
+        && value.get("address").is_none_or(|address| {
+            address.is_null() || valid_singbox_listable_prefixes(Some(address))
+        })
 }
 
 fn singbox_prefix_parts(value: &Value) -> Option<(std::net::IpAddr, u8)> {
@@ -2586,6 +2588,7 @@ fn valid_singbox_ikev2_proposal_list(value: Option<&Value>, ike: bool) -> bool {
         return true;
     };
     match value {
+        Value::Null => true,
         Value::String(proposal) => valid_singbox_ikev2_proposal(proposal, ike),
         Value::Array(proposals) => {
             proposals.len() <= 255
