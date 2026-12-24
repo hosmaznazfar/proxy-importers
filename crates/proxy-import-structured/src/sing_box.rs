@@ -16900,7 +16900,9 @@ mod singbox_tls_schema_tests {
             "tls":{"enabled":true,"server_name":"realm.fixture.invalid"}
         });
         assert!(valid_singbox_quic_proxy_outbound(&hysteria2_realm, v14));
-        assert!(parse_singbox_with_version(&hysteria2_realm, v14).is_some());
+        // Realm has no concrete server/port and cannot be flattened into a
+        // standalone ProxyNode; the profile parser retains it as profile data.
+        assert!(parse_singbox_with_version(&hysteria2_realm, v14).is_none());
         let realm_http_client_profile = serde_json::json!({
             "http_clients":[{"tag":"realm-http"}],
             "outbounds":[{
