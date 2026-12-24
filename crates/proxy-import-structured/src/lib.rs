@@ -3856,14 +3856,14 @@ mod tests {
         let valid = r#"{
             "outbounds": [],
             "services": [
-                {"type": "api", "tag": "api-service", "listen": "127.0.0.1", "listen_port": 8080},
+                {"type": "api", "tag": "api-service", "listen": "127.0.0.1", "listen_port": 8080, "dashboard": {"enabled": true, "path": "/dashboard", "update_interval": "5s"}},
                 {"type": "resolved", "tag": "resolved-service", "listen": "127.0.0.53"},
                 {"type": "ssm-api", "tag": "ssm-service", "servers": {"server-a": "secret-redacted"}},
                 {"type": "hysteria-realm", "tag": "realm-service", "users": [{"name": "fixture-user", "token": "synthetic-realm-token"}]},
                 {"type": "derp", "tag": "derp-service"},
-                {"type": "oom-killer", "tag": "oom-service"},
-                {"type": "usbip-server", "tag": "usbip-server"},
-                {"type": "usbip-client", "tag": "usbip-client", "server": "usbip.fixture.invalid", "server_port": 3240}
+                {"type": "oom-killer", "tag": "oom-service", "memory_limit": "256M", "safety_margin": 16777216, "min_interval": "1s", "max_interval": "5s"},
+                {"type": "usbip-server", "tag": "usbip-server", "provider": "default", "devices": [{"bus_id": "1-1", "vendor_id": 4660, "product_id": 22136}]},
+                {"type": "usbip-client", "tag": "usbip-client", "server": "usbip.fixture.invalid", "server_port": 3240, "devices": [{"bus_id": "1-2"}]}
             ]
         }"#;
         let importer = StructuredJsonImporter;
@@ -3888,6 +3888,19 @@ mod tests {
         for version in [SingBoxVersion::V1_14_10, SingBoxVersion::V1_15_0Beta4] {
             parse_profile_detailed_with_singbox_version(valid, version)
                 .expect("registered service schemas should be accepted on both tracks");
+        }
+
+        #[cfg(all(feature = "sing-box-1-14", feature = "sing-box-1-15"))]
+        {
+            let beta_only_derp = r#"{"outbounds":[],"services":[{"type":"derp","verify_client_inbound":"http-in","verify_client_key":"synthetic-key"}]}"#;
+            assert!(parse_profile_detailed_with_singbox_version(
+                beta_only_derp,
+                SingBoxVersion::V1_15_0Beta4
+            ).is_ok());
+            assert!(parse_profile_detailed_with_singbox_version(
+                beta_only_derp,
+                SingBoxVersion::V1_14_10
+            ).is_err());
         }
 
         for malformed in [
