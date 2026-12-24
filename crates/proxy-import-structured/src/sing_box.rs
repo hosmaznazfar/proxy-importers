@@ -12280,8 +12280,8 @@ fn valid_singbox_http_client_options(value: Option<&Value>, version: SingBoxVers
     if value.is_null() {
         return true;
     }
-    if let Some(tag) = value.as_str() {
-        return !tag.trim().is_empty();
+    if value.is_string() {
+        return true;
     }
     let allowed = [
         "tag",
@@ -12522,7 +12522,7 @@ fn valid_singbox_http_client_reference(
         return true;
     };
     match value {
-        Value::String(tag) => !tag.is_empty() && context.http_client_tags.contains(tag),
+        Value::String(tag) => tag.is_empty() || context.http_client_tags.contains(tag),
         Value::Object(object) => {
             if let Some(tag_value) = object.get("tag") {
                 let Some(tag) = tag_value.as_str() else {
@@ -18851,6 +18851,13 @@ mod singbox_tls_schema_tests {
             &serde_json::json!({
                 "type":"remote","tag":"remote","url":"https://rules.example/rules.json",
                 "http_client":"client","download_detour":"proxy"
+            }),
+            v14
+        ));
+        assert!(valid_singbox_rule_set(
+            &serde_json::json!({
+                "type":"remote","tag":"remote-empty-client","url":"https://rules.example/rules.json",
+                "http_client":"","download_detour":"proxy"
             }),
             v14
         ));
