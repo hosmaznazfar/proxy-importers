@@ -4539,7 +4539,8 @@ mod tests {
             "derp_servers": [{
                 "server": "derp.fixture.invalid",
                 "server_port": 443,
-                "stun_port": 3478
+                "stun_port": 3478,
+                "tls": {"enabled": true, "server_name": "derp.fixture.invalid"}
             }],
             "derp_dialer": {"connect_timeout": "5s"},
             "wireguard_dialer": {"connect_timeout": "5s"}
@@ -4555,6 +4556,9 @@ mod tests {
             serde_json::json!({"type":"tailscale","derp_region":42,"derp_servers":["derp.fixture.invalid"]}),
             serde_json::json!({"type":"tailscale","derp_dialer":{"detour":"proxy"}}),
             serde_json::json!({"type":"tailscale","derp_dialer":{},"disable_control_derp_servers":true}),
+            serde_json::json!({"type":"tailscale","derp_dialer":{"unknown":true}}),
+            serde_json::json!({"type":"tailscale","derp_servers":[{"server":"derp.fixture.invalid","tls":{"unknown":true}}]}),
+            serde_json::json!({"type":"tailscale","wireguard_dialer":{"connect_timeout":true}}),
             serde_json::json!({"type":"tailscale","wireguard_dialer":{"detour":"proxy"},"listen_port":41641}),
         ] {
             assert!(
