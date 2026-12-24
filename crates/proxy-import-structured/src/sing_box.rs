@@ -11271,7 +11271,7 @@ fn valid_singbox_outbound_dependency_graph(
             && let Some(references) = outbound.get("outbounds").and_then(Value::as_array)
         {
             for reference in references {
-                if !valid_singbox_outbound_reference_parameters(reference, version, outbounds, endpoints) {
+                if !valid_singbox_outbound_reference_parameters(reference, version, endpoints) {
                     return false;
                 }
                 let Some(reference) = singbox_outbound_reference_tag(reference, version) else {
@@ -11289,7 +11289,7 @@ fn valid_singbox_outbound_dependency_graph(
                 | "hysteria" | "hysteria2" | "tuic" | "tailcat" | "tor"
         ) && let Some(detour) = outbound.get("detour")
         {
-            if !valid_singbox_outbound_reference_parameters(detour, version, outbounds, endpoints) {
+            if !valid_singbox_outbound_reference_parameters(detour, version, endpoints) {
                 return false;
             }
             let Some(detour_tag) = singbox_outbound_reference_tag(detour, version) else {
