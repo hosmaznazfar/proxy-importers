@@ -1124,9 +1124,20 @@ Primary references: [v1.14.11 endpoint registry](https://github.com/SagerNet/sin
 
 **SB-4 maintainer verification — CLOSED (2026-12-24):** the maintainer confirms the complete check set passed after commit `b25d5b13723f94ee329619bce29cdc04655f741c`: `cargo fmt --all -- --check`, `cargo test -p proxy-import-structured --all-features -q`, `cargo test --workspace --all-targets --all-features -q`, and `cargo clippy --workspace --all-targets --all-features -- -D warnings`. SB-4.1 through SB-4.6 are maintainer-verified on stable sing-box v1.14.11 and prerelease v1.15.0-beta.5. The phase covers the exact endpoint registry/envelope, existing endpoint differential, IKEv2, SSTP and MASQUE client/server schemas, and cross-endpoint dependency/reference graph. Endpoint records remain archived profile data and are not activated or flattened into standalone nodes. Native exact-binary sing-box validation remains a separate SB-7 requirement.
 
-## sing-box services, certificate providers and shared root services — SB-5 (sub-phase plan defined; implementation not started)
+## sing-box services, certificate providers and shared root services — SB-5 (SB-5.1–SB-5.4 implemented; maintainer verification pending)
 
-Both pinned `include/registry.go` files register the same high-level service families at the current pins: API, Resolved and SSM API; build-dependent QUIC, DERP, OOM-killer and USB/IP services; and removed CCM/OCM stubs. Both also register ACME, Tailscale and Cloudflare Origin CA certificate providers. This is an initial registry inventory, not a substitute for the per-tag audit in SB-5.1. Optional build stubs retain typed schema registration while failing at runtime; importer admission must follow the registered option schema and report build availability separately.
+The exact per-tag registry and option-source comparison is complete for SB-5.1–SB-5.4. Both pinned registries include API, Resolved, SSM API, Hysteria Realm, DERP, OOM-killer, USB/IP server/client, and removed CCM/OCM stubs; certificate providers are ACME, Tailscale and Cloudflare Origin CA. Optional build/platform stubs retain typed schema registration, so schema admission remains independent of whether a particular binary can instantiate the service/provider.
+
+**Implementation checkpoint — SB-5.1 through SB-5.4 source/diff-audited; maintainer verification pending (2026-12-24):**
+
+| Sub-phase | Implemented and audited coverage | Current status |
+|---|---|---|
+| **SB-5.1** | Exact service/provider registry inventory across both pinned tags; real versus build/platform stub registrations; removed CCM/OCM rejection; shared type/tag envelope and duplicate/unknown-type fixtures. | Implemented; maintainer tests pending. |
+| **SB-5.2** | Strict API, Resolved, SSM API, Hysteria Realm, DERP, OOM-killer and USB/IP client/server schemas; nested dashboard/TLS/HTTP2/HTTP-client options; required SSM mappings/Hysteria users/DERP TLS and config path; OOM interval constraints; USB/IP provider/device forms. Beta-only DERP fields gated. | Implemented; maintainer tests pending. |
+| **SB-5.3** | ACME provider, ZeroSSL account/email condition, supported key types, DNS-01 AliDNS/Cloudflare/acme-dns variants, duration bounds and HTTP-client options. | Implemented; maintainer tests pending. |
+| **SB-5.4** | Tailscale endpoint requirement and inline option shape; Cloudflare Origin CA domain, credential exclusivity, request type, validity and HTTP-client options. | Implemented; maintainer tests pending. |
+
+SSM API inbound references, Tailscale endpoint tag resolution and broader provider/client reference closure remain scheduled for SB-5.7. SB-5.5–SB-5.7 have not started. No service is instantiated, no HTTP/provider request is made, no certificate is issued, and no host filesystem or network state is changed.
 
 | Sub-phase | Planned coverage | Acceptance boundary |
 |---|---|---|
