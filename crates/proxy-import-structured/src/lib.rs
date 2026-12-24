@@ -5355,6 +5355,26 @@ mod tests {
             &missing_endpoint_provider_http_client,
             beta
         ));
+
+        let preferred_beta_server_endpoint = serde_json::json!({
+            "endpoints": [{"type": "masque-server", "tag": "masque-server"}],
+            "outbounds": [{"type": "direct", "tag": "direct"}],
+            "route": {
+                "rules": [{
+                    "domain": "example.org",
+                    "preferred_by": "masque-server",
+                    "outbound": "direct"
+                }]
+            }
+        });
+        assert!(sing_box::valid_singbox_profile_references_for_import(
+            &preferred_beta_server_endpoint,
+            beta
+        ));
+        assert!(!sing_box::valid_singbox_profile_references_for_import(
+            &preferred_beta_server_endpoint,
+            stable
+        ));
     }
 
     #[cfg(feature = "sing-box-1-15")]
