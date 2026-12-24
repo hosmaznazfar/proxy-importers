@@ -19021,6 +19021,14 @@ mod singbox_tls_schema_tests {
             Some(&serde_json::json!({"enabled":true,"certificate_provider":{"type":"tailscale"}})),
             v14
         ));
+
+        assert!(!valid_singbox_inbound_tls(
+            Some(&serde_json::json!({
+                "enabled":true,
+                "certificate_provider":{"type":"acme","tag":"not-inline","domain":"example.org"}
+            })),
+            v14
+        ));
         assert!(!valid_singbox_inbound_tls(
             Some(&serde_json::json!({
                 "enabled":true,
