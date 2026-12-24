@@ -15839,7 +15839,7 @@ fn valid_singbox_debug_options(value: &Value) -> bool {
             .all(|key| {
                 value
                     .get(*key)
-                    .is_none_or(|number| number.as_i64().is_some())
+                    .is_none_or(|number| number.is_null() || number.as_i64().is_some())
             })
         && optional_bool(value.get("panic_on_fault"))
         && optional_string(value.get("trace_back"))
@@ -18761,6 +18761,18 @@ mod singbox_tls_schema_tests {
         ));
         assert!(!valid_singbox_experimental_options(
             &serde_json::json!({"debug": {"memory_limit": "a lot"}}),
+            v14
+        ));
+        assert!(valid_singbox_experimental_options(
+            &serde_json::json!({
+                "debug": {
+                    "gc_percent": null,
+                    "max_stack": null,
+                    "max_threads": null,
+                    "memory_limit": null,
+                    "oom_killer": null
+                }
+            }),
             v14
         ));
         assert!(!valid_singbox_experimental_options(
