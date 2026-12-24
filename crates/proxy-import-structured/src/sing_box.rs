@@ -12327,7 +12327,7 @@ fn valid_singbox_http_client_options(value: Option<&Value>, version: SingBoxVers
             .any(|key| {
                 value
                     .get(*key)
-                    .is_some_and(|window| !window.is_string() && window.as_u64().is_none())
+                    .is_some_and(|window| !valid_singbox_memory_bytes(window))
             })
         || ["max_concurrent_streams", "initial_packet_size"]
             .iter()
