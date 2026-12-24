@@ -2715,11 +2715,16 @@ fn valid_singbox_ikev2_dn(value: &str) -> bool {
             return false;
         };
         let kind = kind.trim().to_ascii_uppercase();
-        let oid_valid = kind.split('.').count() >= 2
-            && kind.split('.').all(|component| {
+        let oid_components = kind.split('.').collect::<Vec<_>>();
+        let oid_valid = oid_components.len() >= 2
+            && oid_components.iter().all(|component| {
                 !component.is_empty()
                     && component.bytes().all(|byte| byte.is_ascii_digit())
                     && component.parse::<u32>().is_ok_and(|value| value <= 0x7fff_ffff)
+            })
+            && oid_components[0].parse::<u32>().is_ok_and(|first| first <= 2)
+            && oid_components[1].parse::<u32>().is_ok_and(|second| {
+                oid_components[0].parse::<u32>().is_ok_and(|first| first == 2 || second <= 39)
             });
         if !ATTRIBUTE_TYPES.contains(&kind.as_str()) && !oid_valid {
             return false;
@@ -3234,12 +3239,11 @@ fn valid_singbox_ikev2_server_users(
             || user
                 .get("password")
                 .and_then(Value::as_str)
-                .is_none_or(str::is_empty)
+                .is_none_or(|password| password.is_empty())
     }) {
         return false;
     }
     valid_singbox_openvpn_server_user_address_pools(Some(users_value), addresses)
-        && valid_singbox_ikev2_server_address_pool_usable(addresses, Some(users_value))
 }
 
 fn valid_singbox_ikev2_server_eap_tls(value: &Value) -> bool {
