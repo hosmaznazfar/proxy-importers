@@ -1157,3 +1157,6 @@ The final source/diff pass includes DERP string/object/array verification URLs, 
 
 **Upstream audit anchors:** [configuration root index](https://sing-box.sagernet.org/configuration/), [certificate provider overview](https://sing-box.sagernet.org/en/docs/configuration/shared/certificate-provider/), [NTP options](https://sing-box.sagernet.org/en/docs/configuration/ntp/), [v1.14.11 registry](https://github.com/SagerNet/sing-box/blob/v1.14.11/include/registry.go), [v1.15.0-beta.5 registry](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/include/registry.go), and exact-tag option sources `option/service.go`, `option/certificate_provider.go`, `option/acme.go`, `option/origin_ca.go`, `option/http.go`, `option/netns.go`, `option/ntp.go` and `option/certificate.go`.
 
+
+
+**SB-5 regression-fixture correction (2026-12-24):** corrected two HTTP/3 negative fixtures that had incorrectly rejected valid embedded HTTP/2 options, made the SSM API service fixture reference a declared managed Shadowsocks inbound, and removed the HTTP-client reference helper's Clippy argument-count warning through a context struct. Commits: `6386880`, `6ef220e`, `b8aebbc`. Maintainer-local stable/beta and workspace verification remains pending.
