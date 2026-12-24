@@ -1086,21 +1086,7 @@ Primary references: [WireGuard endpoint](https://sing-box.sagernet.org/configura
 Primary references: [SSTP client docs](https://sing-box.sagernet.org/en/docs/configuration/endpoint/sstp-client/), [SSTP server docs](https://sing-box.sagernet.org/en/docs/configuration/endpoint/sstp-server/), [beta5 SSTP options](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/option/sstp.go), [beta5 SSTP client constructor](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/protocol/sstp/client.go), [beta5 SSTP server constructor](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/protocol/sstp/server.go), and [beta5 endpoint registry](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/include/registry.go).
 
 
-### Endpoint reference graph and regression closure — SB-4.6 (implementation/source audit complete; maintainer verification pending)
 
-The final graph pass compares the exact stable/beta endpoint option structs and constructor interfaces rather than treating every endpoint `detour` as an outbound reference.
-
-- Client endpoint `DialerOptions.detour` resolves to an outbound or endpoint tag. OpenVPN, IKEv2, SSTP and MASQUE server `ListenOptions.detour` resolves to an inbound tag; it is deliberately excluded from the outbound dependency graph.
-- Endpoint-level and nested Tailscale DERP/WireGuard dialers resolve detours, DNS `domain_resolver` tags and network namespace tags. Nested detours participate in cycle detection with endpoint and outbound/group dependencies.
-- IKEv2 server direct certificate-provider references and inline provider HTTP-client references resolve against root registries. SSTP/MASQUE TLS certificate-provider references resolve in both shared-tag and inline-provider forms.
-- Existing graph checks cover DNS endpoint-backed transports (Tailscale, OpenConnect, OpenVPN, IKEv2 and SSTP) with exact endpoint-type matching; route final/action/group references; stable/beta `preferred_by` support; parameterized WireGuard peer and Tailscale exit-node references; duplicate endpoint tags and endpoint/outbound tag collisions.
-- Regression fixtures cover all four listener endpoint detour families, endpoint-to-endpoint cycles, nested Tailscale cycles, endpoint/nested resolver and namespace references, certificate-provider/HTTP-client references, and beta-only server endpoint `preferred_by`.
-
-Endpoint records remain archived as original source profile objects and are not flattened into `ProxyNode` or activated. No endpoint construction, VPN/TUN startup, certificate reads/issuance, remote authentication, listener/device creation or host networking mutation occurs during import.
-
-Primary references: [v1.14.11 endpoint registry](https://github.com/SagerNet/sing-box/blob/v1.14.11/include/registry.go), [beta5 endpoint registry](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/include/registry.go), [beta5 DialerOptions and ListenOptions](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/option/endpoint.go), [beta5 certificate-provider references](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/option/certificate_provider.go), [beta5 SSTP TLS material precedence](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/common/tls/std_client.go), [beta5 MASQUE route construction](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/protocol/masque/server.go), and [beta5 MASQUE address pool](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/transport/masque/pool.go).
-
-**Regression commits:** `2b87ac2`, `7f6fb72`, `8f488e8`, `06bb1c9`, `27f7b09`, `f8e3122`, and `aa5feb3` (endpoint listener/dialer graph and references); `b9002e9` and `5917f27` (MASQUE per-user route semantics); `1d9928c`, `38c991b`, `08b12e1` and `a14e378` (SSTP Listable and inline/path precedence).
 
 ### MASQUE endpoint schemas — SB-4.5 (implementation/source audit complete; maintainer verification pending)
 
@@ -1118,3 +1104,20 @@ Primary references: [v1.14.11 endpoint registry](https://github.com/SagerNet/sin
 **Regression commits:** `625e36f` (validators), `8ffcfd8` (endpoint dispatch), `ce76ba2` (positive/negative fixtures), `b2af5fd` (archived endpoint fixture), `65a4895` (client fallback/Host constraints), `c35e930` and `d563aad` (URI-template validation), `17b963b` and `fa527bb` (URI/version regression coverage), `bc96e5a` (pool edge cases), `25d9c41` (token/path style correction).
 
 Primary references: [MASQUE client docs](https://sing-box.sagernet.org/en/docs/configuration/endpoint/masque-client/), [MASQUE server docs](https://sing-box.sagernet.org/en/docs/configuration/endpoint/masque-server/), [HTTP2 fields](https://sing-box.sagernet.org/en/docs/configuration/shared/http2/), [QUIC fields](https://sing-box.sagernet.org/en/docs/configuration/shared/quic/), [beta5 changelog](https://sing-box.sagernet.org/en/docs/changelog/), [beta5 MASQUE options](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/option/masque.go), [beta5 endpoint registry](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/include/registry.go), and [RFC 9484](https://www.rfc-editor.org/rfc/rfc9484.html).
+
+
+### Endpoint reference graph and regression closure — SB-4.6 (implementation/source audit complete; maintainer verification pending)
+
+The final graph pass compares the exact stable/beta endpoint option structs and constructor interfaces rather than treating every endpoint `detour` as an outbound reference.
+
+- Client endpoint `DialerOptions.detour` resolves to an outbound or endpoint tag. OpenVPN, IKEv2, SSTP and MASQUE server `ListenOptions.detour` resolves to an inbound tag; it is deliberately excluded from the outbound dependency graph.
+- Endpoint-level and nested Tailscale DERP/WireGuard dialers resolve detours, DNS `domain_resolver` tags and network namespace tags. Nested detours participate in cycle detection with endpoint and outbound/group dependencies.
+- IKEv2 server direct certificate-provider references and inline provider HTTP-client references resolve against root registries. SSTP/MASQUE TLS certificate-provider references resolve in both shared-tag and inline-provider forms.
+- Existing graph checks cover DNS endpoint-backed transports (Tailscale, OpenConnect, OpenVPN, IKEv2 and SSTP) with exact endpoint-type matching; route final/action/group references; stable/beta `preferred_by` support; parameterized WireGuard peer and Tailscale exit-node references; duplicate endpoint tags and endpoint/outbound tag collisions.
+- Regression fixtures cover all four listener endpoint detour families, endpoint-to-endpoint cycles, nested Tailscale cycles, endpoint/nested resolver and namespace references, certificate-provider/HTTP-client references, and beta-only server endpoint `preferred_by`.
+
+Endpoint records remain archived as original source profile objects and are not flattened into `ProxyNode` or activated. No endpoint construction, VPN/TUN startup, certificate reads/issuance, remote authentication, listener/device creation or host networking mutation occurs during import.
+
+Primary references: [v1.14.11 endpoint registry](https://github.com/SagerNet/sing-box/blob/v1.14.11/include/registry.go), [beta5 endpoint registry](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/include/registry.go), [beta5 endpoint registry envelope](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/option/endpoint.go), [DialerOptions](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/option/outbound.go), and [ListenOptions](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/option/inbound.go), [beta5 certificate-provider references](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/option/certificate_provider.go), [beta5 SSTP TLS material precedence](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/common/tls/std_client.go), [beta5 MASQUE route construction](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/protocol/masque/server.go), and [beta5 MASQUE address pool](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/transport/masque/pool.go).
+
+**Regression commits:** `2b87ac2`, `7f6fb72`, `8f488e8`, `06bb1c9`, `27f7b09`, `f8e3122`, and `aa5feb3` (endpoint listener/dialer graph and references); `b9002e9` and `5917f27` (MASQUE per-user route semantics); `1d9928c`, `38c991b`, `08b12e1` and `a14e378` (SSTP Listable and inline/path precedence).
