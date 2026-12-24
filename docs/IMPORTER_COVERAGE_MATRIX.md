@@ -1166,7 +1166,7 @@ The final source/diff pass includes DERP string/object/array verification URLs, 
 
 | Sub-phase | Planned coverage | Current implementation / acceptance |
 |---|---|---|
-| **SB-6.1** | Route root, GeoIP/Geosite, defaults, resolver, HTTP client, network/mark/duration fields and root reference shapes. | Implemented and maintainer-verified on both pinned schema tracks; route.final and GeoIP/Geosite download_detour use stable strings versus beta OutboundReference objects. |
+| **SB-6.1** | Route root, GeoIP/Geosite, defaults, resolver, HTTP client, network/mark/duration fields and root reference shapes. | Implemented and maintainer-verified on both pinned schema tracks; route.final and GeoIP/Geosite download_detour accept strings on both tracks; beta additionally accepts OutboundReference objects. |
 | **SB-6.2** | Default/logical route rules, nested match-only rules, strict discriminators, action composition and recursion/resource limits. | Implemented and maintainer-verified; nested match-only rules and action composition have strict versioned allowlists. |
 | **SB-6.3** | Route matcher fields, stable/beta CIDR and protocol differences, interface maps, ports/ranges, domain constraints and regex boundary. | Implemented and maintainer-verified; Go RE2 compilation remains native-only. |
 | **SB-6.4** | Route, bypass, route-options, reject, hijack-dns, sniff and resolve actions; action-specific fields and constructor constraints. | Implemented and maintainer-verified; TLS spoof dependency and version-specific action fields have regressions. |
