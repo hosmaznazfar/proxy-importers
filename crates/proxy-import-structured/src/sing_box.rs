@@ -8609,9 +8609,7 @@ fn valid_singbox_hop_intervals(
     interval: Option<&Value>,
     interval_max: Option<&Value>,
 ) -> bool {
-    if !valid_nonnegative_go_duration(interval)
-        || !valid_nonnegative_go_duration(interval_max)
-    {
+    if !valid_go_duration(interval) || !valid_go_duration(interval_max) {
         return false;
     }
     let Some(interval) = singbox_go_duration_nanos(interval) else {
@@ -8620,11 +8618,15 @@ fn valid_singbox_hop_intervals(
     let Some(interval_max) = singbox_go_duration_nanos(interval_max) else {
         return false;
     };
-    // The upstream option structs accept these durations even when no
-    // port range is configured; the QUIC client simply has no hop schedule
-    // to apply. Preserve the values instead of rejecting an otherwise valid
-    // profile for an inactive setting.
-    if !has_ports || (interval == 0.0 && interval_max == 0.0) {
+    // Without a port range the client has no hop schedule to apply, so
+    // syntactically valid values are inert and retained as source options.
+    if !has_ports {
+        return true;
+    }
+    if interval < 0.0 || interval_max < 0.0 {
+        return false;
+    }
+    if interval == 0.0 && interval_max == 0.0 {
         return true;
     }
     interval >= 5_000_000_000.0
@@ -17044,6 +17046,11 @@ mod singbox_tls_schema_tests {
             "hop_interval":"5s","up_mbps":1,"down_mbps":1,"tls":{"enabled":true}
         });
         assert!(valid_singbox_quic_proxy_outbound(&hysteria_inactive_hopping, v14));
+        let hysteria_inactive_negative_hopping = serde_json::json!({
+            "type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,
+            "hop_interval":"-5s","up_mbps":1,"down_mbps":1,"tls":{"enabled":true}
+        });
+        assert!(valid_singbox_quic_proxy_outbound(&hysteria_inactive_negative_hopping, v14));
         let hysteria_bytes = serde_json::json!({
             "type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,
             "up":"2MBps","down":"1Mbps","auth_str":"fixture-auth",
@@ -17091,6 +17098,11 @@ mod singbox_tls_schema_tests {
             "hop_interval":"5s","hop_interval_max":"10s","tls":{"enabled":true}
         });
         assert!(valid_singbox_quic_proxy_outbound(&hysteria2_inactive_hopping, v14));
+        let hysteria2_inactive_negative_hopping = serde_json::json!({
+            "type":"hysteria2","server":"hysteria2.fixture.invalid","server_port":443,
+            "hop_interval":"-5s","hop_interval_max":"-10s","tls":{"enabled":true}
+        });
+        assert!(valid_singbox_quic_proxy_outbound(&hysteria2_inactive_negative_hopping, v14));
         let hysteria2_gecko = serde_json::json!({
             "type":"hysteria2","server":"hysteria2.fixture.invalid","server_port":443,
             "obfs":{"type":"gecko","password":"gecko-secret","min_packet_size":512,"max_packet_size":1200},
