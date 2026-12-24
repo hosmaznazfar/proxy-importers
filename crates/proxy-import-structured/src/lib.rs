@@ -1512,6 +1512,7 @@ mod tests {
             r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","udp_mapping":"symmetric"}]}"#,
             r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","udp_timeout":"not-a-duration"}]}"#,
             r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","gso":true}]}"#,
+            r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","on_demand":"invalid"}]}"#,
             r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","detour":"proxy","listen_port":51820}]}"#,
             r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","peers":[{"public_key":"bad","allowed_ips":["0.0.0.0/0"]}]}]}"#,
             r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","peers":[{"public_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","port":65536}] }]}"#,
@@ -1528,7 +1529,7 @@ mod tests {
             );
         }
 
-        let on_demand = r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","on_demand":"invalid"}]}"#;
+        let on_demand = r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","on_demand":true}]}"#;
         #[cfg(feature = "sing-box-1-14")]
         assert!(
             parse_profile_detailed_with_singbox_version(on_demand, SingBoxVersion::V1_14_10)
