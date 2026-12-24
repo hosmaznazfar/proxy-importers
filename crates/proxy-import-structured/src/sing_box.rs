@@ -860,7 +860,7 @@ fn singbox_openvpn_duration_is_active(value: Option<&Value>) -> bool {
     })
 }
 
-pub(super) fn valid_singbox_openvpn_client_endpoint(value: &Value) -> bool {
+pub(super) fn valid_singbox_openvpn_client_endpoint(value: &Value, version: SingBoxVersion) -> bool {
     let allowed = [
         "type",
         "tag",
@@ -948,7 +948,7 @@ pub(super) fn valid_singbox_openvpn_client_endpoint(value: &Value) -> bool {
     if !has_only_keys(value, &allowed)
         || value.get("type").and_then(Value::as_str) != Some("openvpn-client")
         || value.get("tag").is_some_and(|tag| !tag.is_string())
-        || !valid_singbox_dial_fields(value)
+        || !valid_singbox_dial_fields_for_version(value, version)
     {
         return false;
     }
@@ -2008,7 +2008,7 @@ fn valid_singbox_openvpn_server_push(value: &Value) -> bool {
         || !valid_go_duration(options.get("ping_restart")))
 }
 
-pub(super) fn valid_singbox_openvpn_server_endpoint(value: &Value) -> bool {
+pub(super) fn valid_singbox_openvpn_server_endpoint(value: &Value, version: SingBoxVersion) -> bool {
     let allowed = [
         "type",
         "tag",
@@ -2070,7 +2070,7 @@ pub(super) fn valid_singbox_openvpn_server_endpoint(value: &Value) -> bool {
     if !has_only_keys(value, &allowed)
         || value.get("type").and_then(Value::as_str) != Some("openvpn-server")
         || value.get("tag").is_some_and(|tag| !tag.is_string())
-        || !valid_singbox_dial_fields(value)
+        || !valid_singbox_dial_fields_for_version(value, version)
         || !optional_string(value.get("listen"))
         || value
             .get("listen_port")
@@ -2369,7 +2369,7 @@ pub(super) fn valid_singbox_openvpn_server_endpoint(value: &Value) -> bool {
     }
 }
 
-pub(super) fn valid_singbox_openconnect_endpoint(value: &Value) -> bool {
+pub(super) fn valid_singbox_openconnect_endpoint(value: &Value, version: SingBoxVersion) -> bool {
     let allowed = [
         "type",
         "tag",
@@ -2441,7 +2441,7 @@ pub(super) fn valid_singbox_openconnect_endpoint(value: &Value) -> bool {
     !(!has_only_keys(value, &allowed)
         || value.get("type").and_then(Value::as_str) != Some("openconnect")
         || value.get("tag").is_some_and(|tag| !tag.is_string())
-        || !valid_singbox_dial_fields(value)
+        || !valid_singbox_dial_fields_for_version(value, version)
         || [
             "name",
             "server",
@@ -2627,7 +2627,7 @@ pub(super) fn valid_singbox_openconnect_endpoint(value: &Value) -> bool {
             && value.get("compression_mode").and_then(Value::as_str) == Some("all")))
 }
 
-pub(super) fn valid_singbox_tailscale_endpoint(value: &Value) -> bool {
+pub(super) fn valid_singbox_tailscale_endpoint(value: &Value, version: SingBoxVersion) -> bool {
     let allowed = [
         "type",
         "tag",
@@ -2677,7 +2677,7 @@ pub(super) fn valid_singbox_tailscale_endpoint(value: &Value) -> bool {
     if !has_only_keys(value, &allowed)
         || value.get("type").and_then(Value::as_str) != Some("tailscale")
         || value.get("tag").is_some_and(|tag| !tag.is_string())
-        || !valid_singbox_dial_fields(value)
+        || !valid_singbox_dial_fields_for_version(value, version)
         || [
             "state_directory",
             "auth_key",
