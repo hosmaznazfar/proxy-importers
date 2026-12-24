@@ -8929,11 +8929,11 @@ fn valid_singbox_hysteria2_realm_outbound(value: Option<&Value>, version: SingBo
             )
         }
     };
-    let mapping_has_ignored_timing = !port_mapping_enabled
-        && (mapping_timeout.is_some_and(singbox_go_duration_is_nonzero)
-            || mapping_lifetime.is_some_and(singbox_go_duration_is_nonzero));
-    !(ip_version == 6 && port_mapping.is_some_and(|mapping| !mapping.is_null()))
-        && !mapping_has_ignored_timing
+    // The upstream outbound only forwards port-mapping settings when
+    // enabled; a disabled object (including its timeout/lifetime values) is
+    // inert and does not conflict with IPv6.
+    let _ = (mapping_timeout, mapping_lifetime);
+    !(ip_version == 6 && port_mapping_enabled)
 }
 
 fn valid_singbox_hysteria2_outbound(value: &Value, version: SingBoxVersion) -> bool {
@@ -16954,7 +16954,6 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"hysteria2","realm":{"server_url":"https://realm.fixture.invalid","realm_id":"realm","stun_servers":["invalid-stun"]},"tls":{"enabled":true}}),
             serde_json::json!({"type":"hysteria2","realm":{"server_url":"https://realm.fixture.invalid","realm_id":"realm","stun_servers":["stun.fixture.invalid:3478"],"ip_version":7},"tls":{"enabled":true}}),
             serde_json::json!({"type":"hysteria2","realm":{"server_url":"https://realm.fixture.invalid","realm_id":"realm","stun_servers":["stun.fixture.invalid:3478"],"ip_version":6,"port_mapping":{"enabled":true}},"tls":{"enabled":true}}),
-            serde_json::json!({"type":"hysteria2","realm":{"server_url":"https://realm.fixture.invalid","realm_id":"realm","stun_servers":["stun.fixture.invalid:3478"],"ip_version":6,"port_mapping":{"enabled":false}},"tls":{"enabled":true}}),
             serde_json::json!({"type":"hysteria2","realm":{"server_url":"https://realm.fixture.invalid","realm_id":"realm","stun_servers":["stun.fixture.invalid:3478"],"port_mapping":{"enabled":false,"timeout":"10s"}},"tls":{"enabled":true}}),
             serde_json::json!({"type":"hysteria2","realm":{"server_url":"https://realm.fixture.invalid","realm_id":"realm","stun_servers":["stun.fixture.invalid:3478"],"stun_domain_resolver":"local-dns"},"tls":{"enabled":true}}),
             serde_json::json!({"type":"hysteria2","realm":{"server_url":"https://realm.fixture.invalid","realm_id":"realm","stun_servers":["stun.fixture.invalid:3478"]},"tls":{"enabled":false}}),
@@ -16962,6 +16961,18 @@ mod singbox_tls_schema_tests {
             assert!(!valid_singbox_quic_proxy_outbound(&invalid, v15), "invalid Hysteria2 accepted: {invalid}");
         }
         assert!(valid_singbox_quic_proxy_outbound(&hysteria2_realm, v15));
+        let hysteria2_realm_ipv6_disabled_mapping = serde_json::json!({
+            "type":"hysteria2",
+            "realm":{
+                "server_url":"https://realm.fixture.invalid",
+                "realm_id":"fixture-realm",
+                "stun_servers":["stun.fixture.invalid:3478"],
+                "ip_version":6,
+                "port_mapping":{"enabled":false,"timeout":"10s","lifetime":"10m"}
+            },
+            "tls":{"enabled":true}
+        });
+        assert!(valid_singbox_quic_proxy_outbound(&hysteria2_realm_ipv6_disabled_mapping, v14));
 
         let tuic = serde_json::json!({
             "type":"tuic","server":"tuic.fixture.invalid","server_port":443,
