@@ -13966,6 +13966,27 @@ pub(super) fn valid_singbox_profile_references_for_import(
         }
     }
 
+    let mut network_namespace_tags = std::collections::HashSet::<String>::new();
+    if let Some(namespaces) = root.get("network_namespaces")
+        && !namespaces.is_null()
+    {
+        let Some(namespaces) = namespaces.as_array() else {
+            return false;
+        };
+        for namespace in namespaces {
+            let Some(tag) = namespace
+                .get("tag")
+                .and_then(Value::as_str)
+                .filter(|tag| !tag.is_empty())
+            else {
+                return false;
+            };
+            if !network_namespace_tags.insert(tag.to_owned()) {
+                return false;
+            }
+        }
+    }
+
     let mut endpoint_types = std::collections::HashMap::<String, String>::new();
     if let Some(endpoints) = root.get("endpoints").and_then(Value::as_array) {
         for endpoint in endpoints {
@@ -14512,26 +14533,7 @@ pub(super) fn valid_singbox_profile_references_for_import(
         }
     }
 
-    let mut network_namespace_tags = std::collections::HashSet::<String>::new();
-    if let Some(namespaces) = root.get("network_namespaces")
-        && !namespaces.is_null()
-    {
-        let Some(namespaces) = namespaces.as_array() else {
-            return false;
-        };
-        for namespace in namespaces {
-            let Some(tag) = namespace
-                .get("tag")
-                .and_then(Value::as_str)
-                .filter(|tag| !tag.is_empty())
-            else {
-                return false;
-            };
-            if !network_namespace_tags.insert(tag.to_owned()) {
-                return false;
-            }
-        }
-    }
+
     if let Some(outbounds) = root.get("outbounds").and_then(Value::as_array) {
         for outbound in outbounds {
             let kind = outbound.get("type").and_then(Value::as_str).unwrap_or("");
