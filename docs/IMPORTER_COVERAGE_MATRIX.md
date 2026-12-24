@@ -1175,4 +1175,4 @@ The final source/diff pass includes DERP string/object/array verification URLs, 
 | **SB-6.7** | Experimental cache-file, Clash API, V2Ray API and debug schemas. | Existing root schemas require the dedicated planned audit. |
 | **SB-6.8** | Both-version final field inventory, fixture reconciliation and closure. | Not started. |
 
-Implementation commits for SB-6.1–SB-6.4: d8aee97, 6594b30, e960ef8, 82933b9. No maintainer verification is claimed yet.
+Implementation commits for SB-6.1–SB-6.4: d8aee97, 6594b30, e960ef8, 82933b9, 71d3428, a65afd5. No maintainer verification is claimed yet.
