@@ -460,8 +460,8 @@ Save these independent negative fixtures:
 Create the two local source files required by the multi-tag positive fixture:
 
 ```fish
-printf '%s\\n' '{"version":1,"rules":[{"domain_suffix":["example.org"]}]}' > /tmp/sing-box-rule-set-one.json
-printf '%s\\n' '{"version":1,"rules":[{"domain_suffix":["example.org"]}]}' > /tmp/sing-box-rule-set-two.json
+printf '%s\n' '{"version":1,"rules":[{"domain_suffix":["example.org"]}]}' > /tmp/sing-box-rule-set-one.json
+printf '%s\n' '{"version":1,"rules":[{"domain_suffix":["example.org"]}]}' > /tmp/sing-box-rule-set-two.json
 ```
 
 Run with both exact binaries:
