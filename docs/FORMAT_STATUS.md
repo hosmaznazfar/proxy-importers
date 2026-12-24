@@ -1129,7 +1129,7 @@ The latest maintainer run reported 140/145 tests passing and Clippy clean. Commi
 
 ## sing-box SB-5 progress checkpoint — SB-5.1 through SB-5.4 implemented (2026-12-24; maintainer verification pending)
 
-SB-5 remains divided into seven sub-phases. SB-5.1 through SB-5.4 are now implemented and source/diff-audited; SB-5.5 shared HTTP-client registry, SB-5.6 root certificate/NTP/network-namespace differential closure, and SB-5.7 cross-section reference closure have not started.
+SB-5 remains divided into seven sub-phases. SB-5.1 through SB-5.4 are implemented and source/diff-audited. The maintainer's two focused regression tests for root-section archival and the service registry now pass after the DERP TLS fixture and stable/beta field-gate corrections; the full stable/beta, workspace, formatting and Clippy check set remains pending. SB-5.5 shared HTTP-client registry, SB-5.6 root certificate/NTP/network-namespace differential closure, and SB-5.7 cross-section reference closure have not started.
 
 **SB-5.1 registry differential:** both pinned service registries admit API, Resolved, SSM API, Hysteria Realm, DERP, OOM-killer, USB/IP server and USB/IP client. Removed CCM/OCM stubs remain rejected. Both certificate-provider registries admit ACME, Tailscale and Cloudflare Origin CA. QUIC, Tailscale/DERP, USB/IP and ACME have build-tag stub implementations that preserve typed registration; Resolved also has a platform-specific stub. OOM-killer and Origin CA do not depend on those optional feature stubs.
 
