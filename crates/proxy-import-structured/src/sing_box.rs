@@ -15351,11 +15351,11 @@ fn valid_singbox_service_users(value: Option<&Value>) -> bool {
 
 fn valid_singbox_derp_verify_url(value: &Value, version: SingBoxVersion) -> bool {
     if let Some(url) = value.as_str() {
-        return !url.trim().is_empty() && url.starts_with("https://");
+        return !url.trim().is_empty();
     }
     let Some(object) = value.as_object() else { return false; };
     let Some(url) = object.get("url").and_then(Value::as_str) else { return false; };
-    if url.trim().is_empty() || !url.starts_with("https://") { return false; }
+    if url.trim().is_empty() { return false; }
     let mut client = Value::Object(object.clone());
     client.as_object_mut().unwrap().remove("url");
     valid_singbox_http_client_options(Some(&client), version)
@@ -15363,7 +15363,7 @@ fn valid_singbox_derp_verify_url(value: &Value, version: SingBoxVersion) -> bool
 
 fn valid_singbox_derp_mesh(value: &Value, version: SingBoxVersion) -> bool {
     has_only_keys(value, &[
-        "server", "server_port", "host", "stun_port", "tls", "detour", "bind_interface", "routing_mark",
+        "server", "server_port", "host", "tls", "detour", "bind_interface", "routing_mark",
         "protect_path", "netns", "inet4_bind_address", "inet6_bind_address",
         "bind_address_no_port", "reuse_addr", "tcp_fast_open", "tcp_multi_path",
         "disable_tcp_keep_alive", "udp_fragment", "connect_timeout", "tcp_keep_alive",
@@ -15373,7 +15373,6 @@ fn valid_singbox_derp_mesh(value: &Value, version: SingBoxVersion) -> bool {
         && value.get("server").and_then(Value::as_str).is_some_and(|server| valid_singbox_server(server))
         && value.get("server_port").is_none_or(|port| port.is_null() || port.as_u64().is_some_and(|port| port <= u16::MAX as u64))
         && optional_string(value.get("host"))
-        && value.get("stun_port").is_none_or(|port| port.is_null() || port.as_u64().is_some_and(|port| port <= u16::MAX as u64))
         && valid_singbox_outbound_tls(value.get("tls"), version)
         && valid_singbox_dial_fields_for_version(value, version)
 }
@@ -15392,7 +15391,9 @@ fn valid_singbox_derp_service(value: &Value, version: SingBoxVersion) -> bool {
     has_only_keys(value, &allowed)
         && valid_singbox_service_listen_fields(value, version)
         && valid_singbox_service_tls(value, version)
-        && ["config_path", "home", "mesh_psk", "mesh_psk_file"].iter().all(|key| optional_string(value.get(*key)))
+        && value.get("config_path").and_then(Value::as_str).is_some_and(|path| !path.trim().is_empty())
+        && ["home", "mesh_psk", "mesh_psk_file"].iter().all(|key| optional_string(value.get(*key)))
+        && value.get("tls").and_then(|tls| tls.get("enabled")).and_then(Value::as_bool) == Some(true)
         && ["verify_client_endpoint", "verify_client_inbound", "verify_client_key"].iter().all(|key| {
             (version == SingBoxVersion::V1_15_0Beta4 || !matches!(*key, "verify_client_inbound" | "verify_client_key"))
                 && valid_singbox_listable_strings(value.get(*key))
@@ -15409,14 +15410,19 @@ fn valid_singbox_derp_service(value: &Value, version: SingBoxVersion) -> bool {
             Value::Null => true,
             _ => valid_singbox_derp_mesh(meshes, version),
         })
-        && value.get("stun").is_none_or(|stun| {
-            has_only_keys(stun, &[
-                "enabled", "listen", "listen_port", "bind_interface", "routing_mark", "reuse_addr",
-                "netns", "disable_tcp_keep_alive", "tcp_keep_alive", "tcp_keep_alive_interval",
-                "tcp_fast_open", "tcp_multi_path", "udp_fragment", "udp_timeout", "detour",
-            ])
-                && optional_bool(stun.get("enabled"))
-                && valid_singbox_listen_options(stun)
+        && value.get("stun").is_none_or(|stun| match stun {
+            Value::Number(port) => port.as_u64().is_some_and(|port| port <= u16::MAX as u64),
+            Value::Object(_) => {
+                has_only_keys(stun, &[
+                    "enabled", "listen", "listen_port", "bind_interface", "routing_mark", "reuse_addr",
+                    "netns", "disable_tcp_keep_alive", "tcp_keep_alive", "tcp_keep_alive_interval",
+                    "tcp_fast_open", "tcp_multi_path", "udp_fragment", "udp_timeout", "detour",
+                ])
+                    && optional_bool(stun.get("enabled"))
+                    && valid_singbox_listen_options(stun)
+            }
+            Value::Null => true,
+            _ => false,
         })
 }
 
@@ -15429,9 +15435,7 @@ fn valid_singbox_usbip_devices(value: Option<&Value>) -> bool {
                 && ["vendor_id", "product_id"].iter().all(|key| {
                     device.get(*key).is_none_or(|id| id.is_null() || id.as_u64().is_some_and(|id| id <= u16::MAX as u64))
                 })
-                && ["bus_id", "vendor_id", "product_id", "serial"].iter().any(|key| {
-                    device.get(*key).is_some_and(|field| !field.is_null() && field.as_str().is_none_or(|s| !s.is_empty()))
-                })
+
         })
     }))
 }
@@ -15501,12 +15505,17 @@ pub(super) fn valid_singbox_service(value: &Value, version: SingBoxVersion) -> b
             && ["memory_limit", "safety_margin"].iter().all(|key| value.get(*key).is_none_or(valid_singbox_memory_bytes))
             && valid_nonnegative_go_duration(value.get("min_interval"))
             && valid_nonnegative_go_duration(value.get("max_interval"))
-            && value.get("min_interval").zip(value.get("max_interval")).is_none_or(|(min, max)| {
-                match (singbox_go_duration_nanos(Some(min)), singbox_go_duration_nanos(Some(max))) {
-                    (Some(min), Some(max)) => max == 0.0 || min <= max,
-                    _ => true,
-                }
-            }),
+            && {
+                let min = value.get("min_interval")
+                    .and_then(|interval| singbox_go_duration_nanos(Some(interval)))
+                    .filter(|interval| *interval > 0.0)
+                    .unwrap_or(100_000_000.0);
+                let max = value.get("max_interval")
+                    .and_then(|interval| singbox_go_duration_nanos(Some(interval)))
+                    .filter(|interval| *interval > 0.0)
+                    .unwrap_or(10_000_000_000.0);
+                max >= min
+            },
         "usbip-server" => {
             let mut allowed = vec!["type", "tag", "provider", "devices"];
             allowed.extend(listen_keys);
