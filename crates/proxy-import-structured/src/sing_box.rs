@@ -3211,7 +3211,7 @@ pub(super) fn valid_singbox_ikev2_server_udp_timeout(value: Option<&Value>) -> b
     })
 }
 
-fn valid_singbox_ikev2_server_endpoint(
+pub(super) fn valid_singbox_ikev2_server_endpoint(
     value: &Value,
     version: SingBoxVersion,
 ) -> bool {
