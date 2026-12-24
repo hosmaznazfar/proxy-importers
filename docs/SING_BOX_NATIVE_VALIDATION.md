@@ -572,3 +572,93 @@ sing-box check -c /tmp/sing-box-route-tls-spoof-method-without-spoof-negative.js
 The first three are version boundaries: stable route.final and GeoIP/Geosite download_detour are strings, while beta5 uses OutboundReference and accepts the tag objects. Run those same fixtures with stable (expected failure) and beta5 (expected success). The fourth reaches the route action constructor and must fail on both versions because tlsspoof.ParseOptions rejects a spoof method without a spoof SNI. The TLS spoof fixture intentionally does not include a positive spoof case because runtime support is platform-dependent.
 
 Existing route matcher regex fixtures above remain required: Go RE2 compilation is native-only. Native check validates decoding/config construction, not connectivity or route behavior.
+
+
+## SB-6.5–SB-6.7 rule-set and experimental fixtures
+
+These complement the Rust positive/negative matrix. The importer itself never reads the local file or fetches a remote URL.
+
+Create a minimal source-format rule-set file (Fish-compatible):
+
+```fish
+printf '%s\n' '{"version":1,"rules":[{"domain_suffix":["example.invalid"]}]}' > /tmp/sing-box-route-rules.json
+```
+
+Save as `/tmp/sing-box-route-rule-set-local-positive.json`:
+
+```json
+{
+  "outbounds": [{"type":"direct","tag":"direct"}],
+  "route": {
+    "rule_set": [{
+      "type":"local",
+      "tag":"local-rules",
+      "path":"/tmp/sing-box-route-rules.json"
+    }]
+  }
+}
+```
+
+Run with both exact binaries. It should pass and confirms the local source rule-set file is parsed by the native implementation. It does not exercise remote downloads or prove that the importer reads files.
+
+Save as `/tmp/sing-box-experimental-cache-beta-positive.json`:
+
+```json
+{
+  "outbounds": [{"type":"direct","tag":"direct"}],
+  "experimental": {
+    "cache_file": {
+      "enabled": false,
+      "buffer_size": "2 KiB",
+      "flush_interval": "1d2h"
+    }
+  }
+}
+```
+
+Expected: beta5 accepts the beta-only BufferSize/FlushInterval fields; stable v1.14.11 rejects those unknown fields. The cache is disabled so this fixture does not create or mutate a cache file.
+
+Save as `/tmp/sing-box-experimental-debug-oom-negative.json`:
+
+```json
+{
+  "outbounds": [{"type":"direct","tag":"direct"}],
+  "experimental": {
+    "debug": {"oom_killer": false}
+  }
+}
+```
+
+Expected: both versions reject this removed legacy option because the option pointer is non-nil, even when its boolean value is false.
+
+Save as `/tmp/sing-box-experimental-clash-cache-negative.json`:
+
+```json
+{
+  "outbounds": [{"type":"direct","tag":"direct"}],
+  "experimental": {
+    "clash_api": {"store_mode": true}
+  }
+}
+```
+
+Expected: both versions reject the deprecated Clash API cache option during construction. This fixture must not be interpreted as a listener or API runtime test.
+
+Run:
+
+```fish
+sing-box check -c /tmp/sing-box-route-rule-set-local-positive.json
+sing-box check -c /tmp/sing-box-experimental-cache-beta-positive.json
+sing-box check -c /tmp/sing-box-experimental-debug-oom-negative.json
+sing-box check -c /tmp/sing-box-experimental-clash-cache-negative.json
+```
+
+The cache fixture must fail on stable and pass on beta5. The local rule-set fixture must pass on both. The debug and deprecated Clash API fixtures must fail on both. Record the exact version and exit status for each run.
+
+## OutboundReference compatibility note
+
+In beta5, `option/outbound_reference.go` defines `OutboundReference.UnmarshalJSON` to accept either a string tag or an object containing a required `tag`; beta object forms may also carry supported endpoint parameters. Therefore string references remain valid on both stable and beta tracks. Object forms are beta-only. This applies to route final/action targets, GeoIP/Geosite and remote RuleSet download detours, and Clash API external-UI download detours. The existing route-root object fixtures above verify that stable rejects object forms and beta accepts them; do not treat beta string references as negative cases.
+
+The SB-6 beta6 source overlay has the same relevant option and rule-set schema definitions as beta5. If beta6 is available locally, repeat the SB-6-specific beta-positive and common-negative fixtures with it as an additional compatibility check; do not substitute beta6 output for the pinned beta5 test record without recording the exact version.
+
+Remote RuleSet URL fetching, HTTP-client network behavior, cache-file writes, Clash/V2Ray API listener startup, route application and process-global debug effects are intentionally not exercised by these fixtures. Go RE2 regex compilation and the route-action TLS spoof constructor check remain the native-only checks described above.
