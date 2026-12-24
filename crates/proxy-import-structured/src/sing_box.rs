@@ -14299,6 +14299,109 @@ pub(super) fn valid_singbox_profile_references_for_import(
     }
     let mut outbound_reference_tags = outbound_tags.clone();
     outbound_reference_tags.extend(endpoint_types.keys().cloned());
+    let profile_endpoints = root
+        .get("endpoints")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[]);
+    let check_http_client = |client: Option<&Value>, allow_object_tag: bool| {
+        valid_singbox_http_client_reference(
+            client,
+            version,
+            &http_client_tags,
+            &network_namespace_tags,
+            &dns_server_tags,
+            &outbound_reference_tags,
+            profile_endpoints,
+            allow_object_tag,
+        )
+    };
+
+    // Resolve shared references and dialer dependencies for inline HTTP-client
+    // options in every consumer; top-level registry entries were validated
+    // separately as complete client definitions.
+    if let Some(providers) = root.get("certificate_providers").and_then(Value::as_array) {
+        for provider in providers {
+            if !check_http_client(provider.get("http_client"), false) {
+                return false;
+            }
+        }
+    }
+    if let Some(services) = root.get("services").and_then(Value::as_array) {
+        for service in services {
+            if service.get("type").and_then(Value::as_str) == Some("api")
+                && let Some(dashboard) = service.get("dashboard")
+                && !check_http_client(dashboard.get("http_client"), false)
+            {
+                return false;
+            }
+            if service.get("type").and_then(Value::as_str) == Some("derp")
+                && let Some(verify_urls) = service.get("verify_client_url")
+            {
+                let urls: Vec<&Value> = match verify_urls {
+                    Value::Array(items) => items.iter().collect(),
+                    other => vec![other],
+                };
+                for url in urls {
+                    if url.is_object() && !check_http_client(Some(url), true) {
+                        return false;
+                    }
+                }
+            }
+            if let Some(tls) = service.get("tls")
+                && let Some(provider) = tls.get("certificate_provider")
+                && !check_http_client(provider.get("http_client"), false)
+            {
+                return false;
+            }
+        }
+    }
+    for section in ["inbounds", "outbounds", "endpoints"] {
+        if let Some(items) = root.get(section).and_then(Value::as_array) {
+            for item in items {
+                if let Some(tls) = item.get("tls")
+                    && let Some(provider) = tls.get("certificate_provider")
+                    && !check_http_client(provider.get("http_client"), false)
+                {
+                    return false;
+                }
+                let kind = item.get("type").and_then(Value::as_str).unwrap_or("");
+                if kind == "tailcat"
+                    && !check_http_client(item.get("http_client"), false)
+                {
+                    return false;
+                }
+                if kind == "hysteria2"
+                    && let Some(realm) = item.get("realm")
+                {
+                    if !check_http_client(realm.get("http_client"), false) {
+                        return false;
+                    }
+                    if let Some(resolver) = realm.get("stun_domain_resolver") {
+                        let Some(tag) = singbox_domain_resolver_server(resolver) else {
+                            return false;
+                        };
+                        if !tag.is_empty() && !dns_server_tags.contains(tag) {
+                            return false;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if let Some(rule_sets) = root
+        .get("route")
+        .and_then(|route| route.get("rule_set"))
+        .and_then(Value::as_array)
+    {
+        for rule_set in rule_sets {
+            if rule_set.get("type").and_then(Value::as_str) == Some("remote")
+                && !check_http_client(rule_set.get("http_client"), false)
+            {
+                return false;
+            }
+        }
+    }
 
     // Shared root dialers use the same outbound/endpoint and DNS registries.
     if let Some(ntp) = root.get("ntp") {
