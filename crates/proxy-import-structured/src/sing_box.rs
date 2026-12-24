@@ -14154,6 +14154,22 @@ pub(super) fn valid_singbox_profile_references_for_import(
             {
                 return false;
             }
+            if kind == "derp"
+                && let Some(verify_urls) = service.get("verify_client_url")
+            {
+                let urls: Vec<&Value> = match verify_urls {
+                    Value::Array(items) => items.iter().collect(),
+                    other => vec![other],
+                };
+                for url in urls {
+                    if let Some(tag) = url.as_object().and_then(|object| object.get("tag")).and_then(Value::as_str)
+                        && !tag.is_empty()
+                        && !http_client_tags.contains(tag)
+                    {
+                        return false;
+                    }
+                }
+            }
         }
     }
     // SSM API routes are keyed by URL path and point to managed Shadowsocks
@@ -17445,6 +17461,31 @@ mod singbox_tls_schema_tests {
         });
         assert!(!valid_singbox_dns_profile_references(
             &missing_api_dashboard_http_client,
+            v14
+        ));
+
+        let derp_verify_http_client = serde_json::json!({
+            "http_clients":[{"tag":"derp-client","engine":"go"}],
+            "services":[{
+                "type":"derp","tag":"derp-service",
+                "verify_client_url":{
+                    "url":"https://verify.fixture.invalid/",
+                    "tag":"derp-client"
+                }
+            }]
+        });
+        assert!(valid_singbox_dns_profile_references(&derp_verify_http_client, v14));
+        let missing_derp_verify_http_client = serde_json::json!({
+            "services":[{
+                "type":"derp","tag":"derp-service",
+                "verify_client_url":[{
+                    "url":"https://verify.fixture.invalid/",
+                    "tag":"missing-client"
+                }]
+            }]
+        });
+        assert!(!valid_singbox_dns_profile_references(
+            &missing_derp_verify_http_client,
             v14
         ));
 
