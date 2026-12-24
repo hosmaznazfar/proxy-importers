@@ -17390,7 +17390,10 @@ mod singbox_tls_schema_tests {
 
         let root_dialer_references = serde_json::json!({
             "outbounds":[{"type":"direct","tag":"direct-out"}],
-            "dns":{"servers":[{"type":"local","tag":"local-dns"}]},
+            "dns":{"servers":[
+                {"type":"local","tag":"resolver-dns"},
+                {"type":"local","tag":"local-dns","netns":"ns","domain_resolver":{"server":"resolver-dns"}}
+            ]},
             "network_namespaces":[{"tag":"ns","path":"/run/netns/proxy"}],
             "ntp":{
                 "server":"time.fixture.invalid","detour":"direct-out",
@@ -17418,6 +17421,21 @@ mod singbox_tls_schema_tests {
         });
         assert!(!valid_singbox_dns_profile_references(
             &missing_http_client_resolver,
+            v14
+        ));
+
+        let missing_dns_namespace = serde_json::json!({
+            "dns":{"servers":[{"type":"local","tag":"dns","netns":"missing"}]}
+        });
+        assert!(!valid_singbox_dns_profile_references(&missing_dns_namespace, v14));
+        let missing_dns_domain_resolver = serde_json::json!({
+            "dns":{"servers":[{
+                "type":"local","tag":"dns",
+                "domain_resolver":{"server":"missing"}
+            }]}
+        });
+        assert!(!valid_singbox_dns_profile_references(
+            &missing_dns_domain_resolver,
             v14
         ));
         let service_listener_detour = serde_json::json!({
