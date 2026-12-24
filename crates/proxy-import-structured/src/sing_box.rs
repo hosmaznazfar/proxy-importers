@@ -18207,6 +18207,35 @@ mod singbox_tls_schema_tests {
         assert!(valid_singbox_dns_options(&parameterized_dns["dns"], beta));
         assert!(valid_singbox_dns_profile_references(&parameterized_dns, beta));
         assert!(!valid_singbox_dns_options(&parameterized_dns["dns"], stable));
+        let parameterized_reality_handshake = serde_json::json!({
+            "enabled":true,
+            "handshake":{
+                "server":"handshake.fixture.invalid","server_port":443,
+                "detour":{"tag":"wg","peer":"peer-b"}
+            }
+        });
+        assert!(valid_singbox_inbound_reality(
+            Some(&parameterized_reality_handshake),
+            true,
+            beta
+        ));
+        assert!(!valid_singbox_inbound_reality(
+            Some(&parameterized_reality_handshake),
+            true,
+            stable
+        ));
+        let reality_inbound_profile = serde_json::json!({
+            "endpoints":[wireguard.clone()],
+            "inbounds":[{
+                "type":"vless","tag":"in",
+                "tls":{
+                    "enabled":true,
+                    "reality":parameterized_reality_handshake
+                }
+            }]
+        });
+        assert!(valid_singbox_dns_profile_references(&reality_inbound_profile, beta));
+        assert!(!valid_singbox_dns_profile_references(&reality_inbound_profile, stable));
 
         let missing_peer = serde_json::json!({
             "endpoints":[wireguard.clone()],
