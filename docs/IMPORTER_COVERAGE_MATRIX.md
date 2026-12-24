@@ -950,7 +950,7 @@ This registry table is distinct from the shared model's protocol enum, other run
 **M14 verification:** maintainer reports the focused Mihomo tests, workspace all-target/all-feature tests, formatting, and warning-denied workspace Clippy passed after the final lint correction (2026-12-22). M14 is maintainer-verified; M15–M17 remain pending campaign verification.
 
 
-## sing-box outbound registry evidence — SB-3 (2026-12-23)
+## sing-box outbound registry evidence — SB-3 (maintainer-verified 2026-12-24)
 
 The outbound inventory below is derived from the exact pinned include/registry.go files and their build-tag helpers, not from protocol enum presence or documentation page availability. A registered schema may be a build stub and does not imply the running binary includes the implementation.
 
@@ -1038,3 +1038,12 @@ SB-3.4 is source/diff-audited. The maintainer has not yet run the local Rust ver
 
 
 **SB-3 verification correction (2026-12-24):** Beta WireGuard peer tags use the 1.15 tag-selection mode and may omit `allowed_ips`; stable 1.14 retains the required legacy allowed-IP list. Mixed peer modes remain invalid. Hysteria2 Realm STUN validation accepts bare hostnames (with the default port), so negative fixtures must use malformed host/port syntax rather than an ordinary hostname. These corrections are committed but await maintainer reruns.
+
+
+**SB-3 maintainer verification (2026-12-24):** the maintainer reports both pinned feature-track test suites, full workspace all-target/all-feature tests, formatting and warning-denied Clippy passed after commit `dadba4ba` corrected the WireGuard negative fixture. The fixture now uses an out-of-range peer port; omitting `allowed_ips` is valid in beta5's peer-tag selection mode. SB-3 is closed. Native validation remains deferred to SB-7.
+
+## sing-box endpoint registry evidence — SB-4 (active 2026-12-24)
+
+The official endpoint overview lists WireGuard, Tailscale, OpenConnect, OpenVPN client/server, IKEv2 client/server, SSTP client/server and MASQUE client/server. The stable/beta registration and build-tag availability must be verified independently from this documentation list. The existing importer has detailed validators for stable WireGuard, Tailscale, OpenConnect and OpenVPN client/server, but those earlier schemas do not establish 1.15 beta parity. SB-4 will re-audit those five schemas against both exact tags and add strict beta-only IKEv2, SSTP and MASQUE client/server schemas. All endpoint objects remain archived profile data; endpoint presence does not mean activation or a standalone ProxyNode mapping.
+
+Primary references: [official endpoint overview](https://sing-box.sagernet.org/configuration/endpoint/), [v1.14.11 endpoint registry](https://github.com/SagerNet/sing-box/blob/v1.14.11/include/registry.go), [v1.15.0-beta.5 endpoint registry](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/include/registry.go), and [v1.15.0-beta.5 changelog](https://sing-box.sagernet.org/en/docs/changelog/).
