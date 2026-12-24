@@ -1349,7 +1349,7 @@ fn valid_singbox_wireguard_peer(value: &Value, version: SingBoxVersion) -> bool 
     }
     match value.get("allowed_ips") {
         None => {}
-        Some(Value::Null) if version != SingBoxVersion::V1_15_0Beta4 => {}
+        Some(Value::Null) => {}
         Some(allowed_ips) => {
             let allowed_nonempty = match allowed_ips {
                 Value::String(prefix) => !prefix.is_empty(),
@@ -18103,6 +18103,12 @@ mod singbox_tls_schema_tests {
         });
         assert!(valid_singbox_wireguard_endpoint(&wireguard, beta));
         assert!(!valid_singbox_wireguard_endpoint(&wireguard, stable));
+        let null_allowed_ips = serde_json::json!({
+            "type":"wireguard","tag":"wg-null","private_key":key,
+            "address":["10.0.0.1/32"],
+            "peers":[{"tag":"peer-a","public_key":key,"allowed_ips":null}]
+        });
+        assert!(valid_singbox_wireguard_endpoint(&null_allowed_ips, beta));
         let legacy_wireguard = serde_json::json!({
             "type":"wireguard","tag":"wg-legacy","private_key":key,
             "address":["10.0.0.1/32"],
