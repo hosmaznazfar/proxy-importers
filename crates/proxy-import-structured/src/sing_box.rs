@@ -4287,15 +4287,12 @@ pub(super) fn valid_singbox_masque_client_endpoint(
         .and_then(Value::as_bool)
         == Some(true);
     let rotation_interval = value.get("connection_rotation_interval");
-    let rotation_interval_valid = rotation_interval.is_none_or(|interval| {
-        interval.is_null() || valid_go_duration(Some(interval))
-    });
+    let rotation_interval_valid = valid_go_duration(rotation_interval);
     let rotation_interval_compatible = resolved_version != 1
         || rotation_interval.is_none_or(|interval| {
-            interval.is_null()
-                || interval
-                    .as_str()
-                    .is_some_and(valid_go_duration_is_zero)
+            interval
+                .as_str()
+                .is_some_and(valid_go_duration_is_zero)
         });
     has_only_keys(value, &allowed)
         && value.get("type").and_then(Value::as_str) == Some("masque-client")
