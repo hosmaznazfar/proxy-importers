@@ -3254,7 +3254,15 @@ fn valid_singbox_ikev2_server_eap_tls(value: &Value) -> bool {
         )
 }
 
-pub(super) fn valid_singbox_ikev2_server_endpoint(
+pub(super) fn valid_singbox_ikev2_server_udp_timeout(value: Option<&Value>) -> bool {
+    value.is_none_or(|timeout| {
+        timeout.is_null()
+            || timeout.as_i64().is_some_and(|timeout| timeout >= 0)
+            || valid_nonnegative_go_duration(Some(timeout))
+    })
+}
+
+fn valid_singbox_ikev2_server_endpoint(
     value: &Value,
     version: SingBoxVersion,
 ) -> bool {
@@ -3359,7 +3367,7 @@ pub(super) fn valid_singbox_ikev2_server_endpoint(
         && value.get("type").and_then(Value::as_str) == Some("ikev2-server")
         && value.get("tag").is_none_or(Value::is_string)
         && valid_singbox_listen_options(value)
-        && valid_nonnegative_go_duration(value.get("udp_timeout"))
+        && valid_singbox_ikev2_server_udp_timeout(value.get("udp_timeout"))
         && optional_bool(value.get("tcp_encapsulation"))
         && ["nat_traversal_port", "tcp_port"].iter().all(|key| {
             value.get(*key).is_none_or(|port| {
@@ -3392,7 +3400,6 @@ pub(super) fn valid_singbox_ikev2_server_endpoint(
         })
         && has_authentication
         && (!requires_server_certificate || has_certificate_provider || (certificate_present && key_present))
-        && (!eap_tls.is_some() || client_certificate_present)
         && addresses_valid
         && valid_singbox_ikev2_server_address_pool_usable(
             value.get("address"),
