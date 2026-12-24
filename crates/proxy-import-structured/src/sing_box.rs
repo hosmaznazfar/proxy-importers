@@ -16014,11 +16014,12 @@ fn valid_singbox_debug_options(value: &Value) -> bool {
         && value
             .get("gc_percent")
             .is_none_or(|number| number.is_null() || number.as_i64().is_some())
-        && ["max_stack", "max_threads"].iter().all(|key| {
-            value
-                .get(*key)
-                .is_none_or(|number| number.is_null() || number.as_i64().is_some_and(|n| n > 0))
-        })
+        && value
+            .get("max_stack")
+            .is_none_or(|number| number.is_null() || number.as_i64().is_some_and(|n| n != 0))
+        && value
+            .get("max_threads")
+            .is_none_or(|number| number.is_null() || number.as_i64().is_some_and(|n| n > 0))
         && optional_bool(value.get("panic_on_fault"))
         && optional_string(value.get("trace_back"))
         && value
@@ -19274,6 +19275,10 @@ mod singbox_tls_schema_tests {
         ));
         assert!(!valid_singbox_experimental_options(
             &serde_json::json!({"debug": {"max_stack": 0}}),
+            v14
+        ));
+        assert!(valid_singbox_experimental_options(
+            &serde_json::json!({"debug": {"max_stack": -1}}),
             v14
         ));
         assert!(!valid_singbox_experimental_options(
