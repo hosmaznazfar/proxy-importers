@@ -3944,7 +3944,7 @@ mod tests {
     #[test]
     fn singbox_root_certificate_log_ntp_and_namespace_sections_are_validated() {
         let valid = r#"{
-            "outbounds": [],
+            "outbounds": [{"type":"direct","tag":"proxy-out"}],
             "certificate": {
                 "store": "mozilla",
                 "certificate": ["-----BEGIN CERTIFICATE-----\\nfixture\\n-----END CERTIFICATE-----"],
