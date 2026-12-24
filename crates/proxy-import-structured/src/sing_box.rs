@@ -8312,11 +8312,6 @@ fn valid_singbox_ssh_outbound(value: &Value) -> bool {
         ]
         .iter()
         .all(|key| optional_string_or_array(value.get(*key)))
-        && !(singbox_string_list_is_present(value.get("private_key"))
-            && value
-                .get("private_key_path")
-                .and_then(Value::as_str)
-                .is_some_and(|path| !path.is_empty()))
         && (value
             .get("private_key_passphrase")
             .and_then(Value::as_str)
