@@ -8247,7 +8247,7 @@ fn valid_singbox_snell_outbound(value: &Value) -> bool {
         && value
             .get("psk")
             .and_then(Value::as_str)
-            .is_some_and(|psk| !psk.is_empty())
+            .is_some_and(|psk| !psk.is_empty() && (version != 6 || psk.len() >= 12))
         && optional_string(value.get("userkey"))
         && user_key_valid
         && optional_bool(value.get("reuse"))
