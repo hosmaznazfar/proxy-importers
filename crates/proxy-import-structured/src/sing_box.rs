@@ -1362,8 +1362,7 @@ fn valid_singbox_wireguard_peer(value: &Value, version: SingBoxVersion) -> bool 
         return false;
     }
     match value.get("allowed_ips") {
-        None => {}
-        Some(Value::Null) => {}
+        None | Some(Value::Null) => return false,
         Some(allowed_ips) => {
             let allowed_nonempty = match allowed_ips {
                 Value::String(prefix) => !prefix.is_empty(),
@@ -17483,7 +17482,7 @@ mod singbox_tls_schema_tests {
             });
             assert!(!valid_singbox_quic_proxy_outbound(&incompatible_stun_family, v14));
         }
-        for stun_server in ["stun.fixture.invalid:invalid", "2001:db8::1:3478", "[2001:db8::1]"] {
+        for stun_server in ["stun.fixture.invalid:invalid", "[2001:db8::1]:invalid", "[2001:db8::1]"] {
             let invalid_stun_server = serde_json::json!({
                 "type":"hysteria2",
                 "realm":{
