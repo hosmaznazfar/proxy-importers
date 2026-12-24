@@ -184,6 +184,9 @@ fn valid_singbox_badoption_duration_text(value: &str) -> bool {
     if rest.is_empty() {
         return false;
     }
+    if rest == "0" {
+        return true;
+    }
 
     let mut total_nanos = 0.0_f64;
     let mut saw_component = false;
@@ -18662,8 +18665,12 @@ mod singbox_tls_schema_tests {
             &serde_json::json!({"buffer_size": "many"}),
             v15
         ));
-        assert!(!valid_singbox_cache_file(
+        assert!(valid_singbox_cache_file(
             &serde_json::json!({"flush_interval": "1d"}),
+            v15
+        ));
+        assert!(!valid_singbox_cache_file(
+            &serde_json::json!({"flush_interval": "1x"}),
             v15
         ));
         assert!(valid_singbox_cache_file(
