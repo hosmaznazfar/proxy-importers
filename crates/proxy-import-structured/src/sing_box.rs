@@ -14387,6 +14387,41 @@ pub(super) fn valid_singbox_profile_references_for_import(
             }
         }
     }
+
+    // DNS domain-resolver references form a dependency graph. Reject cycles
+    // instead of accepting a profile that can recurse while resolving hosts.
+    let mut dns_resolver_edges = std::collections::HashMap::<String, String>::new();
+    if let Some(dns) = dns
+        && let Some(servers) = dns.get("servers").and_then(Value::as_array)
+    {
+        for server in servers {
+            let Some(tag) = server.get("tag").and_then(Value::as_str) else {
+                continue;
+            };
+            if let Some(resolver) = server.get("domain_resolver") {
+                let Some(target) = singbox_domain_resolver_server(resolver) else {
+                    return false;
+                };
+                if !target.is_empty() {
+                    if target == tag || !dns_server_tags.contains(target) {
+                        return false;
+                    }
+                    dns_resolver_edges.insert(tag.to_owned(), target.to_owned());
+                }
+            }
+        }
+    }
+    for start in dns_resolver_edges.keys() {
+        let mut visited = std::collections::HashSet::<String>::new();
+        let mut current = start.as_str();
+        while let Some(next) = dns_resolver_edges.get(current) {
+            if !visited.insert(current.to_owned()) {
+                return false;
+            }
+            current = next;
+        }
+    }
+
     let endpoints = root
         .get("endpoints")
         .and_then(Value::as_array)
