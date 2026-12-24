@@ -17305,6 +17305,51 @@ mod singbox_tls_schema_tests {
             v14
         ));
 
+        let root_dialer_references = serde_json::json!({
+            "outbounds":[{"type":"direct","tag":"direct-out"}],
+            "dns":{"servers":[{"type":"local","tag":"local-dns"}]},
+            "network_namespaces":[{"tag":"ns","path":"/run/netns/proxy"}],
+            "ntp":{
+                "server":"time.fixture.invalid","detour":"direct-out",
+                "domain_resolver":{"server":"local-dns"},"netns":"ns"
+            },
+            "http_clients":[{
+                "tag":"client","engine":"go","detour":"direct-out",
+                "domain_resolver":{"server":"local-dns"},"netns":"ns"
+            }]
+        });
+        assert!(valid_singbox_dns_profile_references(&root_dialer_references, v14));
+        let missing_ntp_detour = serde_json::json!({
+            "ntp":{"server":"time.fixture.invalid","detour":"missing"}
+        });
+        assert!(!valid_singbox_dns_profile_references(&missing_ntp_detour, v14));
+        let missing_http_client_detour = serde_json::json!({
+            "http_clients":[{"tag":"client","engine":"go","detour":"missing"}]
+        });
+        assert!(!valid_singbox_dns_profile_references(
+            &missing_http_client_detour,
+            v14
+        ));
+        let missing_http_client_resolver = serde_json::json!({
+            "http_clients":[{"tag":"client","engine":"go","domain_resolver":{"server":"missing"}}]
+        });
+        assert!(!valid_singbox_dns_profile_references(
+            &missing_http_client_resolver,
+            v14
+        ));
+        let service_listener_detour = serde_json::json!({
+            "inbounds":[{"type":"http","tag":"listener"}],
+            "services":[{"type":"resolved","tag":"resolved","detour":"listener"}]
+        });
+        assert!(valid_singbox_dns_profile_references(&service_listener_detour, v14));
+        let missing_service_listener_detour = serde_json::json!({
+            "services":[{"type":"resolved","tag":"resolved","detour":"missing"}]
+        });
+        assert!(!valid_singbox_dns_profile_references(
+            &missing_service_listener_detour,
+            v14
+        ));
+
         let ssm_api_inbound_reference = serde_json::json!({
             "inbounds":[{"type":"shadowsocks","tag":"ssm-server"}],
             "services":[{
