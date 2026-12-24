@@ -3808,3 +3808,34 @@ The next maintainer run exposed two schema/fixture failures across the focused 1
 
 
 **SB-5 maintainer-test failure triage (2026-12-24):** corrected three stale/invalid regression fixtures exposed by the first full local test run. HTTP/3 (`version: 3`) accepts the embedded HTTP/2 fields, so the shared-client negative fixture now tests a malformed field type; Cloudflare Origin CA's inline HTTP/3 client fixture likewise now uses a malformed `max_concurrent_streams` type rather than a valid QUIC/HTTP2 option. The SSM API service fixture now declares the managed Shadowsocks inbound referenced by its path map, satisfying the cross-section reference contract while preserving the original service archive assertion. Refactored the HTTP-client reference validator to take a context struct, eliminating the Clippy `too_many_arguments` failure without suppressing the lint. Commits: `6386880`, `6ef220e`, `b8aebbc`. These are source-backed test/maintainability corrections; maintainer-local rerun of both stable/beta feature suites, formatting, workspace tests and warning-denied Clippy is still pending.
+
+
+## SB-6 — Route root, route rules, match semantics and actions
+
+**Pinned schema tracks:** stable sing-box v1.14.11 and prerelease v1.15.0-beta.5. This phase is schema/profile validation only; the importer does not instantiate a router, activate sniffers, apply routes, resolve DNS, fetch rule sets, or mutate interfaces.
+
+| Sub-phase | Scope | Acceptance focus |
+|---|---|---|
+| **SB-6.1** | Route root and shared route options | Strict root fields, GeoIP/Geosite options, defaults, resolver and HTTP-client fields, scalar/list/map types, and exact reference-field shapes. |
+| **SB-6.2** | Route rule schema | Default/logical discriminators, strict field allowlists, top-level actions, nested match-only rules, recursion and resource bounds. |
+| **SB-6.3** | Route matcher semantics | Version-specific matcher fields and enums, IP/CIDR, ports/ranges, interface maps, domain matcher constraints and reference-bearing matchers. Go RE2 compilation remains native-only. |
+| **SB-6.4** | Route action schemas | Route, bypass, route-options, reject, hijack-dns, sniff and resolve variants; field allowlists, version gates and constructor-facing constraints. |
+| **SB-6.5** | Rule-set schemas | Inline/local/remote variants, headless rules, format inference, update and HTTP-client options. |
+| **SB-6.6** | Route/rule-set reference closure | Outbound, inbound, DNS server, endpoint, rule-set, preferred-route and download-detour references, including nested logical rules. |
+| **SB-6.7** | Experimental sections | Cache-file, Clash API, V2Ray API and debug option schemas, version/deprecation gates and side-effect boundaries. |
+| **SB-6.8** | Closure audit | Reconcile every field against both tagged sources, close the positive/negative fixture matrix, review archival/preservation and document native-only checks. |
+
+### SB-6.1–SB-6.4 implementation checkpoint (2026-12-24)
+
+The existing route implementation was audited against the exact v1.14.11 and v1.15.0-beta.5 option structs, custom decoders and runtime action constructors. This was a gap-fix pass, not a rewrite.
+
+- **SB-6.1:** route root validation covers the pinned RouteOptions, GeoIP/Geosite options, strict root keys, final/default fields, duration/mark/network forms and profile-level route references. The source differential confirms route.final, geoip.download_detour and geosite.download_detour remain string-typed in both tags; these must not inherit the 1.15 OutboundReference object form.
+- **SB-6.2:** top-level default/logical route rules and nested match-only rules have strict versioned allowlists, logical recursion bounds, non-empty nested match conditions, and action separation. Unknown rule discriminators and action-bearing nested rules are rejected.
+- **SB-6.3:** stable string CIDRs versus beta Prefixable CIDRs, versioned protocol/network enums, interface-address maps, beta-only gateway/DNS map matchers, listable ports and exact source port-range syntax are validated. Empty domain and domain_suffix entries are rejected. Go RE2 compilation for domain_regex, process_path_regex and package_name_regex remains an exact-binary native check.
+- **SB-6.4:** all seven route action variants are validated with strict action-specific fields. Stable boolean versus beta enum/string tls_fragment, the beta-only resolve.route_only, legacy tls_record_fragment, reject constraints and sniff protocol registries are versioned. A source comparison found and fixed a missing constructor constraint: tls_spoof_method is invalid unless a non-empty tls_spoof value is also supplied. Upstream tlsspoof.ParseOptions enforces this in both pinned versions.
+
+A second source comparison found and fixed a field-type overreach in beta: the 1.15 object-form OutboundReference applies to route-rule action outbound (and the separately typed remote rule-set download detour), but not to route.final or GeoIP/Geosite download_detour, which remain strings. The importer now rejects { "tag": ... } for those string-typed route-root fields on both tracks while preserving the beta action reference form.
+
+Implementation commits: d8aee976d4eb6658678ff3833a33f99d06d41d82 (TLS spoof method dependency), 6594b30ce24820e000a1f7142d863c5fbab639d6 (string-typed route-root references), and e960ef87c42d53fdbfb224d59fe285323e8f6291 (versioned route reference regressions).
+
+**Status:** source/diff audit and synthetic regression changes committed; maintainer formatting, stable-only/beta-only/both-version tests, full workspace tests and warning-denied Clippy are pending. SB-6.1–SB-6.4 must not be marked maintainer-verified until those checks pass. SB-6.5–SB-6.8 remain open. Native regex and constructor fixture execution is tracked separately in SING_BOX_NATIVE_VALIDATION.md.
