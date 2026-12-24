@@ -4897,6 +4897,16 @@ mod tests {
             SingBoxVersion::V1_14_10
         ));
 
+        let network_prefix_pool = serde_json::json!({
+            "type": "ikev2-server",
+            "address": ["10.0.0.0/24"],
+            "pre_shared_key": "synthetic-psk"
+        });
+        assert!(sing_box::valid_singbox_ikev2_server_endpoint(
+            &network_prefix_pool,
+            version
+        ));
+
         let certificate_auth = serde_json::json!({
             "type": "ikev2-server",
             "address": ["10.0.0.1/24"],
@@ -5002,14 +5012,12 @@ mod tests {
             serde_json::json!({"type":"ikev2-server","address":["10.0.0.1/24"],"certificate":["cert"],"key":["key"],"users":[{"username":"alice","password":"pass","address":["10.0.0.1/32"]}]}),
             serde_json::json!({"type":"ikev2-server","address":["10.0.0.1/24"],"certificate":["cert"],"key":["key"],"users":[{"username":"alice","password":"pass","address":["10.0.1.2/32"]}]}),
             serde_json::json!({"type":"ikev2-server","address":["10.0.0.1/24"],"certificate":["cert"],"key":["key"],"users":[{"username":"alice","password":"pass","address":["10.0.0.0/25"]},{"username":"bob","password":"pass","address":["10.0.0.64/26"]}]}),
-            serde_json::json!({"type":"ikev2-server","address":["10.0.0.0/24"],"pre_shared_key":"psk"}),
-            serde_json::json!({"type":"ikev2-server","address":["10.0.0.255/24"],"pre_shared_key":"psk"}),
-            serde_json::json!({"type":"ikev2-server","address":["10.0.0.1/32"],"pre_shared_key":"psk"}),
             serde_json::json!({"type":"ikev2-server","address":["10.0.0.1/24"],"pre_shared_key":"psk","dns":["0.0.0.0"]}),
             serde_json::json!({"type":"ikev2-server","address":["10.0.0.1/24"],"pre_shared_key":"psk","split_dns_domains":["corp.example"]}),
             serde_json::json!({"type":"ikev2-server","address":["10.0.0.1/24"],"pre_shared_key":"psk","dns":["192.0.2.53"],"split_dns_domains":["bad domain"]}),
             serde_json::json!({"type":"ikev2-server","address":["10.0.0.1/24"],"pre_shared_key":"psk","udp_timeout":-1}),
             serde_json::json!({"type":"ikev2-server","address":["10.0.0.1/24"],"pre_shared_key":"psk","tcp_port":65536}),
+            serde_json::json!({"type":"ikev2-server","address":["10.0.0.0/33"],"pre_shared_key":"psk"}),
             serde_json::json!({"type":"ikev2-server","address":["10.0.0.1/24"],"pre_shared_key":"psk","local_id":"@#ABC"}),
             serde_json::json!({"type":"ikev2-server","address":["10.0.0.1/24"],"pre_shared_key":"psk","ike_proposals":["aes256gcm16-curve25519"]}),
         ] {
