@@ -8906,33 +8906,28 @@ fn valid_singbox_hysteria2_realm_outbound(value: Option<&Value>, version: SingBo
     {
         return false;
     }
-    let port_mapping = value.get("port_mapping");
-    let (port_mapping_enabled, mapping_timeout, mapping_lifetime) = match port_mapping {
-        None | Some(Value::Null) => (false, None, None),
+    let port_mapping_enabled = match value.get("port_mapping") {
+        None | Some(Value::Null) => false,
         Some(mapping) => {
             if !has_only_keys(mapping, &["enabled", "timeout", "lifetime"])
                 || !optional_bool(mapping.get("enabled"))
-                || !valid_nonnegative_go_duration(mapping.get("timeout"))
+                // NewPortMapper treats nonpositive values as defaults.
+                || !valid_go_duration(mapping.get("timeout"))
                 || singbox_go_duration_nanos(mapping.get("timeout")).is_none()
-                || !valid_nonnegative_go_duration(mapping.get("lifetime"))
+                || !valid_go_duration(mapping.get("lifetime"))
                 || singbox_go_duration_nanos(mapping.get("lifetime")).is_none()
             {
                 return false;
             }
-            (
-                mapping
-                    .get("enabled")
-                    .and_then(Value::as_bool)
-                    .unwrap_or(false),
-                mapping.get("timeout"),
-                mapping.get("lifetime"),
-            )
+            mapping
+                .get("enabled")
+                .and_then(Value::as_bool)
+                .unwrap_or(false)
         }
     };
     // The upstream outbound only forwards port-mapping settings when
     // enabled; a disabled object (including its timeout/lifetime values) is
     // inert and does not conflict with IPv6.
-    let _ = (mapping_timeout, mapping_lifetime);
     !(ip_version == 6 && port_mapping_enabled)
 }
 
@@ -16973,6 +16968,17 @@ mod singbox_tls_schema_tests {
             "tls":{"enabled":true}
         });
         assert!(valid_singbox_quic_proxy_outbound(&hysteria2_realm_ipv6_disabled_mapping, v14));
+        let hysteria2_realm_default_mapping_timers = serde_json::json!({
+            "type":"hysteria2",
+            "realm":{
+                "server_url":"https://realm.fixture.invalid",
+                "realm_id":"fixture-realm",
+                "stun_servers":["stun.fixture.invalid:3478"],
+                "port_mapping":{"enabled":true,"timeout":"-1s","lifetime":"0s"}
+            },
+            "tls":{"enabled":true}
+        });
+        assert!(valid_singbox_quic_proxy_outbound(&hysteria2_realm_default_mapping_timers, v14));
 
         let tuic = serde_json::json!({
             "type":"tuic","server":"tuic.fixture.invalid","server_port":443,
