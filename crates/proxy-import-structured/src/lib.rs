@@ -5334,6 +5334,8 @@ mod tests {
         ));
         let mut point_to_point_server_address = base.clone();
         point_to_point_server_address["address"] = serde_json::json!(["10.8.0.1/31"]);
+        point_to_point_server_address["users"][0]["address"] =
+            serde_json::json!(["10.8.0.0/32"]);
         assert!(sing_box::valid_singbox_sstp_server_endpoint(
             &point_to_point_server_address,
             version
