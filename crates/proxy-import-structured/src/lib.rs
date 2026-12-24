@@ -4667,8 +4667,8 @@ mod tests {
     #[test]
     fn singbox_115_archives_new_endpoint_families_without_flattening() {
         let input = r#"{"endpoints":[
-            {"type":"ikev2-client","tag":"ikev2-client-fixture","server":"vpn.fixture.invalid"},
-            {"type":"ikev2-server","tag":"ikev2-server-fixture","address":["192.0.2.1/32"]},
+            {"type":"ikev2-client","tag":"ikev2-client-fixture","server":"vpn.fixture.invalid","pre_shared_key":"synthetic-ikev2-psk"},
+            {"type":"ikev2-server","tag":"ikev2-server-fixture","address":["192.0.2.1/24"],"pre_shared_key":"synthetic-ikev2-psk"},
             {"type":"sstp-client","tag":"sstp-client-fixture","server":"vpn.fixture.invalid"},
             {"type":"sstp-server","tag":"sstp-server-fixture","address":["192.0.2.2/32"]},
             {"type":"masque-client","tag":"masque-client-fixture","server":"masque.fixture.invalid"},
