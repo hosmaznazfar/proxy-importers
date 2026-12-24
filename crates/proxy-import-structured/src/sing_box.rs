@@ -3509,7 +3509,9 @@ fn valid_singbox_rule_set(value: &Value, version: SingBoxVersion) -> bool {
             };
             let initial_path = value.get("initial_path").and_then(Value::as_str);
             let http_client = value.get("http_client");
-            let download_detour = value.get("download_detour").and_then(Value::as_str);
+            let download_detour = value
+                .get("download_detour")
+                .and_then(|detour| singbox_outbound_reference_tag(detour, version));
             has_only_keys(
                 value,
                 &[
