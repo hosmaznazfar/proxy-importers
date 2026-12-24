@@ -8810,10 +8810,10 @@ fn valid_singbox_memory_bytes(value: &Value) -> bool {
 fn valid_singbox_http2_inbound_fields(value: &Value, allow_quic: bool) -> bool {
     value
         .get("idle_timeout")
-        .is_none_or(|field| valid_go_duration(Some(field)))
+        .is_none_or(|field| valid_singbox_badoption_duration(Some(field)))
         && value
             .get("keep_alive_period")
-            .is_none_or(|field| valid_go_duration(Some(field)))
+            .is_none_or(|field| valid_singbox_badoption_duration(Some(field)))
         && ["stream_receive_window", "connection_receive_window"]
             .iter()
             .all(|key| value.get(*key).is_none_or(valid_singbox_memory_bytes))
