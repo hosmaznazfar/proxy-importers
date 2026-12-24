@@ -17419,6 +17419,55 @@ mod singbox_tls_schema_tests {
             v14
         ));
 
+        let derp_mesh_references = serde_json::json!({
+            "outbounds":[{"type":"direct","tag":"mesh-out"}],
+            "network_namespaces":[{"tag":"mesh-ns","path":"/run/netns/mesh"}],
+            "services":[{
+                "type":"derp","tag":"derp",
+                "mesh_with":[{
+                    "server":"mesh.fixture.invalid","server_port":443,
+                    "detour":"mesh-out","netns":"mesh-ns"
+                }]
+            }]
+        });
+        assert!(valid_singbox_dns_profile_references(&derp_mesh_references, v14));
+        let missing_derp_mesh_detour = serde_json::json!({
+            "services":[{
+                "type":"derp","tag":"derp",
+                "mesh_with":[{
+                    "server":"mesh.fixture.invalid","server_port":443,
+                    "detour":"missing"
+                }]
+            }]
+        });
+        assert!(!valid_singbox_dns_profile_references(
+            &missing_derp_mesh_detour,
+            v14
+        ));
+        let missing_derp_mesh_namespace = serde_json::json!({
+            "services":[{
+                "type":"derp","tag":"derp",
+                "mesh_with":[{
+                    "server":"mesh.fixture.invalid","server_port":443,
+                    "netns":"missing"
+                }]
+            }]
+        });
+        assert!(!valid_singbox_dns_profile_references(
+            &missing_derp_mesh_namespace,
+            v14
+        ));
+        let missing_ntp_domain_resolver = serde_json::json!({
+            "ntp":{
+                "server":"time.fixture.invalid",
+                "domain_resolver":{"server":"missing"}
+            }
+        });
+        assert!(!valid_singbox_dns_profile_references(
+            &missing_ntp_domain_resolver,
+            v14
+        ));
+
         let ssm_api_inbound_reference = serde_json::json!({
             "inbounds":[{"type":"shadowsocks","tag":"ssm-server","managed":true}],
             "services":[{
