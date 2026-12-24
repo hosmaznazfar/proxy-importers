@@ -8,7 +8,7 @@
 
 This document is the working plan for completing and accurately documenting importer coverage across the source formats and runtime ecosystems relevant to Proxyctl. It supplements the existing importer implementation/status documents; it does not replace their history or declare every listed protocol universally supported.
 
-**Current sing-box gate (2026-12-24):** SB-1 DNS, all SB-2 inbound sub-phases (SB-2.1 through SB-2.8), and SB-3 outbound schemas (SB-3.1 through SB-3.5) are maintainer-verified. The maintainer reports focused stable 1.14.11 and prerelease 1.15.0-beta.5 feature-track tests, full workspace all-target/all-feature tests, formatting and warning-denied Clippy passed after the final SB-3 fixture correction (`dadba4ba`). SB-3 covers the registered outbound disposition, common dialer/dependency graph, groups, all mapped standalone outbound schemas and profile-only types, QUIC protocols, beta parameterized WireGuard/Tailscale endpoint references, and cross-section outbound-reference validation. **SB-4.1 registry/envelope, SB-4.2 existing-endpoint differential, and SB-4.3 IKEv2 client/server schemas are implemented and source/diff-audited; maintainer-local verification is pending.** SB-4.4 SSTP, SB-4.5 MASQUE and SB-4.6 endpoint graph closure remain open. Keep both pinned tracks independent; beta5 is prerelease, not stable or LTS. Public SingBoxVersion variant names remain unchanged for API compatibility and identify schema tracks rather than patch-level releases.
+**Current sing-box gate (2026-12-24):** SB-1 DNS, all SB-2 inbound sub-phases (SB-2.1 through SB-2.8), SB-3 outbound schemas (SB-3.1 through SB-3.5), and SB-4.1 registry/envelope, SB-4.2 existing-endpoint differential, and SB-4.3 IKEv2 client/server schemas are maintainer-verified. The maintainer reports focused stable 1.14.11 and prerelease 1.15.0-beta.5 feature-track tests, formatting, full workspace all-target/all-feature tests and warning-denied Clippy passed for SB-4.1–4.3. **SB-4.4 SSTP client/server schemas are implemented and source/diff-audited; maintainer-local verification is pending.** SB-4.5 MASQUE and SB-4.6 endpoint graph closure remain open. Keep both pinned tracks independent; beta5 is prerelease, not stable or LTS. Public SingBoxVersion variant names remain unchanged for API compatibility and identify schema tracks rather than patch-level releases.
 
 ## 1. Architecture boundaries — fixed decisions
 
@@ -92,7 +92,7 @@ For every sub-phase: add positive and negative fixtures for both applicable trac
 - [x] Audited the shared endpoint envelope: endpoint type is required and version-registered; tag may be absent but, when present, must be a string; non-empty tags share one namespace across endpoint types and duplicates are rejected. Existing graph validation performs the non-empty duplicate check.
 - [x] Added regression coverage for the exact stable/beta registry split, unknown endpoint rejection, malformed tag/type envelopes, cross-type duplicate endpoint tags, and exact endpoint-array archive preservation. Commit: bcc063fb.
 - [x] Confirmed endpoint records are retained in the sing-box profile section and are not flattened into ProxyNode.
-- [ ] Maintainer-local focused stable/beta tests, formatting, workspace all-target/all-feature tests and warning-denied Clippy.
+- [x] Maintainer-local focused stable/beta tests, formatting, workspace all-target/all-feature tests and warning-denied Clippy passed by maintainer report.
 
 **SB-4.1 disposition:** implementation and source/diff audit complete; maintainer verification pending. No claim is made about runtime build availability or native binary validation.
 ### SB-4.2 existing endpoint differential implementation and source audit (2026-12-24)
@@ -105,7 +105,7 @@ For every sub-phase: add positive and negative fixtures for both applicable trac
 - [x] Corrected OpenVPN server's shared listener validation: ListenOptions.detour remains a string inbound reference in both tracks, not a beta outbound Tag Option. It now uses the ListenOptions validator rather than the outbound DialerOptions validator.
 - [x] Added stable/beta positive and negative fixtures for on_demand gates, Tailscale DERP forms/dialers/conflicts, F5 form-entry coverage, WireGuard explicit-null behavior, OpenVPN server listener detours and per-user address pools. Relevant implementation/test commits include e54e1521, 398fbf4b, f67f7c9e, b7d00325, 83cb6bdf, 32e613c5, 31face7a, 056a9c24, abf14bba, 617ffa1c, e6d78646, 48623e71, c4a6b6f0, b67fcbed and 05fd1a02.
 - [x] Source/diff audit checked beta5 option structs, endpoint constructors, the VPNServerUser address-pool builder and official endpoint migration/changelog documentation.
-- [ ] Maintainer-local focused stable/beta tests, formatting, workspace all-target/all-feature tests and warning-denied Clippy.
+- [x] Maintainer-local focused stable/beta tests, formatting, workspace all-target/all-feature tests and warning-denied Clippy passed by maintainer report.
 
 **SB-4.2 disposition:** implementation and source/diff audit complete; maintainer verification pending. Cross-section resolution for nested Tailscale DERP/WireGuard dialer references and OpenVPN server listener detour targets remains in SB-4.6.
 
@@ -123,9 +123,25 @@ For every sub-phase: add positive and negative fixtures for both applicable trac
 - [x] Added positive/negative client and server fixtures for authentication exclusivity, EAP-TLS and certificate paths, proposal grammar and post-quantum conflicts, identity forms, transport conflicts, server certificate providers, DNS/routes, user address pools, nullable Listable fields, IPv4/IPv6 point-to-point pools and IPv4-mapped prefixes.
 - [x] Kept runtime work out of import: no certificate-file reads/parsing, certificate issuance, remote authentication, listener/device creation, route/DNS mutation or VPN activation. Native sing-box validation remains SB-7.
 - [x] Re-audited the address-pool validator against `option.BuildVPNAddressPools` and `sing-ikev2` server construction; removed the non-upstream reserved-address heuristic and added positive/negative regressions.
+- [x] Maintainer-local focused beta5 tests, formatting, workspace all-target/all-feature tests and warning-denied Clippy passed by maintainer report.
+
+**SB-4.3 disposition:** implementation and source/diff audit complete; maintainer verification passed for stable 1.14.11 and prerelease 1.15.0-beta.5.
+
+### SB-4.4 SSTP client/server implementation and source audit (2026-12-24)
+
+- [x] Pinned the beta-only schema to `SagerNet/sing-box` `v1.15.0-beta.5`; audited `option/sstp.go`, `option/inbound.go` (`UDPNATBehavior`), `protocol/sstp/client.go`, `server.go`, `tls.go`, the endpoint registration and constructor call paths. Stable v1.14.11 does not register either SSTP endpoint.
+- [x] Cross-checked the official [SSTP client schema](https://sing-box.sagernet.org/en/docs/configuration/endpoint/sstp-client/) and [SSTP server schema](https://sing-box.sagernet.org/en/docs/configuration/endpoint/sstp-server/) against the pinned Go structs. Later live-document changes are not treated as beta5 schema evidence.
+- [x] Compared independent SSTP implementations for protocol-level behavior and configuration concepts: [sstp-client](https://gitlab.com/sstp-project/sstp-client), [ACCEL-PPP](https://github.com/accel-ppp/accel-ppp), and [sorz/sstp-server](https://github.com/sorz/sstp-server). Their PPP authentication, TLS, MPPE, address-pool and DNS behavior corroborates the protocol concepts; their config syntax is not copied into sing-box's schema.
+- [x] Added strict beta-only `sstp-client` and `sstp-server` validators and endpoint dispatch. Stable 1.14.11 rejects both. Unknown fields and malformed nested structures fail closed; accepted endpoint records remain archived and are never flattened into `ProxyNode`.
+- [x] Client schema covers required server and enabled outbound TLS, server port/Host, paired username/password, outer identity, ordered PPP auth methods, EAP-TLS inner TLS CA/client certificate/key sources, EAP-TLS credential requirements, MPPE, UDP timeout, on-demand behavior, UDP NAT fields and shared dialer/bind options.
+- [x] Server schema covers ListenOptions, enabled inbound TLS with a certificate/key pair or supported certificate provider/ACME source, non-empty tunnel address pools, user/password authentication, per-user address allocations, PPP auth methods, EAP-TLS client CA sources, MPPE, advertised routes, DNS, search domains, IPv4 WINS addresses and shared UDP NAT/device fields.
+- [x] Reused the pinned beta5 `option.BuildVPNAddressPools`-compatible IKEv2 user-pool validator for canonical per-user prefixes, containment, duplicate-user and overlap checks; no endpoint activation, certificate-file reads, certificate issuance, remote authentication, listener/device creation or host networking mutation is performed during import.
+- [x] Added positive/negative client/server schema fixtures and updated the multi-endpoint archive fixture to use valid SSTP client/server records. The test verifies complete original endpoint preservation and no `ProxyNode` flattening.
+- [x] Source/diff audit reviewed strict allowed-key sets, dispatch conditions, version gates, nested TLS/EAP-TLS handling, user-pool reuse and all new fixture call sites. Endpoint reference and detour graph resolution remains in SB-4.6.
 - [ ] Maintainer-local focused beta5 tests, formatting, workspace all-target/all-feature tests and warning-denied Clippy.
 
-**SB-4.3 disposition:** implementation and source/diff audit complete; maintainer verification pending. SB-4.4 SSTP remains the next sub-phase; do not begin it until the maintainer has pulled and verified SB-4.1 through SB-4.3.
+**SB-4.4 disposition:** implementation and source/diff audit complete; maintainer verification pending. SB-4.5 MASQUE is next, followed by SB-4.6 graph closure after the intervening phase is verified.
+
 
 ## Step 0 — Establish a versioned evidence baseline
 
