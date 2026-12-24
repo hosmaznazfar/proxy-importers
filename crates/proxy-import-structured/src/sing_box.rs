@@ -3406,6 +3406,32 @@ fn valid_singbox_sstp_common(value: &Value) -> bool {
         && valid_singbox_sstp_auth_methods(value.get("auth_methods"))
 }
 
+fn valid_singbox_sstp_string_array(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| {
+        value.is_null()
+            || value
+                .as_array()
+                .is_some_and(|values| values.iter().all(Value::is_string))
+    })
+}
+
+fn singbox_sstp_string_array_has_values(value: Option<&Value>) -> bool {
+    value.is_some_and(|value| {
+        value.as_array().is_some_and(|values| {
+            values
+                .iter()
+                .any(|value| value.as_str().is_some_and(|value| !value.is_empty()))
+        })
+    })
+}
+
+fn singbox_sstp_material_present(inline: Option<&Value>, path: Option<&Value>) -> bool {
+    singbox_sstp_string_array_has_values(inline)
+        || path
+            .and_then(Value::as_str)
+            .is_some_and(|path| !path.is_empty())
+}
+
 fn valid_singbox_sstp_client_eap_tls(value: &Value) -> bool {
     has_only_keys(
         value,
@@ -3421,26 +3447,21 @@ fn valid_singbox_sstp_client_eap_tls(value: &Value) -> bool {
         ],
     ) && optional_string(value.get("server_name"))
         && optional_bool(value.get("insecure"))
-        && valid_singbox_ikev2_material_source(
-            value.get("certificate"),
-            value.get("certificate_path"),
-        )
-        && valid_singbox_ikev2_material_source(
+        && valid_singbox_sstp_string_array(value.get("certificate"))
+        && optional_string(value.get("certificate_path"))
+        && valid_singbox_sstp_string_array(value.get("client_certificate"))
+        && optional_string(value.get("client_certificate_path"))
+        && valid_singbox_sstp_string_array(value.get("client_key"))
+        && optional_string(value.get("client_key_path"))
+        && (singbox_sstp_material_present(
             value.get("client_certificate"),
             value.get("client_certificate_path"),
-        )
-        && valid_singbox_ikev2_material_source(
-            value.get("client_key"),
-            value.get("client_key_path"),
-        )
-        && (singbox_ikev2_material_present(
-            value.get("client_certificate"),
-            value.get("client_certificate_path"),
-        ) == singbox_ikev2_material_present(
+        ) == singbox_sstp_material_present(
             value.get("client_key"),
             value.get("client_key_path"),
         ))
 }
+
 
 pub(super) fn valid_singbox_sstp_client_endpoint(
     value: &Value,
@@ -3490,10 +3511,10 @@ pub(super) fn valid_singbox_sstp_client_endpoint(
         .and_then(Value::as_str)
         .is_some_and(|password| !password.is_empty());
     let eap_tls_has_client_material = eap_tls.is_some_and(|options| {
-        singbox_ikev2_material_present(
+        singbox_sstp_material_present(
             options.get("client_certificate"),
             options.get("client_certificate_path"),
-        ) && singbox_ikev2_material_present(
+        ) && singbox_sstp_material_present(
             options.get("client_key"),
             options.get("client_key_path"),
         )
@@ -3537,23 +3558,12 @@ pub(super) fn valid_singbox_sstp_client_endpoint(
 
 fn valid_singbox_sstp_server_eap_tls(value: &Value) -> bool {
     has_only_keys(value, &["client_certificate", "client_certificate_path"])
-        && valid_singbox_listable_strings(value.get("client_certificate"))
-        && valid_singbox_listable_strings(value.get("client_certificate_path"))
-        && (value
-            .get("client_certificate")
-            .is_some_and(|certificates| match certificates {
-                Value::String(certificate) => !certificate.is_empty(),
-                Value::Array(certificates) => !certificates.is_empty(),
-                _ => false,
-            })
-            || value
-                .get("client_certificate_path")
-                .is_some_and(|paths| match paths {
-                    Value::String(path) => !path.is_empty(),
-                    Value::Array(paths) => !paths.is_empty(),
-                    _ => false,
-                }))
+        && valid_singbox_sstp_string_array(value.get("client_certificate"))
+        && valid_singbox_sstp_string_array(value.get("client_certificate_path"))
+        && (singbox_sstp_string_array_has_values(value.get("client_certificate"))
+            || singbox_sstp_string_array_has_values(value.get("client_certificate_path")))
 }
+
 
 pub(super) fn valid_singbox_sstp_server_endpoint(
     value: &Value,
