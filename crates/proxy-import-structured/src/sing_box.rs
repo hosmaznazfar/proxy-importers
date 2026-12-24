@@ -10989,12 +10989,10 @@ fn valid_singbox_outbound_group(
     if kind == "selector"
         && let Some(default) = value.get("default").filter(|default| !default.is_null())
     {
-        let Some(default_tag) =
-            singbox_outbound_reference_resolved_tag(default, version, outbound_tags, endpoints)
-        else {
+        let Some(default_tag) = default.as_str() else {
             return false;
         };
-        if !default_tag.is_empty() && !members.contains(&default_tag) {
+        if !default_tag.is_empty() && !members.contains(default_tag) {
             return false;
         }
     }
