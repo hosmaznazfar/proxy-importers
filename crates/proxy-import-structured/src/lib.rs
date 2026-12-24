@@ -738,6 +738,9 @@ fn singbox_profile_metadata(input: &str) -> Option<proxy_import_model::ImportedP
     let root: Value = serde_json::from_str(input).ok()?;
     let object = root.as_object()?;
     let mut fields = BTreeMap::new();
+    if let Some(outbounds) = object.get("outbounds").and_then(Value::as_array) {
+        fields.insert("outbounds".into(), Value::Array(outbounds.clone()));
+    }
     if let Some(endpoints) = object.get("endpoints").and_then(Value::as_array) {
         fields.insert("endpoints".into(), Value::Array(endpoints.clone()));
     }
@@ -1405,12 +1408,12 @@ mod tests {
                 "name": "wg-fixture",
                 "mtu": 1408,
                 "address": ["10.0.0.2/32", "2001:db8::2/128"],
-                "private_key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+                "private_key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
                 "listen_port": 51820,
                 "peers": [{
                     "address": "wg.fixture.invalid",
                     "port": 51820,
-                    "public_key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+                    "public_key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
                     "pre_shared_key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
                     "allowed_ips": ["0.0.0.0/0", "::/0"],
                     "persistent_keepalive_interval": 25,
@@ -1425,9 +1428,9 @@ mod tests {
                 "type": "wireguard",
                 "tag": "wg-minimal",
                 "address": "192.0.2.2/32",
-                "private_key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+                "private_key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
                 "peers": [{
-                    "public_key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+                    "public_key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
                     "allowed_ips": "192.0.2.0/24"
                 }]
             }]
@@ -1455,20 +1458,20 @@ mod tests {
 
         for malformed in [
             r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"]}]}"#,
-            r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/33"],"private_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}]}"#,
+            r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/33"],"private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="}]}"#,
             r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"not-base64"}]}"#,
-            r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","mtu":4294967296}]}"#,
-            r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","listen_port":65536}]}"#,
-            r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","workers":1.5}]}"#,
-            r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","udp_mapping":"symmetric"}]}"#,
-            r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","udp_timeout":"not-a-duration"}]}"#,
-            r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","on_demand":true}]}"#,
-            r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","gso":true}]}"#,
-            r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","detour":"proxy","listen_port":51820}]}"#,
-            r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","peers":[{"public_key":"bad","allowed_ips":["0.0.0.0/0"]}]}]}"#,
-            r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","peers":[{"public_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}] }]}"#,
-            r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","peers":[{"public_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","allowed_ips":["0.0.0.0/0"],"reserved":[1,2]}]}]}"#,
-            r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","peers":[{"public_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","allowed_ips":["0.0.0.0/0"],"persistent_keepalive_interval":65536}]}]}"#,
+            r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","mtu":4294967296}]}"#,
+            r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","listen_port":65536}]}"#,
+            r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","workers":1.5}]}"#,
+            r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","udp_mapping":"symmetric"}]}"#,
+            r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","udp_timeout":"not-a-duration"}]}"#,
+            r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","on_demand":true}]}"#,
+            r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","gso":true}]}"#,
+            r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","detour":"proxy","listen_port":51820}]}"#,
+            r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","peers":[{"public_key":"bad","allowed_ips":["0.0.0.0/0"]}]}]}"#,
+            r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","peers":[{"public_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="}] }]}"#,
+            r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","peers":[{"public_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","allowed_ips":["0.0.0.0/0"],"reserved":[1,2]}]}]}"#,
+            r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","peers":[{"public_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","allowed_ips":["0.0.0.0/0"],"persistent_keepalive_interval":65536}]}]}"#,
         ] {
             let input = ImportInput {
                 name: Some("malformed-sing-box-wireguard-endpoint.json"),
