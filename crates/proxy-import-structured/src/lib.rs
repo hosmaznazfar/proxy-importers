@@ -4839,6 +4839,15 @@ mod tests {
             &post_quantum,
             version
         ));
+        let mut null_listables = base.clone();
+        null_listables["ike_proposals"] = serde_json::Value::Null;
+        null_listables["esp_proposals"] = serde_json::Value::Null;
+        null_listables["certificate"] = serde_json::Value::Null;
+        null_listables["post_quantum"] = serde_json::json!("required");
+        assert!(sing_box::valid_singbox_ikev2_client_endpoint(
+            &null_listables,
+            version
+        ));
 
         for invalid in [
             serde_json::json!({"type":"ikev2-client","server":"vpn.fixture.invalid"}),
@@ -4932,6 +4941,21 @@ mod tests {
             }]
         });
         assert!(sing_box::valid_singbox_ikev2_server_endpoint(&users, version));
+        let null_user_address = serde_json::json!({
+            "type": "ikev2-server",
+            "address": ["10.0.0.1/24"],
+            "certificate": ["synthetic-server-cert"],
+            "key": ["synthetic-server-key"],
+            "users": [{
+                "username": "synthetic-user",
+                "password": "synthetic-password",
+                "address": null
+            }]
+        });
+        assert!(sing_box::valid_singbox_ikev2_server_endpoint(
+            &null_user_address,
+            version
+        ));
 
         let provider = serde_json::json!({
             "type": "ikev2-server",
