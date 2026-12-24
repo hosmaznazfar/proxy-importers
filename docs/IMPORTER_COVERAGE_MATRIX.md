@@ -5,7 +5,7 @@
 **Companion plan:** [IMPORTER_COVERAGE_PLAN.md](IMPORTER_COVERAGE_PLAN.md)  
 **Purpose:** Separate source-runtime capabilities, importer parser behavior, normalized-model preservation, and destination-core compatibility. This is not a blanket compatibility promise.
 
-**Sing-box SB-3 gate (2026-12-24):** SB-3.1 through SB-3.5 implementation and source/diff audit are complete for stable 1.14.11 and prerelease 1.15.0-beta.5; maintainer Rust verification is pending. This does not claim native sing-box binary validation, which remains in SB-7.
+**Sing-box SB-3 gate (2026-12-24):** implementation is present for stable 1.14.11 and prerelease 1.15.0-beta.5, but the first maintainer Rust verification run exposed regressions. Corrective commits are in progress and a fresh maintainer run is pending; SB-3 is not verified. Native sing-box binary validation remains in SB-7.
 
 ## 1. Version and evidence baseline
 
