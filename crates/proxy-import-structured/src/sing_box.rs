@@ -3345,6 +3345,348 @@ pub(super) fn valid_singbox_ikev2_server_endpoint(value: &Value, version: SingBo
             }))
 }
 
+
+fn valid_singbox_sstp_auth_methods(value: Option<&Value>) -> bool {
+    const METHODS: &[&str] = &[
+        "mschapv2",
+        "eap-mschapv2",
+        "peap",
+        "mschap",
+        "chap",
+        "pap",
+        "eap-tls",
+        "eap-md5",
+    ];
+    value.is_none_or(|value| match value {
+        Value::Null => true,
+        Value::String(method) => METHODS.contains(&method.as_str()),
+        Value::Array(methods) => methods.iter().all(|method| {
+            method.as_str().is_some_and(|method| METHODS.contains(&method))
+        }),
+        _ => false,
+    })
+}
+
+fn valid_singbox_sstp_common(value: &Value) -> bool {
+    optional_bool(value.get("system"))
+        && optional_string(value.get("name"))
+        && value.get("mtu").is_none_or(|mtu| {
+            mtu.is_null() || mtu.as_u64().is_some_and(|mtu| mtu <= u32::MAX as u64)
+        })
+        && value.get("udp_mapping").is_none_or(|mapping| {
+            mapping.is_null()
+                || mapping.as_str().is_some_and(|mapping| {
+                    [
+                        "",
+                        "endpoint_independent",
+                        "address_dependent",
+                        "address_and_port_dependent",
+                    ]
+                    .contains(&mapping)
+                })
+        })
+        && value.get("udp_filtering").is_none_or(|filtering| {
+            filtering.is_null()
+                || filtering.as_str().is_some_and(|filtering| {
+                    [
+                        "",
+                        "endpoint_independent",
+                        "address_dependent",
+                        "address_and_port_dependent",
+                    ]
+                    .contains(&filtering)
+                })
+        })
+        && value.get("udp_nat_max").is_none_or(|maximum| {
+            maximum.is_null() || maximum.as_u64().is_some_and(|maximum| maximum <= u32::MAX as u64)
+        })
+        && optional_bool(value.get("mppe"))
+        && valid_singbox_sstp_auth_methods(value.get("auth_methods"))
+}
+
+fn valid_singbox_sstp_client_eap_tls(value: &Value) -> bool {
+    has_only_keys(
+        value,
+        &[
+            "server_name",
+            "insecure",
+            "certificate",
+            "certificate_path",
+            "client_certificate",
+            "client_certificate_path",
+            "client_key",
+            "client_key_path",
+        ],
+    ) && optional_string(value.get("server_name"))
+        && optional_bool(value.get("insecure"))
+        && valid_singbox_ikev2_material_source(
+            value.get("certificate"),
+            value.get("certificate_path"),
+        )
+        && valid_singbox_ikev2_material_source(
+            value.get("client_certificate"),
+            value.get("client_certificate_path"),
+        )
+        && valid_singbox_ikev2_material_source(
+            value.get("client_key"),
+            value.get("client_key_path"),
+        )
+        && (singbox_ikev2_material_present(
+            value.get("client_certificate"),
+            value.get("client_certificate_path"),
+        ) == singbox_ikev2_material_present(
+            value.get("client_key"),
+            value.get("client_key_path"),
+        ))
+}
+
+pub(super) fn valid_singbox_sstp_client_endpoint(
+    value: &Value,
+    version: SingBoxVersion,
+) -> bool {
+    if version != SingBoxVersion::V1_15_0Beta4 {
+        return false;
+    }
+    let mut allowed = vec![
+        "type",
+        "tag",
+        "server",
+        "server_port",
+        "host",
+        "tls",
+        "username",
+        "password",
+        "identity",
+        "eap_tls",
+        "udp_timeout",
+        "on_demand",
+        "auth_methods",
+        "mppe",
+        "system",
+        "name",
+        "mtu",
+        "udp_mapping",
+        "udp_filtering",
+        "udp_nat_max",
+    ];
+    allowed.extend_from_slice(SINGBOX_OUTBOUND_DIALER_FIELDS);
+    let eap_tls = value.get("eap_tls").filter(|options| !options.is_null());
+    let auth_methods = value.get("auth_methods");
+    let eap_tls_selected = auth_methods.is_some_and(|methods| match methods {
+        Value::String(method) => method == "eap-tls" || method == "peap",
+        Value::Array(methods) => methods.iter().any(|method| {
+            method
+                .as_str()
+                .is_some_and(|method| method == "eap-tls" || method == "peap")
+        }),
+        _ => false,
+    });
+    let eap_tls_has_client_material = eap_tls.is_some_and(|options| {
+        singbox_ikev2_material_present(
+            options.get("client_certificate"),
+            options.get("client_certificate_path"),
+        ) && singbox_ikev2_material_present(
+            options.get("client_key"),
+            options.get("client_key_path"),
+        )
+    });
+    has_only_keys(value, &allowed)
+        && value.get("type").and_then(Value::as_str) == Some("sstp-client")
+        && value.get("tag").is_none_or(Value::is_string)
+        && value
+            .get("server")
+            .and_then(Value::as_str)
+            .is_some_and(valid_singbox_server)
+        && value.get("server_port").is_none_or(|port| {
+            port.is_null() || port.as_u64().is_some_and(|port| port <= u16::MAX as u64)
+        })
+        && optional_string(value.get("host"))
+        && optional_string(value.get("username"))
+        && optional_string(value.get("password"))
+        && optional_string(value.get("identity"))
+        && optional_bool(value.get("on_demand"))
+        && value.get("udp_timeout").is_none_or(|timeout| {
+            timeout.is_null() || valid_nonnegative_go_duration(Some(timeout))
+        })
+        && value.get("tls").is_some_and(|tls| {
+            tls.as_object().is_some_and(|tls| {
+                tls.get("enabled").and_then(Value::as_bool) == Some(true)
+                    && valid_singbox_outbound_tls(Some(&Value::Object(tls.clone())), version)
+            })
+        })
+        && value.get("eap_tls").is_none_or(|options| {
+            options.is_null()
+                || options.as_object().is_some_and(|_| {
+                    valid_singbox_sstp_client_eap_tls(options)
+                })
+        })
+        && (!eap_tls_selected || eap_tls_has_client_material)
+        && valid_singbox_sstp_common(value)
+        && valid_singbox_dial_fields_for_version(value, version)
+        && valid_singbox_versioned_bind_addresses(value, version)
+}
+
+fn valid_singbox_sstp_server_eap_tls(value: &Value) -> bool {
+    has_only_keys(value, &["client_certificate", "client_certificate_path"])
+        && valid_singbox_listable_strings(value.get("client_certificate"))
+        && valid_singbox_listable_strings(value.get("client_certificate_path"))
+        && (value
+            .get("client_certificate")
+            .is_some_and(|certificates| match certificates {
+                Value::String(certificate) => !certificate.is_empty(),
+                Value::Array(certificates) => !certificates.is_empty(),
+                _ => false,
+            })
+            || value
+                .get("client_certificate_path")
+                .is_some_and(|paths| match paths {
+                    Value::String(path) => !path.is_empty(),
+                    Value::Array(paths) => !paths.is_empty(),
+                    _ => false,
+                }))
+}
+
+pub(super) fn valid_singbox_sstp_server_endpoint(
+    value: &Value,
+    version: SingBoxVersion,
+) -> bool {
+    if version != SingBoxVersion::V1_15_0Beta4 {
+        return false;
+    }
+    let allowed = [
+        "type",
+        "tag",
+        "listen",
+        "listen_port",
+        "bind_interface",
+        "routing_mark",
+        "reuse_addr",
+        "netns",
+        "disable_tcp_keep_alive",
+        "tcp_keep_alive",
+        "tcp_keep_alive_interval",
+        "tcp_fast_open",
+        "tcp_multi_path",
+        "udp_fragment",
+        "udp_timeout",
+        "detour",
+        "proxy_protocol",
+        "proxy_protocol_accept_no_header",
+        "sniff",
+        "sniff_override_destination",
+        "sniff_timeout",
+        "domain_strategy",
+        "udp_disable_domain_unmapping",
+        "system",
+        "name",
+        "mtu",
+        "udp_mapping",
+        "udp_filtering",
+        "udp_nat_max",
+        "tls",
+        "address",
+        "advertise_routes",
+        "users",
+        "auth_methods",
+        "mppe",
+        "dns",
+        "search_domains",
+        "wins",
+        "eap_tls",
+    ];
+    let addresses_valid = value.get("address").is_some_and(|addresses| {
+        valid_singbox_listable_prefixes(Some(addresses))
+            && singbox_listable_prefix_parts(Some(addresses))
+                .is_some_and(|addresses| !addresses.is_empty())
+    });
+    let tls = value.get("tls");
+    let tls_enabled = tls
+        .and_then(|tls| tls.get("enabled"))
+        .and_then(Value::as_bool)
+        == Some(true);
+    let tls_has_certificate = tls.is_some_and(|tls| {
+        singbox_tls_list_has_values(tls.get("certificate"))
+            || tls
+                .get("certificate_path")
+                .and_then(Value::as_str)
+                .is_some_and(|path| !path.is_empty())
+    });
+    let tls_has_key = tls.is_some_and(|tls| {
+        singbox_tls_list_has_values(tls.get("key"))
+            || tls
+                .get("key_path")
+                .and_then(Value::as_str)
+                .is_some_and(|path| !path.is_empty())
+    });
+    let tls_has_provider = tls
+        .and_then(|tls| tls.get("certificate_provider"))
+        .is_some_and(|provider| !provider.is_null());
+    let tls_has_acme = tls
+        .and_then(|tls| tls.get("acme"))
+        .is_some_and(|acme| !acme.is_null());
+    let users_valid = valid_singbox_ikev2_server_users(
+        value.get("users"),
+        value.get("address"),
+    );
+    let dns_valid = value.get("dns").is_none_or(|dns| {
+        dns.is_null()
+            || match dns {
+                Value::String(address) => valid_singbox_ikev2_dns_address(address),
+                Value::Array(addresses) => addresses.iter().all(|address| {
+                    address
+                        .as_str()
+                        .is_some_and(valid_singbox_ikev2_dns_address)
+                }),
+                _ => false,
+            }
+    });
+    let wins_valid = value.get("wins").is_none_or(|wins| {
+        wins.is_null()
+            || match wins {
+                Value::String(address) => address
+                    .parse::<std::net::Ipv4Addr>()
+                    .is_ok(),
+                Value::Array(addresses) => addresses.iter().all(|address| {
+                    address
+                        .as_str()
+                        .is_some_and(|address| address.parse::<std::net::Ipv4Addr>().is_ok())
+                }),
+                _ => false,
+            }
+    });
+    let search_domains_valid = value.get("search_domains").is_none_or(|domains| {
+        domains.is_null()
+            || match domains {
+                Value::String(domain) => valid_singbox_ikev2_domain(domain),
+                Value::Array(domains) => domains
+                    .iter()
+                    .all(|domain| domain.as_str().is_some_and(valid_singbox_ikev2_domain)),
+                _ => false,
+            }
+    });
+    has_only_keys(value, &allowed)
+        && value.get("type").and_then(Value::as_str) == Some("sstp-server")
+        && value.get("tag").is_none_or(Value::is_string)
+        && valid_singbox_listen_options(value)
+        && addresses_valid
+        && tls_enabled
+        && valid_singbox_inbound_tls_container(tls, version)
+        && ((tls_has_certificate && tls_has_key) || tls_has_provider || tls_has_acme)
+        && !(tls_has_certificate != tls_has_key)
+        && users_valid
+        && value.get("eap_tls").is_none_or(|options| {
+            options.is_null()
+                || options
+                    .as_object()
+                    .is_some_and(|_| valid_singbox_sstp_server_eap_tls(options))
+        })
+        && valid_singbox_sstp_common(value)
+        && valid_singbox_listable_prefixes(value.get("advertise_routes"))
+        && dns_valid
+        && search_domains_valid
+        && wins_valid
+}
+
 pub(super) fn valid_singbox_openconnect_endpoint(value: &Value, version: SingBoxVersion) -> bool {
     let mut allowed = vec![
         "type",
