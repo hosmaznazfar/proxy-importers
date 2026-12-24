@@ -18754,6 +18754,23 @@ mod singbox_tls_schema_tests {
             }),
             v14
         ));
+        let remote_http3_client_day_durations = serde_json::json!({
+            "type":"remote","tag":"remote-http3-day",
+            "url":"https://rules.example/rules.json",
+            "http_client": {
+                "engine":"go",
+                "version":3,
+                "idle_timeout":"1d",
+                "keep_alive_period":"1d",
+                "stream_receive_window":"2 KB",
+                "connection_receive_window":"4 MB",
+                "max_concurrent_streams":100,
+                "initial_packet_size":1200,
+                "disable_path_mtu_discovery":true
+            }
+        });
+        assert!(!valid_singbox_rule_set(&remote_http3_client_day_durations, v14));
+        assert!(valid_singbox_rule_set(&remote_http3_client_day_durations, v15));
         assert!(!valid_singbox_rule_set(
             &serde_json::json!({
                 "type":"remote","tag":"remote-invalid-window",
