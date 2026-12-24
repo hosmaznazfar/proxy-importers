@@ -609,7 +609,7 @@ Save as `/tmp/sing-box-experimental-cache-beta-positive.json`:
   "experimental": {
     "cache_file": {
       "enabled": false,
-      "buffer_size": "2 KiB",
+      "buffer_size": "2 KB",
       "flush_interval": "1d2h"
     }
   }
