@@ -2729,8 +2729,8 @@ fn valid_singbox_ikev2_dn(value: &str) -> bool {
         if !ATTRIBUTE_TYPES.contains(&kind.as_str()) && !oid_valid {
             return false;
         }
-        if let Some(hex_value) = encoded_value.trim_start().strip_prefix('#') {
-            let hex_value = hex_value.trim_end();
+        if let Some(hex_value) = encoded_value.trim_start_matches(' ').strip_prefix('#') {
+            let hex_value = hex_value.trim_end_matches(' ');
             return !hex_value.is_empty()
                 && hex_value.len() % 2 == 0
                 && hex_value.bytes().all(|byte| byte.is_ascii_hexdigit());
@@ -2954,13 +2954,18 @@ pub(super) fn valid_singbox_ikev2_client_endpoint(
         value.get("client_key_path"),
     );
     let has_mschapv2 = !username.is_empty() || !password.is_empty();
-    let auth_method_count = value
-        .get("pre_shared_key")
-        .and_then(Value::as_str)
-        .is_some_and(|key| !key.is_empty()) as usize
-        + has_mschapv2 as usize
-        + (client_certificate && client_key) as usize
-        + eap_tls.is_some() as usize;
+    let auth_method_count = [
+        value
+            .get("pre_shared_key")
+            .and_then(Value::as_str)
+            .is_some_and(|key| !key.is_empty()),
+        has_mschapv2,
+        client_certificate && client_key,
+        eap_tls.is_some(),
+    ]
+    .into_iter()
+    .filter(|enabled| *enabled)
+    .count();
     has_only_keys(value, &allowed)
         && value.get("type").and_then(Value::as_str) == Some("ikev2-client")
         && value.get("tag").is_none_or(Value::is_string)
