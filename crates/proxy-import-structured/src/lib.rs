@@ -925,6 +925,12 @@ impl Importer for SingBoxJsonImporter {
         document.nodes = parsed.nodes;
         if let Some(profile) = singbox_profile_metadata(text) {
             for section in profile.sections["sing-box"].fields.keys() {
+                // Outbounds are retained as source profile data, but successful
+                // node imports are not skipped entries. Only genuinely
+                // unimported outbound objects are counted below.
+                if section == "outbounds" {
+                    continue;
+                }
                 let reason = match section.as_str() {
                     "endpoints" => {
                         "sing-box endpoint objects were archived as profile data; they are not standalone proxy nodes"
@@ -2040,7 +2046,7 @@ mod tests {
             "SSH-2.0-fixture"
         );
 
-        let key = r#"{"outbounds":[{"type":"ssh","server":"ssh-key.fixture.invalid","server_port":2222,"private_key":"synthetic-private-key","private_key_passphrase":"synthetic-key-passphrase","private_key_path":"/home/example/.ssh/id_ed25519","host_key_algorithms":[]}]}"#;
+        let key = r#"{"outbounds":[{"type":"ssh","server":"ssh-key.fixture.invalid","server_port":2222,"private_key":"synthetic-private-key","private_key_passphrase":"synthetic-key-passphrase","host_key_algorithms":[]}]}"#;
         let parsed = parse_profile(key).unwrap();
         assert_eq!(parsed.len(), 1);
         assert_eq!(
@@ -2049,7 +2055,19 @@ mod tests {
         );
         assert_eq!(parsed[0].port, 2222);
         assert!(parsed[0].secret.is_none());
-        for key in ["private_key", "private_key_path", "private_key_passphrase"] {
+        for key in ["private_key", "private_key_passphrase"] {
+            assert!(
+                parsed[0]
+                    .option_entries
+                    .iter()
+                    .any(|entry| entry.key == key)
+            );
+        }
+
+        let key_path = r#"{"outbounds":[{"type":"ssh","server":"ssh-path.fixture.invalid","server_port":2222,"private_key_path":"/home/example/.ssh/id_ed25519","private_key_passphrase":"synthetic-path-passphrase"}]}"#;
+        let parsed = parse_profile(key_path).unwrap();
+        assert_eq!(parsed.len(), 1);
+        for key in ["private_key_path", "private_key_passphrase"] {
             assert!(
                 parsed[0]
                     .option_entries
