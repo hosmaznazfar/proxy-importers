@@ -783,8 +783,10 @@ fn valid_singbox_dial_fields_for_version(value: &Value, version: SingBoxVersion)
 
 fn valid_singbox_listable_strings(value: Option<&Value>) -> bool {
     value.is_none_or(|value| match value {
-        Value::String(_) => true,
-        Value::Array(items) => items.iter().all(Value::is_string),
+        Value::Null | Value::String(_) => true,
+        Value::Array(items) => items
+            .iter()
+            .all(|item| item.is_string() || item.is_null()),
         _ => false,
     })
 }
@@ -18722,6 +18724,18 @@ mod singbox_tls_schema_tests {
             v14
         ));
 
+        assert!(valid_singbox_rule_set(
+            &serde_json::json!({
+                "tag":"null-list-values",
+                "rules":[{
+                    "domain":"example.invalid",
+                    "domain_keyword":[null],
+                    "process_name":null,
+                    "wifi_ssid":[null]
+                }]
+            }),
+            v14
+        ));
         let logical = serde_json::json!({
             "tag":"logical",
             "rules":[{
@@ -19570,6 +19584,17 @@ mod singbox_tls_schema_tests {
             &serde_json::json!({"rules":[logical]}),
             v14
         ));
+
+        let null_list_values = serde_json::json!({
+            "rules":[{
+                "domain":"example.invalid",
+                "domain_keyword":[null],
+                "process_name":null,
+                "action":"reject"
+            }]
+        });
+        assert!(valid_singbox_route_options(&null_list_values, v14));
+        assert!(valid_singbox_route_options(&null_list_values, v15));
 
         let semantic_matchers = serde_json::json!({
             "rules":[{
