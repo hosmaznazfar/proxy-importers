@@ -4713,7 +4713,9 @@ mod tests {
             "server": "vpn.fixture.invalid",
             "pre_shared_key": "synthetic-psk"
         });
-        assert!(sing_box::valid_singbox_ikev2_client_endpoint(&base, version));
+        assert!(sing_box::valid_singbox_ikev2_client_endpoint(
+            &base, version
+        ));
         assert!(!sing_box::valid_singbox_ikev2_client_endpoint(
             &base,
             SingBoxVersion::V1_14_10
@@ -4732,8 +4734,7 @@ mod tests {
         fallback["tcp_fallback"] = serde_json::json!(true);
         fallback["tcp_fallback_port"] = serde_json::json!(443);
         assert!(sing_box::valid_singbox_ikev2_client_endpoint(
-            &fallback,
-            version
+            &fallback, version
         ));
 
         let username_password = serde_json::json!({
@@ -4781,7 +4782,9 @@ mod tests {
                 "client_key": ["synthetic-eap-client-key"]
             }
         });
-        assert!(sing_box::valid_singbox_ikev2_client_endpoint(&eap_tls, version));
+        assert!(sing_box::valid_singbox_ikev2_client_endpoint(
+            &eap_tls, version
+        ));
 
         let mut identities = base.clone();
         identities["local_id"] = serde_json::json!("dn:CN=VPN\\, Edge,O=Example");
@@ -4811,9 +4814,13 @@ mod tests {
         let mut dialer = base.clone();
         dialer["detour"] = serde_json::json!({"tag": "synthetic-proxy"});
         dialer["connect_timeout"] = serde_json::json!("5s");
-        assert!(sing_box::valid_singbox_ikev2_client_endpoint(&dialer, version));
+        assert!(sing_box::valid_singbox_ikev2_client_endpoint(
+            &dialer, version
+        ));
         dialer["unknown_dialer_field"] = serde_json::json!(true);
-        assert!(!sing_box::valid_singbox_ikev2_client_endpoint(&dialer, version));
+        assert!(!sing_box::valid_singbox_ikev2_client_endpoint(
+            &dialer, version
+        ));
 
         let valid_proposals = [
             "aes256-sha256-prfsha256-modp2048",
@@ -4832,11 +4839,8 @@ mod tests {
         }
 
         let mut esp_proposals = base.clone();
-        esp_proposals["esp_proposals"] = serde_json::json!([
-            "aes256-sha256",
-            "aes256gcm16",
-            "aes256gcm16-noesn"
-        ]);
+        esp_proposals["esp_proposals"] =
+            serde_json::json!(["aes256-sha256", "aes256gcm16", "aes256gcm16-noesn"]);
         assert!(sing_box::valid_singbox_ikev2_client_endpoint(
             &esp_proposals,
             version
@@ -4902,7 +4906,9 @@ mod tests {
             "address": ["10.0.0.1/24"],
             "pre_shared_key": "synthetic-psk"
         });
-        assert!(sing_box::valid_singbox_ikev2_server_endpoint(&base, version));
+        assert!(sing_box::valid_singbox_ikev2_server_endpoint(
+            &base, version
+        ));
         assert!(!sing_box::valid_singbox_ikev2_server_endpoint(
             &base,
             SingBoxVersion::V1_14_10
@@ -4948,7 +4954,9 @@ mod tests {
             "key": ["synthetic-server-key"],
             "eap_tls": {"client_certificate": ["synthetic-eap-client-ca"]}
         });
-        assert!(sing_box::valid_singbox_ikev2_server_endpoint(&eap_tls, version));
+        assert!(sing_box::valid_singbox_ikev2_server_endpoint(
+            &eap_tls, version
+        ));
 
         let users = serde_json::json!({
             "type": "ikev2-server",
@@ -4961,7 +4969,9 @@ mod tests {
                 "address": ["10.0.0.2/32"]
             }]
         });
-        assert!(sing_box::valid_singbox_ikev2_server_endpoint(&users, version));
+        assert!(sing_box::valid_singbox_ikev2_server_endpoint(
+            &users, version
+        ));
 
         let server_address_assigned_to_user = serde_json::json!({
             "type": "ikev2-server",
@@ -5000,7 +5010,9 @@ mod tests {
             "certificate_provider": "synthetic-certificate-provider",
             "users": [{"username":"synthetic-user","password":"synthetic-password"}]
         });
-        assert!(sing_box::valid_singbox_ikev2_server_endpoint(&provider, version));
+        assert!(sing_box::valid_singbox_ikev2_server_endpoint(
+            &provider, version
+        ));
 
         let dns_and_routes = serde_json::json!({
             "type": "ikev2-server",
