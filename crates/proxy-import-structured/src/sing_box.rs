@@ -18619,6 +18619,42 @@ mod singbox_tls_schema_tests {
             &remote_http_client,
             v14
         ));
+        let top_level_http_client_detour = serde_json::json!({
+            "outbounds":[{"type":"direct","tag":"direct"}],
+            "http_clients":[{"tag":"shared","engine":"go","detour":"direct"}]
+        });
+        assert!(valid_singbox_dns_profile_references(
+            &top_level_http_client_detour,
+            v14
+        ));
+        let missing_top_level_http_client_detour = serde_json::json!({
+            "http_clients":[{"tag":"shared","engine":"go","detour":"missing"}]
+        });
+        assert!(!valid_singbox_dns_profile_references(
+            &missing_top_level_http_client_detour,
+            v14
+        ));
+        let top_level_http_client_resolver = serde_json::json!({
+            "dns":{"servers":[{"type":"local","tag":"local-dns"}]},
+            "http_clients":[{
+                "tag":"shared","engine":"go",
+                "domain_resolver":{"server":"local-dns"}
+            }]
+        });
+        assert!(valid_singbox_dns_profile_references(
+            &top_level_http_client_resolver,
+            v14
+        ));
+        let missing_top_level_http_client_resolver = serde_json::json!({
+            "http_clients":[{
+                "tag":"shared","engine":"go",
+                "domain_resolver":{"server":"missing"}
+            }]
+        });
+        assert!(!valid_singbox_dns_profile_references(
+            &missing_top_level_http_client_resolver,
+            v14
+        ));
         let derp_server_string = serde_json::json!({
             "type":"tailcat",
             "server_public_key":"AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
