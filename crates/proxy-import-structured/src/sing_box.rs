@@ -3435,11 +3435,23 @@ fn singbox_sstp_string_array_has_values(value: Option<&Value>) -> bool {
     })
 }
 
-fn singbox_sstp_material_present(inline: Option<&Value>, path: Option<&Value>) -> bool {
-    singbox_sstp_string_array_has_values(inline)
-        || path
-            .and_then(Value::as_str)
-            .is_some_and(|path| !path.is_empty())
+fn singbox_sstp_client_has_certificate(value: &Value) -> bool {
+    let inline_certificate =
+        singbox_sstp_string_array_has_values(value.get("client_certificate"));
+    let inline_key = singbox_sstp_string_array_has_values(value.get("client_key"));
+    let certificate_path = value
+        .get("client_certificate_path")
+        .and_then(Value::as_str)
+        .is_some_and(|path| !path.is_empty());
+    let key_path = value
+        .get("client_key_path")
+        .and_then(Value::as_str)
+        .is_some_and(|path| !path.is_empty());
+    if inline_certificate {
+        inline_key
+    } else {
+        certificate_path && key_path
+    }
 }
 
 fn valid_singbox_sstp_client_eap_tls(value: &Value) -> bool {
@@ -3463,13 +3475,8 @@ fn valid_singbox_sstp_client_eap_tls(value: &Value) -> bool {
         && optional_string(value.get("client_certificate_path"))
         && valid_singbox_sstp_string_array(value.get("client_key"))
         && optional_string(value.get("client_key_path"))
-        && (singbox_sstp_material_present(
-            value.get("client_certificate"),
-            value.get("client_certificate_path"),
-        ) == singbox_sstp_material_present(
-            value.get("client_key"),
-            value.get("client_key_path"),
-        ))
+        && (!singbox_sstp_string_array_has_values(value.get("client_certificate"))
+            || singbox_sstp_string_array_has_values(value.get("client_key")))
 }
 
 
@@ -3521,15 +3528,6 @@ pub(super) fn valid_singbox_sstp_client_endpoint(
         .and_then(Value::as_str)
         .is_some_and(|password| !password.is_empty());
     let has_password = username_present || password_present;
-    let has_certificate = eap_tls.is_some_and(|options| {
-        singbox_sstp_material_present(
-            options.get("client_certificate"),
-            options.get("client_certificate_path"),
-        ) && singbox_sstp_material_present(
-            options.get("client_key"),
-            options.get("client_key_path"),
-        )
-    });
     let methods = singbox_sstp_auth_methods(auth_methods).unwrap_or_default();
     let auth_methods_valid = methods.iter().all(|method| match *method {
         "pap" => {
@@ -3548,15 +3546,7 @@ pub(super) fn valid_singbox_sstp_client_endpoint(
         "peap" => eap_tls.is_some() && (has_certificate || has_password),
         _ => false,
     });
-    let eap_tls_has_client_material = eap_tls.is_some_and(|options| {
-        singbox_sstp_material_present(
-            options.get("client_certificate"),
-            options.get("client_certificate_path"),
-        ) && singbox_sstp_material_present(
-            options.get("client_key"),
-            options.get("client_key_path"),
-        )
-    });
+    let has_certificate = eap_tls.is_some_and(singbox_sstp_client_has_certificate);
     has_only_keys(value, &allowed)
         && value.get("type").and_then(Value::as_str) == Some("sstp-client")
         && value.get("tag").is_none_or(Value::is_string)
@@ -3587,7 +3577,7 @@ pub(super) fn valid_singbox_sstp_client_endpoint(
                     valid_singbox_sstp_client_eap_tls(options)
                 })
         })
-        && (!eap_tls_selected || eap_tls_has_client_material)
+        && (!eap_tls_selected || has_certificate)
         && auth_methods_valid
         && valid_singbox_sstp_common(value)
         && valid_singbox_dial_fields_for_version(value, version)
