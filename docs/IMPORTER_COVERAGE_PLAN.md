@@ -1,3 +1,5 @@
+**SB-3 WireGuard fixture correction (2026-12-24):** the remaining endpoint-schema failure came from a negative peer fixture that omitted `allowed_ips`. That omission is valid in the 1.15 beta track because peer selection moved from `allowed_ips` to peer tags; the malformed case now uses an out-of-range peer `port` (`65536`), which is invalid in both schema tracks. The fixture-only correction is committed as `dadba4ba`; maintainer rerun remains required.
+
 # Importer coverage completion plan
 
 **Status:** Audit and coverage implementation in progress  
