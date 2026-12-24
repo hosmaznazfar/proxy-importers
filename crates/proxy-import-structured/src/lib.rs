@@ -3882,6 +3882,14 @@ mod tests {
         assert_eq!(services[0]["type"], "api");
         assert_eq!(services[2]["servers"]["server-a"], "secret-redacted");
 
+        // Both pinned tags register this same schema family. Optional build
+        // tags may select runtime stubs without changing schema admission.
+        #[cfg(all(feature = "sing-box-1-14", feature = "sing-box-1-15"))]
+        for version in [SingBoxVersion::V1_14_10, SingBoxVersion::V1_15_0Beta4] {
+            parse_profile_detailed_with_singbox_version(valid, version)
+                .expect("registered service schemas should be accepted on both tracks");
+        }
+
         for malformed in [
             r#"{"outbounds":[],"services":{}}"#,
             r#"{"outbounds":[],"services":[null]}"#,
@@ -4073,7 +4081,7 @@ mod tests {
     #[cfg(feature = "sing-box-core")]
     #[test]
     fn singbox_acme_and_tailscale_certificate_providers_are_validated_and_archived() {
-        let input = r#"{
+        let valid = r#"{
             "outbounds": [],
             "certificate_providers": [
                 {
@@ -4118,7 +4126,7 @@ mod tests {
         let importer = StructuredJsonImporter;
         let input = ImportInput {
             name: Some("sing-box-certificate-providers.json"),
-            bytes: input.as_bytes(),
+            bytes: valid.as_bytes(),
         };
         let document = importer
             .import(&input, &ImportOptions::default())
@@ -4133,6 +4141,12 @@ mod tests {
         assert_eq!(providers[0]["http_client"]["initial_packet_size"], 1200);
         assert_eq!(providers[1]["endpoint"], "tailscale-endpoint");
         assert_eq!(providers[2]["type"], "cloudflare-origin-ca");
+
+        #[cfg(all(feature = "sing-box-1-14", feature = "sing-box-1-15"))]
+        for version in [SingBoxVersion::V1_14_10, SingBoxVersion::V1_15_0Beta4] {
+            parse_profile_detailed_with_singbox_version(valid, version)
+                .expect("certificate provider registry should be accepted on both tracks");
+        }
 
         for malformed in [
             r#"{"type":"acme","domain":[]}"#,
