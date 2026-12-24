@@ -206,25 +206,30 @@ fn parse_profile_detailed_inner(
                     })
                     || endpoint.get("tag").is_some_and(|value| !value.is_string())
                     || (endpoint.get("type").and_then(Value::as_str) == Some("openvpn-client")
-                        && !sing_box::valid_singbox_openvpn_client_endpoint(&Value::Object(
-                            endpoint.clone(),
-                        ), sing_box_version))
+                        && !sing_box::valid_singbox_openvpn_client_endpoint(
+                            &Value::Object(endpoint.clone()),
+                            sing_box_version,
+                        ))
                     || (endpoint.get("type").and_then(Value::as_str) == Some("wireguard")
-                        && !sing_box::valid_singbox_wireguard_endpoint(&Value::Object(
-                            endpoint.clone(),
-                        ), sing_box_version))
+                        && !sing_box::valid_singbox_wireguard_endpoint(
+                            &Value::Object(endpoint.clone()),
+                            sing_box_version,
+                        ))
                     || (endpoint.get("type").and_then(Value::as_str) == Some("tailscale")
-                        && !sing_box::valid_singbox_tailscale_endpoint(&Value::Object(
-                            endpoint.clone(),
-                        ), sing_box_version))
+                        && !sing_box::valid_singbox_tailscale_endpoint(
+                            &Value::Object(endpoint.clone()),
+                            sing_box_version,
+                        ))
                     || (endpoint.get("type").and_then(Value::as_str) == Some("openconnect")
-                        && !sing_box::valid_singbox_openconnect_endpoint(&Value::Object(
-                            endpoint.clone(),
-                        ), sing_box_version))
+                        && !sing_box::valid_singbox_openconnect_endpoint(
+                            &Value::Object(endpoint.clone()),
+                            sing_box_version,
+                        ))
                     || (endpoint.get("type").and_then(Value::as_str) == Some("openvpn-server")
-                        && !sing_box::valid_singbox_openvpn_server_endpoint(&Value::Object(
-                            endpoint.clone(),
-                        ), sing_box_version))
+                        && !sing_box::valid_singbox_openvpn_server_endpoint(
+                            &Value::Object(endpoint.clone()),
+                            sing_box_version,
+                        ))
             })
         {
             return Err(ProfileError::InvalidProfileSection);
@@ -1502,11 +1507,8 @@ mod tests {
         );
         #[cfg(feature = "sing-box-1-15")]
         assert!(
-            parse_profile_detailed_with_singbox_version(
-                on_demand,
-                SingBoxVersion::V1_15_0Beta4
-            )
-            .is_ok(),
+            parse_profile_detailed_with_singbox_version(on_demand, SingBoxVersion::V1_15_0Beta4)
+                .is_ok(),
             "1.15 must accept the WireGuard on_demand option"
         );
     }
@@ -4651,11 +4653,8 @@ mod tests {
                 "tls": {"enabled": true}
             }]
         }"#;
-        let parsed = parse_profile_detailed_with_singbox_version(
-            input,
-            SingBoxVersion::V1_14_10,
-        )
-        .expect("valid Hysteria2 Realm profile should pass schema validation");
+        let parsed = parse_profile_detailed_with_singbox_version(input, SingBoxVersion::V1_14_10)
+            .expect("valid Hysteria2 Realm profile should pass schema validation");
         assert!(parsed.nodes.is_empty());
         assert_eq!(parsed.skipped.len(), 1);
         assert_eq!(
@@ -4674,7 +4673,9 @@ mod tests {
             )
             .expect("valid Hysteria2 Realm profile should be archived");
         assert!(document.nodes.is_empty());
-        let profile = document.profile.expect("profile-level Realm data should be retained");
+        let profile = document
+            .profile
+            .expect("profile-level Realm data should be retained");
         let outbounds = profile.sections["sing-box"].fields["outbounds"]
             .as_array()
             .expect("outbounds should be archived");
@@ -4705,11 +4706,8 @@ mod tests {
                 }
             ]
         }"#;
-        let parsed = parse_profile_detailed_with_singbox_version(
-            input,
-            SingBoxVersion::V1_14_10,
-        )
-        .expect("valid port-hopping profile should pass schema validation");
+        let parsed = parse_profile_detailed_with_singbox_version(input, SingBoxVersion::V1_14_10)
+            .expect("valid port-hopping profile should pass schema validation");
         assert!(parsed.nodes.is_empty());
         assert_eq!(parsed.skipped.len(), 2);
         assert!(parsed.skipped.iter().all(|entry| {
@@ -4717,5 +4715,4 @@ mod tests {
                 == "Hysteria/Hysteria2 port-hopping outbound has no single server port and must remain profile-level data"
         }));
     }
-
 }
