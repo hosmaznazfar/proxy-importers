@@ -4100,16 +4100,11 @@ fn valid_singbox_masque_server_addresses(
         if !singbox_masque_prefix_has_usable_addresses(*prefix) {
             return None;
         }
-        if prefix.0.is_ipv4() {
-            if has_ipv4 {
-                return None;
-            }
-            has_ipv4 = true;
-        } else {
-            if has_ipv6 {
-                return None;
-            }
-            has_ipv6 = true;
+        match prefix.0 {
+            std::net::IpAddr::V4(_) if has_ipv4 => return None,
+            std::net::IpAddr::V4(_) => has_ipv4 = true,
+            std::net::IpAddr::V6(_) if has_ipv6 => return None,
+            std::net::IpAddr::V6(_) => has_ipv6 = true,
         }
     }
     Some(addresses)
@@ -4156,7 +4151,7 @@ fn valid_singbox_masque_server_users(
                 .find(|(previous_username, _)| previous_username == username)
             {
                 Some((_, previous)) if previous != &user_addresses => return false,
-                Some(_) => {}
+                Some(_) => {},
                 None => {
                     for prefix in &user_addresses {
                         if !singbox_prefix_is_network(prefix.0, prefix.1)
