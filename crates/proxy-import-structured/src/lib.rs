@@ -4455,6 +4455,109 @@ mod tests {
         }
     }
 
+    #[cfg(all(feature = "sing-box-1-14", feature = "sing-box-1-15"))]
+    #[test]
+    fn singbox_beta_existing_endpoint_deltas_match_upstream_schemas() {
+        let wireguard = serde_json::json!({
+            "type": "wireguard",
+            "address": ["192.0.2.10/32"],
+            "private_key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+            "peers": [{
+                "address": "wg.fixture.invalid",
+                "port": 51820,
+                "public_key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+                "allowed_ips": ["0.0.0.0/0"]
+            }],
+            "on_demand": true
+        });
+        assert!(sing_box::valid_singbox_wireguard_endpoint(
+            &wireguard,
+            SingBoxVersion::V1_15_0Beta4
+        ));
+        assert!(!sing_box::valid_singbox_wireguard_endpoint(
+            &wireguard,
+            SingBoxVersion::V1_14_10
+        ));
+
+        let openconnect = serde_json::json!({
+            "type": "openconnect",
+            "server": "vpn.fixture.invalid",
+            "flavor": "f5",
+            "form_entries": [{"submission_key": "SAMLResponse", "promote": true}],
+            "on_demand": true
+        });
+        assert!(sing_box::valid_singbox_openconnect_endpoint(
+            &openconnect,
+            SingBoxVersion::V1_15_0Beta4
+        ));
+        assert!(!sing_box::valid_singbox_openconnect_endpoint(
+            &openconnect,
+            SingBoxVersion::V1_14_10
+        ));
+
+        let openvpn = serde_json::json!({
+            "type": "openvpn-client",
+            "server": "vpn.fixture.invalid",
+            "server_port": 1194,
+            "tls": {},
+            "on_demand": true
+        });
+        assert!(sing_box::valid_singbox_openvpn_client_endpoint(
+            &openvpn,
+            SingBoxVersion::V1_15_0Beta4
+        ));
+        assert!(!sing_box::valid_singbox_openvpn_client_endpoint(
+            &openvpn,
+            SingBoxVersion::V1_14_10
+        ));
+
+        let tailscale = serde_json::json!({
+            "type": "tailscale",
+            "on_demand": true,
+            "derp_region": 42
+        });
+        assert!(sing_box::valid_singbox_tailscale_endpoint(
+            &tailscale,
+            SingBoxVersion::V1_15_0Beta4
+        ));
+        assert!(!sing_box::valid_singbox_tailscale_endpoint(
+            &tailscale,
+            SingBoxVersion::V1_14_10
+        ));
+
+        let custom_derp = serde_json::json!({
+            "type": "tailscale",
+            "derp_servers": [{
+                "server": "derp.fixture.invalid",
+                "server_port": 443,
+                "stun_port": 3478
+            }],
+            "derp_dialer": {"connect_timeout": "5s"},
+            "wireguard_dialer": {"connect_timeout": "5s"}
+        });
+        assert!(sing_box::valid_singbox_tailscale_endpoint(
+            &custom_derp,
+            SingBoxVersion::V1_15_0Beta4
+        ));
+
+        for malformed in [
+            serde_json::json!({"type":"tailscale","derp_servers":[{"server":"derp.fixture.invalid","unknown":true}]}),
+            serde_json::json!({"type":"tailscale","derp_servers":[{"server":"derp.fixture.invalid","server_port":65536}]}),
+            serde_json::json!({"type":"tailscale","derp_region":42,"derp_servers":["derp.fixture.invalid"]}),
+            serde_json::json!({"type":"tailscale","derp_dialer":{"detour":"proxy"}}),
+            serde_json::json!({"type":"tailscale","derp_dialer":{},"disable_control_derp_servers":true}),
+            serde_json::json!({"type":"tailscale","wireguard_dialer":{"detour":"proxy"},"listen_port":41641}),
+        ] {
+            assert!(
+                !sing_box::valid_singbox_tailscale_endpoint(
+                    &malformed,
+                    SingBoxVersion::V1_15_0Beta4
+                ),
+                "invalid beta Tailscale endpoint should be rejected: {malformed}"
+            );
+        }
+    }
+
     #[cfg(feature = "sing-box-1-14")]
     #[test]
     fn singbox_114_rejects_endpoint_types_added_in_115() {
