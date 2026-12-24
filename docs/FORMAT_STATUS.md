@@ -1152,3 +1152,10 @@ The final source/diff pass additionally checked DERP single/listable string and 
 
 
 **Sing-box SB-5 verification follow-up (2026-12-24):** after the maintainer reported three failing fixtures and one Clippy error, corrected the HTTP/3 negative fixtures to reject malformed numeric types (not valid HTTP/2 options embedded in QUIC), added the required managed Shadowsocks inbound referenced by the SSM API service fixture, and refactored HTTP-client reference arguments into a context struct. Commits: `6386880`, `6ef220e`, `b8aebbc`. Awaiting maintainer rerun; SB-5.5–SB-5.7 remain pending final local verification.
+
+
+## sing-box SB-6 progress — SB-6.1 through SB-6.4 implementation checkpoint (2026-12-24)
+
+The first four route sub-phases have received a source/diff audit against stable v1.14.11 and prerelease v1.15.0-beta.5. Existing strict route root, default/logical rule, matcher, action and reference validation was retained. Three commits fix two concrete gaps and add regression coverage: TLS spoof method now requires a non-empty spoof value; route.final and GeoIP/Geosite download_detour reject beta object references because their upstream option fields remain strings; route-rule action outbound keeps its beta OutboundReference object form. Commits: d8aee97, 6594b30, e960ef8.
+
+SB-6.1–SB-6.4 are implemented/source-audited but **awaiting maintainer verification**. SB-6.5 rule sets, SB-6.6 reference-graph closure, SB-6.7 experimental options and SB-6.8 final closure audit remain open. Native Go RE2 compilation and exact-binary route action checks remain separately tracked; no native verification is claimed.
