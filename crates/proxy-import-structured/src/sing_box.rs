@@ -17165,6 +17165,59 @@ mod singbox_tls_schema_tests {
         });
         assert!(!valid_singbox_dns_profile_references(&wrong_service, v14));
 
+        let namespace_references = serde_json::json!({
+            "network_namespaces":[{"type":"default","tag":"ns","path":"/run/netns/proxy"}],
+            "ntp":{"server":"time.fixture.invalid","netns":"ns"},
+            "http_clients":[{"tag":"client","engine":"go","netns":"ns"}],
+            "services":[{"type":"resolved","tag":"resolved","netns":"ns"}]
+        });
+        assert!(valid_singbox_dns_profile_references(&namespace_references, v14));
+        let missing_ntp_namespace = serde_json::json!({
+            "ntp":{"server":"time.fixture.invalid","netns":"missing"}
+        });
+        assert!(!valid_singbox_dns_profile_references(&missing_ntp_namespace, v14));
+        let missing_http_client_namespace = serde_json::json!({
+            "http_clients":[{"tag":"client","engine":"go","netns":"missing"}]
+        });
+        assert!(!valid_singbox_dns_profile_references(
+            &missing_http_client_namespace,
+            v14
+        ));
+        let missing_service_namespace = serde_json::json!({
+            "services":[{"type":"resolved","tag":"resolved","netns":"missing"}]
+        });
+        assert!(!valid_singbox_dns_profile_references(
+            &missing_service_namespace,
+            v14
+        ));
+
+        let ssm_api_inbound_reference = serde_json::json!({
+            "inbounds":[{"type":"shadowsocks","tag":"ssm-server"}],
+            "services":[{
+                "type":"ssm-api","tag":"ssm-api",
+                "servers":{"/server":"ssm-server"}
+            }]
+        });
+        assert!(valid_singbox_dns_profile_references(&ssm_api_inbound_reference, v14));
+        let ssm_api_wrong_inbound_type = serde_json::json!({
+            "inbounds":[{"type":"http","tag":"ssm-server"}],
+            "services":[{
+                "type":"ssm-api","tag":"ssm-api",
+                "servers":{"/server":"ssm-server"}
+            }]
+        });
+        assert!(!valid_singbox_dns_profile_references(
+            &ssm_api_wrong_inbound_type,
+            v14
+        ));
+        let ssm_api_missing_inbound = serde_json::json!({
+            "services":[{
+                "type":"ssm-api","tag":"ssm-api",
+                "servers":{"/server":"missing"}
+            }]
+        });
+        assert!(!valid_singbox_dns_profile_references(&ssm_api_missing_inbound, v14));
+
         let ikev2 = serde_json::json!({
             "dns":{"servers":[{"type":"ikev2","tag":"dns","endpoint":"ike-client"}]},
             "endpoints":[{"type":"ikev2-client","tag":"ike-client"}]
