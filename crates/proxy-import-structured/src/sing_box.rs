@@ -14371,6 +14371,20 @@ pub(super) fn valid_singbox_profile_references_for_import(
                     return false;
                 }
             }
+            if let Some(netns) = server.get("netns").and_then(Value::as_str)
+                && !netns.is_empty()
+                && !network_namespace_tags.contains(netns)
+            {
+                return false;
+            }
+            if let Some(resolver) = server.get("domain_resolver") {
+                let Some(tag) = singbox_domain_resolver_server(resolver) else {
+                    return false;
+                };
+                if !tag.is_empty() && !dns_server_tags.contains(tag) {
+                    return false;
+                }
+            }
         }
     }
     let endpoints = root
