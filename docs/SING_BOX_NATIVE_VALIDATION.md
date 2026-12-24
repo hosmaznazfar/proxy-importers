@@ -355,16 +355,32 @@ Save these independent negative fixtures:
 }
 ```
 
-`/tmp/sing-box-rule-set-multiple-tags.json`
+`/tmp/sing-box-rule-set-multiple-tags-positive.json`
 
 ```json
 {
   "route": {
     "rule_set": [
       {
-        "type": "remote",
+        "type": "inline",
         "tag": ["one", "two"],
-        "url": "https://rules.example/rules.srs"
+        "rules": [{ "domain_suffix": ["example.org"] }]
+      }
+    ]
+  }
+}
+```
+
+`/tmp/sing-box-rule-set-duplicate-tags-negative.json`
+
+```json
+{
+  "route": {
+    "rule_set": [
+      {
+        "type": "inline",
+        "tag": ["one", "one"],
+        "rules": [{ "domain_suffix": ["example.org"] }]
       }
     ]
   }
@@ -375,13 +391,14 @@ Run with both exact binaries:
 
 ```fish
 sing-box check -c /tmp/sing-box-rule-set-positive.json
+sing-box check -c /tmp/sing-box-rule-set-multiple-tags-positive.json
 sing-box check -c /tmp/sing-box-rule-set-empty.json
 sing-box check -c /tmp/sing-box-rule-set-empty-headless-rule.json
 sing-box check -c /tmp/sing-box-rule-set-missing-format.json
-sing-box check -c /tmp/sing-box-rule-set-multiple-tags.json
+sing-box check -c /tmp/sing-box-rule-set-duplicate-tags-negative.json
 ```
 
-The inline fixture must pass; each negative fixture must fail. The importer validates inline headless-rule schemas, local/remote format inference, and multi-tag placeholder requirements. Regex syntax inside headless rules remains part of native Go RE2 validation.
+The two positive fixtures must pass; each negative fixture must fail. Multiple tags are valid for inline, local and remote rule sets. The optional {tag} placeholder is substituted into local paths, remote URLs and initial_path when present; when absent, the same source/file/URL is reused for every tag. Regex syntax inside headless rules remains part of native Go RE2 validation.
 
 ## Route matcher semantic fixtures (both versions)
 
