@@ -18137,6 +18137,24 @@ mod singbox_tls_schema_tests {
             }]
         });
         assert!(valid_singbox_dns_profile_references(&parameterized_detour, beta));
+        let direct_parameterized_detour = serde_json::json!({
+            "endpoints":[wireguard.clone()],
+            "outbounds":[{
+                "type":"direct","tag":"direct",
+                "detour":{"tag":"wg","peer":"peer-b"}
+            }]
+        });
+        assert!(valid_singbox_dns_profile_references(&direct_parameterized_detour, beta));
+        let direct_endpoint_cycle = serde_json::json!({
+            "endpoints":[{
+                "type":"wireguard","tag":"wg","private_key":key,
+                "address":["10.0.0.1/32"],
+                "peers":[{"tag":"peer-a","public_key":key}],
+                "detour":"direct"
+            }],
+            "outbounds":[{"type":"direct","tag":"direct","detour":"wg"}]
+        });
+        assert!(!valid_singbox_dns_profile_references(&direct_endpoint_cycle, beta));
         let parameterized_route = serde_json::json!({
             "endpoints":[wireguard.clone()],
             "route":{
