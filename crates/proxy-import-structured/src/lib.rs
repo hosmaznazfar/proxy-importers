@@ -5342,6 +5342,18 @@ mod tests {
             "protocol": "connect-ip"
         });
         assert!(sing_box::valid_singbox_masque_client_endpoint(&http1, version));
+        let mut http1_rotation = http1.clone();
+        http1_rotation["connection_rotation_interval"] = serde_json::json!("1s");
+        assert!(!sing_box::valid_singbox_masque_client_endpoint(
+            &http1_rotation,
+            version
+        ));
+        let mut http1_http2_fields = http1.clone();
+        http1_http2_fields["idle_timeout"] = serde_json::json!("30s");
+        assert!(!sing_box::valid_singbox_masque_client_endpoint(
+            &http1_http2_fields,
+            version
+        ));
 
         let http2 = serde_json::json!({
             "type": "masque-client",
@@ -5349,6 +5361,7 @@ mod tests {
             "server_port": 443,
             "version": 2,
             "http2_connect_mode": "plain",
+            "connection_rotation_interval": "30m",
             "idle_timeout": "30s",
             "keep_alive_period": "15s",
             "stream_receive_window": 1048576,
@@ -5426,6 +5439,18 @@ mod tests {
         invalid_address["address"] = serde_json::json!(["not-a-prefix"]);
         assert!(!sing_box::valid_singbox_masque_client_endpoint(
             &invalid_address,
+            version
+        ));
+        let mut invalid_mode = base.clone();
+        invalid_mode["http2_connect_mode"] = serde_json::json!("invalid");
+        assert!(!sing_box::valid_singbox_masque_client_endpoint(
+            &invalid_mode,
+            version
+        ));
+        let mut legacy_capsule_option = base.clone();
+        legacy_capsule_option["capsule_include_context_id"] = serde_json::json!(true);
+        assert!(!sing_box::valid_singbox_masque_client_endpoint(
+            &legacy_capsule_option,
             version
         ));
         let mut unknown = base.clone();
