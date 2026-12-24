@@ -1362,6 +1362,7 @@ fn valid_singbox_wireguard_peer(value: &Value, version: SingBoxVersion) -> bool 
         return false;
     }
     match value.get("allowed_ips") {
+        None | Some(Value::Null) if version == SingBoxVersion::V1_15_0Beta4 => {}
         None | Some(Value::Null) => return false,
         Some(allowed_ips) => {
             let allowed_nonempty = match allowed_ips {
@@ -17542,7 +17543,7 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"hysteria2","server":"hysteria2.fixture.invalid","server_port":443,"tls":{"enabled":true},"bbr_profile":"unknown"}),
             serde_json::json!({"type":"hysteria2","server":"hysteria2.fixture.invalid","server_port":443,"realm":{"server_url":"https://realm.fixture.invalid","realm_id":"realm","stun_servers":["stun.fixture.invalid:3478"]},"tls":{"enabled":true}}),
             serde_json::json!({"type":"hysteria2","server_ports":["2000:3000"],"realm":{"server_url":"https://realm.fixture.invalid","realm_id":"realm","stun_servers":["stun.fixture.invalid:3478"]},"tls":{"enabled":true}}),
-            serde_json::json!({"type":"hysteria2","realm":{"server_url":"https://realm.fixture.invalid","realm_id":"realm","stun_servers":["invalid-stun"]},"tls":{"enabled":true}}),
+            serde_json::json!({"type":"hysteria2","realm":{"server_url":"https://realm.fixture.invalid","realm_id":"realm","stun_servers":["stun.fixture.invalid:not-a-port"]},"tls":{"enabled":true}}),
             serde_json::json!({"type":"hysteria2","realm":{"server_url":"https://realm.fixture.invalid","realm_id":"realm","stun_servers":["stun.fixture.invalid:3478"],"ip_version":7},"tls":{"enabled":true}}),
             serde_json::json!({"type":"hysteria2","realm":{"server_url":"https://realm.fixture.invalid","realm_id":"realm","stun_servers":["stun.fixture.invalid:3478"],"ip_version":6,"port_mapping":{"enabled":true}},"tls":{"enabled":true}}),
             serde_json::json!({"type":"hysteria2","realm":{"server_url":"https://realm.fixture.invalid","realm_id":"realm","stun_servers":["stun.fixture.invalid:3478"],"port_mapping":{"enabled":false,"timeout":"10s"}},"tls":{"enabled":true}}),
