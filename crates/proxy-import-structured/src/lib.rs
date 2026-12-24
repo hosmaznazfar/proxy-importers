@@ -4872,6 +4872,7 @@ mod tests {
             serde_json::json!({"type":"ikev2-client","server":"vpn.fixture.invalid","pre_shared_key":"psk","local_id":"@#ABC"}),
             serde_json::json!({"type":"ikev2-client","server":"vpn.fixture.invalid","pre_shared_key":"psk","remote_id":"dn:UNKNOWN=value"}),
             serde_json::json!({"type":"ikev2-client","server":"vpn.fixture.invalid","pre_shared_key":"psk","remote_id":"dn:CN=#0102"}),
+            serde_json::json!({"type":"ikev2-client","server":"vpn.fixture.invalid","pre_shared_key":"psk","remote_id":"dn:CN=#1F1E00"}),
             serde_json::json!({"type":"ikev2-client","server":"vpn.fixture.invalid","pre_shared_key":"psk","ike_proposals":["aes256gcm16-curve25519"]}),
             serde_json::json!({"type":"ikev2-client","server":"vpn.fixture.invalid","pre_shared_key":"psk","ike_proposals":["aes256-sha256-noesn-modp2048"]}),
             serde_json::json!({"type":"ikev2-client","server":"vpn.fixture.invalid","pre_shared_key":"psk","ike_proposals":["aes256-sha256-prfsha256-modp2048-mlkem768"]}),
