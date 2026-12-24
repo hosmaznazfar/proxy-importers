@@ -525,7 +525,7 @@ fn valid_singbox_domain_resolver(value: Option<&Value>) -> bool {
                 .is_some_and(|server| {
                     !server.is_empty()
                         && optional_string(object.get("timeout"))
-                        && valid_go_duration(object.get("timeout"))
+                        && valid_singbox_badoption_duration(object.get("timeout"))
                         && strategy_valid
                         && optional_bool(object.get("disable_cache"))
                         && optional_bool(object.get("disable_optimistic_cache"))
@@ -689,7 +689,7 @@ fn valid_singbox_dial_fields(value: &Value) -> bool {
             "fallback_delay",
         ]
         .iter()
-        .all(|key| valid_go_duration(value.get(*key)))
+        .all(|key| valid_singbox_badoption_duration(value.get(*key)))
         && value.get("routing_mark").is_none_or(|mark| match mark {
             Value::Number(number) => number
                 .as_u64()
@@ -6447,7 +6447,7 @@ fn valid_singbox_fallback_delay(value: Option<&Value>) -> bool {
             || value
                 .as_u64()
                 .is_some_and(|duration| duration <= i64::MAX as u64)
-            || valid_go_duration(Some(value))
+            || valid_singbox_badoption_duration(Some(value))
     })
 }
 
@@ -6534,9 +6534,9 @@ fn valid_singbox_route_options_action_fields(value: &Value, version: SingBoxVers
             .get("udp_disable_domain_unmapping")
             .is_none_or(optional_bool_value)
         && value.get("udp_connect").is_none_or(optional_bool_value)
-        && valid_go_duration(value.get("udp_timeout"))
+        && valid_singbox_badoption_duration(value.get("udp_timeout"))
         && valid_singbox_tls_fragment(value.get("tls_fragment"), version)
-        && valid_go_duration(value.get("tls_fragment_fallback_delay"))
+        && valid_singbox_badoption_duration(value.get("tls_fragment_fallback_delay"))
         && value
             .get("tls_record_fragment")
             .is_none_or(optional_bool_value)
@@ -6942,7 +6942,7 @@ pub(super) fn valid_singbox_route_options(value: &Value, version: SingBoxVersion
         )
         || !valid_singbox_network_type(value.get("default_network_type"))
         || !valid_singbox_network_type(value.get("default_fallback_network_type"))
-        || !valid_go_duration(value.get("default_fallback_delay"))
+        || !valid_singbox_badoption_duration(value.get("default_fallback_delay"))
     {
         return false;
     }
@@ -12302,14 +12302,14 @@ fn valid_singbox_http_client_options(value: Option<&Value>, version: SingBoxVers
             .is_some_and(|version| !matches!(version.as_i64(), Some(0..=3)))
         || !optional_bool(value.get("disable_version_fallback"))
         || !valid_singbox_headers(value.get("headers"))
-        || !valid_go_duration(value.get("idle_timeout"))
-        || !valid_go_duration(value.get("keep_alive_period"))
+        || !valid_singbox_badoption_duration(value.get("idle_timeout"))
+        || !valid_singbox_badoption_duration(value.get("keep_alive_period"))
         || (version == SingBoxVersion::V1_14_10
             && value.get("connection_rotation_interval").is_some())
         || (version == SingBoxVersion::V1_15_0Beta4
             && value.get("version").and_then(Value::as_i64).unwrap_or(2) == 1
             && value.get("connection_rotation_interval").is_some())
-        || !valid_go_duration(value.get("connection_rotation_interval"))
+        || !valid_singbox_badoption_duration(value.get("connection_rotation_interval"))
         || ["stream_receive_window", "connection_receive_window"]
             .iter()
             .any(|key| {
