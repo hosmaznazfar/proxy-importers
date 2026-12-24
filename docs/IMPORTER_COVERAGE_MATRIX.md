@@ -1166,7 +1166,7 @@ The final source/diff pass includes DERP string/object/array verification URLs, 
 
 | Sub-phase | Planned coverage | Current implementation / acceptance |
 |---|---|---|
-| **SB-6.1** | Route root, GeoIP/Geosite, defaults, resolver, HTTP client, network/mark/duration fields and root reference shapes. | Existing strict schema audited; root string references are now distinguished from beta OutboundReference objects. Maintainer verification pending. |
+| **SB-6.1** | Route root, GeoIP/Geosite, defaults, resolver, HTTP client, network/mark/duration fields and root reference shapes. | Existing strict schema audited; route.final and GeoIP/Geosite download_detour use strings on stable and beta OutboundReference objects. Maintainer verification pending. |
 | **SB-6.2** | Default/logical route rules, nested match-only rules, strict discriminators, action composition and recursion/resource limits. | Existing versioned validator and positive/negative fixtures source-audited. Maintainer verification pending. |
 | **SB-6.3** | Route matcher fields, stable/beta CIDR and protocol differences, interface maps, ports/ranges, domain constraints and regex boundary. | Existing matcher validator audited; Go RE2 compilation remains native-only. Maintainer verification pending. |
 | **SB-6.4** | Route, bypass, route-options, reject, hijack-dns, sniff and resolve actions; action-specific fields and constructor constraints. | Existing action validator audited; fixed tls_spoof_method dependency and added both-version regressions. Maintainer verification pending. |
@@ -1175,4 +1175,4 @@ The final source/diff pass includes DERP string/object/array verification URLs, 
 | **SB-6.7** | Experimental cache-file, Clash API, V2Ray API and debug schemas. | Existing root schemas require the dedicated planned audit. |
 | **SB-6.8** | Both-version final field inventory, fixture reconciliation and closure. | Not started. |
 
-Implementation commits for SB-6.1–SB-6.4: d8aee97, 6594b30, e960ef8. No maintainer verification is claimed yet.
+Implementation commits for SB-6.1–SB-6.4: d8aee97, 6594b30, e960ef8, 82933b9. No maintainer verification is claimed yet.
