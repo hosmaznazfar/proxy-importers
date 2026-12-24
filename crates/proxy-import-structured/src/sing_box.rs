@@ -8312,6 +8312,8 @@ fn valid_singbox_ssh_outbound(value: &Value) -> bool {
         ]
         .iter()
         .all(|key| optional_string_or_array(value.get(*key)))
+        && !(value.get("private_key").is_some_and(Value::is_string)
+            && value.get("private_key_path").and_then(Value::as_str).is_some_and(|path| !path.is_empty()))
         && (value
             .get("private_key_passphrase")
             .and_then(Value::as_str)
@@ -11382,7 +11384,8 @@ fn valid_singbox_outbound_dependency_graph(
     visited == dependencies.len()
 }
 
-pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBoxVersion) -> bool {
+pub(super) #[cfg(test)]
+fn valid_singbox_dns_profile_references(root: &Value, version: SingBoxVersion) -> bool {
     if let Some(outbounds) = root.get("outbounds").and_then(Value::as_array) {
         for outbound in outbounds {
             let kind = outbound.get("type").and_then(Value::as_str).unwrap_or("");
@@ -12384,6 +12387,14 @@ pub(super) fn valid_singbox_experimental_options(value: &Value) -> bool {
         && value.get("debug").is_none_or(valid_singbox_debug_options)
 }
 
+fn valid_singbox_cache_duration(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| {
+        value.as_str().is_some_and(|duration| {
+            valid_go_duration_text(&duration.replace('d', "24h"))
+        })
+    })
+}
+
 fn valid_singbox_cache_file(value: &Value) -> bool {
     has_only_keys(
         value,
@@ -12402,7 +12413,7 @@ fn valid_singbox_cache_file(value: &Value) -> bool {
         && ["path", "cache_id"]
             .iter()
             .all(|key| optional_string(value.get(*key)))
-        && valid_go_duration(value.get("rdrc_timeout"))
+        && valid_singbox_cache_duration(value.get("rdrc_timeout"))
 }
 
 fn valid_singbox_clash_api(value: &Value) -> bool {
