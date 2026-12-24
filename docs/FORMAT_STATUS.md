@@ -1110,3 +1110,8 @@ The latest maintainer run reduced the focused structured importer failures to se
 
 
 Additional SB-3 corrections on 2026-12-24: `0ffa317` enforces the minimum 12-character Snell v6 PSK expected by the pinned constructor; `bb140c3` fixes the beta Naive rotation-interval fixture to include required TLS; `c8f900d` rejects a direct outbound detouring through a block sink; and `919d2d2` archives root `outbounds` so profile-only Hysteria2 Realm and port-hopping entries are not lost, while replacing all-zero WireGuard test keys with nonzero 32-byte fixtures. The earlier `21ace60` correction also handles the day suffix for experimental cache RDRC timeouts and removes the production dead-code warning. These changes are source-reviewed but not yet maintainer-verified; remaining QUIC/Realm assertions must be checked on the next local run.
+
+
+### SB-3 maintainer follow-up — 2026-12-24
+
+The latest maintainer run reported 140/145 tests passing and Clippy clean. Commits e923e74 and f8ea1ac correct the remaining fixtures and import accounting: WireGuard endpoint peer allowed_ips is required and nonempty; an ambiguous unbracketed IPv6-with-port string was replaced by an unambiguously malformed bracketed STUN address; SSH private-key and private-key-path preservation are tested as separate valid configurations; and archived root outbounds no longer inflate rejected_entries when their entries were successfully imported. Static audit found no duplicate top-level functions. These changes are not yet maintainer-verified; SB-3 remains open.
