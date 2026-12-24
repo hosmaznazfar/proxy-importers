@@ -6082,8 +6082,7 @@ fn valid_singbox_rule_set(value: &Value, version: SingBoxVersion) -> bool {
                     .get("download_detour")
                     .is_none_or(|detour| singbox_outbound_reference_tag(detour, version).is_some())
                 && !(http_client.is_some_and(|client| {
-                    !client.is_null()
-                        && !(client.as_object().is_some_and(|object| object.is_empty()))
+                    !singbox_http_client_options_is_empty(client)
                 }) && download_detour.is_some_and(|detour| !detour.is_empty()))
         }
         _ => false,
@@ -12408,6 +12407,69 @@ fn valid_singbox_http_client_options(value: Option<&Value>, version: SingBoxVers
     } else {
         true
     }
+}
+
+fn singbox_http_client_options_is_empty(value: &Value) -> bool {
+    if value.is_null() {
+        return true;
+    }
+    if let Some(tag) = value.as_str() {
+        return tag.is_empty();
+    }
+    let Some(object) = value.as_object() else {
+        return true;
+    };
+    object.iter().all(|(key, field)| match key.as_str() {
+        "headers"
+        | "tls"
+        | "stream_receive_window"
+        | "connection_receive_window"
+        | "network_type"
+        | "fallback_network_type" => field.is_null(),
+        "domain_resolver" | "network_strategy" => field.is_null(),
+        "idle_timeout"
+        | "keep_alive_period"
+        | "connection_rotation_interval"
+        | "connect_timeout"
+        | "tcp_keep_alive"
+        | "tcp_keep_alive_interval"
+        | "fallback_delay" => {
+            valid_singbox_badoption_duration_value_is_zero(Some(field))
+        }
+        "version" | "max_concurrent_streams" | "initial_packet_size" => {
+            field.is_null() || field.as_i64() == Some(0)
+        }
+        "routing_mark" => {
+            field.is_null()
+                || field.as_i64() == Some(0)
+                || field.as_u64() == Some(0)
+                || field.as_str().is_some_and(|mark| {
+                    let mark = mark.trim();
+                    mark == "0"
+                        || mark.eq_ignore_ascii_case("0x0")
+                        || mark.eq_ignore_ascii_case("0b0")
+                        || mark.eq_ignore_ascii_case("0o0")
+                })
+        }
+        "disable_version_fallback"
+        | "disable_path_mtu_discovery"
+        | "bind_address_no_port"
+        | "reuse_addr"
+        | "tcp_fast_open"
+        | "tcp_multi_path"
+        | "disable_tcp_keep_alive"
+        | "udp_fragment" => field.is_null() || field.as_bool() == Some(false),
+        "tag"
+        | "engine"
+        | "detour"
+        | "bind_interface"
+        | "inet4_bind_address"
+        | "inet6_bind_address"
+        | "protect_path"
+        | "netns"
+        | "domain_strategy" => field.is_null() || field.as_str() == Some(""),
+        _ => true,
+    })
 }
 
 struct SingBoxHttpClientReferenceContext<'a> {
