@@ -3856,14 +3856,14 @@ mod tests {
         let valid = r#"{
             "outbounds": [],
             "services": [
-                {"type": "api", "tag": "api-service", "listen": "127.0.0.1:8080"},
+                {"type": "api", "tag": "api-service", "listen": "127.0.0.1", "listen_port": 8080},
                 {"type": "resolved", "tag": "resolved-service", "listen": "127.0.0.53"},
                 {"type": "ssm-api", "tag": "ssm-service", "servers": {"server-a": "secret-redacted"}},
-                {"type": "hysteria-realm", "tag": "realm-service"},
+                {"type": "hysteria-realm", "tag": "realm-service", "users": [{"name": "fixture-user", "token": "synthetic-realm-token"}]},
                 {"type": "derp", "tag": "derp-service"},
                 {"type": "oom-killer", "tag": "oom-service"},
                 {"type": "usbip-server", "tag": "usbip-server"},
-                {"type": "usbip-client", "tag": "usbip-client"}
+                {"type": "usbip-client", "tag": "usbip-client", "server": "usbip.fixture.invalid", "server_port": 3240}
             ]
         }"#;
         let importer = StructuredJsonImporter;
@@ -3891,8 +3891,16 @@ mod tests {
             r#"{"outbounds":[],"services":[{"type":"api","tag":1}]}"#,
             r#"{"outbounds":[],"services":[{"type":"api","tag":"api","unexpected":true}]}"#,
             r#"{"outbounds":[],"services":[{"type":"api","tag":"api","listen":7}]}"#,
+            r#"{"outbounds":[],"services":[{"type":"api","tag":"api","dashboard":{"enabled":true,"unexpected":true}}]}"#,
+            r#"{"outbounds":[],"services":[{"type":"api","tag":"api","access_control_allow_private_network":"true"}]}"#,
             r#"{"outbounds":[],"services":[{"type":"resolved","tag":"resolved","listen_port":70000}]}"#,
             r#"{"outbounds":[],"services":[{"type":"ssm-api","tag":"ssm","servers":{"/":7}}]}"#,
+            r#"{"outbounds":[],"services":[{"type":"ssm-api","tag":"ssm","servers":{}}]}"#,
+            r#"{"outbounds":[],"services":[{"type":"hysteria-realm","tag":"realm","users":[]}]}"#,
+            r#"{"outbounds":[],"services":[{"type":"hysteria-realm","tag":"realm","users":[{"name":"user","token":""}]}]}"#,
+            r#"{"outbounds":[],"services":[{"type":"oom-killer","tag":"oom","min_interval":"2s","max_interval":"1s"}]}"#,
+            r#"{"outbounds":[],"services":[{"type":"usbip-server","tag":"usbip","provider":"unknown"}]}"#,
+            r#"{"outbounds":[],"services":[{"type":"usbip-client","tag":"usbip","server":"host.fixture.invalid","server_port":70000}]}"#,
             r#"{"outbounds":[],"services":[{"type":"api","tag":"duplicate"},{"type":"resolved","tag":"duplicate"}]}"#,
         ] {
             let input = ImportInput {
