@@ -4579,7 +4579,7 @@ fn valid_singbox_dns_transport(value: &Value, version: SingBoxVersion) -> bool {
             let mut allowed = vec!["type", "tag", "prefer_go", "neighbor_domain"];
             allowed.extend(dial_keys);
             has_only_keys(value, &allowed)
-                && valid_singbox_dial_fields(value)
+                && valid_singbox_dial_fields_for_version(value, version)
                 && valid_singbox_versioned_bind_addresses(value, version)
                 && optional_bool(value.get("prefer_go"))
                 && valid_singbox_listable_strings(value.get("neighbor_domain"))
@@ -4588,7 +4588,7 @@ fn valid_singbox_dns_transport(value: &Value, version: SingBoxVersion) -> bool {
             let mut allowed = vec!["type", "tag", "prefer_go", "neighbor_domain", "interface"];
             allowed.extend(dial_keys);
             has_only_keys(value, &allowed)
-                && valid_singbox_dial_fields(value)
+                && valid_singbox_dial_fields_for_version(value, version)
                 && valid_singbox_versioned_bind_addresses(value, version)
                 && optional_bool(value.get("prefer_go"))
                 && valid_singbox_listable_strings(value.get("neighbor_domain"))
@@ -4626,7 +4626,7 @@ fn valid_singbox_dns_transport(value: &Value, version: SingBoxVersion) -> bool {
             allowed.extend(dial_keys);
             has_only_keys(value, &allowed)
                 && optional_string(value.get("interface"))
-                && valid_singbox_dial_fields(value)
+                && valid_singbox_dial_fields_for_version(value, version)
                 && valid_singbox_versioned_bind_addresses(value, version)
                 && optional_bool(value.get("prefer_go"))
                 && valid_singbox_listable_strings(value.get("neighbor_domain"))
