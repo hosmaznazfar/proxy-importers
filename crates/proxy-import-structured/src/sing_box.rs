@@ -4425,7 +4425,7 @@ fn valid_singbox_masque_server_users(
                                 )
                             })
                             || all_allowed_routes.iter().any(|(previous_username, previous)| {
-                                previous_username != username
+                                previous_username.as_str() != username
                                     && singbox_masque_prefixes_overlap(*previous, *route)
                             })
                         {
