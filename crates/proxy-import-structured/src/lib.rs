@@ -5321,6 +5321,14 @@ mod tests {
             "mtu": 1280
         });
         assert!(sing_box::valid_singbox_masque_client_endpoint(&base, version));
+        let mut query_template = base.clone();
+        query_template["path"] = serde_json::json!(
+            "/.well-known/masque/ip/{?target,ipproto}"
+        );
+        assert!(sing_box::valid_singbox_masque_client_endpoint(
+            &query_template,
+            version
+        ));
         assert!(!sing_box::valid_singbox_masque_client_endpoint(
             &base,
             SingBoxVersion::V1_14_10
