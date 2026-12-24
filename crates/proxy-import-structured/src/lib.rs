@@ -4436,7 +4436,7 @@ mod tests {
     #[cfg(feature = "sing-box-1-15")]
     #[test]
     fn singbox_115_accepts_naive_connection_rotation_interval() {
-        let input = r#"{"outbounds":[{"type":"naive","server":"naive-v115.fixture.invalid","server_port":443,"username":"synthetic-user","password":"synthetic-password","connection_rotation_interval":"30s"}]}"#;
+        let input = r#"{"outbounds":[{"type":"naive","server":"naive-v115.fixture.invalid","server_port":443,"username":"synthetic-user","password":"synthetic-password","tls":{"enabled":true},"connection_rotation_interval":"30s"}]}"#;
         let parsed =
             parse_profile_detailed_with_singbox_version(input, SingBoxVersion::V1_15_0Beta4)
                 .unwrap();
