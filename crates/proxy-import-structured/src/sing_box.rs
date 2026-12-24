@@ -8715,9 +8715,9 @@ fn valid_singbox_hysteria_speed(bytes: Option<&Value>, mbps: Option<&Value>) -> 
             mbps as u64
         }
     };
-    if bytes_per_second > 0 && mbps > 0 {
-        return false;
-    }
+    // sing-box's constructor prefers the byte-rate field when it is
+    // positive and falls back to the Mbps field otherwise. Both may be
+    // present in real configurations (including the official example).
     let speed = if bytes_per_second > 0 {
         bytes_per_second
     } else {
@@ -16810,6 +16810,13 @@ mod singbox_tls_schema_tests {
         });
         assert!(valid_singbox_quic_proxy_outbound(&hysteria, v14));
         assert!(parse_singbox_with_version(&hysteria, v14).is_some());
+        let hysteria_both_rate_forms = serde_json::json!({
+            "type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,
+            "up":"100 Mbps","up_mbps":100,"down":"100 Mbps","down_mbps":100,
+            "tls":{"enabled":true}
+        });
+        assert!(valid_singbox_quic_proxy_outbound(&hysteria_both_rate_forms, v14));
+        assert!(parse_singbox_with_version(&hysteria_both_rate_forms, v14).is_some());
         let hysteria_bytes = serde_json::json!({
             "type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,
             "up":"2MBps","down":"1Mbps","auth_str":"fixture-auth",
