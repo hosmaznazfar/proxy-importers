@@ -15768,7 +15768,7 @@ pub(super) fn valid_singbox_acme_certificate_provider(
     let has_email = value
         .get("email")
         .and_then(Value::as_str)
-        .is_some_and(|email| !email.trim().is_empty());
+        .is_some_and(|email| !email.is_empty());
     let zero_ssl_credentials_valid = provider != Some("zerossl")
         || has_external_account_key
         || has_account_key
