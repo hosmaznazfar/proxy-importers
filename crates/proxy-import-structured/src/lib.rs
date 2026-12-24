@@ -5171,6 +5171,23 @@ mod tests {
             }
         });
         assert!(sing_box::valid_singbox_sstp_client_endpoint(&eap_tls, version));
+        let mut path_material_sources = eap_tls.clone();
+        path_material_sources["eap_tls"]
+            .as_object_mut()
+            .unwrap()
+            .remove("client_certificate");
+        path_material_sources["eap_tls"]
+            .as_object_mut()
+            .unwrap()
+            .remove("client_key");
+        path_material_sources["eap_tls"]["client_certificate_path"] =
+            serde_json::json!("synthetic-client-cert.pem");
+        path_material_sources["eap_tls"]["client_key_path"] =
+            serde_json::json!("synthetic-client-key.pem");
+        assert!(sing_box::valid_singbox_sstp_client_endpoint(
+            &path_material_sources,
+            version
+        ));
         let mut mixed_material_sources = eap_tls.clone();
         mixed_material_sources["eap_tls"]
             .as_object_mut()
@@ -5178,7 +5195,7 @@ mod tests {
             .remove("client_certificate");
         mixed_material_sources["eap_tls"]["client_certificate_path"] =
             serde_json::json!("synthetic-client-cert.pem");
-        assert!(sing_box::valid_singbox_sstp_client_endpoint(
+        assert!(!sing_box::valid_singbox_sstp_client_endpoint(
             &mixed_material_sources,
             version
         ));
