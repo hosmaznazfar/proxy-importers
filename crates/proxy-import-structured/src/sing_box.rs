@@ -17546,7 +17546,7 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"hysteria2","realm":{"server_url":"https://realm.fixture.invalid","realm_id":"realm","stun_servers":["stun.fixture.invalid:not-a-port"]},"tls":{"enabled":true}}),
             serde_json::json!({"type":"hysteria2","realm":{"server_url":"https://realm.fixture.invalid","realm_id":"realm","stun_servers":["stun.fixture.invalid:3478"],"ip_version":7},"tls":{"enabled":true}}),
             serde_json::json!({"type":"hysteria2","realm":{"server_url":"https://realm.fixture.invalid","realm_id":"realm","stun_servers":["stun.fixture.invalid:3478"],"ip_version":6,"port_mapping":{"enabled":true}},"tls":{"enabled":true}}),
-            serde_json::json!({"type":"hysteria2","realm":{"server_url":"https://realm.fixture.invalid","realm_id":"realm","stun_servers":["stun.fixture.invalid:3478"],"port_mapping":{"enabled":false,"timeout":"10s"}},"tls":{"enabled":true}}),
+            serde_json::json!({"type":"hysteria2","realm":{"server_url":"https://realm.fixture.invalid","realm_id":"realm","stun_servers":["stun.fixture.invalid:3478"],"port_mapping":{"enabled":false,"timeout":"not-a-duration"}},"tls":{"enabled":true}}),
             serde_json::json!({"type":"hysteria2","realm":{"server_url":"https://realm.fixture.invalid","realm_id":"realm","stun_servers":["stun.fixture.invalid:3478"],"stun_domain_resolver":"local-dns"},"tls":{"enabled":true}}),
             serde_json::json!({"type":"hysteria2","realm":{"server_url":"https://realm.fixture.invalid","realm_id":"realm","stun_servers":["stun.fixture.invalid:3478"]},"tls":{"enabled":false}}),
         ] {
