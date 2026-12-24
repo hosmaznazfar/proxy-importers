@@ -15479,7 +15479,7 @@ pub(super) fn valid_singbox_service(value: &Value, version: SingBoxVersion) -> b
                 && optional_string(value.get("cache_path"))
                 && value.get("servers").is_some_and(|servers| {
                     servers.as_object().is_some_and(|servers| {
-                        !servers.is_empty() && servers.iter().all(|(path, tag)| {
+                        !servers.is_empty() && servers.iter().all(|(_, tag)| {
                             tag.as_str().is_some_and(|tag| !tag.is_empty())
                         })
                     })
