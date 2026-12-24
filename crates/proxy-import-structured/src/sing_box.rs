@@ -12394,10 +12394,34 @@ fn valid_singbox_http_client_options(value: Option<&Value>, version: SingBoxVers
         3 => true,
         _ => false,
     }) && if value.get("engine").and_then(Value::as_str) == Some("apple") {
-        value.get("version").is_none()
-            && value.get("disable_version_fallback").is_none()
-            && !has_http2_fields
-            && !has_quic_fields
+        !matches!(version, 1 | 3)
+            && value
+                .get("disable_version_fallback")
+                .and_then(Value::as_bool)
+                .unwrap_or(false)
+                == false
+            && valid_singbox_badoption_duration_value_is_zero(
+                value.get("connection_rotation_interval"),
+            )
+            && value
+                .get("idle_timeout")
+                .is_none_or(|field| valid_singbox_badoption_duration_value_is_zero(Some(field)))
+            && value
+                .get("keep_alive_period")
+                .is_none_or(|field| valid_singbox_badoption_duration_value_is_zero(Some(field)))
+            && value.get("stream_receive_window").is_none_or(Value::is_null)
+            && value
+                .get("connection_receive_window")
+                .is_none_or(Value::is_null)
+            && value.get("max_concurrent_streams").is_none_or(|field| {
+                field.is_null() || field.as_i64() == Some(0)
+            })
+            && value.get("initial_packet_size").is_none_or(|field| {
+                field.is_null() || field.as_i64() == Some(0)
+            })
+            && value
+                .get("disable_path_mtu_discovery")
+                .is_none_or(|field| field.is_null() || field.as_bool() == Some(false))
     } else {
         true
     }
@@ -18955,6 +18979,39 @@ mod singbox_tls_schema_tests {
         });
         assert!(!valid_singbox_rule_set(&beta_rotation_day, v14));
         assert!(valid_singbox_rule_set(&beta_rotation_day, v15));
+        for apple_http_client in [
+            serde_json::json!({"engine":"apple","version":2}),
+            serde_json::json!({"engine":"apple","version":0,"disable_version_fallback":false}),
+            serde_json::json!({"engine":"apple","idle_timeout":"0s","max_concurrent_streams":0}),
+            serde_json::json!({"engine":"apple","connection_rotation_interval":"0s"})
+        ] {
+            assert!(valid_singbox_rule_set(
+                &serde_json::json!({
+                    "type":"remote","tag":"remote-apple",
+                    "url":"https://rules.example/rules.json",
+                    "http_client":apple_http_client
+                }),
+                v14
+            ));
+        }
+        for apple_http_client in [
+            serde_json::json!({"engine":"apple","version":1}),
+            serde_json::json!({"engine":"apple","version":3}),
+            serde_json::json!({"engine":"apple","disable_version_fallback":true}),
+            serde_json::json!({"engine":"apple","idle_timeout":"1s"}),
+            serde_json::json!({"engine":"apple","stream_receive_window":0}),
+            serde_json::json!({"engine":"apple","initial_packet_size":1200}),
+            serde_json::json!({"engine":"apple","connection_rotation_interval":"1s"})
+        ] {
+            assert!(!valid_singbox_rule_set(
+                &serde_json::json!({
+                    "type":"remote","tag":"remote-apple",
+                    "url":"https://rules.example/rules.json",
+                    "http_client":apple_http_client
+                }),
+                v14
+            ));
+        }
 
         assert!(valid_singbox_route_options(
             &serde_json::json!({"rule_set":[inline.clone(),local_json.clone()]}),
