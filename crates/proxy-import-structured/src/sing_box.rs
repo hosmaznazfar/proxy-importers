@@ -17757,7 +17757,7 @@ mod singbox_tls_schema_tests {
             ]
         });
         assert!(!valid_singbox_dns_profile_references(&beta_object_reference, v14));
-        assert!(valid_singbox_dns_profile_references(&beta_object_reference, v15));
+        assert!(!valid_singbox_dns_profile_references(&beta_object_reference, v15));
 
         let empty_detour = serde_json::json!({
             "outbounds":[{
@@ -17783,7 +17783,7 @@ mod singbox_tls_schema_tests {
             ]
         });
         assert!(!valid_singbox_dns_profile_references(&beta_object_detour, v14));
-        assert!(valid_singbox_dns_profile_references(&beta_object_detour, v15));
+        assert!(!valid_singbox_dns_profile_references(&beta_object_detour, v15));
     }
 
     #[test]
@@ -18029,7 +18029,7 @@ mod singbox_tls_schema_tests {
                 {"type":"socks","tag":"proxy","server":"socks.fixture.invalid","server_port":1080}
             ]
         });
-        assert!(valid_singbox_dns_profile_references(
+        assert!(!valid_singbox_dns_profile_references(
             &beta_group_with_parameters,
             SingBoxVersion::V1_15_0Beta4
         ));
