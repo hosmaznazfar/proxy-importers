@@ -4527,7 +4527,7 @@ fn valid_singbox_dns_transport(value: &Value, version: SingBoxVersion) -> bool {
             && value
                 .get("server_port")
                 .is_none_or(|port| port.as_u64().is_some_and(|port| port <= u16::MAX as u64))
-            && valid_singbox_dial_fields(value)
+            && valid_singbox_dial_fields_for_version(value, version)
             && valid_singbox_versioned_bind_addresses(value, version)
     };
     match kind {
@@ -11533,6 +11533,33 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
     }
     let mut outbound_reference_tags = outbound_tags.clone();
     outbound_reference_tags.extend(endpoint_types.keys().cloned());
+    if let Some(dns) = dns
+        && let Some(servers) = dns.get("servers").and_then(Value::as_array)
+    {
+        for server in servers {
+            if let Some(detour) = server.get("detour") {
+                if singbox_outbound_reference_resolved_tag(
+                    detour,
+                    version,
+                    &outbound_reference_tags,
+                    root.get("endpoints")
+                        .and_then(Value::as_array)
+                        .map(Vec::as_slice)
+                        .unwrap_or(&[]),
+                )
+                .is_none()
+                {
+                    return false;
+                }
+                let Some(detour_tag) = singbox_outbound_reference_tag(detour, version) else {
+                    return false;
+                };
+                if !detour_tag.is_empty() && !outbound_reference_tags.contains(detour_tag) {
+                    return false;
+                }
+            }
+        }
+    }
     let endpoints = root
         .get("endpoints")
         .and_then(Value::as_array)
