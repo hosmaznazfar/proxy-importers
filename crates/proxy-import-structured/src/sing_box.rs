@@ -6392,8 +6392,10 @@ fn valid_singbox_route_match_fields(value: &Value, version: SingBoxVersion) -> b
     ]);
     has_only_keys(value, &allowed)
         && value.get("ip_version").is_none_or(|item| {
-            item.as_u64()
-                .is_some_and(|version| matches!(version, 4 | 6))
+            item.is_null()
+                || item
+                    .as_u64()
+                    .is_some_and(|version| matches!(version, 4 | 6))
         })
         && valid_singbox_string_enum_list(
             value.get("network").unwrap_or(&Value::Null),
@@ -6558,9 +6560,9 @@ fn valid_singbox_route_options_action_fields(value: &Value, version: SingBoxVers
         && value
             .get("override_address")
             .is_none_or(optional_string_value)
-        && value
-            .get("override_port")
-            .is_none_or(|port| port.as_u64().is_some_and(|port| port <= u16::MAX as u64))
+        && value.get("override_port").is_none_or(|port| {
+            port.is_null() || port.as_u64().is_some_and(|port| port <= u16::MAX as u64)
+        })
         && value
             .get("udp_disable_domain_unmapping")
             .is_none_or(optional_bool_value)
@@ -19655,6 +19657,17 @@ mod singbox_tls_schema_tests {
             "override_port":8443,
             "udp_connect":true
         });
+        let null_numeric_defaults = serde_json::json!({
+            "rules":[{
+                "domain":"example.invalid",
+                "ip_version":null,
+                "action":"route-options",
+                "override_port":null,
+                "udp_connect":true
+            }]
+        });
+        assert!(valid_singbox_route_options(&null_numeric_defaults, v14));
+        assert!(valid_singbox_route_options(&null_numeric_defaults, v15));
         assert!(valid_singbox_route_options(
             &serde_json::json!({"rules":[route_options]}),
             v14
