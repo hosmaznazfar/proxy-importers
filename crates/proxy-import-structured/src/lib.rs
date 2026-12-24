@@ -4798,6 +4798,11 @@ mod tests {
             &identities,
             version
         ));
+        identities["remote_id"] = serde_json::json!("dn:CN=#040141");
+        assert!(sing_box::valid_singbox_ikev2_client_endpoint(
+            &identities,
+            version
+        ));
 
         let mut dialer = base.clone();
         dialer["detour"] = serde_json::json!({"tag": "synthetic-proxy"});
@@ -4866,6 +4871,7 @@ mod tests {
             serde_json::json!({"type":"ikev2-client","server":"vpn.fixture.invalid","pre_shared_key":"psk","udp_timeout":"-1s"}),
             serde_json::json!({"type":"ikev2-client","server":"vpn.fixture.invalid","pre_shared_key":"psk","local_id":"@#ABC"}),
             serde_json::json!({"type":"ikev2-client","server":"vpn.fixture.invalid","pre_shared_key":"psk","remote_id":"dn:UNKNOWN=value"}),
+            serde_json::json!({"type":"ikev2-client","server":"vpn.fixture.invalid","pre_shared_key":"psk","remote_id":"dn:CN=#0102"}),
             serde_json::json!({"type":"ikev2-client","server":"vpn.fixture.invalid","pre_shared_key":"psk","ike_proposals":["aes256gcm16-curve25519"]}),
             serde_json::json!({"type":"ikev2-client","server":"vpn.fixture.invalid","pre_shared_key":"psk","ike_proposals":["aes256-sha256-noesn-modp2048"]}),
             serde_json::json!({"type":"ikev2-client","server":"vpn.fixture.invalid","pre_shared_key":"psk","ike_proposals":["aes256-sha256-prfsha256-modp2048-mlkem768"]}),
@@ -4985,6 +4991,19 @@ mod tests {
         });
         assert!(sing_box::valid_singbox_ikev2_server_endpoint(
             &dns_and_routes,
+            version
+        ));
+        let long_split_dns_domain = [
+            "a".repeat(63),
+            "b".repeat(63),
+            "c".repeat(63),
+            "d".repeat(63),
+        ]
+        .join(".");
+        let mut overlong_split_dns = dns_and_routes.clone();
+        overlong_split_dns["split_dns_domains"] = serde_json::json!([long_split_dns_domain]);
+        assert!(!sing_box::valid_singbox_ikev2_server_endpoint(
+            &overlong_split_dns,
             version
         ));
 
