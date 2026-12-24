@@ -8849,13 +8849,13 @@ fn valid_singbox_hysteria_outbound(value: &Value, version: SingBoxVersion) -> bo
         && optional_string(value.get("auth_str"))
         && value
             .get("recv_window_conn")
-            .is_none_or(|window| window.is_null() || window.as_u64() == Some(0))
+            .is_none_or(|window| window.is_null() || window.as_u64().is_some())
         && value
             .get("recv_window")
-            .is_none_or(|window| window.is_null() || window.as_u64() == Some(0))
+            .is_none_or(|window| window.is_null() || window.as_u64().is_some())
         && value
             .get("disable_mtu_discovery")
-            .is_none_or(|enabled| enabled.is_null() || enabled.as_bool() == Some(false))
+            .is_none_or(|enabled| enabled.is_null() || enabled.as_bool().is_some())
         && valid_singbox_network_list(value.get("network"))
         && value
             .get("tls")
@@ -17294,6 +17294,14 @@ mod singbox_tls_schema_tests {
             "hop_interval":"-5s","up_mbps":1,"down_mbps":1,"tls":{"enabled":true}
         });
         assert!(valid_singbox_quic_proxy_outbound(&hysteria_inactive_negative_hopping, v14));
+        let hysteria_legacy_quic_fields = serde_json::json!({
+            "type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,
+            "up_mbps":1,"down_mbps":1,
+            "recv_window_conn":1048576,"recv_window":2097152,
+            "disable_mtu_discovery":true,
+            "tls":{"enabled":true}
+        });
+        assert!(valid_singbox_quic_proxy_outbound(&hysteria_legacy_quic_fields, v14));
         let hysteria_bytes = serde_json::json!({
             "type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,
             "up":"2MBps","down":"1Mbps","auth_str":"fixture-auth",
@@ -17318,7 +17326,8 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,"server_ports":["2000:3000"],"hop_interval":"5s","up_mbps":1,"down_mbps":1,"tls":{"enabled":true}}),
             serde_json::json!({"type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,"server_ports":["2000:3000"],"hop_interval":"4s","up_mbps":1,"down_mbps":1,"tls":{"enabled":true}}),
             serde_json::json!({"type":"hysteria","server":"hysteria.fixture.invalid","server_port":0,"server_ports":["bad-range"],"up_mbps":1,"down_mbps":1,"tls":{"enabled":true}}),
-            serde_json::json!({"type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,"up_mbps":1,"down_mbps":1,"recv_window":1048576,"tls":{"enabled":true}}),
+            serde_json::json!({"type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,"up_mbps":1,"down_mbps":1,"recv_window":"invalid","tls":{"enabled":true}}),
+            serde_json::json!({"type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,"up_mbps":1,"down_mbps":1,"disable_mtu_discovery":"true","tls":{"enabled":true}}),
             serde_json::json!({"type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,"up_mbps":1,"down_mbps":1,"idle_timeout":"-1s","tls":{"enabled":true}}),
             serde_json::json!({"type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,"up_mbps":1,"down_mbps":1,"initial_packet_size":65536,"tls":{"enabled":true}}),
             serde_json::json!({"type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,"up_mbps":1,"down_mbps":1,"tls":{"enabled":false}}),
