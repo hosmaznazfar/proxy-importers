@@ -18146,6 +18146,11 @@ mod singbox_tls_schema_tests {
                 "rules":[{
                     "action":"route",
                     "outbound":{"tag":"wg","peer":"peer-a"}
+                }],
+                "rule_set":[{
+                    "type":"remote","tag":"rs","format":"source",
+                    "url":"https://rules.fixture.invalid/rules.json",
+                    "download_detour":{"tag":"wg","peer":"peer-b"}
                 }]
             }
         });
