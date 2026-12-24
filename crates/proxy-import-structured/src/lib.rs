@@ -438,7 +438,7 @@ fn parse_profile_detailed_inner(
                 {
                     return true;
                 }
-                !sing_box::valid_singbox_service(&Value::Object(service.clone()))
+                !sing_box::valid_singbox_service(&Value::Object(service.clone()), sing_box_version)
             })
         {
             return Err(ProfileError::InvalidProfileSection);
