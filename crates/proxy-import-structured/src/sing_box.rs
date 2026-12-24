@@ -18760,6 +18760,14 @@ mod singbox_tls_schema_tests {
             }),
             v14
         ));
+        assert!(!valid_singbox_rule_set(
+            &serde_json::json!({
+                "type":"inline",
+                "tag":["inline-one","inline-two"],
+                "rules":[{"domain_suffix":["example.com"]}]
+            }),
+            v15
+        ));
 
         assert!(valid_singbox_rule_set(
             &serde_json::json!({
@@ -18864,6 +18872,10 @@ mod singbox_tls_schema_tests {
             &serde_json::json!({"type":"local","tag":["one","two"],"path":"rules.json"}),
             v14
         ));
+        assert!(!valid_singbox_rule_set(
+            &serde_json::json!({"type":"local","tag":["one","two"],"path":"rules.json"}),
+            v15
+        ));
 
         let remote_json = serde_json::json!({
             "type":"remote","tag":"remote-json","url":"https://rules.example/rules.json"
@@ -18919,6 +18931,20 @@ mod singbox_tls_schema_tests {
                 "initial_path":null
             }),
             v14
+        ));
+        assert!(valid_singbox_rule_set(
+            &serde_json::json!({
+                "type":"remote","tag":["one","two"],
+                "url":"https://rules.example/{tag}.srs"
+            }),
+            v14
+        ));
+        assert!(valid_singbox_rule_set(
+            &serde_json::json!({
+                "type":"remote","tag":["one","two"],
+                "url":"https://rules.example/{tag}.srs"
+            }),
+            v15
         ));
         assert!(!valid_singbox_rule_set(
             &serde_json::json!({
