@@ -4550,6 +4550,31 @@ mod tests {
             SingBoxVersion::V1_15_0Beta4
         ));
 
+        let openvpn_server = serde_json::json!({
+            "type": "openvpn-server",
+            "address": ["10.0.0.1/24"],
+            "tls": {"certificate": ["synthetic-cert"], "key": ["synthetic-key"]}
+        });
+        assert!(sing_box::valid_singbox_openvpn_server_endpoint(
+            &openvpn_server,
+            SingBoxVersion::V1_15_0Beta4
+        ));
+        let mut openvpn_server_tag_option = openvpn_server.clone();
+        openvpn_server_tag_option["detour"] = serde_json::json!({"tag": "inbound-tag"});
+        assert!(
+            !sing_box::valid_singbox_openvpn_server_endpoint(
+                &openvpn_server_tag_option,
+                SingBoxVersion::V1_15_0Beta4
+            ),
+            "ListenOptions.detour remains a string reference, not a beta Tag Option"
+        );
+        let mut openvpn_server_string_detour = openvpn_server.clone();
+        openvpn_server_string_detour["detour"] = serde_json::json!("inbound-tag");
+        assert!(sing_box::valid_singbox_openvpn_server_endpoint(
+            &openvpn_server_string_detour,
+            SingBoxVersion::V1_15_0Beta4
+        ));
+
         for malformed in [
             serde_json::json!({"type":"tailscale","derp_servers":[{"server":"derp.fixture.invalid","unknown":true}]}),
             serde_json::json!({"type":"tailscale","derp_servers":[{"server":"derp.fixture.invalid","server_port":65536}]}),
