@@ -3,7 +3,7 @@ use base64::{Engine as _, engine::general_purpose::STANDARD};
 use proxy_import_model::{OptionEntry, Protocol, ProxyNode};
 use serde_json::Value;
 
-use super::{MAX_OUTBOUND_ENTRIES, SingBoxVersion};
+use super::SingBoxVersion;
 
 use super::common::{
     credentials_valid, entries, has_only_keys, node, optional_bool, optional_string,
@@ -3230,9 +3230,6 @@ fn valid_singbox_ikev2_server_users(
     let Some(users) = users_value.as_array() else {
         return false;
     };
-    if users.len() > MAX_OUTBOUND_ENTRIES {
-        return false;
-    }
     let mut usernames = std::collections::BTreeSet::new();
     if users.iter().any(|user| {
         !valid_singbox_openvpn_server_user(user, SingBoxVersion::V1_15_0Beta4)
