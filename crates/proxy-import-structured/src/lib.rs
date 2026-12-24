@@ -3838,10 +3838,13 @@ mod tests {
     fn singbox_service_registry_is_versioned_and_archived() {
         let valid = r#"{
             "outbounds": [],
+            "inbounds": [
+                {"type": "shadowsocks", "tag": "ssm-inbound", "method": "aes-128-gcm", "managed": true}
+            ],
             "services": [
                 {"type": "api", "tag": "api-service", "listen": "127.0.0.1", "listen_port": 8080, "dashboard": {"enabled": true, "path": "/dashboard", "update_interval": "5s"}},
                 {"type": "resolved", "tag": "resolved-service", "listen": "127.0.0.53"},
-                {"type": "ssm-api", "tag": "ssm-service", "servers": {"server-a": "secret-redacted"}},
+                {"type": "ssm-api", "tag": "ssm-service", "servers": {"server-a": "ssm-inbound"}},
                 {"type": "hysteria-realm", "tag": "realm-service", "idle_timeout": "10s", "keep_alive_period": "5s", "stream_receive_window": "1MB", "connection_receive_window": "4MB", "max_concurrent_streams": 100, "users": [{"name": "fixture-user", "token": "synthetic-realm-token"}]},
                 {"type": "derp", "tag": "derp-service", "config_path": "derp-fixture.json", "tls":{"enabled":true,"certificate":["synthetic-derp-certificate"],"key":["synthetic-derp-private-key"]}, "stun": 3478},
                 {"type": "derp", "tag": "derp-object-service", "config_path": "derp-object-fixture.json", "tls":{"enabled":true,"certificate":["synthetic-derp-certificate"],"key":["synthetic-derp-private-key"]}, "stun": {"enabled": true, "listen_port": 3478}, "verify_client_url": {"url": "https://verify.example.invalid/check", "version": 2, "tls": {"enabled": true, "server_name": "verify.example.invalid"}}, "mesh_with": {"server": "mesh.example.invalid", "server_port": 443, "host": "mesh.example.invalid", "tls": {"enabled": true}}},
@@ -4068,7 +4071,7 @@ mod tests {
             r#"{"outbounds":[],"http_clients":[{"version":2}]}"#,
             r#"{"outbounds":[],"http_clients":[{"tag":"same"},{"tag":"same"}]}"#,
             r#"{"outbounds":[],"http_clients":[{"tag":"http2","version":2,"initial_packet_size":1200}]}"#,
-            r#"{"outbounds":[],"http_clients":[{"tag":"http3","version":3,"idle_timeout":"1s"}]}"#,
+            r#"{"outbounds":[],"http_clients":[{"tag":"http3","version":3,"max_concurrent_streams":"5"}]}"#,
             r#"{"outbounds":[],"http_clients":[{"tag":"http1","version":1,"idle_timeout":"1s"}]}"#,
             r#"{"outbounds":[],"http_clients":[{"tag":"apple","engine":"apple","version":2}]}"#,
             r#"{"outbounds":[],"http_clients":[{"tag":"apple","engine":"apple","idle_timeout":"1s"}]}"#,
@@ -4300,7 +4303,7 @@ mod tests {
             r#"{"type":"cloudflare-origin-ca","domain":["example.invalid"],"api_token":"token","unexpected":true}"#,
             r#"{"type":"cloudflare-origin-ca","domain":["example.invalid"],"api_token":"token","http_client":{"version":4}}"#,
             r#"{"type":"cloudflare-origin-ca","domain":["example.invalid"],"api_token":"token","http_client":{"version":1,"idle_timeout":"1s"}}"#,
-            r#"{"type":"cloudflare-origin-ca","domain":["example.invalid"],"api_token":"token","http_client":{"version":3,"max_concurrent_streams":5}}"#,
+            r#"{"type":"cloudflare-origin-ca","domain":["example.invalid"],"api_token":"token","http_client":{"version":3,"max_concurrent_streams":"5"}}"#,
             r#"{"type":"unknown-provider"}"#,
         ] {
             let invalid = format!(r#"{{"outbounds":[],"certificate_providers":[{malformed}]}}"#);
