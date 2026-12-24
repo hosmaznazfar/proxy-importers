@@ -18805,6 +18805,25 @@ mod singbox_tls_schema_tests {
         });
         assert!(valid_singbox_route_options(&route_action, v14));
         assert!(valid_singbox_route_options(&route_action, v15));
+        let sniff_action = serde_json::json!({
+            "rules":[{
+                "domain":"example.invalid",
+                "action":"sniff",
+                "sniffer":["tls"],
+                "timeout":"1d"
+            }]
+        });
+        assert!(valid_singbox_route_options(&sniff_action, v14));
+        assert!(valid_singbox_route_options(&sniff_action, v15));
+        let resolve_action = serde_json::json!({
+            "rules":[{
+                "domain":"example.invalid",
+                "action":"resolve",
+                "timeout":"1d"
+            }]
+        });
+        assert!(valid_singbox_route_options(&resolve_action, v14));
+        assert!(valid_singbox_route_options(&resolve_action, v15));
     }
 
     #[test]
