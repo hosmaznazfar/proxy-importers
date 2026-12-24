@@ -7945,7 +7945,7 @@ fn valid_singbox_dns_rule_action(value: &Value, nested: bool) -> bool {
         return false;
     }
     if common_route.iter().any(|key| match *key {
-        "timeout" => !valid_go_duration(value.get(*key)),
+        "timeout" => !valid_singbox_badoption_duration(value.get(*key)),
         "strategy" => !valid_singbox_tls_enum(
             value.get(*key),
             &[
@@ -8576,7 +8576,7 @@ fn valid_singbox_inbound_reality(
         || !handshake_valid
         || !optional_string(reality.get("private_key"))
         || !valid_singbox_tls_string_list(reality.get("short_id"))
-        || !valid_go_duration(reality.get("max_time_difference"))
+        || !valid_singbox_badoption_duration(reality.get("max_time_difference"))
     {
         return false;
     }
@@ -19286,6 +19286,26 @@ mod singbox_tls_schema_tests {
         ));
         assert!(valid_singbox_dns_options(
             &serde_json::json!({"optimistic":{"enabled":true,"timeout":"1d"}}),
+            v14
+        ));
+        let dns_route_action_day_timeout = serde_json::json!({
+            "rules":[{
+                "domain":"example.invalid",
+                "action":"route-options",
+                "timeout":"1d",
+                "disable_cache":true
+            }]
+        });
+        assert!(valid_singbox_dns_options(&dns_route_action_day_timeout, v14));
+        assert!(valid_singbox_dns_options(&dns_route_action_day_timeout, v15));
+
+        let inbound_reality_day = serde_json::json!({
+            "enabled":false,
+            "max_time_difference":"1d"
+        });
+        assert!(valid_singbox_inbound_reality(
+            Some(&inbound_reality_day),
+            false,
             v14
         ));
         let base = serde_json::json!({
