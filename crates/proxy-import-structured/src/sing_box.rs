@@ -8864,6 +8864,23 @@ fn valid_singbox_hysteria2_outbound_obfs(value: Option<&Value>) -> bool {
         && max <= 2048
 }
 
+fn singbox_stun_server_ip(value: &str) -> Option<std::net::IpAddr> {
+    if let Ok(address) = value.parse::<std::net::IpAddr>() {
+        return Some(address);
+    }
+    if let Ok(address) = value.parse::<std::net::SocketAddr>() {
+        return Some(address.ip());
+    }
+    let host = value
+        .rsplit_once(':')
+        .map_or(value, |(host, _)| host);
+    let host = host
+        .strip_prefix('[')
+        .and_then(|host| host.strip_suffix(']'))
+        .unwrap_or(host);
+    host.parse::<std::net::IpAddr>().ok()
+}
+
 fn valid_singbox_hysteria2_realm_outbound(value: Option<&Value>, version: SingBoxVersion) -> bool {
     let Some(value) = value.filter(|value| !value.is_null()) else {
         return true;
@@ -8925,6 +8942,13 @@ fn valid_singbox_hysteria2_realm_outbound(value: Option<&Value>, version: SingBo
     };
     if !matches!(ip_version, 0 | 4 | 6)
         || !valid_singbox_http_client_options(value.get("http_client"), version)
+        || !stun_servers.iter().any(|server| {
+            match (ip_version, singbox_stun_server_ip(server)) {
+                (4, Some(address)) => address.is_ipv4(),
+                (6, Some(address)) => address.is_ipv6(),
+                (_, Some(_)) | (_, None) => true,
+            }
+        })
     {
         return false;
     }
@@ -17061,6 +17085,19 @@ mod singbox_tls_schema_tests {
                 "tls":{"enabled":true}
             });
             assert!(valid_singbox_quic_proxy_outbound(&realm_without_stun_port, v14));
+        }
+        for (ip_version, stun_server) in [(4, "2001:db8::1"), (6, "192.0.2.1")] {
+            let incompatible_stun_family = serde_json::json!({
+                "type":"hysteria2",
+                "realm":{
+                    "server_url":"https://realm.fixture.invalid",
+                    "realm_id":"fixture-realm",
+                    "stun_servers":[stun_server],
+                    "ip_version":ip_version
+                },
+                "tls":{"enabled":true}
+            });
+            assert!(!valid_singbox_quic_proxy_outbound(&incompatible_stun_family, v14));
         }
         for stun_server in ["stun.fixture.invalid:invalid", "2001:db8::1:3478", "[2001:db8::1]"] {
             let invalid_stun_server = serde_json::json!({
