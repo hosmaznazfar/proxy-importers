@@ -2623,7 +2623,7 @@ mod tests {
             {"type":"socks5"},
             {"type":"hy2"},
             {"type":"tor"},
-            {"type":"tailcat"},
+            {"type":"tailcat","server_public_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","server_disco_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","derp_region":1},
             {"type":"direct","tag":"direct"},
             {"type":"selector","tag":"selector","outbounds":["direct"],"default":"direct"},
             {"type":"urltest","tag":"urltest","outbounds":["direct"],"url":"https://www.gstatic.com/generate_204","interval":"3m","idle_timeout":"30m"},
