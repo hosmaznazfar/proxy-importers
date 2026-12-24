@@ -2509,6 +2509,496 @@ pub(super) fn valid_singbox_openvpn_server_endpoint(
     }
 }
 
+fn valid_singbox_ikev2_proposal(value: &str, ike: bool) -> bool {
+    let mut cbc = false;
+    let mut aead = false;
+    let mut integrity = false;
+    let mut prf = false;
+    let mut key_exchange = false;
+    let mut primary_mlkem = false;
+    let mut noesn = false;
+    const DH: &[&str] = &[
+        "none",
+        "modpnone",
+        "modp1024",
+        "modp2048",
+        "modp3072",
+        "modp4096",
+        "ecp256",
+        "ecp384",
+        "ecp521",
+        "curve25519",
+        "x25519",
+        "mlkem768",
+        "mlkem1024",
+    ];
+    for token in value.trim().to_ascii_lowercase().split('-') {
+        if token.is_empty() {
+            return false;
+        }
+        if let Some((prefix, method)) = token.split_once('_') {
+            if prefix.len() == 3
+                && prefix.starts_with("ke")
+                && matches!(prefix.as_bytes()[2], b'1'..=b'7')
+                && DH.contains(&method)
+            {
+                continue;
+            }
+            return false;
+        }
+        match token {
+            "aes" | "aes128" | "aes192" | "aes256" => cbc = true,
+            "aes128gcm"
+            | "aes128gcm16"
+            | "aes128gcm128"
+            | "aes192gcm"
+            | "aes192gcm16"
+            | "aes192gcm128"
+            | "aes256gcm"
+            | "aes256gcm16"
+            | "aes256gcm128"
+            | "chacha20poly1305" => aead = true,
+            "sha" | "sha1" | "sha256" | "sha2_256" | "sha384" | "sha2_384" | "sha512"
+            | "sha2_512" => integrity = true,
+            "prfsha1" | "prfsha256" | "prfsha384" | "prfsha512" => prf = true,
+            "none" | "modpnone" => {}
+            "modp1024" | "modp2048" | "modp3072" | "modp4096" | "ecp256" | "ecp384"
+            | "ecp521" | "curve25519" | "x25519" => key_exchange = true,
+            "mlkem768" | "mlkem1024" => primary_mlkem = true,
+            "noesn" => noesn = true,
+            _ => return false,
+        }
+    }
+    if (!cbc && !aead) || (cbc && aead) || (!aead && !integrity) {
+        return false;
+    }
+    if ike {
+        let has_prf = prf || (!aead && integrity);
+        has_prf && !noesn && key_exchange && !primary_mlkem
+    } else {
+        true
+    }
+}
+
+fn valid_singbox_ikev2_proposal_list(value: Option<&Value>, ike: bool) -> bool {
+    let Some(value) = value else {
+        return true;
+    };
+    match value {
+        Value::String(proposal) => valid_singbox_ikev2_proposal(proposal, ike),
+        Value::Array(proposals) => {
+            proposals.len() <= 255
+                && proposals.iter().all(|proposal| {
+                    proposal
+                        .as_str()
+                        .is_some_and(|proposal| valid_singbox_ikev2_proposal(proposal, ike))
+                })
+        }
+        _ => false,
+    }
+}
+
+fn valid_singbox_ikev2_proposals(value: &Value) -> bool {
+    let post_quantum = value
+        .get("post_quantum")
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    let has_custom_ike_proposals = value.get("ike_proposals").is_some_and(|proposals| {
+        match proposals {
+            Value::String(_) => true,
+            Value::Array(proposals) => !proposals.is_empty(),
+            _ => false,
+        }
+    });
+    valid_singbox_ikev2_proposal_list(value.get("ike_proposals"), true)
+        && valid_singbox_ikev2_proposal_list(value.get("esp_proposals"), false)
+        && (post_quantum.is_empty()
+            || matches!(post_quantum, "preferred" | "required"))
+        && !(has_custom_ike_proposals && !post_quantum.is_empty())
+}
+
+fn valid_singbox_ikev2_common_options(value: &Value) -> bool {
+    optional_bool(value.get("system"))
+        && optional_string(value.get("name"))
+        && value.get("mtu").is_none_or(|mtu| {
+            mtu.is_null() || mtu.as_u64().is_some_and(|mtu| mtu <= u32::MAX as u64)
+        })
+        && value.get("udp_nat_max").is_none_or(|max| {
+            max.is_null() || max.as_u64().is_some_and(|max| max <= u32::MAX as u64)
+        })
+        && ["udp_mapping", "udp_filtering"].iter().all(|key| {
+            value.get(*key).is_none_or(|field| {
+                field.is_null()
+                    || field.as_str().is_some_and(|field| {
+                        [
+                            "",
+                            "endpoint_independent",
+                            "address_dependent",
+                            "address_and_port_dependent",
+                        ]
+                        .contains(&field)
+                    })
+            })
+        })
+        && valid_singbox_ikev2_proposals(value)
+        && ["dpd_interval", "ike_lifetime", "child_lifetime"]
+            .iter()
+            .all(|key| {
+                value
+                    .get(*key)
+                    .is_none_or(|duration| {
+                        duration.is_null()
+                            || valid_nonnegative_go_duration(Some(duration))
+                    })
+            })
+}
+
+fn valid_singbox_ikev2_dn(value: &str) -> bool {
+    let Some(dn) = value.strip_prefix("dn:") else {
+        return false;
+    };
+    if dn.is_empty() {
+        return false;
+    }
+    const ATTRIBUTE_TYPES: &[&str] = &[
+        "CN",
+        "SN",
+        "SERIALNUMBER",
+        "C",
+        "L",
+        "ST",
+        "STREET",
+        "O",
+        "OU",
+        "T",
+        "TITLE",
+        "POSTALCODE",
+        "GN",
+        "GIVENNAME",
+        "DC",
+        "UID",
+        "E",
+        "EMAILADDRESS",
+    ];
+    let bytes = dn.as_bytes();
+    let mut attributes = Vec::new();
+    let mut start = 0;
+    let mut index = 0;
+    while index < bytes.len() {
+        match bytes[index] {
+            b'\\' => {
+                if index + 1 >= bytes.len() {
+                    return false;
+                }
+                if index + 2 < bytes.len()
+                    && bytes[index + 1].is_ascii_hexdigit()
+                    && bytes[index + 2].is_ascii_hexdigit()
+                {
+                    index += 3;
+                } else {
+                    index += 2;
+                }
+            }
+            b',' | b'+' => {
+                attributes.push(&dn[start..index]);
+                start = index + 1;
+                index += 1;
+            }
+            _ => index += 1,
+        }
+    }
+    attributes.push(&dn[start..]);
+    attributes.into_iter().all(|attribute| {
+        let Some((kind, encoded_value)) = attribute.split_once('=') else {
+            return false;
+        };
+        let kind = kind.trim().to_ascii_uppercase();
+        let oid_valid = kind.split('.').count() >= 2
+            && kind.split('.').all(|component| {
+                !component.is_empty()
+                    && component.bytes().all(|byte| byte.is_ascii_digit())
+                    && component.parse::<u32>().is_ok_and(|value| value <= 0x7fff_ffff)
+            });
+        if !ATTRIBUTE_TYPES.contains(&kind.as_str()) && !oid_valid {
+            return false;
+        }
+        if let Some(hex_value) = encoded_value.trim_start().strip_prefix('#') {
+            let hex_value = hex_value.trim_end();
+            return !hex_value.is_empty()
+                && hex_value.len() % 2 == 0
+                && hex_value.bytes().all(|byte| byte.is_ascii_hexdigit());
+        }
+        let bytes = encoded_value.as_bytes();
+        let mut decoded = Vec::new();
+        let mut index = 0;
+        while index < bytes.len() {
+            if bytes[index] != b'\\' {
+                decoded.push(bytes[index]);
+                index += 1;
+                continue;
+            }
+            if index + 1 >= bytes.len() {
+                return false;
+            }
+            let escaped = bytes[index + 1];
+            if b" \"#+,;<=>\\".contains(&escaped) {
+                decoded.push(escaped);
+                index += 2;
+            } else if index + 2 < bytes.len()
+                && bytes[index + 1].is_ascii_hexdigit()
+                && bytes[index + 2].is_ascii_hexdigit()
+            {
+                let hex = std::str::from_utf8(&bytes[index + 1..index + 3]).ok();
+                let Some(byte) = hex.and_then(|hex| u8::from_str_radix(hex, 16).ok()) else {
+                    return false;
+                };
+                decoded.push(byte);
+                index += 3;
+            } else {
+                return false;
+            }
+        }
+        std::str::from_utf8(&decoded).is_ok()
+    })
+}
+
+fn valid_singbox_ikev2_identity_text(value: &str) -> bool {
+    if value.is_empty() || value == "%null" {
+        return true;
+    }
+    if value.starts_with("dn:") {
+        return valid_singbox_ikev2_dn(value);
+    }
+    if let Some(key_id) = value.strip_prefix("@#") {
+        return !key_id.is_empty()
+            && key_id.len() % 2 == 0
+            && key_id.bytes().all(|byte| byte.is_ascii_hexdigit());
+    }
+    if let Some(rfc822) = value.strip_prefix("@@") {
+        return !rfc822.is_empty()
+            && !rfc822.chars().any(|character| matches!(character, '\0' | '\r' | '\n'));
+    }
+    if let Some(fqdn) = value.strip_prefix('@') {
+        return !fqdn.is_empty()
+            && fqdn
+                .bytes()
+                .all(|byte| (0x21..=0x7e).contains(&byte));
+    }
+    if valid_singbox_ip_address_text(value) || value.contains('@') {
+        return !value.chars().any(|character| matches!(character, '\0' | '\r' | '\n'));
+    }
+    value
+        .bytes()
+        .all(|byte| (0x21..=0x7e).contains(&byte))
+        && !value.is_empty()
+}
+
+fn valid_singbox_ikev2_identity(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| {
+        value.is_null()
+            || value
+                .as_str()
+                .is_some_and(valid_singbox_ikev2_identity_text)
+    })
+}
+
+fn singbox_ikev2_material_slot_present(value: Option<&Value>) -> bool {
+    value.is_some_and(|value| match value {
+        Value::String(_) => true,
+        Value::Array(values) => !values.is_empty(),
+        _ => false,
+    })
+}
+
+fn singbox_ikev2_material_present(inline: Option<&Value>, path: Option<&Value>) -> bool {
+    inline.is_some_and(|value| match value {
+        Value::String(value) => !value.is_empty(),
+        Value::Array(values) => values
+            .iter()
+            .any(|value| value.as_str().is_some_and(|value| !value.is_empty())),
+        _ => false,
+    }) || path
+        .and_then(Value::as_str)
+        .is_some_and(|path| !path.is_empty())
+}
+
+fn valid_singbox_ikev2_material_source(
+    inline: Option<&Value>,
+    path: Option<&Value>,
+) -> bool {
+    (inline.is_none_or(Value::is_null) || valid_singbox_listable_strings(inline))
+        && optional_string(path)
+        && !(singbox_ikev2_material_slot_present(inline)
+            && path
+                .and_then(Value::as_str)
+                .is_some_and(|path| !path.is_empty()))
+}
+
+fn valid_singbox_ikev2_client_eap_tls(value: &Value) -> bool {
+    has_only_keys(
+        value,
+        &[
+            "identity",
+            "server_name",
+            "certificate",
+            "certificate_path",
+            "client_certificate",
+            "client_certificate_path",
+            "client_key",
+            "client_key_path",
+        ],
+    ) && optional_string(value.get("identity"))
+        && valid_singbox_ikev2_identity(value.get("server_name"))
+        && valid_singbox_ikev2_material_source(
+            value.get("certificate"),
+            value.get("certificate_path"),
+        )
+        && valid_singbox_ikev2_material_source(
+            value.get("client_certificate"),
+            value.get("client_certificate_path"),
+        )
+        && valid_singbox_ikev2_material_source(
+            value.get("client_key"),
+            value.get("client_key_path"),
+        )
+        && singbox_ikev2_material_present(
+            value.get("client_certificate"),
+            value.get("client_certificate_path"),
+        )
+        && singbox_ikev2_material_present(
+            value.get("client_key"),
+            value.get("client_key_path"),
+        )
+}
+
+pub(super) fn valid_singbox_ikev2_client_endpoint(
+    value: &Value,
+    version: SingBoxVersion,
+) -> bool {
+    if version != SingBoxVersion::V1_15_0Beta4 {
+        return false;
+    }
+    let mut allowed = vec![
+        "type",
+        "tag",
+        "server",
+        "server_port",
+        "transport",
+        "nat_traversal_port",
+        "tcp_fallback",
+        "tcp_fallback_port",
+        "local_id",
+        "remote_id",
+        "certificate",
+        "certificate_path",
+        "pre_shared_key",
+        "username",
+        "password",
+        "client_certificate",
+        "client_certificate_path",
+        "client_key",
+        "client_key_path",
+        "eap_tls",
+        "on_demand",
+        "udp_timeout",
+        "system",
+        "name",
+        "mtu",
+        "udp_mapping",
+        "udp_filtering",
+        "udp_nat_max",
+        "ike_proposals",
+        "esp_proposals",
+        "post_quantum",
+        "dpd_interval",
+        "ike_lifetime",
+        "child_lifetime",
+    ];
+    allowed.extend_from_slice(SINGBOX_OUTBOUND_DIALER_FIELDS);
+    let username = value.get("username").and_then(Value::as_str).unwrap_or("");
+    let password = value.get("password").and_then(Value::as_str).unwrap_or("");
+    let eap_tls = value.get("eap_tls").filter(|eap_tls| !eap_tls.is_null());
+    let client_certificate = singbox_ikev2_material_present(
+        value.get("client_certificate"),
+        value.get("client_certificate_path"),
+    );
+    let client_key = singbox_ikev2_material_present(
+        value.get("client_key"),
+        value.get("client_key_path"),
+    );
+    let has_mschapv2 = !username.is_empty() || !password.is_empty();
+    let auth_method_count = usize::from(
+        value
+            .get("pre_shared_key")
+            .and_then(Value::as_str)
+            .is_some_and(|key| !key.is_empty()),
+    ) + usize::from(has_mschapv2)
+        + usize::from(client_certificate && client_key)
+        + usize::from(eap_tls.is_some());
+    has_only_keys(value, &allowed)
+        && value.get("type").and_then(Value::as_str) == Some("ikev2-client")
+        && value.get("tag").is_none_or(Value::is_string)
+        && value
+            .get("server")
+            .and_then(Value::as_str)
+            .is_some_and(valid_singbox_server)
+        && value.get("server_port").is_none_or(|port| {
+            port.is_null() || port.as_u64().is_some_and(|port| port <= u16::MAX as u64)
+        })
+        && value.get("transport").is_none_or(|transport| {
+            transport.is_null()
+                || transport
+                    .as_str()
+                    .is_some_and(|transport| {
+                        ["", "udp", "udp_encapsulation", "tcp"].contains(&transport)
+                    })
+        })
+        && ["nat_traversal_port", "tcp_fallback_port"]
+            .iter()
+            .all(|key| {
+                value.get(*key).is_none_or(|port| {
+                    port.is_null() || port.as_u64().is_some_and(|port| port <= u16::MAX as u64)
+                })
+            })
+        && optional_bool(value.get("tcp_fallback"))
+        && optional_bool(value.get("on_demand"))
+        && optional_string(value.get("pre_shared_key"))
+        && optional_string(value.get("username"))
+        && optional_string(value.get("password"))
+        && (!has_mschapv2 || (!username.is_empty() && !password.is_empty()))
+        && auth_method_count == 1
+        && valid_singbox_ikev2_identity(value.get("local_id"))
+        && valid_singbox_ikev2_identity(value.get("remote_id"))
+        && valid_singbox_ikev2_material_source(
+            value.get("certificate"),
+            value.get("certificate_path"),
+        )
+        && valid_singbox_ikev2_material_source(
+            value.get("client_certificate"),
+            value.get("client_certificate_path"),
+        )
+        && valid_singbox_ikev2_material_source(
+            value.get("client_key"),
+            value.get("client_key_path"),
+        )
+        && (!client_certificate || client_key)
+        && (!client_key || client_certificate)
+        && value.get("eap_tls").is_none_or(|eap_tls| {
+            eap_tls.is_null()
+                || eap_tls
+                    .as_object()
+                    .is_some_and(|_| valid_singbox_ikev2_client_eap_tls(eap_tls))
+        })
+        && value
+            .get("udp_timeout")
+            .is_none_or(|timeout| {
+                timeout.is_null() || valid_nonnegative_go_duration(Some(timeout))
+            })
+        && valid_singbox_ikev2_common_options(value)
+        && valid_singbox_dial_fields_for_version(value, version)
+        && valid_singbox_versioned_bind_addresses(value, version)
+}
+
 pub(super) fn valid_singbox_openconnect_endpoint(value: &Value, version: SingBoxVersion) -> bool {
     let mut allowed = vec![
         "type",
