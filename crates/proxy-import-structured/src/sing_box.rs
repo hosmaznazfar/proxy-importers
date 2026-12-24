@@ -11238,6 +11238,21 @@ fn valid_singbox_outbound_dependency_graph(
     endpoints: &[Value],
     version: SingBoxVersion,
 ) -> bool {
+    let mut known_tags = std::collections::HashSet::<String>::new();
+    known_tags.extend(
+        endpoints
+            .iter()
+            .filter_map(|endpoint| endpoint.get("tag").and_then(Value::as_str))
+            .filter(|tag| !tag.is_empty())
+            .map(str::to_owned),
+    );
+    known_tags.extend(
+        outbounds
+            .iter()
+            .filter_map(|outbound| outbound.get("tag").and_then(Value::as_str))
+            .filter(|tag| !tag.is_empty())
+            .map(str::to_owned),
+    );
     let mut dependencies = std::collections::HashMap::<String, Vec<String>>::new();
     for endpoint in endpoints {
         let Some(tag) = endpoint
@@ -11249,7 +11264,9 @@ fn valid_singbox_outbound_dependency_graph(
         };
         let mut endpoint_dependencies = Vec::new();
         if let Some(detour) = endpoint.get("detour") {
-            if !valid_singbox_outbound_reference_parameters(detour, version, endpoints) {
+            if singbox_outbound_reference_resolved_tag(detour, version, &known_tags, endpoints)
+                .is_none()
+            {
                 return false;
             }
             let Some(detour_tag) = singbox_outbound_reference_tag(detour, version) else {
@@ -11275,7 +11292,9 @@ fn valid_singbox_outbound_dependency_graph(
             && let Some(references) = outbound.get("outbounds").and_then(Value::as_array)
         {
             for reference in references {
-                if !valid_singbox_outbound_reference_parameters(reference, version, endpoints) {
+                if singbox_outbound_reference_resolved_tag(reference, version, &known_tags, endpoints)
+                    .is_none()
+                {
                     return false;
                 }
                 let Some(reference) = singbox_outbound_reference_tag(reference, version) else {
@@ -11293,7 +11312,9 @@ fn valid_singbox_outbound_dependency_graph(
                 | "hysteria" | "hysteria2" | "tuic" | "tailcat" | "tor"
         ) && let Some(detour) = outbound.get("detour")
         {
-            if !valid_singbox_outbound_reference_parameters(detour, version, endpoints) {
+            if singbox_outbound_reference_resolved_tag(detour, version, &known_tags, endpoints)
+                .is_none()
+            {
                 return false;
             }
             let Some(detour_tag) = singbox_outbound_reference_tag(detour, version) else {
