@@ -1909,10 +1909,115 @@ fn valid_singbox_openvpn_server_tls(value: &Value) -> bool {
             .is_none_or(valid_singbox_openvpn_server_control_wrap)
 }
 
-fn valid_singbox_openvpn_server_user(value: &Value) -> bool {
-    has_only_keys(value, &["username", "password"])
+fn valid_singbox_openvpn_server_user(value: &Value, version: SingBoxVersion) -> bool {
+    let mut allowed = vec!["username", "password"];
+    if version == SingBoxVersion::V1_15_0Beta4 {
+        allowed.push("address");
+    }
+    has_only_keys(value, &allowed)
         && value.get("username").and_then(Value::as_str).is_some()
         && value.get("password").and_then(Value::as_str).is_some()
+        && valid_singbox_listable_prefixes(value.get("address"))
+}
+
+fn singbox_prefix_parts(value: &Value) -> Option<(std::net::IpAddr, u8)> {
+    let (address, prefix) = value.as_str()?.split_once('/')?;
+    let address = address.parse::<std::net::IpAddr>().ok()?;
+    let prefix = prefix.parse::<u8>().ok()?;
+    let max_prefix = if address.is_ipv4() { 32 } else { 128 };
+    (prefix <= max_prefix).then_some((address, prefix))
+}
+
+fn singbox_prefix_is_network(address: std::net::IpAddr, prefix: u8) -> bool {
+    match address {
+        std::net::IpAddr::V4(address) => {
+            let mask = if prefix == 0 { 0 } else { u32::MAX << (32 - prefix) };
+            u32::from(address) & mask == u32::from(address)
+        }
+        std::net::IpAddr::V6(address) => {
+            let mask = if prefix == 0 { 0 } else { u128::MAX << (128 - prefix) };
+            u128::from(address) & mask == u128::from(address)
+        }
+    }
+}
+
+fn singbox_prefix_contains(
+    parent: (std::net::IpAddr, u8),
+    child: (std::net::IpAddr, u8),
+) -> bool {
+    if parent.0.is_ipv4() != child.0.is_ipv4() || parent.1 > child.1 {
+        return false;
+    }
+    match (parent.0, child.0) {
+        (std::net::IpAddr::V4(parent), std::net::IpAddr::V4(child)) => {
+            let mask = if parent.bits() == 0 { 0 } else { u32::MAX << (32 - parent.bits()) };
+            u32::from(parent) & mask == u32::from(child) & mask
+        }
+        (std::net::IpAddr::V6(parent), std::net::IpAddr::V6(child)) => {
+            let mask = if parent.bits() == 0 { 0 } else { u128::MAX << (128 - parent.bits()) };
+            u128::from(parent) & mask == u128::from(child) & mask
+        }
+        _ => false,
+    }
+}
+
+fn singbox_listable_prefix_parts(value: Option<&Value>) -> Option<Vec<(std::net::IpAddr, u8)>> {
+    match value {
+        None | Some(Value::Null) => Some(Vec::new()),
+        Some(Value::String(_)) => Some(vec![singbox_prefix_parts(value?)?]),
+        Some(Value::Array(values)) => values.iter().map(singbox_prefix_parts).collect(),
+        _ => None,
+    }
+}
+
+fn valid_singbox_openvpn_server_user_address_pools(
+    users: Option<&Value>,
+    server_addresses: Option<&Value>,
+) -> bool {
+    let Some(users) = users.and_then(Value::as_array) else {
+        return true;
+    };
+    let Some(server_addresses) = singbox_listable_prefix_parts(server_addresses) else {
+        return false;
+    };
+    let mut seen_users: Vec<(String, Vec<(std::net::IpAddr, u8)>)> = Vec::new();
+    let mut assigned_prefixes = Vec::new();
+    for user in users {
+        let Some(addresses) = singbox_listable_prefix_parts(user.get("address")) else {
+            return false;
+        };
+        if addresses.is_empty() {
+            continue;
+        }
+        let Some(username) = user.get("username").and_then(Value::as_str).filter(|name| !name.is_empty()) else {
+            return false;
+        };
+        if let Some((_, previous)) = seen_users.iter().find(|(name, _)| name == username) {
+            if previous != &addresses {
+                return false;
+            }
+            continue;
+        }
+        for address in &addresses {
+            if !singbox_prefix_is_network(address.0, address.1)
+                || !server_addresses
+                    .iter()
+                    .copied()
+                    .any(|server| singbox_prefix_contains(server, *address))
+            {
+                return false;
+            }
+            if assigned_prefixes.iter().any(|previous| {
+                singbox_prefix_contains(*previous, *address)
+                    || singbox_prefix_contains(*address, *previous)
+            }) {
+                return false;
+            }
+            assigned_prefixes.push(*address);
+        }
+        seen_users.push((username.to_owned(), addresses));
+    }
+    true
 }
 
 fn valid_singbox_openvpn_dns_address(value: &str) -> bool {
@@ -2146,7 +2251,7 @@ pub(super) fn valid_singbox_openvpn_server_endpoint(
             users.as_array().is_none_or(|users| {
                 users
                     .iter()
-                    .any(|user| !valid_singbox_openvpn_server_user(user))
+                    .any(|user| !valid_singbox_openvpn_server_user(user, version))
             })
         })
         || !valid_singbox_listable_strings(value.get("static_key"))
@@ -2206,6 +2311,12 @@ pub(super) fn valid_singbox_openvpn_server_endpoint(
             .get("push")
             .is_some_and(|push| !valid_singbox_openvpn_server_push(push))
     {
+        return false;
+    }
+    if !valid_singbox_openvpn_server_user_address_pools(
+        value.get("users"),
+        value.get("address"),
+    ) {
         return false;
     }
     let mode = value.get("mode").and_then(Value::as_str).unwrap_or("tls");
