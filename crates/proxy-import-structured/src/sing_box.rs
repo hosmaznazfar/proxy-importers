@@ -15702,12 +15702,20 @@ pub(super) fn valid_singbox_experimental_options(
     has_only_keys(value, &["cache_file", "clash_api", "v2ray_api", "debug"])
         && value
             .get("cache_file")
-            .is_none_or(|cache_file| valid_singbox_cache_file(cache_file, version))
+            .is_none_or(|cache_file| {
+                cache_file.is_null() || valid_singbox_cache_file(cache_file, version)
+            })
         && value
             .get("clash_api")
-            .is_none_or(|clash_api| valid_singbox_clash_api(clash_api, version))
-        && value.get("v2ray_api").is_none_or(valid_singbox_v2ray_api)
-        && value.get("debug").is_none_or(valid_singbox_debug_options)
+            .is_none_or(|clash_api| {
+                clash_api.is_null() || valid_singbox_clash_api(clash_api, version)
+            })
+        && value
+            .get("v2ray_api")
+            .is_none_or(|v2ray_api| v2ray_api.is_null() || valid_singbox_v2ray_api(v2ray_api))
+        && value
+            .get("debug")
+            .is_none_or(|debug| debug.is_null() || valid_singbox_debug_options(debug))
 }
 
 fn valid_singbox_cache_duration(value: Option<&Value>) -> bool {
@@ -15774,7 +15782,9 @@ fn valid_singbox_clash_api(value: &Value, version: SingBoxVersion) -> bool {
     .all(|key| optional_string(value.get(*key)))
         && value
             .get("external_ui_download_detour")
-            .is_none_or(|detour| singbox_outbound_reference_tag(detour, version).is_some())
+            .is_none_or(|detour| {
+                detour.is_null() || singbox_outbound_reference_tag(detour, version).is_some()
+            })
         && optional_bool(value.get("access_control_allow_private_network"))
         && ["store_mode", "store_selected", "store_fakeip"]
             .iter()
@@ -15796,15 +15806,17 @@ fn valid_singbox_v2ray_api(value: &Value) -> bool {
     has_only_keys(value, &["listen", "stats"])
         && optional_string(value.get("listen"))
         && value.get("stats").is_none_or(|stats| {
-            has_only_keys(stats, &["enabled", "inbounds", "outbounds", "users"])
-                && optional_bool(stats.get("enabled"))
-                && ["inbounds", "outbounds", "users"].iter().all(|key| {
-                    stats.get(*key).is_none_or(|items| {
-                        items
-                            .as_array()
-                            .is_some_and(|items| items.iter().all(Value::is_string))
-                    })
-                })
+            stats.is_null()
+                || (has_only_keys(stats, &["enabled", "inbounds", "outbounds", "users"])
+                    && optional_bool(stats.get("enabled"))
+                    && ["inbounds", "outbounds", "users"].iter().all(|key| {
+                        stats.get(*key).is_none_or(|items| {
+                            items.is_null()
+                                || items
+                                    .as_array()
+                                    .is_some_and(|items| items.iter().all(Value::is_string))
+                        })
+                    }))
         })
 }
 
@@ -18753,6 +18765,15 @@ mod singbox_tls_schema_tests {
         ));
         assert!(!valid_singbox_experimental_options(
             &serde_json::json!({"v2ray_api": {"stats": {"inbounds": "in"}}}),
+            v14
+        ));
+        assert!(valid_singbox_experimental_options(
+            &serde_json::json!({
+                "cache_file": null,
+                "clash_api": null,
+                "v2ray_api": {"stats": null},
+                "debug": null
+            }),
             v14
         ));
     }
