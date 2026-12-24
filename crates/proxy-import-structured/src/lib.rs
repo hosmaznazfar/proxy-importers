@@ -5283,6 +5283,12 @@ mod tests {
             &invalid_eap_tls,
             version
         ));
+        let mut legacy_listen_field = base.clone();
+        legacy_listen_field["sniff"] = serde_json::json!(true);
+        assert!(!sing_box::valid_singbox_sstp_server_endpoint(
+            &legacy_listen_field,
+            version
+        ));
         let mut unknown = base.clone();
         unknown["device_mode"] = serde_json::json!("invented");
         assert!(!sing_box::valid_singbox_sstp_server_endpoint(
@@ -5639,6 +5645,12 @@ mod tests {
         invalid_path["path"] = serde_json::json!("/{+target}");
         assert!(!sing_box::valid_singbox_masque_server_endpoint(
             &invalid_path,
+            version
+        ));
+        let mut legacy_listen_field = base.clone();
+        legacy_listen_field["proxy_protocol"] = serde_json::json!(true);
+        assert!(!sing_box::valid_singbox_masque_server_endpoint(
+            &legacy_listen_field,
             version
         ));
         let mut unknown = base.clone();
