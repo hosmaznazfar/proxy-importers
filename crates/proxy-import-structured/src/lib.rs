@@ -1476,7 +1476,6 @@ mod tests {
             r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","workers":1.5}]}"#,
             r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","udp_mapping":"symmetric"}]}"#,
             r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","udp_timeout":"not-a-duration"}]}"#,
-            r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","on_demand":true}]}"#,
             r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","gso":true}]}"#,
             r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","detour":"proxy","listen_port":51820}]}"#,
             r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","peers":[{"public_key":"bad","allowed_ips":["0.0.0.0/0"]}]}]}"#,
@@ -1493,6 +1492,23 @@ mod tests {
                 "malformed WireGuard endpoint should be rejected: {malformed}"
             );
         }
+
+        let on_demand = r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","on_demand":true}]}"#;
+        #[cfg(feature = "sing-box-1-14")]
+        assert!(
+            parse_profile_detailed_with_singbox_version(on_demand, SingBoxVersion::V1_14_10)
+                .is_err(),
+            "stable 1.14 must reject the beta-only WireGuard on_demand option"
+        );
+        #[cfg(feature = "sing-box-1-15")]
+        assert!(
+            parse_profile_detailed_with_singbox_version(
+                on_demand,
+                SingBoxVersion::V1_15_0Beta4
+            )
+            .is_ok(),
+            "1.15 must accept the WireGuard on_demand option"
+        );
     }
 
     #[cfg(feature = "sing-box-core")]
@@ -2609,8 +2625,8 @@ mod tests {
             {"type":"tor"},
             {"type":"tailcat"},
             {"type":"direct","tag":"direct"},
-            {"type":"selector","tag":"selector","outbounds":["direct"]},
-            {"type":"urltest","tag":"urltest","outbounds":["direct"],"url":"https://www.gstatic.com/generate_204"},
+            {"type":"selector","tag":"selector","outbounds":["direct"],"default":"direct"},
+            {"type":"urltest","tag":"urltest","outbounds":["direct"],"url":"https://www.gstatic.com/generate_204","interval":"3m","idle_timeout":"30m"},
             {"type":"block"},
             {"type":"bridge"}
         ]}"#;
