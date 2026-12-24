@@ -18122,6 +18122,18 @@ mod singbox_tls_schema_tests {
             &parameterized_route["route"],
             stable
         ));
+        let parameterized_dns = serde_json::json!({
+            "dns":{
+                "servers":[{
+                    "type":"tcp","tag":"dns","server":"192.0.2.53","server_port":53,
+                    "detour":{"tag":"wg","peer":"peer-b"}
+                }]
+            },
+            "endpoints":[wireguard.clone()]
+        });
+        assert!(valid_singbox_dns_options(&parameterized_dns["dns"], beta));
+        assert!(valid_singbox_dns_profile_references(&parameterized_dns, beta));
+        assert!(!valid_singbox_dns_options(&parameterized_dns["dns"], stable));
 
         let missing_peer = serde_json::json!({
             "endpoints":[wireguard.clone()],
