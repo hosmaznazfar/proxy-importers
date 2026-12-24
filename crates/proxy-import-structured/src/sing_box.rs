@@ -2800,6 +2800,8 @@ pub(super) fn valid_singbox_tailscale_endpoint(value: &Value, version: SingBoxVe
     let derp_dialer_detour = value.get("derp_dialer").and_then(|dialer| singbox_outbound_reference_tag(dialer.get("detour")?, version));
     let wireguard_dialer_detour = value.get("wireguard_dialer").and_then(|dialer| singbox_outbound_reference_tag(dialer.get("detour")?, version));
     if (derp_region != 0 && (has_custom_derp_servers || disable_control_derp))
+        || (value.get("derp_dialer").is_some_and(|dialer| !dialer.is_null())
+            && !has_custom_derp_servers && disable_control_derp)
         || (derp_dialer_detour.is_some_and(|tag| !tag.is_empty())
             && !has_custom_derp_servers && !disable_control_derp && derp_region == 0)
         || (wireguard_dialer_detour.is_some_and(|tag| !tag.is_empty())
