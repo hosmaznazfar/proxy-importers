@@ -1305,8 +1305,8 @@ fn valid_singbox_wireguard_key(value: Option<&Value>, required: bool) -> bool {
     }
 }
 
-fn valid_singbox_wireguard_peer(value: &Value) -> bool {
-    let allowed = [
+fn valid_singbox_wireguard_peer(value: &Value, version: SingBoxVersion) -> bool {
+    let mut allowed = vec![
         "address",
         "port",
         "public_key",
@@ -1315,10 +1315,16 @@ fn valid_singbox_wireguard_peer(value: &Value) -> bool {
         "persistent_keepalive_interval",
         "reserved",
     ];
+    if version == SingBoxVersion::V1_15_0Beta4 {
+        allowed.push("tag");
+    }
     if !has_only_keys(value, &allowed)
         || !optional_string(value.get("address"))
         || !optional_string(value.get("public_key"))
         || !optional_string(value.get("pre_shared_key"))
+        || value.get("tag").is_some_and(|tag| {
+            tag.as_str().is_none_or(|tag| tag.is_empty())
+        })
         || value
             .get("port")
             .is_some_and(|port| port.as_u64().is_none_or(|port| port > u16::MAX as u64))
@@ -1341,16 +1347,19 @@ fn valid_singbox_wireguard_peer(value: &Value) -> bool {
     {
         return false;
     }
-    let Some(allowed_ips) = value.get("allowed_ips") else {
-        return false;
-    };
-    let allowed_nonempty = match allowed_ips {
-        Value::String(prefix) => !prefix.is_empty(),
-        Value::Array(prefixes) => !prefixes.is_empty(),
-        _ => return false,
-    };
-    if !allowed_nonempty || !valid_singbox_listable_prefixes(Some(allowed_ips)) {
-        return false;
+    match value.get("allowed_ips") {
+        None => {}
+        Some(Value::Null) if version != SingBoxVersion::V1_15_0Beta4 => {}
+        Some(allowed_ips) => {
+            let allowed_nonempty = match allowed_ips {
+                Value::String(prefix) => !prefix.is_empty(),
+                Value::Array(prefixes) => !prefixes.is_empty(),
+                _ => false,
+            };
+            if !allowed_nonempty || !valid_singbox_listable_prefixes(Some(allowed_ips)) {
+                return false;
+            }
+        }
     }
     value.get("reserved").is_none_or(|reserved| match reserved {
         Value::Array(bytes) if bytes.is_empty() => true,
@@ -1361,8 +1370,11 @@ fn valid_singbox_wireguard_peer(value: &Value) -> bool {
     })
 }
 
-pub(super) fn valid_singbox_wireguard_endpoint(value: &Value) -> bool {
-    let allowed = [
+pub(super) fn valid_singbox_wireguard_endpoint(
+    value: &Value,
+    version: SingBoxVersion,
+) -> bool {
+    let mut allowed = vec![
         "type",
         "tag",
         "system",
@@ -1400,11 +1412,15 @@ pub(super) fn valid_singbox_wireguard_endpoint(value: &Value) -> bool {
         "fallback_delay",
         "domain_strategy",
     ];
+    if version == SingBoxVersion::V1_15_0Beta4 {
+        allowed.push("on_demand");
+    }
     if !has_only_keys(value, &allowed)
         || value.get("type").and_then(Value::as_str) != Some("wireguard")
         || value.get("tag").is_some_and(|tag| !tag.is_string())
-        || !valid_singbox_dial_fields(value)
+        || !valid_singbox_dial_fields_for_version(value, version)
         || !optional_bool(value.get("system"))
+        || !optional_bool(value.get("on_demand"))
         || !optional_string(value.get("name"))
         || value
             .get("mtu")
@@ -1460,12 +1476,34 @@ pub(super) fn valid_singbox_wireguard_endpoint(value: &Value) -> bool {
     if !address_nonempty || !valid_singbox_listable_prefixes(Some(addresses)) {
         return false;
     }
-    if value.get("peers").is_some_and(|peers| {
-        peers
-            .as_array()
-            .is_none_or(|peers| peers.iter().any(|peer| !valid_singbox_wireguard_peer(peer)))
-    }) {
-        return false;
+    if let Some(peers) = value.get("peers") {
+        let Some(peers) = peers.as_array() else {
+            return false;
+        };
+        let mut peer_tags = std::collections::HashSet::new();
+        let mut has_legacy_allowed_ips = false;
+        for peer in peers {
+            if !valid_singbox_wireguard_peer(peer, version) {
+                return false;
+            }
+            let has_allowed_ips = peer
+                .get("allowed_ips")
+                .is_some_and(|allowed_ips| !allowed_ips.is_null());
+            has_legacy_allowed_ips |= has_allowed_ips;
+            if let Some(tag) = peer.get("tag").and_then(Value::as_str) {
+                if has_allowed_ips || !peer_tags.insert(tag.to_owned()) {
+                    return false;
+                }
+            }
+        }
+        if has_legacy_allowed_ips
+            && peers.iter().any(|peer| {
+                peer.get("allowed_ips")
+                    .is_none_or(Value::is_null)
+            })
+        {
+            return false;
+        }
     }
     let detour_active = value
         .get("detour")
