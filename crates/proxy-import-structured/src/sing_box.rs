@@ -12326,9 +12326,9 @@ fn valid_singbox_http_client_options(value: Option<&Value>, version: SingBoxVers
             .get("tag")
             .is_some_and(|tag| !optional_string(Some(tag)))
         || !valid_singbox_tls_enum(value.get("engine"), &["", "go", "apple"])
-        || value
-            .get("version")
-            .is_some_and(|version| !matches!(version.as_i64(), Some(0..=3)))
+        || value.get("version").is_some_and(|version| {
+            !version.is_null() && !matches!(version.as_i64(), Some(0..=3))
+        })
         || !optional_bool(value.get("disable_version_fallback"))
         || !valid_singbox_headers(value.get("headers"))
         || !valid_singbox_badoption_duration(value.get("idle_timeout"))
@@ -12351,7 +12351,7 @@ fn valid_singbox_http_client_options(value: Option<&Value>, version: SingBoxVers
             .any(|key| {
                 value
                     .get(*key)
-                    .is_some_and(|number| number.as_i64().is_none())
+                    .is_some_and(|number| !number.is_null() && number.as_i64().is_none())
             })
         || !optional_bool(value.get("disable_path_mtu_discovery"))
         || ["inet4_bind_address", "inet6_bind_address"]
@@ -18833,7 +18833,8 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"engine":""}),
             serde_json::json!({"connect_timeout":"0s"}),
             serde_json::json!({"max_concurrent_streams":0}),
-            serde_json::json!({"version":0,"max_concurrent_streams":0})
+            serde_json::json!({"version":0,"max_concurrent_streams":0}),
+            serde_json::json!({"version":null,"max_concurrent_streams":null})
         ] {
             assert!(valid_singbox_rule_set(
                 &serde_json::json!({
