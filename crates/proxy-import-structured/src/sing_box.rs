@@ -706,9 +706,7 @@ fn valid_singbox_prefix(value: &Value) -> bool {
     };
     match address.parse::<std::net::IpAddr>() {
         Ok(std::net::IpAddr::V4(_)) => prefix <= 32,
-        Ok(std::net::IpAddr::V6(address)) => {
-            prefix <= 128 && !(address.to_ipv4_mapped().is_some() && prefix < 96)
-        },
+        Ok(std::net::IpAddr::V6(_)) => prefix <= 128,
         Err(_) => false,
     }
 }
