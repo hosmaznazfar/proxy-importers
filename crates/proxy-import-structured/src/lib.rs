@@ -3872,6 +3872,13 @@ mod tests {
             name: Some("sing-box-services.json"),
             bytes: valid.as_bytes(),
         };
+        let services_value = serde_json::from_str::<Value>(valid).unwrap();
+        for service in services_value["services"].as_array().unwrap() {
+            assert!(
+                crate::sing_box::valid_singbox_service(service, SingBoxVersion::V1_15_0Beta4),
+                "service-specific validator rejected: {service}"
+            );
+        }
         let document = importer
             .import(&input, &ImportOptions::default())
             .expect("registered service envelopes should be archived");
