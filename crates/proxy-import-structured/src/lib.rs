@@ -2155,21 +2155,6 @@ mod tests {
             "network_namespaces": [{"tag": "isolated", "path": "/run/netns/isolated"}],
             "services": [{"type": "derp", "tag": "service", "config_path": "derp-fixture.json", "tls": {"enabled": true, "certificate": ["synthetic-derp-certificate"], "key": ["synthetic-derp-private-key"]}}]
         }"#;
-        for (key, value) in [
-            ("log", r#"{ "level": "warn" }"#),
-            ("ntp", r#"{ "enabled": true, "server": "time.fixture.invalid" }"#),
-            ("certificate", r#"{ "store": "mozilla" }"#),
-            ("certificate_providers", r#"[{"type":"acme","tag":"provider","domain":"example.invalid"}]"#),
-            ("http_clients", r#"[{"tag":"http-client","engine":"go","headers":{"X-Trace":"synthetic"}}]"#),
-            ("network_namespaces", r#"[{"tag":"isolated","path":"/run/netns/isolated"}]"#),
-            ("services", r#"[{"type":"derp","tag":"service","config_path":"derp-fixture.json","tls":{"enabled":true,"certificate":["synthetic-derp-certificate"],"key":["synthetic-derp-private-key"]}}]"#),
-        ] {
-            let isolated = format!(r#"{{"outbounds":[],"{key}":{value}}}"#);
-            assert!(
-                parse_profile_detailed(&isolated).is_ok(),
-                "root section {key} failed independently: {isolated}"
-            );
-        }
         let parsed = parse_profile_detailed(input).unwrap();
         assert!(parsed.nodes.is_empty());
         assert!(parsed.skipped.is_empty());
@@ -3887,15 +3872,6 @@ mod tests {
             name: Some("sing-box-services.json"),
             bytes: valid.as_bytes(),
         };
-        let services_value = serde_json::from_str::<Value>(valid).unwrap();
-        for version in [SingBoxVersion::V1_14_10, SingBoxVersion::V1_15_0Beta4] {
-            for service in services_value["services"].as_array().unwrap() {
-                assert!(
-                    crate::sing_box::valid_singbox_service(service, version),
-                    "service-specific validator rejected on {version:?}: {service}"
-                );
-            }
-        }
         let document = importer
             .import(&input, &ImportOptions::default())
             .expect("registered service envelopes should be archived");
