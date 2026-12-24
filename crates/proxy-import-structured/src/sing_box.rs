@@ -8115,7 +8115,7 @@ pub(super) fn valid_singbox_dns_options(value: &Value, version: SingBoxVersion) 
                 "ipv6_only",
             ],
         )
-        || !valid_go_duration(value.get("timeout"))
+        || !valid_singbox_badoption_duration(value.get("timeout"))
         || ["disable_cache", "disable_expire", "independent_cache"]
             .iter()
             .any(|key| !optional_bool(value.get(*key)))
@@ -8136,7 +8136,7 @@ pub(super) fn valid_singbox_dns_options(value: &Value, version: SingBoxVersion) 
             Value::Object(_) => {
                 if !has_only_keys(optimistic, &["enabled", "timeout"])
                     || !optional_bool(optimistic.get("enabled"))
-                    || !valid_go_duration(optimistic.get("timeout"))
+                    || !valid_singbox_badoption_duration(optimistic.get("timeout"))
                 {
                     return false;
                 }
@@ -19280,6 +19280,14 @@ mod singbox_tls_schema_tests {
     fn singbox_dns_rules_validate_matchers_logical_rules_and_actions() {
         let v14 = SingBoxVersion::V1_14_10;
         let v15 = SingBoxVersion::V1_15_0Beta4;
+        assert!(valid_singbox_dns_options(
+            &serde_json::json!({"timeout":"1d"}),
+            v14
+        ));
+        assert!(valid_singbox_dns_options(
+            &serde_json::json!({"optimistic":{"enabled":true,"timeout":"1d"}}),
+            v14
+        ));
         let base = serde_json::json!({
             "domain_suffix": ["example.org", "fixture.invalid"],
             "query_type": ["A", "AAAA"], "query_dnssec": true,
