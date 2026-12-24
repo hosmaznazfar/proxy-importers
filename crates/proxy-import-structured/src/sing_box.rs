@@ -106,7 +106,6 @@ fn valid_go_duration_text(value: &str) -> bool {
             ("s", 1_000_000_000.0),
             ("m", 60_000_000_000.0),
             ("h", 3_600_000_000_000.0),
-            ("d", 86_400_000_000_000.0),
         ]
         .into_iter()
         .find(|(unit, _)| rest.starts_with(*unit))
@@ -155,7 +154,7 @@ fn valid_go_duration_is_zero(value: &str) -> bool {
             return false;
         }
         rest = &rest[number_end..];
-        let unit = ["ns", "us", "µs", "μs", "ms", "s", "m", "h", "d"]
+        let unit = ["ns", "us", "µs", "μs", "ms", "s", "m", "h"]
             .into_iter()
             .find(|unit| rest.starts_with(*unit));
         let Some(unit) = unit else {
@@ -17146,6 +17145,10 @@ mod singbox_tls_schema_tests {
             ]
         });
         assert!(valid_singbox_dns_profile_references(&default_urltest_durations, v14));
+        let invalid_go_duration_unit = serde_json::json!({
+            "outbounds":[{"type":"direct","tag":"direct","connect_timeout":"1d"}]
+        });
+        assert!(!valid_singbox_dns_profile_references(&invalid_go_duration_unit, v14));
 
         let missing_detour = serde_json::json!({
             "outbounds":[{
