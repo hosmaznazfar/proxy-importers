@@ -1305,6 +1305,20 @@ fn valid_singbox_wireguard_key(value: Option<&Value>, required: bool) -> bool {
     }
 }
 
+fn valid_singbox_wireguard_reserved(value: Option<&Value>) -> bool {
+    match value {
+        None | Some(Value::Null) => true,
+        Some(Value::String(encoded)) => base64::engine::general_purpose::STANDARD
+            .decode(encoded)
+            .is_ok_and(|bytes| bytes.is_empty() || bytes.len() == 3),
+        Some(Value::Array(bytes)) if bytes.is_empty() => true,
+        Some(Value::Array(bytes)) if bytes.len() == 3 => bytes
+            .iter()
+            .all(|byte| byte.as_u64().is_some_and(|byte| byte <= u8::MAX as u64)),
+        _ => false,
+    }
+}
+
 fn valid_singbox_wireguard_peer(value: &Value, version: SingBoxVersion) -> bool {
     let mut allowed = vec![
         "address",
@@ -1361,13 +1375,7 @@ fn valid_singbox_wireguard_peer(value: &Value, version: SingBoxVersion) -> bool 
             }
         }
     }
-    value.get("reserved").is_none_or(|reserved| match reserved {
-        Value::Array(bytes) if bytes.is_empty() => true,
-        Value::Array(bytes) if bytes.len() == 3 => bytes
-            .iter()
-            .all(|byte| byte.as_u64().is_some_and(|byte| byte <= u8::MAX as u64)),
-        _ => false,
-    })
+    valid_singbox_wireguard_reserved(value.get("reserved"))
 }
 
 pub(super) fn valid_singbox_wireguard_endpoint(
@@ -18103,6 +18111,18 @@ mod singbox_tls_schema_tests {
         });
         assert!(valid_singbox_wireguard_endpoint(&wireguard, beta));
         assert!(!valid_singbox_wireguard_endpoint(&wireguard, stable));
+        let wireguard_reserved_base64 = serde_json::json!({
+            "type":"wireguard","tag":"wg-reserved","private_key":key,
+            "address":["10.0.0.1/32"],
+            "peers":[{"public_key":key,"reserved":"AQID"}]
+        });
+        assert!(valid_singbox_wireguard_endpoint(&wireguard_reserved_base64, beta));
+        let wireguard_reserved_invalid = serde_json::json!({
+            "type":"wireguard","tag":"wg-reserved-invalid","private_key":key,
+            "address":["10.0.0.1/32"],
+            "peers":[{"public_key":key,"reserved":"AQI="}]
+        });
+        assert!(!valid_singbox_wireguard_endpoint(&wireguard_reserved_invalid, beta));
         let null_allowed_ips = serde_json::json!({
             "type":"wireguard","tag":"wg-null","private_key":key,
             "address":["10.0.0.1/32"],
