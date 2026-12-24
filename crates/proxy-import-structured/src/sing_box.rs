@@ -5940,7 +5940,7 @@ fn singbox_rule_set_default_format(path: &str) -> Option<&'static str> {
     let windows_drive_path = bytes.len() >= 3
         && bytes[0].is_ascii_alphabetic()
         && bytes[1] == b':'
-        && matches!(bytes[2], b'/' | b'\\\\');
+        && matches!(bytes[2], b'/' | b'\\');
     let has_url_scheme = path.find(':').is_some_and(|colon| {
         colon > 0
             && path[..colon].chars().enumerate().all(|(index, character)| {
@@ -5951,7 +5951,7 @@ fn singbox_rule_set_default_format(path: &str) -> Option<&'static str> {
                 }
             })
             && !path[..colon].contains('/')
-            && !path[..colon].contains('\\\\')
+            && !path[..colon].contains('\\')
     });
     let parsed_path = if windows_drive_path {
         path.to_owned()
@@ -5975,7 +5975,7 @@ fn singbox_rule_set_default_format(path: &str) -> Option<&'static str> {
             .to_owned()
     };
     let path = singbox_percent_decode_path(&parsed_path).unwrap_or(parsed_path);
-    let file_name = path.rsplit(['/', '\\\\']).next().unwrap_or(&path);
+    let file_name = path.rsplit(['/', '\\']).next().unwrap_or(&path);
     let (_, extension) = file_name.rsplit_once('.')?;
     match extension {
         "json" => Some("source"),
