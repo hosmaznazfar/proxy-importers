@@ -4070,7 +4070,7 @@ fn valid_singbox_masque_path(value: Option<&Value>) -> bool {
         }
         if in_query && operator == 0 {
             let query_key = literal
-                .rfind(|character| character == '?' || character == '&')
+                .rfind(['?', '&'])
                 .map_or(literal, |index| &literal[index + 1..]);
             if query_key.len() < 2 || !query_key.ends_with('=') {
                 return false;
