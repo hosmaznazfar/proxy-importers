@@ -2670,14 +2670,25 @@ fn valid_singbox_ikev2_der_value(bytes: &[u8]) -> bool {
         if first & 0x7f == 0 {
             return false;
         }
+        let mut tag_number = 0_usize;
         loop {
-            let Some(byte) = bytes.get(index) else {
+            let Some(byte) = bytes.get(index).copied() else {
                 return false;
             };
+            let Some(next) = tag_number
+                .checked_mul(128)
+                .and_then(|tag| tag.checked_add(usize::from(byte & 0x7f)))
+            else {
+                return false;
+            };
+            tag_number = next;
             index += 1;
             if byte & 0x80 == 0 {
                 break;
             }
+        }
+        if tag_number < 31 {
+            return false;
         }
     }
     let Some(length_byte) = bytes.get(index).copied() else {
