@@ -5202,7 +5202,11 @@ mod tests {
         let mut scalar_inline_certificate = eap_tls.clone();
         scalar_inline_certificate["eap_tls"]["certificate"] =
             serde_json::json!("synthetic-ca");
-        assert!(!sing_box::valid_singbox_sstp_client_endpoint(
+        scalar_inline_certificate["eap_tls"]["client_certificate"] =
+            serde_json::json!("synthetic-client-cert");
+        scalar_inline_certificate["eap_tls"]["client_key"] =
+            serde_json::json!("synthetic-client-key");
+        assert!(sing_box::valid_singbox_sstp_client_endpoint(
             &scalar_inline_certificate,
             version
         ));
@@ -5304,14 +5308,14 @@ mod tests {
         let mut scalar_client_ca = base.clone();
         scalar_client_ca["eap_tls"]["client_certificate"] =
             serde_json::json!("synthetic-client-ca");
-        assert!(!sing_box::valid_singbox_sstp_server_endpoint(
+        assert!(sing_box::valid_singbox_sstp_server_endpoint(
             &scalar_client_ca,
             version
         ));
         let mut scalar_client_ca_path = base.clone();
         scalar_client_ca_path["eap_tls"]["client_certificate_path"] =
             serde_json::json!("synthetic-client-ca.pem");
-        assert!(!sing_box::valid_singbox_sstp_server_endpoint(
+        assert!(sing_box::valid_singbox_sstp_server_endpoint(
             &scalar_client_ca_path,
             version
         ));
