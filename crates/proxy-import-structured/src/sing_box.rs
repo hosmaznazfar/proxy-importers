@@ -3416,9 +3416,9 @@ fn valid_singbox_sstp_string_array(value: Option<&Value>) -> bool {
     value.is_none_or(|value| match value {
         Value::Null => true,
         Value::String(value) => !value.is_empty(),
-        Value::Array(values) => values.iter().all(|value| {
-            value.as_str().is_some_and(|value| !value.is_empty())
-        }),
+        Value::Array(values) => values
+            .iter()
+            .all(|value| value.as_str().is_some_and(|value| !value.is_empty())),
         _ => false,
     })
 }
@@ -3480,10 +3480,7 @@ fn valid_singbox_sstp_client_eap_tls(value: &Value) -> bool {
                     .is_some_and(|path| !path.is_empty()))
 }
 
-pub(super) fn valid_singbox_sstp_client_endpoint(
-    value: &Value,
-    version: SingBoxVersion,
-) -> bool {
+pub(super) fn valid_singbox_sstp_client_endpoint(value: &Value, version: SingBoxVersion) -> bool {
     if version != SingBoxVersion::V1_15_0Beta4 {
         return false;
     }
@@ -3562,9 +3559,9 @@ pub(super) fn valid_singbox_sstp_client_endpoint(
         && optional_string(value.get("password"))
         && optional_string(value.get("identity"))
         && optional_bool(value.get("on_demand"))
-        && value.get("udp_timeout").is_none_or(|timeout| {
-            timeout.is_null() || valid_nonnegative_go_duration(Some(timeout))
-        })
+        && value
+            .get("udp_timeout")
+            .is_none_or(|timeout| timeout.is_null() || valid_nonnegative_go_duration(Some(timeout)))
         && value.get("tls").is_some_and(|tls| {
             tls.as_object().is_some_and(|tls| {
                 tls.get("enabled").and_then(Value::as_bool) == Some(true)
@@ -3573,9 +3570,9 @@ pub(super) fn valid_singbox_sstp_client_endpoint(
         })
         && value.get("eap_tls").is_none_or(|options| {
             options.is_null()
-                || options.as_object().is_some_and(|_| {
-                    valid_singbox_sstp_client_eap_tls(options)
-                })
+                || options
+                    .as_object()
+                    .is_some_and(|_| valid_singbox_sstp_client_eap_tls(options))
         })
         && (!eap_tls_selected || has_certificate)
         && auth_methods_valid
@@ -3592,9 +3589,7 @@ fn valid_singbox_sstp_server_eap_tls(value: &Value) -> bool {
             || singbox_sstp_string_array_has_values(value.get("client_certificate_path")))
 }
 
-fn singbox_sstp_prefix_numeric_range(
-    prefix: (std::net::IpAddr, u8),
-) -> (u128, u128) {
+fn singbox_sstp_prefix_numeric_range(prefix: (std::net::IpAddr, u8)) -> (u128, u128) {
     let (address, bits) = prefix;
     match address {
         std::net::IpAddr::V4(address) => {
@@ -3618,9 +3613,7 @@ fn singbox_sstp_prefix_numeric_range(
     }
 }
 
-fn singbox_sstp_server_usable_range(
-    prefix: (std::net::IpAddr, u8),
-) -> Option<(u128, u128)> {
+fn singbox_sstp_server_usable_range(prefix: (std::net::IpAddr, u8)) -> Option<(u128, u128)> {
     let (network, last) = singbox_sstp_prefix_numeric_range(prefix);
     let is_ipv4 = prefix.0.is_ipv4();
     let trim_network = if is_ipv4 {
@@ -3740,16 +3733,13 @@ fn valid_singbox_sstp_server_users(
             .find(|(previous_username, _)| previous_username == username)
         {
             Some((_, previous)) if previous != &user_addresses => return false,
-            Some(_) => {},
+            Some(_) => {}
             None => {
                 for prefix in &user_addresses {
                     if !singbox_prefix_is_network(prefix.0, prefix.1)
                         || !addresses.iter().any(|server_prefix| {
                             singbox_prefix_contains(*server_prefix, *prefix)
-                                && singbox_sstp_user_prefix_has_usable_addresses(
-                                    *prefix,
-                                    addresses,
-                                )
+                                && singbox_sstp_user_prefix_has_usable_addresses(*prefix, addresses)
                         })
                         || assigned_prefixes
                             .iter()
@@ -3784,10 +3774,7 @@ fn singbox_sstp_server_eap_tls_has_certificate(value: &Value) -> bool {
         || singbox_sstp_string_array_has_values(value.get("client_certificate_path"))
 }
 
-pub(super) fn valid_singbox_sstp_server_endpoint(
-    value: &Value,
-    version: SingBoxVersion,
-) -> bool {
+pub(super) fn valid_singbox_sstp_server_endpoint(value: &Value, version: SingBoxVersion) -> bool {
     if version != SingBoxVersion::V1_15_0Beta4 {
         return false;
     }
@@ -3853,10 +3840,9 @@ pub(super) fn valid_singbox_sstp_server_endpoint(
     let tls_has_acme = tls
         .and_then(|tls| tls.get("acme"))
         .is_some_and(|acme| !acme.is_null());
-    let tls_material_valid = ((tls_has_certificate && tls_has_key)
-        || tls_has_provider
-        || tls_has_acme)
-        && tls_has_certificate == tls_has_key;
+    let tls_material_valid =
+        ((tls_has_certificate && tls_has_key) || tls_has_provider || tls_has_acme)
+            && tls_has_certificate == tls_has_key;
     let users_valid = valid_singbox_sstp_server_users(value.get("users"), &addresses);
     let has_users = value
         .get("users")
@@ -3869,8 +3855,7 @@ pub(super) fn valid_singbox_sstp_server_endpoint(
                 .as_object()
                 .is_some_and(|_| valid_singbox_sstp_server_eap_tls(options))
     });
-    let has_client_certificate =
-        eap_tls.is_some_and(singbox_sstp_server_eap_tls_has_certificate);
+    let has_client_certificate = eap_tls.is_some_and(singbox_sstp_server_eap_tls_has_certificate);
     let auth_methods = singbox_sstp_auth_methods(value.get("auth_methods"));
     let auth_methods_valid = auth_methods.as_ref().is_some_and(|methods| {
         valid_singbox_sstp_server_auth_config(methods, has_users, has_client_certificate)
@@ -3932,8 +3917,19 @@ fn valid_singbox_masque_http_token(value: &str) -> bool {
             character.is_ascii_alphanumeric()
                 || matches!(
                     character,
-                    '!' | '#' | '$' | '%' | '&' | '\'' | '*' | '+' | '-' | '.' | '^' | '_'
-                        | '|' | '~'
+                    '!' | '#'
+                        | '$'
+                        | '%'
+                        | '&'
+                        | '\''
+                        | '*'
+                        | '+'
+                        | '-'
+                        | '.'
+                        | '^'
+                        | '_'
+                        | '|'
+                        | '~'
                 )
                 || character == '\u{0060}'
         })
@@ -3951,9 +3947,9 @@ fn valid_singbox_masque_headers(value: Option<&Value>) -> bool {
                                 .any(|character| matches!(character, '\r' | '\n' | '\0')),
                             Value::Array(values) => values.iter().all(|value| {
                                 value.as_str().is_some_and(|text| {
-                                    !text.chars().any(|character| {
-                                        matches!(character, '\r' | '\n' | '\0')
-                                    })
+                                    !text
+                                        .chars()
+                                        .any(|character| matches!(character, '\r' | '\n' | '\0'))
                                 })
                             }),
                             _ => false,
@@ -4272,9 +4268,7 @@ fn singbox_masque_user_prefix_has_usable_addresses(
             }
             let server_last = server_network | !server_mask;
             let mut excluded = vec![u32::from(server), server_network, server_last];
-            excluded.retain(|address| {
-                (u32::from(user) & user_mask) == (*address & user_mask)
-            });
+            excluded.retain(|address| (u32::from(user) & user_mask) == (*address & user_mask));
             excluded.sort_unstable();
             excluded.dedup();
             (1_u64 << (32 - user_bits)) > excluded.len() as u64
@@ -4297,9 +4291,7 @@ fn singbox_masque_user_prefix_has_usable_addresses(
                 return false;
             }
             let mut excluded = vec![u128::from(server), server_network];
-            excluded.retain(|address| {
-                (u128::from(user) & user_mask) == (*address & user_mask)
-            });
+            excluded.retain(|address| (u128::from(user) & user_mask) == (*address & user_mask));
             excluded.sort_unstable();
             excluded.dedup();
             if user_bits == 0 {
@@ -4376,7 +4368,7 @@ fn valid_singbox_masque_server_users(
                 .find(|(previous_username, _)| previous_username == username)
             {
                 Some((_, previous)) if previous != &user_addresses => return false,
-                Some(_) => {},
+                Some(_) => {}
                 None => {
                     for prefix in &user_addresses {
                         if !singbox_prefix_is_network(prefix.0, prefix.1)
@@ -4413,21 +4405,20 @@ fn valid_singbox_masque_server_users(
                 .find(|(previous_username, _)| previous_username == username)
             {
                 Some((_, previous)) if previous != &user_routes => return false,
-                Some(_) => {},
+                Some(_) => {}
                 None => {
                     for route in &user_routes {
                         if !singbox_prefix_is_network(route.0, route.1)
                             || addresses.iter().any(|address| {
                                 let address_bits = if route.0.is_ipv4() { 32 } else { 128 };
-                                singbox_prefix_contains(
-                                    *address,
-                                    (route.0, address_bits),
-                                )
+                                singbox_prefix_contains(*address, (route.0, address_bits))
                             })
-                            || all_allowed_routes.iter().any(|(previous_username, previous)| {
-                                previous_username.as_str() != username
-                                    && singbox_masque_prefixes_overlap(*previous, *route)
-                            })
+                            || all_allowed_routes
+                                .iter()
+                                .any(|(previous_username, previous)| {
+                                    previous_username.as_str() != username
+                                        && singbox_masque_prefixes_overlap(*previous, *route)
+                                })
                         {
                             return false;
                         }
@@ -4460,10 +4451,7 @@ fn singbox_masque_host_header_nonempty(value: Option<&Value>) -> bool {
     })
 }
 
-pub(super) fn valid_singbox_masque_client_endpoint(
-    value: &Value,
-    version: SingBoxVersion,
-) -> bool {
+pub(super) fn valid_singbox_masque_client_endpoint(value: &Value, version: SingBoxVersion) -> bool {
     if version != SingBoxVersion::V1_15_0Beta4 {
         return false;
     }
@@ -4505,7 +4493,11 @@ pub(super) fn valid_singbox_masque_client_endpoint(
     let Some(version_number) = singbox_masque_client_version(value.get("version")) else {
         return false;
     };
-    let resolved_version = if version_number == 0 { 3 } else { version_number };
+    let resolved_version = if version_number == 0 {
+        3
+    } else {
+        version_number
+    };
     let tls_enabled = value
         .get("tls")
         .and_then(|tls| tls.get("enabled"))
@@ -4519,11 +4511,8 @@ pub(super) fn valid_singbox_masque_client_endpoint(
     let rotation_interval = value.get("connection_rotation_interval");
     let rotation_interval_valid = valid_go_duration(rotation_interval);
     let rotation_interval_compatible = resolved_version != 1
-        || rotation_interval.is_none_or(|interval| {
-            interval
-                .as_str()
-                .is_some_and(valid_go_duration_is_zero)
-        });
+        || rotation_interval
+            .is_none_or(|interval| interval.as_str().is_some_and(valid_go_duration_is_zero));
     has_only_keys(value, &allowed)
         && value.get("type").and_then(Value::as_str) == Some("masque-client")
         && value.get("tag").is_none_or(Value::is_string)
@@ -4550,9 +4539,9 @@ pub(super) fn valid_singbox_masque_client_endpoint(
         && optional_bool(value.get("disable_capsule_context_id"))
         && valid_singbox_listable_prefix_values(value.get("address"))
         && valid_singbox_listable_prefix_values(value.get("advertise_routes"))
-        && value.get("udp_timeout").is_none_or(|timeout| {
-            timeout.is_null() || valid_nonnegative_go_duration(Some(timeout))
-        })
+        && value
+            .get("udp_timeout")
+            .is_none_or(|timeout| timeout.is_null() || valid_nonnegative_go_duration(Some(timeout)))
         && optional_bool(value.get("on_demand"))
         && rotation_interval_valid
         && rotation_interval_compatible
@@ -4570,10 +4559,7 @@ pub(super) fn valid_singbox_masque_client_endpoint(
         && valid_singbox_versioned_bind_addresses(value, version)
 }
 
-pub(super) fn valid_singbox_masque_server_endpoint(
-    value: &Value,
-    version: SingBoxVersion,
-) -> bool {
+pub(super) fn valid_singbox_masque_server_endpoint(value: &Value, version: SingBoxVersion) -> bool {
     if version != SingBoxVersion::V1_15_0Beta4 {
         return false;
     }
@@ -4644,10 +4630,9 @@ pub(super) fn valid_singbox_masque_server_endpoint(
     let tls_has_acme = tls
         .and_then(|tls| tls.get("acme"))
         .is_some_and(|acme| !acme.is_null());
-    let tls_material_valid = ((tls_has_certificate && tls_has_key)
-        || tls_has_provider
-        || tls_has_acme)
-        && tls_has_certificate == tls_has_key;
+    let tls_material_valid =
+        ((tls_has_certificate && tls_has_key) || tls_has_provider || tls_has_acme)
+            && tls_has_certificate == tls_has_key;
     let Some(addresses) = valid_singbox_masque_server_addresses(value.get("address")) else {
         return false;
     };
@@ -13774,9 +13759,7 @@ fn valid_singbox_outbound_dependency_graph(
         let kind = endpoint.get("type").and_then(Value::as_str).unwrap_or("");
         let listener_endpoint = singbox_endpoint_uses_listener_detour(kind);
         let mut endpoint_dependencies = Vec::new();
-        if !listener_endpoint
-            && let Some(detour) = endpoint.get("detour")
-        {
+        if !listener_endpoint && let Some(detour) = endpoint.get("detour") {
             if singbox_outbound_reference_resolved_tag(detour, version, &known_tags, endpoints)
                 .is_none()
             {
@@ -13790,10 +13773,7 @@ fn valid_singbox_outbound_dependency_graph(
             }
         }
         for key in ["derp_dialer", "wireguard_dialer"] {
-            if let Some(detour) = endpoint
-                .get(key)
-                .and_then(|dialer| dialer.get("detour"))
-            {
+            if let Some(detour) = endpoint.get(key).and_then(|dialer| dialer.get("detour")) {
                 if singbox_outbound_reference_resolved_tag(detour, version, &known_tags, endpoints)
                     .is_none()
                 {

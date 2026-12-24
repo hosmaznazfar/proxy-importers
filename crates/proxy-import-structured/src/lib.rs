@@ -5439,7 +5439,9 @@ mod tests {
                 "client_key": ["synthetic-client-key"]
             }
         });
-        assert!(sing_box::valid_singbox_sstp_client_endpoint(&eap_tls, version));
+        assert!(sing_box::valid_singbox_sstp_client_endpoint(
+            &eap_tls, version
+        ));
         let mut path_material_sources = eap_tls.clone();
         path_material_sources["eap_tls"]
             .as_object_mut()
@@ -5480,8 +5482,7 @@ mod tests {
             version
         ));
         let mut scalar_inline_certificate = eap_tls.clone();
-        scalar_inline_certificate["eap_tls"]["certificate"] =
-            serde_json::json!("synthetic-ca");
+        scalar_inline_certificate["eap_tls"]["certificate"] = serde_json::json!("synthetic-ca");
         scalar_inline_certificate["eap_tls"]["client_certificate"] =
             serde_json::json!("synthetic-client-cert");
         scalar_inline_certificate["eap_tls"]["client_key"] =
@@ -5499,20 +5500,32 @@ mod tests {
         ));
 
         let mut one_sided_credentials = base.clone();
-        one_sided_credentials.as_object_mut().unwrap().remove("password");
+        one_sided_credentials
+            .as_object_mut()
+            .unwrap()
+            .remove("password");
         assert!(sing_box::valid_singbox_sstp_client_endpoint(
             &one_sided_credentials,
             version
         ));
         let mut missing_auth_credentials = base.clone();
-        missing_auth_credentials.as_object_mut().unwrap().remove("username");
-        missing_auth_credentials.as_object_mut().unwrap().remove("password");
+        missing_auth_credentials
+            .as_object_mut()
+            .unwrap()
+            .remove("username");
+        missing_auth_credentials
+            .as_object_mut()
+            .unwrap()
+            .remove("password");
         assert!(!sing_box::valid_singbox_sstp_client_endpoint(
             &missing_auth_credentials,
             version
         ));
         let mut missing_eap_material = eap_tls.clone();
-        missing_eap_material["eap_tls"].as_object_mut().unwrap().remove("client_key");
+        missing_eap_material["eap_tls"]
+            .as_object_mut()
+            .unwrap()
+            .remove("client_key");
         assert!(!sing_box::valid_singbox_sstp_client_endpoint(
             &missing_eap_material,
             version
@@ -5525,8 +5538,14 @@ mod tests {
             version
         ));
         let mut peap_without_credentials = peap_with_credentials.clone();
-        peap_without_credentials.as_object_mut().unwrap().remove("username");
-        peap_without_credentials.as_object_mut().unwrap().remove("password");
+        peap_without_credentials
+            .as_object_mut()
+            .unwrap()
+            .remove("username");
+        peap_without_credentials
+            .as_object_mut()
+            .unwrap()
+            .remove("password");
         assert!(!sing_box::valid_singbox_sstp_client_endpoint(
             &peap_without_credentials,
             version
@@ -5552,8 +5571,7 @@ mod tests {
         let mut unknown = base.clone();
         unknown["invented_option"] = serde_json::json!(true);
         assert!(!sing_box::valid_singbox_sstp_client_endpoint(
-            &unknown,
-            version
+            &unknown, version
         ));
     }
 
@@ -5649,15 +5667,13 @@ mod tests {
         ));
         let mut point_to_point_server_address = base.clone();
         point_to_point_server_address["address"] = serde_json::json!(["10.8.0.1/31"]);
-        point_to_point_server_address["users"][0]["address"] =
-            serde_json::json!(["10.8.0.0/32"]);
+        point_to_point_server_address["users"][0]["address"] = serde_json::json!(["10.8.0.0/32"]);
         assert!(sing_box::valid_singbox_sstp_server_endpoint(
             &point_to_point_server_address,
             version
         ));
         let mut multiple_ipv4_pools = base.clone();
-        multiple_ipv4_pools["address"] =
-            serde_json::json!(["10.8.0.1/24", "10.9.0.1/24"]);
+        multiple_ipv4_pools["address"] = serde_json::json!(["10.8.0.1/24", "10.9.0.1/24"]);
         assert!(sing_box::valid_singbox_sstp_server_endpoint(
             &multiple_ipv4_pools,
             version
@@ -5676,7 +5692,10 @@ mod tests {
             version
         ));
         let mut peap_without_credentials_or_ca = peap_without_users.clone();
-        peap_without_credentials_or_ca.as_object_mut().unwrap().remove("eap_tls");
+        peap_without_credentials_or_ca
+            .as_object_mut()
+            .unwrap()
+            .remove("eap_tls");
         assert!(!sing_box::valid_singbox_sstp_server_endpoint(
             &peap_without_credentials_or_ca,
             version
@@ -5693,7 +5712,10 @@ mod tests {
         ));
         let mut eap_tls_without_ca = base.clone();
         eap_tls_without_ca["auth_methods"] = serde_json::json!(["eap-tls"]);
-        eap_tls_without_ca.as_object_mut().unwrap().remove("eap_tls");
+        eap_tls_without_ca
+            .as_object_mut()
+            .unwrap()
+            .remove("eap_tls");
         assert!(!sing_box::valid_singbox_sstp_server_endpoint(
             &eap_tls_without_ca,
             version
@@ -5746,8 +5768,7 @@ mod tests {
         let mut unknown = base.clone();
         unknown["device_mode"] = serde_json::json!("invented");
         assert!(!sing_box::valid_singbox_sstp_server_endpoint(
-            &unknown,
-            version
+            &unknown, version
         ));
     }
 
@@ -5780,11 +5801,11 @@ mod tests {
             "udp_nat_max": 64,
             "mtu": 1280
         });
-        assert!(sing_box::valid_singbox_masque_client_endpoint(&base, version));
+        assert!(sing_box::valid_singbox_masque_client_endpoint(
+            &base, version
+        ));
         let mut query_template = base.clone();
-        query_template["path"] = serde_json::json!(
-            "/.well-known/masque/ip/{?target,ipproto}"
-        );
+        query_template["path"] = serde_json::json!("/.well-known/masque/ip/{?target,ipproto}");
         assert!(sing_box::valid_singbox_masque_client_endpoint(
             &query_template,
             version
@@ -5801,7 +5822,9 @@ mod tests {
             "version": 1,
             "protocol": "connect-ip"
         });
-        assert!(sing_box::valid_singbox_masque_client_endpoint(&http1, version));
+        assert!(sing_box::valid_singbox_masque_client_endpoint(
+            &http1, version
+        ));
         let mut http1_rotation = http1.clone();
         http1_rotation["connection_rotation_interval"] = serde_json::json!("1s");
         assert!(!sing_box::valid_singbox_masque_client_endpoint(
@@ -5827,13 +5850,14 @@ mod tests {
             "stream_receive_window": 1048576,
             "max_concurrent_streams": 64
         });
-        assert!(sing_box::valid_singbox_masque_client_endpoint(&http2, version));
+        assert!(sing_box::valid_singbox_masque_client_endpoint(
+            &http2, version
+        ));
 
         let mut no_tls = base.clone();
         no_tls.as_object_mut().unwrap().remove("tls");
         assert!(!sing_box::valid_singbox_masque_client_endpoint(
-            &no_tls,
-            version
+            &no_tls, version
         ));
         let mut host_header_http2 = http2.clone();
         host_header_http2["headers"] = serde_json::json!({"Host": "masque.fixture.invalid"});
@@ -5916,8 +5940,7 @@ mod tests {
         let mut unknown = base.clone();
         unknown["cloudflare_private_key"] = serde_json::json!("not-supported-by-standard-masque");
         assert!(!sing_box::valid_singbox_masque_client_endpoint(
-            &unknown,
-            version
+            &unknown, version
         ));
     }
 
@@ -5964,7 +5987,9 @@ mod tests {
             "udp_nat_max": 64,
             "mtu": 1280
         });
-        assert!(sing_box::valid_singbox_masque_server_endpoint(&base, version));
+        assert!(sing_box::valid_singbox_masque_server_endpoint(
+            &base, version
+        ));
         assert!(!sing_box::valid_singbox_masque_server_endpoint(
             &base,
             SingBoxVersion::V1_14_10
@@ -5979,7 +6004,9 @@ mod tests {
             "stream_receive_window": 1048576,
             "max_concurrent_streams": 64
         });
-        assert!(sing_box::valid_singbox_masque_server_endpoint(&http2, version));
+        assert!(sing_box::valid_singbox_masque_server_endpoint(
+            &http2, version
+        ));
 
         let mut missing_tls = base.clone();
         missing_tls.as_object_mut().unwrap().remove("tls");
@@ -6096,15 +6123,13 @@ mod tests {
             version
         ));
         let mut overlapping_routes = base.clone();
-        overlapping_routes["users"][1]["allowed_routes"] =
-            serde_json::json!(["198.51.100.128/25"]);
+        overlapping_routes["users"][1]["allowed_routes"] = serde_json::json!(["198.51.100.128/25"]);
         assert!(!sing_box::valid_singbox_masque_server_endpoint(
             &overlapping_routes,
             version
         ));
         let mut invalid_route = base.clone();
-        invalid_route["users"][0]["allowed_routes"] =
-            serde_json::json!(["198.51.100.1/24"]);
+        invalid_route["users"][0]["allowed_routes"] = serde_json::json!(["198.51.100.1/24"]);
         assert!(!sing_box::valid_singbox_masque_server_endpoint(
             &invalid_route,
             version
@@ -6124,8 +6149,7 @@ mod tests {
         let mut unknown = base.clone();
         unknown["profile"] = serde_json::json!("cloudflare");
         assert!(!sing_box::valid_singbox_masque_server_endpoint(
-            &unknown,
-            version
+            &unknown, version
         ));
 
         let mut duplicate_user = base.clone();
