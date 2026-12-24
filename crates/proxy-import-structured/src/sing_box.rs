@@ -2536,15 +2536,16 @@ fn valid_singbox_ikev2_proposal(value: &str, ike: bool) -> bool {
         if token.is_empty() {
             return false;
         }
-        if let Some((prefix, method)) = token.split_once('_') {
-            if prefix.len() == 3
-                && prefix.starts_with("ke")
-                && matches!(prefix.as_bytes()[2], b'1'..=b'7')
-                && DH.contains(&method)
-            {
-                continue;
+        if token.starts_with("ke") {
+            if let Some((prefix, method)) = token.split_once('_') {
+                if prefix.len() == 3
+                    && matches!(prefix.as_bytes()[2], b'1'..=b'7')
+                    && DH.contains(&method)
+                {
+                    continue;
+                }
+                return false;
             }
-            return false;
         }
         match token {
             "aes" | "aes128" | "aes192" | "aes256" => cbc = true,
@@ -2610,7 +2611,8 @@ fn valid_singbox_ikev2_proposals(value: &Value) -> bool {
             _ => false,
         }
     });
-    valid_singbox_ikev2_proposal_list(value.get("ike_proposals"), true)
+    optional_string(value.get("post_quantum"))
+        && valid_singbox_ikev2_proposal_list(value.get("ike_proposals"), true)
         && valid_singbox_ikev2_proposal_list(value.get("esp_proposals"), false)
         && (post_quantum.is_empty()
             || matches!(post_quantum, "preferred" | "required"))
@@ -2927,14 +2929,13 @@ pub(super) fn valid_singbox_ikev2_client_endpoint(
         value.get("client_key_path"),
     );
     let has_mschapv2 = !username.is_empty() || !password.is_empty();
-    let auth_method_count = usize::from(
-        value
-            .get("pre_shared_key")
-            .and_then(Value::as_str)
-            .is_some_and(|key| !key.is_empty()),
-    ) + usize::from(has_mschapv2)
-        + usize::from(client_certificate && client_key)
-        + usize::from(eap_tls.is_some());
+    let auth_method_count = value
+        .get("pre_shared_key")
+        .and_then(Value::as_str)
+        .is_some_and(|key| !key.is_empty()) as usize
+        + has_mschapv2 as usize
+        + (client_certificate && client_key) as usize
+        + eap_tls.is_some() as usize;
     has_only_keys(value, &allowed)
         && value.get("type").and_then(Value::as_str) == Some("ikev2-client")
         && value.get("tag").is_none_or(Value::is_string)
