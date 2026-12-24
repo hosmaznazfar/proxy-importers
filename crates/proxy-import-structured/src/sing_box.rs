@@ -11092,9 +11092,29 @@ fn valid_singbox_non_node_outbound(value: &Value, version: SingBoxVersion) -> bo
 
 fn valid_singbox_outbound_dependency_graph(
     outbounds: &[Value],
+    endpoints: &[Value],
     version: SingBoxVersion,
 ) -> bool {
     let mut dependencies = std::collections::HashMap::<String, Vec<String>>::new();
+    for endpoint in endpoints {
+        let Some(tag) = endpoint
+            .get("tag")
+            .and_then(Value::as_str)
+            .filter(|tag| !tag.is_empty())
+        else {
+            continue;
+        };
+        let mut endpoint_dependencies = Vec::new();
+        if let Some(detour) = endpoint.get("detour") {
+            let Some(detour_tag) = singbox_outbound_reference_tag(detour, version) else {
+                return false;
+            };
+            if !detour_tag.is_empty() {
+                endpoint_dependencies.push(detour_tag.to_owned());
+            }
+        }
+        dependencies.insert(tag.to_owned(), endpoint_dependencies);
+    }
     for outbound in outbounds {
         let Some(tag) = outbound
             .get("tag")
@@ -11330,6 +11350,12 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
             }
         }
     }
+    if endpoint_types.keys().any(|tag| outbound_tags.contains(tag)) {
+        return false;
+    }
+    let mut outbound_reference_tags = outbound_tags.clone();
+    outbound_reference_tags.extend(endpoint_types.keys().cloned());
+
     if let Some(outbounds) = root.get("outbounds").and_then(Value::as_array) {
         for outbound in outbounds {
             let kind = outbound.get("type").and_then(Value::as_str).unwrap_or("");
@@ -11356,7 +11382,7 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
                 return false;
             }
             if matches!(kind, "selector" | "urltest")
-                && !valid_singbox_outbound_group(outbound, version, &outbound_tags)
+                && !valid_singbox_outbound_group(outbound, version, &outbound_reference_tags)
             {
                 return false;
             }
@@ -11383,7 +11409,7 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
                     };
                     let outbound_tag = outbound.get("tag").and_then(Value::as_str).unwrap_or("");
                     if !detour_tag.is_empty()
-                        && (detour_tag == outbound_tag || !outbound_tags.contains(detour_tag))
+                        && (detour_tag == outbound_tag || !outbound_reference_tags.contains(detour_tag))
                     {
                         return false;
                     }
@@ -11392,7 +11418,13 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
         }
     }
     if let Some(outbounds) = root.get("outbounds").and_then(Value::as_array)
-        && !valid_singbox_outbound_dependency_graph(outbounds, version)
+        && !valid_singbox_outbound_dependency_graph(
+            outbounds,
+            root.get("endpoints")
+                .and_then(Value::as_array)
+                .map_or(&[], Vec::as_slice),
+            version,
+        )
     {
         return false;
     }
@@ -11407,10 +11439,19 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
         "masque-client",
         "masque-server",
     ];
-    for (tag, kind) in &endpoint_types {
-        if outbound_tags.contains(tag) {
-            return false;
+    if let Some(endpoints) = root.get("endpoints").and_then(Value::as_array) {
+        for endpoint in endpoints {
+            if let Some(detour) = endpoint.get("detour") {
+                let Some(detour_tag) = singbox_outbound_reference_tag(detour, version) else {
+                    return false;
+                };
+                if !detour_tag.is_empty() && !outbound_reference_tags.contains(detour_tag) {
+                    return false;
+                }
+            }
         }
+    }
+    for (tag, kind) in &endpoint_types {
         let supports_preferred_routes = STABLE_PREFERRED_ENDPOINT_TYPES.contains(&kind.as_str())
             || (version == SingBoxVersion::V1_15_0Beta4
                 && BETA_PREFERRED_ENDPOINT_TYPES.contains(&kind.as_str()));
@@ -11452,7 +11493,7 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
             }
             if let Some(download_detour) = rule_set.get("download_detour").and_then(Value::as_str)
                 && !download_detour.is_empty()
-                && !outbound_tags.contains(download_detour)
+                && !outbound_reference_tags.contains(download_detour)
             {
                 return false;
             }
@@ -11462,7 +11503,7 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
     if let Some(route) = root.get("route").and_then(Value::as_object)
         && let Some(final_tag) = route.get("final").and_then(Value::as_str)
         && !final_tag.is_empty()
-        && !outbound_tags.contains(final_tag)
+        && !outbound_reference_tags.contains(final_tag)
     {
         return false;
     }
@@ -11483,7 +11524,7 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
                 valid_singbox_route_rule_references(
                     rule,
                     &inbound_tags,
-                    &outbound_tags,
+                    &outbound_reference_tags,
                     &dns_server_tags,
                     &rule_set_tags,
                     &preferred_by_tags,
@@ -11533,7 +11574,7 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
             {
                 if let Some(detour) = handshake.get("detour").and_then(Value::as_str)
                     && !detour.is_empty()
-                    && !outbound_tags.contains(detour)
+                    && !outbound_reference_tags.contains(detour)
                 {
                     return false;
                 }
@@ -11662,7 +11703,7 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
                     };
                     if let Some(detour_tag) = detour_tag
                         && !detour_tag.is_empty()
-                        && !outbound_tags.contains(detour_tag)
+                        && !outbound_reference_tags.contains(detour_tag)
                     {
                         return false;
                     }
