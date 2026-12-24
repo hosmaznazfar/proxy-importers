@@ -3741,6 +3741,51 @@ fn valid_singbox_masque_headers(value: Option<&Value>) -> bool {
     })
 }
 
+fn valid_singbox_masque_uri_literal(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    let mut index = 0;
+    while index < bytes.len() {
+        let character = bytes[index];
+        if character == b'%' {
+            if index + 2 >= bytes.len()
+                || !bytes[index + 1].is_ascii_hexdigit()
+                || !bytes[index + 2].is_ascii_hexdigit()
+            {
+                return false;
+            }
+            index += 3;
+            continue;
+        }
+        let allowed = character.is_ascii_alphanumeric()
+            || matches!(
+                character,
+                b'-' | b'.'
+                    | b'_'
+                    | b'~'
+                    | b'!'
+                    | b'$'
+                    | b'&'
+                    | b'\''
+                    | b'('
+                    | b')'
+                    | b'*'
+                    | b'+'
+                    | b','
+                    | b';'
+                    | b'='
+                    | b':'
+                    | b'@'
+                    | b'/'
+                    | b'?'
+            );
+        if !allowed {
+            return false;
+        }
+        index += 1;
+    }
+    true
+}
+
 fn valid_singbox_masque_path(value: Option<&Value>) -> bool {
     let Some(path_value) = value else {
         return true;
@@ -3754,33 +3799,19 @@ fn valid_singbox_masque_path(value: Option<&Value>) -> bool {
     if path.is_empty() {
         return true;
     }
-    if !path.starts_with('/')
-        || path
-            .bytes()
-            .any(|character| !(0x21..=0x7e).contains(&character) || character == b'#')
-    {
+    if !path.starts_with('/') {
         return false;
-    }
-    let bytes = path.as_bytes();
-    let mut index = 0;
-    while index < bytes.len() {
-        if bytes[index] == b'%' {
-            if index + 2 >= bytes.len()
-                || !bytes[index + 1].is_ascii_hexdigit()
-                || !bytes[index + 2].is_ascii_hexdigit()
-            {
-                return false;
-            }
-            index += 3;
-        } else {
-            index += 1;
-        }
     }
 
     let mut remaining = path;
     let mut in_query = false;
+    let mut expanded = String::new();
     while let Some(open) = remaining.find('{') {
         let literal = &remaining[..open];
+        if !valid_singbox_masque_uri_literal(literal) {
+            return false;
+        }
+        expanded.push_str(literal);
         let expression = &remaining[open + 1..];
         let Some(closing) = expression.find('}') else {
             return false;
@@ -3820,11 +3851,27 @@ fn valid_singbox_masque_path(value: Option<&Value>) -> bool {
                 return false;
             }
         }
+        let mut separator = operator;
+        for variable in variables {
+            if variable != "target" && variable != "ipproto" {
+                continue;
+            }
+            if separator != 0 {
+                expanded.push(char::from(separator));
+                expanded.push_str(variable);
+                expanded.push('=');
+                separator = b'&';
+            }
+            expanded.push('*');
+        }
         remaining = &expression[closing + 1..];
     }
-    true
+    if !valid_singbox_masque_uri_literal(remaining) {
+        return false;
+    }
+    expanded.push_str(remaining);
+    expanded.starts_with('/')
 }
-
 fn valid_singbox_masque_http_transport_fields(
     value: &Value,
     http2_allowed: bool,
