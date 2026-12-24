@@ -4751,6 +4751,26 @@ mod tests {
         });
         assert!(sing_box::valid_singbox_ikev2_client_endpoint(&eap_tls, version));
 
+        let mut identities = base.clone();
+        identities["local_id"] = serde_json::json!("dn:CN=VPN\\, Edge,O=Example");
+        identities["remote_id"] = serde_json::json!("@#A1B2");
+        assert!(sing_box::valid_singbox_ikev2_client_endpoint(
+            &identities,
+            version
+        ));
+        identities["local_id"] = serde_json::json!("dn:2.5.4.3=VPN");
+        identities["remote_id"] = serde_json::json!("@@user@example.invalid");
+        assert!(sing_box::valid_singbox_ikev2_client_endpoint(
+            &identities,
+            version
+        ));
+        identities["local_id"] = serde_json::json!("@vpn.example.invalid");
+        identities["remote_id"] = serde_json::json!("%null");
+        assert!(sing_box::valid_singbox_ikev2_client_endpoint(
+            &identities,
+            version
+        ));
+
         let mut dialer = base.clone();
         dialer["detour"] = serde_json::json!({"tag": "synthetic-proxy"});
         dialer["connect_timeout"] = serde_json::json!("5s");
