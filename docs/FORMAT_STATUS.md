@@ -1,3 +1,5 @@
+**SB-3 WireGuard fixture correction (2026-12-24):** the negative WireGuard peer fixture now uses `port: 65536` instead of omitting `allowed_ips`. The latter is valid in sing-box 1.15 after the peer-tag migration, while the out-of-range port is invalid in both tracks. Commit `dadba4ba`; maintainer rerun remains pending.
+
 **SB-3 verification remediation (2026-12-24):** the maintainer's first focused 1.14/1.15 and all-feature runs reported failures in shared dial/duration validation, beta parameterized references, QUIC/secondary-protocol fixtures, profile import error handling, and Clippy. Commits `08080e60`, `dbbd7c10`, `615bdc7b`, `53185b84`, `4434740b`, `2825a7e4`, `23943b6d`, and `2855e589` separate per-node schema failures from profile graph validation, allow direct detours, correct unsupported parameterized-reference expectations, address WireGuard zero-key rejection and SSH key-source coexistence, and clean Clippy/test fixtures. These corrections have only been statically reviewed; maintainer rerun is required and SB-3 remains unverified.
 
 # Import format status
