@@ -544,6 +544,15 @@ fn skip_reason(value: &Value) -> &'static str {
         "hysteria2" if object.get("realm").is_some_and(|realm| !realm.is_null()) => {
             return "Hysteria2 Realm outbound has no concrete server endpoint and must remain profile-level data";
         }
+        "hysteria" | "hysteria2"
+            if object.get("server_ports").is_some_and(|ports| match ports {
+                Value::String(ports) => !ports.is_empty(),
+                Value::Array(ports) => !ports.is_empty(),
+                _ => false,
+            }) =>
+        {
+            return "Hysteria port-hopping outbound has no single server port and must remain profile-level data";
+        }
         "tor" => {
             return "Tor outbound launches a local Tor service and has no standalone ProxyNode mapping";
         }
@@ -4629,6 +4638,42 @@ mod tests {
             .expect("outbounds should be archived");
         assert_eq!(outbounds.len(), 1);
         assert_eq!(outbounds[0]["realm"]["realm_id"], "fixture-realm");
+    }
+
+    #[cfg(feature = "sing-box-1-14")]
+    #[test]
+    fn singbox_hysteria_port_hopping_is_validated_but_not_flattened() {
+        let input = r#"{
+            "outbounds": [
+                {
+                    "type": "hysteria",
+                    "server": "hysteria.fixture.invalid",
+                    "server_ports": ["2000:3000"],
+                    "hop_interval": "5s",
+                    "up_mbps": 1,
+                    "down_mbps": 1,
+                    "tls": {"enabled": true}
+                },
+                {
+                    "type": "hysteria2",
+                    "server": "hysteria2.fixture.invalid",
+                    "server_ports": "4000:5000",
+                    "hop_interval": "5s",
+                    "tls": {"enabled": true}
+                }
+            ]
+        }"#;
+        let parsed = parse_profile_detailed_with_singbox_version(
+            input,
+            SingBoxVersion::V1_14_10,
+        )
+        .expect("valid port-hopping profile should pass schema validation");
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 2);
+        assert!(parsed.skipped.iter().all(|entry| {
+            entry.reason
+                == "Hysteria port-hopping outbound has no single server port and must remain profile-level data"
+        }));
     }
 
 }
