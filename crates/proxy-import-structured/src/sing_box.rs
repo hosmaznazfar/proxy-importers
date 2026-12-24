@@ -11672,7 +11672,7 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
                 return false;
             }
             if let Some(download_detour) = rule_set.get("download_detour") {
-                if !valid_singbox_outbound_reference_parameters(download_detour, version, endpoints) {
+                if !singbox_outbound_reference_resolved_tag(download_detour, version, &outbound_reference_tags, endpoints).is_none() {
                     return false;
                 }
                 let Some(download_detour) = singbox_outbound_reference_tag(download_detour, version) else {
@@ -11690,7 +11690,7 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
     if let Some(route) = root.get("route").and_then(Value::as_object)
         && let Some(final_reference) = route.get("final")
     {
-        if !valid_singbox_outbound_reference_parameters(final_reference, version, endpoints) {
+        if !singbox_outbound_reference_resolved_tag(final_reference, version, &outbound_reference_tags, endpoints).is_none() {
             return false;
         }
         let Some(final_tag) = singbox_outbound_reference_tag(final_reference, version) else {
@@ -11706,7 +11706,7 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
                 .get(key)
                 .and_then(|options| options.get("download_detour"))
             {
-                if !valid_singbox_outbound_reference_parameters(download_detour, version, endpoints) {
+                if !singbox_outbound_reference_resolved_tag(download_detour, version, &outbound_reference_tags, endpoints).is_none() {
                     return false;
                 }
                 let Some(download_detour) = singbox_outbound_reference_tag(download_detour, version) else {
@@ -11898,7 +11898,7 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
                     continue;
                 };
                 if let Some(detour) = dialer.get("detour") {
-                    if !valid_singbox_outbound_reference_parameters(detour, version, endpoints) {
+                    if !singbox_outbound_reference_resolved_tag(detour, version, &outbound_reference_tags, endpoints).is_none() {
                         return false;
                     }
                     let Some(detour_tag) = singbox_outbound_reference_tag(detour, version) else {
@@ -12029,7 +12029,7 @@ fn valid_singbox_route_rule_references(
                 let Some(outbound_reference) = rule.get("outbound") else {
                     return false;
                 };
-                if !valid_singbox_outbound_reference_parameters(outbound_reference, version, endpoints) {
+                if !singbox_outbound_reference_resolved_tag(outbound_reference, version, outbound_tags, endpoints).is_none() {
                     return false;
                 }
                 let Some(outbound) = singbox_outbound_reference_tag(outbound_reference, version) else {
@@ -12041,7 +12041,7 @@ fn valid_singbox_route_rule_references(
             }
             "bypass" => {
                 if let Some(outbound_reference) = rule.get("outbound") {
-                    if !valid_singbox_outbound_reference_parameters(outbound_reference, version, endpoints) {
+                    if !singbox_outbound_reference_resolved_tag(outbound_reference, version, outbound_tags, endpoints).is_none() {
                         return false;
                     }
                     let Some(outbound) = singbox_outbound_reference_tag(outbound_reference, version) else {
