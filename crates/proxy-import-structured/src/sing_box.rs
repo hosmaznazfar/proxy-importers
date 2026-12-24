@@ -5899,16 +5899,46 @@ fn valid_singbox_headless_rule(value: &Value, version: SingBoxVersion, depth: us
     singbox_headless_rule_has_content(value)
 }
 
+fn singbox_percent_decode_path(path: &str) -> Option<String> {
+    let bytes = path.as_bytes();
+    let mut decoded = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        if bytes[index] == b'%' {
+            let high = *bytes.get(index + 1)?;
+            let low = *bytes.get(index + 2)?;
+            let hex = |byte: u8| match byte {
+                b'0'..=b'9' => Some(byte - b'0'),
+                b'a'..=b'f' => Some(byte - b'a' + 10),
+                b'A'..=b'F' => Some(byte - b'A' + 10),
+                _ => None,
+            };
+            decoded.push((hex(high)? << 4) | hex(low)?);
+            index += 3;
+        } else {
+            decoded.push(bytes[index]);
+            index += 1;
+        }
+    }
+    String::from_utf8(decoded).ok()
+}
+
 fn singbox_rule_set_default_format(path: &str) -> Option<&'static str> {
-    let path = path.split('#').next().unwrap_or(path);
-    let path = path.split('?').next().unwrap_or(path);
-    let path = if let Some((_, rest)) = path.split_once("://") {
-        let slash = rest.find('/')?;
-        &rest[slash..]
+    let parsed_path = if path.contains("://") {
+        url::Url::parse(path)
+            .map(|url| url.path().to_owned())
+            .unwrap_or_else(|_| path.to_owned())
     } else {
-        path
+        path.split('#')
+            .next()
+            .unwrap_or(path)
+            .split('?')
+            .next()
+            .unwrap_or(path)
+            .to_owned()
     };
-    let file_name = path.rsplit(['/', '\\']).next().unwrap_or(path);
+    let path = singbox_percent_decode_path(&parsed_path).unwrap_or(parsed_path);
+    let file_name = path.rsplit(['/', '\\']).next().unwrap_or(&path);
     let (_, extension) = file_name.rsplit_once('.')?;
     match extension {
         "json" => Some("source"),
@@ -18566,6 +18596,17 @@ mod singbox_tls_schema_tests {
         let local_json = serde_json::json!({"type":"local","tag":"local-json","path":"rules.json"});
         let local_binary =
             serde_json::json!({"type":"local","tag":"local-binary","path":"rules.srs"});
+        assert!(valid_singbox_rule_set(
+            &serde_json::json!({"type":"local","tag":"escaped-dot","path":"rules%2Ejson"}),
+            v14
+        ));
+        assert!(valid_singbox_rule_set(
+            &serde_json::json!({
+                "type":"remote","tag":"escaped-url",
+                "url":"https://rules.example/rules%2Ejson?download=1"
+            }),
+            v15
+        ));
         assert!(valid_singbox_rule_set(&local_json, v14));
         assert!(valid_singbox_rule_set(&local_binary, v14));
         assert!(valid_singbox_rule_set(
