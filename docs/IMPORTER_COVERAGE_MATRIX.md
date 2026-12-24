@@ -1035,3 +1035,6 @@ SB-3.4 is source/diff-audited. The maintainer has not yet run the local Rust ver
 
 
 **SB-3.5 profile-level disposition:** Hysteria and Hysteria2 configurations with nonempty `server_ports` and Hysteria2 `realm` configurations are schema-validated, including their cross-references, but are not converted to standalone `ProxyNode` records because their source schema has no single concrete `server_port`. They remain in archived profile data with explicit skip reasons. This preserves the full range/Realm semantics and avoids inventing a fixed endpoint. Hysteria `auth_str` overrides `auth` in the upstream constructor; both source fields are retained. For Hysteria2 Realm port mapping, only an enabled mapping conflicts with IPv6; disabled options are inert and nonpositive mapping timers select defaults.
+
+
+**SB-3 verification correction (2026-12-24):** Beta WireGuard peer tags use the 1.15 tag-selection mode and may omit `allowed_ips`; stable 1.14 retains the required legacy allowed-IP list. Mixed peer modes remain invalid. Hysteria2 Realm STUN validation accepts bare hostnames (with the default port), so negative fixtures must use malformed host/port syntax rather than an ordinary hostname. These corrections are committed but await maintainer reruns.
