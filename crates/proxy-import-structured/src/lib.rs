@@ -5246,7 +5246,10 @@ mod tests {
             version
         ));
         let mut duplicate_users = base.clone();
-        duplicate_users["users"][1] = duplicate_users["users"][0].clone();
+        duplicate_users["users"]
+            .as_array_mut()
+            .unwrap()
+            .push(duplicate_users["users"][0].clone());
         assert!(!sing_box::valid_singbox_sstp_server_endpoint(
             &duplicate_users,
             version
