@@ -2928,6 +2928,22 @@ pub(super) fn valid_singbox_ikev2_client_endpoint(
     allowed.extend_from_slice(SINGBOX_OUTBOUND_DIALER_FIELDS);
     let username = value.get("username").and_then(Value::as_str).unwrap_or("");
     let password = value.get("password").and_then(Value::as_str).unwrap_or("");
+    let transport = value
+        .get("transport")
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    let nat_traversal_port = value
+        .get("nat_traversal_port")
+        .and_then(Value::as_u64)
+        .unwrap_or(0);
+    let tcp_fallback = value
+        .get("tcp_fallback")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let tcp_fallback_port = value
+        .get("tcp_fallback_port")
+        .and_then(Value::as_u64)
+        .unwrap_or(0);
     let eap_tls = value.get("eap_tls").filter(|eap_tls| !eap_tls.is_null());
     let client_certificate = singbox_ikev2_material_present(
         value.get("client_certificate"),
@@ -2972,6 +2988,9 @@ pub(super) fn valid_singbox_ikev2_client_endpoint(
             })
         && optional_bool(value.get("tcp_fallback"))
         && optional_bool(value.get("on_demand"))
+        && (nat_traversal_port == 0 || transport.is_empty() || transport == "udp")
+        && (!tcp_fallback || transport != "tcp")
+        && (tcp_fallback || tcp_fallback_port == 0)
         && optional_string(value.get("pre_shared_key"))
         && optional_string(value.get("username"))
         && optional_string(value.get("password"))
