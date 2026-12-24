@@ -12395,11 +12395,10 @@ fn valid_singbox_http_client_options(value: Option<&Value>, version: SingBoxVers
         _ => false,
     }) && if value.get("engine").and_then(Value::as_str) == Some("apple") {
         !matches!(version, 1 | 3)
-            && value
+            && !value
                 .get("disable_version_fallback")
                 .and_then(Value::as_bool)
                 .unwrap_or(false)
-                == false
             && valid_singbox_badoption_duration_value_is_zero(
                 value.get("connection_rotation_interval"),
             )
