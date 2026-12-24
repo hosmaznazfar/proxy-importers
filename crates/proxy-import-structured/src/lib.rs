@@ -250,6 +250,16 @@ fn parse_profile_detailed_inner(
                             &Value::Object(endpoint.clone()),
                             sing_box_version,
                         ))
+                    || (endpoint.get("type").and_then(Value::as_str) == Some("masque-client")
+                        && !sing_box::valid_singbox_masque_client_endpoint(
+                            &Value::Object(endpoint.clone()),
+                            sing_box_version,
+                        ))
+                    || (endpoint.get("type").and_then(Value::as_str) == Some("masque-server")
+                        && !sing_box::valid_singbox_masque_server_endpoint(
+                            &Value::Object(endpoint.clone()),
+                            sing_box_version,
+                        ))
             })
         {
             return Err(ProfileError::InvalidProfileSection);
