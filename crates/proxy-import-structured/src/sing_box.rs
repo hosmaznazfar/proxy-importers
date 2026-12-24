@@ -17725,6 +17725,42 @@ mod singbox_tls_schema_tests {
             v14
         ));
 
+        let derp_stun_listener_references = serde_json::json!({
+            "inbounds":[{"type":"http","tag":"stun-detour"}],
+            "network_namespaces":[{"tag":"stun-ns","path":"/run/netns/stun"}],
+            "services":[{
+                "type":"derp","tag":"derp",
+                "stun":{
+                    "enabled":true,"listen_port":3478,
+                    "detour":"stun-detour","netns":"stun-ns"
+                }
+            }]
+        });
+        assert!(valid_singbox_dns_profile_references(
+            &derp_stun_listener_references,
+            v14
+        ));
+        let missing_derp_stun_namespace = serde_json::json!({
+            "services":[{
+                "type":"derp","tag":"derp",
+                "stun":{"enabled":true,"netns":"missing"}
+            }]
+        });
+        assert!(!valid_singbox_dns_profile_references(
+            &missing_derp_stun_namespace,
+            v14
+        ));
+        let missing_derp_stun_detour = serde_json::json!({
+            "services":[{
+                "type":"derp","tag":"derp",
+                "stun":{"enabled":true,"detour":"missing"}
+            }]
+        });
+        assert!(!valid_singbox_dns_profile_references(
+            &missing_derp_stun_detour,
+            v14
+        ));
+
         let derp_mesh_references = serde_json::json!({
             "outbounds":[{"type":"direct","tag":"mesh-out"}],
             "network_namespaces":[{"tag":"mesh-ns","path":"/run/netns/mesh"}],
