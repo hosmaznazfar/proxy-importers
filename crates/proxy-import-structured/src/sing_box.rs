@@ -15475,11 +15475,7 @@ fn valid_singbox_derp_service(value: &Value, version: SingBoxVersion) -> bool {
             "verify_client_key",
         ]
         .iter()
-        .all(|key| {
-            (version == SingBoxVersion::V1_15_0Beta4
-                || !matches!(*key, "verify_client_inbound" | "verify_client_key"))
-                && valid_singbox_listable_strings(value.get(*key))
-        })
+        .all(|key| valid_singbox_listable_strings(value.get(*key)))
         && value.get("verify_client_url").is_none_or(|urls| match urls {
             Value::String(_) => valid_singbox_derp_verify_url(urls, version),
             Value::Array(urls) => urls
