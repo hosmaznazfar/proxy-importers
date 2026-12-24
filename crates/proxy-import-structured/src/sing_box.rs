@@ -15770,9 +15770,9 @@ pub(super) fn valid_singbox_ntp_options(value: &Value) -> bool {
         } else {
             optional_string(value.get("server"))
         }
-        && value
-            .get("server_port")
-            .is_none_or(|port| port.as_u64().is_some_and(|port| port <= u16::MAX as u64))
+        && value.get("server_port").is_none_or(|port| {
+            port.is_null() || port.as_u64().is_some_and(|port| port <= u16::MAX as u64)
+        })
         && ["inet4_bind_address", "inet6_bind_address"]
             .iter()
             .all(|key| optional_string(value.get(*key)))
