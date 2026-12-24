@@ -3434,22 +3434,17 @@ fn singbox_sstp_string_array_has_values(value: Option<&Value>) -> bool {
 }
 
 fn singbox_sstp_client_has_certificate(value: &Value) -> bool {
-    let inline_certificate =
-        singbox_sstp_string_array_has_values(value.get("client_certificate"));
-    let inline_key = singbox_sstp_string_array_has_values(value.get("client_key"));
-    let certificate_path = value
-        .get("client_certificate_path")
-        .and_then(Value::as_str)
-        .is_some_and(|path| !path.is_empty());
-    let key_path = value
-        .get("client_key_path")
-        .and_then(Value::as_str)
-        .is_some_and(|path| !path.is_empty());
-    if inline_certificate {
-        inline_key
-    } else {
-        certificate_path && key_path
-    }
+    let certificate = singbox_sstp_string_array_has_values(value.get("client_certificate"))
+        || value
+            .get("client_certificate_path")
+            .and_then(Value::as_str)
+            .is_some_and(|path| !path.is_empty());
+    let key = singbox_sstp_string_array_has_values(value.get("client_key"))
+        || value
+            .get("client_key_path")
+            .and_then(Value::as_str)
+            .is_some_and(|path| !path.is_empty());
+    certificate && key
 }
 
 fn valid_singbox_sstp_client_eap_tls(value: &Value) -> bool {
@@ -3473,8 +3468,16 @@ fn valid_singbox_sstp_client_eap_tls(value: &Value) -> bool {
         && optional_string(value.get("client_certificate_path"))
         && valid_singbox_sstp_string_array(value.get("client_key"))
         && optional_string(value.get("client_key_path"))
-        && (!singbox_sstp_string_array_has_values(value.get("client_certificate"))
-            || singbox_sstp_string_array_has_values(value.get("client_key")))
+        && (singbox_sstp_string_array_has_values(value.get("client_certificate"))
+            || value
+                .get("client_certificate_path")
+                .and_then(Value::as_str)
+                .is_some_and(|path| !path.is_empty()))
+            == (singbox_sstp_string_array_has_values(value.get("client_key"))
+                || value
+                    .get("client_key_path")
+                    .and_then(Value::as_str)
+                    .is_some_and(|path| !path.is_empty()))
 }
 
 
