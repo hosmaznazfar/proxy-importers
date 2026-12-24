@@ -4417,11 +4417,16 @@ fn valid_singbox_masque_server_users(
                 None => {
                     for route in &user_routes {
                         if !singbox_prefix_is_network(route.0, route.1)
-                            || addresses
-                                .iter()
-                                .any(|address| singbox_prefix_contains(*address, *route))
-                            || all_allowed_routes.iter().any(|(_, previous)| {
-                                singbox_masque_prefixes_overlap(*previous, *route)
+                            || addresses.iter().any(|address| {
+                                let address_bits = if route.0.is_ipv4() { 32 } else { 128 };
+                                singbox_prefix_contains(
+                                    *address,
+                                    (route.0, address_bits),
+                                )
+                            })
+                            || all_allowed_routes.iter().any(|(previous_username, previous)| {
+                                previous_username != username
+                                    && singbox_masque_prefixes_overlap(*previous, *route)
                             })
                         {
                             return false;
