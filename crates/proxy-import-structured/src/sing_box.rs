@@ -14899,6 +14899,30 @@ pub(super) fn valid_singbox_profile_references_for_import(
     {
         return false;
     }
+    if let Some(detour) = root
+        .get("experimental")
+        .and_then(Value::as_object)
+        .and_then(|experimental| experimental.get("clash_api"))
+        .and_then(Value::as_object)
+        .and_then(|clash_api| clash_api.get("external_ui_download_detour"))
+    {
+        if singbox_outbound_reference_resolved_tag(
+            detour,
+            version,
+            &outbound_reference_tags,
+            endpoints,
+        )
+        .is_none()
+        {
+            return false;
+        }
+        let Some(detour_tag) = singbox_outbound_reference_tag(detour, version) else {
+            return false;
+        };
+        if !detour_tag.is_empty() && !outbound_reference_tags.contains(detour_tag) {
+            return false;
+        }
+    }
     if let Some(resolver) = root
         .get("route")
         .and_then(Value::as_object)
@@ -15594,23 +15618,27 @@ fn valid_singbox_dns_rule_action_reference(
     true
 }
 
-pub(super) fn valid_singbox_experimental_options(value: &Value) -> bool {
+pub(super) fn valid_singbox_experimental_options(
+    value: &Value,
+    version: SingBoxVersion,
+) -> bool {
     has_only_keys(value, &["cache_file", "clash_api", "v2ray_api", "debug"])
-        && value.get("cache_file").is_none_or(valid_singbox_cache_file)
-        && value.get("clash_api").is_none_or(valid_singbox_clash_api)
+        && value
+            .get("cache_file")
+            .is_none_or(|cache_file| valid_singbox_cache_file(cache_file, version))
+        && value
+            .get("clash_api")
+            .is_none_or(|clash_api| valid_singbox_clash_api(clash_api, version))
         && value.get("v2ray_api").is_none_or(valid_singbox_v2ray_api)
         && value.get("debug").is_none_or(valid_singbox_debug_options)
 }
 
 fn valid_singbox_cache_duration(value: Option<&Value>) -> bool {
-    value.is_none_or(|value| {
-        value
-            .as_str()
-            .is_some_and(|duration| valid_go_duration_text(&duration.replace('d', "24h")))
-    })
+    valid_go_duration(value)
 }
 
-fn valid_singbox_cache_file(value: &Value) -> bool {
+fn valid_singbox_cache_file(value: &Value, version: SingBoxVersion) -> bool {
+    let beta_fields = version == SingBoxVersion::V1_15_0Beta4;
     has_only_keys(
         value,
         &[
@@ -15621,17 +15649,26 @@ fn valid_singbox_cache_file(value: &Value) -> bool {
             "store_rdrc",
             "rdrc_timeout",
             "store_dns",
+            "buffer_size",
+            "flush_interval",
         ],
-    ) && ["enabled", "store_fakeip", "store_rdrc", "store_dns"]
-        .iter()
-        .all(|key| optional_bool(value.get(*key)))
+    ) && (beta_fields
+        || (!value.as_object().is_some_and(|object| object.contains_key("buffer_size"))
+            && !value.as_object().is_some_and(|object| object.contains_key("flush_interval"))))
+        && ["enabled", "store_fakeip", "store_rdrc", "store_dns"]
+            .iter()
+            .all(|key| optional_bool(value.get(*key)))
         && ["path", "cache_id"]
             .iter()
             .all(|key| optional_string(value.get(*key)))
         && valid_singbox_cache_duration(value.get("rdrc_timeout"))
+        && value
+            .get("buffer_size")
+            .is_none_or(valid_singbox_memory_bytes)
+        && valid_go_duration(value.get("flush_interval"))
 }
 
-fn valid_singbox_clash_api(value: &Value) -> bool {
+fn valid_singbox_clash_api(value: &Value, version: SingBoxVersion) -> bool {
     has_only_keys(
         value,
         &[
@@ -15653,18 +15690,28 @@ fn valid_singbox_clash_api(value: &Value) -> bool {
         "external_controller",
         "external_ui",
         "external_ui_download_url",
-        "external_ui_download_detour",
         "secret",
         "default_mode",
-        "cache_file",
-        "cache_id",
     ]
     .iter()
     .all(|key| optional_string(value.get(*key)))
+        && value
+            .get("external_ui_download_detour")
+            .is_none_or(|detour| singbox_outbound_reference_tag(detour, version).is_some())
         && optional_bool(value.get("access_control_allow_private_network"))
         && ["store_mode", "store_selected", "store_fakeip"]
             .iter()
-            .all(|key| optional_bool(value.get(*key)))
+            .all(|key| {
+                value
+                    .get(*key)
+                    .is_none_or(|field| field.is_null() || field.as_bool() == Some(false))
+            })
+        && value
+            .get("cache_file")
+            .is_none_or(|field| field.is_null() || field.as_str() == Some(""))
+        && value
+            .get("cache_id")
+            .is_none_or(|field| field.is_null() || field.as_str() == Some(""))
         && valid_singbox_listable_strings(value.get("access_control_allow_origin"))
 }
 
@@ -15709,8 +15756,10 @@ fn valid_singbox_debug_options(value: &Value) -> bool {
         && optional_string(value.get("trace_back"))
         && value
             .get("memory_limit")
-            .is_none_or(|memory| memory.is_string() || memory.as_u64().is_some())
-        && optional_bool(value.get("oom_killer"))
+            .is_none_or(valid_singbox_memory_bytes)
+        && value
+            .get("oom_killer")
+            .is_none_or(Value::is_null)
 }
 
 pub(super) fn valid_singbox_certificate_options(value: &Value) -> bool {
@@ -18468,6 +18517,111 @@ mod singbox_tls_schema_tests {
         ));
         assert!(!valid_singbox_route_options(
             &serde_json::json!({"rule_set":[inline.clone(),inline]}),
+            v14
+        ));
+    }
+
+    #[test]
+    fn singbox_experimental_options_validate_versioned_schemas() {
+        let v14 = SingBoxVersion::V1_14_10;
+        let v15 = SingBoxVersion::V1_15_0Beta4;
+
+        let legacy_cache = serde_json::json!({
+            "enabled": true,
+            "path": "cache.db",
+            "cache_id": "profile",
+            "store_fakeip": true,
+            "store_dns": true,
+            "store_rdrc": true,
+            "rdrc_timeout": "24h"
+        });
+        assert!(valid_singbox_cache_file(&legacy_cache, v14));
+        assert!(valid_singbox_cache_file(&legacy_cache, v15));
+
+        let beta_cache = serde_json::json!({
+            "enabled": true,
+            "buffer_size": "64 MB",
+            "flush_interval": "2s",
+            "store_dns": true
+        });
+        assert!(!valid_singbox_cache_file(&beta_cache, v14));
+        assert!(valid_singbox_cache_file(&beta_cache, v15));
+        assert!(!valid_singbox_cache_file(
+            &serde_json::json!({"buffer_size": "many"}),
+            v15
+        ));
+        assert!(!valid_singbox_cache_file(
+            &serde_json::json!({"flush_interval": "1d"}),
+            v15
+        ));
+        assert!(!valid_singbox_cache_file(
+            &serde_json::json!({"rdrc_timeout": "1d"}),
+            v14
+        ));
+        assert!(valid_singbox_cache_file(
+            &serde_json::json!({"rdrc_timeout": "1h30m"}),
+            v14
+        ));
+
+        let valid_clash = serde_json::json!({
+            "external_controller": "127.0.0.1:9090",
+            "default_mode": "rule",
+            "access_control_allow_origin": ["https://dashboard.fixture.invalid"],
+            "cache_file": "",
+            "cache_id": "",
+            "store_mode": false
+        });
+        assert!(valid_singbox_clash_api(&valid_clash, v14));
+        assert!(valid_singbox_clash_api(&valid_clash, v15));
+        for invalid in [
+            serde_json::json!({"store_mode": true}),
+            serde_json::json!({"store_selected": true}),
+            serde_json::json!({"store_fakeip": true}),
+            serde_json::json!({"cache_file": "legacy.db"}),
+            serde_json::json!({"cache_id": "legacy"}),
+        ] {
+            assert!(!valid_singbox_clash_api(&invalid, v14));
+            assert!(!valid_singbox_clash_api(&invalid, v15));
+        }
+        assert!(valid_singbox_clash_api(
+            &serde_json::json!({"external_ui_download_detour": "direct"}),
+            v14
+        ));
+        assert!(!valid_singbox_clash_api(
+            &serde_json::json!({"external_ui_download_detour": {"tag": "direct"}}),
+            v14
+        ));
+        assert!(!valid_singbox_clash_api(
+            &serde_json::json!({"external_ui_download_detour": "direct"}),
+            v15
+        ));
+        assert!(valid_singbox_clash_api(
+            &serde_json::json!({"external_ui_download_detour": {"tag": "direct"}}),
+            v15
+        ));
+
+        assert!(valid_singbox_experimental_options(
+            &serde_json::json!({
+                "cache_file": beta_cache,
+                "clash_api": {"external_ui_download_detour": {"tag": "direct"}},
+                "v2ray_api": {
+                    "listen": "127.0.0.1:8080",
+                    "stats": {"enabled": true, "inbounds": ["in"], "outbounds": ["out"], "users": ["user"]}
+                },
+                "debug": {"memory_limit": "64 MB", "gc_percent": -1}
+            }),
+            v15
+        ));
+        assert!(!valid_singbox_experimental_options(
+            &serde_json::json!({"debug": {"oom_killer": false}}),
+            v14
+        ));
+        assert!(!valid_singbox_experimental_options(
+            &serde_json::json!({"debug": {"memory_limit": "a lot"}}),
+            v14
+        ));
+        assert!(!valid_singbox_experimental_options(
+            &serde_json::json!({"v2ray_api": {"stats": {"inbounds": "in"}}}),
             v14
         ));
     }
