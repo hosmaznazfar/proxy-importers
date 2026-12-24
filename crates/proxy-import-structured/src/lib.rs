@@ -4150,6 +4150,12 @@ mod tests {
 
         for malformed in [
             r#"{"type":"acme","domain":[]}"#,
+            r#"{"type":"acme","domain":"example.invalid","provider":"unknown-ca"}"#,
+            r#"{"type":"acme","domain":"example.invalid","provider":"zerossl"}"#,
+            r#"{"type":"acme","domain":"example.invalid","provider":"http://ca.fixture.invalid"}"#,
+            r#"{"type":"acme","domain":"example.invalid","dns01_challenge":{"provider":"cloudflare","api_token":"token","ttl":"-1s"}}"#,
+            r#"{"type":"acme","domain":"example.invalid","dns01_challenge":{"provider":"cloudflare","api_token":"token","propagation_delay":"-1s"}}"#,
+            r#"{"type":"acme","domain":"example.invalid","dns01_challenge":{"provider":"cloudflare","api_token":"token","propagation_timeout":"-2s"}}"#,
             r#"{"type":"acme","domain":"example.invalid","key_type":"rsa8192"}"#,
             r#"{"type":"acme","domain":"example.invalid","alternative_http_port":65536}"#,
             r#"{"type":"acme","domain":"example.invalid","external_account":{"key_id":1}}"#,
@@ -4250,6 +4256,8 @@ mod tests {
             r#"{"type":"cloudflare-origin-ca","domain":["127.0.0.1"],"api_token":"token"}"#,
             r#"{"type":"cloudflare-origin-ca","domain":["*.invalid"],"api_token":"token"}"#,
             r#"{"type":"cloudflare-origin-ca","domain":["example.invalid"],"api_token":"token","origin_ca_key":"key"}"#,
+            r#"{"type":"cloudflare-origin-ca","domain":["example.invalid"],"api_token":"   "}"#,
+            r#"{"type":"cloudflare-origin-ca","domain":["example.invalid"],"origin_ca_key":"   "}"#,
             r#"{"type":"cloudflare-origin-ca","domain":["example.invalid"],"api_token":"token","request_type":"ed25519"}"#,
             r#"{"type":"cloudflare-origin-ca","domain":["example.invalid"],"api_token":"token","requested_validity":31}"#,
             r#"{"type":"cloudflare-origin-ca","domain":["example.invalid"],"api_token":"token","unexpected":true}"#,
