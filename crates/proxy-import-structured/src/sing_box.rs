@@ -11497,6 +11497,16 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
     }
     let mut outbound_reference_tags = outbound_tags.clone();
     outbound_reference_tags.extend(endpoint_types.keys().cloned());
+    let endpoints = root
+        .get("endpoints")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[]);
+    let outbounds = root
+        .get("outbounds")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[]);
 
     if let Some(outbounds) = root.get("outbounds").and_then(Value::as_array) {
         for outbound in outbounds {
@@ -11565,16 +11575,6 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
             }
         }
     }
-    let endpoints = root
-        .get("endpoints")
-        .and_then(Value::as_array)
-        .map(Vec::as_slice)
-        .unwrap_or(&[]);
-    let outbounds = root
-        .get("outbounds")
-        .and_then(Value::as_array)
-        .map(Vec::as_slice)
-        .unwrap_or(&[]);
     if !valid_singbox_outbound_dependency_graph(outbounds, endpoints, version) {
         return false;
     }
