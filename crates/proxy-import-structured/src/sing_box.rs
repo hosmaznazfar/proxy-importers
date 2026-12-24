@@ -7380,24 +7380,21 @@ fn valid_singbox_stun_server(value: &str) -> bool {
     if value.is_empty() || value.chars().any(char::is_whitespace) {
         return false;
     }
-    if value.parse::<std::net::SocketAddr>().is_ok() {
+    // sing-quic defaults an omitted STUN port to 3478. Match its
+    // net.SplitHostPort fallback: bare IPs (including unbracketed IPv6) and
+    // bare hostnames are valid; explicit ports must fit in uint16.
+    if value.parse::<std::net::IpAddr>().is_ok()
+        || value.parse::<std::net::SocketAddr>().is_ok()
+    {
         return true;
     }
     let Some((host, port)) = value.rsplit_once(':') else {
-        return false;
+        return valid_singbox_server(value);
     };
-    let Ok(port) = port.parse::<u16>() else {
-        return false;
-    };
-    if port == 0 {
-        return false;
-    }
-    if host.starts_with('[') && host.ends_with(']') {
-        return host[1..host.len() - 1]
-            .parse::<std::net::Ipv6Addr>()
-            .is_ok();
-    }
-    !host.contains(':') && valid_singbox_server(host)
+    port.parse::<u16>().is_ok()
+        && !host.is_empty()
+        && !host.contains(':')
+        && valid_singbox_server(host)
 }
 
 fn valid_singbox_hysteria2_realm(
@@ -17053,6 +17050,30 @@ mod singbox_tls_schema_tests {
             "tls":{"enabled":true,"server_name":"realm.fixture.invalid"}
         });
         assert!(valid_singbox_quic_proxy_outbound(&hysteria2_realm, v14));
+        for stun_server in ["stun.fixture.invalid", "192.0.2.1", "2001:db8::1"] {
+            let realm_without_stun_port = serde_json::json!({
+                "type":"hysteria2",
+                "realm":{
+                    "server_url":"https://realm.fixture.invalid",
+                    "realm_id":"fixture-realm",
+                    "stun_servers":[stun_server]
+                },
+                "tls":{"enabled":true}
+            });
+            assert!(valid_singbox_quic_proxy_outbound(&realm_without_stun_port, v14));
+        }
+        for stun_server in ["stun.fixture.invalid:invalid", "2001:db8::1:3478", "[2001:db8::1]"] {
+            let invalid_stun_server = serde_json::json!({
+                "type":"hysteria2",
+                "realm":{
+                    "server_url":"https://realm.fixture.invalid",
+                    "realm_id":"fixture-realm",
+                    "stun_servers":[stun_server]
+                },
+                "tls":{"enabled":true}
+            });
+            assert!(!valid_singbox_quic_proxy_outbound(&invalid_stun_server, v14));
+        }
         // Realm has no concrete server/port and cannot be flattened into a
         // standalone ProxyNode; the profile parser retains it as profile data.
         assert!(parse_singbox_with_version(&hysteria2_realm, v14).is_none());
