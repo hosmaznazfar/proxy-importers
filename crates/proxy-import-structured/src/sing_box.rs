@@ -17755,6 +17755,43 @@ mod singbox_tls_schema_tests {
             v14
         ));
 
+        let usbip_client_service_dialer = serde_json::json!({
+            "outbounds":[{"type":"direct","tag":"usbip-out"}],
+            "dns":{"servers":[{"type":"local","tag":"usbip-dns"}]},
+            "network_namespaces":[{"tag":"usbip-ns","path":"/run/netns/usbip"}],
+            "services":[{
+                "type":"usbip-client","tag":"usbip",
+                "server":"usbip.fixture.invalid","server_port":3240,
+                "detour":"usbip-out","netns":"usbip-ns",
+                "domain_resolver":{"server":"usbip-dns"}
+            }]
+        });
+        assert!(valid_singbox_dns_profile_references(
+            &usbip_client_service_dialer,
+            v14
+        ));
+        let missing_usbip_client_detour = serde_json::json!({
+            "services":[{
+                "type":"usbip-client","tag":"usbip",
+                "server":"usbip.fixture.invalid","detour":"missing"
+            }]
+        });
+        assert!(!valid_singbox_dns_profile_references(
+            &missing_usbip_client_detour,
+            v14
+        ));
+        let missing_usbip_client_resolver = serde_json::json!({
+            "services":[{
+                "type":"usbip-client","tag":"usbip",
+                "server":"usbip.fixture.invalid",
+                "domain_resolver":{"server":"missing"}
+            }]
+        });
+        assert!(!valid_singbox_dns_profile_references(
+            &missing_usbip_client_resolver,
+            v14
+        ));
+
         let derp_stun_listener_references = serde_json::json!({
             "inbounds":[{"type":"http","tag":"stun-detour"}],
             "network_namespaces":[{"tag":"stun-ns","path":"/run/netns/stun"}],
