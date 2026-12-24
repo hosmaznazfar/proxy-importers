@@ -17632,6 +17632,13 @@ mod singbox_tls_schema_tests {
             "route":{"final":"wg-endpoint"}
         });
         assert!(valid_singbox_dns_profile_references(&selector_to_endpoint, v14));
+        let outbound_detours_to_endpoint = serde_json::json!({
+            "endpoints":[{"type":"wireguard","tag":"wg-endpoint"}],
+            "outbounds":[
+                {"type":"socks","tag":"socks","server":"socks.fixture.invalid","server_port":1080,"detour":"wg-endpoint"}
+            ]
+        });
+        assert!(valid_singbox_dns_profile_references(&outbound_detours_to_endpoint, v14));
 
         let endpoint_group_cycle = serde_json::json!({
             "endpoints":[{"type":"wireguard","tag":"wg-endpoint","detour":"selector"}],
