@@ -18674,7 +18674,10 @@ mod singbox_tls_schema_tests {
             "address":["10.0.0.1/32"],
             "peers":[{"tag":"peer-a","public_key":key,"allowed_ips":null}]
         });
-        assert!(valid_singbox_wireguard_endpoint(&null_allowed_ips, beta));
+        assert!(
+            !valid_singbox_wireguard_endpoint(&null_allowed_ips, beta),
+            "an explicit null is not equivalent to an omitted allowed_ips field"
+        );
         let legacy_wireguard = serde_json::json!({
             "type":"wireguard","tag":"wg-legacy","private_key":key,
             "address":["10.0.0.1/32"],
