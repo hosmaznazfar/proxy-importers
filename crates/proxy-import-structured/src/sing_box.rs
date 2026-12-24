@@ -4134,47 +4134,49 @@ fn valid_singbox_masque_server_users(
     let mut all_allowed_routes: Vec<(String, (std::net::IpAddr, u8))> = Vec::new();
 
     for user in users {
-        if !has_only_keys(user, &["username", "password", "address", "allowed_routes"])
-            || user.get("username").and_then(Value::as_str).is_none()
-            || user.get("password").and_then(Value::as_str).is_none()
-        {
+        if !has_only_keys(user, &["username", "password", "address", "allowed_routes"]) {
             return false;
         }
-        let username = user.get("username").and_then(Value::as_str).unwrap_or("");
+        let Some(username) = user.get("username").and_then(Value::as_str) else {
+            return false;
+        };
+        if user.get("password").and_then(Value::as_str).is_none() {
+            return false;
+        }
         let user_addresses = match singbox_listable_prefix_parts(user.get("address")) {
             Some(addresses) => addresses,
             None => return false,
         };
+        if !user_addresses.is_empty() && username.is_empty() {
+            return false;
+        }
         if !user_addresses.is_empty() {
-            if username.is_empty() {
-                return false;
-            }
-            if let Some((_, previous)) = address_pools
+            match address_pools
                 .iter()
                 .find(|(previous_username, _)| previous_username == username)
             {
-                if previous != &user_addresses {
-                    return false;
-                }
-            } else {
-                for prefix in &user_addresses {
-                    if !singbox_prefix_is_network(prefix.0, prefix.1)
-                        || !addresses.iter().any(|server_prefix| {
-                            singbox_prefix_contains(*server_prefix, *prefix)
-                                && singbox_masque_user_prefix_has_usable_addresses(
-                                    *prefix,
-                                    *server_prefix,
-                                )
-                        })
-                        || assigned_prefixes.iter().any(|(_, previous)| {
-                            singbox_masque_prefixes_overlap(*previous, *prefix)
-                        })
-                    {
-                        return false;
+                Some((_, previous)) if previous != &user_addresses => return false,
+                Some(_) => {}
+                None => {
+                    for prefix in &user_addresses {
+                        if !singbox_prefix_is_network(prefix.0, prefix.1)
+                            || !addresses.iter().any(|server_prefix| {
+                                singbox_prefix_contains(*server_prefix, *prefix)
+                                    && singbox_masque_user_prefix_has_usable_addresses(
+                                        *prefix,
+                                        *server_prefix,
+                                    )
+                            })
+                            || assigned_prefixes.iter().any(|(_, previous)| {
+                                singbox_masque_prefixes_overlap(*previous, *prefix)
+                            })
+                        {
+                            return false;
+                        }
+                        assigned_prefixes.push((username.to_owned(), *prefix));
                     }
-                    assigned_prefixes.push((username.to_owned(), *prefix));
+                    address_pools.push((username.to_owned(), user_addresses));
                 }
-                address_pools.push((username.to_owned(), user_addresses));
             }
         }
 
@@ -4182,32 +4184,32 @@ fn valid_singbox_masque_server_users(
             Some(routes) => routes,
             None => return false,
         };
+        if !user_routes.is_empty() && username.is_empty() {
+            return false;
+        }
         if !user_routes.is_empty() {
-            if username.is_empty() {
-                return false;
-            }
-            if let Some((_, previous)) = allowed_routes
+            match allowed_routes
                 .iter()
                 .find(|(previous_username, _)| previous_username == username)
             {
-                if previous != &user_routes {
-                    return false;
-                }
-            } else {
-                for route in &user_routes {
-                    if !singbox_prefix_is_network(route.0, route.1)
-                        || addresses
-                            .iter()
-                            .any(|address| singbox_prefix_contains(*address, *route))
-                        || all_allowed_routes.iter().any(|(_, previous)| {
-                            singbox_masque_prefixes_overlap(*previous, *route)
-                        })
-                    {
-                        return false;
+                Some((_, previous)) if previous != &user_routes => return false,
+                Some(_) => {}
+                None => {
+                    for route in &user_routes {
+                        if !singbox_prefix_is_network(route.0, route.1)
+                            || addresses
+                                .iter()
+                                .any(|address| singbox_prefix_contains(*address, *route))
+                            || all_allowed_routes.iter().any(|(_, previous)| {
+                                singbox_masque_prefixes_overlap(*previous, *route)
+                            })
+                        {
+                            return false;
+                        }
+                        all_allowed_routes.push((username.to_owned(), *route));
                     }
-                    all_allowed_routes.push((username.to_owned(), *route));
+                    allowed_routes.push((username.to_owned(), user_routes));
                 }
-                allowed_routes.push((username.to_owned(), user_routes));
             }
         }
     }
