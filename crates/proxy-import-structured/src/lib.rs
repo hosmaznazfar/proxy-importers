@@ -208,23 +208,23 @@ fn parse_profile_detailed_inner(
                     || (endpoint.get("type").and_then(Value::as_str) == Some("openvpn-client")
                         && !sing_box::valid_singbox_openvpn_client_endpoint(&Value::Object(
                             endpoint.clone(),
-                        )))
+                        ), sing_box_version))
                     || (endpoint.get("type").and_then(Value::as_str) == Some("wireguard")
                         && !sing_box::valid_singbox_wireguard_endpoint(&Value::Object(
                             endpoint.clone(),
-                        )))
+                        ), sing_box_version))
                     || (endpoint.get("type").and_then(Value::as_str) == Some("tailscale")
                         && !sing_box::valid_singbox_tailscale_endpoint(&Value::Object(
                             endpoint.clone(),
-                        )))
+                        ), sing_box_version))
                     || (endpoint.get("type").and_then(Value::as_str) == Some("openconnect")
                         && !sing_box::valid_singbox_openconnect_endpoint(&Value::Object(
                             endpoint.clone(),
-                        )))
+                        ), sing_box_version))
                     || (endpoint.get("type").and_then(Value::as_str) == Some("openvpn-server")
                         && !sing_box::valid_singbox_openvpn_server_endpoint(&Value::Object(
                             endpoint.clone(),
-                        )))
+                        ), sing_box_version))
             })
         {
             return Err(ProfileError::InvalidProfileSection);
