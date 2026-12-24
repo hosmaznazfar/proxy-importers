@@ -8685,7 +8685,7 @@ fn valid_singbox_quic_outbound_options(value: &Value) -> bool {
             .iter()
             .all(|key| value.get(*key).is_none_or(valid_singbox_memory_bytes))
         && value.get("max_concurrent_streams").is_none_or(|number| {
-            number.is_null() || number.as_i64().is_some_and(|number| number >= 0)
+            number.is_null() || number.as_u64().is_some()
         })
         && value.get("initial_packet_size").is_none_or(|number| {
             number.is_null()
