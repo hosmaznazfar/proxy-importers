@@ -5435,8 +5435,19 @@ mod tests {
             .remove("client_certificate");
         mixed_material_sources["eap_tls"]["client_certificate_path"] =
             serde_json::json!("synthetic-client-cert.pem");
-        assert!(!sing_box::valid_singbox_sstp_client_endpoint(
+        assert!(sing_box::valid_singbox_sstp_client_endpoint(
             &mixed_material_sources,
+            version
+        ));
+        let mut reverse_mixed_material_sources = eap_tls.clone();
+        reverse_mixed_material_sources["eap_tls"]
+            .as_object_mut()
+            .unwrap()
+            .remove("client_key");
+        reverse_mixed_material_sources["eap_tls"]["client_key_path"] =
+            serde_json::json!("synthetic-client-key.pem");
+        assert!(sing_box::valid_singbox_sstp_client_endpoint(
+            &reverse_mixed_material_sources,
             version
         ));
         let mut scalar_inline_certificate = eap_tls.clone();
