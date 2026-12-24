@@ -16840,6 +16840,7 @@ mod singbox_tls_schema_tests {
             "up_mbps":1,"down_mbps":1,"tls":{"enabled":true}
         });
         assert!(valid_singbox_quic_proxy_outbound(&hysteria_hopping, v14));
+        assert!(parse_singbox_with_version(&hysteria_hopping, v14).is_none());
         for invalid in [
             serde_json::json!({"type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,"down_mbps":1,"tls":{"enabled":true}}),
             serde_json::json!({"type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,"up_mbps":1,"tls":{"enabled":true}}),
@@ -16886,6 +16887,7 @@ mod singbox_tls_schema_tests {
             "tls":{"enabled":true}
         });
         assert!(valid_singbox_quic_proxy_outbound(&hysteria2_hopping, v14));
+        assert!(parse_singbox_with_version(&hysteria2_hopping, v14).is_none());
         let hysteria2_realm = serde_json::json!({
             "type":"hysteria2",
             "realm":{
