@@ -14118,23 +14118,6 @@ pub(super) fn valid_singbox_profile_references_for_import(
             {
                 return false;
             }
-            if kind == "derp"
-                && let Some(verify_urls) = service.get("verify_client_url")
-            {
-                let urls: Vec<&Value> = match verify_urls {
-                    Value::Array(items) => items.iter().collect(),
-                    other => vec![other],
-                };
-                for url in urls {
-                    if let Some(client) = url.as_object().and_then(|object| object.get("http_client"))
-                        && let Some(tag) = client.as_str()
-                        && !tag.is_empty()
-                        && !http_client_tags.contains(tag)
-                    {
-                        return false;
-                    }
-                }
-            }
         }
     }
     let mut outbound_tags = std::collections::HashSet::<String>::new();
@@ -17200,30 +17183,6 @@ mod singbox_tls_schema_tests {
             v14
         ));
 
-        let derp_verify_http_client = serde_json::json!({
-            "http_clients":[{"tag":"derp-client","engine":"go"}],
-            "services":[{
-                "type":"derp","tag":"derp-service",
-                "verify_client_url":{
-                    "url":"https://verify.fixture.invalid/",
-                    "http_client":"derp-client"
-                }
-            }]
-        });
-        assert!(valid_singbox_dns_profile_references(&derp_verify_http_client, v14));
-        let missing_derp_verify_http_client = serde_json::json!({
-            "services":[{
-                "type":"derp","tag":"derp-service",
-                "verify_client_url":[{
-                    "url":"https://verify.fixture.invalid/",
-                    "http_client":"missing-client"
-                }]
-            }]
-        });
-        assert!(!valid_singbox_dns_profile_references(
-            &missing_derp_verify_http_client,
-            v14
-        ));
         let missing_route_dns_server = serde_json::json!({
             "dns":{"servers":[{"type":"local","tag":"local-dns"}]},
             "route":{"default_domain_resolver":"missing-dns"}
