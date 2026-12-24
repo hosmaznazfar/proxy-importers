@@ -4715,6 +4715,23 @@ mod tests {
             SingBoxVersion::V1_14_10
         ));
 
+        for transport in ["udp", "udp_encapsulation", "tcp"] {
+            let mut configured = base.clone();
+            configured["transport"] = serde_json::json!(transport);
+            assert!(
+                sing_box::valid_singbox_ikev2_client_endpoint(&configured, version),
+                "valid IKEv2 transport rejected: {transport}"
+            );
+        }
+        let mut fallback = base.clone();
+        fallback["transport"] = serde_json::json!("udp");
+        fallback["tcp_fallback"] = serde_json::json!(true);
+        fallback["tcp_fallback_port"] = serde_json::json!(443);
+        assert!(sing_box::valid_singbox_ikev2_client_endpoint(
+            &fallback,
+            version
+        ));
+
         let username_password = serde_json::json!({
             "type": "ikev2-client",
             "server": "vpn.fixture.invalid",
@@ -4735,6 +4752,17 @@ mod tests {
         });
         assert!(sing_box::valid_singbox_ikev2_client_endpoint(
             &certificate_auth,
+            version
+        ));
+        let certificate_paths = serde_json::json!({
+            "type": "ikev2-client",
+            "server": "vpn.fixture.invalid",
+            "certificate_path": "/synthetic/ca.pem",
+            "client_certificate_path": "/synthetic/client.pem",
+            "client_key_path": "/synthetic/client-key.pem"
+        });
+        assert!(sing_box::valid_singbox_ikev2_client_endpoint(
+            &certificate_paths,
             version
         ));
 
@@ -4869,6 +4897,17 @@ mod tests {
         });
         assert!(sing_box::valid_singbox_ikev2_server_endpoint(
             &certificate_auth,
+            version
+        ));
+        let certificate_paths = serde_json::json!({
+            "type": "ikev2-server",
+            "address": ["10.0.0.1/24"],
+            "certificate_path": "/synthetic/server.pem",
+            "key_path": "/synthetic/server-key.pem",
+            "client_certificate_path": "/synthetic/client-ca.pem"
+        });
+        assert!(sing_box::valid_singbox_ikev2_server_endpoint(
+            &certificate_paths,
             version
         ));
 
