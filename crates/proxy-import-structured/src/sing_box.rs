@@ -12256,21 +12256,25 @@ fn valid_singbox_http_client_options(value: Option<&Value>, version: SingBoxVers
     }
 }
 
+struct SingBoxHttpClientReferenceContext<'a> {
+    version: SingBoxVersion,
+    http_client_tags: &'a std::collections::HashSet<String>,
+    network_namespace_tags: &'a std::collections::HashSet<String>,
+    dns_server_tags: &'a std::collections::HashSet<String>,
+    outbound_reference_tags: &'a std::collections::HashSet<String>,
+    endpoints: &'a [Value],
+}
+
 fn valid_singbox_http_client_reference(
     value: Option<&Value>,
-    version: SingBoxVersion,
-    http_client_tags: &std::collections::HashSet<String>,
-    network_namespace_tags: &std::collections::HashSet<String>,
-    dns_server_tags: &std::collections::HashSet<String>,
-    outbound_reference_tags: &std::collections::HashSet<String>,
-    endpoints: &[Value],
+    context: &SingBoxHttpClientReferenceContext<'_>,
     allow_object_tag: bool,
 ) -> bool {
     let Some(value) = value.filter(|value| !value.is_null()) else {
         return true;
     };
     match value {
-        Value::String(tag) => !tag.is_empty() && http_client_tags.contains(tag),
+        Value::String(tag) => !tag.is_empty() && context.http_client_tags.contains(tag),
         Value::Object(object) => {
             if let Some(tag_value) = object.get("tag") {
                 let Some(tag) = tag_value.as_str() else {
@@ -12278,7 +12282,7 @@ fn valid_singbox_http_client_reference(
                 };
                 if !tag.is_empty() {
                     return allow_object_tag
-                        && http_client_tags.contains(tag)
+                        && context.http_client_tags.contains(tag)
                         && object.keys().all(|key| matches!(key.as_str(), "url" | "tag"));
                 }
                 if !allow_object_tag {
@@ -12288,24 +12292,24 @@ fn valid_singbox_http_client_reference(
             if let Some(detour) = object.get("detour").filter(|value| !value.is_null()) {
                 if singbox_outbound_reference_resolved_tag(
                     detour,
-                    version,
-                    outbound_reference_tags,
-                    endpoints,
+                    context.version,
+                    context.outbound_reference_tags,
+                    context.endpoints,
                 )
                 .is_none()
                 {
                     return false;
                 }
-                let Some(tag) = singbox_outbound_reference_tag(detour, version) else {
+                let Some(tag) = singbox_outbound_reference_tag(detour, context.version) else {
                     return false;
                 };
-                if !tag.is_empty() && !outbound_reference_tags.contains(tag) {
+                if !tag.is_empty() && !context.outbound_reference_tags.contains(tag) {
                     return false;
                 }
             }
             if let Some(netns) = object.get("netns").and_then(Value::as_str)
                 && !netns.is_empty()
-                && !network_namespace_tags.contains(netns)
+                && !context.network_namespace_tags.contains(netns)
             {
                 return false;
             }
@@ -12315,7 +12319,7 @@ fn valid_singbox_http_client_reference(
                 let Some(server) = singbox_domain_resolver_server(resolver) else {
                     return false;
                 };
-                if !server.is_empty() && !dns_server_tags.contains(server) {
+                if !server.is_empty() && !context.dns_server_tags.contains(server) {
                     return false;
                 }
             }
@@ -14319,17 +14323,16 @@ pub(super) fn valid_singbox_profile_references_for_import(
         .and_then(Value::as_array)
         .map(Vec::as_slice)
         .unwrap_or(&[]);
+    let http_client_context = SingBoxHttpClientReferenceContext {
+        version,
+        http_client_tags: &http_client_tags,
+        network_namespace_tags: &network_namespace_tags,
+        dns_server_tags: &dns_server_tags,
+        outbound_reference_tags: &outbound_reference_tags,
+        endpoints: profile_endpoints,
+    };
     let check_http_client = |client: Option<&Value>, allow_object_tag: bool| {
-        valid_singbox_http_client_reference(
-            client,
-            version,
-            &http_client_tags,
-            &network_namespace_tags,
-            &dns_server_tags,
-            &outbound_reference_tags,
-            profile_endpoints,
-            allow_object_tag,
-        )
+        valid_singbox_http_client_reference(client, &http_client_context, allow_object_tag)
     };
 
     // Resolve shared references and dialer dependencies for inline HTTP-client
