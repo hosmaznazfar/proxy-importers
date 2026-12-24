@@ -10710,6 +10710,34 @@ fn singbox_outbound_reference_tag<'a>(
     }
 }
 
+fn valid_singbox_urltest_durations(
+    interval: Option<&Value>,
+    idle_timeout: Option<&Value>,
+) -> bool {
+    if !valid_nonnegative_go_duration(interval)
+        || !valid_nonnegative_go_duration(idle_timeout)
+    {
+        return false;
+    }
+    let Some(interval) = singbox_go_duration_nanos(interval) else {
+        return false;
+    };
+    let Some(idle_timeout) = singbox_go_duration_nanos(idle_timeout) else {
+        return false;
+    };
+    let interval = if interval == 0.0 {
+        180_000_000_000.0
+    } else {
+        interval
+    };
+    let idle_timeout = if idle_timeout == 0.0 {
+        1_800_000_000_000.0
+    } else {
+        idle_timeout
+    };
+    interval <= idle_timeout
+}
+
 fn valid_singbox_outbound_group(
     value: &Value,
     version: SingBoxVersion,
@@ -10738,8 +10766,10 @@ fn valid_singbox_outbound_group(
         || !optional_bool(value.get("interrupt_exist_connections"))
         || (kind == "urltest"
             && (!optional_string(value.get("url"))
-                || !valid_go_duration(value.get("interval"))
-                || !valid_go_duration(value.get("idle_timeout"))
+                || !valid_singbox_urltest_durations(
+                    value.get("interval"),
+                    value.get("idle_timeout"),
+                )
                 || value.get("tolerance").is_some_and(|tolerance| {
                     !tolerance.is_null()
                         && tolerance.as_u64().is_none_or(|tolerance| tolerance > u16::MAX as u64)
@@ -17086,6 +17116,36 @@ mod singbox_tls_schema_tests {
             ]
         });
         assert!(!valid_singbox_dns_profile_references(&invalid_urltest, v14));
+
+        for invalid_urltest in [
+            serde_json::json!({
+                "outbounds":[
+                    {"type":"urltest","tag":"test","outbounds":["direct"],"interval":"-1s"},
+                    {"type":"direct","tag":"direct"}
+                ]
+            }),
+            serde_json::json!({
+                "outbounds":[
+                    {"type":"urltest","tag":"test","outbounds":["direct"],"interval":"1d"},
+                    {"type":"direct","tag":"direct"}
+                ]
+            }),
+            serde_json::json!({
+                "outbounds":[
+                    {"type":"urltest","tag":"test","outbounds":["direct"],"interval":"31m","idle_timeout":"30m"},
+                    {"type":"direct","tag":"direct"}
+                ]
+            }),
+        ] {
+            assert!(!valid_singbox_dns_profile_references(&invalid_urltest, v14));
+        }
+        let default_urltest_durations = serde_json::json!({
+            "outbounds":[
+                {"type":"urltest","tag":"test","outbounds":["direct"],"interval":"0s","idle_timeout":"0s"},
+                {"type":"direct","tag":"direct"}
+            ]
+        });
+        assert!(valid_singbox_dns_profile_references(&default_urltest_durations, v14));
 
         let missing_detour = serde_json::json!({
             "outbounds":[{
