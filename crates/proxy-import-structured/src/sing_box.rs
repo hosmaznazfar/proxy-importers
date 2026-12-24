@@ -11433,9 +11433,16 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
                     return false;
                 }
             }
-            if kind == "tailcat"
-                && let Some(http_client) = outbound.get("http_client")
-                && let Some(tag) = http_client.as_str()
+            let http_client_reference = if kind == "tailcat" {
+                outbound.get("http_client")
+            } else if kind == "hysteria2" {
+                outbound
+                    .get("realm")
+                    .and_then(|realm| realm.get("http_client"))
+            } else {
+                None
+            };
+            if let Some(tag) = http_client_reference.and_then(Value::as_str)
                 && !tag.is_empty()
                 && !http_client_tags.contains(tag)
             {
@@ -16885,6 +16892,33 @@ mod singbox_tls_schema_tests {
         });
         assert!(valid_singbox_quic_proxy_outbound(&hysteria2_realm, v14));
         assert!(parse_singbox_with_version(&hysteria2_realm, v14).is_some());
+        let realm_http_client_profile = serde_json::json!({
+            "http_clients":[{"tag":"realm-http"}],
+            "outbounds":[{
+                "type":"hysteria2",
+                "realm":{
+                    "server_url":"https://realm.fixture.invalid/api",
+                    "realm_id":"fixture-realm",
+                    "stun_servers":["stun.fixture.invalid:3478"],
+                    "http_client":"realm-http"
+                },
+                "tls":{"enabled":true}
+            }]
+        });
+        assert!(valid_singbox_dns_profile_references(&realm_http_client_profile, v14));
+        let missing_realm_http_client_profile = serde_json::json!({
+            "outbounds":[{
+                "type":"hysteria2",
+                "realm":{
+                    "server_url":"https://realm.fixture.invalid/api",
+                    "realm_id":"fixture-realm",
+                    "stun_servers":["stun.fixture.invalid:3478"],
+                    "http_client":"missing-http"
+                },
+                "tls":{"enabled":true}
+            }]
+        });
+        assert!(!valid_singbox_dns_profile_references(&missing_realm_http_client_profile, v14));
         for invalid in [
             serde_json::json!({"type":"hysteria2","server":"hysteria2.fixture.invalid","server_port":443}),
             serde_json::json!({"type":"hysteria2","server":"hysteria2.fixture.invalid","server_port":443,"tls":{"enabled":true},"obfs":{"type":"unknown","password":"secret"}}),
