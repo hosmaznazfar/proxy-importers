@@ -1097,6 +1097,11 @@ impl Importer for StructuredJsonImporter {
                 source.format = "sing-box".into();
             }
             for section in profile.sections["sing-box"].fields.keys() {
+                // Outbounds are retained as source profile data; only skipped
+                // outbound entries are counted by the parser report below.
+                if section == "outbounds" {
+                    continue;
+                }
                 let reason = match section.as_str() {
                     "endpoints" => {
                         "sing-box endpoint objects were archived as profile data; they are not standalone proxy nodes"
@@ -2604,14 +2609,15 @@ mod tests {
             {"type":"tor"},
             {"type":"tailcat"},
             {"type":"direct","tag":"direct"},
-            {"type":"selector","outbounds":["direct"]},
-            {"type":"urltest","outbounds":["direct"]},
+            {"type":"selector","tag":"selector","outbounds":["direct"]},
+            {"type":"urltest","tag":"urltest","outbounds":["direct"],"url":"https://www.gstatic.com/generate_204"},
             {"type":"block"},
-            {"type":"bridge"}
+            {"type":"bridge"},
+            {"type":"tor","executable_path":"/usr/bin/tor"}
         ]}"#;
         let parsed = parse_profile_detailed(input).unwrap();
         assert!(parsed.nodes.is_empty());
-        assert_eq!(parsed.skipped.len(), 12);
+        assert_eq!(parsed.skipped.len(), 13);
         let expected = [
             "sing-box WireGuard outbound is a removed error stub; retain the endpoint form as profile data",
             "MASQUE is registered as an endpoint, not a sing-box proxy outbound",
@@ -2625,6 +2631,7 @@ mod tests {
             "urltest outbound is a group and requires its referenced outbound graph",
             "block outbound is a local policy sink and is not a standalone proxy node",
             "bridge outbound creates a virtual network bridge and requires profile-level routing state",
+            "Tor outbound launches a local Tor service and has no standalone ProxyNode mapping",
         ];
         for (skipped, reason) in parsed.skipped.iter().zip(expected) {
             assert_eq!(skipped.reason, reason);
