@@ -15656,8 +15656,10 @@ fn valid_singbox_acme_dns01(value: Option<&Value>) -> bool {
     let common_valid = valid_nonnegative_go_duration(value.get("ttl"))
         && valid_nonnegative_go_duration(value.get("propagation_delay"))
         && value.get("propagation_timeout").is_none_or(|timeout| {
-            timeout.is_null() || valid_go_duration(Some(timeout))
-                && singbox_go_duration_nanos(Some(timeout)).is_some_and(|nanos| nanos >= -1.0)
+            timeout.is_null()
+                || timeout.as_str() == Some("-1")
+                || (valid_go_duration(Some(timeout))
+                    && singbox_go_duration_nanos(Some(timeout)).is_some_and(|nanos| nanos >= -1.0))
         })
         && valid_singbox_listable_strings(value.get("resolvers"))
         && optional_string(value.get("override_domain"));
