@@ -4600,6 +4600,18 @@ mod tests {
                 "tls": {"enabled": true}
             }]
         }"#;
+        let parsed = parse_profile_detailed_with_singbox_version(
+            input,
+            SingBoxVersion::V1_14_10,
+        )
+        .expect("valid Hysteria2 Realm profile should pass schema validation");
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
+        assert_eq!(
+            parsed.skipped[0].reason,
+            "Hysteria2 Realm outbound has no concrete server endpoint and must remain profile-level data"
+        );
+
         let importer = StructuredJsonImporter;
         let document = importer
             .import(
