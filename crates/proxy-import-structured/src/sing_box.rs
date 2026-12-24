@@ -14054,6 +14054,7 @@ pub(super) fn valid_singbox_profile_references_for_import(
 
     let mut inbound_tags = std::collections::HashSet::<String>::new();
     let mut inbound_types = std::collections::HashMap::<String, String>::new();
+    let mut inbound_options = std::collections::HashMap::<String, &Value>::new();
     if let Some(inbounds) = root.get("inbounds").and_then(Value::as_array) {
         for inbound in inbounds {
             if let Some(tag) = inbound.get("tag").and_then(Value::as_str)
@@ -14066,6 +14067,7 @@ pub(super) fn valid_singbox_profile_references_for_import(
                     return false;
                 };
                 inbound_types.insert(tag.to_owned(), kind.to_owned());
+                inbound_options.insert(tag.to_owned(), inbound);
             }
         }
     }
@@ -14182,6 +14184,21 @@ pub(super) fn valid_singbox_profile_references_for_import(
             if let Some(servers) = service.get("servers").and_then(Value::as_object) {
                 for inbound_tag in servers.values().filter_map(Value::as_str) {
                     if inbound_types.get(inbound_tag).map(String::as_str) != Some("shadowsocks") {
+                        return false;
+                    }
+                    let Some(inbound) = inbound_options.get(inbound_tag).copied() else {
+                        return false;
+                    };
+                    let managed = inbound.get("managed").and_then(Value::as_bool) == Some(true);
+                    let users = inbound
+                        .get("users")
+                        .and_then(Value::as_array)
+                        .is_some_and(|users| !users.is_empty());
+                    let destinations = inbound
+                        .get("destinations")
+                        .and_then(Value::as_array)
+                        .is_some_and(|destinations| !destinations.is_empty());
+                    if !(managed || users) || (managed && users) || (managed && destinations) || (users && destinations) {
                         return false;
                     }
                 }
