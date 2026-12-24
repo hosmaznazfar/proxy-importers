@@ -3528,6 +3528,7 @@ pub(super) fn valid_singbox_sstp_client_endpoint(
         .and_then(Value::as_str)
         .is_some_and(|password| !password.is_empty());
     let has_password = username_present || password_present;
+    let has_certificate = eap_tls.is_some_and(singbox_sstp_client_has_certificate);
     let methods = singbox_sstp_auth_methods(auth_methods).unwrap_or_default();
     let auth_methods_valid = methods.iter().all(|method| match *method {
         "pap" => {
@@ -3546,7 +3547,6 @@ pub(super) fn valid_singbox_sstp_client_endpoint(
         "peap" => eap_tls.is_some() && (has_certificate || has_password),
         _ => false,
     });
-    let has_certificate = eap_tls.is_some_and(singbox_sstp_client_has_certificate);
     has_only_keys(value, &allowed)
         && value.get("type").and_then(Value::as_str) == Some("sstp-client")
         && value.get("tag").is_none_or(Value::is_string)
