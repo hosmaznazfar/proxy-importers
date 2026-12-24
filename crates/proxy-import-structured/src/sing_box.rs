@@ -12059,9 +12059,7 @@ pub(super) fn valid_singbox_cloudflare_origin_ca_provider(
     ];
     if !has_only_keys(value, &allowed)
         || value.get("type").and_then(Value::as_str) != Some("cloudflare-origin-ca")
-        || value
-            .get("tag")
-            .is_some_and(|tag| tag.as_str().is_none())
+        || value.get("tag").is_some_and(|tag| tag.as_str().is_none())
         || !valid_singbox_listable_strings(value.get("domain"))
         || !value.get("domain").is_some_and(|domains| match domains {
             Value::String(domain) => valid_singbox_cloudflare_origin_ca_domain(domain),
@@ -12111,7 +12109,10 @@ pub(super) fn valid_singbox_cloudflare_origin_ca_provider(
 
 fn valid_singbox_cloudflare_origin_ca_domain(domain: &str) -> bool {
     let domain = domain.trim();
-    let domain = domain.strip_suffix('.').unwrap_or(domain).to_ascii_lowercase();
+    let domain = domain
+        .strip_suffix('.')
+        .unwrap_or(domain)
+        .to_ascii_lowercase();
     if domain.is_empty() || domain.parse::<std::net::IpAddr>().is_ok() {
         return false;
     }
@@ -12283,7 +12284,9 @@ fn valid_singbox_http_client_reference(
                 if !tag.is_empty() {
                     return allow_object_tag
                         && context.http_client_tags.contains(tag)
-                        && object.keys().all(|key| matches!(key.as_str(), "url" | "tag"));
+                        && object
+                            .keys()
+                            .all(|key| matches!(key.as_str(), "url" | "tag"));
                 }
                 if !allow_object_tag {
                     return false;
@@ -14251,7 +14254,10 @@ pub(super) fn valid_singbox_profile_references_for_import(
                     other => vec![other],
                 };
                 for url in urls {
-                    if let Some(tag) = url.as_object().and_then(|object| object.get("tag")).and_then(Value::as_str)
+                    if let Some(tag) = url
+                        .as_object()
+                        .and_then(|object| object.get("tag"))
+                        .and_then(Value::as_str)
                         && !tag.is_empty()
                         && !http_client_tags.contains(tag)
                     {
@@ -14285,7 +14291,11 @@ pub(super) fn valid_singbox_profile_references_for_import(
                         .get("destinations")
                         .and_then(Value::as_array)
                         .is_some_and(|destinations| !destinations.is_empty());
-                    if !(managed || users) || (managed && users) || (managed && destinations) || (users && destinations) {
+                    if !(managed || users)
+                        || (managed && users)
+                        || (managed && destinations)
+                        || (users && destinations)
+                    {
                         return false;
                     }
                 }
@@ -14384,9 +14394,7 @@ pub(super) fn valid_singbox_profile_references_for_import(
                     return false;
                 }
                 let kind = item.get("type").and_then(Value::as_str).unwrap_or("");
-                if kind == "tailcat"
-                    && !check_http_client(item.get("http_client"), false)
-                {
+                if kind == "tailcat" && !check_http_client(item.get("http_client"), false) {
                     return false;
                 }
                 if kind == "hysteria2"
@@ -15765,7 +15773,11 @@ pub(super) fn valid_singbox_ntp_options(value: &Value) -> bool {
     ) && optional_bool(value.get("enabled"))
         && valid_go_duration(value.get("interval"))
         && optional_bool(value.get("write_to_system"))
-        && if value.get("enabled").and_then(Value::as_bool).unwrap_or(false) {
+        && if value
+            .get("enabled")
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+        {
             value
                 .get("server")
                 .and_then(Value::as_str)
@@ -15836,7 +15848,13 @@ fn valid_singbox_api_dashboard(value: Option<&Value>, version: SingBoxVersion) -
     }
     has_only_keys(
         value,
-        &["enabled", "path", "download_url", "http_client", "update_interval"],
+        &[
+            "enabled",
+            "path",
+            "download_url",
+            "http_client",
+            "update_interval",
+        ],
     ) && optional_bool(value.get("enabled"))
         && optional_string(value.get("path"))
         && optional_string(value.get("download_url"))
@@ -15861,9 +15879,10 @@ fn valid_singbox_service_users(value: Option<&Value>) -> bool {
                 .get("name")
                 .and_then(Value::as_str)
                 .is_some_and(|name| !name.trim().is_empty())
-            && user.get("token").and_then(Value::as_str).is_some_and(|token| {
-                !token.trim().is_empty() && tokens.insert(token.to_owned())
-            })
+            && user
+                .get("token")
+                .and_then(Value::as_str)
+                .is_some_and(|token| !token.trim().is_empty() && tokens.insert(token.to_owned()))
             && user
                 .get("max_realms")
                 .is_none_or(|value| value.is_null() || value.as_i64().is_some())
@@ -15984,15 +16003,17 @@ fn valid_singbox_derp_service(value: &Value, version: SingBoxVersion) -> bool {
         ]
         .iter()
         .all(|key| valid_singbox_listable_strings(value.get(*key)))
-        && value.get("verify_client_url").is_none_or(|urls| match urls {
-            Value::String(_) => valid_singbox_derp_verify_url(urls, version),
-            Value::Array(urls) => urls
-                .iter()
-                .all(|url| valid_singbox_derp_verify_url(url, version)),
-            Value::Object(_) => valid_singbox_derp_verify_url(urls, version),
-            Value::Null => true,
-            _ => false,
-        })
+        && value
+            .get("verify_client_url")
+            .is_none_or(|urls| match urls {
+                Value::String(_) => valid_singbox_derp_verify_url(urls, version),
+                Value::Array(urls) => urls
+                    .iter()
+                    .all(|url| valid_singbox_derp_verify_url(url, version)),
+                Value::Object(_) => valid_singbox_derp_verify_url(urls, version),
+                Value::Null => true,
+                _ => false,
+            })
         && value.get("mesh_with").is_none_or(|meshes| match meshes {
             Value::String(_) => false,
             Value::Array(meshes) => meshes
@@ -16041,8 +16062,7 @@ fn valid_singbox_usbip_devices(value: Option<&Value>) -> bool {
                         && optional_string(device.get("serial"))
                         && ["vendor_id", "product_id"].iter().all(|key| {
                             device.get(*key).is_none_or(|id| {
-                                id.is_null()
-                                    || id.as_u64().is_some_and(|id| id <= u16::MAX as u64)
+                                id.is_null() || id.as_u64().is_some_and(|id| id <= u16::MAX as u64)
                             })
                         })
                 })
@@ -16100,8 +16120,7 @@ pub(super) fn valid_singbox_service(value: &Value, version: SingBoxVersion) -> b
         "resolved" => {
             let mut allowed = vec!["type", "tag"];
             allowed.extend(listen_keys);
-            has_only_keys(value, &allowed)
-                && valid_singbox_service_listen_fields(value, version)
+            has_only_keys(value, &allowed) && valid_singbox_service_listen_fields(value, version)
         }
         "ssm-api" => {
             let mut allowed = vec!["type", "tag", "servers", "cache_path", "tls"];
@@ -16175,8 +16194,7 @@ pub(super) fn valid_singbox_service(value: &Value, version: SingBoxVersion) -> b
             has_only_keys(value, &allowed)
                 && valid_singbox_service_listen_fields(value, version)
                 && value.get("provider").is_none_or(|provider| {
-                    provider.is_null()
-                        || matches!(provider.as_str(), Some("default" | "dynamic"))
+                    provider.is_null() || matches!(provider.as_str(), Some("default" | "dynamic"))
                 })
                 && valid_singbox_usbip_devices(value.get("devices"))
                 && (value.get("provider").and_then(Value::as_str) != Some("dynamic")
@@ -16273,10 +16291,8 @@ pub(super) fn valid_singbox_acme_certificate_provider(
         .get("email")
         .and_then(Value::as_str)
         .is_some_and(|email| !email.is_empty());
-    let zero_ssl_credentials_valid = provider != Some("zerossl")
-        || has_external_account_key
-        || has_account_key
-        || has_email;
+    let zero_ssl_credentials_valid =
+        provider != Some("zerossl") || has_external_account_key || has_account_key || has_email;
 
     has_only_keys(value, &allowed)
         && value.get("type").and_then(Value::as_str) == Some("acme")
@@ -16301,10 +16317,7 @@ pub(super) fn valid_singbox_acme_certificate_provider(
             .iter()
             .all(|key| {
                 value.get(*key).is_none_or(|port| {
-                    port.is_null()
-                        || port
-                            .as_u64()
-                            .is_some_and(|port| port <= u16::MAX as u64)
+                    port.is_null() || port.as_u64().is_some_and(|port| port <= u16::MAX as u64)
                 })
             })
         && provider_valid
@@ -17663,11 +17676,17 @@ mod singbox_tls_schema_tests {
             "http_clients":[{"tag":"client","engine":"go","netns":"ns"}],
             "services":[{"type":"resolved","tag":"resolved","netns":"ns"}]
         });
-        assert!(valid_singbox_dns_profile_references(&namespace_references, v14));
+        assert!(valid_singbox_dns_profile_references(
+            &namespace_references,
+            v14
+        ));
         let missing_ntp_namespace = serde_json::json!({
             "ntp":{"server":"time.fixture.invalid","netns":"missing"}
         });
-        assert!(!valid_singbox_dns_profile_references(&missing_ntp_namespace, v14));
+        assert!(!valid_singbox_dns_profile_references(
+            &missing_ntp_namespace,
+            v14
+        ));
         let missing_http_client_namespace = serde_json::json!({
             "http_clients":[{"tag":"client","engine":"go","netns":"missing"}]
         });
@@ -17699,11 +17718,17 @@ mod singbox_tls_schema_tests {
                 "domain_resolver":{"server":"local-dns"},"netns":"ns"
             }]
         });
-        assert!(valid_singbox_dns_profile_references(&root_dialer_references, v14));
+        assert!(valid_singbox_dns_profile_references(
+            &root_dialer_references,
+            v14
+        ));
         let missing_ntp_detour = serde_json::json!({
             "ntp":{"server":"time.fixture.invalid","detour":"missing"}
         });
-        assert!(!valid_singbox_dns_profile_references(&missing_ntp_detour, v14));
+        assert!(!valid_singbox_dns_profile_references(
+            &missing_ntp_detour,
+            v14
+        ));
         let missing_http_client_detour = serde_json::json!({
             "http_clients":[{"tag":"client","engine":"go","detour":"missing"}]
         });
@@ -17722,7 +17747,10 @@ mod singbox_tls_schema_tests {
         let missing_dns_namespace = serde_json::json!({
             "dns":{"servers":[{"type":"local","tag":"dns","netns":"missing"}]}
         });
-        assert!(!valid_singbox_dns_profile_references(&missing_dns_namespace, v14));
+        assert!(!valid_singbox_dns_profile_references(
+            &missing_dns_namespace,
+            v14
+        ));
         let missing_dns_domain_resolver = serde_json::json!({
             "dns":{"servers":[{
                 "type":"local","tag":"dns",
@@ -17740,7 +17768,10 @@ mod singbox_tls_schema_tests {
                 {"type":"local","tag":"dns-b","domain_resolver":{"server":"dns-a"}}
             ]}
         });
-        assert!(!valid_singbox_dns_profile_references(&dns_domain_resolver_cycle, v14));
+        assert!(!valid_singbox_dns_profile_references(
+            &dns_domain_resolver_cycle,
+            v14
+        ));
         let dns_domain_resolver_chain = serde_json::json!({
             "dns":{"servers":[
                 {"type":"local","tag":"dns-a","domain_resolver":{"server":"dns-b"}},
@@ -17748,12 +17779,18 @@ mod singbox_tls_schema_tests {
                 {"type":"local","tag":"dns-c","domain_resolver":{"server":"dns-a"}}
             ]}
         });
-        assert!(valid_singbox_dns_profile_references(&dns_domain_resolver_chain, v14));
+        assert!(valid_singbox_dns_profile_references(
+            &dns_domain_resolver_chain,
+            v14
+        ));
         let service_listener_detour = serde_json::json!({
             "inbounds":[{"type":"http","tag":"listener"}],
             "services":[{"type":"resolved","tag":"resolved","detour":"listener"}]
         });
-        assert!(valid_singbox_dns_profile_references(&service_listener_detour, v14));
+        assert!(valid_singbox_dns_profile_references(
+            &service_listener_detour,
+            v14
+        ));
         let missing_service_listener_detour = serde_json::json!({
             "services":[{"type":"resolved","tag":"resolved","detour":"missing"}]
         });
@@ -17846,7 +17883,10 @@ mod singbox_tls_schema_tests {
                 }]
             }]
         });
-        assert!(valid_singbox_dns_profile_references(&derp_mesh_references, v14));
+        assert!(valid_singbox_dns_profile_references(
+            &derp_mesh_references,
+            v14
+        ));
         let missing_derp_mesh_detour = serde_json::json!({
             "services":[{
                 "type":"derp","tag":"derp",
@@ -17990,7 +18030,10 @@ mod singbox_tls_schema_tests {
                 "servers":{"/server":"ssm-server"}
             }]
         });
-        assert!(valid_singbox_dns_profile_references(&ssm_api_inbound_reference, v14));
+        assert!(valid_singbox_dns_profile_references(
+            &ssm_api_inbound_reference,
+            v14
+        ));
 
         let ssm_api_user_inbound_reference = serde_json::json!({
             "inbounds":[{
@@ -18002,7 +18045,10 @@ mod singbox_tls_schema_tests {
                 "servers":{"/server":"ssm-server"}
             }]
         });
-        assert!(valid_singbox_dns_profile_references(&ssm_api_user_inbound_reference, v14));
+        assert!(valid_singbox_dns_profile_references(
+            &ssm_api_user_inbound_reference,
+            v14
+        ));
         let ssm_api_unmanaged_inbound = serde_json::json!({
             "inbounds":[{"type":"shadowsocks","tag":"ssm-server"}],
             "services":[{
@@ -18010,7 +18056,10 @@ mod singbox_tls_schema_tests {
                 "servers":{"/server":"ssm-server"}
             }]
         });
-        assert!(!valid_singbox_dns_profile_references(&ssm_api_unmanaged_inbound, v14));
+        assert!(!valid_singbox_dns_profile_references(
+            &ssm_api_unmanaged_inbound,
+            v14
+        ));
         let ssm_api_wrong_inbound_type = serde_json::json!({
             "inbounds":[{"type":"http","tag":"ssm-server"}],
             "services":[{
@@ -18028,7 +18077,10 @@ mod singbox_tls_schema_tests {
                 "servers":{"/server":"missing"}
             }]
         });
-        assert!(!valid_singbox_dns_profile_references(&ssm_api_missing_inbound, v14));
+        assert!(!valid_singbox_dns_profile_references(
+            &ssm_api_missing_inbound,
+            v14
+        ));
 
         let ikev2 = serde_json::json!({
             "dns":{"servers":[{"type":"ikev2","tag":"dns","endpoint":"ike-client"}]},
@@ -18089,7 +18141,10 @@ mod singbox_tls_schema_tests {
                 "dashboard":{"enabled":true,"http_client":"dashboard-client"}
             }]
         });
-        assert!(valid_singbox_dns_profile_references(&api_dashboard_http_client, v14));
+        assert!(valid_singbox_dns_profile_references(
+            &api_dashboard_http_client,
+            v14
+        ));
         let missing_api_dashboard_http_client = serde_json::json!({
             "services":[{
                 "type":"api","tag":"api-service",
@@ -18111,7 +18166,10 @@ mod singbox_tls_schema_tests {
                 }
             }]
         });
-        assert!(valid_singbox_dns_profile_references(&derp_verify_http_client, v14));
+        assert!(valid_singbox_dns_profile_references(
+            &derp_verify_http_client,
+            v14
+        ));
         let missing_derp_verify_http_client = serde_json::json!({
             "services":[{
                 "type":"derp","tag":"derp-service",

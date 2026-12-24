@@ -3880,14 +3880,20 @@ mod tests {
         #[cfg(all(feature = "sing-box-1-14", feature = "sing-box-1-15"))]
         {
             let beta_only_derp = r#"{"outbounds":[],"services":[{"type":"derp","config_path":"derp-fixture.json","tls":{"enabled":true,"certificate":["synthetic-derp-certificate"],"key":["synthetic-derp-private-key"]},"stun":3478,"verify_client_inbound":"http-in","verify_client_key":"synthetic-key"}]}"#;
-            assert!(parse_profile_detailed_with_singbox_version(
-                beta_only_derp,
-                SingBoxVersion::V1_15_0Beta4
-            ).is_ok());
-            assert!(parse_profile_detailed_with_singbox_version(
-                beta_only_derp,
-                SingBoxVersion::V1_14_10
-            ).is_err());
+            assert!(
+                parse_profile_detailed_with_singbox_version(
+                    beta_only_derp,
+                    SingBoxVersion::V1_15_0Beta4
+                )
+                .is_ok()
+            );
+            assert!(
+                parse_profile_detailed_with_singbox_version(
+                    beta_only_derp,
+                    SingBoxVersion::V1_14_10
+                )
+                .is_err()
+            );
         }
 
         for malformed in [
