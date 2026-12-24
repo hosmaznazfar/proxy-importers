@@ -3703,6 +3703,674 @@ pub(super) fn valid_singbox_sstp_server_endpoint(
         && wins_valid
 }
 
+
+fn valid_singbox_masque_http_token(value: &str) -> bool {
+    !value.is_empty()
+        && value.chars().all(|character| {
+            character.is_ascii_alphanumeric()
+                || matches!(
+                    character,
+                    '!' | '#' | '$' | '%' | '&' | '\'' | '*' | '+' | '-' | '.' | '^' | '_'
+                        | '|' | '~'
+                )
+                || character == char::from(96)
+        })
+}
+
+fn valid_singbox_masque_headers(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| {
+        value.is_null()
+            || value.as_object().is_some_and(|headers| {
+                headers.iter().all(|(name, value)| {
+                    valid_singbox_masque_http_token(name)
+                        && match value {
+                            Value::String(text) => !text
+                                .chars()
+                                .any(|character| matches!(character, '\r' | '\n' | '\0')),
+                            Value::Array(values) => values.iter().all(|value| {
+                                value.as_str().is_some_and(|text| {
+                                    !text.chars().any(|character| {
+                                        matches!(character, '\r' | '\n' | '\0')
+                                    })
+                                })
+                            }),
+                            _ => false,
+                        }
+                })
+            })
+    })
+}
+
+fn valid_singbox_masque_path(value: Option<&Value>) -> bool {
+    let Some(path) = value else {
+        return true;
+    };
+    let Some(path) = path.as_str() else {
+        return path.is_null();
+    };
+    if path.is_empty() {
+        return true;
+    }
+    if !path.starts_with('/')
+        || path
+            .bytes()
+            .any(|character| !(0x21..=0x7e).contains(&character) || character == b'#')
+    {
+        return false;
+    }
+    let bytes = path.as_bytes();
+    let mut index = 0;
+    while index < bytes.len() {
+        if bytes[index] == b'%' {
+            if index + 2 >= bytes.len()
+                || !bytes[index + 1].is_ascii_hexdigit()
+                || !bytes[index + 2].is_ascii_hexdigit()
+            {
+                return false;
+            }
+            index += 3;
+        } else {
+            index += 1;
+        }
+    }
+
+    let mut remaining = path;
+    let mut in_query = false;
+    while let Some(open) = remaining.find('{') {
+        let literal = &remaining[..open];
+        let expression = &remaining[open + 1..];
+        let Some(closing) = expression.find('}') else {
+            return false;
+        };
+        let mut body = &expression[..closing];
+        if body.is_empty() {
+            return false;
+        }
+        let operator = match body.as_bytes()[0] {
+            b'?' | b'&' => {
+                let operator = body.as_bytes()[0];
+                body = &body[1..];
+                operator
+            }
+            b'+' | b'#' | b'.' | b'/' | b';' => return false,
+            _ => 0,
+        };
+        let variables: Vec<&str> = body.split(',').collect();
+        if variables
+            .iter()
+            .any(|variable| variable.is_empty() || variable.contains([':', '*']))
+        {
+            return false;
+        }
+        if !in_query {
+            if literal.contains('?') || operator != 0 {
+                in_query = true;
+            } else if variables.len() != 1 {
+                return false;
+            }
+        }
+        if in_query && operator == 0 {
+            let query_key = literal
+                .rsplit_once(['?', '&'])
+                .map_or(literal, |(_, key)| key);
+            if query_key.len() < 2 || !query_key.ends_with('=') {
+                return false;
+            }
+        }
+        remaining = &expression[closing + 1..];
+    }
+    true
+}
+
+fn valid_singbox_masque_http_transport_fields(
+    value: &Value,
+    http2_allowed: bool,
+    quic_allowed: bool,
+) -> bool {
+    let http2_fields = [
+        "idle_timeout",
+        "keep_alive_period",
+        "stream_receive_window",
+        "connection_receive_window",
+        "max_concurrent_streams",
+    ];
+    let quic_fields = ["initial_packet_size", "disable_path_mtu_discovery"];
+    http2_fields.iter().all(|key| {
+        value.get(*key).is_none_or(|field| {
+            http2_allowed
+                && match *key {
+                    "idle_timeout" | "keep_alive_period" => valid_go_duration(Some(field)),
+                    "stream_receive_window" | "connection_receive_window" => {
+                        valid_singbox_memory_bytes(field)
+                    }
+                    "max_concurrent_streams" => field.is_null() || field.as_i64().is_some(),
+                    _ => false,
+                }
+        })
+    }) && quic_fields.iter().all(|key| {
+        value.get(*key).is_none_or(|field| {
+            quic_allowed
+                && match *key {
+                    "initial_packet_size" => field.is_null() || field.as_i64().is_some(),
+                    "disable_path_mtu_discovery" => optional_bool(Some(field)),
+                    _ => false,
+                }
+        })
+    })
+}
+
+fn singbox_masque_client_version(value: Option<&Value>) -> Option<i64> {
+    match value {
+        None | Some(Value::Null) => Some(0),
+        Some(Value::Number(number)) => number.as_i64().filter(|version| (0..=3).contains(version)),
+        _ => None,
+    }
+}
+
+fn singbox_masque_server_versions(value: Option<&Value>) -> Option<Vec<i64>> {
+    let versions = match value {
+        None | Some(Value::Null) => Vec::new(),
+        Some(Value::Number(number)) => vec![number.as_i64()?],
+        Some(Value::Array(values)) => values
+            .iter()
+            .map(|value| value.as_i64())
+            .collect::<Option<Vec<_>>>()?,
+        _ => return None,
+    };
+    if versions.is_empty() {
+        Some(vec![1, 2, 3])
+    } else if versions.iter().all(|version| (1..=3).contains(version)) {
+        Some(versions)
+    } else {
+        None
+    }
+}
+
+fn valid_singbox_masque_common(value: &Value) -> bool {
+    optional_bool(value.get("system"))
+        && optional_string(value.get("name"))
+        && value.get("mtu").is_none_or(|mtu| {
+            mtu.is_null() || mtu.as_u64().is_some_and(|mtu| mtu <= u32::MAX as u64)
+        })
+        && value.get("udp_mapping").is_none_or(|mapping| {
+            mapping.is_null()
+                || mapping.as_str().is_some_and(|mapping| {
+                    [
+                        "",
+                        "endpoint_independent",
+                        "address_dependent",
+                        "address_and_port_dependent",
+                    ]
+                    .contains(&mapping)
+                })
+        })
+        && value.get("udp_filtering").is_none_or(|filtering| {
+            filtering.is_null()
+                || filtering.as_str().is_some_and(|filtering| {
+                    [
+                        "",
+                        "endpoint_independent",
+                        "address_dependent",
+                        "address_and_port_dependent",
+                    ]
+                    .contains(&filtering)
+                })
+        })
+        && value.get("udp_nat_max").is_none_or(|maximum| {
+            maximum.is_null()
+                || maximum
+                    .as_u64()
+                    .is_some_and(|maximum| maximum <= u32::MAX as u64)
+        })
+}
+
+fn singbox_masque_prefixes_overlap(
+    left: (std::net::IpAddr, u8),
+    right: (std::net::IpAddr, u8),
+) -> bool {
+    singbox_prefix_contains(left, right) || singbox_prefix_contains(right, left)
+}
+
+fn singbox_masque_prefix_has_usable_addresses(
+    prefix: (std::net::IpAddr, u8),
+    reserved_address: std::net::IpAddr,
+) -> bool {
+    let (address, bits) = prefix;
+    match address {
+        std::net::IpAddr::V4(address) => {
+            let mask = if bits == 0 {
+                0
+            } else {
+                u32::MAX << (32 - bits)
+            };
+            let network = u32::from(address) & mask;
+            let last = network | !mask;
+            let mut excluded = vec![u32::from(reserved_address_v4(reserved_address)), network, last];
+            excluded.sort_unstable();
+            excluded.dedup();
+            let total = 1_u64 << (32 - bits);
+            total > excluded.len() as u64
+        }
+        std::net::IpAddr::V6(address) => {
+            let mask = if bits == 0 {
+                0
+            } else {
+                u128::MAX << (128 - bits)
+            };
+            let network = u128::from(address) & mask;
+            let mut excluded = vec![u128::from(reserved_address_v6(reserved_address)), network];
+            excluded.sort_unstable();
+            excluded.dedup();
+            if bits == 0 {
+                true
+            } else {
+                (1_u128 << (128 - bits)) > excluded.len() as u128
+            }
+        }
+    }
+}
+
+fn reserved_address_v4(address: std::net::IpAddr) -> std::net::Ipv4Addr {
+    match address {
+        std::net::IpAddr::V4(address) => address,
+        std::net::IpAddr::V6(address) => address.to_ipv4().unwrap_or(std::net::Ipv4Addr::UNSPECIFIED),
+    }
+}
+
+fn reserved_address_v6(address: std::net::IpAddr) -> std::net::Ipv6Addr {
+    match address {
+        std::net::IpAddr::V6(address) => address,
+        std::net::IpAddr::V4(address) => address.to_ipv6_mapped(),
+    }
+}
+
+fn singbox_masque_user_prefix_has_usable_addresses(
+    user_prefix: (std::net::IpAddr, u8),
+    server_prefix: (std::net::IpAddr, u8),
+) -> bool {
+    let (user_address, user_bits) = user_prefix;
+    let (server_address, server_bits) = server_prefix;
+    if user_address.is_ipv4() != server_address.is_ipv4() || server_bits > user_bits {
+        return false;
+    }
+    match (user_address, server_address) {
+        (std::net::IpAddr::V4(user), std::net::IpAddr::V4(server)) => {
+            let server_mask = if server_bits == 0 {
+                0
+            } else {
+                u32::MAX << (32 - server_bits)
+            };
+            let user_mask = if user_bits == 0 {
+                0
+            } else {
+                u32::MAX << (32 - user_bits)
+            };
+            let server_network = u32::from(server) & server_mask;
+            if u32::from(user) & server_mask != server_network
+                || u32::from(user) & user_mask != u32::from(user)
+            {
+                return false;
+            }
+            let server_last = server_network | !server_mask;
+            let mut excluded = vec![u32::from(server), server_network, server_last];
+            excluded.retain(|address| u32::from(user) & user_mask == *address & user_mask);
+            excluded.sort_unstable();
+            excluded.dedup();
+            (1_u64 << (32 - user_bits)) > excluded.len() as u64
+        }
+        (std::net::IpAddr::V6(user), std::net::IpAddr::V6(server)) => {
+            let server_mask = if server_bits == 0 {
+                0
+            } else {
+                u128::MAX << (128 - server_bits)
+            };
+            let user_mask = if user_bits == 0 {
+                0
+            } else {
+                u128::MAX << (128 - user_bits)
+            };
+            let server_network = u128::from(server) & server_mask;
+            if u128::from(user) & server_mask != server_network
+                || u128::from(user) & user_mask != u128::from(user)
+            {
+                return false;
+            }
+            let mut excluded = vec![u128::from(server), server_network];
+            excluded.retain(|address| u128::from(user) & user_mask == *address & user_mask);
+            excluded.sort_unstable();
+            excluded.dedup();
+            if user_bits == 0 {
+                true
+            } else {
+                (1_u128 << (128 - user_bits)) > excluded.len() as u128
+            }
+        }
+        _ => false,
+    }
+}
+
+fn valid_singbox_masque_server_addresses(
+    value: Option<&Value>,
+) -> Option<Vec<(std::net::IpAddr, u8)>> {
+    let addresses = singbox_listable_prefix_parts(value)?;
+    if addresses.is_empty() || addresses.len() > 2 {
+        return None;
+    }
+    let mut has_ipv4 = false;
+    let mut has_ipv6 = false;
+    for prefix in &addresses {
+        if !singbox_masque_prefix_has_usable_addresses(*prefix, prefix.0) {
+            return None;
+        }
+        if prefix.0.is_ipv4() {
+            if has_ipv4 {
+                return None;
+            }
+            has_ipv4 = true;
+        } else {
+            if has_ipv6 {
+                return None;
+            }
+            has_ipv6 = true;
+        }
+    }
+    Some(addresses)
+}
+
+fn valid_singbox_masque_server_users(
+    value: Option<&Value>,
+    addresses: &[(std::net::IpAddr, u8)],
+) -> bool {
+    let Some(users) = value else {
+        return true;
+    };
+    if users.is_null() {
+        return true;
+    }
+    let Some(users) = users.as_array() else {
+        return false;
+    };
+    let mut address_pools: Vec<(String, Vec<(std::net::IpAddr, u8)>)> = Vec::new();
+    let mut assigned_prefixes: Vec<(String, (std::net::IpAddr, u8))> = Vec::new();
+    let mut allowed_routes: Vec<(String, Vec<(std::net::IpAddr, u8)>)> = Vec::new();
+    let mut all_allowed_routes: Vec<(String, (std::net::IpAddr, u8))> = Vec::new();
+
+    for user in users {
+        if !has_only_keys(user, &["username", "password", "address", "allowed_routes"])
+            || user.get("username").and_then(Value::as_str).is_none()
+            || user.get("password").and_then(Value::as_str).is_none()
+        {
+            return false;
+        }
+        let username = user.get("username").and_then(Value::as_str).unwrap_or("");
+        let user_addresses = match singbox_listable_prefix_parts(user.get("address")) {
+            Some(addresses) => addresses,
+            None => return false,
+        };
+        if !user_addresses.is_empty() {
+            if username.is_empty() {
+                return false;
+            }
+            if let Some((_, previous)) = address_pools
+                .iter()
+                .find(|(previous_username, _)| previous_username == username)
+            {
+                if previous != &user_addresses {
+                    return false;
+                }
+            } else {
+                for prefix in &user_addresses {
+                    if !singbox_prefix_is_network(prefix.0, prefix.1)
+                        || !addresses.iter().any(|server_prefix| {
+                            singbox_prefix_contains(*server_prefix, *prefix)
+                                && singbox_masque_user_prefix_has_usable_addresses(
+                                    *prefix,
+                                    *server_prefix,
+                                )
+                        })
+                        || assigned_prefixes.iter().any(|(_, previous)| {
+                            singbox_masque_prefixes_overlap(*previous, *prefix)
+                        })
+                    {
+                        return false;
+                    }
+                    assigned_prefixes.push((username.to_owned(), *prefix));
+                }
+                address_pools.push((username.to_owned(), user_addresses));
+            }
+        }
+
+        let user_routes = match singbox_listable_prefix_parts(user.get("allowed_routes")) {
+            Some(routes) => routes,
+            None => return false,
+        };
+        if !user_routes.is_empty() {
+            if username.is_empty() {
+                return false;
+            }
+            if let Some((_, previous)) = allowed_routes
+                .iter()
+                .find(|(previous_username, _)| previous_username == username)
+            {
+                if previous != &user_routes {
+                    return false;
+                }
+            } else {
+                for route in &user_routes {
+                    if !singbox_prefix_is_network(route.0, route.1)
+                        || addresses
+                            .iter()
+                            .any(|address| singbox_prefix_contains(*address, *route))
+                        || all_allowed_routes.iter().any(|(_, previous)| {
+                            singbox_masque_prefixes_overlap(*previous, *route)
+                        })
+                    {
+                        return false;
+                    }
+                    all_allowed_routes.push((username.to_owned(), *route));
+                }
+                allowed_routes.push((username.to_owned(), user_routes));
+            }
+        }
+    }
+    true
+}
+
+pub(super) fn valid_singbox_masque_client_endpoint(
+    value: &Value,
+    version: SingBoxVersion,
+) -> bool {
+    if version != SingBoxVersion::V1_15_0Beta4 {
+        return false;
+    }
+    let mut allowed = vec![
+        "type",
+        "tag",
+        "server",
+        "server_port",
+        "username",
+        "password",
+        "tls",
+        "protocol",
+        "path",
+        "headers",
+        "version",
+        "disable_version_fallback",
+        "http2_connect_mode",
+        "disable_capsule_context_id",
+        "address",
+        "advertise_routes",
+        "udp_timeout",
+        "on_demand",
+        "connection_rotation_interval",
+        "idle_timeout",
+        "keep_alive_period",
+        "stream_receive_window",
+        "connection_receive_window",
+        "max_concurrent_streams",
+        "initial_packet_size",
+        "disable_path_mtu_discovery",
+        "system",
+        "name",
+        "mtu",
+        "udp_mapping",
+        "udp_filtering",
+        "udp_nat_max",
+    ];
+    allowed.extend_from_slice(SINGBOX_OUTBOUND_DIALER_FIELDS);
+    let Some(version_number) = singbox_masque_client_version(value.get("version")) else {
+        return false;
+    };
+    let resolved_version = if version_number == 0 { 3 } else { version_number };
+    let tls_enabled = value
+        .get("tls")
+        .and_then(|tls| tls.get("enabled"))
+        .and_then(Value::as_bool)
+        == Some(true);
+    has_only_keys(value, &allowed)
+        && value.get("type").and_then(Value::as_str) == Some("masque-client")
+        && value.get("tag").is_none_or(Value::is_string)
+        && value
+            .get("server")
+            .and_then(Value::as_str)
+            .is_some_and(valid_singbox_server)
+        && value
+            .get("server_port")
+            .and_then(Value::as_u64)
+            .is_some_and(|port| (1..=u16::MAX as u64).contains(&port))
+        && optional_string(value.get("username"))
+        && optional_string(value.get("password"))
+        && value.get("protocol").is_none_or(|protocol| {
+            protocol.is_null()
+                || protocol
+                    .as_str()
+                    .is_some_and(|protocol| protocol.is_empty() || valid_singbox_masque_http_token(protocol))
+        })
+        && valid_singbox_masque_path(value.get("path"))
+        && valid_singbox_masque_headers(value.get("headers"))
+        && optional_bool(value.get("disable_version_fallback"))
+        && valid_singbox_tls_enum(value.get("http2_connect_mode"), &["", "extended", "plain"])
+        && optional_bool(value.get("disable_capsule_context_id"))
+        && valid_singbox_listable_prefix_values(value.get("address"))
+        && valid_singbox_listable_prefix_values(value.get("advertise_routes"))
+        && value.get("udp_timeout").is_none_or(|timeout| {
+            timeout.is_null() || valid_nonnegative_go_duration(Some(timeout))
+        })
+        && optional_bool(value.get("on_demand"))
+        && valid_go_duration(value.get("connection_rotation_interval"))
+        && valid_singbox_masque_http_transport_fields(
+            value,
+            resolved_version >= 2,
+            resolved_version == 3,
+        )
+        && (resolved_version != 1 || value.get("connection_rotation_interval").is_none())
+        && (resolved_version != 3 || tls_enabled)
+        && valid_singbox_outbound_tls(value.get("tls"), version)
+        && valid_singbox_masque_common(value)
+        && valid_singbox_dial_fields_for_version(value, version)
+        && valid_singbox_versioned_bind_addresses(value, version)
+}
+
+pub(super) fn valid_singbox_masque_server_endpoint(
+    value: &Value,
+    version: SingBoxVersion,
+) -> bool {
+    if version != SingBoxVersion::V1_15_0Beta4 {
+        return false;
+    }
+    let allowed = [
+        "type",
+        "tag",
+        "listen",
+        "listen_port",
+        "bind_interface",
+        "routing_mark",
+        "reuse_addr",
+        "netns",
+        "disable_tcp_keep_alive",
+        "tcp_keep_alive",
+        "tcp_keep_alive_interval",
+        "tcp_fast_open",
+        "tcp_multi_path",
+        "udp_fragment",
+        "udp_timeout",
+        "detour",
+        "proxy_protocol",
+        "proxy_protocol_accept_no_header",
+        "sniff",
+        "sniff_override_destination",
+        "sniff_timeout",
+        "domain_strategy",
+        "udp_disable_domain_unmapping",
+        "version",
+        "users",
+        "tls",
+        "path",
+        "address",
+        "advertise_routes",
+        "idle_timeout",
+        "keep_alive_period",
+        "stream_receive_window",
+        "connection_receive_window",
+        "max_concurrent_streams",
+        "initial_packet_size",
+        "disable_path_mtu_discovery",
+        "system",
+        "name",
+        "mtu",
+        "udp_mapping",
+        "udp_filtering",
+        "udp_nat_max",
+    ];
+    let Some(versions) = singbox_masque_server_versions(value.get("version")) else {
+        return false;
+    };
+    let has_http2 = versions.iter().any(|version| matches!(*version, 2 | 3));
+    let has_http3 = versions.contains(&3);
+    let tls = value.get("tls");
+    let tls_enabled = tls
+        .and_then(|tls| tls.get("enabled"))
+        .and_then(Value::as_bool)
+        == Some(true);
+    let tls_has_certificate = tls.is_some_and(|tls| {
+        singbox_tls_list_has_values(tls.get("certificate"))
+            || tls
+                .get("certificate_path")
+                .and_then(Value::as_str)
+                .is_some_and(|path| !path.is_empty())
+    });
+    let tls_has_key = tls.is_some_and(|tls| {
+        singbox_tls_list_has_values(tls.get("key"))
+            || tls
+                .get("key_path")
+                .and_then(Value::as_str)
+                .is_some_and(|path| !path.is_empty())
+    });
+    let tls_has_provider = tls
+        .and_then(|tls| tls.get("certificate_provider"))
+        .is_some_and(|provider| !provider.is_null());
+    let tls_has_acme = tls
+        .and_then(|tls| tls.get("acme"))
+        .is_some_and(|acme| !acme.is_null());
+    let Some(addresses) = valid_singbox_masque_server_addresses(value.get("address")) else {
+        return false;
+    };
+    has_only_keys(value, &allowed)
+        && value.get("type").and_then(Value::as_str) == Some("masque-server")
+        && value.get("tag").is_none_or(Value::is_string)
+        && valid_singbox_listen_options(value)
+        && valid_singbox_masque_path(value.get("path"))
+        && valid_singbox_masque_server_users(value.get("users"), &addresses)
+        && valid_singbox_listable_prefix_values(value.get("advertise_routes"))
+        && valid_singbox_masque_http_transport_fields(value, has_http2, has_http3)
+        && (!has_http3 || tls_enabled)
+        && valid_singbox_inbound_tls_container(tls, version)
+        && (!tls_enabled
+            || (((tls_has_certificate && tls_has_key) || tls_has_provider || tls_has_acme)
+                && !(tls_has_certificate != tls_has_key)))
+        && valid_singbox_masque_common(value)
+}
+
 pub(super) fn valid_singbox_openconnect_endpoint(value: &Value, version: SingBoxVersion) -> bool {
     let mut allowed = vec![
         "type",
