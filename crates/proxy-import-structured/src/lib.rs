@@ -4209,7 +4209,7 @@ mod tests {
                     "tag": "origin-ca-fixture",
                     "domain": ["example.invalid", "*.edge.example.invalid"],
                     "data_directory": "$HOME/.local/share/proxyctl/origin-ca",
-                    "api_token": "synthetic-api-token",
+                    "origin_ca_key": "synthetic-origin-ca-key",
                     "request_type": "origin-ecc",
                     "requested_validity": 730,
                     "http_client": {
