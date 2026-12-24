@@ -17792,6 +17792,25 @@ mod singbox_tls_schema_tests {
             &missing_hysteria_realm_stun_resolver,
             v14
         ));
+
+        let valid_hysteria_realm_stun_resolver = serde_json::json!({
+            "outbounds":[{"type":"direct","tag":"direct-out"}],
+            "dns":{"servers":[{"type":"local","tag":"dns"}]},
+            "inbounds":[{
+                "type":"hysteria2","tag":"hysteria-in",
+                "realm":{
+                    "server_url":"https://realm.fixture.invalid/",
+                    "realm_id":"fixture",
+                    "stun_servers":["stun.fixture.invalid:3478"],
+                    "stun_domain_resolver":{"server":"dns"},
+                    "http_client":{"engine":"go","detour":"direct-out"}
+                }
+            }]
+        });
+        assert!(valid_singbox_dns_profile_references(
+            &valid_hysteria_realm_stun_resolver,
+            v14
+        ));
         let missing_ntp_domain_resolver = serde_json::json!({
             "ntp":{
                 "server":"time.fixture.invalid",
