@@ -8632,17 +8632,16 @@ fn valid_singbox_hysteria_server(value: &Value, has_ports: bool) -> bool {
         .get("server")
         .and_then(Value::as_str)
         .is_some_and(valid_singbox_server)
-        && value.get("server_port").is_none_or(|port| {
-            port.is_null()
-                || port.as_u64().is_some_and(|port| {
-                    port <= u16::MAX as u64 && (has_ports || port > 0)
-                })
-        })
-        && (has_ports
-            || value
+        && if has_ports {
+            value
+                .get("server_port")
+                .is_none_or(|port| port.is_null() || port.as_u64() == Some(0))
+        } else {
+            value
                 .get("server_port")
                 .and_then(Value::as_u64)
-                .is_some_and(|port| port > 0 && port <= u16::MAX as u64))
+                .is_some_and(|port| port > 0 && port <= u16::MAX as u64)
+        }
 }
 
 fn singbox_network_bytes_compat_bps(value: Option<&Value>) -> Option<u64> {
@@ -16845,6 +16844,7 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,"up_mbps":1,"down_mbps":1,"auth":"not-base64","tls":{"enabled":true}}),
             serde_json::json!({"type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,"up_mbps":1,"down_mbps":1,"auth":"c2VjcmV0","auth_str":"override","tls":{"enabled":true}}),
             serde_json::json!({"type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,"up_mbps":1,"down_mbps":1,"hop_interval":"5s","tls":{"enabled":true}}),
+            serde_json::json!({"type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,"server_ports":["2000:3000"],"hop_interval":"5s","up_mbps":1,"down_mbps":1,"tls":{"enabled":true}}),
             serde_json::json!({"type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,"server_ports":["2000:3000"],"hop_interval":"4s","up_mbps":1,"down_mbps":1,"tls":{"enabled":true}}),
             serde_json::json!({"type":"hysteria","server":"hysteria.fixture.invalid","server_port":0,"server_ports":["bad-range"],"up_mbps":1,"down_mbps":1,"tls":{"enabled":true}}),
             serde_json::json!({"type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,"up_mbps":1,"down_mbps":1,"recv_window":1048576,"tls":{"enabled":true}}),
@@ -16927,6 +16927,7 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"hysteria2","server":"hysteria2.fixture.invalid","server_port":443,"tls":{"enabled":true},"obfs":{"type":"gecko","password":"secret","max_packet_size":2049}}),
             serde_json::json!({"type":"hysteria2","server":"hysteria2.fixture.invalid","server_port":443,"tls":{"enabled":true},"obfs":{"type":"gecko","password":"secret","min_packet_size":-1}}),
             serde_json::json!({"type":"hysteria2","server":"hysteria2.fixture.invalid","server_port":443,"server_ports":["bad"],"tls":{"enabled":true}}),
+            serde_json::json!({"type":"hysteria2","server":"hysteria2.fixture.invalid","server_port":443,"server_ports":["2000:3000"],"hop_interval":"10s","tls":{"enabled":true}}),
             serde_json::json!({"type":"hysteria2","server":"hysteria2.fixture.invalid","server_port":443,"server_ports":["2000:3000"],"hop_interval":"4s","tls":{"enabled":true}}),
             serde_json::json!({"type":"hysteria2","server":"hysteria2.fixture.invalid","server_port":443,"server_ports":["2000:3000"],"hop_interval":"10s","hop_interval_max":"5s","tls":{"enabled":true}}),
             serde_json::json!({"type":"hysteria2","server":"hysteria2.fixture.invalid","server_port":443,"hop_interval":"5s","tls":{"enabled":true}}),
