@@ -5127,6 +5127,156 @@ mod tests {
         ));
     }
 
+    #[cfg(feature = "sing-box-1-15")]
+    #[test]
+    fn singbox_sstp_client_schema_validates_tls_authentication_and_dial_fields() {
+        let version = SingBoxVersion::V1_15_0Beta4;
+        let base = serde_json::json!({
+            "type": "sstp-client",
+            "server": "vpn.fixture.invalid",
+            "server_port": 443,
+            "tls": {"enabled": true},
+            "username": "synthetic-user",
+            "password": "synthetic-password",
+            "auth_methods": ["mschapv2"],
+            "mppe": true,
+            "on_demand": true
+        });
+        assert!(sing_box::valid_singbox_sstp_client_endpoint(&base, version));
+        assert!(!sing_box::valid_singbox_sstp_client_endpoint(
+            &base,
+            SingBoxVersion::V1_14_10
+        ));
+
+        let eap_tls = serde_json::json!({
+            "type": "sstp-client",
+            "server": "vpn.fixture.invalid",
+            "tls": {"enabled": true},
+            "auth_methods": ["eap-tls"],
+            "eap_tls": {
+                "server_name": "eap.fixture.invalid",
+                "certificate": ["synthetic-ca"],
+                "client_certificate": ["synthetic-client-cert"],
+                "client_key": ["synthetic-client-key"]
+            }
+        });
+        assert!(sing_box::valid_singbox_sstp_client_endpoint(&eap_tls, version));
+
+        let mut mismatched_credentials = base.clone();
+        mismatched_credentials.as_object_mut().unwrap().remove("password");
+        assert!(!sing_box::valid_singbox_sstp_client_endpoint(
+            &mismatched_credentials,
+            version
+        ));
+        let mut missing_eap_material = eap_tls.clone();
+        missing_eap_material["eap_tls"].as_object_mut().unwrap().remove("client_key");
+        assert!(!sing_box::valid_singbox_sstp_client_endpoint(
+            &missing_eap_material,
+            version
+        ));
+        let mut tls_disabled = base.clone();
+        tls_disabled["tls"]["enabled"] = serde_json::json!(false);
+        assert!(!sing_box::valid_singbox_sstp_client_endpoint(
+            &tls_disabled,
+            version
+        ));
+        let mut invalid_auth_method = base.clone();
+        invalid_auth_method["auth_methods"] = serde_json::json!(["unknown-auth"]);
+        assert!(!sing_box::valid_singbox_sstp_client_endpoint(
+            &invalid_auth_method,
+            version
+        ));
+        let mut invalid_nat = base.clone();
+        invalid_nat["udp_mapping"] = serde_json::json!("symmetric");
+        assert!(!sing_box::valid_singbox_sstp_client_endpoint(
+            &invalid_nat,
+            version
+        ));
+        let mut unknown = base.clone();
+        unknown["invented_option"] = serde_json::json!(true);
+        assert!(!sing_box::valid_singbox_sstp_client_endpoint(
+            &unknown,
+            version
+        ));
+    }
+
+    #[cfg(feature = "sing-box-1-15")]
+    #[test]
+    fn singbox_sstp_server_schema_validates_tls_users_and_network_options() {
+        let version = SingBoxVersion::V1_15_0Beta4;
+        let base = serde_json::json!({
+            "type": "sstp-server",
+            "listen": "127.0.0.1",
+            "listen_port": 8443,
+            "tls": {
+                "enabled": true,
+                "certificate": ["synthetic-server-cert"],
+                "key": ["synthetic-server-key"]
+            },
+            "address": ["10.8.0.1/24", "fd08::1/64"],
+            "users": [{
+                "username": "synthetic-user",
+                "password": "synthetic-password",
+                "address": ["10.8.0.2/32"]
+            }],
+            "auth_methods": ["mschapv2"],
+            "mppe": true,
+            "advertise_routes": ["198.51.100.0/24"],
+            "dns": ["192.0.2.53", "2001:db8::53"],
+            "search_domains": ["corp.example"],
+            "wins": ["192.0.2.10"],
+            "eap_tls": {"client_certificate_path": ["synthetic-client-ca.pem"]}
+        });
+        assert!(sing_box::valid_singbox_sstp_server_endpoint(&base, version));
+        assert!(!sing_box::valid_singbox_sstp_server_endpoint(
+            &base,
+            SingBoxVersion::V1_14_10
+        ));
+
+        let mut missing_tls = base.clone();
+        missing_tls.as_object_mut().unwrap().remove("tls");
+        assert!(!sing_box::valid_singbox_sstp_server_endpoint(
+            &missing_tls,
+            version
+        ));
+        let mut invalid_pool = base.clone();
+        invalid_pool["users"][0]["address"] = serde_json::json!(["10.9.0.2/32"]);
+        assert!(!sing_box::valid_singbox_sstp_server_endpoint(
+            &invalid_pool,
+            version
+        ));
+        let mut duplicate_users = base.clone();
+        duplicate_users["users"][1] = duplicate_users["users"][0].clone();
+        assert!(!sing_box::valid_singbox_sstp_server_endpoint(
+            &duplicate_users,
+            version
+        ));
+        let mut invalid_dns = base.clone();
+        invalid_dns["dns"] = serde_json::json!(["0.0.0.0"]);
+        assert!(!sing_box::valid_singbox_sstp_server_endpoint(
+            &invalid_dns,
+            version
+        ));
+        let mut invalid_wins = base.clone();
+        invalid_wins["wins"] = serde_json::json!(["2001:db8::10"]);
+        assert!(!sing_box::valid_singbox_sstp_server_endpoint(
+            &invalid_wins,
+            version
+        ));
+        let mut invalid_eap_tls = base.clone();
+        invalid_eap_tls["eap_tls"] = serde_json::json!({});
+        assert!(!sing_box::valid_singbox_sstp_server_endpoint(
+            &invalid_eap_tls,
+            version
+        ));
+        let mut unknown = base.clone();
+        unknown["device_mode"] = serde_json::json!("invented");
+        assert!(!sing_box::valid_singbox_sstp_server_endpoint(
+            &unknown,
+            version
+        ));
+    }
+
     #[cfg(all(feature = "sing-box-1-14", feature = "sing-box-1-15"))]
     #[test]
     fn singbox_bind_address_schema_is_versioned() {
