@@ -5,7 +5,7 @@
 **Companion plan:** [IMPORTER_COVERAGE_PLAN.md](IMPORTER_COVERAGE_PLAN.md)  
 **Purpose:** Separate source-runtime capabilities, importer parser behavior, normalized-model preservation, and destination-core compatibility. This is not a blanket compatibility promise.
 
-**Sing-box SB-3 gate (2026-12-24):** the maintainer confirmed focused stable 1.14.11 and prerelease 1.15.0-beta.5 tests, full workspace all-target/all-feature tests, formatting and warning-denied Clippy passed after the final WireGuard fixture correction (dadba4ba). SB-3 is maintainer-verified. SB-4 is active; SB-4.1 registry/envelope source audit and regression implementation are committed (bcc063fb), with maintainer verification pending. Native sing-box binary validation remains in SB-7.
+**Sing-box gate (2026-12-24):** SB-3 is maintainer-verified on stable 1.14.11 and prerelease 1.15.0-beta.5. SB-4.1 registry/envelope, SB-4.2 existing-endpoint differential, and SB-4.3 IKEv2 client/server implementation and source/diff audits are complete; maintainer-local Rust verification is pending. The final IKEv2 audit includes DER-form DN validation and the upstream split-DNS total-length bound. SB-4.4 SSTP, SB-4.5 MASQUE and SB-4.6 endpoint-reference closure remain open. Native sing-box binary validation remains in SB-7.
 
 ## 1. Version and evidence baseline
 
