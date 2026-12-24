@@ -356,24 +356,6 @@ fn parse_profile_detailed_inner(
         }
     }
     #[cfg(feature = "sing-box-core")]
-    if let Some(clients) = root.get("http_clients") {
-        let clients = clients
-            .as_array()
-            .ok_or(ProfileError::InvalidProfileSection)?;
-        let mut client_tags = std::collections::BTreeSet::new();
-        if clients.iter().any(|client| {
-            let Some(tag) = client.get("tag").and_then(Value::as_str) else {
-                return true;
-            };
-            if tag.trim().is_empty() || !client_tags.insert(tag.to_owned()) {
-                return true;
-            }
-            !sing_box::valid_singbox_http_client_definition(client, sing_box_version)
-        }) {
-            return Err(ProfileError::InvalidProfileSection);
-        }
-    }
-    #[cfg(feature = "sing-box-core")]
     if root.get("certificate").is_some_and(|value| {
         value.as_object().is_none_or(|value| {
             !sing_box::valid_singbox_certificate_options(&Value::Object(value.clone()))
