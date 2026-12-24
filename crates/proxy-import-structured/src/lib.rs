@@ -5139,6 +5139,135 @@ mod tests {
 
     #[cfg(feature = "sing-box-1-15")]
     #[test]
+    fn singbox_endpoint_graph_resolves_listener_detours_and_nested_tailscale_dialers() {
+        let beta = SingBoxVersion::V1_15_0Beta4;
+        let stable = SingBoxVersion::V1_14_10;
+
+        let sstp_server_listener_detour = serde_json::json!({
+            "endpoints": [{"type": "sstp-server", "tag": "sstp-server", "detour": "listener-in"}],
+            "inbounds": [{"type": "direct", "tag": "listener-in"}]
+        });
+        assert!(sing_box::valid_singbox_profile_references_for_import(
+            &sstp_server_listener_detour,
+            beta
+        ));
+        let missing_listener_detour = serde_json::json!({
+            "endpoints": [{"type": "sstp-server", "tag": "sstp-server", "detour": "missing-in"}],
+            "outbounds": [{"type": "direct", "tag": "missing-in"}]
+        });
+        assert!(!sing_box::valid_singbox_profile_references_for_import(
+            &missing_listener_detour,
+            beta
+        ));
+        let stable_openvpn_server_listener_detour = serde_json::json!({
+            "endpoints": [{"type": "openvpn-server", "tag": "openvpn-server", "detour": "listener-in"}],
+            "inbounds": [{"type": "direct", "tag": "listener-in"}]
+        });
+        assert!(sing_box::valid_singbox_profile_references_for_import(
+            &stable_openvpn_server_listener_detour,
+            stable
+        ));
+
+        let client_endpoint_detour = serde_json::json!({
+            "endpoints": [{"type": "sstp-client", "tag": "sstp-client", "detour": "direct"}],
+            "outbounds": [{"type": "direct", "tag": "direct"}]
+        });
+        assert!(sing_box::valid_singbox_profile_references_for_import(
+            &client_endpoint_detour,
+            beta
+        ));
+        let endpoint_detour_cycle = serde_json::json!({
+            "endpoints": [
+                {"type": "sstp-client", "tag": "client-a", "detour": "client-b"},
+                {"type": "ikev2-client", "tag": "client-b", "detour": "client-a"}
+            ]
+        });
+        assert!(!sing_box::valid_singbox_profile_references_for_import(
+            &endpoint_detour_cycle,
+            beta
+        ));
+
+        let nested_tailscale_detour = serde_json::json!({
+            "endpoints": [{
+                "type": "tailscale",
+                "tag": "tailscale",
+                "derp_dialer": {"detour": "direct"},
+                "wireguard_dialer": {"connect_timeout": "5s"}
+            }],
+            "outbounds": [{"type": "direct", "tag": "direct"}]
+        });
+        assert!(sing_box::valid_singbox_profile_references_for_import(
+            &nested_tailscale_detour,
+            beta
+        ));
+        let nested_tailscale_missing_detour = serde_json::json!({
+            "endpoints": [{
+                "type": "tailscale",
+                "tag": "tailscale",
+                "derp_dialer": {"detour": "missing"}
+            }]
+        });
+        assert!(!sing_box::valid_singbox_profile_references_for_import(
+            &nested_tailscale_missing_detour,
+            beta
+        ));
+        let nested_tailscale_cycle = serde_json::json!({
+            "endpoints": [{
+                "type": "tailscale",
+                "tag": "tailscale",
+                "derp_dialer": {"detour": "direct"}
+            }],
+            "outbounds": [{
+                "type": "direct",
+                "tag": "direct",
+                "detour": "tailscale"
+            }]
+        });
+        assert!(!sing_box::valid_singbox_profile_references_for_import(
+            &nested_tailscale_cycle,
+            beta
+        ));
+
+        let endpoint_resolver_and_namespace = serde_json::json!({
+            "dns": {"servers": [{"type": "udp", "tag": "resolver", "server": "192.0.2.53"}]},
+            "network_namespaces": [{"tag": "vpn-netns"}],
+            "endpoints": [{
+                "type": "sstp-client",
+                "tag": "sstp-client",
+                "domain_resolver": "resolver",
+                "netns": "vpn-netns"
+            }]
+        });
+        assert!(sing_box::valid_singbox_profile_references_for_import(
+            &endpoint_resolver_and_namespace,
+            beta
+        ));
+        let missing_endpoint_resolver = serde_json::json!({
+            "endpoints": [{
+                "type": "sstp-client",
+                "tag": "sstp-client",
+                "domain_resolver": "missing-resolver"
+            }]
+        });
+        assert!(!sing_box::valid_singbox_profile_references_for_import(
+            &missing_endpoint_resolver,
+            beta
+        ));
+        let missing_endpoint_namespace = serde_json::json!({
+            "endpoints": [{
+                "type": "sstp-client",
+                "tag": "sstp-client",
+                "netns": "missing-netns"
+            }]
+        });
+        assert!(!sing_box::valid_singbox_profile_references_for_import(
+            &missing_endpoint_namespace,
+            beta
+        ));
+    }
+
+    #[cfg(feature = "sing-box-1-15")]
+    #[test]
     fn singbox_sstp_client_schema_validates_tls_authentication_and_dial_fields() {
         let version = SingBoxVersion::V1_15_0Beta4;
         let base = serde_json::json!({
