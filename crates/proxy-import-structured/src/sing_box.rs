@@ -18478,6 +18478,10 @@ mod singbox_tls_schema_tests {
             &remote_download_detour,
             v14
         ));
+        assert!(valid_singbox_dns_profile_references(
+            &remote_download_detour,
+            v15
+        ));
         let beta_remote_download_detour = serde_json::json!({
             "outbounds":[{"type":"direct","tag":"proxy"}],
             "route":{"rule_set":[{
@@ -18492,6 +18496,17 @@ mod singbox_tls_schema_tests {
         assert!(!valid_singbox_dns_profile_references(
             &beta_remote_download_detour,
             v14
+        ));
+        let beta_string_download_detour = serde_json::json!({
+            "outbounds":[{"type":"direct","tag":"proxy"}],
+            "route":{"rule_set":[{
+                "type":"remote","tag":"remote","url":"https://rules.example/rules.json",
+                "download_detour":"proxy"
+            }]}
+        });
+        assert!(valid_singbox_dns_profile_references(
+            &beta_string_download_detour,
+            v15
         ));
         let missing_download_detour = serde_json::json!({
             "route":{"rule_set":[{
@@ -18529,7 +18544,7 @@ mod singbox_tls_schema_tests {
             }
         });
         assert!(valid_singbox_dns_profile_references(&stable, v14));
-        assert!(!valid_singbox_dns_profile_references(&stable, v15));
+        assert!(valid_singbox_dns_profile_references(&stable, v15));
 
         let beta = serde_json::json!({
             "outbounds": [{"type":"direct","tag":"direct"}],
@@ -18654,7 +18669,7 @@ mod singbox_tls_schema_tests {
             "url":"https://rules.example/rules.json","download_detour":"direct"
         });
         assert!(valid_singbox_rule_set(&stable_download_detour, v14));
-        assert!(!valid_singbox_rule_set(&stable_download_detour, v15));
+        assert!(valid_singbox_rule_set(&stable_download_detour, v15));
         let beta_download_detour = serde_json::json!({
             "type":"remote","tag":"beta-detour",
             "url":"https://rules.example/rules.json","download_detour":{"tag":"direct"}
@@ -18808,6 +18823,10 @@ mod singbox_tls_schema_tests {
         ));
         assert!(valid_singbox_clash_api(
             &serde_json::json!({"external_ui_download_detour": {"tag": "direct"}}),
+            v15
+        ));
+        assert!(valid_singbox_clash_api(
+            &serde_json::json!({"external_ui_download_detour": "direct"}),
             v15
         ));
 
