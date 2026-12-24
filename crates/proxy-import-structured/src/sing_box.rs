@@ -18720,6 +18720,27 @@ mod singbox_tls_schema_tests {
             }),
             v14
         ));
+        let remote_http_client_day_durations = serde_json::json!({
+            "type":"remote","tag":"remote-day-client",
+            "url":"https://rules.example/rules.json",
+            "http_client": {
+                "engine":"go",
+                "idle_timeout":"1d",
+                "keep_alive_period":"1d",
+                "connect_timeout":"1d",
+                "tcp_keep_alive":"1d",
+                "domain_resolver":{"server":"resolver","timeout":"1d"}
+            }
+        });
+        assert!(valid_singbox_rule_set(&remote_http_client_day_durations, v14));
+        assert!(valid_singbox_rule_set(&remote_http_client_day_durations, v15));
+        let beta_rotation_day = serde_json::json!({
+            "type":"remote","tag":"remote-rotation-day",
+            "url":"https://rules.example/rules.json",
+            "http_client":{"engine":"go","connection_rotation_interval":"1d"}
+        });
+        assert!(!valid_singbox_rule_set(&beta_rotation_day, v14));
+        assert!(valid_singbox_rule_set(&beta_rotation_day, v15));
 
         assert!(valid_singbox_route_options(
             &serde_json::json!({"rule_set":[inline.clone(),local_json.clone()]}),
@@ -18729,6 +18750,34 @@ mod singbox_tls_schema_tests {
             &serde_json::json!({"rule_set":[inline.clone(),inline]}),
             v14
         ));
+    }
+
+    #[test]
+    fn singbox_route_badoption_durations_accept_day_units() {
+        let v14 = SingBoxVersion::V1_14_10;
+        let v15 = SingBoxVersion::V1_15_0Beta4;
+
+        let resolver = serde_json::json!({
+            "server":"resolver",
+            "timeout":"1d"
+        });
+        assert!(valid_singbox_domain_resolver(Some(&resolver)));
+
+        let route_root = serde_json::json!({"default_fallback_delay":"1d"});
+        assert!(valid_singbox_route_options(&route_root, v14));
+        assert!(valid_singbox_route_options(&route_root, v15));
+
+        let route_action = serde_json::json!({
+            "rules":[{
+                "domain":"example.invalid",
+                "action":"route-options",
+                "fallback_delay":"1d",
+                "udp_timeout":"1d",
+                "tls_fragment_fallback_delay":"1d"
+            }]
+        });
+        assert!(valid_singbox_route_options(&route_action, v14));
+        assert!(valid_singbox_route_options(&route_action, v15));
     }
 
     #[test]
