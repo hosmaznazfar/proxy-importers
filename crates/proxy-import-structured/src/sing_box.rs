@@ -17710,6 +17710,86 @@ mod singbox_tls_schema_tests {
             &missing_derp_mesh_namespace,
             v14
         ));
+
+        let inline_http_client_references = serde_json::json!({
+            "outbounds":[{"type":"direct","tag":"direct-out"}],
+            "dns":{"servers":[{"type":"local","tag":"dns"}]},
+            "network_namespaces":[{"tag":"ns","path":"/run/netns/proxy"}],
+            "certificate_providers":[{
+                "type":"acme","tag":"acme",
+                "http_client":{
+                    "engine":"go","detour":"direct-out","netns":"ns",
+                    "domain_resolver":{"server":"dns"}
+                }
+            }],
+            "services":[{
+                "type":"api","tag":"api",
+                "dashboard":{"enabled":true,"http_client":{
+                    "engine":"go","detour":"direct-out","netns":"ns",
+                    "domain_resolver":{"server":"dns"}
+                }}
+            },{
+                "type":"derp","tag":"derp",
+                "verify_client_url":[{
+                    "url":"https://verify.fixture.invalid/",
+                    "detour":"direct-out","netns":"ns",
+                    "domain_resolver":{"server":"dns"}
+                }]
+            }]
+        });
+        assert!(valid_singbox_dns_profile_references(
+            &inline_http_client_references,
+            v14
+        ));
+        let missing_inline_http_client_detour = serde_json::json!({
+            "certificate_providers":[{
+                "type":"acme","tag":"acme",
+                "http_client":{"engine":"go","detour":"missing"}
+            }]
+        });
+        assert!(!valid_singbox_dns_profile_references(
+            &missing_inline_http_client_detour,
+            v14
+        ));
+        let missing_inline_http_client_namespace = serde_json::json!({
+            "services":[{
+                "type":"derp","tag":"derp",
+                "verify_client_url":[{
+                    "url":"https://verify.fixture.invalid/","netns":"missing"
+                }]
+            }]
+        });
+        assert!(!valid_singbox_dns_profile_references(
+            &missing_inline_http_client_namespace,
+            v14
+        ));
+        let missing_inline_http_client_resolver = serde_json::json!({
+            "services":[{
+                "type":"api","tag":"api",
+                "dashboard":{"enabled":true,"http_client":{
+                    "engine":"go","domain_resolver":{"server":"missing"}
+                }}
+            }]
+        });
+        assert!(!valid_singbox_dns_profile_references(
+            &missing_inline_http_client_resolver,
+            v14
+        ));
+        let missing_hysteria_realm_stun_resolver = serde_json::json!({
+            "inbounds":[{
+                "type":"hysteria2","tag":"hysteria-in",
+                "realm":{
+                    "server_url":"https://realm.fixture.invalid/",
+                    "realm_id":"fixture",
+                    "stun_servers":["stun.fixture.invalid:3478"],
+                    "stun_domain_resolver":{"server":"missing"}
+                }
+            }]
+        });
+        assert!(!valid_singbox_dns_profile_references(
+            &missing_hysteria_realm_stun_resolver,
+            v14
+        ));
         let missing_ntp_domain_resolver = serde_json::json!({
             "ntp":{
                 "server":"time.fixture.invalid",
