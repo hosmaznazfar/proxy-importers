@@ -541,6 +541,9 @@ fn skip_reason(value: &Value) -> &'static str {
         "tailcat" => {
             return "Tailcat is an overlay outbound without a standalone ProxyNode mapping";
         }
+        "hysteria2" if object.get("realm").is_some_and(|realm| !realm.is_null()) => {
+            return "Hysteria2 Realm outbound has no concrete server endpoint and must remain profile-level data";
+        }
         "tor" => {
             return "Tor outbound launches a local Tor service and has no standalone ProxyNode mapping";
         }
@@ -4581,4 +4584,39 @@ mod tests {
             proxy_import_api::DetectionConfidence::None
         );
     }
+    #[cfg(feature = "sing-box-1-14")]
+    #[test]
+    fn singbox_hysteria2_realm_is_validated_but_not_flattened() {
+        let input = r#"{
+            "http_clients": [{"tag": "realm-http"}],
+            "outbounds": [{
+                "type": "hysteria2",
+                "realm": {
+                    "server_url": "https://realm.fixture.invalid/api",
+                    "realm_id": "fixture-realm",
+                    "stun_servers": ["stun.fixture.invalid:3478"],
+                    "http_client": "realm-http"
+                },
+                "tls": {"enabled": true}
+            }]
+        }"#;
+        let importer = StructuredJsonImporter;
+        let document = importer
+            .import(
+                &ImportInput {
+                    name: Some("sing-box-hysteria2-realm.json"),
+                    bytes: input.as_bytes(),
+                },
+                &ImportOptions::default(),
+            )
+            .expect("valid Hysteria2 Realm profile should be archived");
+        assert!(document.nodes.is_empty());
+        let profile = document.profile.expect("profile-level Realm data should be retained");
+        let outbounds = profile.sections["sing-box"].fields["outbounds"]
+            .as_array()
+            .expect("outbounds should be archived");
+        assert_eq!(outbounds.len(), 1);
+        assert_eq!(outbounds[0]["realm"]["realm_id"], "fixture-realm");
+    }
+
 }
