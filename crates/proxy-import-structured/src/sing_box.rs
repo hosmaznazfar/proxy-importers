@@ -165,6 +165,83 @@ fn valid_go_duration(value: Option<&Value>) -> bool {
     value.is_none_or(|value| value.as_str().is_some_and(valid_go_duration_text))
 }
 
+fn valid_singbox_badoption_duration(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| {
+        value
+            .as_str()
+            .is_some_and(valid_singbox_badoption_duration_text)
+    })
+}
+
+fn valid_singbox_badoption_duration_text(value: &str) -> bool {
+    if value == "0" {
+        return true;
+    }
+    let mut rest = value
+        .strip_prefix('+')
+        .or_else(|| value.strip_prefix('-'))
+        .unwrap_or(value);
+    if rest.is_empty() {
+        return false;
+    }
+
+    let mut total_nanos = 0.0_f64;
+    let mut saw_component = false;
+    while !rest.is_empty() {
+        let number_end = rest
+            .char_indices()
+            .find_map(|(index, ch)| {
+                (!ch.is_ascii_digit() && ch != '.').then_some(index)
+            })
+            .unwrap_or(rest.len());
+        if number_end == 0 {
+            return false;
+        }
+        let number = &rest[..number_end];
+        if number.matches('.').count() > 1 || !number.chars().any(|ch| ch.is_ascii_digit()) {
+            return false;
+        }
+        let normalized_number = if number.starts_with('.') {
+            format!("0{number}")
+        } else if number.ends_with('.') {
+            format!("{number}0")
+        } else {
+            number.to_owned()
+        };
+        let Ok(amount) = normalized_number.parse::<f64>() else {
+            return false;
+        };
+        if !amount.is_finite() || amount < 0.0 {
+            return false;
+        }
+        rest = &rest[number_end..];
+        let (unit, multiplier) = [
+            ("ns", 1.0),
+            ("us", 1_000.0),
+            ("µs", 1_000.0),
+            ("μs", 1_000.0),
+            ("ms", 1_000_000.0),
+            ("s", 1_000_000_000.0),
+            ("m", 60_000_000_000.0),
+            ("h", 3_600_000_000_000.0),
+            ("d", 86_400_000_000_000.0),
+        ]
+        .into_iter()
+        .find(|(unit, _)| rest.starts_with(*unit))
+        .unwrap_or(("", 0.0));
+        if unit.is_empty() {
+            return false;
+        }
+        total_nanos += amount * multiplier;
+        if !total_nanos.is_finite() || total_nanos > (1_u64 << 63) as f64 {
+            return false;
+        }
+        rest = &rest[unit.len()..];
+        saw_component = true;
+    }
+    saw_component
+}
+
 fn valid_nonnegative_go_duration(value: Option<&Value>) -> bool {
     value.is_none_or(|value| {
         value.as_str().is_some_and(|duration| {
@@ -5924,7 +6001,7 @@ fn valid_singbox_rule_set(value: &Value, version: SingBoxVersion) -> bool {
                     || initial_path.is_none_or(|path| path.is_empty() || path.contains("{tag}")))
                 && valid_singbox_rule_set_format(value.get("format"), url)
                 && optional_string(value.get("initial_path"))
-                && valid_go_duration(value.get("update_interval"))
+                && valid_singbox_badoption_duration(value.get("update_interval"))
                 && valid_singbox_http_client_options(http_client, version)
                 && !http_client.is_some_and(|client| {
                     client
@@ -8671,12 +8748,12 @@ fn valid_singbox_memory_bytes(value: &Value) -> bool {
             let unit = text[unit_start..].trim().to_ascii_lowercase();
             let multiplier = match unit.as_str() {
                 "b" => 1,
-                "k" | "kb" => 1_u64 << 10,
-                "m" | "mb" => 1_u64 << 20,
-                "g" | "gb" => 1_u64 << 30,
-                "t" | "tb" => 1_u64 << 40,
-                "p" | "pb" => 1_u64 << 50,
-                "e" | "eb" => 1_u64 << 60,
+                "k" | "kb" | "ki" | "kib" => 1_u64 << 10,
+                "m" | "mb" | "mi" | "mib" => 1_u64 << 20,
+                "g" | "gb" | "gi" | "gib" => 1_u64 << 30,
+                "t" | "tb" | "ti" | "tib" => 1_u64 << 40,
+                "p" | "pb" | "pi" | "pib" => 1_u64 << 50,
+                "e" | "eb" | "ei" | "eib" => 1_u64 << 60,
                 _ => return false,
             };
             amount.checked_mul(multiplier).is_some()
@@ -15631,7 +15708,7 @@ pub(super) fn valid_singbox_experimental_options(
 }
 
 fn valid_singbox_cache_duration(value: Option<&Value>) -> bool {
-    valid_go_duration(value)
+    valid_singbox_badoption_duration(value)
 }
 
 fn valid_singbox_cache_file(value: &Value, version: SingBoxVersion) -> bool {
@@ -15662,7 +15739,7 @@ fn valid_singbox_cache_file(value: &Value, version: SingBoxVersion) -> bool {
         && value
             .get("buffer_size")
             .is_none_or(valid_singbox_memory_bytes)
-        && valid_go_duration(value.get("flush_interval"))
+        && valid_singbox_badoption_duration(value.get("flush_interval"))
 }
 
 fn valid_singbox_clash_api(value: &Value, version: SingBoxVersion) -> bool {
@@ -18538,6 +18615,13 @@ mod singbox_tls_schema_tests {
             }),
             v14
         ));
+        assert!(valid_singbox_rule_set(
+            &serde_json::json!({
+                "type":"remote","tag":"remote","url":"https://rules.example/rules.json",
+                "update_interval":"1d2h"
+            }),
+            v14
+        ));
 
         assert!(valid_singbox_route_options(
             &serde_json::json!({"rule_set":[inline.clone(),local_json.clone()]}),
@@ -18582,13 +18666,25 @@ mod singbox_tls_schema_tests {
             &serde_json::json!({"flush_interval": "1d"}),
             v15
         ));
+        assert!(valid_singbox_cache_file(
+            &serde_json::json!({"rdrc_timeout": "1d2h"}),
+            v14
+        ));
+        assert!(valid_singbox_cache_file(
+            &serde_json::json!({"rdrc_timeout": ".5d"}),
+            v14
+        ));
         assert!(!valid_singbox_cache_file(
-            &serde_json::json!({"rdrc_timeout": "1d"}),
+            &serde_json::json!({"rdrc_timeout": "1x"}),
             v14
         ));
         assert!(valid_singbox_cache_file(
             &serde_json::json!({"rdrc_timeout": "1h30m"}),
             v14
+        ));
+        assert!(valid_singbox_cache_file(
+            &serde_json::json!({"buffer_size": "2 KiB"}),
+            v15
         ));
 
         let valid_clash = serde_json::json!({
