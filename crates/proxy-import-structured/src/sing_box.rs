@@ -12243,7 +12243,8 @@ fn valid_singbox_http_client_options(value: Option<&Value>, version: SingBoxVers
     (match version {
         1 => !has_http2_fields && !has_quic_fields,
         2 => !has_quic_fields,
-        3 => !has_http2_fields,
+        // QUICOptions embeds HTTP2Options in both pinned upstream schemas.
+        3 => true,
         _ => false,
     }) && if value.get("engine").and_then(Value::as_str) == Some("apple") {
         value.get("version").is_none()
@@ -17282,6 +17283,41 @@ mod singbox_tls_schema_tests {
     fn singbox_dns_profile_references_validate_endpoints_services_and_rule_sets() {
         let v14 = SingBoxVersion::V1_14_10;
         let v15 = SingBoxVersion::V1_15_0Beta4;
+
+        let http3_with_shared_quic_fields = serde_json::json!({
+            "version": 3,
+            "idle_timeout": "30s",
+            "keep_alive_period": "15s",
+            "stream_receive_window": "64 MB",
+            "connection_receive_window": "128 MB",
+            "max_concurrent_streams": 64,
+            "initial_packet_size": 1350,
+            "disable_path_mtu_discovery": true
+        });
+        assert!(valid_singbox_http_client_options(
+            Some(&http3_with_shared_quic_fields),
+            v14
+        ));
+        assert!(valid_singbox_http_client_options(
+            Some(&http3_with_shared_quic_fields),
+            v15
+        ));
+        let http2_with_quic_fields = serde_json::json!({
+            "version": 2,
+            "initial_packet_size": 1350
+        });
+        assert!(!valid_singbox_http_client_options(
+            Some(&http2_with_quic_fields),
+            v14
+        ));
+        let http1_with_http2_fields = serde_json::json!({
+            "version": 1,
+            "idle_timeout": "30s"
+        });
+        assert!(!valid_singbox_http_client_options(
+            Some(&http1_with_http2_fields),
+            v15
+        ));
 
         for (dns_type, endpoint_type, tag) in [
             ("tailscale", "tailscale", "ts-endpoint"),
