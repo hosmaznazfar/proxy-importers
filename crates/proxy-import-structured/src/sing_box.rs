@@ -3043,8 +3043,10 @@ fn singbox_ikev2_prefix_numeric_parts(
     }
     let mask = if prefix == 0 {
         0
+    } else if ipv4 {
+        u128::from(u32::MAX << (bits - prefix))
     } else {
-        max << (bits - prefix)
+        u128::MAX << (bits - prefix)
     };
     let network = address & mask;
     let end = network | (max ^ mask);
