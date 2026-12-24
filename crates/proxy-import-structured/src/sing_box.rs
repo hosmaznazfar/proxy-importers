@@ -8304,6 +8304,11 @@ fn valid_singbox_certificate_provider_option(
     if let Some(tag) = provider.as_str() {
         return !tag.trim().is_empty();
     }
+    // Inline CertificateProviderOptions has only a type discriminator; tags
+    // belong to entries in the top-level certificate_providers registry.
+    if provider.get("tag").is_some() {
+        return false;
+    }
     match provider.get("type").and_then(Value::as_str) {
         Some("acme") => valid_singbox_acme_certificate_provider(provider, version),
         Some("tailscale") => has_only_keys(provider, &["type", "endpoint"]) && valid_singbox_tailscale_certificate_provider(provider),
