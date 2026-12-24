@@ -18806,6 +18806,32 @@ mod singbox_tls_schema_tests {
             }),
             v14
         ));
+        for empty_http_client in [
+            serde_json::json!({"engine":""}),
+            serde_json::json!({"connect_timeout":"0s"}),
+            serde_json::json!({"version":0,"max_concurrent_streams":0})
+        ] {
+            assert!(valid_singbox_rule_set(
+                &serde_json::json!({
+                    "type":"remote","tag":"remote","url":"https://rules.example/rules.json",
+                    "http_client":empty_http_client,"download_detour":"proxy"
+                }),
+                v14
+            ));
+        }
+        for nonempty_http_client in [
+            serde_json::json!({"engine":"go"}),
+            serde_json::json!({"headers":{}}),
+            serde_json::json!({"stream_receive_window":0})
+        ] {
+            assert!(!valid_singbox_rule_set(
+                &serde_json::json!({
+                    "type":"remote","tag":"remote","url":"https://rules.example/rules.json",
+                    "http_client":nonempty_http_client,"download_detour":"proxy"
+                }),
+                v14
+            ));
+        }
         assert!(!valid_singbox_rule_set(
             &serde_json::json!({
                 "type":"remote","tag":"remote","url":"https://rules.example/rules.json",
