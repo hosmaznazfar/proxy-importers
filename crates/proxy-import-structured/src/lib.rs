@@ -5930,6 +5930,20 @@ mod tests {
             &route_inside_pool,
             version
         ));
+        let mut route_supernet_starts_in_pool = base.clone();
+        route_supernet_starts_in_pool["users"][0]["allowed_routes"] =
+            serde_json::json!(["10.8.0.0/23"]);
+        assert!(!sing_box::valid_singbox_masque_server_endpoint(
+            &route_supernet_starts_in_pool,
+            version
+        ));
+        let mut duplicate_routes_for_one_user = base.clone();
+        duplicate_routes_for_one_user["users"][0]["allowed_routes"] =
+            serde_json::json!(["198.51.100.0/24", "198.51.100.0/24"]);
+        assert!(sing_box::valid_singbox_masque_server_endpoint(
+            &duplicate_routes_for_one_user,
+            version
+        ));
         let mut overlapping_routes = base.clone();
         overlapping_routes["users"][1]["allowed_routes"] =
             serde_json::json!(["198.51.100.128/25"]);
