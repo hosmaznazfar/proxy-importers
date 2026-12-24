@@ -1989,7 +1989,7 @@ mod tests {
             serde_json::json!(["h2"])
         );
 
-        let v1 = r#"{"outbounds":[{"type":"shadowtls","server":"shadowtls-v1.fixture.invalid","server_port":443,"tls":{"enabled":true}}]}"#;
+        let v1 = r#"{"outbounds":[{"type":"shadowtls","server":"shadowtls-v1.fixture.invalid","server_port":443,"tls":{"enabled":true,"certificate":["synthetic-derp-certificate"],"key":["synthetic-derp-private-key"]}}]}"#;
         let parsed = parse_profile(v1).unwrap();
         assert_eq!(parsed.len(), 1);
         assert_eq!(parsed[0].option("version").unwrap(), "1");
@@ -2153,7 +2153,7 @@ mod tests {
             }],
             "http_clients": [{"tag": "http-client", "engine": "go", "headers": {"X-Trace": "synthetic"}}],
             "network_namespaces": [{"tag": "isolated", "path": "/run/netns/isolated"}],
-            "services": [{"type": "derp", "tag": "service", "config_path": "derp-fixture.json", "tls": {"enabled": true}}]
+            "services": [{"type": "derp", "tag": "service", "config_path": "derp-fixture.json", "tls": {"enabled": true, "certificate": ["synthetic-derp-certificate"], "key": ["synthetic-derp-private-key"]}}]
         }"#;
         for (key, value) in [
             ("log", r#"{ "level": "warn" }"#),
@@ -2162,7 +2162,7 @@ mod tests {
             ("certificate_providers", r#"[{"type":"acme","tag":"provider","domain":"example.invalid"}]"#),
             ("http_clients", r#"[{"tag":"http-client","engine":"go","headers":{"X-Trace":"synthetic"}}]"#),
             ("network_namespaces", r#"[{"tag":"isolated","path":"/run/netns/isolated"}]"#),
-            ("services", r#"[{"type":"derp","tag":"service","config_path":"derp-fixture.json","tls":{"enabled":true}}]"#),
+            ("services", r#"[{"type":"derp","tag":"service","config_path":"derp-fixture.json","tls":{"enabled":true,"certificate":["synthetic-derp-certificate"],"key":["synthetic-derp-private-key"]}}]"#),
         ] {
             let isolated = format!(r#"{{"outbounds":[],"{key}":{value}}}"#);
             assert!(
@@ -2552,7 +2552,7 @@ mod tests {
 
     #[test]
     fn singbox_hysteria2_gecko_obfs_packet_sizes_are_preserved() {
-        let input = r#"{"outbounds":[{"type":"hysteria2","server":"hy2.fixture.invalid","server_port":443,"password":"synthetic-password","obfs":{"type":"gecko","password":"synthetic-obfs","min_packet_size":512,"max_packet_size":1200},"tls":{"enabled":true}}]}"#;
+        let input = r#"{"outbounds":[{"type":"hysteria2","server":"hy2.fixture.invalid","server_port":443,"password":"synthetic-password","obfs":{"type":"gecko","password":"synthetic-obfs","min_packet_size":512,"max_packet_size":1200},"tls":{"enabled":true,"certificate":["synthetic-derp-certificate"],"key":["synthetic-derp-private-key"]}}]}"#;
         let parsed = parse_profile(input).unwrap();
         assert_eq!(parsed.len(), 1);
         assert_eq!(parsed[0].option("obfs").unwrap(), "gecko");
@@ -3875,8 +3875,8 @@ mod tests {
                 {"type": "resolved", "tag": "resolved-service", "listen": "127.0.0.53"},
                 {"type": "ssm-api", "tag": "ssm-service", "servers": {"server-a": "secret-redacted"}},
                 {"type": "hysteria-realm", "tag": "realm-service", "idle_timeout": "10s", "keep_alive_period": "5s", "stream_receive_window": "1MB", "connection_receive_window": "4MB", "max_concurrent_streams": 100, "users": [{"name": "fixture-user", "token": "synthetic-realm-token"}]},
-                {"type": "derp", "tag": "derp-service", "config_path": "derp-fixture.json", "tls": {"enabled": true}, "stun": 3478},
-                {"type": "derp", "tag": "derp-object-service", "config_path": "derp-object-fixture.json", "tls": {"enabled": true}, "stun": {"enabled": true, "listen_port": 3478}, "verify_client_url": {"url": "https://verify.example.invalid/check", "version": 2, "tls": {"enabled": true, "server_name": "verify.example.invalid"}}, "mesh_with": {"server": "mesh.example.invalid", "server_port": 443, "host": "mesh.example.invalid", "tls": {"enabled": true}}},
+                {"type": "derp", "tag": "derp-service", "config_path": "derp-fixture.json", "tls": {"enabled": true, "certificate": ["synthetic-derp-certificate"], "key": ["synthetic-derp-private-key"]}, "stun": 3478},
+                {"type": "derp", "tag": "derp-object-service", "config_path": "derp-object-fixture.json", "tls": {"enabled": true, "certificate": ["synthetic-derp-certificate"], "key": ["synthetic-derp-private-key"]}, "stun": {"enabled": true, "listen_port": 3478}, "verify_client_url": {"url": "https://verify.example.invalid/check", "version": 2, "tls": {"enabled": true, "server_name": "verify.example.invalid"}}, "mesh_with": {"server": "mesh.example.invalid", "server_port": 443, "host": "mesh.example.invalid", "tls": {"enabled": true, "certificate": ["synthetic-derp-certificate"], "key": ["synthetic-derp-private-key"]}}},
                 {"type": "oom-killer", "tag": "oom-service", "memory_limit": "256M", "safety_margin": 16777216, "min_interval": "1s", "max_interval": "5s"},
                 {"type": "usbip-server", "tag": "usbip-server", "provider": "default", "devices": [{"bus_id": "1-1", "vendor_id": 4660, "product_id": 22136}]},
                 {"type": "usbip-client", "tag": "usbip-client", "server": "usbip.fixture.invalid", "server_port": 3240, "devices": [{"bus_id": "1-2"}]}
@@ -3917,7 +3917,7 @@ mod tests {
 
         #[cfg(all(feature = "sing-box-1-14", feature = "sing-box-1-15"))]
         {
-            let beta_only_derp = r#"{"outbounds":[],"services":[{"type":"derp","config_path":"derp-fixture.json","tls":{"enabled":true},"stun":3478,"verify_client_inbound":"http-in","verify_client_key":"synthetic-key"}]}"#;
+            let beta_only_derp = r#"{"outbounds":[],"services":[{"type":"derp","config_path":"derp-fixture.json","tls":{"enabled":true,"certificate":["synthetic-derp-certificate"],"key":["synthetic-derp-private-key"]},"stun":3478,"verify_client_inbound":"http-in","verify_client_key":"synthetic-key"}]}"#;
             assert!(parse_profile_detailed_with_singbox_version(
                 beta_only_derp,
                 SingBoxVersion::V1_15_0Beta4
@@ -3947,7 +3947,7 @@ mod tests {
             r#"{"outbounds":[],"services":[{"type":"oom-killer","tag":"oom","min_interval":"2s","max_interval":"1s"}]}"#,
             r#"{"outbounds":[],"services":[{"type":"derp","config_path":"derp.json"}]}"#,
             r#"{"outbounds":[],"services":[{"type":"derp","config_path":"derp.json","tls":{"enabled":false}}]}"#,
-            r#"{"outbounds":[],"services":[{"type":"derp","config_path":"derp.json","tls":{"enabled":true},"stun":65536}]}"#,
+            r#"{"outbounds":[],"services":[{"type":"derp","config_path":"derp.json","tls":{"enabled":true,"certificate":["synthetic-derp-certificate"],"key":["synthetic-derp-private-key"]},"stun":65536}]}"#,
             r#"{"outbounds":[],"services":[{"type":"usbip-server","tag":"usbip","provider":"unknown"}]}"#,
             r#"{"outbounds":[],"services":[{"type":"usbip-client","tag":"usbip","server":"host.fixture.invalid","server_port":70000}]}"#,
             r#"{"outbounds":[],"services":[{"type":"api","tag":"duplicate"},{"type":"resolved","tag":"duplicate"}]}"#,
@@ -4791,9 +4791,9 @@ mod tests {
         let input = r#"{"endpoints":[
             {"type":"ikev2-client","tag":"ikev2-client-fixture","server":"vpn.fixture.invalid","pre_shared_key":"synthetic-ikev2-psk"},
             {"type":"ikev2-server","tag":"ikev2-server-fixture","address":["192.0.2.1/24"],"pre_shared_key":"synthetic-ikev2-psk"},
-            {"type":"sstp-client","tag":"sstp-client-fixture","server":"vpn.fixture.invalid","tls":{"enabled":true},"username":"synthetic-user","password":"synthetic-password","auth_methods":["mschapv2"]},
+            {"type":"sstp-client","tag":"sstp-client-fixture","server":"vpn.fixture.invalid","tls":{"enabled":true,"certificate":["synthetic-derp-certificate"],"key":["synthetic-derp-private-key"]},"username":"synthetic-user","password":"synthetic-password","auth_methods":["mschapv2"]},
             {"type":"sstp-server","tag":"sstp-server-fixture","tls":{"enabled":true,"certificate":["synthetic-server-cert"],"key":["synthetic-server-key"]},"address":["192.0.2.2/24"],"users":[{"username":"synthetic-user","password":"synthetic-password"}]},
-            {"type":"masque-client","tag":"masque-client-fixture","server":"masque.fixture.invalid","server_port":443,"tls":{"enabled":true}},
+            {"type":"masque-client","tag":"masque-client-fixture","server":"masque.fixture.invalid","server_port":443,"tls":{"enabled":true,"certificate":["synthetic-derp-certificate"],"key":["synthetic-derp-private-key"]}},
             {"type":"masque-server","tag":"masque-server-fixture","tls":{"enabled":true,"certificate":["synthetic-masque-server-cert"],"key":["synthetic-masque-server-key"]},"address":["192.0.2.3/24"]}
         ]}"#;
         let parsed =
@@ -5512,7 +5512,7 @@ mod tests {
             "type": "sstp-client",
             "server": "vpn.fixture.invalid",
             "server_port": 443,
-            "tls": {"enabled": true},
+            "tls": {"enabled": true, "certificate": ["synthetic-derp-certificate"], "key": ["synthetic-derp-private-key"]},
             "username": "synthetic-user",
             "password": "synthetic-password",
             "auth_methods": ["mschapv2"],
@@ -5528,7 +5528,7 @@ mod tests {
         let eap_tls = serde_json::json!({
             "type": "sstp-client",
             "server": "vpn.fixture.invalid",
-            "tls": {"enabled": true},
+            "tls": {"enabled": true, "certificate": ["synthetic-derp-certificate"], "key": ["synthetic-derp-private-key"]},
             "auth_methods": ["eap-tls"],
             "eap_tls": {
                 "server_name": "eap.fixture.invalid",
@@ -5883,7 +5883,7 @@ mod tests {
             "path": "/.well-known/masque/ip/{target}/{ipproto}/",
             "headers": {"User-Agent": "proxy-importers-test"},
             "http2_connect_mode": "extended",
-            "tls": {"enabled": true},
+            "tls": {"enabled": true, "certificate": ["synthetic-derp-certificate"], "key": ["synthetic-derp-private-key"]},
             "address": ["10.8.0.2/32", "fd08::2/128"],
             "advertise_routes": ["198.51.100.0/24"],
             "idle_timeout": "30s",
@@ -6321,7 +6321,7 @@ mod tests {
     #[cfg(feature = "sing-box-1-15")]
     #[test]
     fn singbox_115_accepts_naive_connection_rotation_interval() {
-        let input = r#"{"outbounds":[{"type":"naive","server":"naive-v115.fixture.invalid","server_port":443,"username":"synthetic-user","password":"synthetic-password","tls":{"enabled":true},"connection_rotation_interval":"30s"}]}"#;
+        let input = r#"{"outbounds":[{"type":"naive","server":"naive-v115.fixture.invalid","server_port":443,"username":"synthetic-user","password":"synthetic-password","tls":{"enabled":true,"certificate":["synthetic-derp-certificate"],"key":["synthetic-derp-private-key"]},"connection_rotation_interval":"30s"}]}"#;
         let parsed =
             parse_profile_detailed_with_singbox_version(input, SingBoxVersion::V1_15_0Beta4)
                 .unwrap();
@@ -6491,7 +6491,7 @@ mod tests {
                     "stun_servers": ["stun.fixture.invalid:3478"],
                     "http_client": "realm-http"
                 },
-                "tls": {"enabled": true}
+                "tls": {"enabled": true, "certificate": ["synthetic-derp-certificate"], "key": ["synthetic-derp-private-key"]}
             }]
         }"#;
         let parsed = parse_profile_detailed_with_singbox_version(input, SingBoxVersion::V1_14_10)
@@ -6536,14 +6536,14 @@ mod tests {
                     "hop_interval": "5s",
                     "up_mbps": 1,
                     "down_mbps": 1,
-                    "tls": {"enabled": true}
+                    "tls": {"enabled": true, "certificate": ["synthetic-derp-certificate"], "key": ["synthetic-derp-private-key"]}
                 },
                 {
                     "type": "hysteria2",
                     "server": "hysteria2.fixture.invalid",
                     "server_ports": "4000:5000",
                     "hop_interval": "5s",
-                    "tls": {"enabled": true}
+                    "tls": {"enabled": true, "certificate": ["synthetic-derp-certificate"], "key": ["synthetic-derp-private-key"]}
                 }
             ]
         }"#;
