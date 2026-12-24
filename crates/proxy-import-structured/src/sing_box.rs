@@ -2772,8 +2772,12 @@ pub(super) fn valid_singbox_tailscale_endpoint(value: &Value, version: SingBoxVe
             .is_some_and(|ssh| !valid_singbox_tailscale_ssh_server(ssh))
         || value.get("derp_region").is_some_and(|region| !region.is_null() && region.as_i64().is_none())
         || value.get("derp_servers").is_some_and(|servers| match servers {
-            Value::String(_) => !valid_singbox_tailscale_derp_server(servers, version),
-            Value::Array(servers) => servers.iter().any(|server| !valid_singbox_tailscale_derp_server(server, version)),
+            Value::String(_) | Value::Object(_) => {
+                !valid_singbox_tailscale_derp_server(servers, version)
+            }
+            Value::Array(servers) => servers
+                .iter()
+                .any(|server| !valid_singbox_tailscale_derp_server(server, version)),
             Value::Null => false,
             _ => true,
         })
@@ -2793,6 +2797,7 @@ pub(super) fn valid_singbox_tailscale_endpoint(value: &Value, version: SingBoxVe
     let derp_region = value.get("derp_region").and_then(Value::as_i64).unwrap_or(0);
     let has_custom_derp_servers = value.get("derp_servers").is_some_and(|servers| match servers {
         Value::String(server) => !server.is_empty(),
+        Value::Object(_) => true,
         Value::Array(servers) => !servers.is_empty(),
         _ => false,
     });
