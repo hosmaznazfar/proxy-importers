@@ -2463,7 +2463,7 @@ mod tests {
 
     #[test]
     fn singbox_hysteria2_gecko_obfs_packet_sizes_are_preserved() {
-        let input = r#"{"outbounds":[{"type":"hysteria2","server":"hy2.fixture.invalid","server_port":443,"password":"synthetic-password","obfs":{"type":"gecko","password":"synthetic-obfs","min_packet_size":512,"max_packet_size":1200}}]}"#;
+        let input = r#"{"outbounds":[{"type":"hysteria2","server":"hy2.fixture.invalid","server_port":443,"password":"synthetic-password","obfs":{"type":"gecko","password":"synthetic-obfs","min_packet_size":512,"max_packet_size":1200},"tls":{"enabled":true}}]}"#;
         let parsed = parse_profile(input).unwrap();
         assert_eq!(parsed.len(), 1);
         assert_eq!(parsed[0].option("obfs").unwrap(), "gecko");
