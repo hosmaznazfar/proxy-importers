@@ -10835,7 +10835,6 @@ fn valid_singbox_urltest_durations(
 fn valid_singbox_outbound_reference_parameters(
     reference: &Value,
     version: SingBoxVersion,
-    outbounds: &[Value],
     endpoints: &[Value],
 ) -> bool {
     let Some(tag) = singbox_outbound_reference_tag(reference, version) else {
@@ -10888,11 +10887,10 @@ fn valid_singbox_outbound_reference_parameters(
 fn singbox_outbound_reference_resolved_tag(
     reference: &Value,
     version: SingBoxVersion,
-    outbounds: &[Value],
     endpoints: &[Value],
 ) -> Option<String> {
     let tag = singbox_outbound_reference_tag(reference, version)?;
-    if !valid_singbox_outbound_reference_parameters(reference, version, outbounds, endpoints) {
+    if !valid_singbox_outbound_reference_parameters(reference, version, endpoints) {
         return None;
     }
     let Some(object) = reference.as_object() else {
@@ -10929,7 +10927,6 @@ fn valid_singbox_outbound_group(
     value: &Value,
     version: SingBoxVersion,
     outbound_tags: &std::collections::HashSet<String>,
-    outbounds: &[Value],
     endpoints: &[Value],
 ) -> bool {
     let kind = value.get("type").and_then(Value::as_str).unwrap_or("");
@@ -10973,7 +10970,7 @@ fn valid_singbox_outbound_group(
             return false;
         };
         let Some(resolved_tag) =
-            singbox_outbound_reference_resolved_tag(reference, version, outbounds, endpoints)
+            singbox_outbound_reference_resolved_tag(reference, version, endpoints)
         else {
             return false;
         };
@@ -10989,7 +10986,7 @@ fn valid_singbox_outbound_group(
         && let Some(default) = value.get("default").filter(|default| !default.is_null())
     {
         let Some(default_tag) =
-            singbox_outbound_reference_resolved_tag(default, version, outbounds, endpoints)
+            singbox_outbound_reference_resolved_tag(default, version, endpoints)
         else {
             return false;
         };
@@ -11248,7 +11245,7 @@ fn valid_singbox_outbound_dependency_graph(
         };
         let mut endpoint_dependencies = Vec::new();
         if let Some(detour) = endpoint.get("detour") {
-            if !valid_singbox_outbound_reference_parameters(detour, version, outbounds, endpoints) {
+            if !valid_singbox_outbound_reference_parameters(detour, version, endpoints) {
                 return false;
             }
             let Some(detour_tag) = singbox_outbound_reference_tag(detour, version) else {
@@ -11547,7 +11544,6 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
                     outbound,
                     version,
                     &outbound_reference_tags,
-                    outbounds,
                     endpoints,
                 )
             {
