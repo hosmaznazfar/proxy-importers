@@ -3473,14 +3473,20 @@ pub(super) fn valid_singbox_sstp_client_endpoint(
     let eap_tls = value.get("eap_tls").filter(|options| !options.is_null());
     let auth_methods = value.get("auth_methods");
     let eap_tls_selected = auth_methods.is_some_and(|methods| match methods {
-        Value::String(method) => method == "eap-tls" || method == "peap",
-        Value::Array(methods) => methods.iter().any(|method| {
-            method
-                .as_str()
-                .is_some_and(|method| method == "eap-tls" || method == "peap")
-        }),
+        Value::String(method) => method == "eap-tls",
+        Value::Array(methods) => methods
+            .iter()
+            .any(|method| method.as_str() == Some("eap-tls")),
         _ => false,
     });
+    let username_present = value
+        .get("username")
+        .and_then(Value::as_str)
+        .is_some_and(|username| !username.is_empty());
+    let password_present = value
+        .get("password")
+        .and_then(Value::as_str)
+        .is_some_and(|password| !password.is_empty());
     let eap_tls_has_client_material = eap_tls.is_some_and(|options| {
         singbox_ikev2_material_present(
             options.get("client_certificate"),
@@ -3503,6 +3509,7 @@ pub(super) fn valid_singbox_sstp_client_endpoint(
         && optional_string(value.get("host"))
         && optional_string(value.get("username"))
         && optional_string(value.get("password"))
+        && (username_present == password_present)
         && optional_string(value.get("identity"))
         && optional_bool(value.get("on_demand"))
         && value.get("udp_timeout").is_none_or(|timeout| {
@@ -3628,6 +3635,13 @@ pub(super) fn valid_singbox_sstp_server_endpoint(
         value.get("users"),
         value.get("address"),
     );
+    let eap_tls_selected = value.get("auth_methods").is_some_and(|methods| match methods {
+        Value::String(method) => method == "eap-tls",
+        Value::Array(methods) => methods
+            .iter()
+            .any(|method| method.as_str() == Some("eap-tls")),
+        _ => false,
+    });
     let dns_valid = value.get("dns").is_none_or(|dns| {
         dns.is_null()
             || match dns {
@@ -3680,6 +3694,10 @@ pub(super) fn valid_singbox_sstp_server_endpoint(
                     .as_object()
                     .is_some_and(|_| valid_singbox_sstp_server_eap_tls(options))
         })
+        && (!eap_tls_selected
+            || value
+                .get("eap_tls")
+                .is_some_and(|options| !options.is_null()))
         && valid_singbox_sstp_common(value)
         && valid_singbox_listable_prefixes(value.get("advertise_routes"))
         && dns_valid
