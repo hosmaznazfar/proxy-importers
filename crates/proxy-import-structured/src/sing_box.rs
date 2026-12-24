@@ -6022,7 +6022,8 @@ fn valid_singbox_rule_set(value: &Value, version: SingBoxVersion) -> bool {
     }
     match kind {
         "" | "inline" => {
-            has_only_keys(value, &["type", "tag", "rules"])
+            tags.len() == 1
+                && has_only_keys(value, &["type", "tag", "rules"])
                 && value.get("rules").is_some_and(|rules| {
                     rules.as_array().is_some_and(|rules| {
                         !rules.is_empty()
@@ -6038,11 +6039,11 @@ fn valid_singbox_rule_set(value: &Value, version: SingBoxVersion) -> bool {
                 && value
                     .get("path")
                     .and_then(Value::as_str)
-                    .is_some_and(|path| !path.is_empty())
-                && value
-                    .get("path")
-                    .and_then(Value::as_str)
-                    .is_some_and(|path| valid_singbox_rule_set_format(value.get("format"), path))
+                    .is_some_and(|path| {
+                        !path.is_empty()
+                            && (tags.len() == 1 || path.contains("{tag}"))
+                            && valid_singbox_rule_set_format(value.get("format"), path)
+                    })
         }
         "remote" => {
             let Some(url) = value.get("url").and_then(Value::as_str) else {
@@ -6066,6 +6067,10 @@ fn valid_singbox_rule_set(value: &Value, version: SingBoxVersion) -> bool {
                     "download_detour",
                 ],
             ) && !url.is_empty()
+                && (tags.len() == 1 || url.contains("{tag}"))
+                && initial_path.is_none_or(|path| {
+                    path.is_empty() || tags.len() == 1 || path.contains("{tag}")
+                })
                 && valid_singbox_rule_set_format(value.get("format"), url)
                 && optional_string(value.get("initial_path"))
                 && valid_singbox_badoption_duration(value.get("update_interval"))
@@ -18747,7 +18752,7 @@ mod singbox_tls_schema_tests {
         });
         assert!(valid_singbox_rule_set(&null_inline_type, v14));
         assert!(valid_singbox_rule_set(&null_inline_type, v15));
-        assert!(valid_singbox_rule_set(
+        assert!(!valid_singbox_rule_set(
             &serde_json::json!({
                 "type":"inline",
                 "tag":["inline-one","inline-two"],
@@ -18855,7 +18860,7 @@ mod singbox_tls_schema_tests {
             &serde_json::json!({"type":"local","tag":["one","two"],"path":"rules-{tag}.json"}),
             v14
         ));
-        assert!(valid_singbox_rule_set(
+        assert!(!valid_singbox_rule_set(
             &serde_json::json!({"type":"local","tag":["one","two"],"path":"rules.json"}),
             v14
         ));
@@ -18884,7 +18889,7 @@ mod singbox_tls_schema_tests {
             }),
             v14
         ));
-        assert!(valid_singbox_rule_set(
+        assert!(!valid_singbox_rule_set(
             &serde_json::json!({
                 "type":"remote","tag":["one","two"],
                 "url":"https://rules.example/{tag}.srs",
@@ -18892,11 +18897,26 @@ mod singbox_tls_schema_tests {
             }),
             v14
         ));
-        assert!(valid_singbox_rule_set(
+        assert!(!valid_singbox_rule_set(
             &serde_json::json!({
                 "type":"remote","tag":["one","two"],
                 "url":"https://rules.example/rules.json",
                 "initial_path":"cache/rules.json"
+            }),
+            v14
+        ));
+        assert!(!valid_singbox_rule_set(
+            &serde_json::json!({
+                "type":"remote","tag":["one","two"],
+                "url":"https://rules.example/{tag}.srs"
+            }),
+            v14
+        ));
+        assert!(valid_singbox_rule_set(
+            &serde_json::json!({
+                "type":"remote","tag":["one","two"],
+                "url":"https://rules.example/{tag}.srs",
+                "initial_path":null
             }),
             v14
         ));
