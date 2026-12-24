@@ -15744,13 +15744,40 @@ pub(super) fn valid_singbox_acme_certificate_provider(
         "profile",
         "http_client",
     ];
-    !(!has_only_keys(value, &allowed)
-        || value.get("type").and_then(Value::as_str) != Some("acme")
-        || value
+    let provider = value.get("provider").and_then(Value::as_str);
+    let provider_valid = value.get("provider").is_none_or(|provider| {
+        provider.is_null()
+            || provider.as_str().is_some_and(|provider| {
+                provider.is_empty()
+                    || matches!(provider, "letsencrypt" | "zerossl")
+                    || provider.starts_with("https://")
+            })
+    });
+    let has_external_account_key = value
+        .get("external_account")
+        .and_then(|account| account.get("key_id"))
+        .and_then(Value::as_str)
+        .is_some_and(|key_id| !key_id.is_empty());
+    let has_account_key = value
+        .get("account_key")
+        .and_then(Value::as_str)
+        .is_some_and(|key| !key.is_empty());
+    let has_email = value
+        .get("email")
+        .and_then(Value::as_str)
+        .is_some_and(|email| !email.trim().is_empty());
+    let zero_ssl_credentials_valid = provider != Some("zerossl")
+        || has_external_account_key
+        || has_account_key
+        || has_email;
+
+    has_only_keys(value, &allowed)
+        && value.get("type").and_then(Value::as_str) == Some("acme")
+        && value
             .get("tag")
-            .is_some_and(|tag| !optional_string(Some(tag)))
-        || !valid_singbox_acme_domains(value.get("domain"))
-        || [
+            .is_none_or(|tag| optional_string(Some(tag)))
+        && valid_singbox_acme_domains(value.get("domain"))
+        && [
             "data_directory",
             "default_server_name",
             "email",
@@ -15759,29 +15786,25 @@ pub(super) fn valid_singbox_acme_certificate_provider(
             "profile",
         ]
         .iter()
-        .any(|key| !optional_string(value.get(*key)))
-        || ["disable_http_challenge", "disable_tls_alpn_challenge"]
+        .all(|key| optional_string(value.get(*key)))
+        && ["disable_http_challenge", "disable_tls_alpn_challenge"]
             .iter()
-            .any(|key| !optional_bool(value.get(*key)))
-        || ["alternative_http_port", "alternative_tls_port"]
+            .all(|key| optional_bool(value.get(*key)))
+        && ["alternative_http_port", "alternative_tls_port"]
             .iter()
-            .any(|key| {
-                value
-                    .get(*key)
-                    .is_some_and(|port| port.as_u64().is_none_or(|port| port > u16::MAX as u64))
+            .all(|key| {
+                value.get(*key).is_none_or(|port| {
+                    port.is_null()
+                        || port
+                            .as_u64()
+                            .is_some_and(|port| port <= u16::MAX as u64)
+                })
             })
-        || !value.get("provider").is_none_or(|provider| {
-            provider.is_null() || provider.as_str().is_some_and(|provider| {
-                provider.is_empty() || matches!(provider, "letsencrypt" | "zerossl") || provider.starts_with("https://")
-            })
-        })
-        || (value.get("provider").and_then(Value::as_str) == Some("zerossl")
-            && value.get("external_account").and_then(|account| account.get("key_id")).and_then(Value::as_str).is_none_or(str::is_empty)
-            && value.get("account_key").and_then(Value::as_str).is_none_or(str::is_empty)
-            && value.get("email").and_then(Value::as_str).is_none_or(|email| email.trim().is_empty()))
-        || !valid_singbox_acme_external_account(value.get("external_account"))
-        || !valid_singbox_acme_dns01(value.get("dns01_challenge"))
-        || !value.get("key_type").is_none_or(|key_type| {
+        && provider_valid
+        && zero_ssl_credentials_valid
+        && valid_singbox_acme_external_account(value.get("external_account"))
+        && valid_singbox_acme_dns01(value.get("dns01_challenge"))
+        && value.get("key_type").is_none_or(|key_type| {
             key_type.is_null()
                 || key_type.as_str().is_some_and(|key_type| {
                     matches!(
@@ -15790,7 +15813,7 @@ pub(super) fn valid_singbox_acme_certificate_provider(
                     )
                 })
         })
-        || !valid_singbox_http_client_options(value.get("http_client"), version))
+        && valid_singbox_http_client_options(value.get("http_client"), version)
 }
 
 fn valid_singbox_acme_domains(value: Option<&Value>) -> bool {
