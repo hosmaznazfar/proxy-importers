@@ -3832,11 +3832,9 @@ pub(super) fn valid_singbox_sstp_server_endpoint(
         "wins",
         "eap_tls",
     ];
-    let addresses_valid = value.get("address").is_some_and(|addresses| {
-        valid_singbox_listable_prefixes(Some(addresses))
-            && singbox_listable_prefix_parts(Some(addresses))
-                .is_some_and(|addresses| !addresses.is_empty())
-    });
+    let Some(addresses) = valid_singbox_sstp_server_addresses(value.get("address")) else {
+        return false;
+    };
     let tls = value.get("tls");
     let tls_enabled = tls
         .and_then(|tls| tls.get("enabled"))
@@ -3862,14 +3860,27 @@ pub(super) fn valid_singbox_sstp_server_endpoint(
     let tls_has_acme = tls
         .and_then(|tls| tls.get("acme"))
         .is_some_and(|acme| !acme.is_null());
-    let users_valid =
-        valid_singbox_ikev2_server_users(value.get("users"), value.get("address"));
-    let eap_tls_selected = value.get("auth_methods").is_some_and(|methods| match methods {
-        Value::String(method) => method == "eap-tls",
-        Value::Array(methods) => methods
-            .iter()
-            .any(|method| method.as_str() == Some("eap-tls")),
-        _ => false,
+    let tls_material_valid = ((tls_has_certificate && tls_has_key)
+        || tls_has_provider
+        || tls_has_acme)
+        && tls_has_certificate == tls_has_key;
+    let users_valid = valid_singbox_sstp_server_users(value.get("users"), &addresses);
+    let has_users = value
+        .get("users")
+        .and_then(Value::as_array)
+        .is_some_and(|users| !users.is_empty());
+    let eap_tls = value.get("eap_tls").filter(|options| !options.is_null());
+    let eap_tls_valid = value.get("eap_tls").is_none_or(|options| {
+        options.is_null()
+            || options
+                .as_object()
+                .is_some_and(|_| valid_singbox_sstp_server_eap_tls(options))
+    });
+    let has_client_certificate =
+        eap_tls.is_some_and(singbox_sstp_server_eap_tls_has_certificate);
+    let auth_methods = singbox_sstp_auth_methods(value.get("auth_methods"));
+    let auth_methods_valid = auth_methods.as_ref().is_some_and(|methods| {
+        valid_singbox_sstp_server_auth_config(methods, has_users, has_client_certificate)
     });
     let dns_valid = value.get("dns").is_none_or(|dns| {
         dns.is_null()
@@ -3909,22 +3920,12 @@ pub(super) fn valid_singbox_sstp_server_endpoint(
         && value.get("type").and_then(Value::as_str) == Some("sstp-server")
         && value.get("tag").is_none_or(Value::is_string)
         && valid_singbox_listen_options(value)
-        && addresses_valid
         && tls_enabled
         && valid_singbox_inbound_tls_container(tls, version)
-        && ((tls_has_certificate && tls_has_key) || tls_has_provider || tls_has_acme)
-        && tls_has_certificate == tls_has_key
+        && tls_material_valid
         && users_valid
-        && value.get("eap_tls").is_none_or(|options| {
-            options.is_null()
-                || options
-                    .as_object()
-                    .is_some_and(|_| valid_singbox_sstp_server_eap_tls(options))
-        })
-        && (!eap_tls_selected
-            || value
-                .get("eap_tls")
-                .is_some_and(|options| !options.is_null()))
+        && eap_tls_valid
+        && auth_methods_valid
         && valid_singbox_sstp_common(value)
         && valid_singbox_listable_prefix_values(value.get("advertise_routes"))
         && dns_valid
