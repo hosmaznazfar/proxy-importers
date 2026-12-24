@@ -11076,35 +11076,40 @@ fn valid_singbox_outbound_dependency_graph(
         dependencies.insert(tag.to_owned(), outbound_dependencies);
     }
 
-    fn visit(
-        tag: &str,
-        dependencies: &std::collections::HashMap<String, Vec<String>>,
-        visiting: &mut std::collections::HashSet<String>,
-        visited: &mut std::collections::HashSet<String>,
-    ) -> bool {
-        if visited.contains(tag) {
-            return true;
+    let mut remaining = std::collections::HashMap::<String, usize>::new();
+    let mut dependents = std::collections::HashMap::<String, Vec<String>>::new();
+    for (tag, references) in &dependencies {
+        remaining.insert(tag.clone(), references.len());
+        for reference in references {
+            dependents
+                .entry(reference.clone())
+                .or_default()
+                .push(tag.clone());
         }
-        if !visiting.insert(tag.to_owned()) {
-            return false;
+    }
+
+    let mut ready = std::collections::VecDeque::new();
+    for (tag, count) in &remaining {
+        if *count == 0 {
+            ready.push_back(tag.clone());
         }
-        if let Some(references) = dependencies.get(tag) {
-            for reference in references {
-                if !visit(reference, dependencies, visiting, visited) {
+    }
+    let mut visited = 0;
+    while let Some(tag) = ready.pop_front() {
+        visited += 1;
+        if let Some(referencing_outbounds) = dependents.get(&tag) {
+            for referencing_outbound in referencing_outbounds {
+                let Some(count) = remaining.get_mut(referencing_outbound) else {
                     return false;
+                };
+                *count -= 1;
+                if *count == 0 {
+                    ready.push_back(referencing_outbound.clone());
                 }
             }
         }
-        visiting.remove(tag);
-        visited.insert(tag.to_owned());
-        true
     }
-
-    let mut visiting = std::collections::HashSet::new();
-    let mut visited = std::collections::HashSet::new();
-    dependencies
-        .keys()
-        .all(|tag| visit(tag, &dependencies, &mut visiting, &mut visited))
+    visited == dependencies.len()
 }
 
 pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBoxVersion) -> bool {
