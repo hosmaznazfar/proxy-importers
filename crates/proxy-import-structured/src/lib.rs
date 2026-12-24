@@ -5197,10 +5197,17 @@ mod tests {
             version
         ));
 
-        let mut mismatched_credentials = base.clone();
-        mismatched_credentials.as_object_mut().unwrap().remove("password");
+        let mut one_sided_credentials = base.clone();
+        one_sided_credentials.as_object_mut().unwrap().remove("password");
+        assert!(sing_box::valid_singbox_sstp_client_endpoint(
+            &one_sided_credentials,
+            version
+        ));
+        let mut missing_auth_credentials = base.clone();
+        missing_auth_credentials.as_object_mut().unwrap().remove("username");
+        missing_auth_credentials.as_object_mut().unwrap().remove("password");
         assert!(!sing_box::valid_singbox_sstp_client_endpoint(
-            &mismatched_credentials,
+            &missing_auth_credentials,
             version
         ));
         let mut missing_eap_material = eap_tls.clone();
@@ -5301,14 +5308,81 @@ mod tests {
             &invalid_pool,
             version
         ));
+        let mut unusable_user_pool = base.clone();
+        unusable_user_pool["users"][0]["address"] = serde_json::json!(["10.8.0.0/32"]);
+        assert!(!sing_box::valid_singbox_sstp_server_endpoint(
+            &unusable_user_pool,
+            version
+        ));
+        let mut network_server_address = base.clone();
+        network_server_address["address"] = serde_json::json!(["10.8.0.0/24"]);
+        assert!(!sing_box::valid_singbox_sstp_server_endpoint(
+            &network_server_address,
+            version
+        ));
+        let mut broadcast_server_address = base.clone();
+        broadcast_server_address["address"] = serde_json::json!(["10.8.0.255/24"]);
+        assert!(!sing_box::valid_singbox_sstp_server_endpoint(
+            &broadcast_server_address,
+            version
+        ));
+        let mut host_prefix_server_address = base.clone();
+        host_prefix_server_address["address"] = serde_json::json!(["10.8.0.1/32"]);
+        assert!(!sing_box::valid_singbox_sstp_server_endpoint(
+            &host_prefix_server_address,
+            version
+        ));
+        let mut point_to_point_server_address = base.clone();
+        point_to_point_server_address["address"] = serde_json::json!(["10.8.0.1/31"]);
+        assert!(sing_box::valid_singbox_sstp_server_endpoint(
+            &point_to_point_server_address,
+            version
+        ));
+        let mut multiple_ipv4_pools = base.clone();
+        multiple_ipv4_pools["address"] =
+            serde_json::json!(["10.8.0.1/24", "10.9.0.1/24"]);
+        assert!(sing_box::valid_singbox_sstp_server_endpoint(
+            &multiple_ipv4_pools,
+            version
+        ));
+        let mut no_users_for_password_auth = base.clone();
+        no_users_for_password_auth["users"] = serde_json::json!([]);
+        assert!(!sing_box::valid_singbox_sstp_server_endpoint(
+            &no_users_for_password_auth,
+            version
+        ));
+        let mut peap_without_users = base.clone();
+        peap_without_users["users"] = serde_json::json!([]);
+        peap_without_users["auth_methods"] = serde_json::json!(["peap"]);
+        assert!(sing_box::valid_singbox_sstp_server_endpoint(
+            &peap_without_users,
+            version
+        ));
+        let mut peap_without_credentials_or_ca = peap_without_users.clone();
+        peap_without_credentials_or_ca.as_object_mut().unwrap().remove("eap_tls");
+        assert!(!sing_box::valid_singbox_sstp_server_endpoint(
+            &peap_without_credentials_or_ca,
+            version
+        ));
         let mut duplicate_users = base.clone();
         let duplicate_user = duplicate_users["users"][0].clone();
         duplicate_users["users"]
             .as_array_mut()
             .unwrap()
             .push(duplicate_user);
-        assert!(!sing_box::valid_singbox_sstp_server_endpoint(
+        assert!(sing_box::valid_singbox_sstp_server_endpoint(
             &duplicate_users,
+            version
+        ));
+        let mut conflicting_duplicate_users = base.clone();
+        let mut conflicting_user = conflicting_duplicate_users["users"][0].clone();
+        conflicting_user["address"] = serde_json::json!(["10.8.0.4/32"]);
+        conflicting_duplicate_users["users"]
+            .as_array_mut()
+            .unwrap()
+            .push(conflicting_user);
+        assert!(!sing_box::valid_singbox_sstp_server_endpoint(
+            &conflicting_duplicate_users,
             version
         ));
         let mut invalid_dns = base.clone();
