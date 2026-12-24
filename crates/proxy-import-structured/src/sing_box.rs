@@ -12525,6 +12525,47 @@ struct SingBoxHttpClientReferenceContext<'a> {
     endpoints: &'a [Value],
 }
 
+fn valid_singbox_http_client_dependencies(
+    object: &serde_json::Map<String, Value>,
+    context: &SingBoxHttpClientReferenceContext<'_>,
+) -> bool {
+    if let Some(detour) = object.get("detour").filter(|value| !value.is_null()) {
+        if singbox_outbound_reference_resolved_tag(
+            detour,
+            context.version,
+            context.outbound_reference_tags,
+            context.endpoints,
+        )
+        .is_none()
+        {
+            return false;
+        }
+        let Some(tag) = singbox_outbound_reference_tag(detour, context.version) else {
+            return false;
+        };
+        if !tag.is_empty() && !context.outbound_reference_tags.contains(tag) {
+            return false;
+        }
+    }
+    if let Some(netns) = object.get("netns").and_then(Value::as_str)
+        && !netns.is_empty()
+        && !context.network_namespace_tags.contains(netns)
+    {
+        return false;
+    }
+    if let Some(resolver) = object.get("domain_resolver")
+        && !resolver.is_null()
+    {
+        let Some(server) = singbox_domain_resolver_server(resolver) else {
+            return false;
+        };
+        if !server.is_empty() && !context.dns_server_tags.contains(server) {
+            return false;
+        }
+    }
+    true
+}
+
 fn valid_singbox_http_client_reference(
     value: Option<&Value>,
     context: &SingBoxHttpClientReferenceContext<'_>,
@@ -12551,41 +12592,7 @@ fn valid_singbox_http_client_reference(
                     return false;
                 }
             }
-            if let Some(detour) = object.get("detour").filter(|value| !value.is_null()) {
-                if singbox_outbound_reference_resolved_tag(
-                    detour,
-                    context.version,
-                    context.outbound_reference_tags,
-                    context.endpoints,
-                )
-                .is_none()
-                {
-                    return false;
-                }
-                let Some(tag) = singbox_outbound_reference_tag(detour, context.version) else {
-                    return false;
-                };
-                if !tag.is_empty() && !context.outbound_reference_tags.contains(tag) {
-                    return false;
-                }
-            }
-            if let Some(netns) = object.get("netns").and_then(Value::as_str)
-                && !netns.is_empty()
-                && !context.network_namespace_tags.contains(netns)
-            {
-                return false;
-            }
-            if let Some(resolver) = object.get("domain_resolver")
-                && !resolver.is_null()
-            {
-                let Some(server) = singbox_domain_resolver_server(resolver) else {
-                    return false;
-                };
-                if !server.is_empty() && !context.dns_server_tags.contains(server) {
-                    return false;
-                }
-            }
-            true
+            valid_singbox_http_client_dependencies(object, context)
         }
         _ => false,
     }
@@ -14603,6 +14610,15 @@ pub(super) fn valid_singbox_profile_references_for_import(
     let check_http_client = |client: Option<&Value>, allow_object_tag: bool| {
         valid_singbox_http_client_reference(client, &http_client_context, allow_object_tag)
     };
+    if let Some(http_clients) = root.get("http_clients").and_then(Value::as_array)
+        && !http_clients.iter().all(|client| {
+            client
+                .as_object()
+                .is_some_and(|object| valid_singbox_http_client_dependencies(object, &http_client_context))
+        })
+    {
+        return false;
+    }
 
     // Resolve shared references and dialer dependencies for inline HTTP-client
     // options in every consumer; top-level registry entries were validated
