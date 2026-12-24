@@ -4700,6 +4700,258 @@ mod tests {
         assert!(document.nodes.is_empty());
     }
 
+    #[cfg(feature = "sing-box-1-15")]
+    #[test]
+    fn singbox_ikev2_client_schema_validates_auth_proposals_and_identity() {
+        let version = SingBoxVersion::V1_15_0Beta4;
+        let base = serde_json::json!({
+            "type": "ikev2-client",
+            "server": "vpn.fixture.invalid",
+            "pre_shared_key": "synthetic-psk"
+        });
+        assert!(sing_box::valid_singbox_ikev2_client_endpoint(&base, version));
+        assert!(!sing_box::valid_singbox_ikev2_client_endpoint(
+            &base,
+            SingBoxVersion::V1_14_10
+        ));
+
+        let username_password = serde_json::json!({
+            "type": "ikev2-client",
+            "server": "vpn.fixture.invalid",
+            "username": "synthetic-user",
+            "password": "synthetic-password"
+        });
+        assert!(sing_box::valid_singbox_ikev2_client_endpoint(
+            &username_password,
+            version
+        ));
+
+        let certificate_auth = serde_json::json!({
+            "type": "ikev2-client",
+            "server": "vpn.fixture.invalid",
+            "certificate": ["synthetic-ca"],
+            "client_certificate": ["synthetic-client-cert"],
+            "client_key": ["synthetic-client-key"]
+        });
+        assert!(sing_box::valid_singbox_ikev2_client_endpoint(
+            &certificate_auth,
+            version
+        ));
+
+        let eap_tls = serde_json::json!({
+            "type": "ikev2-client",
+            "server": "vpn.fixture.invalid",
+            "eap_tls": {
+                "identity": "user@example.invalid",
+                "server_name": "vpn.fixture.invalid",
+                "certificate": ["synthetic-eap-ca"],
+                "client_certificate": ["synthetic-eap-client-cert"],
+                "client_key": ["synthetic-eap-client-key"]
+            }
+        });
+        assert!(sing_box::valid_singbox_ikev2_client_endpoint(&eap_tls, version));
+
+        let mut dialer = base.clone();
+        dialer["detour"] = serde_json::json!({"tag": "synthetic-proxy"});
+        dialer["connect_timeout"] = serde_json::json!("5s");
+        assert!(sing_box::valid_singbox_ikev2_client_endpoint(&dialer, version));
+        dialer["unknown_dialer_field"] = serde_json::json!(true);
+        assert!(!sing_box::valid_singbox_ikev2_client_endpoint(&dialer, version));
+
+        let valid_proposals = [
+            "aes256-sha256-prfsha256-modp2048",
+            "aes256-sha2_256-modp2048",
+            "aes256gcm16-prfsha256-curve25519",
+            "aes256gcm16-sha256-prfsha256-curve25519",
+            "aes256-sha256-prfsha256-modp2048-ke1_mlkem768",
+        ];
+        for proposal in valid_proposals {
+            let mut configured = base.clone();
+            configured["ike_proposals"] = serde_json::json!([proposal]);
+            assert!(
+                sing_box::valid_singbox_ikev2_client_endpoint(&configured, version),
+                "valid IKE proposal rejected: {proposal}"
+            );
+        }
+
+        let mut esp_proposals = base.clone();
+        esp_proposals["esp_proposals"] = serde_json::json!([
+            "aes256-sha256",
+            "aes256gcm16",
+            "aes256gcm16-noesn"
+        ]);
+        assert!(sing_box::valid_singbox_ikev2_client_endpoint(
+            &esp_proposals,
+            version
+        ));
+
+        let mut post_quantum = base.clone();
+        post_quantum["post_quantum"] = serde_json::json!("preferred");
+        assert!(sing_box::valid_singbox_ikev2_client_endpoint(
+            &post_quantum,
+            version
+        ));
+
+        for invalid in [
+            serde_json::json!({"type":"ikev2-client","server":"vpn.fixture.invalid"}),
+            serde_json::json!({"type":"ikev2-client","server":"vpn.fixture.invalid","pre_shared_key":"psk","username":"user","password":"pass"}),
+            serde_json::json!({"type":"ikev2-client","server":"vpn.fixture.invalid","username":"user"}),
+            serde_json::json!({"type":"ikev2-client","server":"vpn.fixture.invalid","client_certificate":["cert"]}),
+            serde_json::json!({"type":"ikev2-client","server":"vpn.fixture.invalid","eap_tls":{"client_certificate":["cert"]}}),
+            serde_json::json!({"type":"ikev2-client","server":"vpn.fixture.invalid","pre_shared_key":"psk","eap_tls":{"client_certificate":["cert"],"client_key":["key"]}}),
+            serde_json::json!({"type":"ikev2-client","server":"vpn.fixture.invalid","pre_shared_key":"psk","certificate":["ca"],"certificate_path":"/tmp/ca.pem"}),
+            serde_json::json!({"type":"ikev2-client","server":"vpn.fixture.invalid","pre_shared_key":"psk","transport":"quic"}),
+            serde_json::json!({"type":"ikev2-client","server":"vpn.fixture.invalid","pre_shared_key":"psk","server_port":65536}),
+            serde_json::json!({"type":"ikev2-client","server":"vpn.fixture.invalid","pre_shared_key":"psk","udp_timeout":"-1s"}),
+            serde_json::json!({"type":"ikev2-client","server":"vpn.fixture.invalid","pre_shared_key":"psk","local_id":"@#ABC"}),
+            serde_json::json!({"type":"ikev2-client","server":"vpn.fixture.invalid","pre_shared_key":"psk","remote_id":"dn:UNKNOWN=value"}),
+            serde_json::json!({"type":"ikev2-client","server":"vpn.fixture.invalid","pre_shared_key":"psk","ike_proposals":["aes256gcm16-curve25519"]}),
+            serde_json::json!({"type":"ikev2-client","server":"vpn.fixture.invalid","pre_shared_key":"psk","ike_proposals":["aes256-sha256-noesn-modp2048"]}),
+            serde_json::json!({"type":"ikev2-client","server":"vpn.fixture.invalid","pre_shared_key":"psk","ike_proposals":["aes256-sha256-prfsha256-modp2048-mlkem768"]}),
+            serde_json::json!({"type":"ikev2-client","server":"vpn.fixture.invalid","pre_shared_key":"psk","ike_proposals":["aes256-aes256gcm16-sha256-prfsha256-modp2048"]}),
+            serde_json::json!({"type":"ikev2-client","server":"vpn.fixture.invalid","pre_shared_key":"psk","esp_proposals":["aes256"]}),
+            serde_json::json!({"type":"ikev2-client","server":"vpn.fixture.invalid","pre_shared_key":"psk","post_quantum":"required","ike_proposals":["aes256-sha256-prfsha256-modp2048"]}),
+            serde_json::json!({"type":"ikev2-client","server":"vpn.fixture.invalid","pre_shared_key":"psk","post_quantum":"unsupported"}),
+            serde_json::json!({"type":"ikev2-client","server":"vpn.fixture.invalid","pre_shared_key":"psk","eap_tls":{"client_certificate":["cert"],"client_key":["key"],"unknown":true}}),
+        ] {
+            assert!(
+                !sing_box::valid_singbox_ikev2_client_endpoint(&invalid, version),
+                "invalid IKEv2 client endpoint should be rejected: {invalid}"
+            );
+        }
+    }
+
+    #[cfg(feature = "sing-box-1-15")]
+    #[test]
+    fn singbox_ikev2_server_schema_validates_auth_pools_routes_and_dns() {
+        let version = SingBoxVersion::V1_15_0Beta4;
+        let base = serde_json::json!({
+            "type": "ikev2-server",
+            "address": ["10.0.0.1/24"],
+            "pre_shared_key": "synthetic-psk"
+        });
+        assert!(sing_box::valid_singbox_ikev2_server_endpoint(&base, version));
+        assert!(!sing_box::valid_singbox_ikev2_server_endpoint(
+            &base,
+            SingBoxVersion::V1_14_10
+        ));
+
+        let certificate_auth = serde_json::json!({
+            "type": "ikev2-server",
+            "address": ["10.0.0.1/24"],
+            "certificate": ["synthetic-server-cert"],
+            "key": ["synthetic-server-key"],
+            "client_certificate": ["synthetic-client-ca"]
+        });
+        assert!(sing_box::valid_singbox_ikev2_server_endpoint(
+            &certificate_auth,
+            version
+        ));
+
+        let eap_tls = serde_json::json!({
+            "type": "ikev2-server",
+            "address": ["10.0.0.1/24"],
+            "certificate": ["synthetic-server-cert"],
+            "key": ["synthetic-server-key"],
+            "eap_tls": {"client_certificate": ["synthetic-eap-client-ca"]}
+        });
+        assert!(sing_box::valid_singbox_ikev2_server_endpoint(&eap_tls, version));
+
+        let users = serde_json::json!({
+            "type": "ikev2-server",
+            "address": ["10.0.0.1/24"],
+            "certificate": ["synthetic-server-cert"],
+            "key": ["synthetic-server-key"],
+            "users": [{
+                "username": "synthetic-user",
+                "password": "synthetic-password",
+                "address": ["10.0.0.2/32"]
+            }]
+        });
+        assert!(sing_box::valid_singbox_ikev2_server_endpoint(&users, version));
+
+        let provider = serde_json::json!({
+            "type": "ikev2-server",
+            "address": ["10.0.0.1/24"],
+            "certificate_provider": "synthetic-certificate-provider",
+            "users": [{"username":"synthetic-user","password":"synthetic-password"}]
+        });
+        assert!(sing_box::valid_singbox_ikev2_server_endpoint(&provider, version));
+
+        let dns_and_routes = serde_json::json!({
+            "type": "ikev2-server",
+            "address": ["10.0.0.1/24"],
+            "pre_shared_key": "synthetic-psk",
+            "advertise_routes": ["198.51.100.0/24"],
+            "dns": ["192.0.2.53", "2001:db8::53"],
+            "split_dns_domains": ["corp.example.", "_service._tcp.example"]
+        });
+        assert!(sing_box::valid_singbox_ikev2_server_endpoint(
+            &dns_and_routes,
+            version
+        ));
+
+        let mut listen_detour = base.clone();
+        listen_detour["detour"] = serde_json::json!("synthetic-inbound");
+        assert!(sing_box::valid_singbox_ikev2_server_endpoint(
+            &listen_detour,
+            version
+        ));
+        listen_detour["detour"] = serde_json::json!({"tag":"synthetic-inbound"});
+        assert!(!sing_box::valid_singbox_ikev2_server_endpoint(
+            &listen_detour,
+            version
+        ));
+
+        for invalid in [
+            serde_json::json!({"type":"ikev2-server","address":["10.0.0.1/24"]}),
+            serde_json::json!({"type":"ikev2-server","address":["10.0.0.1/24"],"users":[{"username":"alice","password":"pass"}]}),
+            serde_json::json!({"type":"ikev2-server","address":["10.0.0.1/24"],"client_certificate":["ca"]}),
+            serde_json::json!({"type":"ikev2-server","address":["10.0.0.1/24"],"certificate":["cert"],"users":[{"username":"alice","password":"pass"}]}),
+            serde_json::json!({"type":"ikev2-server","address":["10.0.0.1/24"],"certificate_provider":"provider","certificate":["cert"],"key":["key"],"pre_shared_key":"psk"}),
+            serde_json::json!({"type":"ikev2-server","address":["10.0.0.1/24"],"certificate":["cert"],"key":["key"],"eap_tls":{}}),
+            serde_json::json!({"type":"ikev2-server","address":["10.0.0.1/24"],"certificate":["cert"],"key":["key"],"users":[{"username":"alice","password":"pass"},{"username":"alice","password":"other"}]}),
+            serde_json::json!({"type":"ikev2-server","address":["10.0.0.1/24"],"certificate":["cert"],"key":["key"],"users":[{"username":"","password":"pass"}]}),
+            serde_json::json!({"type":"ikev2-server","address":["10.0.0.1/24"],"certificate":["cert"],"key":["key"],"users":[{"username":"alice","password":"pass","address":["10.0.0.1/32"]}]}),
+            serde_json::json!({"type":"ikev2-server","address":["10.0.0.1/24"],"certificate":["cert"],"key":["key"],"users":[{"username":"alice","password":"pass","address":["10.0.1.2/32"]}]}),
+            serde_json::json!({"type":"ikev2-server","address":["10.0.0.1/24"],"certificate":["cert"],"key":["key"],"users":[{"username":"alice","password":"pass","address":["10.0.0.0/25"]},{"username":"bob","password":"pass","address":["10.0.0.64/26"]}]}),
+            serde_json::json!({"type":"ikev2-server","address":["10.0.0.0/24"],"pre_shared_key":"psk"}),
+            serde_json::json!({"type":"ikev2-server","address":["10.0.0.255/24"],"pre_shared_key":"psk"}),
+            serde_json::json!({"type":"ikev2-server","address":["10.0.0.1/32"],"pre_shared_key":"psk"}),
+            serde_json::json!({"type":"ikev2-server","address":["10.0.0.1/24"],"pre_shared_key":"psk","dns":["0.0.0.0"]}),
+            serde_json::json!({"type":"ikev2-server","address":["10.0.0.1/24"],"pre_shared_key":"psk","split_dns_domains":["corp.example"]}),
+            serde_json::json!({"type":"ikev2-server","address":["10.0.0.1/24"],"pre_shared_key":"psk","dns":["192.0.2.53"],"split_dns_domains":["bad domain"]}),
+            serde_json::json!({"type":"ikev2-server","address":["10.0.0.1/24"],"pre_shared_key":"psk","udp_timeout":-1}),
+            serde_json::json!({"type":"ikev2-server","address":["10.0.0.1/24"],"pre_shared_key":"psk","tcp_port":65536}),
+            serde_json::json!({"type":"ikev2-server","address":["10.0.0.1/24"],"pre_shared_key":"psk","local_id":"@#ABC"}),
+            serde_json::json!({"type":"ikev2-server","address":["10.0.0.1/24"],"pre_shared_key":"psk","ike_proposals":["aes256gcm16-curve25519"]}),
+        ] {
+            assert!(
+                !sing_box::valid_singbox_ikev2_server_endpoint(&invalid, version),
+                "invalid IKEv2 server endpoint should be rejected: {invalid}"
+            );
+        }
+
+        let ipv4_point_to_point = serde_json::json!({
+            "type": "ikev2-server",
+            "address": ["192.0.2.1/31"],
+            "pre_shared_key": "synthetic-psk"
+        });
+        assert!(sing_box::valid_singbox_ikev2_server_endpoint(
+            &ipv4_point_to_point,
+            version
+        ));
+        let ipv6_point_to_point = serde_json::json!({
+            "type": "ikev2-server",
+            "address": ["2001:db8::1/127"],
+            "pre_shared_key": "synthetic-psk"
+        });
+        assert!(sing_box::valid_singbox_ikev2_server_endpoint(
+            &ipv6_point_to_point,
+            version
+        ));
+    }
+
     #[cfg(all(feature = "sing-box-1-14", feature = "sing-box-1-15"))]
     #[test]
     fn singbox_bind_address_schema_is_versioned() {
