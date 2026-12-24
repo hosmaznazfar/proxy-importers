@@ -11765,13 +11765,15 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
             && !rules.iter().all(|rule| {
                 valid_singbox_route_rule_references(
                     rule,
-                    &inbound_tags,
-                    &outbound_reference_tags,
-                    &dns_server_tags,
-                    &rule_set_tags,
-                    &preferred_by_tags,
-                    endpoints,
-                    version,
+                    &SingBoxRouteReferenceContext {
+                        inbound_tags: &inbound_tags,
+                        outbound_tags: &outbound_reference_tags,
+                        dns_server_tags: &dns_server_tags,
+                        rule_set_tags: &rule_set_tags,
+                        preferred_by_tags: &preferred_by_tags,
+                        endpoints,
+                        version,
+                    },
                     true,
                 )
             })
@@ -12047,21 +12049,25 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
     true
 }
 
+struct SingBoxRouteReferenceContext<'a> {
+    inbound_tags: &'a std::collections::HashSet<String>,
+    outbound_tags: &'a std::collections::HashSet<String>,
+    dns_server_tags: &'a std::collections::HashSet<String>,
+    rule_set_tags: &'a std::collections::HashSet<String>,
+    preferred_by_tags: &'a std::collections::HashSet<String>,
+    endpoints: &'a [Value],
+    version: SingBoxVersion,
+}
+
 fn valid_singbox_route_rule_references(
     rule: &Value,
-    inbound_tags: &std::collections::HashSet<String>,
-    outbound_tags: &std::collections::HashSet<String>,
-    dns_server_tags: &std::collections::HashSet<String>,
-    rule_set_tags: &std::collections::HashSet<String>,
-    preferred_by_tags: &std::collections::HashSet<String>,
-    endpoints: &[Value],
-    version: SingBoxVersion,
+    context: &SingBoxRouteReferenceContext<'_>,
     has_action: bool,
 ) -> bool {
     for (field, allowed) in [
-        ("inbound", inbound_tags),
-        ("rule_set", rule_set_tags),
-        ("preferred_by", preferred_by_tags),
+        ("inbound", context.inbound_tags),
+        ("rule_set", context.rule_set_tags),
+        ("preferred_by", context.preferred_by_tags),
     ] {
         if let Some(value) = rule.get(field)
             && singbox_dns_string_values(value).is_none_or(|tags| {
@@ -12083,25 +12089,43 @@ fn valid_singbox_route_rule_references(
                 let Some(outbound_reference) = rule.get("outbound") else {
                     return false;
                 };
-                if singbox_outbound_reference_resolved_tag(outbound_reference, version, outbound_tags, endpoints).is_none() {
+                if singbox_outbound_reference_resolved_tag(
+                    outbound_reference,
+                    context.version,
+                    context.outbound_tags,
+                    context.endpoints,
+                )
+                .is_none()
+                {
                     return false;
                 }
-                let Some(outbound) = singbox_outbound_reference_tag(outbound_reference, version) else {
+                let Some(outbound) =
+                    singbox_outbound_reference_tag(outbound_reference, context.version)
+                else {
                     return false;
                 };
-                if outbound.is_empty() || !outbound_tags.contains(outbound) {
+                if outbound.is_empty() || !context.outbound_tags.contains(outbound) {
                     return false;
                 }
             }
             "bypass" => {
                 if let Some(outbound_reference) = rule.get("outbound") {
-                    if singbox_outbound_reference_resolved_tag(outbound_reference, version, outbound_tags, endpoints).is_none() {
+                    if singbox_outbound_reference_resolved_tag(
+                        outbound_reference,
+                        context.version,
+                        context.outbound_tags,
+                        context.endpoints,
+                    )
+                    .is_none()
+                    {
                         return false;
                     }
-                    let Some(outbound) = singbox_outbound_reference_tag(outbound_reference, version) else {
+                    let Some(outbound) =
+                        singbox_outbound_reference_tag(outbound_reference, context.version)
+                    else {
                         return false;
                     };
-                    if !outbound.is_empty() && !outbound_tags.contains(outbound) {
+                    if !outbound.is_empty() && !context.outbound_tags.contains(outbound) {
                         return false;
                     }
                 }
@@ -12109,7 +12133,7 @@ fn valid_singbox_route_rule_references(
             "resolve" => {
                 if let Some(server) = rule.get("server").and_then(Value::as_str)
                     && !server.is_empty()
-                    && !dns_server_tags.contains(server)
+                    && !context.dns_server_tags.contains(server)
                 {
                     return false;
                 }
@@ -12122,20 +12146,11 @@ fn valid_singbox_route_rule_references(
         .and_then(Value::as_array)
         .is_none_or(|rules| {
             rules.iter().all(|rule| {
-                valid_singbox_route_rule_references(
-                    rule,
-                    inbound_tags,
-                    outbound_tags,
-                    dns_server_tags,
-                    rule_set_tags,
-                    preferred_by_tags,
-                    endpoints,
-                    version,
-                    false,
-                )
+                valid_singbox_route_rule_references(rule, context, false)
             })
         })
 }
+
 
 fn valid_singbox_preferred_by_references(
     rule: &Value,
