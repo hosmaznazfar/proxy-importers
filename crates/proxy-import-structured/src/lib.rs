@@ -4549,6 +4549,17 @@ mod tests {
             &custom_derp,
             SingBoxVersion::V1_15_0Beta4
         ));
+        let single_derp = serde_json::json!({
+            "type": "tailscale",
+            "derp_servers": {
+                "server": "derp.fixture.invalid",
+                "server_port": 443
+            }
+        });
+        assert!(sing_box::valid_singbox_tailscale_endpoint(
+            &single_derp,
+            SingBoxVersion::V1_15_0Beta4
+        ));
 
         let openvpn_server = serde_json::json!({
             "type": "openvpn-server",
