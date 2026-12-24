@@ -6839,7 +6839,7 @@ fn valid_singbox_route_rule(value: &Value, version: SingBoxVersion, depth: usize
         return false;
     }
     let kind = match value.get("type") {
-        None => "",
+        None | Some(Value::Null) => "",
         Some(value) => {
             let Some(kind) = value.as_str() else {
                 return false;
