@@ -1342,7 +1342,7 @@ mod tests {
             r#"{"endpoints":[{"type":"openconnect","server":"vpn.fixture.invalid","reconnect_timeout":"bad"}]}"#,
             r#"{"endpoints":[{"type":"openconnect","server":"vpn.fixture.invalid","tls":{"client_certificate":["cert"]}}]}"#,
             r#"{"endpoints":[{"type":"openconnect","server":"vpn.fixture.invalid","tls":{"unknown":true}}]}"#,
-            r#"{"endpoints":[{"type":"openconnect","server":"vpn.fixture.invalid","on_demand":true}]}"#,
+            r#"{"endpoints":[{"type":"openconnect","server":"vpn.fixture.invalid","on_demand":"invalid"}]}"#,
             r#"{"endpoints":[{"type":"openconnect","server":"vpn.fixture.invalid","tcp_keep_alive_enabled":true,"disable_tcp_keep_alive":true}]}"#,
         ] {
             let input = ImportInput {
@@ -1430,7 +1430,7 @@ mod tests {
             r#"{"endpoints":[{"type":"tailscale","ssh_server":"enabled"}]}"#,
             r#"{"endpoints":[{"type":"tailscale","ssh_server":{"enabled":true,"unknown":true}}]}"#,
             r#"{"endpoints":[{"type":"tailscale","ssh_server":{"disable_pty":1}}]}"#,
-            r#"{"endpoints":[{"type":"tailscale","on_demand":true}]}"#,
+            r#"{"endpoints":[{"type":"tailscale","on_demand":"invalid"}]}"#,
         ] {
             let input = ImportInput {
                 name: Some("malformed-sing-box-tailscale-endpoint.json"),
@@ -1528,7 +1528,7 @@ mod tests {
             );
         }
 
-        let on_demand = r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","on_demand":true}]}"#;
+        let on_demand = r#"{"endpoints":[{"type":"wireguard","address":["10.0.0.2/32"],"private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","on_demand":"invalid"}]}"#;
         #[cfg(feature = "sing-box-1-14")]
         assert!(
             parse_profile_detailed_with_singbox_version(on_demand, SingBoxVersion::V1_14_10)
@@ -1650,7 +1650,7 @@ mod tests {
             r#"{"endpoints":[{"type":"openvpn-client","tag":"tls-without-server","tls":{}}]}"#,
             r#"{"endpoints":[{"type":"openvpn-client","tag":"bad-mode","server":"vpn.fixture.invalid","server_port":1194,"tls":{},"mode":"static_key"}]}"#,
             r#"{"endpoints":[{"type":"openvpn-client","tag":"bad-network","server":"vpn.fixture.invalid","server_port":1194,"tls":{},"network":"icmp"}]}"#,
-            r#"{"endpoints":[{"type":"openvpn-client","tag":"future-field","server":"vpn.fixture.invalid","server_port":1194,"tls":{},"on_demand":true}]}"#,
+            r#"{"endpoints":[{"type":"openvpn-client","tag":"future-field","server":"vpn.fixture.invalid","server_port":1194,"tls":{},"on_demand":"invalid"}]}"#,
             r#"{"endpoints":[{"type":"openvpn-client","tag":"server-conflict","server":"vpn.fixture.invalid","server_port":1194,"servers":[{"server":"other.fixture.invalid","server_port":443}],"tls":{}}]}"#,
             r#"{"endpoints":[{"type":"openvpn-client","tag":"missing-port","server":"vpn.fixture.invalid","tls":{}}]}"#,
             r#"{"endpoints":[{"type":"openvpn-client","tag":"bad-remote","servers":[{"server":"vpn.fixture.invalid","server_port":1194,"network":"icmp"}],"tls":{}}]}"#,
@@ -2153,7 +2153,7 @@ mod tests {
             }],
             "http_clients": [{"tag": "http-client", "engine": "go", "headers": {"X-Trace": "synthetic"}}],
             "network_namespaces": [{"tag": "isolated", "path": "/run/netns/isolated"}],
-            "services": [{"type": "derp", "tag": "service"}]
+            "services": [{"type": "derp", "tag": "service", "config_path": "derp-fixture.json", "tls": {"enabled": true}}]
         }"#;
         let parsed = parse_profile_detailed(input).unwrap();
         assert!(parsed.nodes.is_empty());
