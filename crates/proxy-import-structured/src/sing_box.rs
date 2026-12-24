@@ -17473,6 +17473,22 @@ mod singbox_tls_schema_tests {
             &missing_dns_domain_resolver,
             v14
         ));
+
+        let dns_domain_resolver_cycle = serde_json::json!({
+            "dns":{"servers":[
+                {"type":"local","tag":"dns-a","domain_resolver":{"server":"dns-b"}},
+                {"type":"local","tag":"dns-b","domain_resolver":{"server":"dns-a"}}
+            ]}
+        });
+        assert!(!valid_singbox_dns_profile_references(&dns_domain_resolver_cycle, v14));
+        let dns_domain_resolver_chain = serde_json::json!({
+            "dns":{"servers":[
+                {"type":"local","tag":"dns-a","domain_resolver":{"server":"dns-b"}},
+                {"type":"local","tag":"dns-b"},
+                {"type":"local","tag":"dns-c","domain_resolver":{"server":"dns-a"}}
+            ]}
+        });
+        assert!(valid_singbox_dns_profile_references(&dns_domain_resolver_chain, v14));
         let service_listener_detour = serde_json::json!({
             "inbounds":[{"type":"http","tag":"listener"}],
             "services":[{"type":"resolved","tag":"resolved","detour":"listener"}]
