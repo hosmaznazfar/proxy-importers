@@ -171,9 +171,10 @@ fn valid_go_duration(value: Option<&Value>) -> bool {
 
 fn valid_nonnegative_go_duration(value: Option<&Value>) -> bool {
     value.is_none_or(|value| {
-        value
-            .as_str()
-            .is_some_and(|duration| !duration.starts_with('-') && valid_go_duration_text(duration))
+        value.as_str().is_some_and(|duration| {
+            valid_go_duration_text(duration)
+                && (!duration.starts_with('-') || valid_go_duration_is_zero(duration))
+        })
     })
 }
 
