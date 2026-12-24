@@ -3851,7 +3851,7 @@ The maintainer reported that the requested stable-only, prerelease-only, combine
 
 SB-6.5–SB-6.8 are implemented and source/diff-audited with synthetic regressions committed; maintainer Rust verification is pending. SB-6 is not closed until the maintainer runs the feature matrix, full workspace tests, formatting and warning-denied Clippy against this latest commit set. Exact-binary native checks remain separately pending in SING_BOX_NATIVE_VALIDATION.md.
 
-Implementation commits for SB-6.5–SB-6.7: 5f8b09ce, 5c1b7efb, 0dd6724f, 0b89b3ad, 81848df4, bfcf21ab, a69ecda8, 0d5eeff7, 249be380, 365420e9, 2926894a, 525ad409, 4a5f094b, 747334d0, a413b210, 56ea9100, 63b08e02, 047c9e6d, 67e49ccc, d16e011c, ba1f4dd0, 64046e6c, e3fab7c8, 33c1174f, df3e4b62, 24119466, d0ea4ad7, 682d525f and 05bac0c6.
+Implementation commits for SB-6.5–SB-6.7: 5f8b09ce, 5c1b7efb, 0dd6724f, 0b89b3ad, 81848df4, bfcf21ab, a69ecda8, 0d5eeff7, 249be380, 365420e9, 2926894a, 525ad409, 4a5f094b, 747334d0, a413b210, 56ea9100, 63b08e02, 047c9e6d, 67e49ccc, d16e011c, ba1f4dd0, 64046e6c, e3fab7c8, 33c1174f, df3e4b62, 24119466, d0ea4ad7, 682d525f, 05bac0c6, a7ea2a69 and 7f60c23d.
 
 
 ### SB-6 implementation progress log (2026-12-24)
