@@ -11320,7 +11320,7 @@ fn valid_singbox_outbound_dependency_graph(
         }
         if matches!(
             kind,
-            "socks" | "http" | "shadowsocks" | "snell" | "vmess" | "trojan"
+            "direct" | "socks" | "http" | "shadowsocks" | "snell" | "vmess" | "trojan"
                 | "ssh" | "shadowtls" | "vless" | "anytls" | "naive"
                 | "hysteria" | "hysteria2" | "tuic" | "tailcat" | "tor"
         ) && let Some(detour) = outbound.get("detour")
@@ -11629,9 +11629,7 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
                 if !valid_singbox_dial_fields_for_version(outbound, version) {
                     return false;
                 }
-                if kind != "direct"
-                    && let Some(detour) = outbound.get("detour")
-                {
+                if let Some(detour) = outbound.get("detour") {
                     let Some(detour_tag) = singbox_outbound_reference_tag(detour, version) else {
                         return false;
                     };
