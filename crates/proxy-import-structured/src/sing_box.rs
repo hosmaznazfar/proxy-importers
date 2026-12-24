@@ -10832,10 +10832,105 @@ fn valid_singbox_urltest_durations(
     interval <= idle_timeout
 }
 
+fn valid_singbox_outbound_reference_parameters(
+    reference: &Value,
+    version: SingBoxVersion,
+    outbounds: &[Value],
+    endpoints: &[Value],
+) -> bool {
+    let Some(tag) = singbox_outbound_reference_tag(reference, version) else {
+        return false;
+    };
+    let Some(object) = reference.as_object() else {
+        return true;
+    };
+    if object.keys().all(|key| key == "tag") {
+        return true;
+    }
+    let Some(endpoint) = endpoints.iter().find(|endpoint| {
+        endpoint.get("tag").and_then(Value::as_str) == Some(tag)
+    }) else {
+        return false;
+    };
+    match endpoint.get("type").and_then(Value::as_str) {
+        Some("wireguard") => {
+            if !has_only_keys(reference, &["tag", "peer"]) {
+                return false;
+            }
+            let Some(peer_tag) = reference
+                .get("peer")
+                .and_then(Value::as_str)
+                .filter(|peer_tag| !peer_tag.is_empty())
+            else {
+                return false;
+            };
+            let Some(peers) = endpoint.get("peers").and_then(Value::as_array) else {
+                return false;
+            };
+            peers.iter().any(|peer| {
+                peer.get("tag").and_then(Value::as_str) == Some(peer_tag)
+            }) && peers.iter().all(|peer| {
+                peer.get("allowed_ips")
+                    .is_none_or(Value::is_null)
+            })
+        }
+        Some("tailscale") => {
+            has_only_keys(reference, &["tag", "exit_node"])
+                && reference
+                    .get("exit_node")
+                    .and_then(Value::as_str)
+                    .is_some_and(|exit_node| !exit_node.is_empty())
+        }
+        _ => false,
+    }
+}
+
+fn singbox_outbound_reference_resolved_tag(
+    reference: &Value,
+    version: SingBoxVersion,
+    outbounds: &[Value],
+    endpoints: &[Value],
+) -> Option<String> {
+    let tag = singbox_outbound_reference_tag(reference, version)?;
+    if !valid_singbox_outbound_reference_parameters(reference, version, outbounds, endpoints) {
+        return None;
+    }
+    let Some(object) = reference.as_object() else {
+        return Some(tag.to_owned());
+    };
+    if object.keys().all(|key| key == "tag") {
+        return Some(tag.to_owned());
+    }
+    let endpoint = endpoints.iter().find(|endpoint| {
+        endpoint.get("tag").and_then(Value::as_str) == Some(tag)
+    })?;
+    match endpoint.get("type").and_then(Value::as_str)? {
+        "wireguard" => {
+            let peer_tag = reference.get("peer")?.as_str()?;
+            let peers = endpoint.get("peers")?.as_array()?;
+            let peer_index = peers.iter().position(|peer| {
+                peer.get("tag").and_then(Value::as_str) == Some(peer_tag)
+            })?;
+            if peer_index == 0 {
+                Some(tag.to_owned())
+            } else {
+                Some(format!("{tag}[peer={peer_tag}]"))
+            }
+        }
+        "tailscale" => {
+            let exit_node = reference.get("exit_node")?.as_str()?;
+            Some(format!("{tag}[exit_node={exit_node}]"))
+        }
+        _ => None,
+    }
+}
+
 fn valid_singbox_outbound_group(
     value: &Value,
     version: SingBoxVersion,
     outbound_tags: &std::collections::HashSet<String>,
+    outbounds: &[Value],
+    endpoints: &[Value],
 ) -> bool {
     let kind = value.get("type").and_then(Value::as_str).unwrap_or("");
     let allowed: &[&str] = if kind == "selector" {
@@ -10877,10 +10972,15 @@ fn valid_singbox_outbound_group(
         let Some(tag) = singbox_outbound_reference_tag(reference, version) else {
             return false;
         };
+        let Some(resolved_tag) =
+            singbox_outbound_reference_resolved_tag(reference, version, outbounds, endpoints)
+        else {
+            return false;
+        };
         if tag.is_empty()
             || tag == group_tag
             || !outbound_tags.contains(tag)
-            || !members.insert(tag.to_owned())
+            || !members.insert(resolved_tag)
         {
             return false;
         }
@@ -10888,10 +10988,12 @@ fn valid_singbox_outbound_group(
     if kind == "selector"
         && let Some(default) = value.get("default").filter(|default| !default.is_null())
     {
-        let Some(default_tag) = singbox_outbound_reference_tag(default, version) else {
+        let Some(default_tag) =
+            singbox_outbound_reference_resolved_tag(default, version, outbounds, endpoints)
+        else {
             return false;
         };
-        if !default_tag.is_empty() && !members.contains(default_tag) {
+        if !default_tag.is_empty() && !members.contains(&default_tag) {
             return false;
         }
     }
@@ -11422,7 +11524,13 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
                 return false;
             }
             if matches!(kind, "selector" | "urltest")
-                && !valid_singbox_outbound_group(outbound, version, &outbound_reference_tags)
+                && !valid_singbox_outbound_group(
+                    outbound,
+                    version,
+                    &outbound_reference_tags,
+                    outbounds,
+                    endpoints,
+                )
             {
                 return false;
             }
