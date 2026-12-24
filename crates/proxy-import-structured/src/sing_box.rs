@@ -12277,7 +12277,9 @@ fn valid_singbox_http_client_reference(
                     return false;
                 };
                 if !tag.is_empty() {
-                    return allow_object_tag && http_client_tags.contains(tag);
+                    return allow_object_tag
+                        && http_client_tags.contains(tag)
+                        && object.keys().all(|key| matches!(key.as_str(), "url" | "tag"));
                 }
                 if !allow_object_tag {
                     return false;
