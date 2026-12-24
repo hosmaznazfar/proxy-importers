@@ -6811,7 +6811,7 @@ pub(super) fn valid_singbox_route_options(value: &Value, version: SingBoxVersion
         || (value.get("default_network_strategy").is_some()
             && value.get("default_interface").is_some())
         || !value.get("final").is_none_or(|final_reference| {
-            singbox_outbound_reference_tag(final_reference, version).is_some()
+            singbox_outbound_string_reference_tag(final_reference).is_some()
         })
         || ["default_interface", "default_http_client"]
             .iter()
@@ -6847,7 +6847,7 @@ pub(super) fn valid_singbox_route_options(value: &Value, version: SingBoxVersion
                     .any(|field| !optional_string(data.get(*field)))
                 || !data
                     .get("download_detour")
-                    .is_none_or(|detour| singbox_outbound_reference_tag(detour, version).is_some()))
+                    .is_none_or(|detour| singbox_outbound_string_reference_tag(detour).is_some()))
         {
             return false;
         }
@@ -13352,6 +13352,25 @@ fn singbox_outbound_reference_tag(value: &Value, version: SingBoxVersion) -> Opt
     }
 }
 
+fn singbox_outbound_string_reference_tag(value: &Value) -> Option<&str> {
+    match value {
+        Value::Null => Some(""),
+        Value::String(tag) => Some(tag),
+        _ => None,
+    }
+}
+
+fn singbox_outbound_string_reference_resolved_tag(
+    value: &Value,
+    known_tags: &std::collections::HashSet<String>,
+) -> Option<String> {
+    let tag = singbox_outbound_string_reference_tag(value)?;
+    if !tag.is_empty() && !known_tags.contains(tag) {
+        return None;
+    }
+    Some(tag.to_owned())
+}
+
 fn valid_singbox_urltest_durations(interval: Option<&Value>, idle_timeout: Option<&Value>) -> bool {
     if !valid_nonnegative_go_duration(interval) || !valid_nonnegative_go_duration(idle_timeout) {
         return false;
@@ -14925,19 +14944,10 @@ pub(super) fn valid_singbox_profile_references_for_import(
                 return false;
             }
             if let Some(download_detour) = rule_set.get("download_detour") {
-                if singbox_outbound_reference_resolved_tag(
+                let Some(download_detour) = singbox_outbound_string_reference_resolved_tag(
                     download_detour,
-                    version,
                     &outbound_reference_tags,
-                    endpoints,
-                )
-                .is_none()
-                {
-                    return false;
-                }
-                let Some(download_detour) =
-                    singbox_outbound_reference_tag(download_detour, version)
-                else {
+                ) else {
                     return false;
                 };
                 if !download_detour.is_empty() && !outbound_reference_tags.contains(download_detour)
@@ -14951,17 +14961,10 @@ pub(super) fn valid_singbox_profile_references_for_import(
     if let Some(route) = root.get("route").and_then(Value::as_object)
         && let Some(final_reference) = route.get("final")
     {
-        if singbox_outbound_reference_resolved_tag(
+        let Some(final_tag) = singbox_outbound_string_reference_resolved_tag(
             final_reference,
-            version,
             &outbound_reference_tags,
-            endpoints,
-        )
-        .is_none()
-        {
-            return false;
-        }
-        let Some(final_tag) = singbox_outbound_reference_tag(final_reference, version) else {
+        ) else {
             return false;
         };
         if !final_tag.is_empty() && !outbound_reference_tags.contains(final_tag) {
@@ -18673,6 +18676,41 @@ mod singbox_tls_schema_tests {
         let beta_protocol = serde_json::json!({"protocol":"wireguard"});
         assert!(!valid_singbox_dns_rule(&beta_protocol, v14, 0));
         assert!(valid_singbox_dns_rule(&beta_protocol, v15, 0));
+    }
+
+    #[test]
+    fn singbox_route_root_string_outbound_fields_reject_beta_reference_objects() {
+        let v14 = SingBoxVersion::V1_14_10;
+        let v15 = SingBoxVersion::V1_15_0Beta4;
+
+        for version in [v14, v15] {
+            for field in [
+                serde_json::json!({"final":{"tag":"proxy"}}),
+                serde_json::json!({"geoip":{"download_detour":{"tag":"proxy"}}}),
+                serde_json::json!({"geosite":{"download_detour":{"tag":"proxy"}}}),
+            ] {
+                assert!(
+                    !valid_singbox_route_options(&field, version),
+                    "string-typed route reference accepted an object for {version:?}: {field}"
+                );
+            }
+            assert!(valid_singbox_route_options(
+                &serde_json::json!({
+                    "final":"proxy",
+                    "geoip":{"download_detour":"proxy"},
+                    "geosite":{"download_detour":"proxy"}
+                }),
+                version
+            ));
+            assert!(valid_singbox_route_options(
+                &serde_json::json!({
+                    "final":null,
+                    "geoip":{"download_detour":null},
+                    "geosite":{"download_detour":null}
+                }),
+                version
+            ));
+        }
     }
 
     #[test]
