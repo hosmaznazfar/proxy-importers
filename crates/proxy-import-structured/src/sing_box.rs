@@ -11006,7 +11006,10 @@ fn valid_singbox_non_node_outbound(value: &Value, version: SingBoxVersion) -> bo
                     .iter()
                     .all(|key| {
                         value.get(*key).is_none_or(|index| {
-                            index.is_null() || index.as_i64().is_some()
+                            index.is_null()
+                                || index
+                                    .as_u64()
+                                    .is_some_and(|index| index <= u32::MAX as u64)
                         })
                     })
         }
@@ -17421,6 +17424,14 @@ mod singbox_tls_schema_tests {
         ));
         assert!(!valid_singbox_dns_profile_references(
             &serde_json::json!({"outbounds":[{"type":"bridge","tag":"bridge","iproute2_table_index":"100"}]}),
+            v14
+        ));
+        assert!(!valid_singbox_dns_profile_references(
+            &serde_json::json!({"outbounds":[{"type":"bridge","tag":"bridge","iproute2_table_index":-1}]}),
+            v14
+        ));
+        assert!(!valid_singbox_dns_profile_references(
+            &serde_json::json!({"outbounds":[{"type":"bridge","tag":"bridge","iproute2_rule_index":4294967296_u64}]}),
             v14
         ));
         assert!(!valid_singbox_dns_profile_references(
