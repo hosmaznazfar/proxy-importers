@@ -8,7 +8,7 @@
 
 This document is the working plan for completing and accurately documenting importer coverage across the source formats and runtime ecosystems relevant to Proxyctl. It supplements the existing importer implementation/status documents; it does not replace their history or declare every listed protocol universally supported.
 
-**Current sing-box gate (2026-12-24):** SB-1 DNS, all SB-2 inbound sub-phases (SB-2.1 through SB-2.8), SB-3 outbound schemas (SB-3.1 through SB-3.5), and SB-4.1 through SB-4.6 are maintainer-verified on both pinned schema tracks. **SB-5.1 through SB-5.4 are now implementation-complete and source/diff-audited; maintainer-local validation is pending. SB-5.5 through SB-5.7 have not started.** Native exact-binary validation remains SB-7. Keep both pinned tracks independent; beta5 is prerelease, not stable or LTS. Public SingBoxVersion variant names remain unchanged for API compatibility and identify schema tracks rather than patch-level releases.
+**Current sing-box gate (2026-12-24):** SB-1 DNS, all SB-2 inbound sub-phases (SB-2.1 through SB-2.8), SB-3 outbound schemas (SB-3.1 through SB-3.5), and SB-4.1 through SB-4.6 are maintainer-verified on both pinned schema tracks. **SB-5.1 through SB-5.4 are implementation-complete and source/diff-audited; the two previously failing DERP/root-section regression tests now pass locally, while the full maintainer check set is pending. SB-5.5 through SB-5.7 have not started.** Native exact-binary validation remains SB-7. Keep both pinned tracks independent; beta5 is prerelease, not stable or LTS. Public SingBoxVersion variant names remain unchanged for API compatibility and identify schema tracks rather than patch-level releases.
 
 ## 1. Architecture boundaries — fixed decisions
 
