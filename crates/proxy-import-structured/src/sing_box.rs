@@ -2765,7 +2765,11 @@ fn valid_singbox_ikev2_dn(value: &str) -> bool {
                 return false;
             }
         }
-        std::str::from_utf8(&decoded).is_ok()
+        std::str::from_utf8(&decoded).is_ok_and(|value| {
+            !value
+                .chars()
+                .any(|character| matches!(character, '\0' | '\r' | '\n'))
+        })
     })
 }
 
