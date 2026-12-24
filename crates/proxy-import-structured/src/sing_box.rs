@@ -5829,10 +5829,7 @@ fn singbox_rule_set_default_format(path: &str) -> Option<&'static str> {
         path
     };
     let file_name = path.rsplit(['/', '\\']).next().unwrap_or(path);
-    let (base, extension) = file_name.rsplit_once('.')?;
-    if base.is_empty() {
-        return None;
-    }
+    let (_, extension) = file_name.rsplit_once('.')?;
     match extension {
         "json" => Some("source"),
         "srs" => Some("binary"),
@@ -18384,6 +18381,37 @@ mod singbox_tls_schema_tests {
     }
 
     #[test]
+    fn singbox_experimental_clash_api_detours_resolve_by_schema_version() {
+        let v14 = SingBoxVersion::V1_14_10;
+        let v15 = SingBoxVersion::V1_15_0Beta4;
+
+        let stable = serde_json::json!({
+            "outbounds": [{"type":"direct","tag":"direct"}],
+            "experimental": {
+                "clash_api": {"external_ui_download_detour":"direct"}
+            }
+        });
+        assert!(valid_singbox_dns_profile_references(&stable, v14));
+        assert!(!valid_singbox_dns_profile_references(&stable, v15));
+
+        let beta = serde_json::json!({
+            "outbounds": [{"type":"direct","tag":"direct"}],
+            "experimental": {
+                "clash_api": {"external_ui_download_detour":{"tag":"direct"}}
+            }
+        });
+        assert!(valid_singbox_dns_profile_references(&beta, v15));
+        assert!(!valid_singbox_dns_profile_references(&beta, v14));
+
+        let missing = serde_json::json!({
+            "experimental": {
+                "clash_api": {"external_ui_download_detour":"missing"}
+            }
+        });
+        assert!(!valid_singbox_dns_profile_references(&missing, v14));
+    }
+
+    #[test]
     fn singbox_rule_set_schemas_validate_headless_rules_and_formats() {
         let v14 = SingBoxVersion::V1_14_10;
         let v15 = SingBoxVersion::V1_15_0Beta4;
@@ -18448,7 +18476,7 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"local","tag":"local-binary","path":"rules.srs"});
         assert!(valid_singbox_rule_set(&local_json, v14));
         assert!(valid_singbox_rule_set(&local_binary, v14));
-        assert!(!valid_singbox_rule_set(
+        assert!(valid_singbox_rule_set(
             &serde_json::json!({"type":"local","tag":"dotfile","path":".json"}),
             v14
         ));
