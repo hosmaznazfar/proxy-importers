@@ -18796,6 +18796,110 @@ mod singbox_tls_schema_tests {
             v15
         ));
 
+        let beta_sniff = serde_json::json!({
+            "domain":"example.org",
+            "action":"sniff",
+            "sniffer":"wireguard"
+        });
+        assert!(!valid_singbox_route_options(
+            &serde_json::json!({"rules":[beta_sniff.clone()]}),
+            v14
+        ));
+        assert!(valid_singbox_route_options(
+            &serde_json::json!({"rules":[beta_sniff]}),
+            v15
+        ));
+
+        let stable_fragment = serde_json::json!({
+            "domain":"example.org",
+            "action":"route-options",
+            "tls_fragment":true
+        });
+        assert!(valid_singbox_route_options(
+            &serde_json::json!({"rules":[stable_fragment.clone()]}),
+            v14
+        ));
+        assert!(valid_singbox_route_options(
+            &serde_json::json!({"rules":[stable_fragment]}),
+            v15
+        ));
+
+        let beta_fragment = serde_json::json!({
+            "domain":"example.org",
+            "action":"route-options",
+            "tls_fragment":"segment"
+        });
+        assert!(!valid_singbox_route_options(
+            &serde_json::json!({"rules":[beta_fragment.clone()]}),
+            v14
+        ));
+        assert!(valid_singbox_route_options(
+            &serde_json::json!({"rules":[beta_fragment]}),
+            v15
+        ));
+
+        let legacy_record_fragment = serde_json::json!({
+            "domain":"example.org",
+            "action":"route-options",
+            "tls_record_fragment":true
+        });
+        assert!(valid_singbox_route_options(
+            &serde_json::json!({"rules":[legacy_record_fragment.clone()]}),
+            v14
+        ));
+        assert!(valid_singbox_route_options(
+            &serde_json::json!({"rules":[legacy_record_fragment]}),
+            v15
+        ));
+
+        for (version, fragment) in [
+            (v14, serde_json::json!(true)),
+            (v15, serde_json::json!("record")),
+        ] {
+            let conflicting_fragments = serde_json::json!({
+                "domain":"example.org",
+                "action":"route-options",
+                "tls_fragment":fragment,
+                "tls_record_fragment":true
+            });
+            assert!(!valid_singbox_route_options(
+                &serde_json::json!({"rules":[conflicting_fragments]}),
+                version
+            ));
+        }
+
+        let reject_drop_no_drop = serde_json::json!({
+            "domain":"example.org",
+            "action":"reject",
+            "method":"drop",
+            "no_drop":true
+        });
+        assert!(!valid_singbox_route_options(
+            &serde_json::json!({"rules":[reject_drop_no_drop.clone()]}),
+            v14
+        ));
+        assert!(!valid_singbox_route_options(
+            &serde_json::json!({"rules":[reject_drop_no_drop]}),
+            v15
+        ));
+
+        assert!(!valid_singbox_route_options(
+            &serde_json::json!({"rules":[{"domain":"example.org","action":"route-options"}]}),
+            v14
+        ));
+        assert!(!valid_singbox_route_options(
+            &serde_json::json!({"rules":[{"domain":"example.org","action":"route-options"}]}),
+            v15
+        ));
+        assert!(valid_singbox_route_options(
+            &serde_json::json!({"rules":[{
+                "domain":"example.org",
+                "action":"route-options",
+                "fallback_delay":300000000
+            }]}),
+            v14
+        ));
+
         let beta_protocol = serde_json::json!({
             "protocol":"wireguard",
             "action":"route",
