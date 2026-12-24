@@ -2658,6 +2658,59 @@ fn valid_singbox_ikev2_common_options(value: &Value) -> bool {
             })
 }
 
+fn valid_singbox_ikev2_der_value(bytes: &[u8]) -> bool {
+    if bytes.len() < 2 {
+        return false;
+    }
+    let mut index = 1;
+    if bytes[0] & 0x1f == 0x1f {
+        let Some(first) = bytes.get(index) else {
+            return false;
+        };
+        if first & 0x7f == 0 {
+            return false;
+        }
+        loop {
+            let Some(byte) = bytes.get(index) else {
+                return false;
+            };
+            index += 1;
+            if byte & 0x80 == 0 {
+                break;
+            }
+        }
+    }
+    let Some(length_byte) = bytes.get(index).copied() else {
+        return false;
+    };
+    index += 1;
+    let content_length = if length_byte & 0x80 == 0 {
+        usize::from(length_byte)
+    } else {
+        let length_bytes = usize::from(length_byte & 0x7f);
+        if length_bytes == 0
+            || length_bytes > std::mem::size_of::<usize>()
+            || index + length_bytes > bytes.len()
+            || bytes[index] == 0
+        {
+            return false;
+        }
+        let mut length = 0_usize;
+        for byte in &bytes[index..index + length_bytes] {
+            let Some(next) = length.checked_mul(256).and_then(|length| length.checked_add(usize::from(*byte))) else {
+                return false;
+            };
+            length = next;
+        }
+        if length < 128 {
+            return false;
+        }
+        index += length_bytes;
+        length
+    };
+    index.checked_add(content_length) == Some(bytes.len())
+}
+
 fn valid_singbox_ikev2_dn(value: &str) -> bool {
     let Some(dn) = value.strip_prefix("dn:") else {
         return false;
@@ -2734,9 +2787,23 @@ fn valid_singbox_ikev2_dn(value: &str) -> bool {
         }
         if let Some(hex_value) = encoded_value.trim_start_matches(' ').strip_prefix('#') {
             let hex_value = hex_value.trim_end_matches(' ');
-            return !hex_value.is_empty()
-                && hex_value.len() % 2 == 0
-                && hex_value.bytes().all(|byte| byte.is_ascii_hexdigit());
+            if hex_value.is_empty()
+                || hex_value.len() % 2 != 0
+                || !hex_value.bytes().all(|byte| byte.is_ascii_hexdigit())
+            {
+                return false;
+            }
+            let mut encoded = Vec::with_capacity(hex_value.len() / 2);
+            for pair in hex_value.as_bytes().chunks_exact(2) {
+                let Ok(pair) = std::str::from_utf8(pair) else {
+                    return false;
+                };
+                let Ok(byte) = u8::from_str_radix(pair, 16) else {
+                    return false;
+                };
+                encoded.push(byte);
+            }
+            return valid_singbox_ikev2_der_value(&encoded);
         }
         let bytes = encoded_value.as_bytes();
         let mut decoded = Vec::new();
@@ -3061,6 +3128,7 @@ fn valid_singbox_ikev2_dns(value: Option<&Value>) -> bool {
 fn valid_singbox_ikev2_domain(value: &str) -> bool {
     let value = value.strip_suffix('.').unwrap_or(value);
     !value.is_empty()
+        && value.len() <= 253
         && value.split('.').all(|label| {
             !label.is_empty()
                 && label.len() <= 63
