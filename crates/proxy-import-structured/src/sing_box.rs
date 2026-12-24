@@ -17384,13 +17384,33 @@ mod singbox_tls_schema_tests {
         ));
 
         let ssm_api_inbound_reference = serde_json::json!({
-            "inbounds":[{"type":"shadowsocks","tag":"ssm-server"}],
+            "inbounds":[{"type":"shadowsocks","tag":"ssm-server","managed":true}],
             "services":[{
                 "type":"ssm-api","tag":"ssm-api",
                 "servers":{"/server":"ssm-server"}
             }]
         });
         assert!(valid_singbox_dns_profile_references(&ssm_api_inbound_reference, v14));
+
+        let ssm_api_user_inbound_reference = serde_json::json!({
+            "inbounds":[{
+                "type":"shadowsocks","tag":"ssm-server",
+                "users":[{"name":"synthetic-user","password":"synthetic-password"}]
+            }],
+            "services":[{
+                "type":"ssm-api","tag":"ssm-api",
+                "servers":{"/server":"ssm-server"}
+            }]
+        });
+        assert!(valid_singbox_dns_profile_references(&ssm_api_user_inbound_reference, v14));
+        let ssm_api_unmanaged_inbound = serde_json::json!({
+            "inbounds":[{"type":"shadowsocks","tag":"ssm-server"}],
+            "services":[{
+                "type":"ssm-api","tag":"ssm-api",
+                "servers":{"/server":"ssm-server"}
+            }]
+        });
+        assert!(!valid_singbox_dns_profile_references(&ssm_api_unmanaged_inbound, v14));
         let ssm_api_wrong_inbound_type = serde_json::json!({
             "inbounds":[{"type":"http","tag":"ssm-server"}],
             "services":[{
