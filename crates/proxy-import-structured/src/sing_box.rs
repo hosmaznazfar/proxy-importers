@@ -123,34 +123,46 @@ fn valid_go_duration_text(value: &str) -> bool {
     saw_component
 }
 
-fn valid_go_duration_value_is_zero(value: Option<&Value>) -> bool {
-    value.is_none_or(|value| value.as_str().is_some_and(valid_go_duration_is_zero))
+fn valid_singbox_badoption_duration_value_is_zero(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| {
+        value
+            .as_str()
+            .is_some_and(valid_singbox_badoption_duration_is_zero)
+    })
 }
 
-fn valid_go_duration_is_zero(value: &str) -> bool {
-    if !valid_go_duration_text(value) {
+fn valid_singbox_badoption_duration_is_zero(value: &str) -> bool {
+    if !valid_singbox_badoption_duration_text(value) {
         return false;
-    }
-    if value == "0" {
-        return true;
     }
     let mut rest = value
         .strip_prefix('+')
         .or_else(|| value.strip_prefix('-'))
         .unwrap_or(value);
+    if rest == "0" {
+        return true;
+    }
     while !rest.is_empty() {
         let number_end = rest
             .char_indices()
             .find_map(|(index, ch)| (!ch.is_ascii_digit() && ch != '.').then_some(index))
             .unwrap_or(rest.len());
-        let Ok(amount) = rest[..number_end].parse::<f64>() else {
+        let number = &rest[..number_end];
+        let normalized_number = if number.starts_with('.') {
+            format!("0{number}")
+        } else if number.ends_with('.') {
+            format!("{number}0")
+        } else {
+            number.to_owned()
+        };
+        let Ok(amount) = normalized_number.parse::<f64>() else {
             return false;
         };
         if amount != 0.0 {
             return false;
         }
         rest = &rest[number_end..];
-        let unit = ["ns", "us", "µs", "μs", "ms", "s", "m", "h"]
+        let unit = ["ns", "us", "µs", "μs", "ms", "s", "m", "h", "d"]
             .into_iter()
             .find(|unit| rest.starts_with(*unit));
         let Some(unit) = unit else {
@@ -249,7 +261,7 @@ fn valid_nonnegative_go_duration(value: Option<&Value>) -> bool {
     value.is_none_or(|value| {
         value.as_str().is_some_and(|duration| {
             valid_go_duration_text(duration)
-                && (!duration.starts_with('-') || valid_go_duration_is_zero(duration))
+                && (!duration.starts_with('-') || valid_singbox_badoption_duration_is_zero(duration))
         })
     })
 }
@@ -656,7 +668,7 @@ fn valid_singbox_dial_fields(value: &Value) -> bool {
         && (network_strategy_present
             || (network_type_nonempty
                 && !fallback_network_type_present
-                && valid_go_duration_value_is_zero(value.get("fallback_delay"))));
+                && valid_singbox_badoption_duration_value_is_zero(value.get("fallback_delay"))));
     ["detour", "bind_interface", "protect_path", "netns"]
         .iter()
         .all(|key| optional_string(value.get(*key)))
@@ -5361,11 +5373,11 @@ fn parse_singbox_tls(value: Option<&Value>, version: SingBoxVersion) -> Option<V
         || !valid_singbox_tls_string_list(object.get("client_key"))
         || !optional_string(object.get("client_key_path"))
         || !fragment_valid
-        || !valid_go_duration(object.get("fragment_fallback_delay"))
+        || !valid_singbox_badoption_duration(object.get("fragment_fallback_delay"))
         || !record_fragment_valid
         || !optional_bool(object.get("kernel_tx"))
         || !optional_bool(object.get("kernel_rx"))
-        || !valid_go_duration(object.get("handshake_timeout"))
+        || !valid_singbox_badoption_duration(object.get("handshake_timeout"))
         || !valid_singbox_spoof_name(object.get("spoof"))
         || !valid_singbox_tls_enum(object.get("engine"), &["", "go", "apple", "windows"])
         || !valid_singbox_tls_enum(object.get("min_version"), &["", "1.0", "1.1", "1.2", "1.3"])
@@ -10764,8 +10776,8 @@ fn valid_singbox_naive_tls(value: Option<&Value>, version: SingBoxVersion) -> bo
         && no_enabled_unsupported_options
         && no_string_unsupported_options
         && no_list_unsupported_options
-        && valid_go_duration_value_is_zero(tls.get("handshake_timeout"))
-        && valid_go_duration_value_is_zero(tls.get("fragment_fallback_delay"))
+        && valid_singbox_badoption_duration_value_is_zero(tls.get("handshake_timeout"))
+        && valid_singbox_badoption_duration_value_is_zero(tls.get("fragment_fallback_delay"))
         && utls_disabled
         && reality_disabled
         && ech_legacy_flags_disabled
@@ -10982,7 +10994,7 @@ fn valid_singbox_http_outbound(value: &Value, version: SingBoxVersion) -> bool {
     } else {
         valid_go_duration(value.get("connection_rotation_interval"))
             && (http_version != 1
-                || valid_go_duration_value_is_zero(value.get("connection_rotation_interval")))
+                || valid_singbox_badoption_duration_value_is_zero(value.get("connection_rotation_interval")))
             && match http_version {
                 0 | 2 => valid_singbox_http2_inbound_fields(value, false),
                 3 => valid_singbox_http2_inbound_fields(value, true),
