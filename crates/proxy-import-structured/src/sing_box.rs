@@ -3417,7 +3417,11 @@ fn valid_singbox_sstp_string_array(value: Option<&Value>) -> bool {
         value.is_null()
             || value
                 .as_array()
-                .is_some_and(|values| values.iter().all(Value::is_string))
+                .is_some_and(|values| {
+                    values.iter().all(|value| {
+                        value.as_str().is_some_and(|value| !value.is_empty())
+                    })
+                })
     })
 }
 
