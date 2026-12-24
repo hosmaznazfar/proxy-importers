@@ -382,7 +382,10 @@ fn parse_profile_detailed_inner(
     #[cfg(feature = "sing-box-core")]
     if root.get("experimental").is_some_and(|value| {
         value.as_object().is_none_or(|value| {
-            !sing_box::valid_singbox_experimental_options(&Value::Object(value.clone()))
+            !sing_box::valid_singbox_experimental_options(
+                &Value::Object(value.clone()),
+                sing_box_version,
+            )
         })
     }) {
         return Err(ProfileError::InvalidProfileSection);
