@@ -8311,7 +8311,10 @@ fn valid_singbox_certificate_provider_option(
     }
     match provider.get("type").and_then(Value::as_str) {
         Some("acme") => valid_singbox_acme_certificate_provider(provider, version),
-        Some("tailscale") => has_only_keys(provider, &["type", "endpoint"]) && valid_singbox_tailscale_certificate_provider(provider),
+        Some("tailscale") => {
+            has_only_keys(provider, &["type", "endpoint"])
+                && valid_singbox_tailscale_certificate_provider(provider)
+        }
         Some("cloudflare-origin-ca") => {
             valid_singbox_cloudflare_origin_ca_provider(provider, version)
         }
