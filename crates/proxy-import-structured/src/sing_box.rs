@@ -14198,6 +14198,120 @@ pub(super) fn valid_singbox_profile_references_for_import(
     }
     let mut outbound_reference_tags = outbound_tags.clone();
     outbound_reference_tags.extend(endpoint_types.keys().cloned());
+
+    // Shared root dialers use the same outbound/endpoint and DNS registries.
+    if let Some(ntp) = root.get("ntp") {
+        if let Some(detour) = ntp.get("detour") {
+            if singbox_outbound_reference_resolved_tag(
+                detour,
+                version,
+                &outbound_reference_tags,
+                root.get("endpoints")
+                    .and_then(Value::as_array)
+                    .map(Vec::as_slice)
+                    .unwrap_or(&[]),
+            )
+            .is_none()
+            {
+                return false;
+            }
+            let Some(tag) = singbox_outbound_reference_tag(detour, version) else {
+                return false;
+            };
+            if !tag.is_empty() && !outbound_reference_tags.contains(tag) {
+                return false;
+            }
+        }
+        if let Some(resolver) = ntp.get("domain_resolver") {
+            let Some(server) = singbox_domain_resolver_server(resolver) else {
+                return false;
+            };
+            if !server.is_empty() && !dns_server_tags.contains(server) {
+                return false;
+            }
+        }
+    }
+    if let Some(clients) = root.get("http_clients").and_then(Value::as_array) {
+        for client in clients {
+            if let Some(detour) = client.get("detour") {
+                if singbox_outbound_reference_resolved_tag(
+                    detour,
+                    version,
+                    &outbound_reference_tags,
+                    root.get("endpoints")
+                        .and_then(Value::as_array)
+                        .map(Vec::as_slice)
+                        .unwrap_or(&[]),
+                )
+                .is_none()
+                {
+                    return false;
+                }
+                let Some(tag) = singbox_outbound_reference_tag(detour, version) else {
+                    return false;
+                };
+                if !tag.is_empty() && !outbound_reference_tags.contains(tag) {
+                    return false;
+                }
+            }
+            if let Some(resolver) = client.get("domain_resolver") {
+                let Some(server) = singbox_domain_resolver_server(resolver) else {
+                    return false;
+                };
+                if !server.is_empty() && !dns_server_tags.contains(server) {
+                    return false;
+                }
+            }
+        }
+    }
+    if let Some(services) = root.get("services").and_then(Value::as_array) {
+        for service in services {
+            if let Some(detour) = service.get("detour").and_then(Value::as_str)
+                && !detour.is_empty()
+                && !inbound_tags.contains(detour)
+            {
+                return false;
+            }
+            if service.get("type").and_then(Value::as_str) == Some("derp")
+                && let Some(meshes) = service.get("mesh_with")
+            {
+                let meshes: Vec<&Value> = match meshes {
+                    Value::Array(items) => items.iter().collect(),
+                    Value::Object(_) => vec![meshes],
+                    _ => Vec::new(),
+                };
+                for mesh in meshes {
+                    if let Some(detour) = mesh.get("detour") {
+                        if singbox_outbound_reference_resolved_tag(
+                            detour,
+                            version,
+                            &outbound_reference_tags,
+                            root.get("endpoints")
+                                .and_then(Value::as_array)
+                                .map(Vec::as_slice)
+                                .unwrap_or(&[]),
+                        )
+                        .is_none()
+                        {
+                            return false;
+                        }
+                        let Some(tag) = singbox_outbound_reference_tag(detour, version) else {
+                            return false;
+                        };
+                        if !tag.is_empty() && !outbound_reference_tags.contains(tag) {
+                            return false;
+                        }
+                    }
+                    if let Some(netns) = mesh.get("netns").and_then(Value::as_str)
+                        && !netns.is_empty()
+                        && !network_namespace_tags.contains(netns)
+                    {
+                        return false;
+                    }
+                }
+            }
+        }
+    }
     if let Some(dns) = dns
         && let Some(servers) = dns.get("servers").and_then(Value::as_array)
     {
