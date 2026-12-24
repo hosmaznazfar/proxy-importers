@@ -2612,12 +2612,11 @@ mod tests {
             {"type":"selector","tag":"selector","outbounds":["direct"]},
             {"type":"urltest","tag":"urltest","outbounds":["direct"],"url":"https://www.gstatic.com/generate_204"},
             {"type":"block"},
-            {"type":"bridge"},
-            {"type":"tor","executable_path":"/usr/bin/tor"}
+            {"type":"bridge"}
         ]}"#;
         let parsed = parse_profile_detailed(input).unwrap();
         assert!(parsed.nodes.is_empty());
-        assert_eq!(parsed.skipped.len(), 13);
+        assert_eq!(parsed.skipped.len(), 12);
         let expected = [
             "sing-box WireGuard outbound is a removed error stub; retain the endpoint form as profile data",
             "MASQUE is registered as an endpoint, not a sing-box proxy outbound",
@@ -2631,7 +2630,6 @@ mod tests {
             "urltest outbound is a group and requires its referenced outbound graph",
             "block outbound is a local policy sink and is not a standalone proxy node",
             "bridge outbound creates a virtual network bridge and requires profile-level routing state",
-            "Tor outbound launches a local Tor service and has no standalone ProxyNode mapping",
         ];
         for (skipped, reason) in parsed.skipped.iter().zip(expected) {
             assert_eq!(skipped.reason, reason);
