@@ -4958,6 +4958,22 @@ mod tests {
             }]
         });
         assert!(sing_box::valid_singbox_ikev2_server_endpoint(&users, version));
+
+        let server_address_assigned_to_user = serde_json::json!({
+            "type": "ikev2-server",
+            "address": ["10.0.0.1/24"],
+            "certificate": ["synthetic-server-cert"],
+            "key": ["synthetic-server-key"],
+            "users": [{
+                "username": "synthetic-user",
+                "password": "synthetic-password",
+                "address": ["10.0.0.1/32"]
+            }]
+        });
+        assert!(sing_box::valid_singbox_ikev2_server_endpoint(
+            &server_address_assigned_to_user,
+            version
+        ));
         let null_user_address = serde_json::json!({
             "type": "ikev2-server",
             "address": ["10.0.0.1/24"],
@@ -5029,7 +5045,6 @@ mod tests {
             serde_json::json!({"type":"ikev2-server","address":["10.0.0.1/24"],"certificate":["cert"],"key":["key"],"eap_tls":{}}),
             serde_json::json!({"type":"ikev2-server","address":["10.0.0.1/24"],"certificate":["cert"],"key":["key"],"users":[{"username":"alice","password":"pass"},{"username":"alice","password":"other"}]}),
             serde_json::json!({"type":"ikev2-server","address":["10.0.0.1/24"],"certificate":["cert"],"key":["key"],"users":[{"username":"","password":"pass"}]}),
-            serde_json::json!({"type":"ikev2-server","address":["10.0.0.1/24"],"certificate":["cert"],"key":["key"],"users":[{"username":"alice","password":"pass","address":["10.0.0.1/32"]}]}),
             serde_json::json!({"type":"ikev2-server","address":["10.0.0.1/24"],"certificate":["cert"],"key":["key"],"users":[{"username":"alice","password":"pass","address":["10.0.1.2/32"]}]}),
             serde_json::json!({"type":"ikev2-server","address":["10.0.0.1/24"],"certificate":["cert"],"key":["key"],"users":[{"username":"alice","password":"pass","address":["10.0.0.0/25"]},{"username":"bob","password":"pass","address":["10.0.0.64/26"]}]}),
             serde_json::json!({"type":"ikev2-server","address":["10.0.0.1/24"],"pre_shared_key":"psk","dns":["0.0.0.0"]}),
