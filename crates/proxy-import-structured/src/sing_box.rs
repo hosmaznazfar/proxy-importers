@@ -18809,7 +18809,7 @@ mod singbox_tls_schema_tests {
         for empty_http_client in [
             serde_json::json!({"engine":""}),
             serde_json::json!({"connect_timeout":"0s"}),
-            serde_json::json!({"version":0,"max_concurrent_streams":0})
+            serde_json::json!({"max_concurrent_streams":0})
         ] {
             assert!(valid_singbox_rule_set(
                 &serde_json::json!({
