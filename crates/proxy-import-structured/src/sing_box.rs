@@ -3535,7 +3535,9 @@ fn valid_singbox_rule_set(value: &Value, version: SingBoxVersion) -> bool {
                         .as_object()
                         .is_some_and(|object| object.contains_key("tag"))
                 })
-                && optional_string(value.get("download_detour"))
+                && value.get("download_detour").is_none_or(|detour| {
+                    singbox_outbound_reference_tag(detour, version).is_some()
+                })
                 && !(http_client.is_some_and(|client| {
                     !client.is_null()
                         && !(client.as_object().is_some_and(|object| object.is_empty()))
@@ -4113,15 +4115,15 @@ fn valid_singbox_route_rule_action(
     }
     match action {
         "route" => {
-            value
-                .get("outbound")
-                .and_then(Value::as_str)
-                .is_some_and(|outbound| !outbound.is_empty())
-                && valid_singbox_route_options_action_fields(value, version)
+            value.get("outbound").is_some_and(|outbound| {
+                singbox_outbound_reference_tag(outbound, version)
+                    .is_some_and(|outbound| !outbound.is_empty())
+            }) && valid_singbox_route_options_action_fields(value, version)
         }
         "bypass" => {
-            value.get("outbound").is_none_or(optional_string_value)
-                && valid_singbox_route_options_action_fields(value, version)
+            value.get("outbound").is_none_or(|outbound| {
+                singbox_outbound_reference_tag(outbound, version).is_some()
+            }) && valid_singbox_route_options_action_fields(value, version)
         }
         "route-options" => {
             valid_singbox_route_options_action_fields(value, version)
@@ -4399,7 +4401,10 @@ pub(super) fn valid_singbox_route_options(value: &Value, version: SingBoxVersion
     if !has_only_keys(value, &allowed)
         || (value.get("default_network_strategy").is_some()
             && value.get("default_interface").is_some())
-        || ["final", "default_interface", "default_http_client"]
+        || !value.get("final").is_none_or(|final_reference| {
+            singbox_outbound_reference_tag(final_reference, version).is_some()
+        })
+        || ["default_interface", "default_http_client"]
             .iter()
             .any(|key| !optional_string(value.get(*key)))
         || [
@@ -4428,9 +4433,12 @@ pub(super) fn valid_singbox_route_options(value: &Value, version: SingBoxVersion
     for key in ["geoip", "geosite"] {
         if let Some(data) = value.get(key)
             && (!has_only_keys(data, &["path", "download_url", "download_detour"])
-                || ["path", "download_url", "download_detour"]
+                || ["path", "download_url"]
                     .iter()
-                    .any(|field| !optional_string(data.get(*field))))
+                    .any(|field| !optional_string(data.get(*field)))
+                || !data.get("download_detour").is_none_or(|detour| {
+                    singbox_outbound_reference_tag(detour, version).is_some()
+                }))
         {
             return false;
         }
