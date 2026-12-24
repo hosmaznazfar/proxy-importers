@@ -362,9 +362,10 @@ Save these independent negative fixtures:
   "route": {
     "rule_set": [
       {
-        "type": "inline",
+        "type": "local",
         "tag": ["one", "two"],
-        "rules": [{ "domain_suffix": ["example.org"] }]
+        "format": "source",
+        "path": "/tmp/sing-box-rule-set-{tag}.json"
       }
     ]
   }
@@ -378,13 +379,89 @@ Save these independent negative fixtures:
   "route": {
     "rule_set": [
       {
-        "type": "inline",
+        "type": "local",
         "tag": ["one", "one"],
+        "format": "source",
+        "path": "/tmp/sing-box-rule-set-{tag}.json"
+      }
+    ]
+  }
+}
+```
+
+`/tmp/sing-box-rule-set-inline-multiple-tags-negative.json`
+
+```json
+{
+  "route": {
+    "rule_set": [
+      {
+        "type": "inline",
+        "tag": ["one", "two"],
         "rules": [{ "domain_suffix": ["example.org"] }]
       }
     ]
   }
 }
+```
+
+`/tmp/sing-box-rule-set-local-multiple-tags-placeholder-negative.json`
+
+```json
+{
+  "route": {
+    "rule_set": [
+      {
+        "type": "local",
+        "tag": ["one", "two"],
+        "format": "source",
+        "path": "/tmp/sing-box-rule-set.json"
+      }
+    ]
+  }
+}
+```
+
+`/tmp/sing-box-rule-set-remote-multiple-tags-url-placeholder-negative.json`
+
+```json
+{
+  "route": {
+    "rule_set": [
+      {
+        "type": "remote",
+        "tag": ["one", "two"],
+        "format": "source",
+        "url": "https://rules.fixture.invalid/rules.json"
+      }
+    ]
+  }
+}
+```
+
+`/tmp/sing-box-rule-set-remote-multiple-tags-initial-path-placeholder-negative.json`
+
+```json
+{
+  "route": {
+    "rule_set": [
+      {
+        "type": "remote",
+        "tag": ["one", "two"],
+        "format": "source",
+        "url": "https://rules.fixture.invalid/{tag}.json",
+        "initial_path": "/tmp/sing-box-rule-set-cache.json"
+      }
+    ]
+  }
+}
+```
+
+Create the two local source files required by the multi-tag positive fixture:
+
+```fish
+printf '%s\\n' '{"version":1,"rules":[{"domain_suffix":["example.org"]}]}' > /tmp/sing-box-rule-set-one.json
+printf '%s\\n' '{"version":1,"rules":[{"domain_suffix":["example.org"]}]}' > /tmp/sing-box-rule-set-two.json
 ```
 
 Run with both exact binaries:
@@ -396,9 +473,13 @@ sing-box check -c /tmp/sing-box-rule-set-empty.json
 sing-box check -c /tmp/sing-box-rule-set-empty-headless-rule.json
 sing-box check -c /tmp/sing-box-rule-set-missing-format.json
 sing-box check -c /tmp/sing-box-rule-set-duplicate-tags-negative.json
+sing-box check -c /tmp/sing-box-rule-set-inline-multiple-tags-negative.json
+sing-box check -c /tmp/sing-box-rule-set-local-multiple-tags-placeholder-negative.json
+sing-box check -c /tmp/sing-box-rule-set-remote-multiple-tags-url-placeholder-negative.json
+sing-box check -c /tmp/sing-box-rule-set-remote-multiple-tags-initial-path-placeholder-negative.json
 ```
 
-The two positive fixtures must pass; each negative fixture must fail. Multiple tags are valid for inline, local and remote rule sets. The optional {tag} placeholder is substituted into local paths, remote URLs and initial_path when present; when absent, the same source/file/URL is reused for every tag. Regex syntax inside headless rules remains part of native Go RE2 validation.
+The positive fixtures must pass; each negative fixture must fail. Inline RuleSets require exactly one tag. Local RuleSets with multiple tags require `{tag}` in `path`; remote RuleSets with multiple tags require it in `url` and in any non-empty `initial_path`. Single-tag local/remote RuleSets do not require placeholders. Regex syntax inside headless rules remains part of native Go RE2 validation.
 
 ## Route matcher semantic fixtures (both versions)
 
