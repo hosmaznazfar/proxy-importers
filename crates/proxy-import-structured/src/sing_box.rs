@@ -18685,7 +18685,7 @@ mod singbox_tls_schema_tests {
             v14
         ));
         assert!(valid_singbox_rule_set(
-            &serde_json::json!({"type":"local","tag":"windows-path","path":"C:\\\\rules.json"}),
+            &serde_json::json!({"type":"local","tag":"windows-path","path":"C:\\rules.json"}),
             v14
         ));
         assert!(!valid_singbox_rule_set(
