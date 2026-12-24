@@ -10887,6 +10887,7 @@ fn valid_singbox_outbound_reference_parameters(
 fn singbox_outbound_reference_resolved_tag(
     reference: &Value,
     version: SingBoxVersion,
+    known_tags: &std::collections::HashSet<String>,
     endpoints: &[Value],
 ) -> Option<String> {
     let tag = singbox_outbound_reference_tag(reference, version)?;
@@ -10912,12 +10913,14 @@ fn singbox_outbound_reference_resolved_tag(
             if peer_index == 0 {
                 Some(tag.to_owned())
             } else {
-                Some(format!("{tag}[peer={peer_tag}]"))
+                let resolved_tag = format!("{tag}[peer={peer_tag}]");
+                (!known_tags.contains(&resolved_tag)).then_some(resolved_tag)
             }
         }
         "tailscale" => {
             let exit_node = reference.get("exit_node")?.as_str()?;
-            Some(format!("{tag}[exit_node={exit_node}]"))
+            let resolved_tag = format!("{tag}[exit_node={exit_node}]");
+            (!known_tags.contains(&resolved_tag)).then_some(resolved_tag)
         }
         _ => None,
     }
@@ -10970,12 +10973,13 @@ fn valid_singbox_outbound_group(
             return false;
         };
         let Some(resolved_tag) =
-            singbox_outbound_reference_resolved_tag(reference, version, endpoints)
+            singbox_outbound_reference_resolved_tag(reference, version, outbound_tags, endpoints)
         else {
             return false;
         };
         if tag.is_empty()
             || tag == group_tag
+            || resolved_tag == group_tag
             || !outbound_tags.contains(tag)
             || !members.insert(resolved_tag)
         {
@@ -10986,7 +10990,7 @@ fn valid_singbox_outbound_group(
         && let Some(default) = value.get("default").filter(|default| !default.is_null())
     {
         let Some(default_tag) =
-            singbox_outbound_reference_resolved_tag(default, version, endpoints)
+            singbox_outbound_reference_resolved_tag(default, version, outbound_tags, endpoints)
         else {
             return false;
         };
