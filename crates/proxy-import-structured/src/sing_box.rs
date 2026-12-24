@@ -5800,7 +5800,7 @@ fn valid_singbox_headless_rule(value: &Value, version: SingBoxVersion, depth: us
         return false;
     }
     let kind = match value.get("type") {
-        None => "",
+        None | Some(Value::Null) => "",
         Some(value) => {
             let Some(kind) = value.as_str() else {
                 return false;
@@ -5999,7 +5999,7 @@ fn valid_singbox_rule_set_format(value: Option<&Value>, path: &str) -> bool {
 
 fn valid_singbox_rule_set(value: &Value, version: SingBoxVersion) -> bool {
     let kind = match value.get("type") {
-        None => "",
+        None | Some(Value::Null) => "",
         Some(value) => {
             let Some(kind) = value.as_str() else {
                 return false;
@@ -6598,7 +6598,7 @@ fn valid_singbox_route_rule_action(
     match_keys: &[&str],
 ) -> bool {
     let action = match value.get("action") {
-        None => "route",
+        None | Some(Value::Null) => "route",
         Some(action) => {
             let Some(action) = action.as_str() else {
                 return false;
@@ -18706,6 +18706,13 @@ mod singbox_tls_schema_tests {
         });
         assert!(valid_singbox_rule_set(&inline, v14));
         assert!(valid_singbox_rule_set(&inline, v15));
+        let null_inline_type = serde_json::json!({
+            "type":null,
+            "tag":"null-type",
+            "rules":[{"type":null,"domain":"example.invalid"}]
+        });
+        assert!(valid_singbox_rule_set(&null_inline_type, v14));
+        assert!(valid_singbox_rule_set(&null_inline_type, v15));
         assert!(valid_singbox_rule_set(
             &serde_json::json!({
                 "type":"inline",
@@ -19538,6 +19545,16 @@ mod singbox_tls_schema_tests {
             &serde_json::json!({"rules":[default_route.clone()]}),
             v15
         ));
+        let null_discriminators = serde_json::json!({
+            "rules":[{
+                "type":null,
+                "domain":"example.invalid",
+                "action":null,
+                "outbound":"proxy"
+            }]
+        });
+        assert!(valid_singbox_route_options(&null_discriminators, v14));
+        assert!(valid_singbox_route_options(&null_discriminators, v15));
 
         let logical = serde_json::json!({
             "type":"logical",
