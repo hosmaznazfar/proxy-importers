@@ -9165,6 +9165,13 @@ pub(super) fn parse_singbox_with_version(v: &Value, version: SingBoxVersion) -> 
     ) {
         return None;
     }
+    if let Some(detour) = v.get("detour") {
+        let detour_tag = singbox_outbound_reference_tag(detour, version)?;
+        let outbound_tag = v.get("tag").and_then(Value::as_str).unwrap_or("");
+        if !detour_tag.is_empty() && detour_tag == outbound_tag {
+            return None;
+        }
+    }
     let p = if kind == "shadowtls" {
         Protocol::ShadowTls
     } else {
@@ -17534,6 +17541,20 @@ mod singbox_tls_schema_tests {
             ]
         });
         assert!(!valid_singbox_dns_profile_references(&cyclic_detours, v14));
+
+        let self_detour = serde_json::json!({
+            "type":"socks","tag":"self","server":"socks.fixture.invalid","server_port":1080,"detour":"self"
+        });
+        assert!(parse_singbox_with_version(&self_detour, v14).is_none());
+        assert!(!valid_singbox_dns_profile_references(
+            &serde_json::json!({"outbounds":[self_detour]}),
+            v14
+        ));
+        let beta_self_detour = serde_json::json!({
+            "type":"socks","tag":"self","server":"socks.fixture.invalid","server_port":1080,
+            "detour":{"tag":"self"}
+        });
+        assert!(parse_singbox_with_version(&beta_self_detour, SingBoxVersion::V1_15_0Beta4).is_none());
 
         let missing_final = serde_json::json!({
             "route":{"final":"missing"}
