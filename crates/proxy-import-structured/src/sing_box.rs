@@ -14053,11 +14053,47 @@ pub(super) fn valid_singbox_profile_references_for_import(
     }
 
     let mut inbound_tags = std::collections::HashSet::<String>::new();
+    let mut inbound_types = std::collections::HashMap::<String, String>::new();
     if let Some(inbounds) = root.get("inbounds").and_then(Value::as_array) {
         for inbound in inbounds {
             if let Some(tag) = inbound.get("tag").and_then(Value::as_str)
                 && !tag.is_empty()
-                && !inbound_tags.insert(tag.to_owned())
+            {
+                if !inbound_tags.insert(tag.to_owned()) {
+                    return false;
+                }
+                let Some(kind) = inbound.get("type").and_then(Value::as_str) else {
+                    return false;
+                };
+                inbound_types.insert(tag.to_owned(), kind.to_owned());
+            }
+        }
+    }
+
+    // Dialer-bearing root sections and services share the declared namespace
+    // registry. Validate references without creating or entering namespaces.
+    if let Some(ntp) = root.get("ntp")
+        && let Some(tag) = ntp.get("netns").and_then(Value::as_str)
+        && !tag.is_empty()
+        && !network_namespace_tags.contains(tag)
+    {
+        return false;
+    }
+    if let Some(clients) = root.get("http_clients").and_then(Value::as_array) {
+        for client in clients {
+            if let Some(tag) = client.get("netns").and_then(Value::as_str)
+                && !tag.is_empty()
+                && !network_namespace_tags.contains(tag)
+            {
+                return false;
+            }
+        }
+    }
+    if let Some(services) = root.get("services").and_then(Value::as_array) {
+        for service in services {
+            if let Some(tag) = service.get("netns").and_then(Value::as_str)
+                && !tag.is_empty()
+                && !network_namespace_tags.contains(tag)
             {
                 return false;
             }
@@ -14120,6 +14156,23 @@ pub(super) fn valid_singbox_profile_references_for_import(
             }
         }
     }
+    // SSM API routes are keyed by URL path and point to managed Shadowsocks
+    // multi-user inbounds; a mere existing inbound tag is insufficient.
+    if let Some(services) = root.get("services").and_then(Value::as_array) {
+        for service in services {
+            if service.get("type").and_then(Value::as_str) != Some("ssm-api") {
+                continue;
+            }
+            if let Some(servers) = service.get("servers").and_then(Value::as_object) {
+                for inbound_tag in servers.values().filter_map(Value::as_str) {
+                    if inbound_types.get(inbound_tag).map(String::as_str) != Some("shadowsocks") {
+                        return false;
+                    }
+                }
+            }
+        }
+    }
+
     let mut outbound_tags = std::collections::HashSet::<String>::new();
     let mut preferred_by_tags = std::collections::HashSet::<String>::new();
     if let Some(outbounds) = root.get("outbounds").and_then(Value::as_array) {
