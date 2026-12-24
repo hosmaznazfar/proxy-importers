@@ -230,6 +230,16 @@ fn parse_profile_detailed_inner(
                             &Value::Object(endpoint.clone()),
                             sing_box_version,
                         ))
+                    || (endpoint.get("type").and_then(Value::as_str) == Some("ikev2-client")
+                        && !sing_box::valid_singbox_ikev2_client_endpoint(
+                            &Value::Object(endpoint.clone()),
+                            sing_box_version,
+                        ))
+                    || (endpoint.get("type").and_then(Value::as_str) == Some("ikev2-server")
+                        && !sing_box::valid_singbox_ikev2_server_endpoint(
+                            &Value::Object(endpoint.clone()),
+                            sing_box_version,
+                        ))
             })
         {
             return Err(ProfileError::InvalidProfileSection);
