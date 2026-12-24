@@ -1042,7 +1042,7 @@ SB-3.4 is source/diff-audited. The maintainer has not yet run the local Rust ver
 
 **SB-3 maintainer verification (2026-12-24):** the maintainer reports both pinned feature-track test suites, full workspace all-target/all-feature tests, formatting and warning-denied Clippy passed after commit `dadba4ba` corrected the WireGuard negative fixture. The fixture now uses an out-of-range peer port; omitting `allowed_ips` is valid in beta5's peer-tag selection mode. SB-3 is closed. Native validation remains deferred to SB-7.
 
-## sing-box endpoint registry evidence — SB-4 (active 2026-12-24)
+## sing-box endpoint registry evidence — SB-4 (complete; maintainer-verified 2026-12-24)
 
 The official endpoint overview lists WireGuard, Tailscale, OpenConnect, OpenVPN client/server, IKEv2 client/server, SSTP client/server and MASQUE client/server. Exact tagged registry source confirms the stable v1.14.11 registry contains five endpoint types: WireGuard, OpenConnect, OpenVPN client, OpenVPN server and Tailscale. Beta5 retains those five and adds IKEv2 client/server, SSTP client/server and MASQUE client/server. The importer registry gate follows these registered types, not whether a particular sing-box binary was built with an optional implementation.
 
@@ -1070,7 +1070,7 @@ Implementation and regression commits include e54e1521, 398fbf4b, f67f7c9e, b7d0
 
 Primary references: [WireGuard endpoint](https://sing-box.sagernet.org/configuration/endpoint/wireguard/), [WireGuard migration](https://sing-box.sagernet.org/en/docs/migration/), [Tailscale endpoint](https://sing-box.sagernet.org/configuration/endpoint/tailscale/), [OpenConnect endpoint](https://sing-box.sagernet.org/configuration/endpoint/openconnect/), [OpenVPN client endpoint](https://sing-box.sagernet.org/configuration/endpoint/openvpn-client/), [OpenVPN server endpoint](https://sing-box.sagernet.org/en/docs/configuration/endpoint/openvpn-server/), [beta5 changelog](https://sing-box.sagernet.org/en/docs/changelog/), and the exact-tag option/constructor sources under SagerNet/sing-box v1.14.11 and v1.15.0-beta.5.
 
-### SSTP endpoint schemas — SB-4.4 (implementation/source audit complete; maintainer verification pending)
+### SSTP endpoint schemas — SB-4.4 (implementation/source audit and maintainer verification complete)
 
 | Endpoint | v1.14.11 stable | v1.15.0-beta.5 | Importer disposition |
 |---|---|---|---|
@@ -1088,7 +1088,7 @@ Primary references: [SSTP client docs](https://sing-box.sagernet.org/en/docs/con
 
 
 
-### MASQUE endpoint schemas — SB-4.5 (implementation/source audit complete; maintainer verification pending)
+### MASQUE endpoint schemas — SB-4.5 (implementation/source audit and maintainer verification complete)
 
 | Endpoint | v1.14.11 stable | v1.15.0-beta.5 | Importer disposition |
 |---|---|---|---|
@@ -1106,7 +1106,7 @@ Primary references: [SSTP client docs](https://sing-box.sagernet.org/en/docs/con
 Primary references: [MASQUE client docs](https://sing-box.sagernet.org/en/docs/configuration/endpoint/masque-client/), [MASQUE server docs](https://sing-box.sagernet.org/en/docs/configuration/endpoint/masque-server/), [HTTP2 fields](https://sing-box.sagernet.org/en/docs/configuration/shared/http2/), [QUIC fields](https://sing-box.sagernet.org/en/docs/configuration/shared/quic/), [beta5 changelog](https://sing-box.sagernet.org/en/docs/changelog/), [beta5 MASQUE options](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/option/masque.go), [beta5 endpoint registry](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/include/registry.go), and [RFC 9484](https://www.rfc-editor.org/rfc/rfc9484.html).
 
 
-### Endpoint reference graph and regression closure — SB-4.6 (implementation/source audit complete; maintainer verification pending)
+### Endpoint reference graph and regression closure — SB-4.6 (implementation/source audit and maintainer verification complete)
 
 The final graph pass compares the exact stable/beta endpoint option structs and constructor interfaces rather than treating every endpoint `detour` as an outbound reference.
 
@@ -1122,4 +1122,4 @@ Primary references: [v1.14.11 endpoint registry](https://github.com/SagerNet/sin
 
 **Regression commits:** `2b87ac2`, `7f6fb72`, `8f488e8`, `06bb1c9`, `27f7b09`, `3b8a8da`, `f8e3122`, `aa5feb3`, and `d5f0381` (endpoint listener/dialer graph and references); `b9002e9` and `5917f27` (MASQUE per-user route semantics); `1d9928c`, `38c991b`, `08b12e1` and `a14e378` (SSTP Listable and inline/path precedence).
 
-**SB-4 maintainer verification update (2026-12-24):** the maintainer reports `cargo fmt --all -- --check`, `cargo test -p proxy-import-structured --all-features -q`, and `cargo test --workspace --all-targets --all-features -q` passed. Workspace Clippy found one `manual_pattern_char_comparison` lint in the MASQUE URI-template delimiter search; commit `b25d5b13723f94ee329619bce29cdc04655f741c` replaces the predicate with the equivalent `rfind(['?', '&'])` pattern. Re-run warning-denied workspace Clippy (and the full requested check set) after pulling this correction before closing SB-4. SB-4.1–4.3 remain maintainer-verified; SB-4.4–4.6 have passing reported tests but final Clippy verification is pending.
+**SB-4 maintainer verification — CLOSED (2026-12-24):** the maintainer confirms the complete check set passed after commit `b25d5b13723f94ee329619bce29cdc04655f741c`: `cargo fmt --all -- --check`, `cargo test -p proxy-import-structured --all-features -q`, `cargo test --workspace --all-targets --all-features -q`, and `cargo clippy --workspace --all-targets --all-features -- -D warnings`. SB-4.1 through SB-4.6 are maintainer-verified on stable sing-box v1.14.11 and prerelease v1.15.0-beta.5. The phase covers the exact endpoint registry/envelope, existing endpoint differential, IKEv2, SSTP and MASQUE client/server schemas, and cross-endpoint dependency/reference graph. Endpoint records remain archived profile data and are not activated or flattened into standalone nodes. Native exact-binary sing-box validation remains a separate SB-7 requirement.
