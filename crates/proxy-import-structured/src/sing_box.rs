@@ -17180,6 +17180,50 @@ mod singbox_tls_schema_tests {
             &missing_route_http_client,
             v14
         ));
+
+        let api_dashboard_http_client = serde_json::json!({
+            "http_clients":[{"tag":"dashboard-client","engine":"go"}],
+            "services":[{
+                "type":"api","tag":"api-service",
+                "dashboard":{"enabled":true,"http_client":"dashboard-client"}
+            }]
+        });
+        assert!(valid_singbox_dns_profile_references(&api_dashboard_http_client, v14));
+        let missing_api_dashboard_http_client = serde_json::json!({
+            "services":[{
+                "type":"api","tag":"api-service",
+                "dashboard":{"enabled":true,"http_client":"missing-client"}
+            }]
+        });
+        assert!(!valid_singbox_dns_profile_references(
+            &missing_api_dashboard_http_client,
+            v14
+        ));
+
+        let derp_verify_http_client = serde_json::json!({
+            "http_clients":[{"tag":"derp-client","engine":"go"}],
+            "services":[{
+                "type":"derp","tag":"derp-service",
+                "verify_client_url":{
+                    "url":"https://verify.fixture.invalid/",
+                    "http_client":"derp-client"
+                }
+            }]
+        });
+        assert!(valid_singbox_dns_profile_references(&derp_verify_http_client, v14));
+        let missing_derp_verify_http_client = serde_json::json!({
+            "services":[{
+                "type":"derp","tag":"derp-service",
+                "verify_client_url":[{
+                    "url":"https://verify.fixture.invalid/",
+                    "http_client":"missing-client"
+                }]
+            }]
+        });
+        assert!(!valid_singbox_dns_profile_references(
+            &missing_derp_verify_http_client,
+            v14
+        ));
         let missing_route_dns_server = serde_json::json!({
             "dns":{"servers":[{"type":"local","tag":"local-dns"}]},
             "route":{"default_domain_resolver":"missing-dns"}
