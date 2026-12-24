@@ -1298,7 +1298,7 @@ fn valid_singbox_wireguard_key(value: Option<&Value>, required: bool) -> bool {
     match value {
         None => !required,
         Some(Value::String(encoded)) if !encoded.is_empty() => STANDARD
-            .decode(encoded.replace('\r', "").replace('\n', ""))
+            .decode(encoded.replace(['\r', '\n'], ""))
             .is_ok_and(|decoded| decoded.len() == 32),
         Some(Value::String(_)) => !required,
         _ => false,
@@ -1493,10 +1493,10 @@ pub(super) fn valid_singbox_wireguard_endpoint(
                 .get("allowed_ips")
                 .is_some_and(|allowed_ips| !allowed_ips.is_null());
             has_legacy_allowed_ips |= has_allowed_ips;
-            if let Some(tag) = peer.get("tag").and_then(Value::as_str) {
-                if has_allowed_ips || !peer_tags.insert(tag.to_owned()) {
-                    return false;
-                }
+            if let Some(tag) = peer.get("tag").and_then(Value::as_str)
+                && (has_allowed_ips || !peer_tags.insert(tag.to_owned()))
+            {
+                return false;
             }
         }
         if has_legacy_allowed_ips
@@ -8798,7 +8798,7 @@ fn valid_singbox_hysteria_speed(bytes: Option<&Value>, mbps: Option<&Value>) -> 
     let speed = if bytes_per_second > 0 {
         bytes_per_second
     } else {
-        if mbps < 0 || mbps > i64::MAX / 125_000 {
+        if !(0..=i64::MAX / 125_000).contains(&mbps) {
             return false;
         }
         (mbps as u64).saturating_mul(125_000)
@@ -9097,7 +9097,7 @@ fn valid_singbox_hysteria2_outbound(value: &Value, version: SingBoxVersion) -> b
                 number.is_null()
                     || number
                         .as_i64()
-                        .is_some_and(|number| number >= 0 && number <= i64::MAX / 125_000)
+                        .is_some_and(|number| (0..=i64::MAX / 125_000).contains(&number))
             })
         })
         && valid_singbox_hysteria2_outbound_obfs(value.get("obfs"))
@@ -10806,10 +10806,10 @@ fn singbox_domain_resolver_server(value: &Value) -> Option<&str> {
     }
 }
 
-fn singbox_outbound_reference_tag<'a>(
-    value: &'a Value,
+fn singbox_outbound_reference_tag(
+    value: &Value,
     version: SingBoxVersion,
-) -> Option<&'a str> {
+) -> Option<&str> {
     match value {
         Value::Null => Some(""),
         Value::String(tag) => Some(tag),
@@ -11201,7 +11201,6 @@ fn valid_singbox_non_node_outbound(value: &Value, version: SingBoxVersion) -> bo
             ];
             has_only_keys(value, &allowed)
                 && valid_singbox_dial_fields_for_version(value, version)
-                && value.get("detour").is_none_or(|detour| detour.is_null() || detour.as_str() == Some(""))
                 && optional_string(value.get("override_address"))
                 && value.get("override_address").and_then(Value::as_str).is_none_or(str::is_empty)
                 && value.get("override_port").is_none_or(|port| {
@@ -11594,23 +11593,6 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
     if let Some(outbounds) = root.get("outbounds").and_then(Value::as_array) {
         for outbound in outbounds {
             let kind = outbound.get("type").and_then(Value::as_str).unwrap_or("");
-            if matches!(kind, "vless" | "vmess" | "trojan" | "shadowsocks")
-                && !valid_singbox_core_proxy_outbound(outbound, version)
-            {
-                return false;
-            }
-            if matches!(
-                kind,
-                "snell" | "ssh" | "socks" | "http" | "anytls" | "shadowtls" | "naive"
-            ) && !valid_singbox_extended_proxy_outbound(outbound, version)
-            {
-                return false;
-            }
-            if matches!(kind, "hysteria" | "hysteria2" | "tuic")
-                && !valid_singbox_quic_proxy_outbound(outbound, version)
-            {
-                return false;
-            }
             if matches!(kind, "direct" | "block" | "bridge" | "selector" | "urltest" | "tor")
                 && !valid_singbox_non_node_outbound(outbound, version)
             {
