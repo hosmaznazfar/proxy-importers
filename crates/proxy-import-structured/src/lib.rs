@@ -4377,6 +4377,84 @@ mod tests {
             );
         }
     }
+    #[cfg(all(feature = "sing-box-1-14", feature = "sing-box-1-15"))]
+    #[test]
+    fn singbox_endpoint_registry_matches_pinned_version_tracks() {
+        let stable = [
+            "wireguard",
+            "openconnect",
+            "openvpn-client",
+            "openvpn-server",
+            "tailscale",
+        ];
+        let beta_only = [
+            "ikev2-client",
+            "ikev2-server",
+            "sstp-client",
+            "sstp-server",
+            "masque-client",
+            "masque-server",
+        ];
+
+        for kind in stable {
+            assert!(
+                sing_box::valid_singbox_endpoint_type(kind, SingBoxVersion::V1_14_10),
+                "stable endpoint must be registered in 1.14.11: {kind}"
+            );
+            assert!(
+                sing_box::valid_singbox_endpoint_type(kind, SingBoxVersion::V1_15_0Beta4),
+                "stable endpoint must remain registered in beta5: {kind}"
+            );
+        }
+        for kind in beta_only {
+            assert!(
+                !sing_box::valid_singbox_endpoint_type(kind, SingBoxVersion::V1_14_10),
+                "beta-only endpoint must not leak into stable 1.14.11: {kind}"
+            );
+            assert!(
+                sing_box::valid_singbox_endpoint_type(kind, SingBoxVersion::V1_15_0Beta4),
+                "beta endpoint must be registered in beta5: {kind}"
+            );
+        }
+        assert!(!sing_box::valid_singbox_endpoint_type(
+            "unknown-endpoint",
+            SingBoxVersion::V1_14_10
+        ));
+        assert!(!sing_box::valid_singbox_endpoint_type(
+            "unknown-endpoint",
+            SingBoxVersion::V1_15_0Beta4
+        ));
+    }
+
+    #[cfg(feature = "sing-box-1-15")]
+    #[test]
+    fn singbox_endpoint_tags_are_unique_across_endpoint_types() {
+        let input = r#"{"endpoints":[
+            {"type":"ikev2-client","tag":"shared-endpoint-tag"},
+            {"type":"ikev2-server","tag":"shared-endpoint-tag"}
+        ]}"#;
+        assert!(
+            parse_profile_detailed_with_singbox_version(input, SingBoxVersion::V1_15_0Beta4)
+                .is_err(),
+            "endpoint tags share one namespace across endpoint types"
+        );
+
+        for malformed in [
+            r#"{"endpoints":[{"type":"ikev2-client","tag":42}]}"#,
+            r#"{"endpoints":[{"type":"unknown-endpoint","tag":"unknown"}]}"#,
+            r#"{"endpoints":[{"type":"","tag":"empty-type"}]}"#,
+        ] {
+            assert!(
+                parse_profile_detailed_with_singbox_version(
+                    malformed,
+                    SingBoxVersion::V1_15_0Beta4
+                )
+                .is_err(),
+                "invalid endpoint envelope must be rejected: {malformed}"
+            );
+        }
+    }
+
     #[cfg(feature = "sing-box-1-14")]
     #[test]
     fn singbox_114_rejects_endpoint_types_added_in_115() {
@@ -4418,6 +4496,8 @@ mod tests {
         assert_eq!(endpoints.as_array().unwrap().len(), 6);
         assert_eq!(endpoints[0]["type"], "ikev2-client");
         assert_eq!(endpoints[5]["type"], "masque-server");
+        let original: Value = serde_json::from_str(input).unwrap();
+        assert_eq!(endpoints, &original["endpoints"]);
         assert!(document.nodes.is_empty());
     }
 
