@@ -550,6 +550,35 @@ pub(super) fn valid_singbox_versioned_bind_addresses(
 }
 
 fn valid_singbox_dial_fields(value: &Value) -> bool {
+    let disable_default_bind = value
+        .get("bind_interface")
+        .and_then(Value::as_str)
+        .is_some_and(|interface| !interface.is_empty())
+        || value
+            .get("inet4_bind_address")
+            .is_some_and(|address| !address.is_null())
+        || value
+            .get("inet6_bind_address")
+            .is_some_and(|address| !address.is_null());
+    let network_strategy_present = value
+        .get("network_strategy")
+        .is_some_and(|strategy| !strategy.is_null());
+    let network_type_nonempty = value.get("network_type").is_some_and(|network_type| {
+        match network_type {
+            Value::String(network_type) => !network_type.is_empty(),
+            Value::Array(network_type) => !network_type.is_empty(),
+            _ => false,
+        }
+    });
+    let fallback_network_type_present = value
+        .get("fallback_network_type")
+        .is_some_and(|network_type| !network_type.is_null());
+    let network_strategy_conflict = (disable_default_bind
+        || value.get("tcp_fast_open").and_then(Value::as_bool) == Some(true))
+        && (network_strategy_present
+            || (network_type_nonempty
+                && !fallback_network_type_present
+                && valid_go_duration_value_is_zero(value.get("fallback_delay"))));
     ["detour", "bind_interface", "protect_path", "netns"]
         .iter()
         .all(|key| optional_string(value.get(*key)))
@@ -635,9 +664,7 @@ fn valid_singbox_dial_fields(value: &Value) -> bool {
                 ]
                 .contains(&strategy)
             })
-        && value
-            .get("network_strategy")
-            .is_none_or(|_| value.get("bind_interface").is_none())
+        && !network_strategy_conflict
 }
 
 fn valid_singbox_dial_fields_for_version(value: &Value, version: SingBoxVersion) -> bool {
@@ -17436,6 +17463,22 @@ mod singbox_tls_schema_tests {
         ));
         assert!(!valid_singbox_dns_profile_references(
             &serde_json::json!({"outbounds":[{"type":"direct","tag":"direct","override_address":"192.0.2.1"}]}),
+            v14
+        ));
+        assert!(!valid_singbox_dns_profile_references(
+            &serde_json::json!({"outbounds":[{"type":"direct","tag":"direct","inet4_bind_address":"192.0.2.10","network_strategy":"default"}]}),
+            v14
+        ));
+        assert!(!valid_singbox_dns_profile_references(
+            &serde_json::json!({"outbounds":[{"type":"direct","tag":"direct","tcp_fast_open":true,"network_type":["wifi"]}]}),
+            v14
+        ));
+        assert!(valid_singbox_dns_profile_references(
+            &serde_json::json!({"outbounds":[{"type":"direct","tag":"direct","tcp_fast_open":true,"network_type":["wifi"],"fallback_network_type":[]}]}),
+            v14
+        ));
+        assert!(valid_singbox_dns_profile_references(
+            &serde_json::json!({"outbounds":[{"type":"direct","tag":"direct","bind_interface":"eth0","network_type":["wifi"],"fallback_delay":"1s"}]}),
             v14
         ));
         assert!(!valid_singbox_dns_profile_references(
