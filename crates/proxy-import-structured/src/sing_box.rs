@@ -11417,14 +11417,13 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
             }
         }
     }
+    let endpoints = root
+        .get("endpoints")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[]);
     if let Some(outbounds) = root.get("outbounds").and_then(Value::as_array)
-        && !valid_singbox_outbound_dependency_graph(
-            outbounds,
-            root.get("endpoints")
-                .and_then(Value::as_array)
-                .map_or(&[], Vec::as_slice),
-            version,
-        )
+        && !valid_singbox_outbound_dependency_graph(outbounds, endpoints, version)
     {
         return false;
     }
