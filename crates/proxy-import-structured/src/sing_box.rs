@@ -3345,7 +3345,6 @@ pub(super) fn valid_singbox_ikev2_server_endpoint(value: &Value, version: SingBo
             }))
 }
 
-
 fn valid_singbox_sstp_auth_methods(value: Option<&Value>) -> bool {
     const METHODS: &[&str] = &[
         "mschapv2",
@@ -3398,7 +3397,10 @@ fn valid_singbox_sstp_common(value: &Value) -> bool {
                 })
         })
         && value.get("udp_nat_max").is_none_or(|maximum| {
-            maximum.is_null() || maximum.as_u64().is_some_and(|maximum| maximum <= u32::MAX as u64)
+            maximum.is_null()
+                || maximum
+                    .as_u64()
+                    .is_some_and(|maximum| maximum <= u32::MAX as u64)
         })
         && optional_bool(value.get("mppe"))
         && valid_singbox_sstp_auth_methods(value.get("auth_methods"))
@@ -3631,10 +3633,8 @@ pub(super) fn valid_singbox_sstp_server_endpoint(
     let tls_has_acme = tls
         .and_then(|tls| tls.get("acme"))
         .is_some_and(|acme| !acme.is_null());
-    let users_valid = valid_singbox_ikev2_server_users(
-        value.get("users"),
-        value.get("address"),
-    );
+    let users_valid =
+        valid_singbox_ikev2_server_users(value.get("users"), value.get("address"));
     let eap_tls_selected = value.get("auth_methods").is_some_and(|methods| match methods {
         Value::String(method) => method == "eap-tls",
         Value::Array(methods) => methods
@@ -3657,9 +3657,7 @@ pub(super) fn valid_singbox_sstp_server_endpoint(
     let wins_valid = value.get("wins").is_none_or(|wins| {
         wins.is_null()
             || match wins {
-                Value::String(address) => address
-                    .parse::<std::net::Ipv4Addr>()
-                    .is_ok(),
+                Value::String(address) => address.parse::<std::net::Ipv4Addr>().is_ok(),
                 Value::Array(addresses) => addresses.iter().all(|address| {
                     address
                         .as_str()
@@ -3699,7 +3697,7 @@ pub(super) fn valid_singbox_sstp_server_endpoint(
                 .get("eap_tls")
                 .is_some_and(|options| !options.is_null()))
         && valid_singbox_sstp_common(value)
-        && valid_singbox_listable_prefixes(value.get("advertise_routes"))
+        && valid_singbox_listable_prefix_values(value.get("advertise_routes"))
         && dns_valid
         && search_domains_valid
         && wins_valid
