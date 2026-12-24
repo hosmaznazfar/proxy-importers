@@ -11646,32 +11646,52 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
             {
                 return false;
             }
-            if let Some(download_detour) = rule_set.get("download_detour").and_then(Value::as_str)
-                && !download_detour.is_empty()
-                && !outbound_reference_tags.contains(download_detour)
-            {
-                return false;
+            if let Some(download_detour) = rule_set.get("download_detour") {
+                if !valid_singbox_outbound_reference_parameters(download_detour, version, endpoints) {
+                    return false;
+                }
+                let Some(download_detour) = singbox_outbound_reference_tag(download_detour, version) else {
+                    return false;
+                };
+                if !download_detour.is_empty()
+                    && !outbound_reference_tags.contains(download_detour)
+                {
+                    return false;
+                }
             }
         }
     }
 
     if let Some(route) = root.get("route").and_then(Value::as_object)
-        && let Some(final_tag) = route.get("final").and_then(Value::as_str)
-        && !final_tag.is_empty()
-        && !outbound_reference_tags.contains(final_tag)
+        && let Some(final_reference) = route.get("final")
     {
-        return false;
+        if !valid_singbox_outbound_reference_parameters(final_reference, version, endpoints) {
+            return false;
+        }
+        let Some(final_tag) = singbox_outbound_reference_tag(final_reference, version) else {
+            return false;
+        };
+        if !final_tag.is_empty() && !outbound_reference_tags.contains(final_tag) {
+            return false;
+        }
     }
     if let Some(route) = root.get("route").and_then(Value::as_object) {
         for key in ["geoip", "geosite"] {
             if let Some(download_detour) = route
                 .get(key)
                 .and_then(|options| options.get("download_detour"))
-                .and_then(Value::as_str)
-                && !download_detour.is_empty()
-                && !outbound_reference_tags.contains(download_detour)
             {
-                return false;
+                if !valid_singbox_outbound_reference_parameters(download_detour, version, endpoints) {
+                    return false;
+                }
+                let Some(download_detour) = singbox_outbound_reference_tag(download_detour, version) else {
+                    return false;
+                };
+                if !download_detour.is_empty()
+                    && !outbound_reference_tags.contains(download_detour)
+                {
+                    return false;
+                }
             }
         }
         if let Some(rules) = route.get("rules").and_then(Value::as_array)
