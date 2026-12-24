@@ -4159,6 +4159,25 @@ fn valid_singbox_masque_server_users(
     true
 }
 
+fn singbox_masque_host_header_nonempty(value: Option<&Value>) -> bool {
+    let Some(headers) = value.and_then(Value::as_object) else {
+        return false;
+    };
+    headers.iter().any(|(name, value)| {
+        if !name.eq_ignore_ascii_case("host") {
+            return false;
+        }
+        match value {
+            Value::String(value) => !value.is_empty(),
+            Value::Array(values) => values
+                .first()
+                .and_then(Value::as_str)
+                .is_some_and(|value| !value.is_empty()),
+            _ => false,
+        }
+    })
+}
+
 pub(super) fn valid_singbox_masque_client_endpoint(
     value: &Value,
     version: SingBoxVersion,
@@ -4210,6 +4229,11 @@ pub(super) fn valid_singbox_masque_client_endpoint(
         .and_then(|tls| tls.get("enabled"))
         .and_then(Value::as_bool)
         == Some(true);
+    let host_header = singbox_masque_host_header_nonempty(value.get("headers"));
+    let disable_version_fallback = value
+        .get("disable_version_fallback")
+        .and_then(Value::as_bool)
+        == Some(true);
     let rotation_interval = value.get("connection_rotation_interval");
     let rotation_interval_valid = rotation_interval.is_none_or(|interval| {
         interval.is_null() || valid_go_duration(Some(interval))
@@ -4259,6 +4283,8 @@ pub(super) fn valid_singbox_masque_client_endpoint(
             resolved_version == 3,
         )
         && (resolved_version != 3 || tls_enabled)
+        && !(resolved_version >= 2 && host_header)
+        && !(resolved_version == 2 && disable_version_fallback && !tls_enabled)
         && valid_singbox_outbound_tls(value.get("tls"), version)
         && valid_singbox_masque_common(value)
         && valid_singbox_dial_fields_for_version(value, version)
