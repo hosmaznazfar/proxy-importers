@@ -1166,13 +1166,13 @@ The final source/diff pass includes DERP string/object/array verification URLs, 
 
 | Sub-phase | Planned coverage | Current implementation / acceptance |
 |---|---|---|
-| **SB-6.1** | Route root, GeoIP/Geosite, defaults, resolver, HTTP client, network/mark/duration fields and root reference shapes. | Existing strict schema audited; route.final and GeoIP/Geosite download_detour use strings on stable and beta OutboundReference objects. Maintainer verification pending. |
-| **SB-6.2** | Default/logical route rules, nested match-only rules, strict discriminators, action composition and recursion/resource limits. | Existing versioned validator and positive/negative fixtures source-audited. Maintainer verification pending. |
-| **SB-6.3** | Route matcher fields, stable/beta CIDR and protocol differences, interface maps, ports/ranges, domain constraints and regex boundary. | Existing matcher validator audited; Go RE2 compilation remains native-only. Maintainer verification pending. |
-| **SB-6.4** | Route, bypass, route-options, reject, hijack-dns, sniff and resolve actions; action-specific fields and constructor constraints. | Existing action validator audited; fixed tls_spoof_method dependency and added both-version regressions. Maintainer verification pending. |
-| **SB-6.5** | Inline/local/remote rule-set and headless schemas. | Separate follow-up; not closed by SB-6.1–SB-6.4. |
-| **SB-6.6** | Route and rule-set cross-section references, including nested rules and versioned outbound references. | Existing reference graph remains subject to dedicated closure audit. |
-| **SB-6.7** | Experimental cache-file, Clash API, V2Ray API and debug schemas. | Existing root schemas require the dedicated planned audit. |
-| **SB-6.8** | Both-version final field inventory, fixture reconciliation and closure. | Not started. |
+| **SB-6.1** | Route root, GeoIP/Geosite, defaults, resolver, HTTP client, network/mark/duration fields and root reference shapes. | Implemented and maintainer-verified on both pinned schema tracks; route.final and GeoIP/Geosite download_detour use stable strings versus beta OutboundReference objects. |
+| **SB-6.2** | Default/logical route rules, nested match-only rules, strict discriminators, action composition and recursion/resource limits. | Implemented and maintainer-verified; nested match-only rules and action composition have strict versioned allowlists. |
+| **SB-6.3** | Route matcher fields, stable/beta CIDR and protocol differences, interface maps, ports/ranges, domain constraints and regex boundary. | Implemented and maintainer-verified; Go RE2 compilation remains native-only. |
+| **SB-6.4** | Route, bypass, route-options, reject, hijack-dns, sniff and resolve actions; action-specific fields and constructor constraints. | Implemented and maintainer-verified; TLS spoof dependency and version-specific action fields have regressions. |
+| **SB-6.5** | Inline/local/remote rule-set and headless schemas. | Implemented/source-audited; format inference, placeholders, duration grammar, HTTP-client options and stable/beta detour shapes have regression coverage. Native file contents remain outside import. |
+| **SB-6.6** | Route and rule-set cross-section references, including nested rules and versioned outbound references. | Implemented/source-audited; route, DNS, inbound, endpoint, rule-set, preferred-route, HTTP-client and Clash API detours resolve against declared targets. |
+| **SB-6.7** | Experimental cache-file, Clash API, V2Ray API and debug schemas. | Implemented/source-audited; beta cache fields, memory/duration formats, deprecated fields, nullable pointers and removed debug option are covered. |
+| **SB-6.8** | Both-version final field inventory, fixture reconciliation and closure. | Source/diff closure audit complete, including beta.6 overlay and profile archival/non-activation; maintainer verification pending. |
 
-Implementation commits for SB-6.1–SB-6.4: d8aee97, 6594b30, e960ef8, 82933b9, 71d3428, a65afd5. No maintainer verification is claimed yet.
+SB-6.1–SB-6.4 were maintainer-verified on 2026-12-24. SB-6.5–SB-6.8 implementation commits: 5f8b09ce, 5c1b7efb, 0dd6724f, 0b89b3ad, 81848df4, bfcf21ab, a69ecda8, 0d5eeff7 and 249be380. SB-6 remains open until the latest full Rust verification passes. Native-only checks are tracked in SING_BOX_NATIVE_VALIDATION.md.
