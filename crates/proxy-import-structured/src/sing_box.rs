@@ -15402,6 +15402,7 @@ fn valid_singbox_derp_service(value: &Value, version: SingBoxVersion) -> bool {
         && value.get("verify_client_url").is_none_or(|urls| match urls {
             Value::String(_) => valid_singbox_derp_verify_url(urls, version),
             Value::Array(urls) => urls.iter().all(|url| valid_singbox_derp_verify_url(url, version)),
+            Value::Object(_) => valid_singbox_derp_verify_url(urls, version),
             Value::Null => true,
             _ => false,
         })
