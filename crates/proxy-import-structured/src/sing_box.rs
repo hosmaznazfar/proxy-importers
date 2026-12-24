@@ -11851,15 +11851,13 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
                     continue;
                 };
                 if let Some(detour) = dialer.get("detour") {
-                    let detour_tag = match detour {
-                        Value::String(tag) => Some(tag.as_str()),
-                        Value::Object(object) => object.get("tag").and_then(Value::as_str),
-                        _ => None,
+                    if !valid_singbox_outbound_reference_parameters(detour, version, endpoints) {
+                        return false;
+                    }
+                    let Some(detour_tag) = singbox_outbound_reference_tag(detour, version) else {
+                        return false;
                     };
-                    if let Some(detour_tag) = detour_tag
-                        && !detour_tag.is_empty()
-                        && !outbound_reference_tags.contains(detour_tag)
-                    {
+                    if !detour_tag.is_empty() && !outbound_reference_tags.contains(detour_tag) {
                         return false;
                     }
                 }
