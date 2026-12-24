@@ -17643,6 +17643,14 @@ mod singbox_tls_schema_tests {
         });
         assert!(valid_singbox_dns_profile_references(&outbound_detours_to_endpoint, v14));
 
+        let endpoint_only_cycle = serde_json::json!({
+            "endpoints":[
+                {"type":"wireguard","tag":"wg-a","detour":"wg-b"},
+                {"type":"wireguard","tag":"wg-b","detour":"wg-a"}
+            ]
+        });
+        assert!(!valid_singbox_dns_profile_references(&endpoint_only_cycle, v14));
+
         let endpoint_group_cycle = serde_json::json!({
             "endpoints":[{"type":"wireguard","tag":"wg-endpoint","detour":"selector"}],
             "outbounds":[
