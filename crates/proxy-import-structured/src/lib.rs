@@ -5362,6 +5362,7 @@ mod tests {
             "route": {
                 "rules": [{
                     "domain": "example.org",
+                    "action": "route",
                     "preferred_by": "masque-server",
                     "outbound": "direct"
                 }]
