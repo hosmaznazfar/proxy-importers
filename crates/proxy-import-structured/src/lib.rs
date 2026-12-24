@@ -3979,6 +3979,7 @@ mod tests {
             r#"{"outbounds":[],"log":{"level":"verbose"}}"#,
             r#"{"outbounds":[],"log":{"timestamp":"yes"}}"#,
             r#"{"outbounds":[],"ntp":{"enabled":true,"server":"time.example.invalid","server_port":65536}}"#,
+            r#"{"outbounds":[],"ntp":{"enabled":true}}"#,
             r#"{"outbounds":[],"ntp":{"enabled":true,"server":"bad host"}}"#,
             r#"{"outbounds":[],"ntp":{"server":"time.example.invalid","interval":"forever"}}"#,
             r#"{"outbounds":[],"network_namespaces":[{"tag":"ns"}]}"#,
