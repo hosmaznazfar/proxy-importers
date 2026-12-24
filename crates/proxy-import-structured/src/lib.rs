@@ -5233,6 +5233,20 @@ mod tests {
             &missing_eap_material,
             version
         ));
+        let mut peap_with_credentials = base.clone();
+        peap_with_credentials["auth_methods"] = serde_json::json!(["peap"]);
+        peap_with_credentials["eap_tls"] = serde_json::json!({});
+        assert!(sing_box::valid_singbox_sstp_client_endpoint(
+            &peap_with_credentials,
+            version
+        ));
+        let mut peap_without_credentials = peap_with_credentials.clone();
+        peap_without_credentials.as_object_mut().unwrap().remove("username");
+        peap_without_credentials.as_object_mut().unwrap().remove("password");
+        assert!(!sing_box::valid_singbox_sstp_client_endpoint(
+            &peap_without_credentials,
+            version
+        ));
         let mut tls_disabled = base.clone();
         tls_disabled["tls"]["enabled"] = serde_json::json!(false);
         assert!(!sing_box::valid_singbox_sstp_client_endpoint(
@@ -5381,6 +5395,23 @@ mod tests {
         peap_without_credentials_or_ca.as_object_mut().unwrap().remove("eap_tls");
         assert!(!sing_box::valid_singbox_sstp_server_endpoint(
             &peap_without_credentials_or_ca,
+            version
+        ));
+        let mut empty_credentials_without_pool = base.clone();
+        empty_credentials_without_pool["users"] = serde_json::json!([{
+            "username": "",
+            "password": "",
+            "address": []
+        }]);
+        assert!(sing_box::valid_singbox_sstp_server_endpoint(
+            &empty_credentials_without_pool,
+            version
+        ));
+        let mut eap_tls_without_ca = base.clone();
+        eap_tls_without_ca["auth_methods"] = serde_json::json!(["eap-tls"]);
+        eap_tls_without_ca.as_object_mut().unwrap().remove("eap_tls");
+        assert!(!sing_box::valid_singbox_sstp_server_endpoint(
+            &eap_tls_without_ca,
             version
         ));
         let mut duplicate_users = base.clone();
