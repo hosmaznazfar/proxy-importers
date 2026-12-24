@@ -2153,7 +2153,7 @@ mod tests {
             }],
             "http_clients": [{"tag": "http-client", "engine": "go", "headers": {"X-Trace": "synthetic"}}],
             "network_namespaces": [{"tag": "isolated", "path": "/run/netns/isolated"}],
-            "services": [{"type": "derp", "tag": "service", "config_path": "derp-fixture.json", "tls": {"enabled": true}}]
+            "services": [{"type": "derp", "tag": "service", "config_path": "derp-fixture.json", "tls": {"enabled": true, "certificate": ["synthetic-derp-certificate"], "key": ["synthetic-derp-private-key"]}}]
         }"#;
         for (key, value) in [
             ("log", r#"{ "level": "warn" }"#),
