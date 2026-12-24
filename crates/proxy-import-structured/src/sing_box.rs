@@ -12337,7 +12337,9 @@ fn valid_singbox_http_client_options(value: Option<&Value>, version: SingBoxVers
             && value.get("connection_rotation_interval").is_some())
         || (version == SingBoxVersion::V1_15_0Beta4
             && value.get("version").and_then(Value::as_i64).unwrap_or(2) == 1
-            && value.get("connection_rotation_interval").is_some())
+            && !valid_singbox_badoption_duration_value_is_zero(
+                value.get("connection_rotation_interval"),
+            ))
         || !valid_singbox_badoption_duration(value.get("connection_rotation_interval"))
         || ["stream_receive_window", "connection_receive_window"]
             .iter()
@@ -18922,6 +18924,30 @@ mod singbox_tls_schema_tests {
                 "http_client":{"engine":"go","stream_receive_window":"2 KB"}
             }),
             v14
+        ));
+        assert!(!valid_singbox_rule_set(
+            &serde_json::json!({
+                "type":"remote","tag":"remote-http1-rotation-stable",
+                "url":"https://rules.example/rules.json",
+                "http_client":{"engine":"go","version":1,"connection_rotation_interval":"0s"}
+            }),
+            v14
+        ));
+        assert!(valid_singbox_rule_set(
+            &serde_json::json!({
+                "type":"remote","tag":"remote-http1-rotation-zero",
+                "url":"https://rules.example/rules.json",
+                "http_client":{"engine":"go","version":1,"connection_rotation_interval":"0s"}
+            }),
+            v15
+        ));
+        assert!(!valid_singbox_rule_set(
+            &serde_json::json!({
+                "type":"remote","tag":"remote-http1-rotation-nonzero",
+                "url":"https://rules.example/rules.json",
+                "http_client":{"engine":"go","version":1,"connection_rotation_interval":"1s"}
+            }),
+            v15
         ));
         let remote_http3_client_day_durations = serde_json::json!({
             "type":"remote","tag":"remote-http3-day",
