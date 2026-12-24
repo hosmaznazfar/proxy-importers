@@ -3480,7 +3480,6 @@ fn valid_singbox_sstp_client_eap_tls(value: &Value) -> bool {
                     .is_some_and(|path| !path.is_empty()))
 }
 
-
 pub(super) fn valid_singbox_sstp_client_endpoint(
     value: &Value,
     version: SingBoxVersion,
@@ -3592,7 +3591,6 @@ fn valid_singbox_sstp_server_eap_tls(value: &Value) -> bool {
         && (singbox_sstp_string_array_has_values(value.get("client_certificate"))
             || singbox_sstp_string_array_has_values(value.get("client_certificate_path")))
 }
-
 
 fn singbox_sstp_prefix_numeric_range(
     prefix: (std::net::IpAddr, u8),
@@ -3927,7 +3925,6 @@ pub(super) fn valid_singbox_sstp_server_endpoint(
         && search_domains_valid
         && wins_valid
 }
-
 
 fn valid_singbox_masque_http_token(value: &str) -> bool {
     !value.is_empty()
@@ -14575,7 +14572,6 @@ pub(super) fn valid_singbox_profile_references_for_import(
             }
         }
     }
-
 
     if let Some(outbounds) = root.get("outbounds").and_then(Value::as_array) {
         for outbound in outbounds {
