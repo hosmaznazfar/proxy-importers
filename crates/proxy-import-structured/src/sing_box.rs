@@ -11032,6 +11032,81 @@ fn valid_singbox_non_node_outbound(value: &Value, version: SingBoxVersion) -> bo
     }
 }
 
+fn valid_singbox_outbound_dependency_graph(
+    outbounds: &[Value],
+    version: SingBoxVersion,
+) -> bool {
+    let mut dependencies = std::collections::HashMap::<String, Vec<String>>::new();
+    for outbound in outbounds {
+        let Some(tag) = outbound
+            .get("tag")
+            .and_then(Value::as_str)
+            .filter(|tag| !tag.is_empty())
+        else {
+            continue;
+        };
+        let kind = outbound.get("type").and_then(Value::as_str).unwrap_or("");
+        let mut outbound_dependencies = Vec::new();
+        if matches!(kind, "selector" | "urltest")
+            && let Some(references) = outbound.get("outbounds").and_then(Value::as_array)
+        {
+            for reference in references {
+                let Some(reference) = singbox_outbound_reference_tag(reference, version) else {
+                    return false;
+                };
+                if !reference.is_empty() {
+                    outbound_dependencies.push(reference.to_owned());
+                }
+            }
+        }
+        if matches!(
+            kind,
+            "socks" | "http" | "shadowsocks" | "snell" | "vmess" | "trojan"
+                | "ssh" | "shadowtls" | "vless" | "anytls" | "naive"
+                | "hysteria" | "hysteria2" | "tuic" | "tailcat" | "tor"
+        ) && let Some(detour) = outbound.get("detour")
+        {
+            let Some(detour_tag) = singbox_outbound_reference_tag(detour, version) else {
+                return false;
+            };
+            if !detour_tag.is_empty() {
+                outbound_dependencies.push(detour_tag.to_owned());
+            }
+        }
+        dependencies.insert(tag.to_owned(), outbound_dependencies);
+    }
+
+    fn visit(
+        tag: &str,
+        dependencies: &std::collections::HashMap<String, Vec<String>>,
+        visiting: &mut std::collections::HashSet<String>,
+        visited: &mut std::collections::HashSet<String>,
+    ) -> bool {
+        if visited.contains(tag) {
+            return true;
+        }
+        if !visiting.insert(tag.to_owned()) {
+            return false;
+        }
+        if let Some(references) = dependencies.get(tag) {
+            for reference in references {
+                if !visit(reference, dependencies, visiting, visited) {
+                    return false;
+                }
+            }
+        }
+        visiting.remove(tag);
+        visited.insert(tag.to_owned());
+        true
+    }
+
+    let mut visiting = std::collections::HashSet::new();
+    let mut visited = std::collections::HashSet::new();
+    dependencies
+        .keys()
+        .all(|tag| visit(tag, &dependencies, &mut visiting, &mut visited))
+}
+
 pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBoxVersion) -> bool {
     let dns = match root.get("dns") {
         None => None,
@@ -11253,6 +11328,12 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
             }
         }
     }
+    if let Some(outbounds) = root.get("outbounds").and_then(Value::as_array)
+        && !valid_singbox_outbound_dependency_graph(outbounds, version)
+    {
+        return false;
+    }
+
     const STABLE_PREFERRED_ENDPOINT_TYPES: &[&str] =
         &["wireguard", "openconnect", "openvpn-client", "tailscale"];
     const BETA_PREFERRED_ENDPOINT_TYPES: &[&str] = &[
@@ -17378,6 +17459,22 @@ mod singbox_tls_schema_tests {
             &missing_outbound,
             v14
         ));
+
+        let cyclic_groups = serde_json::json!({
+            "outbounds":[
+                {"type":"selector","tag":"selector-a","outbounds":["urltest-b"]},
+                {"type":"urltest","tag":"urltest-b","outbounds":["selector-a"]}
+            ]
+        });
+        assert!(!valid_singbox_dns_profile_references(&cyclic_groups, v14));
+
+        let cyclic_detours = serde_json::json!({
+            "outbounds":[
+                {"type":"socks","tag":"socks-a","server":"a.fixture.invalid","server_port":1080,"detour":"socks-b"},
+                {"type":"socks","tag":"socks-b","server":"b.fixture.invalid","server_port":1080,"detour":"socks-a"}
+            ]
+        });
+        assert!(!valid_singbox_dns_profile_references(&cyclic_detours, v14));
 
         let missing_final = serde_json::json!({
             "route":{"final":"missing"}
