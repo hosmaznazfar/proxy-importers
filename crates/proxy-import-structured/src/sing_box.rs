@@ -22317,6 +22317,34 @@ mod singbox_tls_schema_tests {
         });
         assert!(valid_singbox_dns_profile_references(&valid, v14));
 
+        let beta = SingBoxVersion::V1_15_0Beta4;
+        let beta_action_reference = serde_json::json!({
+            "outbounds":[{"type":"direct","tag":"direct"}],
+            "route":{"rules":[{
+                "domain":"example.org",
+                "action":"route",
+                "outbound":{"tag":"direct"}
+            }]}
+        });
+        assert!(valid_singbox_dns_profile_references(
+            &beta_action_reference,
+            beta
+        ));
+
+        for invalid_beta_string_reference in [
+            serde_json::json!({"outbounds":[{"type":"direct","tag":"direct"}],"route":{"final":{"tag":"direct"}}}),
+            serde_json::json!({"outbounds":[{"type":"direct","tag":"direct"}],"route":{"geoip":{"download_detour":{"tag":"direct"}}}}),
+            serde_json::json!({"outbounds":[{"type":"direct","tag":"direct"}],"route":{"geosite":{"download_detour":{"tag":"direct"}}}}),
+        ] {
+            assert!(
+                !valid_singbox_dns_profile_references(
+                    &invalid_beta_string_reference,
+                    beta
+                ),
+                "string-typed route reference accepted beta object: {invalid_beta_string_reference}"
+            );
+        }
+
         let missing_outbound = serde_json::json!({
             "route":{"rules":[{"domain":"example.org","action":"route","outbound":"missing"}]}
         });
