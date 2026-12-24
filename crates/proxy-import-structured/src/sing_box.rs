@@ -14336,6 +14336,41 @@ pub(super) fn valid_singbox_profile_references_for_import(
                     }
                 }
             }
+            if let Some(provider) = endpoint.get("certificate_provider") {
+                match provider {
+                    Value::String(tag) => {
+                        if !tag.is_empty() && !certificate_provider_tags.contains(tag) {
+                            return false;
+                        }
+                    }
+                    Value::Object(provider) => {
+                        if let Some(http_client_tag) =
+                            provider.get("http_client").and_then(Value::as_str)
+                            && !http_client_tag.is_empty()
+                            && !http_client_tags.contains(http_client_tag)
+                        {
+                            return false;
+                        }
+                    }
+                    Value::Null => {}
+                    _ => return false,
+                }
+            }
+            if let Some(tls) = singbox_inbound_tls_options(endpoint.get("tls"))
+                && let Some(provider) = tls.get("certificate_provider").and_then(Value::as_str)
+                && !provider.is_empty()
+                && !certificate_provider_tags.contains(provider)
+            {
+                return false;
+            }
+            if let Some(tls) = singbox_inbound_tls_options(endpoint.get("tls"))
+                && let Some(provider) = tls.get("certificate_provider").and_then(Value::as_object)
+                && let Some(http_client_tag) = provider.get("http_client").and_then(Value::as_str)
+                && !http_client_tag.is_empty()
+                && !http_client_tags.contains(http_client_tag)
+            {
+                return false;
+            }
         }
     }
     for (tag, kind) in &endpoint_types {
