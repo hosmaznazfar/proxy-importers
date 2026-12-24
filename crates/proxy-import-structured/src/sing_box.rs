@@ -3798,7 +3798,7 @@ fn valid_singbox_masque_path(value: Option<&Value>) -> bool {
         let variables: Vec<&str> = body.split(',').collect();
         if variables
             .iter()
-            .any(|variable| variable.is_empty() || variable.contains([':', '*']))
+            .any(|variable| variable.is_empty() || variable.chars().any(|character| character == ':' || character == '*'))
         {
             return false;
         }
@@ -3811,8 +3811,8 @@ fn valid_singbox_masque_path(value: Option<&Value>) -> bool {
         }
         if in_query && operator == 0 {
             let query_key = literal
-                .rsplit_once(['?', '&'])
-                .map_or(literal, |(_, key)| key);
+                .rfind(|character| character == '?' || character == '&')
+                .map_or(literal, |index| &literal[index + 1..]);
             if query_key.len() < 2 || !query_key.ends_with('=') {
                 return false;
             }
@@ -3931,10 +3931,7 @@ fn singbox_masque_prefixes_overlap(
     singbox_prefix_contains(left, right) || singbox_prefix_contains(right, left)
 }
 
-fn singbox_masque_prefix_has_usable_addresses(
-    prefix: (std::net::IpAddr, u8),
-    reserved_address: std::net::IpAddr,
-) -> bool {
+fn singbox_masque_prefix_has_usable_addresses(prefix: (std::net::IpAddr, u8)) -> bool {
     let (address, bits) = prefix;
     match address {
         std::net::IpAddr::V4(address) => {
@@ -3945,7 +3942,7 @@ fn singbox_masque_prefix_has_usable_addresses(
             };
             let network = u32::from(address) & mask;
             let last = network | !mask;
-            let mut excluded = vec![u32::from(reserved_address_v4(reserved_address)), network, last];
+            let mut excluded = vec![u32::from(address), network, last];
             excluded.sort_unstable();
             excluded.dedup();
             let total = 1_u64 << (32 - bits);
@@ -3958,7 +3955,7 @@ fn singbox_masque_prefix_has_usable_addresses(
                 u128::MAX << (128 - bits)
             };
             let network = u128::from(address) & mask;
-            let mut excluded = vec![u128::from(reserved_address_v6(reserved_address)), network];
+            let mut excluded = vec![u128::from(address), network];
             excluded.sort_unstable();
             excluded.dedup();
             if bits == 0 {
@@ -3967,20 +3964,6 @@ fn singbox_masque_prefix_has_usable_addresses(
                 (1_u128 << (128 - bits)) > excluded.len() as u128
             }
         }
-    }
-}
-
-fn reserved_address_v4(address: std::net::IpAddr) -> std::net::Ipv4Addr {
-    match address {
-        std::net::IpAddr::V4(address) => address,
-        std::net::IpAddr::V6(address) => address.to_ipv4().unwrap_or(std::net::Ipv4Addr::UNSPECIFIED),
-    }
-}
-
-fn reserved_address_v6(address: std::net::IpAddr) -> std::net::Ipv6Addr {
-    match address {
-        std::net::IpAddr::V6(address) => address,
-        std::net::IpAddr::V4(address) => address.to_ipv6_mapped(),
     }
 }
 
@@ -4059,7 +4042,7 @@ fn valid_singbox_masque_server_addresses(
     let mut has_ipv4 = false;
     let mut has_ipv6 = false;
     for prefix in &addresses {
-        if !singbox_masque_prefix_has_usable_addresses(*prefix, prefix.0) {
+        if !singbox_masque_prefix_has_usable_addresses(*prefix) {
             return None;
         }
         if prefix.0.is_ipv4() {
@@ -4227,6 +4210,17 @@ pub(super) fn valid_singbox_masque_client_endpoint(
         .and_then(|tls| tls.get("enabled"))
         .and_then(Value::as_bool)
         == Some(true);
+    let rotation_interval = value.get("connection_rotation_interval");
+    let rotation_interval_valid = rotation_interval.is_none_or(|interval| {
+        interval.is_null() || valid_go_duration(Some(interval))
+    });
+    let rotation_interval_compatible = resolved_version != 1
+        || rotation_interval.is_none_or(|interval| {
+            interval.is_null()
+                || interval
+                    .as_str()
+                    .is_some_and(valid_go_duration_is_zero)
+        });
     has_only_keys(value, &allowed)
         && value.get("type").and_then(Value::as_str) == Some("masque-client")
         && value.get("tag").is_none_or(Value::is_string)
@@ -4257,13 +4251,13 @@ pub(super) fn valid_singbox_masque_client_endpoint(
             timeout.is_null() || valid_nonnegative_go_duration(Some(timeout))
         })
         && optional_bool(value.get("on_demand"))
-        && valid_go_duration(value.get("connection_rotation_interval"))
+        && rotation_interval_valid
+        && rotation_interval_compatible
         && valid_singbox_masque_http_transport_fields(
             value,
             resolved_version >= 2,
             resolved_version == 3,
         )
-        && (resolved_version != 1 || value.get("connection_rotation_interval").is_none())
         && (resolved_version != 3 || tls_enabled)
         && valid_singbox_outbound_tls(value.get("tls"), version)
         && valid_singbox_masque_common(value)
