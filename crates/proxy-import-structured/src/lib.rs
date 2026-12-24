@@ -5326,6 +5326,34 @@ mod tests {
             &endpoint_tls_certificate_provider,
             beta
         ));
+        let missing_endpoint_tls_certificate_provider = serde_json::json!({
+            "endpoints": [{
+                "type": "masque-server",
+                "tag": "masque-server",
+                "tls": {"certificate_provider": "missing-provider"}
+            }]
+        });
+        assert!(!sing_box::valid_singbox_profile_references_for_import(
+            &missing_endpoint_tls_certificate_provider,
+            beta
+        ));
+        let inline_endpoint_tls_provider_http_client = serde_json::json!({
+            "http_clients": [{"tag": "http-client"}],
+            "endpoints": [{
+                "type": "masque-server",
+                "tag": "masque-server",
+                "tls": {
+                    "certificate_provider": {
+                        "type": "acme",
+                        "http_client": "http-client"
+                    }
+                }
+            }]
+        });
+        assert!(sing_box::valid_singbox_profile_references_for_import(
+            &inline_endpoint_tls_provider_http_client,
+            beta
+        ));
         let inline_endpoint_provider_http_client = serde_json::json!({
             "http_clients": [{"tag": "http-client"}],
             "endpoints": [{
