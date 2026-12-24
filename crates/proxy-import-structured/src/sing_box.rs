@@ -8306,7 +8306,7 @@ fn valid_singbox_certificate_provider_option(
     }
     match provider.get("type").and_then(Value::as_str) {
         Some("acme") => valid_singbox_acme_certificate_provider(provider, version),
-        Some("tailscale") => valid_singbox_tailscale_certificate_provider(provider),
+        Some("tailscale") => has_only_keys(provider, &["type", "endpoint"]) && valid_singbox_tailscale_certificate_provider(provider),
         Some("cloudflare-origin-ca") => {
             valid_singbox_cloudflare_origin_ca_provider(provider, version)
         }
@@ -15580,6 +15580,15 @@ pub(super) fn valid_singbox_acme_certificate_provider(
                     .get(*key)
                     .is_some_and(|port| port.as_u64().is_none_or(|port| port > u16::MAX as u64))
             })
+        || !value.get("provider").is_none_or(|provider| {
+            provider.is_null() || provider.as_str().is_some_and(|provider| {
+                provider.is_empty() || matches!(provider, "letsencrypt" | "zerossl") || provider.starts_with("https://")
+            })
+        })
+        || (value.get("provider").and_then(Value::as_str) == Some("zerossl")
+            && value.get("external_account").and_then(|account| account.get("key_id")).and_then(Value::as_str).is_none_or(str::is_empty)
+            && value.get("account_key").and_then(Value::as_str).is_none_or(str::is_empty)
+            && value.get("email").and_then(Value::as_str).is_none_or(|email| email.trim().is_empty()))
         || !valid_singbox_acme_external_account(value.get("external_account"))
         || !valid_singbox_acme_dns01(value.get("dns01_challenge"))
         || !value.get("key_type").is_none_or(|key_type| {
@@ -15639,16 +15648,11 @@ fn valid_singbox_acme_dns01(value: Option<&Value>) -> bool {
         return true;
     }
     let provider = value.get("provider").and_then(Value::as_str);
-    let common_valid = ["ttl", "propagation_delay", "propagation_timeout"]
-        .iter()
-        .all(|key| {
-            if *key == "propagation_timeout"
-                && value.get(*key).and_then(Value::as_str) == Some("-1")
-            {
-                true
-            } else {
-                valid_go_duration(value.get(*key))
-            }
+    let common_valid = valid_nonnegative_go_duration(value.get("ttl"))
+        && valid_nonnegative_go_duration(value.get("propagation_delay"))
+        && value.get("propagation_timeout").is_none_or(|timeout| {
+            timeout.is_null() || valid_go_duration(Some(timeout))
+                && singbox_go_duration_nanos(Some(timeout)).is_some_and(|nanos| nanos >= -1.0)
         })
         && valid_singbox_listable_strings(value.get("resolvers"))
         && optional_string(value.get("override_domain"));
