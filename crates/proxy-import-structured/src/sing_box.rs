@@ -17940,4 +17940,97 @@ mod singbox_tls_schema_tests {
             v14
         ));
     }
+    #[test]
+    fn singbox_beta_parameterized_endpoint_references_validate() {
+        let beta = SingBoxVersion::V1_15_0Beta4;
+        let stable = SingBoxVersion::V1_14_10;
+        let key = "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=";
+        let wireguard = serde_json::json!({
+            "type":"wireguard",
+            "tag":"wg",
+            "private_key":key,
+            "address":["10.0.0.1/32"],
+            "peers":[
+                {"tag":"peer-a","public_key":key},
+                {"tag":"peer-b","public_key":key}
+            ]
+        });
+        assert!(valid_singbox_wireguard_endpoint(&wireguard, beta));
+        assert!(!valid_singbox_wireguard_endpoint(&wireguard, stable));
+
+        let parameterized_group = serde_json::json!({
+            "endpoints":[wireguard.clone()],
+            "outbounds":[{
+                "type":"selector",
+                "tag":"selector",
+                "outbounds":[
+                    {"tag":"wg","peer":"peer-a"},
+                    {"tag":"wg","peer":"peer-b"}
+                ],
+                "default":"wg[peer=peer-b]"
+            }]
+        });
+        assert!(valid_singbox_dns_profile_references(&parameterized_group, beta));
+
+        let parameterized_detour = serde_json::json!({
+            "endpoints":[wireguard.clone()],
+            "outbounds":[{
+                "type":"socks","tag":"socks","server":"socks.fixture.invalid",
+                "server_port":1080,"detour":{"tag":"wg","peer":"peer-b"}
+            }]
+        });
+        assert!(valid_singbox_dns_profile_references(&parameterized_detour, beta));
+
+        let missing_peer = serde_json::json!({
+            "endpoints":[wireguard.clone()],
+            "outbounds":[{
+                "type":"selector","tag":"selector",
+                "outbounds":[{"tag":"wg","peer":"missing-peer"}]
+            }]
+        });
+        assert!(!valid_singbox_dns_profile_references(&missing_peer, beta));
+
+        let parameterized_legacy_wireguard = serde_json::json!({
+            "endpoints":[{
+                "type":"wireguard","tag":"wg","private_key":key,
+                "address":["10.0.0.1/32"],
+                "peers":[{
+                    "tag":"peer-a","public_key":key,"allowed_ips":["0.0.0.0/0"]
+                }]
+            }],
+            "outbounds":[{
+                "type":"selector","tag":"selector",
+                "outbounds":[{"tag":"wg","peer":"peer-a"}]
+            }]
+        });
+        assert!(!valid_singbox_dns_profile_references(&parameterized_legacy_wireguard, beta));
+
+        let parameterized_group_target = serde_json::json!({
+            "outbounds":[
+                {"type":"selector","tag":"outer","outbounds":[{"tag":"inner","peer":"x"}]},
+                {"type":"selector","tag":"inner","outbounds":["direct"]},
+                {"type":"direct","tag":"direct"}
+            ]
+        });
+        assert!(!valid_singbox_dns_profile_references(&parameterized_group_target, beta));
+
+        let tailscale = serde_json::json!({
+            "endpoints":[{"type":"tailscale","tag":"ts"}],
+            "outbounds":[{
+                "type":"selector","tag":"selector",
+                "outbounds":[{"tag":"ts","exit_node":"exit.fixture.invalid"}]
+            }]
+        });
+        assert!(valid_singbox_dns_profile_references(&tailscale, beta));
+
+        let unsupported_target = serde_json::json!({
+            "outbounds":[
+                {"type":"selector","tag":"selector","outbounds":[{"tag":"socks","peer":"peer-a"}]},
+                {"type":"socks","tag":"socks","server":"socks.fixture.invalid","server_port":1080}
+            ]
+        });
+        assert!(!valid_singbox_dns_profile_references(&unsupported_target, beta));
+        assert!(!valid_singbox_dns_profile_references(&parameterized_group, stable));
+    }
+
 }
