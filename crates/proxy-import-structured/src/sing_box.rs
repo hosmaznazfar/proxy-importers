@@ -673,12 +673,11 @@ fn valid_singbox_dial_fields_for_version(value: &Value, version: SingBoxVersion)
         SingBoxVersion::V1_15_0Beta4 => value.get("detour").is_none_or(|detour| {
             detour.is_null()
                 || detour.is_string()
-                || detour.as_object().is_some_and(|object| {
-                    object
+                || (has_only_keys(detour, &["tag"])
+                    && detour
                         .get("tag")
                         .and_then(Value::as_str)
-                        .is_some_and(|tag| !tag.is_empty())
-                })
+                        .is_some_and(|tag| !tag.is_empty()))
         }),
     };
     if !detour_valid {
@@ -10735,10 +10734,15 @@ fn singbox_outbound_reference_tag<'a>(
     match value {
         Value::Null => Some(""),
         Value::String(tag) => Some(tag),
-        Value::Object(object) if version == SingBoxVersion::V1_15_0Beta4 => object
-            .get("tag")
-            .and_then(Value::as_str)
-            .filter(|tag| !tag.is_empty()),
+        Value::Object(object) if version == SingBoxVersion::V1_15_0Beta4 => {
+            if object.keys().any(|key| key != "tag") {
+                return None;
+            }
+            object
+                .get("tag")
+                .and_then(Value::as_str)
+                .filter(|tag| !tag.is_empty())
+        }
         _ => None,
     }
 }
@@ -17555,6 +17559,14 @@ mod singbox_tls_schema_tests {
             "detour":{"tag":"self"}
         });
         assert!(parse_singbox_with_version(&beta_self_detour, SingBoxVersion::V1_15_0Beta4).is_none());
+        let beta_detour_with_unknown_field = serde_json::json!({
+            "type":"socks","tag":"source","server":"socks.fixture.invalid","server_port":1080,
+            "detour":{"tag":"target","unexpected":true}
+        });
+        assert!(parse_singbox_with_version(
+            &beta_detour_with_unknown_field,
+            SingBoxVersion::V1_15_0Beta4
+        ).is_none());
 
         let missing_final = serde_json::json!({
             "route":{"final":"missing"}
