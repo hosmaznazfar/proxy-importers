@@ -13759,8 +13759,15 @@ fn valid_singbox_outbound_dependency_graph(
         else {
             continue;
         };
+        let kind = endpoint.get("type").and_then(Value::as_str).unwrap_or("");
+        let listener_endpoint = matches!(
+            kind,
+            "openvpn-server" | "ikev2-server" | "sstp-server" | "masque-server"
+        );
         let mut endpoint_dependencies = Vec::new();
-        if let Some(detour) = endpoint.get("detour") {
+        if !listener_endpoint
+            && let Some(detour) = endpoint.get("detour")
+        {
             if singbox_outbound_reference_resolved_tag(detour, version, &known_tags, endpoints)
                 .is_none()
             {
@@ -13771,6 +13778,24 @@ fn valid_singbox_outbound_dependency_graph(
             };
             if !detour_tag.is_empty() {
                 endpoint_dependencies.push(detour_tag.to_owned());
+            }
+        }
+        for key in ["derp_dialer", "wireguard_dialer"] {
+            if let Some(detour) = endpoint
+                .get(key)
+                .and_then(|dialer| dialer.get("detour"))
+            {
+                if singbox_outbound_reference_resolved_tag(detour, version, &known_tags, endpoints)
+                    .is_none()
+                {
+                    return false;
+                }
+                let Some(detour_tag) = singbox_outbound_reference_tag(detour, version) else {
+                    return false;
+                };
+                if !detour_tag.is_empty() {
+                    endpoint_dependencies.push(detour_tag.to_owned());
+                }
             }
         }
         dependencies.insert(tag.to_owned(), endpoint_dependencies);
@@ -14207,12 +14232,82 @@ pub(super) fn valid_singbox_profile_references_for_import(
     ];
     if let Some(endpoints) = root.get("endpoints").and_then(Value::as_array) {
         for endpoint in endpoints {
+            let kind = endpoint.get("type").and_then(Value::as_str).unwrap_or("");
+            let listener_endpoint = matches!(
+                kind,
+                "openvpn-server" | "ikev2-server" | "sstp-server" | "masque-server"
+            );
             if let Some(detour) = endpoint.get("detour") {
-                let Some(detour_tag) = singbox_outbound_reference_tag(detour, version) else {
-                    return false;
+                if listener_endpoint {
+                    let Some(detour_tag) = detour.as_str() else {
+                        return false;
+                    };
+                    if !detour_tag.is_empty() && !inbound_tags.contains(detour_tag) {
+                        return false;
+                    }
+                } else {
+                    if singbox_outbound_reference_resolved_tag(
+                        detour,
+                        version,
+                        &outbound_reference_tags,
+                        endpoints,
+                    )
+                    .is_none()
+                    {
+                        return false;
+                    }
+                    let Some(detour_tag) = singbox_outbound_reference_tag(detour, version) else {
+                        return false;
+                    };
+                    if !detour_tag.is_empty() && !outbound_reference_tags.contains(detour_tag) {
+                        return false;
+                    }
+                }
+            }
+            for dialer_key in ["", "derp_dialer", "wireguard_dialer"] {
+                let dialer = if dialer_key.is_empty() {
+                    Some(endpoint)
+                } else {
+                    endpoint.get(dialer_key).filter(|value| !value.is_null())
                 };
-                if !detour_tag.is_empty() && !outbound_reference_tags.contains(detour_tag) {
+                let Some(dialer) = dialer else {
+                    continue;
+                };
+                if let Some(netns) = dialer.get("netns").and_then(Value::as_str)
+                    && !netns.is_empty()
+                    && !network_namespace_tags.contains(netns)
+                {
                     return false;
+                }
+                if let Some(resolver) = dialer.get("domain_resolver")
+                    && !resolver.is_null()
+                {
+                    let Some(server) = singbox_domain_resolver_server(resolver) else {
+                        return false;
+                    };
+                    if !server.is_empty() && !dns_server_tags.contains(server) {
+                        return false;
+                    }
+                }
+                if !dialer_key.is_empty()
+                    && let Some(detour) = dialer.get("detour")
+                {
+                    if singbox_outbound_reference_resolved_tag(
+                        detour,
+                        version,
+                        &outbound_reference_tags,
+                        endpoints,
+                    )
+                    .is_none()
+                    {
+                        return false;
+                    }
+                    let Some(detour_tag) = singbox_outbound_reference_tag(detour, version) else {
+                        return false;
+                    };
+                    if !detour_tag.is_empty() && !outbound_reference_tags.contains(detour_tag) {
+                        return false;
+                    }
                 }
             }
         }
