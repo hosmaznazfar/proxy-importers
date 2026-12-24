@@ -3,7 +3,7 @@ use base64::{Engine as _, engine::general_purpose::STANDARD};
 use proxy_import_model::{OptionEntry, Protocol, ProxyNode};
 use serde_json::Value;
 
-use super::SingBoxVersion;
+use super::{MAX_OUTBOUND_ENTRIES, SingBoxVersion};
 
 use super::common::{
     credentials_valid, entries, has_only_keys, node, optional_bool, optional_string,
@@ -3142,7 +3142,7 @@ fn valid_singbox_ikev2_server_address_pool_usable(
             return false;
         };
         for user_address in user_addresses {
-            let Some((ipv4, address, network, end, _)) =
+            let Some((ipv4, address, network, user_end, _)) =
                 singbox_ikev2_prefix_numeric_parts(user_address.0, user_address.1)
             else {
                 return false;
@@ -3155,7 +3155,7 @@ fn valid_singbox_ikev2_server_address_pool_usable(
                     return false;
                 }
                 let start = network.max(*pool_start);
-                let end = end.min(*pool_end);
+                let end = user_end.min(*pool_end);
                 start <= end
                     && singbox_ikev2_range_has_unreserved(ipv4, start, end, &reserved)
             });
