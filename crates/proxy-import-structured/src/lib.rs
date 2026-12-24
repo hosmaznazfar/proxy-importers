@@ -5151,6 +5151,16 @@ mod tests {
             &sstp_server_listener_detour,
             beta
         ));
+        for kind in ["ikev2-server", "masque-server"] {
+            let listener_detour = serde_json::json!({
+                "endpoints": [{"type": kind, "tag": "vpn-server", "detour": "listener-in"}],
+                "inbounds": [{"type": "direct", "tag": "listener-in"}]
+            });
+            assert!(sing_box::valid_singbox_profile_references_for_import(
+                &listener_detour,
+                beta
+            ));
+        }
         let missing_listener_detour = serde_json::json!({
             "endpoints": [{"type": "sstp-server", "tag": "sstp-server", "detour": "missing-in"}],
             "outbounds": [{"type": "direct", "tag": "missing-in"}]
@@ -5198,6 +5208,22 @@ mod tests {
         });
         assert!(sing_box::valid_singbox_profile_references_for_import(
             &nested_tailscale_detour,
+            beta
+        ));
+        let nested_tailscale_resolver_and_namespace = serde_json::json!({
+            "dns": {"servers": [{"type": "udp", "tag": "resolver", "server": "192.0.2.53"}]},
+            "network_namespaces": [{"tag": "derp-netns"}],
+            "endpoints": [{
+                "type": "tailscale",
+                "tag": "tailscale",
+                "derp_dialer": {
+                    "domain_resolver": "resolver",
+                    "netns": "derp-netns"
+                }
+            }]
+        });
+        assert!(sing_box::valid_singbox_profile_references_for_import(
+            &nested_tailscale_resolver_and_namespace,
             beta
         ));
         let nested_tailscale_missing_detour = serde_json::json!({
