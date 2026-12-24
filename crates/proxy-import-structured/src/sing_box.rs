@@ -1490,9 +1490,9 @@ pub(super) fn valid_singbox_wireguard_endpoint(value: &Value, version: SingBoxVe
             if !valid_singbox_wireguard_peer(peer, version) {
                 return false;
             }
-            let has_allowed_ips = peer
-                .get("allowed_ips")
-                .is_some_and(|allowed_ips| !allowed_ips.is_null());
+            // beta5's custom decoder rejects an explicitly supplied null
+            // allowed_ips value; only an omitted field selects peer-tag mode.
+            let has_allowed_ips = peer.get("allowed_ips").is_some();
             has_legacy_allowed_ips |= has_allowed_ips;
             if let Some(tag) = peer.get("tag").and_then(Value::as_str)
                 && (has_allowed_ips || !peer_tags.insert(tag.to_owned()))
