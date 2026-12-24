@@ -1437,12 +1437,7 @@ pub(super) fn valid_singbox_wireguard_endpoint(
         || value
             .get("udp_nat_max")
             .is_some_and(|limit| limit.as_u64().is_none_or(|limit| limit > u32::MAX as u64))
-        || !value.get("udp_timeout").is_none_or(|timeout| {
-            timeout
-                .as_u64()
-                .is_some_and(|timeout| timeout <= u32::MAX as u64)
-                || valid_go_duration(Some(timeout))
-        })
+        || !valid_go_duration(value.get("udp_timeout"))
         || !valid_singbox_tls_enum(
             value.get("udp_mapping"),
             &[
