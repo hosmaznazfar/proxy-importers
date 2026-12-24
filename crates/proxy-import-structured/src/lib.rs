@@ -3844,7 +3844,7 @@ mod tests {
             "services": [
                 {"type": "api", "tag": "api-service", "listen": "127.0.0.1", "listen_port": 8080, "dashboard": {"enabled": true, "path": "/dashboard", "update_interval": "5s"}},
                 {"type": "resolved", "tag": "resolved-service", "listen": "127.0.0.53"},
-                {"type": "ssm-api", "tag": "ssm-service", "servers": {"server-a": "ssm-inbound"}},
+                {"type": "ssm-api", "tag": "ssm-service", "servers": {"/": "ssm-inbound"}},
                 {"type": "hysteria-realm", "tag": "realm-service", "idle_timeout": "10s", "keep_alive_period": "5s", "stream_receive_window": "1MB", "connection_receive_window": "4MB", "max_concurrent_streams": 100, "users": [{"name": "fixture-user", "token": "synthetic-realm-token"}]},
                 {"type": "derp", "tag": "derp-service", "config_path": "derp-fixture.json", "tls":{"enabled":true,"certificate":["synthetic-derp-certificate"],"key":["synthetic-derp-private-key"]}, "stun": 3478},
                 {"type": "derp", "tag": "derp-object-service", "config_path": "derp-object-fixture.json", "tls":{"enabled":true,"certificate":["synthetic-derp-certificate"],"key":["synthetic-derp-private-key"]}, "stun": {"enabled": true, "listen_port": 3478}, "verify_client_url": {"url": "https://verify.example.invalid/check", "version": 2, "tls": {"enabled": true, "server_name": "verify.example.invalid"}}, "mesh_with": {"server": "mesh.example.invalid", "server_port": 443, "host": "mesh.example.invalid", "tls": {"enabled": true}}},
@@ -3867,7 +3867,7 @@ mod tests {
             .unwrap();
         assert_eq!(services.len(), 9);
         assert_eq!(services[0]["type"], "api");
-        assert_eq!(services[2]["servers"]["server-a"], "secret-redacted");
+        assert_eq!(services[2]["servers"]["/"], "ssm-inbound");
 
         // Both pinned tags register this same schema family. Optional build
         // tags may select runtime stubs without changing schema admission.
