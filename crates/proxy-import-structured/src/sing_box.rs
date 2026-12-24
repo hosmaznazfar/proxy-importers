@@ -1298,7 +1298,7 @@ fn valid_singbox_wireguard_key(value: Option<&Value>, required: bool) -> bool {
     match value {
         None => !required,
         Some(Value::String(encoded)) if !encoded.is_empty() => STANDARD
-            .decode(encoded)
+            .decode(encoded.replace('\r', "").replace('\n', ""))
             .is_ok_and(|decoded| decoded.len() == 32),
         Some(Value::String(_)) => !required,
         _ => false,
@@ -1309,7 +1309,7 @@ fn valid_singbox_wireguard_reserved(value: Option<&Value>) -> bool {
     match value {
         None | Some(Value::Null) => true,
         Some(Value::String(encoded)) => base64::engine::general_purpose::STANDARD
-            .decode(encoded)
+            .decode(encoded.replace('\r', "").replace('\n', ""))
             .is_ok_and(|bytes| bytes.is_empty() || bytes.len() == 3),
         Some(Value::Array(bytes)) if bytes.is_empty() => true,
         Some(Value::Array(bytes)) if bytes.len() == 3 => bytes
