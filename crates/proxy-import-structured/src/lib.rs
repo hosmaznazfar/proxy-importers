@@ -240,6 +240,16 @@ fn parse_profile_detailed_inner(
                             &Value::Object(endpoint.clone()),
                             sing_box_version,
                         ))
+                    || (endpoint.get("type").and_then(Value::as_str) == Some("sstp-client")
+                        && !sing_box::valid_singbox_sstp_client_endpoint(
+                            &Value::Object(endpoint.clone()),
+                            sing_box_version,
+                        ))
+                    || (endpoint.get("type").and_then(Value::as_str) == Some("sstp-server")
+                        && !sing_box::valid_singbox_sstp_server_endpoint(
+                            &Value::Object(endpoint.clone()),
+                            sing_box_version,
+                        ))
             })
         {
             return Err(ProfileError::InvalidProfileSection);
