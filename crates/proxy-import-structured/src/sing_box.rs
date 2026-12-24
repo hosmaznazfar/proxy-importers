@@ -3713,7 +3713,7 @@ fn valid_singbox_masque_http_token(value: &str) -> bool {
                     '!' | '#' | '$' | '%' | '&' | '\'' | '*' | '+' | '-' | '.' | '^' | '_'
                         | '|' | '~'
                 )
-                || character == char::from(96)
+                || character == '\u{0060}'
         })
 }
 
@@ -3742,11 +3742,14 @@ fn valid_singbox_masque_headers(value: Option<&Value>) -> bool {
 }
 
 fn valid_singbox_masque_path(value: Option<&Value>) -> bool {
-    let Some(path) = value else {
+    let Some(path_value) = value else {
         return true;
     };
-    let Some(path) = path.as_str() else {
-        return path.is_null();
+    if path_value.is_null() {
+        return true;
+    }
+    let Some(path) = path_value.as_str() else {
+        return false;
     };
     if path.is_empty() {
         return true;
@@ -3798,7 +3801,7 @@ fn valid_singbox_masque_path(value: Option<&Value>) -> bool {
         let variables: Vec<&str> = body.split(',').collect();
         if variables
             .iter()
-            .any(|variable| variable.is_empty() || variable.chars().any(|character| character == ':' || character == '*'))
+            .any(|variable| variable.is_empty() || variable.contains(':') || variable.contains('*'))
         {
             return false;
         }
@@ -4260,9 +4263,9 @@ pub(super) fn valid_singbox_masque_client_endpoint(
         && optional_string(value.get("password"))
         && value.get("protocol").is_none_or(|protocol| {
             protocol.is_null()
-                || protocol
-                    .as_str()
-                    .is_some_and(|protocol| protocol.is_empty() || valid_singbox_masque_http_token(protocol))
+                || protocol.as_str().is_some_and(|protocol| {
+                    protocol.is_empty() || valid_singbox_masque_http_token(protocol)
+                })
         })
         && valid_singbox_masque_path(value.get("path"))
         && valid_singbox_masque_headers(value.get("headers"))
