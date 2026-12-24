@@ -5037,6 +5037,24 @@ mod tests {
             &ipv6_point_to_point,
             version
         ));
+        let mapped_ipv4_pool = serde_json::json!({
+            "type": "ikev2-server",
+            "address": ["::ffff:192.0.2.1/120"],
+            "pre_shared_key": "synthetic-psk"
+        });
+        assert!(sing_box::valid_singbox_ikev2_server_endpoint(
+            &mapped_ipv4_pool,
+            version
+        ));
+        let invalid_mapped_ipv4_pool = serde_json::json!({
+            "type": "ikev2-server",
+            "address": ["::ffff:192.0.2.1/95"],
+            "pre_shared_key": "synthetic-psk"
+        });
+        assert!(!sing_box::valid_singbox_ikev2_server_endpoint(
+            &invalid_mapped_ipv4_pool,
+            version
+        ));
     }
 
     #[cfg(all(feature = "sing-box-1-14", feature = "sing-box-1-15"))]
