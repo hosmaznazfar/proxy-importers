@@ -4043,14 +4043,16 @@ fn singbox_masque_user_prefix_has_usable_addresses(
                 u32::MAX << (32 - user_bits)
             };
             let server_network = u32::from(server) & server_mask;
-            if u32::from(user) & server_mask != server_network
-                || u32::from(user) & user_mask != u32::from(user)
+            if (u32::from(user) & server_mask) != server_network
+                || (u32::from(user) & user_mask) != u32::from(user)
             {
                 return false;
             }
             let server_last = server_network | !server_mask;
             let mut excluded = vec![u32::from(server), server_network, server_last];
-            excluded.retain(|address| u32::from(user) & user_mask == *address & user_mask);
+            excluded.retain(|address| {
+                (u32::from(user) & user_mask) == (*address & user_mask)
+            });
             excluded.sort_unstable();
             excluded.dedup();
             (1_u64 << (32 - user_bits)) > excluded.len() as u64
@@ -4067,13 +4069,15 @@ fn singbox_masque_user_prefix_has_usable_addresses(
                 u128::MAX << (128 - user_bits)
             };
             let server_network = u128::from(server) & server_mask;
-            if u128::from(user) & server_mask != server_network
-                || u128::from(user) & user_mask != u128::from(user)
+            if (u128::from(user) & server_mask) != server_network
+                || (u128::from(user) & user_mask) != u128::from(user)
             {
                 return false;
             }
             let mut excluded = vec![u128::from(server), server_network];
-            excluded.retain(|address| u128::from(user) & user_mask == *address & user_mask);
+            excluded.retain(|address| {
+                (u128::from(user) & user_mask) == (*address & user_mask)
+            });
             excluded.sort_unstable();
             excluded.dedup();
             if user_bits == 0 {
@@ -4420,6 +4424,10 @@ pub(super) fn valid_singbox_masque_server_endpoint(
     let tls_has_acme = tls
         .and_then(|tls| tls.get("acme"))
         .is_some_and(|acme| !acme.is_null());
+    let tls_material_valid = ((tls_has_certificate && tls_has_key)
+        || tls_has_provider
+        || tls_has_acme)
+        && tls_has_certificate == tls_has_key;
     let Some(addresses) = valid_singbox_masque_server_addresses(value.get("address")) else {
         return false;
     };
@@ -4433,9 +4441,7 @@ pub(super) fn valid_singbox_masque_server_endpoint(
         && valid_singbox_masque_http_transport_fields(value, has_http2, has_http3)
         && (!has_http3 || tls_enabled)
         && valid_singbox_inbound_tls_container(tls, version)
-        && (!tls_enabled
-            || (((tls_has_certificate && tls_has_key) || tls_has_provider || tls_has_acme)
-                && tls_has_certificate == tls_has_key))
+        && (!tls_enabled || tls_material_valid)
         && valid_singbox_masque_common(value)
 }
 
