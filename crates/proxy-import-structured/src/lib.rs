@@ -4574,7 +4574,11 @@ mod tests {
         let openvpn_server = serde_json::json!({
             "type": "openvpn-server",
             "address": ["10.0.0.1/24"],
-            "tls": {"certificate": ["synthetic-cert"], "key": ["synthetic-key"]}
+            "tls": {
+                "certificate": ["synthetic-cert"],
+                "key": ["synthetic-key"],
+                "verify_client_certificate": "none"
+            }
         });
         assert!(sing_box::valid_singbox_openvpn_server_endpoint(
             &openvpn_server,
