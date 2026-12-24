@@ -4570,6 +4570,43 @@ mod tests {
             &openvpn_server,
             SingBoxVersion::V1_15_0Beta4
         ));
+        let mut openvpn_server_user_address = openvpn_server.clone();
+        openvpn_server_user_address["users"] = serde_json::json!([{
+            "username": "synthetic-user",
+            "password": "synthetic-password",
+            "address": "10.0.0.2/32"
+        }]);
+        assert!(sing_box::valid_singbox_openvpn_server_endpoint(
+            &openvpn_server_user_address,
+            SingBoxVersion::V1_15_0Beta4
+        ));
+        assert!(!sing_box::valid_singbox_openvpn_server_endpoint(
+            &openvpn_server_user_address,
+            SingBoxVersion::V1_14_10
+        ));
+        for invalid_users in [
+            serde_json::json!([{"username":"alice","password":"p","address":"10.1.0.2/32"}]),
+            serde_json::json!([{"username":"alice","password":"p","address":"10.0.0.2/24"}]),
+            serde_json::json!([{"username":"","password":"p","address":"10.0.0.2/32"}]),
+            serde_json::json!([
+                {"username":"alice","password":"p","address":"10.0.0.0/25"},
+                {"username":"bob","password":"p","address":"10.0.0.64/26"}
+            ]),
+            serde_json::json!([
+                {"username":"alice","password":"p","address":"10.0.0.2/32"},
+                {"username":"alice","password":"p","address":"10.0.0.3/32"}
+            ]),
+        ] {
+            let mut invalid_server = openvpn_server.clone();
+            invalid_server["users"] = invalid_users;
+            assert!(
+                !sing_box::valid_singbox_openvpn_server_endpoint(
+                    &invalid_server,
+                    SingBoxVersion::V1_15_0Beta4
+                ),
+                "invalid beta OpenVPN user address pool should be rejected: {invalid_server}"
+            );
+        }
         let mut openvpn_server_tag_option = openvpn_server.clone();
         openvpn_server_tag_option["detour"] = serde_json::json!({"tag": "inbound-tag"});
         assert!(
