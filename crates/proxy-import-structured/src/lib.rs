@@ -4478,6 +4478,15 @@ mod tests {
             &wireguard,
             SingBoxVersion::V1_14_10
         ));
+        let mut explicit_null_routes = wireguard.clone();
+        explicit_null_routes["peers"][0]["allowed_ips"] = Value::Null;
+        assert!(
+            !sing_box::valid_singbox_wireguard_endpoint(
+                &explicit_null_routes,
+                SingBoxVersion::V1_15_0Beta4
+            ),
+            "beta peer-tag mode requires allowed_ips to be omitted, not explicitly null"
+        );
 
         let openconnect = serde_json::json!({
             "type": "openconnect",
