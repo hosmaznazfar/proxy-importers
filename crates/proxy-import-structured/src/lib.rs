@@ -5530,6 +5530,12 @@ mod tests {
             &no_usable_pool,
             version
         ));
+        let mut tls_without_identity = base.clone();
+        tls_without_identity["tls"] = serde_json::json!({"enabled": true});
+        assert!(!sing_box::valid_singbox_masque_server_endpoint(
+            &tls_without_identity,
+            version
+        ));
         let mut noncanonical_user_pool = base.clone();
         noncanonical_user_pool["users"][0]["address"] = serde_json::json!(["10.8.0.2/24"]);
         assert!(!sing_box::valid_singbox_masque_server_endpoint(
@@ -5546,6 +5552,34 @@ mod tests {
         overlapping_user_pools["users"][1]["address"] = serde_json::json!(["10.8.0.2/32"]);
         assert!(!sing_box::valid_singbox_masque_server_endpoint(
             &overlapping_user_pools,
+            version
+        ));
+        let mut unusable_user_pool = base.clone();
+        unusable_user_pool["users"][0]["address"] = serde_json::json!(["10.8.0.0/32"]);
+        assert!(!sing_box::valid_singbox_masque_server_endpoint(
+            &unusable_user_pool,
+            version
+        ));
+        let mut conflicting_duplicate_user = base.clone();
+        let mut conflicting_alice = conflicting_duplicate_user["users"][0].clone();
+        conflicting_alice["address"] = serde_json::json!(["10.8.0.4/32"]);
+        conflicting_duplicate_user["users"]
+            .as_array_mut()
+            .unwrap()
+            .push(conflicting_alice);
+        assert!(!sing_box::valid_singbox_masque_server_endpoint(
+            &conflicting_duplicate_user,
+            version
+        ));
+        let mut conflicting_duplicate_routes = base.clone();
+        let mut conflicting_alice = conflicting_duplicate_routes["users"][0].clone();
+        conflicting_alice["allowed_routes"] = serde_json::json!(["198.51.100.0/25"]);
+        conflicting_duplicate_routes["users"]
+            .as_array_mut()
+            .unwrap()
+            .push(conflicting_alice);
+        assert!(!sing_box::valid_singbox_masque_server_endpoint(
+            &conflicting_duplicate_routes,
             version
         ));
         let mut route_inside_pool = base.clone();
