@@ -5354,6 +5354,24 @@ mod tests {
             &no_tls,
             version
         ));
+        let mut host_header_http2 = http2.clone();
+        host_header_http2["headers"] = serde_json::json!({"Host": "masque.fixture.invalid"});
+        assert!(!sing_box::valid_singbox_masque_client_endpoint(
+            &host_header_http2,
+            version
+        ));
+        let mut no_tls_no_fallback = http2.clone();
+        no_tls_no_fallback["disable_version_fallback"] = serde_json::json!(true);
+        assert!(!sing_box::valid_singbox_masque_client_endpoint(
+            &no_tls_no_fallback,
+            version
+        ));
+        let mut host_header_http1 = http1.clone();
+        host_header_http1["headers"] = serde_json::json!({"Host": "masque.fixture.invalid"});
+        assert!(sing_box::valid_singbox_masque_client_endpoint(
+            &host_header_http1,
+            version
+        ));
         let mut invalid_protocol = base.clone();
         invalid_protocol["protocol"] = serde_json::json!("connect ip");
         assert!(!sing_box::valid_singbox_masque_client_endpoint(
