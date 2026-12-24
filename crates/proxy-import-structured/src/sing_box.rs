@@ -1309,7 +1309,7 @@ fn valid_singbox_wireguard_reserved(value: Option<&Value>) -> bool {
     match value {
         None | Some(Value::Null) => true,
         Some(Value::String(encoded)) => base64::engine::general_purpose::STANDARD
-            .decode(encoded.replace('\r', "").replace('\n', ""))
+            .decode(encoded.replace(['\r', '\n'], ""))
             .is_ok_and(|bytes| bytes.is_empty() || bytes.len() == 3),
         Some(Value::Array(bytes)) if bytes.is_empty() => true,
         Some(Value::Array(bytes)) if bytes.len() == 3 => bytes
@@ -14391,7 +14391,7 @@ mod singbox_tls_schema_tests {
             v14
         ));
         assert!(!valid_singbox_dns_options(
-            &serde_json::json!({"optimistic":{"enabled":true,"timeout":"3d"},"disable_expire":true}),
+            &serde_json::json!({"optimistic":{"enabled":true,"timeout":"72h"},"disable_expire":true}),
             v15
         ));
         let logical = serde_json::json!({
