@@ -1128,11 +1128,11 @@ Primary references: [v1.14.11 endpoint registry](https://github.com/SagerNet/sin
 
 The exact per-tag registry and option-source comparison is complete for SB-5.1–SB-5.4. Both pinned registries include API, Resolved, SSM API, Hysteria Realm, DERP, OOM-killer, USB/IP server/client, and removed CCM/OCM stubs; certificate providers are ACME, Tailscale and Cloudflare Origin CA. Optional build/platform stubs retain typed schema registration, so schema admission remains independent of whether a particular binary can instantiate the service/provider.
 
-**Implementation checkpoint — SB-5.1 through SB-5.4 source/diff-audited; maintainer verification pending (2026-12-24):**
+**Implementation checkpoint — SB-5.1 through SB-5.4 source/diff-audited; two focused DERP/root-section regression tests pass locally, full maintainer verification pending (2026-12-24):**
 
 | Sub-phase | Implemented and audited coverage | Current status |
 |---|---|---|
-| **SB-5.1** | Exact service/provider registry inventory across both pinned tags; real versus build/platform stub registrations; removed CCM/OCM rejection; shared type/tag envelope and duplicate/unknown-type fixtures. | Implemented; maintainer tests pending. |
+| **SB-5.1** | Exact service/provider registry inventory across both pinned tags; real versus build/platform stub registrations; removed CCM/OCM rejection; shared type/tag envelope and duplicate/unknown-type fixtures. | Implemented; focused regression tests pass; full maintainer checks pending. |
 | **SB-5.2** | Strict API, Resolved, SSM API, Hysteria Realm, DERP, OOM-killer and USB/IP client/server schemas; nested dashboard/TLS/HTTP2/HTTP-client options; required SSM mappings/Hysteria users/DERP TLS and config path; OOM interval constraints; USB/IP provider/device forms. Beta-only DERP fields gated. | Implemented; maintainer tests pending. |
 | **SB-5.3** | ACME provider, ZeroSSL account/email condition, supported key types, DNS-01 AliDNS/Cloudflare/acme-dns variants, duration bounds and HTTP-client options. | Implemented; maintainer tests pending. |
 | **SB-5.4** | Tailscale endpoint requirement and inline option shape; Cloudflare Origin CA domain, credential exclusivity, request type, validity and HTTP-client options. | Implemented; maintainer tests pending. |
