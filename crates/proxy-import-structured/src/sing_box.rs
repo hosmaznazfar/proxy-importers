@@ -18224,6 +18224,7 @@ mod singbox_tls_schema_tests {
         assert!(!valid_singbox_dns_options(&parameterized_dns["dns"], stable));
         let parameterized_reality_handshake = serde_json::json!({
             "enabled":true,
+            "private_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
             "handshake":{
                 "server":"handshake.fixture.invalid","server_port":443,
                 "detour":{"tag":"wg","peer":"peer-b"}
