@@ -15762,10 +15762,14 @@ pub(super) fn valid_singbox_ntp_options(value: &Value) -> bool {
     ) && optional_bool(value.get("enabled"))
         && valid_go_duration(value.get("interval"))
         && optional_bool(value.get("write_to_system"))
-        && value
-            .get("server")
-            .and_then(Value::as_str)
-            .is_some_and(valid_singbox_server)
+        && if value.get("enabled").and_then(Value::as_bool).unwrap_or(false) {
+            value
+                .get("server")
+                .and_then(Value::as_str)
+                .is_some_and(valid_singbox_server)
+        } else {
+            optional_string(value.get("server"))
+        }
         && value
             .get("server_port")
             .is_none_or(|port| port.as_u64().is_some_and(|port| port <= u16::MAX as u64))
