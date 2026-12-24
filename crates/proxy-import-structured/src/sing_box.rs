@@ -12443,12 +12443,25 @@ fn singbox_http_client_options_is_empty(value: &Value) -> bool {
             field.is_null()
                 || field.as_i64() == Some(0)
                 || field.as_u64() == Some(0)
-                || field.as_str().is_some_and(|mark| {
-                    let mark = mark.trim();
-                    mark == "0"
-                        || mark.eq_ignore_ascii_case("0x0")
-                        || mark.eq_ignore_ascii_case("0b0")
-                        || mark.eq_ignore_ascii_case("0o0")
+                || field.as_str().is_some_and(|text| {
+                    let (radix, digits) = if let Some(digits) =
+                        text.strip_prefix("0x").or_else(|| text.strip_prefix("0X"))
+                    {
+                        (16, digits)
+                    } else if let Some(digits) =
+                        text.strip_prefix("0b").or_else(|| text.strip_prefix("0B"))
+                    {
+                        (2, digits)
+                    } else if let Some(digits) =
+                        text.strip_prefix("0o").or_else(|| text.strip_prefix("0O"))
+                    {
+                        (8, digits)
+                    } else if text.len() > 1 && text.starts_with('0') {
+                        (8, &text[1..])
+                    } else {
+                        (10, text)
+                    };
+                    !digits.is_empty() && u32::from_str_radix(digits, radix).ok() == Some(0)
                 })
         }
         "disable_version_fallback"
