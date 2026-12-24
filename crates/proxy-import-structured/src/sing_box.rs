@@ -18914,6 +18914,25 @@ mod singbox_tls_schema_tests {
             v15
         ));
 
+        let beta_only_matchers = serde_json::json!({
+            "rules":[{
+                "gateway_mac_address":"00:11:22:33:44:55",
+                "dns_server_address":{"local":["192.0.2.53"]},
+                "dns_search_domain":{"local":["example.org"]},
+                "action":"reject"
+            }]
+        });
+        assert!(!valid_singbox_route_options(&beta_only_matchers, v14));
+        assert!(valid_singbox_route_options(&beta_only_matchers, v15));
+
+        let invalid_beta_dns_source = serde_json::json!({
+            "rules":[{
+                "dns_server_address":{"unknown-source":["192.0.2.53"]},
+                "action":"reject"
+            }]
+        });
+        assert!(!valid_singbox_route_options(&invalid_beta_dns_source, v15));
+
         for version in [v14, v15] {
             let valid_spoof = serde_json::json!({
                 "domain":"example.org",
