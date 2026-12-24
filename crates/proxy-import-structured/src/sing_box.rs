@@ -3799,7 +3799,11 @@ fn valid_singbox_masque_path(value: Option<&Value>) -> bool {
     if path.is_empty() {
         return true;
     }
-    if !path.starts_with('/') {
+    if !path.starts_with('/')
+        || path
+            .bytes()
+            .any(|character| !(0x21..=0x7e).contains(&character))
+    {
         return false;
     }
 
@@ -3872,6 +3876,7 @@ fn valid_singbox_masque_path(value: Option<&Value>) -> bool {
     expanded.push_str(remaining);
     expanded.starts_with('/')
 }
+
 fn valid_singbox_masque_http_transport_fields(
     value: &Value,
     http2_allowed: bool,
