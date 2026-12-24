@@ -12283,7 +12283,7 @@ fn valid_singbox_http_client_reference(
                     return false;
                 }
             }
-            if let Some(detour) = object.get("detour") {
+            if let Some(detour) = object.get("detour").filter(|value| !value.is_null()) {
                 if singbox_outbound_reference_resolved_tag(
                     detour,
                     version,
@@ -14405,7 +14405,7 @@ pub(super) fn valid_singbox_profile_references_for_import(
 
     // Shared root dialers use the same outbound/endpoint and DNS registries.
     if let Some(ntp) = root.get("ntp") {
-        if let Some(detour) = ntp.get("detour") {
+        if let Some(detour) = ntp.get("detour").filter(|value| !value.is_null()) {
             if singbox_outbound_reference_resolved_tag(
                 detour,
                 version,
@@ -14437,7 +14437,7 @@ pub(super) fn valid_singbox_profile_references_for_import(
     }
     if let Some(clients) = root.get("http_clients").and_then(Value::as_array) {
         for client in clients {
-            if let Some(detour) = client.get("detour") {
+            if let Some(detour) = client.get("detour").filter(|value| !value.is_null()) {
                 if singbox_outbound_reference_resolved_tag(
                     detour,
                     version,
@@ -14485,7 +14485,7 @@ pub(super) fn valid_singbox_profile_references_for_import(
                     _ => Vec::new(),
                 };
                 for mesh in meshes {
-                    if let Some(detour) = mesh.get("detour") {
+                    if let Some(detour) = mesh.get("detour").filter(|value| !value.is_null()) {
                         if singbox_outbound_reference_resolved_tag(
                             detour,
                             version,
@@ -14520,7 +14520,7 @@ pub(super) fn valid_singbox_profile_references_for_import(
         && let Some(servers) = dns.get("servers").and_then(Value::as_array)
     {
         for server in servers {
-            if let Some(detour) = server.get("detour") {
+            if let Some(detour) = server.get("detour").filter(|value| !value.is_null()) {
                 if singbox_outbound_reference_resolved_tag(
                     detour,
                     version,
