@@ -706,7 +706,9 @@ fn valid_singbox_prefix(value: &Value) -> bool {
     };
     match address.parse::<std::net::IpAddr>() {
         Ok(std::net::IpAddr::V4(_)) => prefix <= 32,
-        Ok(std::net::IpAddr::V6(_)) => prefix <= 128,
+        Ok(std::net::IpAddr::V6(address)) => {
+            prefix <= 128 && !(address.to_ipv4_mapped().is_some() && prefix < 96)
+        },
         Err(_) => false,
     }
 }
@@ -2538,16 +2540,16 @@ fn valid_singbox_ikev2_proposal(value: &str, ike: bool) -> bool {
         if token.is_empty() {
             return false;
         }
-        if token.starts_with("ke") {
-            if let Some((prefix, method)) = token.split_once('_') {
-                if prefix.len() == 3
-                    && matches!(prefix.as_bytes()[2], b'1'..=b'7')
-                    && DH.contains(&method)
-                {
-                    continue;
-                }
-                return false;
+        if token.starts_with("ke")
+            && let Some((prefix, method)) = token.split_once('_')
+        {
+            if prefix.len() == 3
+                && matches!(prefix.as_bytes()[2], b'1'..=b'7')
+                && DH.contains(&method)
+            {
+                continue;
             }
+            return false;
         }
         match token {
             "aes" | "aes128" | "aes192" | "aes256" => cbc = true,
@@ -2805,7 +2807,8 @@ fn valid_singbox_ikev2_dn(value: &str) -> bool {
                 return false;
             }
             let mut encoded = Vec::with_capacity(hex_value.len() / 2);
-            for pair in hex_value.as_bytes().chunks_exact(2) {
+            let (pairs, _) = hex_value.as_bytes().as_chunks::<2>();
+            for pair in pairs {
                 let Ok(pair) = std::str::from_utf8(pair) else {
                     return false;
                 };
@@ -3162,6 +3165,17 @@ fn valid_singbox_ikev2_split_dns_domains(value: Option<&Value>) -> bool {
     })
 }
 
+fn valid_singbox_ikev2_server_pool_prefix(value: &Value) -> bool {
+    let Some((address, prefix)) = singbox_prefix_parts(value) else {
+        return false;
+    };
+    !matches!(
+        address,
+        std::net::IpAddr::V6(address)
+            if address.to_ipv4_mapped().is_some() && prefix < 96
+    )
+}
+
 fn valid_singbox_ikev2_server_users(
     users: Option<&Value>,
     addresses: Option<&Value>,
@@ -3304,6 +3318,13 @@ pub(super) fn valid_singbox_ikev2_server_endpoint(
         valid_singbox_listable_prefix_values(Some(addresses))
             && singbox_listable_prefix_parts(Some(addresses))
                 .is_some_and(|addresses| !addresses.is_empty())
+            && match addresses {
+                Value::String(_) => valid_singbox_ikev2_server_pool_prefix(addresses),
+                Value::Array(prefixes) => {
+                    prefixes.iter().all(valid_singbox_ikev2_server_pool_prefix)
+                }
+                _ => false,
+            }
     });
     let split_dns_has_values = value.get("split_dns_domains").is_some_and(|domains| {
         match domains {
