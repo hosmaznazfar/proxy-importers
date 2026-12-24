@@ -14208,6 +14208,19 @@ pub(super) fn valid_singbox_profile_references_for_import(
             }
         }
     }
+    if let Some(services) = root.get("services").and_then(Value::as_array) {
+        for service in services {
+            if let Some(provider) = service
+                .get("tls")
+                .and_then(|tls| tls.get("certificate_provider"))
+                .and_then(Value::as_str)
+                && !provider.is_empty()
+                && !certificate_provider_tags.contains(provider)
+            {
+                return false;
+            }
+        }
+    }
 
     // Service HTTP requests use the same shared-client registry as providers
     // and remote rule sets. Inline client objects are validated by the service
