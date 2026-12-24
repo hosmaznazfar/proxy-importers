@@ -1931,11 +1931,19 @@ fn singbox_prefix_parts(value: &Value) -> Option<(std::net::IpAddr, u8)> {
 fn singbox_prefix_is_network(address: std::net::IpAddr, prefix: u8) -> bool {
     match address {
         std::net::IpAddr::V4(address) => {
-            let mask = if prefix == 0 { 0 } else { u32::MAX << (32 - prefix) };
+            let mask = if prefix == 0 {
+                0
+            } else {
+                u32::MAX << (32 - prefix)
+            };
             u32::from(address) & mask == u32::from(address)
         }
         std::net::IpAddr::V6(address) => {
-            let mask = if prefix == 0 { 0 } else { u128::MAX << (128 - prefix) };
+            let mask = if prefix == 0 {
+                0
+            } else {
+                u128::MAX << (128 - prefix)
+            };
             u128::from(address) & mask == u128::from(address)
         }
     }
@@ -1972,7 +1980,7 @@ fn singbox_prefix_contains(
 fn singbox_listable_prefix_parts(value: Option<&Value>) -> Option<Vec<(std::net::IpAddr, u8)>> {
     match value {
         None | Some(Value::Null) => Some(Vec::new()),
-        Some(Value::String(_)) => Some(vec![singbox_prefix_parts(value?)?]),
+        Some(Value::String(_)) => Some(vec![singbox_prefix_parts(value.as_ref()?)?]),
         Some(Value::Array(values)) => values.iter().map(singbox_prefix_parts).collect(),
         _ => None,
     }
@@ -1997,10 +2005,17 @@ fn valid_singbox_openvpn_server_user_address_pools(
         if addresses.is_empty() {
             continue;
         }
-        let Some(username) = user.get("username").and_then(Value::as_str).filter(|name| !name.is_empty()) else {
+        let Some(username) = user
+            .get("username")
+            .and_then(Value::as_str)
+            .filter(|name| !name.is_empty())
+        else {
             return false;
         };
-        if let Some((_, previous)) = seen_users.iter().find(|(name, _)| name == username) {
+        if let Some((_, previous)) = seen_users
+            .iter()
+            .find(|(name, _)| name.as_str() == username)
+        {
             if previous != &addresses {
                 return false;
             }
