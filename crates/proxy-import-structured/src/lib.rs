@@ -5171,6 +5171,31 @@ mod tests {
             }
         });
         assert!(sing_box::valid_singbox_sstp_client_endpoint(&eap_tls, version));
+        let mut mixed_material_sources = eap_tls.clone();
+        mixed_material_sources["eap_tls"]
+            .as_object_mut()
+            .unwrap()
+            .remove("client_certificate");
+        mixed_material_sources["eap_tls"]["client_certificate_path"] =
+            serde_json::json!("synthetic-client-cert.pem");
+        assert!(sing_box::valid_singbox_sstp_client_endpoint(
+            &mixed_material_sources,
+            version
+        ));
+        let mut scalar_inline_certificate = eap_tls.clone();
+        scalar_inline_certificate["eap_tls"]["certificate"] =
+            serde_json::json!("synthetic-ca");
+        assert!(!sing_box::valid_singbox_sstp_client_endpoint(
+            &scalar_inline_certificate,
+            version
+        ));
+        let mut array_certificate_path = eap_tls.clone();
+        array_certificate_path["eap_tls"]["certificate_path"] =
+            serde_json::json!(["synthetic-ca.pem"]);
+        assert!(!sing_box::valid_singbox_sstp_client_endpoint(
+            &array_certificate_path,
+            version
+        ));
 
         let mut mismatched_credentials = base.clone();
         mismatched_credentials.as_object_mut().unwrap().remove("password");
@@ -5238,6 +5263,27 @@ mod tests {
             "eap_tls": {"client_certificate_path": ["synthetic-client-ca.pem"]}
         });
         assert!(sing_box::valid_singbox_sstp_server_endpoint(&base, version));
+        let mut scalar_client_ca = base.clone();
+        scalar_client_ca["eap_tls"]["client_certificate"] =
+            serde_json::json!("synthetic-client-ca");
+        assert!(!sing_box::valid_singbox_sstp_server_endpoint(
+            &scalar_client_ca,
+            version
+        ));
+        let mut scalar_client_ca_path = base.clone();
+        scalar_client_ca_path["eap_tls"]["client_certificate_path"] =
+            serde_json::json!("synthetic-client-ca.pem");
+        assert!(!sing_box::valid_singbox_sstp_server_endpoint(
+            &scalar_client_ca_path,
+            version
+        ));
+        let mut both_client_ca_sources = base.clone();
+        both_client_ca_sources["eap_tls"]["client_certificate"] =
+            serde_json::json!(["synthetic-client-ca"]);
+        assert!(sing_box::valid_singbox_sstp_server_endpoint(
+            &both_client_ca_sources,
+            version
+        ));
         assert!(!sing_box::valid_singbox_sstp_server_endpoint(
             &base,
             SingBoxVersion::V1_14_10
