@@ -18039,6 +18039,22 @@ mod singbox_tls_schema_tests {
             }]
         });
         assert!(valid_singbox_dns_profile_references(&parameterized_group, beta));
+        let duplicate_resolved_peer = serde_json::json!({
+            "endpoints":[wireguard.clone()],
+            "outbounds":[{
+                "type":"selector","tag":"selector",
+                "outbounds":["wg",{"tag":"wg","peer":"peer-a"}]
+            }]
+        });
+        assert!(!valid_singbox_dns_profile_references(&duplicate_resolved_peer, beta));
+        let derived_tag_collision = serde_json::json!({
+            "endpoints":[wireguard.clone()],
+            "outbounds":[{
+                "type":"selector","tag":"wg[peer=peer-b]",
+                "outbounds":[{"tag":"wg","peer":"peer-b"}]
+            }]
+        });
+        assert!(!valid_singbox_dns_profile_references(&derived_tag_collision, beta));
 
         let parameterized_detour = serde_json::json!({
             "endpoints":[wireguard.clone()],
