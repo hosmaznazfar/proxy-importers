@@ -3345,6 +3345,18 @@ pub(super) fn valid_singbox_ikev2_server_endpoint(value: &Value, version: SingBo
             }))
 }
 
+fn singbox_sstp_auth_methods(value: Option<&Value>) -> Option<Vec<&str>> {
+    match value {
+        None | Some(Value::Null) => Some(Vec::new()),
+        Some(Value::String(method)) => Some(vec![method]),
+        Some(Value::Array(methods)) => methods
+            .iter()
+            .map(Value::as_str)
+            .collect::<Option<Vec<_>>>(),
+        _ => None,
+    }
+}
+
 fn valid_singbox_sstp_auth_methods(value: Option<&Value>) -> bool {
     const METHODS: &[&str] = &[
         "mschapv2",
@@ -3356,14 +3368,8 @@ fn valid_singbox_sstp_auth_methods(value: Option<&Value>) -> bool {
         "eap-tls",
         "eap-md5",
     ];
-    value.is_none_or(|value| match value {
-        Value::Null => true,
-        Value::String(method) => METHODS.contains(&method.as_str()),
-        Value::Array(methods) => methods.iter().all(|method| {
-            method.as_str().is_some_and(|method| METHODS.contains(&method))
-        }),
-        _ => false,
-    })
+    singbox_sstp_auth_methods(value)
+        .is_some_and(|methods| methods.iter().all(|method| METHODS.contains(method)))
 }
 
 fn valid_singbox_sstp_common(value: &Value) -> bool {
@@ -3510,6 +3516,34 @@ pub(super) fn valid_singbox_sstp_client_endpoint(
         .get("password")
         .and_then(Value::as_str)
         .is_some_and(|password| !password.is_empty());
+    let has_password = username_present || password_present;
+    let has_certificate = eap_tls.is_some_and(|options| {
+        singbox_sstp_material_present(
+            options.get("client_certificate"),
+            options.get("client_certificate_path"),
+        ) && singbox_sstp_material_present(
+            options.get("client_key"),
+            options.get("client_key_path"),
+        )
+    });
+    let methods = singbox_sstp_auth_methods(auth_methods).unwrap_or_default();
+    let auth_methods_valid = methods.iter().all(|method| match *method {
+        "pap" => {
+            has_password
+                && value
+                    .get("username")
+                    .and_then(Value::as_str)
+                    .is_none_or(|username| username.len() <= 255)
+                && value
+                    .get("password")
+                    .and_then(Value::as_str)
+                    .is_none_or(|password| password.len() <= 255)
+        }
+        "chap" | "mschap" | "mschapv2" | "eap-md5" | "eap-mschapv2" => has_password,
+        "eap-tls" => has_certificate,
+        "peap" => eap_tls.is_some() && (has_certificate || has_password),
+        _ => false,
+    });
     let eap_tls_has_client_material = eap_tls.is_some_and(|options| {
         singbox_sstp_material_present(
             options.get("client_certificate"),
@@ -3532,7 +3566,6 @@ pub(super) fn valid_singbox_sstp_client_endpoint(
         && optional_string(value.get("host"))
         && optional_string(value.get("username"))
         && optional_string(value.get("password"))
-        && (username_present == password_present)
         && optional_string(value.get("identity"))
         && optional_bool(value.get("on_demand"))
         && value.get("udp_timeout").is_none_or(|timeout| {
@@ -3551,6 +3584,7 @@ pub(super) fn valid_singbox_sstp_client_endpoint(
                 })
         })
         && (!eap_tls_selected || eap_tls_has_client_material)
+        && auth_methods_valid
         && valid_singbox_sstp_common(value)
         && valid_singbox_dial_fields_for_version(value, version)
         && valid_singbox_versioned_bind_addresses(value, version)
