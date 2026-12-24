@@ -508,7 +508,7 @@ fn valid_singbox_ech(value: Option<&Value>) -> bool {
 
 fn valid_singbox_domain_resolver(value: Option<&Value>) -> bool {
     value.is_none_or(|value| match value {
-        Value::String(_) => true,
+        Value::Null | Value::String(_) => true,
         Value::Object(object) => {
             let strategy_valid = optional_string(object.get("strategy"))
                 && object
@@ -6946,8 +6946,13 @@ pub(super) fn valid_singbox_route_options(value: &Value, version: SingBoxVersion
         "default_http_client",
     ];
     if !has_only_keys(value, &allowed)
-        || (value.get("default_network_strategy").is_some()
-            && value.get("default_interface").is_some())
+        || (value
+            .get("default_network_strategy")
+            .is_some_and(|strategy| !strategy.is_null())
+            && value
+                .get("default_interface")
+                .and_then(Value::as_str)
+                .is_some_and(|interface| !interface.is_empty()))
         || !value.get("final").is_none_or(|final_reference| {
             singbox_outbound_reference_tag(final_reference, version).is_some()
         })
@@ -6979,6 +6984,7 @@ pub(super) fn valid_singbox_route_options(value: &Value, version: SingBoxVersion
     }
     for key in ["geoip", "geosite"] {
         if let Some(data) = value.get(key)
+            && !data.is_null()
             && (!has_only_keys(data, &["path", "download_url", "download_detour"])
                 || ["path", "download_url"]
                     .iter()
@@ -18435,6 +18441,23 @@ mod singbox_tls_schema_tests {
                 "default_domain_resolver":{"server":"local-dns"}
             }
         });
+        let null_route_pointer_defaults = serde_json::json!({
+            "route":{
+                "default_interface":"eth0",
+                "default_network_strategy":null,
+                "default_domain_resolver":null,
+                "geoip":null,
+                "geosite":null
+            }
+        });
+        assert!(valid_singbox_route_options(
+            &null_route_pointer_defaults["route"],
+            v14
+        ));
+        assert!(valid_singbox_route_options(
+            &null_route_pointer_defaults["route"],
+            v15
+        ));
         assert!(valid_singbox_dns_profile_references(&route_defaults, v14));
         let missing_route_http_client = serde_json::json!({
             "dns":{"servers":[{"type":"local","tag":"local-dns"}]},
