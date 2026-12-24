@@ -11384,8 +11384,8 @@ fn valid_singbox_outbound_dependency_graph(
     visited == dependencies.len()
 }
 
-pub(super) #[cfg(test)]
-fn valid_singbox_dns_profile_references(root: &Value, version: SingBoxVersion) -> bool {
+#[cfg(test)]
+pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBoxVersion) -> bool {
     if let Some(outbounds) = root.get("outbounds").and_then(Value::as_array) {
         for outbound in outbounds {
             let kind = outbound.get("type").and_then(Value::as_str).unwrap_or("");
