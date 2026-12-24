@@ -3413,25 +3413,23 @@ fn valid_singbox_sstp_common(value: &Value) -> bool {
 }
 
 fn valid_singbox_sstp_string_array(value: Option<&Value>) -> bool {
-    value.is_none_or(|value| {
-        value.is_null()
-            || value
-                .as_array()
-                .is_some_and(|values| {
-                    values.iter().all(|value| {
-                        value.as_str().is_some_and(|value| !value.is_empty())
-                    })
-                })
+    value.is_none_or(|value| match value {
+        Value::Null => true,
+        Value::String(value) => !value.is_empty(),
+        Value::Array(values) => values.iter().all(|value| {
+            value.as_str().is_some_and(|value| !value.is_empty())
+        }),
+        _ => false,
     })
 }
 
 fn singbox_sstp_string_array_has_values(value: Option<&Value>) -> bool {
-    value.is_some_and(|value| {
-        value.as_array().is_some_and(|values| {
-            values
-                .iter()
-                .any(|value| value.as_str().is_some_and(|value| !value.is_empty()))
-        })
+    value.is_some_and(|value| match value {
+        Value::String(value) => !value.is_empty(),
+        Value::Array(values) => values
+            .iter()
+            .any(|value| value.as_str().is_some_and(|value| !value.is_empty())),
+        _ => false,
     })
 }
 
