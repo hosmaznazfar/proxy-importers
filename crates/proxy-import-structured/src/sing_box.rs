@@ -11388,6 +11388,37 @@ fn valid_singbox_outbound_dependency_graph(
 }
 
 pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBoxVersion) -> bool {
+    if let Some(outbounds) = root.get("outbounds").and_then(Value::as_array) {
+        for outbound in outbounds {
+            let kind = outbound.get("type").and_then(Value::as_str).unwrap_or("");
+            if matches!(kind, "vless" | "vmess" | "trojan" | "shadowsocks")
+                && !valid_singbox_core_proxy_outbound(outbound, version)
+            {
+                return false;
+            }
+            if matches!(
+                kind,
+                "snell" | "ssh" | "socks" | "http" | "anytls" | "shadowtls" | "naive"
+            ) && !valid_singbox_extended_proxy_outbound(outbound, version)
+            {
+                return false;
+            }
+            if matches!(kind, "hysteria" | "hysteria2" | "tuic")
+                && !valid_singbox_quic_proxy_outbound(outbound, version)
+            {
+                return false;
+            }
+            if matches!(kind, "direct" | "block" | "bridge" | "selector" | "urltest" | "tor")
+                && !valid_singbox_non_node_outbound(outbound, version)
+            {
+                return false;
+            }
+        }
+    }
+    valid_singbox_profile_references_for_import(root, version)
+}
+
+pub(super) fn valid_singbox_profile_references_for_import(root: &Value, version: SingBoxVersion) -> bool {
     let dns = match root.get("dns") {
         None => None,
         Some(dns) => {
