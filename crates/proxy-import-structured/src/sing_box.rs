@@ -5730,8 +5730,10 @@ pub(super) fn valid_singbox_u16_list(value: &Value) -> bool {
         return true;
     }
     let valid = |item: &Value| {
-        item.as_u64()
-            .is_some_and(|number| number <= u16::MAX as u64)
+        item.is_null()
+            || item
+                .as_u64()
+                .is_some_and(|number| number <= u16::MAX as u64)
     };
     if let Some(items) = value.as_array() {
         items.iter().all(valid)
@@ -7607,8 +7609,10 @@ fn valid_singbox_listable_i32(value: &Value) -> bool {
         return true;
     }
     let valid = |item: &Value| {
-        item.as_i64()
-            .is_some_and(|n| (i32::MIN as i64..=i32::MAX as i64).contains(&n))
+        item.is_null()
+            || item
+                .as_i64()
+                .is_some_and(|n| (i32::MIN as i64..=i32::MAX as i64).contains(&n))
     };
     if let Some(items) = value.as_array() {
         items.iter().all(valid)
@@ -19633,6 +19637,17 @@ mod singbox_tls_schema_tests {
                 "action":"reject"
             }]
         });
+        let null_numeric_list_items = serde_json::json!({
+            "rules":[{
+                "domain":"example.invalid",
+                "source_port":[null],
+                "port":[null],
+                "user_id":[null],
+                "action":"reject"
+            }]
+        });
+        assert!(valid_singbox_route_options(&null_numeric_list_items, v14));
+        assert!(valid_singbox_route_options(&null_numeric_list_items, v15));
         assert!(valid_singbox_route_options(&null_list_values, v14));
         assert!(valid_singbox_route_options(&null_list_values, v15));
 
