@@ -3860,7 +3860,7 @@ mod tests {
                 {"type": "resolved", "tag": "resolved-service", "listen": "127.0.0.53"},
                 {"type": "ssm-api", "tag": "ssm-service", "servers": {"server-a": "secret-redacted"}},
                 {"type": "hysteria-realm", "tag": "realm-service", "users": [{"name": "fixture-user", "token": "synthetic-realm-token"}]},
-                {"type": "derp", "tag": "derp-service"},
+                {"type": "derp", "tag": "derp-service", "config_path": "derp-fixture.json", "tls": {"enabled": true}, "stun": 3478},
                 {"type": "oom-killer", "tag": "oom-service", "memory_limit": "256M", "safety_margin": 16777216, "min_interval": "1s", "max_interval": "5s"},
                 {"type": "usbip-server", "tag": "usbip-server", "provider": "default", "devices": [{"bus_id": "1-1", "vendor_id": 4660, "product_id": 22136}]},
                 {"type": "usbip-client", "tag": "usbip-client", "server": "usbip.fixture.invalid", "server_port": 3240, "devices": [{"bus_id": "1-2"}]}
