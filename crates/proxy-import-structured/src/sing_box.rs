@@ -12394,6 +12394,7 @@ fn valid_singbox_http_client_options(value: Option<&Value>, version: SingBoxVers
         .any(|key| value.get(*key).is_some());
 
     (match version {
+        0 => !has_quic_fields,
         1 => !has_http2_fields && !has_quic_fields,
         2 => !has_quic_fields,
         // QUICOptions embeds HTTP2Options in both pinned upstream schemas.
@@ -18823,7 +18824,8 @@ mod singbox_tls_schema_tests {
         for empty_http_client in [
             serde_json::json!({"engine":""}),
             serde_json::json!({"connect_timeout":"0s"}),
-            serde_json::json!({"max_concurrent_streams":0})
+            serde_json::json!({"max_concurrent_streams":0}),
+            serde_json::json!({"version":0,"max_concurrent_streams":0})
         ] {
             assert!(valid_singbox_rule_set(
                 &serde_json::json!({
