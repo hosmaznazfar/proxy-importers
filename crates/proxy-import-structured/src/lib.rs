@@ -551,7 +551,7 @@ fn skip_reason(value: &Value) -> &'static str {
                 _ => false,
             }) =>
         {
-            return "Hysteria port-hopping outbound has no single server port and must remain profile-level data";
+            return "Hysteria/Hysteria2 port-hopping outbound has no single server port and must remain profile-level data";
         }
         "tor" => {
             return "Tor outbound launches a local Tor service and has no standalone ProxyNode mapping";
@@ -4672,7 +4672,7 @@ mod tests {
         assert_eq!(parsed.skipped.len(), 2);
         assert!(parsed.skipped.iter().all(|entry| {
             entry.reason
-                == "Hysteria port-hopping outbound has no single server port and must remain profile-level data"
+                == "Hysteria/Hysteria2 port-hopping outbound has no single server port and must remain profile-level data"
         }));
     }
 
