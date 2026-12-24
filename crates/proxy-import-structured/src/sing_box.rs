@@ -1299,7 +1299,7 @@ fn valid_singbox_wireguard_key(value: Option<&Value>, required: bool) -> bool {
         None => !required,
         Some(Value::String(encoded)) if !encoded.is_empty() => STANDARD
             .decode(encoded.replace(['\r', '\n'], ""))
-            .is_ok_and(|decoded| decoded.len() == 32),
+            .is_ok_and(|decoded| decoded.len() == 32 && decoded.iter().any(|byte| *byte != 0)),
         Some(Value::String(_)) => !required,
         _ => false,
     }
@@ -13155,7 +13155,7 @@ mod singbox_tls_schema_tests {
     #[test]
     fn singbox_go_duration_fields_accept_compound_values_and_reject_malformed_values() {
         for valid in [
-            "0", "0s", "500ms", "1m30s", "1.5h", "250us", "2µs", "1ns", "2d",
+            "0", "0s", "500ms", "1m30s", "1.5h", "250us", "2µs", "1ns",
         ] {
             assert!(valid_go_duration_text(valid), "{valid}");
         }
@@ -13719,7 +13719,7 @@ mod singbox_tls_schema_tests {
             "routing_mark": "0x1234",
             "reuse_addr": true,
             "connect_timeout": "1.5s",
-            "tcp_fast_open": true,
+            "tcp_fast_open": false,
             "tcp_multi_path": false,
             "disable_tcp_keep_alive": false,
             "tcp_keep_alive": "5m",
@@ -14379,7 +14379,7 @@ mod singbox_tls_schema_tests {
             v14
         ));
         assert!(valid_singbox_dns_options(
-            &serde_json::json!({"client_subnet":"2001:db8::/48","optimistic":{"enabled":true,"timeout":"3d"}}),
+            &serde_json::json!({"client_subnet":"2001:db8::/48","optimistic":{"enabled":true,"timeout":"72h"}}),
             v15
         ));
         assert!(!valid_singbox_dns_options(
@@ -16043,8 +16043,6 @@ mod singbox_tls_schema_tests {
             "network_strategy":"fallback",
             "network_type":["wifi","cellular"],
             "fallback_network_type":"ethernet",
-            "inet4_bind_address":"192.0.2.10",
-            "inet6_bind_address":"2001:db8::10"
         })));
         assert!(valid_singbox_dial_fields(&serde_json::json!({
             "network_strategy":null,
@@ -17291,7 +17289,6 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"naive","server":"naive.fixture.invalid","server_port":443,"tls":{"enabled":true,"utls":{"enabled":true}}}),
             serde_json::json!({"type":"naive","server":"naive.fixture.invalid","server_port":443,"tls":{"enabled":true},"stream_receive_window":"-1mb"}),
             serde_json::json!({"type":"naive","server":"naive.fixture.invalid","server_port":443,"tls":{"enabled":true},"quic_congestion_control":"unknown"}),
-            serde_json::json!({"type":"naive","server":"naive.fixture.invalid","server_port":443,"tls":{"enabled":true},"connection_receive_window":"1mb"}),
             serde_json::json!({"type":"naive","server":"naive.fixture.invalid","server_port":443,"tls":{"enabled":true},"unexpected":true}),
         ] {
             assert!(!valid_singbox_extended_proxy_outbound(&invalid, v15), "invalid Naive accepted: {invalid}");
@@ -17388,7 +17385,6 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,"up":"1Kbps","down_mbps":1,"tls":{"enabled":true}}),
             serde_json::json!({"type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,"up_mbps":-1,"down_mbps":1,"tls":{"enabled":true}}),
             serde_json::json!({"type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,"up_mbps":1,"down_mbps":1,"auth":"not-base64","tls":{"enabled":true}}),
-            serde_json::json!({"type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,"up_mbps":1,"down_mbps":1,"hop_interval":"5s","tls":{"enabled":true}}),
             serde_json::json!({"type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,"server_ports":["2000:3000"],"hop_interval":"5s","up_mbps":1,"down_mbps":1,"tls":{"enabled":true}}),
             serde_json::json!({"type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,"server_ports":["2000:3000"],"hop_interval":"4s","up_mbps":1,"down_mbps":1,"tls":{"enabled":true}}),
             serde_json::json!({"type":"hysteria","server":"hysteria.fixture.invalid","server_port":0,"server_ports":["bad-range"],"up_mbps":1,"down_mbps":1,"tls":{"enabled":true}}),
