@@ -15346,7 +15346,7 @@ fn valid_singbox_service_users(value: Option<&Value>) -> bool {
         has_only_keys(user, &["name", "token", "max_realms"])
             && user.get("name").and_then(Value::as_str).is_some_and(|name| !name.trim().is_empty())
             && user.get("token").and_then(Value::as_str).is_some_and(|token| !token.trim().is_empty() && tokens.insert(token.to_owned()))
-            && user.get("max_realms").is_none_or(|value| value.is_null() || value.as_u64().is_some_and(|n| n <= i64::MAX as u64))
+            && user.get("max_realms").is_none_or(|value| value.is_null() || value.as_i64().is_some())
     })
 }
 
@@ -15480,7 +15480,7 @@ pub(super) fn valid_singbox_service(value: &Value, version: SingBoxVersion) -> b
                 && value.get("servers").is_some_and(|servers| {
                     servers.as_object().is_some_and(|servers| {
                         !servers.is_empty() && servers.iter().all(|(path, tag)| {
-                            !path.is_empty() && tag.as_str().is_some_and(|tag| !tag.is_empty())
+                            tag.as_str().is_some_and(|tag| !tag.is_empty())
                         })
                     })
                 })
