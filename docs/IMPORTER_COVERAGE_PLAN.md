@@ -3812,7 +3812,7 @@ The next maintainer run exposed two schema/fixture failures across the focused 1
 
 ## SB-6 — Route root, route rules, match semantics and actions
 
-**Pinned schema tracks:** stable sing-box v1.14.11 and prerelease v1.15.0-beta.5. This phase is schema/profile validation only; the importer does not instantiate a router, activate sniffers, apply routes, resolve DNS, fetch rule sets, or mutate interfaces.
+**Pinned schema tracks:** stable sing-box v1.14.11 and prerelease v1.15.0-beta.5. The SB-6 route, rule-set, experimental-option and constructor source files were also diff-checked against v1.15.0-beta.6; no SB-6 option/constructor schema drift was found in those files. Beta.5 remains the phase pin so this overlay does not silently change the target of earlier sing-box phases. This phase is schema/profile validation only; the importer does not instantiate a router, activate sniffers, apply routes, resolve DNS, fetch rule sets, or mutate interfaces.
 
 | Sub-phase | Scope | Acceptance focus |
 |---|---|---|
