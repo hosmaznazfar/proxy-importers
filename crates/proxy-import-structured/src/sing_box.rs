@@ -15981,9 +15981,11 @@ fn valid_singbox_v2ray_api(value: &Value) -> bool {
                     && ["inbounds", "outbounds", "users"].iter().all(|key| {
                         stats.get(*key).is_none_or(|items| {
                             items.is_null()
-                                || items
-                                    .as_array()
-                                    .is_some_and(|items| items.iter().all(Value::is_string))
+                                || items.as_array().is_some_and(|items| {
+                                    items
+                                        .iter()
+                                        .all(|item| item.is_string() || item.is_null())
+                                })
                         })
                     }))
         })
@@ -19290,6 +19292,19 @@ mod singbox_tls_schema_tests {
         ));
         assert!(!valid_singbox_experimental_options(
             &serde_json::json!({"v2ray_api": {"stats": {"inbounds": "in"}}}),
+            v14
+        ));
+        assert!(valid_singbox_experimental_options(
+            &serde_json::json!({
+                "v2ray_api": {
+                    "stats": {
+                        "enabled":true,
+                        "inbounds":[null,"tun-in"],
+                        "outbounds":null,
+                        "users":[null,"alice"]
+                    }
+                }
+            }),
             v14
         ));
         assert!(valid_singbox_experimental_options(
