@@ -3920,6 +3920,9 @@ mod tests {
             r#"{"outbounds":[],"services":[{"type":"hysteria-realm","tag":"realm","users":[]}]}"#,
             r#"{"outbounds":[],"services":[{"type":"hysteria-realm","tag":"realm","users":[{"name":"user","token":""}]}]}"#,
             r#"{"outbounds":[],"services":[{"type":"oom-killer","tag":"oom","min_interval":"2s","max_interval":"1s"}]}"#,
+            r#"{"outbounds":[],"services":[{"type":"derp","config_path":"derp.json"}]}"#,
+            r#"{"outbounds":[],"services":[{"type":"derp","config_path":"derp.json","tls":{"enabled":false}}]}"#,
+            r#"{"outbounds":[],"services":[{"type":"derp","config_path":"derp.json","tls":{"enabled":true},"stun":65536}]}"#,
             r#"{"outbounds":[],"services":[{"type":"usbip-server","tag":"usbip","provider":"unknown"}]}"#,
             r#"{"outbounds":[],"services":[{"type":"usbip-client","tag":"usbip","server":"host.fixture.invalid","server_port":70000}]}"#,
             r#"{"outbounds":[],"services":[{"type":"api","tag":"duplicate"},{"type":"resolved","tag":"duplicate"}]}"#,
@@ -4133,6 +4136,29 @@ mod tests {
                     "tag": "origin-ca",
                     "domain": ["example.invalid"],
                     "api_token": "synthetic-token"
+                },
+                {
+                    "type": "acme",
+                    "tag": "acme-alidns",
+                    "domain": "alidns.example.invalid",
+                    "dns01_challenge": {
+                        "provider": "alidns",
+                        "access_key_id": "synthetic-access-key",
+                        "access_key_secret": "synthetic-access-secret",
+                        "region_id": "cn-hangzhou"
+                    }
+                },
+                {
+                    "type": "acme",
+                    "tag": "acme-acmedns",
+                    "domain": "acmedns.example.invalid",
+                    "dns01_challenge": {
+                        "provider": "acmedns",
+                        "username": "synthetic-user",
+                        "password": "synthetic-password",
+                        "subdomain": "synthetic-subdomain",
+                        "server_url": "https://auth.example.invalid"
+                    }
                 }
             ]
         }"#;
@@ -4149,11 +4175,13 @@ mod tests {
         let providers = profile.sections["sing-box"].fields["certificate_providers"]
             .as_array()
             .unwrap();
-        assert_eq!(providers.len(), 3);
+        assert_eq!(providers.len(), 5);
         assert_eq!(providers[0]["dns01_challenge"]["provider"], "cloudflare");
         assert_eq!(providers[0]["http_client"]["initial_packet_size"], 1200);
         assert_eq!(providers[1]["endpoint"], "tailscale-endpoint");
         assert_eq!(providers[2]["type"], "cloudflare-origin-ca");
+        assert_eq!(providers[3]["dns01_challenge"]["provider"], "alidns");
+        assert_eq!(providers[4]["dns01_challenge"]["provider"], "acmedns");
 
         #[cfg(all(feature = "sing-box-1-14", feature = "sing-box-1-15"))]
         for version in [SingBoxVersion::V1_14_10, SingBoxVersion::V1_15_0Beta4] {
@@ -4164,6 +4192,8 @@ mod tests {
         for malformed in [
             r#"{"type":"acme","domain":[]}"#,
             r#"{"type":"acme","domain":"example.invalid","provider":"unknown-ca"}"#,
+            r#"{"type":"acme","domain":"example.invalid","dns01_challenge":{"provider":"alidns","api_token":"wrong-provider-field"}}"#,
+            r#"{"type":"acme","domain":"example.invalid","dns01_challenge":{"provider":"acmedns","api_token":"wrong-provider-field"}}"#,
             r#"{"type":"acme","domain":"example.invalid","provider":"zerossl"}"#,
             r#"{"type":"acme","domain":"example.invalid","provider":"http://ca.fixture.invalid"}"#,
             r#"{"type":"acme","domain":"example.invalid","dns01_challenge":{"provider":"cloudflare","api_token":"token","ttl":"-1s"}}"#,
