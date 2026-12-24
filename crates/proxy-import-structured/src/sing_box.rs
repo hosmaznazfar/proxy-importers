@@ -3000,6 +3000,415 @@ pub(super) fn valid_singbox_ikev2_client_endpoint(
         && valid_singbox_versioned_bind_addresses(value, version)
 }
 
+fn singbox_ikev2_prefix_numeric_parts(
+    address: std::net::IpAddr,
+    prefix: u8,
+) -> Option<(bool, u128, u128, u128, u8)> {
+    let (ipv4, address, prefix, bits, max) = match address {
+        std::net::IpAddr::V4(address) => (
+            true,
+            u128::from(u32::from(address)),
+            prefix,
+            32_u8,
+            u128::from(u32::MAX),
+        ),
+        std::net::IpAddr::V6(address) => {
+            if let Some(mapped) = address.to_ipv4_mapped() {
+                if prefix < 96 {
+                    return None;
+                }
+                (
+                    true,
+                    u128::from(u32::from(mapped)),
+                    prefix - 96,
+                    32_u8,
+                    u128::from(u32::MAX),
+                )
+            } else {
+                (false, u128::from(address), prefix, 128_u8, u128::MAX)
+            }
+        }
+    };
+    if prefix > bits {
+        return None;
+    }
+    let mask = if prefix == 0 {
+        0
+    } else {
+        max << (bits - prefix)
+    };
+    let network = address & mask;
+    let end = network | (max ^ mask);
+    Some((ipv4, address, network, end, prefix))
+}
+
+fn singbox_ikev2_pool_range(
+    prefix: (std::net::IpAddr, u8),
+) -> Option<(bool, u128, u128, u128)> {
+    let (ipv4, address, network, end, prefix_length) =
+        singbox_ikev2_prefix_numeric_parts(prefix.0, prefix.1)?;
+    let (start, end) = if ipv4 && prefix_length <= 30 {
+        if address == network || address == end {
+            return None;
+        }
+        (network + 1, end - 1)
+    } else if !ipv4 && prefix_length <= 126 {
+        if address == network {
+            return None;
+        }
+        (network + 1, end)
+    } else {
+        (network, end)
+    };
+    (start <= end).then_some((ipv4, start, end, address))
+}
+
+fn singbox_ikev2_range_has_unreserved(
+    ipv4: bool,
+    start: u128,
+    end: u128,
+    reserved: &[(bool, u128)],
+) -> bool {
+    if start > end {
+        return false;
+    }
+    let reserved_count = reserved
+        .iter()
+        .filter(|(reserved_ipv4, address)| {
+            *reserved_ipv4 == ipv4 && *address >= start && *address <= end
+        })
+        .count() as u128;
+    if end - start >= reserved_count {
+        return true;
+    }
+    let mut address = start;
+    loop {
+        if !reserved
+            .iter()
+            .any(|(reserved_ipv4, reserved_address)| {
+                *reserved_ipv4 == ipv4 && *reserved_address == address
+            })
+        {
+            return true;
+        }
+        if address == end {
+            break;
+        }
+        address += 1;
+    }
+    false
+}
+
+fn valid_singbox_ikev2_server_address_pool_usable(
+    addresses: Option<&Value>,
+    users: Option<&Value>,
+) -> bool {
+    let Some(addresses) = singbox_listable_prefix_parts(addresses) else {
+        return false;
+    };
+    if addresses.is_empty() {
+        return false;
+    }
+    let Some(ranges) = addresses
+        .iter()
+        .copied()
+        .map(singbox_ikev2_pool_range)
+        .collect::<Option<Vec<_>>>()
+    else {
+        return false;
+    };
+    let mut reserved = Vec::new();
+    for (ipv4, _, _, address) in &ranges {
+        let address = (*ipv4, *address);
+        if !reserved.contains(&address) {
+            reserved.push(address);
+        }
+    }
+    if ranges.iter().any(|(ipv4, start, end, _)| {
+        !singbox_ikev2_range_has_unreserved(*ipv4, *start, *end, &reserved)
+    }) {
+        return false;
+    }
+    let Some(users) = users.and_then(Value::as_array) else {
+        return true;
+    };
+    for user in users {
+        let Some(user_addresses) = singbox_listable_prefix_parts(user.get("address")) else {
+            return false;
+        };
+        for user_address in user_addresses {
+            let Some((ipv4, address, network, end, _)) =
+                singbox_ikev2_prefix_numeric_parts(user_address.0, user_address.1)
+            else {
+                return false;
+            };
+            if address != network {
+                return false;
+            }
+            let usable = ranges.iter().any(|(pool_ipv4, pool_start, pool_end, _)| {
+                if *pool_ipv4 != ipv4 {
+                    return false;
+                }
+                let start = network.max(*pool_start);
+                let end = end.min(*pool_end);
+                start <= end
+                    && singbox_ikev2_range_has_unreserved(ipv4, start, end, &reserved)
+            });
+            if !usable {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+fn valid_singbox_ikev2_dns_address(value: &str) -> bool {
+    value.parse::<std::net::IpAddr>().is_ok_and(|address| match address {
+        std::net::IpAddr::V4(address) => !address.is_unspecified(),
+        std::net::IpAddr::V6(address) => address
+            .to_ipv4_mapped()
+            .map_or(!address.is_unspecified(), |address| !address.is_unspecified()),
+    })
+}
+
+fn valid_singbox_ikev2_dns(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| match value {
+        Value::Null => true,
+        Value::String(address) => valid_singbox_ikev2_dns_address(address),
+        Value::Array(addresses) => addresses.iter().all(|address| {
+            address
+                .as_str()
+                .is_some_and(valid_singbox_ikev2_dns_address)
+        }),
+        _ => false,
+    })
+}
+
+fn valid_singbox_ikev2_domain(value: &str) -> bool {
+    let value = value.strip_suffix('.').unwrap_or(value);
+    !value.is_empty()
+        && value.split('.').all(|label| {
+            !label.is_empty()
+                && label.len() <= 63
+                && label.bytes().all(|byte| {
+                    byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_')
+                })
+        })
+}
+
+fn valid_singbox_ikev2_split_dns_domains(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| match value {
+        Value::Null => true,
+        Value::String(domain) => valid_singbox_ikev2_domain(domain),
+        Value::Array(domains) => domains.iter().all(|domain| {
+            domain
+                .as_str()
+                .is_some_and(valid_singbox_ikev2_domain)
+        }),
+        _ => false,
+    })
+}
+
+fn valid_singbox_ikev2_server_users(
+    users: Option<&Value>,
+    addresses: Option<&Value>,
+) -> bool {
+    let Some(users_value) = users.filter(|users| !users.is_null()) else {
+        return true;
+    };
+    let Some(users) = users_value.as_array() else {
+        return false;
+    };
+    if users.len() > MAX_OUTBOUND_ENTRIES {
+        return false;
+    }
+    let mut usernames = std::collections::BTreeSet::new();
+    if users.iter().any(|user| {
+        !valid_singbox_openvpn_server_user(user, SingBoxVersion::V1_15_0Beta4)
+            || user
+                .get("username")
+                .and_then(Value::as_str)
+                .is_none_or(|username| {
+                    username.is_empty() || !usernames.insert(username.to_owned())
+                })
+            || user
+                .get("password")
+                .and_then(Value::as_str)
+                .is_none_or(str::is_empty)
+    }) {
+        return false;
+    }
+    valid_singbox_openvpn_server_user_address_pools(Some(users_value), addresses)
+        && valid_singbox_ikev2_server_address_pool_usable(addresses, Some(users_value))
+}
+
+fn valid_singbox_ikev2_server_eap_tls(value: &Value) -> bool {
+    has_only_keys(value, &["client_certificate", "client_certificate_path"])
+        && valid_singbox_ikev2_material_source(
+            value.get("client_certificate"),
+            value.get("client_certificate_path"),
+        )
+        && singbox_ikev2_material_present(
+            value.get("client_certificate"),
+            value.get("client_certificate_path"),
+        )
+}
+
+pub(super) fn valid_singbox_ikev2_server_endpoint(
+    value: &Value,
+    version: SingBoxVersion,
+) -> bool {
+    if version != SingBoxVersion::V1_15_0Beta4 {
+        return false;
+    }
+    let allowed = [
+        "type",
+        "tag",
+        "listen",
+        "listen_port",
+        "bind_interface",
+        "routing_mark",
+        "reuse_addr",
+        "netns",
+        "disable_tcp_keep_alive",
+        "tcp_keep_alive",
+        "tcp_keep_alive_interval",
+        "tcp_fast_open",
+        "tcp_multi_path",
+        "udp_fragment",
+        "udp_timeout",
+        "detour",
+        "proxy_protocol",
+        "proxy_protocol_accept_no_header",
+        "sniff",
+        "sniff_override_destination",
+        "sniff_timeout",
+        "domain_strategy",
+        "udp_disable_domain_unmapping",
+        "system",
+        "name",
+        "mtu",
+        "udp_mapping",
+        "udp_filtering",
+        "udp_nat_max",
+        "ike_proposals",
+        "esp_proposals",
+        "post_quantum",
+        "dpd_interval",
+        "ike_lifetime",
+        "child_lifetime",
+        "nat_traversal_port",
+        "tcp_encapsulation",
+        "tcp_port",
+        "local_id",
+        "certificate",
+        "certificate_path",
+        "key",
+        "key_path",
+        "certificate_provider",
+        "pre_shared_key",
+        "client_certificate",
+        "client_certificate_path",
+        "users",
+        "eap_tls",
+        "address",
+        "advertise_routes",
+        "dns",
+        "split_dns_domains",
+    ];
+    let certificate_present = singbox_ikev2_material_present(
+        value.get("certificate"),
+        value.get("certificate_path"),
+    );
+    let key_present = singbox_ikev2_material_present(value.get("key"), value.get("key_path"));
+    let has_certificate_provider = value
+        .get("certificate_provider")
+        .is_some_and(|provider| !provider.is_null());
+    let client_certificate_present = singbox_ikev2_material_present(
+        value.get("client_certificate"),
+        value.get("client_certificate_path"),
+    );
+    let users_present = value
+        .get("users")
+        .and_then(Value::as_array)
+        .is_some_and(|users| !users.is_empty());
+    let eap_tls = value.get("eap_tls").filter(|eap_tls| !eap_tls.is_null());
+    let psk_present = value
+        .get("pre_shared_key")
+        .and_then(Value::as_str)
+        .is_some_and(|key| !key.is_empty());
+    let has_authentication = psk_present
+        || client_certificate_present
+        || users_present
+        || eap_tls.is_some();
+    let requires_server_certificate =
+        client_certificate_present || users_present || eap_tls.is_some();
+    let addresses_valid = value.get("address").is_some_and(|addresses| {
+        valid_singbox_listable_prefix_values(Some(addresses))
+            && singbox_listable_prefix_parts(Some(addresses))
+                .is_some_and(|addresses| !addresses.is_empty())
+    });
+    let split_dns_has_values = value.get("split_dns_domains").is_some_and(|domains| {
+        match domains {
+            Value::String(domain) => !domain.is_empty(),
+            Value::Array(domains) => !domains.is_empty(),
+            _ => false,
+        }
+    });
+    has_only_keys(value, &allowed)
+        && value.get("type").and_then(Value::as_str) == Some("ikev2-server")
+        && value.get("tag").is_none_or(Value::is_string)
+        && valid_singbox_listen_options(value)
+        && valid_nonnegative_go_duration(value.get("udp_timeout"))
+        && optional_bool(value.get("tcp_encapsulation"))
+        && ["nat_traversal_port", "tcp_port"].iter().all(|key| {
+            value.get(*key).is_none_or(|port| {
+                port.is_null() || port.as_u64().is_some_and(|port| port <= u16::MAX as u64)
+            })
+        })
+        && valid_singbox_ikev2_identity(value.get("local_id"))
+        && valid_singbox_ikev2_common_options(value)
+        && valid_singbox_ikev2_material_source(
+            value.get("certificate"),
+            value.get("certificate_path"),
+        )
+        && valid_singbox_ikev2_material_source(value.get("key"), value.get("key_path"))
+        && (certificate_present == key_present)
+        && valid_singbox_certificate_provider_option(
+            value.get("certificate_provider"),
+            version,
+        )
+        && !(has_certificate_provider && (certificate_present || key_present))
+        && valid_singbox_ikev2_material_source(
+            value.get("client_certificate"),
+            value.get("client_certificate_path"),
+        )
+        && valid_singbox_ikev2_server_users(value.get("users"), value.get("address"))
+        && value.get("eap_tls").is_none_or(|eap_tls| {
+            eap_tls.is_null()
+                || eap_tls
+                    .as_object()
+                    .is_some_and(|_| valid_singbox_ikev2_server_eap_tls(eap_tls))
+        })
+        && has_authentication
+        && (!requires_server_certificate || has_certificate_provider || (certificate_present && key_present))
+        && (!eap_tls.is_some() || client_certificate_present)
+        && addresses_valid
+        && valid_singbox_ikev2_server_address_pool_usable(
+            value.get("address"),
+            value.get("users"),
+        )
+        && valid_singbox_listable_prefix_values(value.get("advertise_routes"))
+        && valid_singbox_ikev2_dns(value.get("dns"))
+        && valid_singbox_ikev2_split_dns_domains(value.get("split_dns_domains"))
+        && (!split_dns_has_values
+            || value.get("dns").is_some_and(|dns| match dns {
+                Value::String(address) => !address.is_empty(),
+                Value::Array(addresses) => !addresses.is_empty(),
+                _ => false,
+            }))
+}
+
 pub(super) fn valid_singbox_openconnect_endpoint(value: &Value, version: SingBoxVersion) -> bool {
     let mut allowed = vec![
         "type",
