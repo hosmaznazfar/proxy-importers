@@ -10984,8 +10984,10 @@ fn valid_singbox_outbound_group(
     if kind == "selector"
         && let Some(default) = value.get("default").filter(|default| !default.is_null())
     {
-        let Some(default_tag) = default.as_str() else {
-            return false;
+        let default_tag = match default {
+            Value::Null => "",
+            Value::String(default_tag) => default_tag.as_str(),
+            _ => return false,
         };
         if !default_tag.is_empty() && !members.contains(default_tag) {
             return false;
