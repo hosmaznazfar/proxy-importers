@@ -14492,6 +14492,22 @@ pub(super) fn valid_singbox_profile_references_for_import(
                 return false;
             }
             if service.get("type").and_then(Value::as_str) == Some("derp")
+                && let Some(stun) = service.get("stun")
+            {
+                if let Some(netns) = stun.get("netns").and_then(Value::as_str)
+                    && !netns.is_empty()
+                    && !network_namespace_tags.contains(netns)
+                {
+                    return false;
+                }
+                if let Some(detour) = stun.get("detour").and_then(Value::as_str)
+                    && !detour.is_empty()
+                    && !inbound_tags.contains(detour)
+                {
+                    return false;
+                }
+            }
+            if service.get("type").and_then(Value::as_str) == Some("derp")
                 && let Some(meshes) = service.get("mesh_with")
             {
                 let meshes: Vec<&Value> = match meshes {
