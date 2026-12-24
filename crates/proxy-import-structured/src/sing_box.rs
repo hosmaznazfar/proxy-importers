@@ -11662,6 +11662,14 @@ pub(super) fn valid_singbox_profile_references_for_import(root: &Value, version:
                     {
                         return false;
                     }
+                    if kind == "direct"
+                        && outbounds.iter().any(|target| {
+                            target.get("tag").and_then(Value::as_str) == Some(detour_tag)
+                                && target.get("type").and_then(Value::as_str) == Some("block")
+                        })
+                    {
+                        return false;
+                    }
                 }
             }
         }
