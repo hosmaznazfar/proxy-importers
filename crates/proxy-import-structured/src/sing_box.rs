@@ -3599,6 +3599,198 @@ fn valid_singbox_sstp_server_eap_tls(value: &Value) -> bool {
 }
 
 
+fn singbox_sstp_prefix_numeric_range(
+    prefix: (std::net::IpAddr, u8),
+) -> (u128, u128) {
+    let (address, bits) = prefix;
+    match address {
+        std::net::IpAddr::V4(address) => {
+            let mask = if bits == 0 {
+                0
+            } else {
+                u32::MAX << (32 - bits)
+            };
+            let network = u32::from(address) & mask;
+            (u128::from(network), u128::from(network | !mask))
+        }
+        std::net::IpAddr::V6(address) => {
+            let mask = if bits == 0 {
+                0
+            } else {
+                u128::MAX << (128 - bits)
+            };
+            let network = u128::from(address) & mask;
+            (network, network | !mask)
+        }
+    }
+}
+
+fn singbox_sstp_server_usable_range(
+    prefix: (std::net::IpAddr, u8),
+) -> Option<(u128, u128)> {
+    let (network, last) = singbox_sstp_prefix_numeric_range(prefix);
+    let is_ipv4 = prefix.0.is_ipv4();
+    let trim_network = if is_ipv4 {
+        prefix.1 <= 30
+    } else {
+        prefix.1 <= 126
+    };
+    let start = if trim_network { network + 1 } else { network };
+    let end = if is_ipv4 && trim_network {
+        last - 1
+    } else {
+        last
+    };
+    let address = match prefix.0 {
+        std::net::IpAddr::V4(address) => u128::from(u32::from(address)),
+        std::net::IpAddr::V6(address) => u128::from(address),
+    };
+    (start != end && address >= start && address <= end).then_some((start, end))
+}
+
+fn valid_singbox_sstp_server_addresses(
+    value: Option<&Value>,
+) -> Option<Vec<(std::net::IpAddr, u8)>> {
+    let addresses = singbox_listable_prefix_parts(value)?;
+    if addresses.is_empty()
+        || addresses
+            .iter()
+            .any(|address| singbox_sstp_server_usable_range(*address).is_none())
+    {
+        return None;
+    }
+    Some(addresses)
+}
+
+fn singbox_sstp_prefixes_overlap(
+    left: (std::net::IpAddr, u8),
+    right: (std::net::IpAddr, u8),
+) -> bool {
+    singbox_prefix_contains(left, right) || singbox_prefix_contains(right, left)
+}
+
+fn singbox_sstp_user_prefix_has_usable_addresses(
+    user_prefix: (std::net::IpAddr, u8),
+    server_addresses: &[(std::net::IpAddr, u8)],
+) -> bool {
+    let (user_start, user_end) = singbox_sstp_prefix_numeric_range(user_prefix);
+    for server_prefix in server_addresses {
+        if user_prefix.0.is_ipv4() != server_prefix.0.is_ipv4()
+            || !singbox_prefix_contains(*server_prefix, user_prefix)
+        {
+            continue;
+        }
+        let Some((server_start, server_end)) = singbox_sstp_server_usable_range(*server_prefix)
+        else {
+            continue;
+        };
+        let start = user_start.max(server_start);
+        let end = user_end.min(server_end);
+        if start > end {
+            continue;
+        }
+        let mut reserved_addresses: Vec<u128> = server_addresses
+            .iter()
+            .filter(|address| address.0.is_ipv4() == user_prefix.0.is_ipv4())
+            .map(|address| match address.0 {
+                std::net::IpAddr::V4(address) => u128::from(u32::from(address)),
+                std::net::IpAddr::V6(address) => u128::from(address),
+            })
+            .filter(|address| *address >= start && *address <= end)
+            .collect();
+        reserved_addresses.sort_unstable();
+        reserved_addresses.dedup();
+        if end - start + 1 > reserved_addresses.len() as u128 {
+            return true;
+        }
+    }
+    false
+}
+
+fn valid_singbox_sstp_server_users(
+    value: Option<&Value>,
+    addresses: &[(std::net::IpAddr, u8)],
+) -> bool {
+    let Some(users) = value else {
+        return true;
+    };
+    if users.is_null() {
+        return true;
+    }
+    let Some(users) = users.as_array() else {
+        return false;
+    };
+    let mut address_pools: Vec<(String, Vec<(std::net::IpAddr, u8)>)> = Vec::new();
+    let mut assigned_prefixes = Vec::new();
+    for user in users {
+        if !has_only_keys(user, &["username", "password", "address"]) {
+            return false;
+        }
+        let Some(username) = user.get("username").and_then(Value::as_str) else {
+            return false;
+        };
+        if user.get("password").and_then(Value::as_str).is_none() {
+            return false;
+        }
+        let user_addresses = match singbox_listable_prefix_parts(user.get("address")) {
+            Some(addresses) => addresses,
+            None => return false,
+        };
+        if user_addresses.is_empty() {
+            continue;
+        }
+        if username.is_empty() {
+            return false;
+        }
+        match address_pools
+            .iter()
+            .find(|(previous_username, _)| previous_username == username)
+        {
+            Some((_, previous)) if previous != &user_addresses => return false,
+            Some(_) => {},
+            None => {
+                for prefix in &user_addresses {
+                    if !singbox_prefix_is_network(prefix.0, prefix.1)
+                        || !addresses.iter().any(|server_prefix| {
+                            singbox_prefix_contains(*server_prefix, *prefix)
+                                && singbox_sstp_user_prefix_has_usable_addresses(
+                                    *prefix,
+                                    addresses,
+                                )
+                        })
+                        || assigned_prefixes
+                            .iter()
+                            .any(|previous| singbox_sstp_prefixes_overlap(*previous, *prefix))
+                    {
+                        return false;
+                    }
+                    assigned_prefixes.push(*prefix);
+                }
+                address_pools.push((username.to_owned(), user_addresses));
+            }
+        }
+    }
+    true
+}
+
+fn valid_singbox_sstp_server_auth_config(
+    methods: &[&str],
+    has_users: bool,
+    has_client_certificate: bool,
+) -> bool {
+    methods.iter().all(|method| match *method {
+        "eap-tls" => has_client_certificate,
+        "peap" => has_users || has_client_certificate,
+        "pap" | "chap" | "mschap" | "mschapv2" | "eap-md5" | "eap-mschapv2" => has_users,
+        _ => false,
+    })
+}
+
+fn singbox_sstp_server_eap_tls_has_certificate(value: &Value) -> bool {
+    singbox_sstp_string_array_has_values(value.get("client_certificate"))
+        || singbox_sstp_string_array_has_values(value.get("client_certificate_path"))
+}
+
 pub(super) fn valid_singbox_sstp_server_endpoint(
     value: &Value,
     version: SingBoxVersion,
