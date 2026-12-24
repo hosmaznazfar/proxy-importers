@@ -3861,6 +3861,7 @@ mod tests {
                 {"type": "ssm-api", "tag": "ssm-service", "servers": {"server-a": "secret-redacted"}},
                 {"type": "hysteria-realm", "tag": "realm-service", "users": [{"name": "fixture-user", "token": "synthetic-realm-token"}]},
                 {"type": "derp", "tag": "derp-service", "config_path": "derp-fixture.json", "tls": {"enabled": true}, "stun": 3478},
+                {"type": "derp", "tag": "derp-object-service", "config_path": "derp-object-fixture.json", "tls": {"enabled": true}, "stun": {"enabled": true, "listen_port": 3478}, "verify_client_url": {"url": "https://verify.example.invalid/check", "version": 2, "tls": {"enabled": true, "server_name": "verify.example.invalid"}}, "mesh_with": {"server": "mesh.example.invalid", "server_port": 443, "host": "mesh.example.invalid", "tls": {"enabled": true}}},
                 {"type": "oom-killer", "tag": "oom-service", "memory_limit": "256M", "safety_margin": 16777216, "min_interval": "1s", "max_interval": "5s"},
                 {"type": "usbip-server", "tag": "usbip-server", "provider": "default", "devices": [{"bus_id": "1-1", "vendor_id": 4660, "product_id": 22136}]},
                 {"type": "usbip-client", "tag": "usbip-client", "server": "usbip.fixture.invalid", "server_port": 3240, "devices": [{"bus_id": "1-2"}]}
@@ -3878,7 +3879,7 @@ mod tests {
         let services = profile.sections["sing-box"].fields["services"]
             .as_array()
             .unwrap();
-        assert_eq!(services.len(), 8);
+        assert_eq!(services.len(), 9);
         assert_eq!(services[0]["type"], "api");
         assert_eq!(services[2]["servers"]["server-a"], "secret-redacted");
 
