@@ -1717,7 +1717,7 @@ Rule-set findings:
 
 Experimental findings:
 - Stable CacheFileOptions has the legacy store/path/cache fields; beta5 adds BufferSize (MemoryBytes) and FlushInterval (badoption.Duration). MemoryBytes accepts numeric values and binary memory suffixes (k/kb/ki/kib through e/eb/ei/eib); the importer mirrors the supported non-negative form. Flush and RDRC durations include the custom day unit.
-- ClashAPIOptions.ExternalUIDownloadDetour is a string on stable and OutboundReference on beta5. NewServer binds the reference. Its deprecated cache_file/cache_id and store_mode/store_selected/store_fakeip fields cause construction errors when non-empty/true, so they are not silently accepted as active configuration.
+- ClashAPIOptions.ExternalUIDownloadDetour accepts strings on both tracks; beta5 additionally accepts OutboundReference objects. NewServer binds the reference. Its deprecated cache_file/cache_id and store_mode/store_selected/store_fakeip fields cause construction errors when non-empty/true, so they are not silently accepted as active configuration.
 - V2Ray API stats filters are string slices (inbounds, outbounds, users); they are names used as filters, not validated registry references. Nil pointer stats and null slices decode as absent.
 - DebugOptions.OOMKiller is still present in the option struct but checkDebugOptions rejects any non-nil value as a removed legacy option. MemoryLimit is MemoryBytes; optional pointer fields may be null.
 
