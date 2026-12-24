@@ -5966,7 +5966,11 @@ fn singbox_tls_list_has_values(value: Option<&Value>) -> bool {
     }
 }
 
-fn valid_singbox_inbound_reality(value: Option<&Value>, tls_enabled: bool) -> bool {
+fn valid_singbox_inbound_reality(
+    value: Option<&Value>,
+    tls_enabled: bool,
+    version: SingBoxVersion,
+) -> bool {
     let Some(reality) = value else {
         return true;
     };
@@ -6006,7 +6010,7 @@ fn valid_singbox_inbound_reality(value: Option<&Value>, tls_enabled: bool) -> bo
                 && handshake.get("server_port").is_none_or(|port| {
                     port.is_null() || port.as_u64().is_some_and(|port| port <= u16::MAX as u64)
                 })
-                && valid_singbox_dial_fields(handshake))
+                && valid_singbox_dial_fields_for_version(handshake, version))
     });
     if !has_only_keys(
         reality,
@@ -6160,7 +6164,7 @@ fn valid_singbox_inbound_tls(value: Option<&Value>, version: SingBoxVersion) -> 
         || !valid_singbox_certificate_provider_option(tls.get("certificate_provider"), version)
         || !valid_singbox_inbound_acme(tls.get("acme"))
         || !valid_singbox_inbound_ech(tls.get("ech"), tls_enabled && !reality_enabled)
-        || !valid_singbox_inbound_reality(tls.get("reality"), tls_enabled)
+        || !valid_singbox_inbound_reality(tls.get("reality"), tls_enabled, version)
     {
         return false;
     }
@@ -11812,11 +11816,23 @@ pub(super) fn valid_singbox_dns_profile_references(root: &Value, version: SingBo
                 .and_then(|tls| tls.get("reality"))
                 .and_then(|reality| reality.get("handshake"))
             {
-                if let Some(detour) = handshake.get("detour").and_then(Value::as_str)
-                    && !detour.is_empty()
-                    && !outbound_reference_tags.contains(detour)
-                {
-                    return false;
+                if let Some(detour) = handshake.get("detour") {
+                    if singbox_outbound_reference_resolved_tag(
+                        detour,
+                        version,
+                        &outbound_reference_tags,
+                        endpoints,
+                    )
+                    .is_none()
+                    {
+                        return false;
+                    }
+                    let Some(detour_tag) = singbox_outbound_reference_tag(detour, version) else {
+                        return false;
+                    };
+                    if !detour_tag.is_empty() && !outbound_reference_tags.contains(detour_tag) {
+                        return false;
+                    }
                 }
                 if let Some(resolver) = handshake.get("domain_resolver")
                     && !resolver.is_null()
