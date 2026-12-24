@@ -15307,16 +15307,7 @@ pub(super) fn valid_singbox_http_client_definition(value: &Value, version: SingB
 }
 
 fn valid_singbox_service_listen_fields(value: &Value, version: SingBoxVersion) -> bool {
-    const FIELDS: &[&str] = &[
-        "listen", "listen_port", "bind_interface", "routing_mark", "reuse_addr",
-        "netns", "disable_tcp_keep_alive", "tcp_keep_alive", "tcp_keep_alive_interval",
-        "tcp_fast_open", "tcp_multi_path", "udp_fragment", "udp_timeout", "detour",
-    ];
-    FIELDS.iter().all(|field| !value.as_object().is_some_and(|object| object.contains_key(*field))
-        || match *field {
-            "detour" => optional_string(value.get(*field)),
-            _ => true,
-        })
+    optional_string(value.get("detour"))
         && valid_singbox_listen_options(value)
         && valid_singbox_dial_fields_for_version(value, version)
 }
@@ -15326,11 +15317,16 @@ fn valid_singbox_service_tls(value: &Value, version: SingBoxVersion) -> bool {
 }
 
 fn valid_singbox_api_dashboard(value: Option<&Value>, version: SingBoxVersion) -> bool {
-    let Some(value) = value else { return true; };
-    if value.is_null() || value.is_boolean() { return true; }
-    if value.as_str().is_some() { return true; }
-    has_only_keys(value, &["enabled", "path", "download_url", "http_client", "update_interval"])
-        && optional_bool(value.get("enabled"))
+    let Some(value) = value else {
+        return true;
+    };
+    if value.is_null() || value.is_boolean() || value.as_str().is_some() {
+        return true;
+    }
+    has_only_keys(
+        value,
+        &["enabled", "path", "download_url", "http_client", "update_interval"],
+    ) && optional_bool(value.get("enabled"))
         && optional_string(value.get("path"))
         && optional_string(value.get("download_url"))
         && valid_singbox_http_client_options(value.get("http_client"), version)
@@ -15338,15 +15334,28 @@ fn valid_singbox_api_dashboard(value: Option<&Value>, version: SingBoxVersion) -
 }
 
 fn valid_singbox_service_users(value: Option<&Value>) -> bool {
-    let Some(users) = value else { return false; };
-    let Some(users) = users.as_array() else { return false; };
-    if users.is_empty() { return false; }
+    let Some(users) = value else {
+        return false;
+    };
+    let Some(users) = users.as_array() else {
+        return false;
+    };
+    if users.is_empty() {
+        return false;
+    }
     let mut tokens = std::collections::HashSet::new();
     users.iter().all(|user| {
         has_only_keys(user, &["name", "token", "max_realms"])
-            && user.get("name").and_then(Value::as_str).is_some_and(|name| !name.trim().is_empty())
-            && user.get("token").and_then(Value::as_str).is_some_and(|token| !token.trim().is_empty() && tokens.insert(token.to_owned()))
-            && user.get("max_realms").is_none_or(|value| value.is_null() || value.as_i64().is_some())
+            && user
+                .get("name")
+                .and_then(Value::as_str)
+                .is_some_and(|name| !name.trim().is_empty())
+            && user.get("token").and_then(Value::as_str).is_some_and(|token| {
+                !token.trim().is_empty() && tokens.insert(token.to_owned())
+            })
+            && user
+                .get("max_realms")
+                .is_none_or(|value| value.is_null() || value.as_i64().is_some())
     })
 }
 
@@ -15354,25 +15363,58 @@ fn valid_singbox_derp_verify_url(value: &Value, version: SingBoxVersion) -> bool
     if let Some(url) = value.as_str() {
         return !url.trim().is_empty();
     }
-    let Some(object) = value.as_object() else { return false; };
-    let Some(url) = object.get("url").and_then(Value::as_str) else { return false; };
-    if url.trim().is_empty() { return false; }
+    let Some(object) = value.as_object() else {
+        return false;
+    };
+    let Some(url) = object.get("url").and_then(Value::as_str) else {
+        return false;
+    };
+    if url.trim().is_empty() {
+        return false;
+    }
     let mut client = Value::Object(object.clone());
     client.as_object_mut().unwrap().remove("url");
     valid_singbox_http_client_options(Some(&client), version)
 }
 
 fn valid_singbox_derp_mesh(value: &Value, version: SingBoxVersion) -> bool {
-    has_only_keys(value, &[
-        "server", "server_port", "host", "tls", "detour", "bind_interface", "routing_mark",
-        "protect_path", "netns", "inet4_bind_address", "inet6_bind_address",
-        "bind_address_no_port", "reuse_addr", "tcp_fast_open", "tcp_multi_path",
-        "disable_tcp_keep_alive", "udp_fragment", "connect_timeout", "tcp_keep_alive",
-        "tcp_keep_alive_interval", "fallback_delay", "domain_resolver", "network_strategy",
-        "network_type", "fallback_network_type", "domain_strategy",
-    ])
-        && value.get("server").and_then(Value::as_str).is_some_and(|server| valid_singbox_server(server))
-        && value.get("server_port").is_none_or(|port| port.is_null() || port.as_u64().is_some_and(|port| port <= u16::MAX as u64))
+    has_only_keys(
+        value,
+        &[
+            "server",
+            "server_port",
+            "host",
+            "tls",
+            "detour",
+            "bind_interface",
+            "routing_mark",
+            "protect_path",
+            "netns",
+            "inet4_bind_address",
+            "inet6_bind_address",
+            "bind_address_no_port",
+            "reuse_addr",
+            "tcp_fast_open",
+            "tcp_multi_path",
+            "disable_tcp_keep_alive",
+            "udp_fragment",
+            "connect_timeout",
+            "tcp_keep_alive",
+            "tcp_keep_alive_interval",
+            "fallback_delay",
+            "domain_resolver",
+            "network_strategy",
+            "network_type",
+            "fallback_network_type",
+            "domain_strategy",
+        ],
+    ) && value
+        .get("server")
+        .and_then(Value::as_str)
+        .is_some_and(valid_singbox_server)
+        && value.get("server_port").is_none_or(|port| {
+            port.is_null() || port.as_u64().is_some_and(|port| port <= u16::MAX as u64)
+        })
         && optional_string(value.get("host"))
         && valid_singbox_outbound_tls(value.get("tls"), version)
         && valid_singbox_dial_fields_for_version(value, version)
@@ -15380,11 +15422,31 @@ fn valid_singbox_derp_mesh(value: &Value, version: SingBoxVersion) -> bool {
 
 fn valid_singbox_derp_service(value: &Value, version: SingBoxVersion) -> bool {
     let mut allowed = vec![
-        "type", "tag", "listen", "listen_port", "bind_interface", "routing_mark", "reuse_addr",
-        "netns", "disable_tcp_keep_alive", "tcp_keep_alive", "tcp_keep_alive_interval",
-        "tcp_fast_open", "tcp_multi_path", "udp_fragment", "udp_timeout", "detour",
-        "tls", "config_path", "verify_client_endpoint", "verify_client_url", "home",
-        "mesh_with", "mesh_psk", "mesh_psk_file", "stun",
+        "type",
+        "tag",
+        "listen",
+        "listen_port",
+        "bind_interface",
+        "routing_mark",
+        "reuse_addr",
+        "netns",
+        "disable_tcp_keep_alive",
+        "tcp_keep_alive",
+        "tcp_keep_alive_interval",
+        "tcp_fast_open",
+        "tcp_multi_path",
+        "udp_fragment",
+        "udp_timeout",
+        "detour",
+        "tls",
+        "config_path",
+        "verify_client_endpoint",
+        "verify_client_url",
+        "home",
+        "mesh_with",
+        "mesh_psk",
+        "mesh_psk_file",
+        "stun",
     ];
     if version == SingBoxVersion::V1_15_0Beta4 {
         allowed.extend(["verify_client_inbound", "verify_client_key"]);
@@ -15392,35 +15454,69 @@ fn valid_singbox_derp_service(value: &Value, version: SingBoxVersion) -> bool {
     has_only_keys(value, &allowed)
         && valid_singbox_service_listen_fields(value, version)
         && valid_singbox_service_tls(value, version)
-        && value.get("config_path").and_then(Value::as_str).is_some_and(|path| !path.trim().is_empty())
-        && ["home", "mesh_psk", "mesh_psk_file"].iter().all(|key| optional_string(value.get(*key)))
-        && value.get("tls").and_then(|tls| tls.get("enabled")).and_then(Value::as_bool) == Some(true)
-        && ["verify_client_endpoint", "verify_client_inbound", "verify_client_key"].iter().all(|key| {
-            (version == SingBoxVersion::V1_15_0Beta4 || !matches!(*key, "verify_client_inbound" | "verify_client_key"))
+        && value
+            .get("config_path")
+            .and_then(Value::as_str)
+            .is_some_and(|path| !path.trim().is_empty())
+        && ["home", "mesh_psk", "mesh_psk_file"]
+            .iter()
+            .all(|key| optional_string(value.get(*key)))
+        && value
+            .get("tls")
+            .and_then(|tls| tls.get("enabled"))
+            .and_then(Value::as_bool)
+            == Some(true)
+        && [
+            "verify_client_endpoint",
+            "verify_client_inbound",
+            "verify_client_key",
+        ]
+        .iter()
+        .all(|key| {
+            (version == SingBoxVersion::V1_15_0Beta4
+                || !matches!(*key, "verify_client_inbound" | "verify_client_key"))
                 && valid_singbox_listable_strings(value.get(*key))
         })
         && value.get("verify_client_url").is_none_or(|urls| match urls {
             Value::String(_) => valid_singbox_derp_verify_url(urls, version),
-            Value::Array(urls) => urls.iter().all(|url| valid_singbox_derp_verify_url(url, version)),
+            Value::Array(urls) => urls
+                .iter()
+                .all(|url| valid_singbox_derp_verify_url(url, version)),
             Value::Object(_) => valid_singbox_derp_verify_url(urls, version),
             Value::Null => true,
             _ => false,
         })
         && value.get("mesh_with").is_none_or(|meshes| match meshes {
             Value::String(_) => false,
-            Value::Array(meshes) => meshes.iter().all(|mesh| valid_singbox_derp_mesh(mesh, version)),
+            Value::Array(meshes) => meshes
+                .iter()
+                .all(|mesh| valid_singbox_derp_mesh(mesh, version)),
             Value::Null => true,
             _ => valid_singbox_derp_mesh(meshes, version),
         })
         && value.get("stun").is_none_or(|stun| match stun {
             Value::Number(port) => port.as_u64().is_some_and(|port| port <= u16::MAX as u64),
             Value::Object(_) => {
-                has_only_keys(stun, &[
-                    "enabled", "listen", "listen_port", "bind_interface", "routing_mark", "reuse_addr",
-                    "netns", "disable_tcp_keep_alive", "tcp_keep_alive", "tcp_keep_alive_interval",
-                    "tcp_fast_open", "tcp_multi_path", "udp_fragment", "udp_timeout", "detour",
-                ])
-                    && optional_bool(stun.get("enabled"))
+                has_only_keys(
+                    stun,
+                    &[
+                        "enabled",
+                        "listen",
+                        "listen_port",
+                        "bind_interface",
+                        "routing_mark",
+                        "reuse_addr",
+                        "netns",
+                        "disable_tcp_keep_alive",
+                        "tcp_keep_alive",
+                        "tcp_keep_alive_interval",
+                        "tcp_fast_open",
+                        "tcp_multi_path",
+                        "udp_fragment",
+                        "udp_timeout",
+                        "detour",
+                    ],
+                ) && optional_bool(stun.get("enabled"))
                     && valid_singbox_listen_options(stun)
             }
             Value::Null => true,
@@ -15429,34 +15525,61 @@ fn valid_singbox_derp_service(value: &Value, version: SingBoxVersion) -> bool {
 }
 
 fn valid_singbox_usbip_devices(value: Option<&Value>) -> bool {
-    value.is_none_or(|devices| devices.is_null() || devices.as_array().is_some_and(|devices| {
-        devices.iter().all(|device| {
-            has_only_keys(device, &["bus_id", "vendor_id", "product_id", "serial"])
-                && optional_string(device.get("bus_id"))
-                && optional_string(device.get("serial"))
-                && ["vendor_id", "product_id"].iter().all(|key| {
-                    device.get(*key).is_none_or(|id| id.is_null() || id.as_u64().is_some_and(|id| id <= u16::MAX as u64))
+    value.is_none_or(|devices| {
+        devices.is_null()
+            || devices.as_array().is_some_and(|devices| {
+                devices.iter().all(|device| {
+                    has_only_keys(device, &["bus_id", "vendor_id", "product_id", "serial"])
+                        && optional_string(device.get("bus_id"))
+                        && optional_string(device.get("serial"))
+                        && ["vendor_id", "product_id"].iter().all(|key| {
+                            device.get(*key).is_none_or(|id| {
+                                id.is_null()
+                                    || id.as_u64().is_some_and(|id| id <= u16::MAX as u64)
+                            })
+                        })
                 })
-
-        })
-    }))
+            })
+    })
 }
 
 pub(super) fn valid_singbox_service(value: &Value, version: SingBoxVersion) -> bool {
-    let Some(kind) = value.get("type").and_then(Value::as_str) else { return false; };
-    if kind.is_empty() || value.get("tag").is_some_and(|tag| tag.as_str().is_none_or(str::is_empty)) {
+    let Some(kind) = value.get("type").and_then(Value::as_str) else {
+        return false;
+    };
+    if kind.is_empty()
+        || value
+            .get("tag")
+            .is_some_and(|tag| tag.as_str().is_none_or(str::is_empty))
+    {
         return false;
     }
     let listen_keys = [
-        "listen", "listen_port", "bind_interface", "routing_mark", "reuse_addr", "netns",
-        "disable_tcp_keep_alive", "tcp_keep_alive", "tcp_keep_alive_interval", "tcp_fast_open",
-        "tcp_multi_path", "udp_fragment", "udp_timeout", "detour",
+        "listen",
+        "listen_port",
+        "bind_interface",
+        "routing_mark",
+        "reuse_addr",
+        "netns",
+        "disable_tcp_keep_alive",
+        "tcp_keep_alive",
+        "tcp_keep_alive_interval",
+        "tcp_fast_open",
+        "tcp_multi_path",
+        "udp_fragment",
+        "udp_timeout",
+        "detour",
     ];
     match kind {
         "api" => {
             let mut allowed = vec![
-                "type", "tag", "secret", "access_control_allow_origin",
-                "access_control_allow_private_network", "dashboard", "tls",
+                "type",
+                "tag",
+                "secret",
+                "access_control_allow_origin",
+                "access_control_allow_private_network",
+                "dashboard",
+                "tls",
             ];
             allowed.extend(listen_keys);
             has_only_keys(value, &allowed)
@@ -15470,7 +15593,8 @@ pub(super) fn valid_singbox_service(value: &Value, version: SingBoxVersion) -> b
         "resolved" => {
             let mut allowed = vec!["type", "tag"];
             allowed.extend(listen_keys);
-            has_only_keys(value, &allowed) && valid_singbox_service_listen_fields(value, version)
+            has_only_keys(value, &allowed)
+                && valid_singbox_service_listen_fields(value, version)
         }
         "ssm-api" => {
             let mut allowed = vec!["type", "tag", "servers", "cache_path", "tls"];
@@ -15480,17 +15604,24 @@ pub(super) fn valid_singbox_service(value: &Value, version: SingBoxVersion) -> b
                 && optional_string(value.get("cache_path"))
                 && value.get("servers").is_some_and(|servers| {
                     servers.as_object().is_some_and(|servers| {
-                        !servers.is_empty() && servers.iter().all(|(_, tag)| {
-                            tag.as_str().is_some_and(|tag| !tag.is_empty())
-                        })
+                        !servers.is_empty()
+                            && servers
+                                .iter()
+                                .all(|(_, tag)| tag.as_str().is_some_and(|tag| !tag.is_empty()))
                     })
                 })
                 && valid_singbox_service_tls(value, version)
         }
         "hysteria-realm" => {
             let mut allowed = vec![
-                "type", "tag", "tls", "idle_timeout", "keep_alive_period",
-                "stream_receive_window", "connection_receive_window", "max_concurrent_streams",
+                "type",
+                "tag",
+                "tls",
+                "idle_timeout",
+                "keep_alive_period",
+                "stream_receive_window",
+                "connection_receive_window",
+                "max_concurrent_streams",
                 "users",
             ];
             allowed.extend(listen_keys);
@@ -15501,44 +15632,87 @@ pub(super) fn valid_singbox_service(value: &Value, version: SingBoxVersion) -> b
                 && valid_singbox_service_users(value.get("users"))
         }
         "derp" => valid_singbox_derp_service(value, version),
-        "oom-killer" => has_only_keys(value, &[
-            "type", "tag", "memory_limit", "safety_margin", "min_interval", "max_interval",
-        ])
-            && ["memory_limit", "safety_margin"].iter().all(|key| value.get(*key).is_none_or(valid_singbox_memory_bytes))
-            && valid_nonnegative_go_duration(value.get("min_interval"))
-            && valid_nonnegative_go_duration(value.get("max_interval"))
-            && {
-                let min = value.get("min_interval")
-                    .and_then(|interval| singbox_go_duration_nanos(Some(interval)))
-                    .filter(|interval| *interval > 0.0)
-                    .unwrap_or(100_000_000.0);
-                let max = value.get("max_interval")
-                    .and_then(|interval| singbox_go_duration_nanos(Some(interval)))
-                    .filter(|interval| *interval > 0.0)
-                    .unwrap_or(10_000_000_000.0);
-                max >= min
-            },
+        "oom-killer" => {
+            has_only_keys(
+                value,
+                &[
+                    "type",
+                    "tag",
+                    "memory_limit",
+                    "safety_margin",
+                    "min_interval",
+                    "max_interval",
+                ],
+            ) && ["memory_limit", "safety_margin"]
+                .iter()
+                .all(|key| value.get(*key).is_none_or(valid_singbox_memory_bytes))
+                && valid_nonnegative_go_duration(value.get("min_interval"))
+                && valid_nonnegative_go_duration(value.get("max_interval"))
+                && {
+                    let min = value
+                        .get("min_interval")
+                        .and_then(|interval| singbox_go_duration_nanos(Some(interval)))
+                        .filter(|interval| *interval > 0.0)
+                        .unwrap_or(100_000_000.0);
+                    let max = value
+                        .get("max_interval")
+                        .and_then(|interval| singbox_go_duration_nanos(Some(interval)))
+                        .filter(|interval| *interval > 0.0)
+                        .unwrap_or(10_000_000_000.0);
+                    max >= min
+                }
+        }
         "usbip-server" => {
             let mut allowed = vec!["type", "tag", "provider", "devices"];
             allowed.extend(listen_keys);
             has_only_keys(value, &allowed)
                 && valid_singbox_service_listen_fields(value, version)
-                && value.get("provider").is_none_or(|provider| provider.is_null() || matches!(provider.as_str(), Some("default" | "dynamic")))
+                && value.get("provider").is_none_or(|provider| {
+                    provider.is_null()
+                        || matches!(provider.as_str(), Some("default" | "dynamic"))
+                })
                 && valid_singbox_usbip_devices(value.get("devices"))
-                && (value.get("provider").and_then(Value::as_str) != Some("dynamic") || value.get("devices").is_none())
+                && (value.get("provider").and_then(Value::as_str) != Some("dynamic")
+                    || value.get("devices").is_none())
         }
         "usbip-client" => {
             let allowed = [
-                "type", "tag", "server", "server_port", "devices", "detour", "bind_interface",
-                "protect_path", "netns", "inet4_bind_address", "inet6_bind_address",
-                "bind_address_no_port", "reuse_addr", "tcp_fast_open", "tcp_multi_path",
-                "disable_tcp_keep_alive", "udp_fragment", "connect_timeout", "tcp_keep_alive",
-                "tcp_keep_alive_interval", "fallback_delay", "routing_mark", "domain_resolver",
-                "network_strategy", "network_type", "fallback_network_type", "domain_strategy",
+                "type",
+                "tag",
+                "server",
+                "server_port",
+                "devices",
+                "detour",
+                "bind_interface",
+                "protect_path",
+                "netns",
+                "inet4_bind_address",
+                "inet6_bind_address",
+                "bind_address_no_port",
+                "reuse_addr",
+                "tcp_fast_open",
+                "tcp_multi_path",
+                "disable_tcp_keep_alive",
+                "udp_fragment",
+                "connect_timeout",
+                "tcp_keep_alive",
+                "tcp_keep_alive_interval",
+                "fallback_delay",
+                "routing_mark",
+                "domain_resolver",
+                "network_strategy",
+                "network_type",
+                "fallback_network_type",
+                "domain_strategy",
             ];
             has_only_keys(value, &allowed)
-                && value.get("server").and_then(Value::as_str).is_some_and(valid_singbox_server)
-                && value.get("server_port").is_none_or(|port| port.is_null() || port.as_u64().is_some_and(|port| port <= u16::MAX as u64))
+                && value
+                    .get("server")
+                    .and_then(Value::as_str)
+                    .is_some_and(valid_singbox_server)
+                && value.get("server_port").is_none_or(|port| {
+                    port.is_null() || port.as_u64().is_some_and(|port| port <= u16::MAX as u64)
+                })
                 && valid_singbox_dial_fields_for_version(value, version)
                 && valid_singbox_usbip_devices(value.get("devices"))
         }
