@@ -18040,6 +18040,17 @@ mod singbox_tls_schema_tests {
             }]
         });
         assert!(valid_singbox_dns_profile_references(&parameterized_detour, beta));
+        let parameterized_route = serde_json::json!({
+            "endpoints":[wireguard.clone()],
+            "route":{
+                "final":{"tag":"wg","peer":"peer-b"},
+                "rules":[{
+                    "action":"route",
+                    "outbound":{"tag":"wg","peer":"peer-a"}
+                }]
+            }
+        });
+        assert!(valid_singbox_dns_profile_references(&parameterized_route, beta));
 
         let missing_peer = serde_json::json!({
             "endpoints":[wireguard.clone()],
