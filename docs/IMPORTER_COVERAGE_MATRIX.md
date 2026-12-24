@@ -1,7 +1,7 @@
 # Importer protocol and field coverage matrix
 
 **Status:** Preliminary evidence matrix — review required  
-**Evidence date:** 2026-12-23  
+**Evidence date:** 2026-12-24  
 **Companion plan:** [IMPORTER_COVERAGE_PLAN.md](IMPORTER_COVERAGE_PLAN.md)  
 **Purpose:** Separate source-runtime capabilities, importer parser behavior, normalized-model preservation, and destination-core compatibility. This is not a blanket compatibility promise.
 
@@ -50,7 +50,7 @@ The matrix reflects current repository source inspection as of 2026-12-19. It is
 | Trojan | P | D | D | D | Xray v26.11.9 non-empty Trojan `flow` is rejected because its client builder removed Flow; the importer now enforces this. Mihomo v1.19.34 Trojan `ss-opts` fallback schema/cipher registry validation is implemented and maintainer-verified in M8; native Mihomo validation remains unverified. Other TLS/transport/mux extensions remain separately scoped. |
 | Shadowsocks | D | D | D | D | Xray now validates the v26.11.9 AEAD cipher aliases and three Shadowsocks 2022 methods before normalization; plugins and downstream adapter semantics remain separate. |
 | ShadowsocksR | D | — | — | D | Dedicated SSR URI parser. Mihomo v1.19.34 constructor registry validation is implemented in M11 (stream-only cipher set, exact protocol/obfs names, empty-password semantics, parameter fallback and typed UDP/null preservation); maintainer verification pending. Generic protocol support in another runtime is not inferred. |
-| Hysteria v1 / Xray Hysteria v2 transport | P | P | P | D | Share-link query normalization is partial. Xray supports only its version-2 `hysteria` outbound plus separate `network: hysteria` transport; version 1 is rejected. The split schema retains auth, UDP idle timeout and typed masquerade data. The five-protocol schema batch is maintainer-verified by focused regression, formatting, full workspace all-target/all-feature tests and warning-denied Clippy. |
+| Hysteria v1 / Xray Hysteria v2 transport | P | D | P | D | Share-link query normalization is partial. Xray supports only its version-2 `hysteria` outbound plus separate `network: hysteria` transport; version 1 is rejected. The split schema retains auth, UDP idle timeout and typed masquerade data. The five-protocol schema batch is maintainer-verified by focused regression, formatting, full workspace all-target/all-feature tests and warning-denied Clippy. |
 | Hysteria2 | P | D | ? | D | Share-link common URI path. Xray's official outbound list documents Hysteria (version 2), not a separate Hysteria2 protocol name; importer parser accepts the spelling but native-schema validity is unverified. Mihomo parser now validates selected obfs/BBR, Gecko packet-size, port-hop interval and QUIC receive-window fields; maintainer verification pending. |
 | TUIC | P | D | — | D | Share-link common URI path; Xray parser explicitly rejects TUIC. |
 | AnyTLS | P | D | — | D | Share-link common URI path; Xray parser explicitly rejects AnyTLS. Mihomo v1.19.34 M7 field/constructor audit passed maintainer-reported focused, workspace, formatting and warning-denied Clippy checks; native Mihomo validation remains unverified. |
@@ -948,7 +948,7 @@ The outbound inventory below is derived from the exact pinned include/registry.g
 |---|---|---|---|
 | direct, block, bridge | Registered | Registered | Graph/system behavior; preserve in profile data, validate strict options, never flatten to a proxy node. Direct has common dialer options and rejects removed destination overrides; bridge has interface/bridge/table/rule fields; block uses empty StubOptions. |
 | selector, urltest | Registered | Registered | Outbound groups, not standalone nodes. Validate nonempty unique member lists, references and selector default; URL-test duration/tolerance and constructor interval/idle-timeout relation. |
-| socks, http, shadowsocks, snell, vmess, trojan, ssh, shadowtls, vless, anytls | Registered | Registered | Standalone proxy-node candidates; VLESS/VMess/Trojan/Shadowsocks are covered by SB-3.2, and Snell/SSH/SOCKS/HTTP/ShadowTLS/AnyTLS by SB-3.3. Hysteria/Hysteria2/TUIC remain SB-3.4. |
+| socks, http, shadowsocks, snell, vmess, trojan, ssh, shadowtls, vless, anytls | Registered | Registered | Standalone proxy-node candidates; VLESS/VMess/Trojan/Shadowsocks are covered by SB-3.2, and Snell/SSH/SOCKS/HTTP/ShadowTLS/AnyTLS by SB-3.3. Hysteria/Hysteria2/TUIC schemas are implemented and source/diff-audited in SB-3.4. |
 | naive | Registered through real or !with_naive_outbound stub | Same | Strict stable/beta schema is implemented in SB-3.3. TLS/QUIC and option validation are separate from whether the binary was built with with_naive_outbound; the stub does not imply runtime availability. |
 | hysteria, hysteria2, tuic | Registered through real or !with_quic stub | Same | Schema remains registered in both builds; runtime availability depends on with_quic. |
 | tor | Registered | Registered | Local Tor process/service outbound; no standalone ProxyNode mapping. Preserve profile data and skip with a precise reason. |
@@ -961,7 +961,7 @@ The outbound inventory below is derived from the exact pinned include/registry.g
 
 Primary upstream references: [v1.14.11 outbound registry](https://github.com/SagerNet/sing-box/blob/v1.14.11/include/registry.go), [v1.15.0-beta.5 outbound registry](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/include/registry.go), [stable QUIC registration](https://github.com/SagerNet/sing-box/blob/v1.14.11/include/quic.go), [stable QUIC stubs](https://github.com/SagerNet/sing-box/blob/v1.14.11/include/quic_stub.go), [Naive real registration](https://github.com/SagerNet/sing-box/blob/v1.14.11/include/naive_outbound.go), [Naive stub registration](https://github.com/SagerNet/sing-box/blob/v1.14.11/include/naive_outbound_stub.go), [beta Tailcat registration](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/include/tailscale.go), [beta Tailcat stub](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/include/tailscale_stub.go), [common outbound option structs](https://github.com/SagerNet/sing-box/blob/v1.14.11/option/outbound.go), [group option structs](https://github.com/SagerNet/sing-box/blob/v1.14.11/option/group.go), [selector constructor](https://github.com/SagerNet/sing-box/blob/v1.14.11/protocol/group/selector.go), [URL-test constructor](https://github.com/SagerNet/sing-box/blob/v1.14.11/protocol/group/urltest.go), [Tor option struct](https://github.com/SagerNet/sing-box/blob/v1.14.11/option/tor.go), and [direct option struct](https://github.com/SagerNet/sing-box/blob/v1.14.11/option/direct.go).
 
-This is a registry disposition baseline, not a claim that every standalone protocol is fully maintainer-verified. SB-3.1 through SB-3.3 have implementation and static source/diff audits; Hysteria/Hysteria2/TUIC schemas and final cross-protocol closure remain SB-3.4/SB-3.5, and maintainer Rust verification is pending.
+This is a registry disposition baseline, not a claim that every standalone protocol is fully maintainer-verified. SB-3.1 through SB-3.3 have implementation and static source/diff audits; Hysteria/Hysteria2/TUIC schemas are implemented and source/diff-audited in SB-3.4; SB-3.5 cross-protocol closure and maintainer Rust verification remain pending.
 
 
 ### SB-3.1 implementation notes — source/diff audit complete, maintainer verification pending
@@ -1010,3 +1010,15 @@ Implementation commits: 7f1960e (core outbound schemas), 049d146 / 69dcd91 / 184
 The schemas are applied to standalone parsing and profile-level outbound entries. Positive/negative synthetic tests cover all seven protocols, profile enforcement, field conflicts, constructor restrictions and stable/beta gates. Source evidence includes the tagged option structs and constructors: option/snell.go + protocol/snell/outbound.go; option/ssh.go + protocol/ssh/outbound.go; option/simple.go + SOCKS/HTTP outbound constructors; option/shadowtls.go + protocol/shadowtls/outbound.go; option/anytls.go + protocol/anytls/outbound.go and the pinned anytls/sing-anytls v0.0.11 client/session implementation; option/naive.go + protocol/naive/outbound.go; option/http.go for beta HTTP transport options; and include/naive_outbound.go / include/naive_outbound_stub.go for build-tag availability.
 
 Implementation commits: 201edc8, 55747c4, b8030cb, 0eea41a, b762c8e, fd0f97e, ec8a917, 3263af8, 6aa1a10 and b031241. Static source/diff audit is complete; maintainer formatting, focused 1.14/1.15 feature tests, full workspace tests and warning-denied Clippy remain pending. Next: SB-3.4 Hysteria, Hysteria2 and TUIC.
+
+
+### SB-3.4 QUIC outbound field audit (2026-12-24)
+
+- **Hysteria:** `up`/`down` byte-rate values take precedence over `up_mbps`/`down_mbps` fallback values, so both forms may coexist. At least one effective positive rate per direction is required. Legacy deprecated receive-window/MTU fields are accepted only at their inert zero/false values; use the shared QUIC fields instead.
+- **Hysteria2:** covers `server_ports`/hopping, bandwidth, Salamander and Gecko obfuscation, BBR profile, Chrome-parrot toggle, QUIC fields, and 1.14+ Realm rendezvous configuration. Realm references to named HTTP clients are resolved against root `http_clients`; inline HTTP-client objects remain supported.
+- **TUIC:** validates UUID, password, congestion-control and UDP relay enums, `udp_over_stream` conflicts, heartbeat/network fields, TLS and QUIC fields.
+- The three protocols are registered by the real QUIC build and by typed `!with_quic` stubs in both pinned tags. Import schema acceptance is independent of whether a particular binary was built with QUIC; no runtime availability is inferred.
+- Port hopping ranges conflict with a nonzero `server_port`. Valid hop durations are retained when no port range is configured because the upstream option/constructor path accepts the inactive value.
+- Regression fixtures cover valid/invalid fields, both version tracks, profile-level validation, Realm HTTP-client reference resolution, and the upstream Hysteria rate precedence.
+
+SB-3.4 is source/diff-audited. The maintainer has not yet run the local Rust verification for the complete SB-3 phase; native sing-box binary validation remains a separate SB-7 task.
