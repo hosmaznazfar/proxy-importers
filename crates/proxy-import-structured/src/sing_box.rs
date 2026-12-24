@@ -8774,22 +8774,22 @@ fn valid_singbox_hysteria_speed(bytes: Option<&Value>, mbps: Option<&Value>) -> 
     let mbps = match mbps {
         None | Some(Value::Null) => 0,
         Some(value) => {
-            let Some(mbps) = value.as_i64().filter(|mbps| *mbps >= 0) else {
+            let Some(mbps) = value.as_i64() else {
                 return false;
             };
-            if mbps > i64::MAX / 125_000 {
-                return false;
-            }
-            mbps as u64
+            mbps
         }
     };
-    // sing-box's constructor prefers the byte-rate field when it is
-    // positive and falls back to the Mbps field otherwise. Both may be
-    // present in real configurations (including the official example).
+    // sing-box's constructor prefers a positive byte-rate value and only
+    // consults the Mbps field when the byte-rate is zero. Keep the ignored
+    // legacy Mbps value type-checked without applying its range constraints.
     let speed = if bytes_per_second > 0 {
         bytes_per_second
     } else {
-        mbps.saturating_mul(125_000)
+        if mbps < 0 || mbps > i64::MAX / 125_000 {
+            return false;
+        }
+        (mbps as u64).saturating_mul(125_000)
     };
     speed >= 16_384
 }
@@ -17277,6 +17277,12 @@ mod singbox_tls_schema_tests {
         });
         assert!(valid_singbox_quic_proxy_outbound(&hysteria_both_rate_forms, v14));
         assert!(parse_singbox_with_version(&hysteria_both_rate_forms, v14).is_some());
+        let hysteria_byte_rate_precedence = serde_json::json!({
+            "type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,
+            "up":"2MBps","up_mbps":-1,"down":"1Mbps","down_mbps":-1,
+            "tls":{"enabled":true}
+        });
+        assert!(valid_singbox_quic_proxy_outbound(&hysteria_byte_rate_precedence, v14));
         let hysteria_both_auth_forms = serde_json::json!({
             "type":"hysteria","server":"hysteria.fixture.invalid","server_port":443,
             "up_mbps":1,"down_mbps":1,"auth":"c2VjcmV0","auth_str":"preferred-auth",
