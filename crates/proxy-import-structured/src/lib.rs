@@ -5291,6 +5291,290 @@ mod tests {
         ));
     }
 
+    #[cfg(feature = "sing-box-1-15")]
+    #[test]
+    fn singbox_masque_client_schema_validates_http_versions_tls_and_connect_ip() {
+        let version = SingBoxVersion::V1_15_0Beta4;
+        let base = serde_json::json!({
+            "type": "masque-client",
+            "server": "masque.fixture.invalid",
+            "server_port": 443,
+            "version": 3,
+            "protocol": "connect-ip",
+            "path": "/.well-known/masque/ip/{target}/{ipproto}/",
+            "headers": {"User-Agent": "proxy-importers-test"},
+            "http2_connect_mode": "extended",
+            "tls": {"enabled": true},
+            "address": ["10.8.0.2/32", "fd08::2/128"],
+            "advertise_routes": ["198.51.100.0/24"],
+            "idle_timeout": "30s",
+            "keep_alive_period": "15s",
+            "stream_receive_window": "1mb",
+            "connection_receive_window": "4mb",
+            "max_concurrent_streams": 128,
+            "initial_packet_size": 1350,
+            "disable_path_mtu_discovery": true,
+            "connection_rotation_interval": "30m",
+            "udp_mapping": "endpoint_independent",
+            "udp_filtering": "address_dependent",
+            "udp_nat_max": 64,
+            "mtu": 1280
+        });
+        assert!(sing_box::valid_singbox_masque_client_endpoint(&base, version));
+        assert!(!sing_box::valid_singbox_masque_client_endpoint(
+            &base,
+            SingBoxVersion::V1_14_10
+        ));
+
+        let http1 = serde_json::json!({
+            "type": "masque-client",
+            "server": "masque.fixture.invalid",
+            "server_port": 443,
+            "version": 1,
+            "protocol": "connect-ip"
+        });
+        assert!(sing_box::valid_singbox_masque_client_endpoint(&http1, version));
+
+        let http2 = serde_json::json!({
+            "type": "masque-client",
+            "server": "masque.fixture.invalid",
+            "server_port": 443,
+            "version": 2,
+            "http2_connect_mode": "plain",
+            "idle_timeout": "30s",
+            "keep_alive_period": "15s",
+            "stream_receive_window": 1048576,
+            "max_concurrent_streams": 64
+        });
+        assert!(sing_box::valid_singbox_masque_client_endpoint(&http2, version));
+
+        let mut no_tls = base.clone();
+        no_tls.as_object_mut().unwrap().remove("tls");
+        assert!(!sing_box::valid_singbox_masque_client_endpoint(
+            &no_tls,
+            version
+        ));
+        let mut invalid_protocol = base.clone();
+        invalid_protocol["protocol"] = serde_json::json!("connect ip");
+        assert!(!sing_box::valid_singbox_masque_client_endpoint(
+            &invalid_protocol,
+            version
+        ));
+        let mut invalid_path = base.clone();
+        invalid_path["path"] = serde_json::json!("masque/{target}");
+        assert!(!sing_box::valid_singbox_masque_client_endpoint(
+            &invalid_path,
+            version
+        ));
+        let mut invalid_template = base.clone();
+        invalid_template["path"] = serde_json::json!("/{+target}");
+        assert!(!sing_box::valid_singbox_masque_client_endpoint(
+            &invalid_template,
+            version
+        ));
+        let mut invalid_header = base.clone();
+        invalid_header["headers"] = serde_json::json!({"Bad Header": "value"});
+        assert!(!sing_box::valid_singbox_masque_client_endpoint(
+            &invalid_header,
+            version
+        ));
+        let mut injected_header = base.clone();
+        injected_header["headers"] = serde_json::json!({"X-Test": "safe\r\nInjected: true"});
+        assert!(!sing_box::valid_singbox_masque_client_endpoint(
+            &injected_header,
+            version
+        ));
+        let mut invalid_version = base.clone();
+        invalid_version["version"] = serde_json::json!(4);
+        assert!(!sing_box::valid_singbox_masque_client_endpoint(
+            &invalid_version,
+            version
+        ));
+        let mut wrong_version_fields = http2.clone();
+        wrong_version_fields["initial_packet_size"] = serde_json::json!(1350);
+        assert!(!sing_box::valid_singbox_masque_client_endpoint(
+            &wrong_version_fields,
+            version
+        ));
+        let mut invalid_address = base.clone();
+        invalid_address["address"] = serde_json::json!(["not-a-prefix"]);
+        assert!(!sing_box::valid_singbox_masque_client_endpoint(
+            &invalid_address,
+            version
+        ));
+        let mut unknown = base.clone();
+        unknown["cloudflare_private_key"] = serde_json::json!("not-supported-by-standard-masque");
+        assert!(!sing_box::valid_singbox_masque_client_endpoint(
+            &unknown,
+            version
+        ));
+    }
+
+    #[cfg(feature = "sing-box-1-15")]
+    #[test]
+    fn singbox_masque_server_schema_validates_tls_pools_and_user_route_authorization() {
+        let version = SingBoxVersion::V1_15_0Beta4;
+        let base = serde_json::json!({
+            "type": "masque-server",
+            "listen": "127.0.0.1",
+            "listen_port": 8443,
+            "version": [1, 2, 3],
+            "tls": {
+                "enabled": true,
+                "certificate": ["synthetic-server-cert"],
+                "key": ["synthetic-server-key"]
+            },
+            "path": "/.well-known/masque/ip/{target}/{ipproto}/",
+            "address": ["10.8.0.1/24", "fd08::1/64"],
+            "users": [
+                {
+                    "username": "alice",
+                    "password": "synthetic-alice-password",
+                    "address": ["10.8.0.2/32"],
+                    "allowed_routes": ["198.51.100.0/24"]
+                },
+                {
+                    "username": "bob",
+                    "password": "synthetic-bob-password",
+                    "address": ["10.8.0.3/32"],
+                    "allowed_routes": ["203.0.113.0/24"]
+                }
+            ],
+            "advertise_routes": ["0.0.0.0/0", "::/0"],
+            "idle_timeout": "30s",
+            "keep_alive_period": "15s",
+            "stream_receive_window": "1mb",
+            "connection_receive_window": "4mb",
+            "max_concurrent_streams": 128,
+            "initial_packet_size": 1350,
+            "disable_path_mtu_discovery": true,
+            "udp_mapping": "endpoint_independent",
+            "udp_filtering": "address_dependent",
+            "udp_nat_max": 64,
+            "mtu": 1280
+        });
+        assert!(sing_box::valid_singbox_masque_server_endpoint(&base, version));
+        assert!(!sing_box::valid_singbox_masque_server_endpoint(
+            &base,
+            SingBoxVersion::V1_14_10
+        ));
+
+        let http2 = serde_json::json!({
+            "type": "masque-server",
+            "version": [1, 2],
+            "address": ["10.8.0.1/24"],
+            "idle_timeout": "30s",
+            "keep_alive_period": "15s",
+            "stream_receive_window": 1048576,
+            "max_concurrent_streams": 64
+        });
+        assert!(sing_box::valid_singbox_masque_server_endpoint(&http2, version));
+
+        let mut missing_tls = base.clone();
+        missing_tls.as_object_mut().unwrap().remove("tls");
+        assert!(!sing_box::valid_singbox_masque_server_endpoint(
+            &missing_tls,
+            version
+        ));
+        let mut invalid_version = base.clone();
+        invalid_version["version"] = serde_json::json!([1, 4]);
+        assert!(!sing_box::valid_singbox_masque_server_endpoint(
+            &invalid_version,
+            version
+        ));
+        let mut http1_with_http2_fields = http2.clone();
+        http1_with_http2_fields["version"] = serde_json::json!([1]);
+        assert!(!sing_box::valid_singbox_masque_server_endpoint(
+            &http1_with_http2_fields,
+            version
+        ));
+        let mut http2_with_quic_fields = http2.clone();
+        http2_with_quic_fields["initial_packet_size"] = serde_json::json!(1350);
+        assert!(!sing_box::valid_singbox_masque_server_endpoint(
+            &http2_with_quic_fields,
+            version
+        ));
+        let mut missing_address = base.clone();
+        missing_address.as_object_mut().unwrap().remove("address");
+        assert!(!sing_box::valid_singbox_masque_server_endpoint(
+            &missing_address,
+            version
+        ));
+        let mut duplicate_family = base.clone();
+        duplicate_family["address"] = serde_json::json!(["10.8.0.1/24", "10.9.0.1/24"]);
+        assert!(!sing_box::valid_singbox_masque_server_endpoint(
+            &duplicate_family,
+            version
+        ));
+        let mut no_usable_pool = base.clone();
+        no_usable_pool["address"] = serde_json::json!(["10.8.0.1/32"]);
+        assert!(!sing_box::valid_singbox_masque_server_endpoint(
+            &no_usable_pool,
+            version
+        ));
+        let mut noncanonical_user_pool = base.clone();
+        noncanonical_user_pool["users"][0]["address"] = serde_json::json!(["10.8.0.2/24"]);
+        assert!(!sing_box::valid_singbox_masque_server_endpoint(
+            &noncanonical_user_pool,
+            version
+        ));
+        let mut out_of_pool = base.clone();
+        out_of_pool["users"][0]["address"] = serde_json::json!(["10.9.0.2/32"]);
+        assert!(!sing_box::valid_singbox_masque_server_endpoint(
+            &out_of_pool,
+            version
+        ));
+        let mut overlapping_user_pools = base.clone();
+        overlapping_user_pools["users"][1]["address"] = serde_json::json!(["10.8.0.2/32"]);
+        assert!(!sing_box::valid_singbox_masque_server_endpoint(
+            &overlapping_user_pools,
+            version
+        ));
+        let mut route_inside_pool = base.clone();
+        route_inside_pool["users"][0]["allowed_routes"] = serde_json::json!(["10.8.0.0/24"]);
+        assert!(!sing_box::valid_singbox_masque_server_endpoint(
+            &route_inside_pool,
+            version
+        ));
+        let mut overlapping_routes = base.clone();
+        overlapping_routes["users"][1]["allowed_routes"] =
+            serde_json::json!(["198.51.100.128/25"]);
+        assert!(!sing_box::valid_singbox_masque_server_endpoint(
+            &overlapping_routes,
+            version
+        ));
+        let mut invalid_route = base.clone();
+        invalid_route["users"][0]["allowed_routes"] =
+            serde_json::json!(["198.51.100.1/24"]);
+        assert!(!sing_box::valid_singbox_masque_server_endpoint(
+            &invalid_route,
+            version
+        ));
+        let mut invalid_path = base.clone();
+        invalid_path["path"] = serde_json::json!("/{+target}");
+        assert!(!sing_box::valid_singbox_masque_server_endpoint(
+            &invalid_path,
+            version
+        ));
+        let mut unknown = base.clone();
+        unknown["profile"] = serde_json::json!("cloudflare");
+        assert!(!sing_box::valid_singbox_masque_server_endpoint(
+            &unknown,
+            version
+        ));
+
+        let mut duplicate_user = base.clone();
+        let same_user = duplicate_user["users"][0].clone();
+        duplicate_user["users"]
+            .as_array_mut()
+            .unwrap()
+            .push(same_user);
+        assert!(sing_box::valid_singbox_masque_server_endpoint(
+            &duplicate_user,
+            version
+        ));
+    }
+
     #[cfg(all(feature = "sing-box-1-14", feature = "sing-box-1-15"))]
     #[test]
     fn singbox_bind_address_schema_is_versioned() {
