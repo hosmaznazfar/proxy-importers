@@ -18478,6 +18478,21 @@ mod singbox_tls_schema_tests {
             &remote_download_detour,
             v14
         ));
+        let beta_remote_download_detour = serde_json::json!({
+            "outbounds":[{"type":"direct","tag":"proxy"}],
+            "route":{"rule_set":[{
+                "type":"remote","tag":"remote","url":"https://rules.example/rules.json",
+                "download_detour":{"tag":"proxy"}
+            }]}
+        });
+        assert!(valid_singbox_dns_profile_references(
+            &beta_remote_download_detour,
+            v15
+        ));
+        assert!(!valid_singbox_dns_profile_references(
+            &beta_remote_download_detour,
+            v14
+        ));
         let missing_download_detour = serde_json::json!({
             "route":{"rule_set":[{
                 "type":"remote","tag":"remote","url":"https://rules.example/rules.json",
@@ -18634,6 +18649,18 @@ mod singbox_tls_schema_tests {
             "type":"remote","tag":"remote-json","url":"https://rules.example/rules.json"
         });
         assert!(valid_singbox_rule_set(&remote_json, v14));
+        let stable_download_detour = serde_json::json!({
+            "type":"remote","tag":"stable-detour",
+            "url":"https://rules.example/rules.json","download_detour":"direct"
+        });
+        assert!(valid_singbox_rule_set(&stable_download_detour, v14));
+        assert!(!valid_singbox_rule_set(&stable_download_detour, v15));
+        let beta_download_detour = serde_json::json!({
+            "type":"remote","tag":"beta-detour",
+            "url":"https://rules.example/rules.json","download_detour":{"tag":"direct"}
+        });
+        assert!(!valid_singbox_rule_set(&beta_download_detour, v14));
+        assert!(valid_singbox_rule_set(&beta_download_detour, v15));
         assert!(valid_singbox_rule_set(
             &serde_json::json!({
                 "type":"remote","tag":["one","two"],
