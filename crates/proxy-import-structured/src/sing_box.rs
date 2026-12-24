@@ -12256,6 +12256,73 @@ fn valid_singbox_http_client_options(value: Option<&Value>, version: SingBoxVers
     }
 }
 
+fn valid_singbox_http_client_reference(
+    value: Option<&Value>,
+    version: SingBoxVersion,
+    http_client_tags: &std::collections::HashSet<String>,
+    network_namespace_tags: &std::collections::HashSet<String>,
+    dns_server_tags: &std::collections::HashSet<String>,
+    outbound_reference_tags: &std::collections::HashSet<String>,
+    endpoints: &[Value],
+    allow_object_tag: bool,
+) -> bool {
+    let Some(value) = value.filter(|value| !value.is_null()) else {
+        return true;
+    };
+    match value {
+        Value::String(tag) => !tag.is_empty() && http_client_tags.contains(tag),
+        Value::Object(object) => {
+            if let Some(tag_value) = object.get("tag") {
+                let Some(tag) = tag_value.as_str() else {
+                    return false;
+                };
+                if !tag.is_empty() {
+                    return allow_object_tag && http_client_tags.contains(tag);
+                }
+                if !allow_object_tag {
+                    return false;
+                }
+            }
+            if let Some(detour) = object.get("detour") {
+                if singbox_outbound_reference_resolved_tag(
+                    detour,
+                    version,
+                    outbound_reference_tags,
+                    endpoints,
+                )
+                .is_none()
+                {
+                    return false;
+                }
+                let Some(tag) = singbox_outbound_reference_tag(detour, version) else {
+                    return false;
+                };
+                if !tag.is_empty() && !outbound_reference_tags.contains(tag) {
+                    return false;
+                }
+            }
+            if let Some(netns) = object.get("netns").and_then(Value::as_str)
+                && !netns.is_empty()
+                && !network_namespace_tags.contains(netns)
+            {
+                return false;
+            }
+            if let Some(resolver) = object.get("domain_resolver")
+                && !resolver.is_null()
+            {
+                let Some(server) = singbox_domain_resolver_server(resolver) else {
+                    return false;
+                };
+                if !server.is_empty() && !dns_server_tags.contains(server) {
+                    return false;
+                }
+            }
+            true
+        }
+        _ => false,
+    }
+}
+
 fn valid_singbox_http_client_tls(
     engine: Option<&str>,
     value: Option<&Value>,
