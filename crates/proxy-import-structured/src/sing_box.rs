@@ -17946,6 +17946,23 @@ mod singbox_tls_schema_tests {
             v14
         ));
 
+        let mixed_derp_http_client_reference = serde_json::json!({
+            "http_clients":[{"tag":"derp-client","engine":"go"}],
+            "outbounds":[{"type":"direct","tag":"direct-out"}],
+            "services":[{
+                "type":"derp","tag":"derp-service",
+                "verify_client_url":{
+                    "url":"https://verify.fixture.invalid/",
+                    "tag":"derp-client",
+                    "detour":"direct-out"
+                }
+            }]
+        });
+        assert!(!valid_singbox_dns_profile_references(
+            &mixed_derp_http_client_reference,
+            v14
+        ));
+
         let missing_route_dns_server = serde_json::json!({
             "dns":{"servers":[{"type":"local","tag":"local-dns"}]},
             "route":{"default_domain_resolver":"missing-dns"}
