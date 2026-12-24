@@ -18746,6 +18746,30 @@ mod singbox_tls_schema_tests {
         });
         assert!(valid_singbox_rule_set(&remote_http_client_day_durations, v14));
         assert!(valid_singbox_rule_set(&remote_http_client_day_durations, v15));
+        assert!(valid_singbox_rule_set(
+            &serde_json::json!({
+                "type":"remote","tag":"remote-memory-window",
+                "url":"https://rules.example/rules.json",
+                "http_client":{"engine":"go","stream_receive_window":"2 KB"}
+            }),
+            v14
+        ));
+        assert!(!valid_singbox_rule_set(
+            &serde_json::json!({
+                "type":"remote","tag":"remote-invalid-window",
+                "url":"https://rules.example/rules.json",
+                "http_client":{"engine":"go","stream_receive_window":"2 KiB"}
+            }),
+            v14
+        ));
+        assert!(!valid_singbox_rule_set(
+            &serde_json::json!({
+                "type":"remote","tag":"remote-invalid-window",
+                "url":"https://rules.example/rules.json",
+                "http_client":{"engine":"go","stream_receive_window":"not-bytes"}
+            }),
+            v14
+        ));
         let remote_http_client_day_tls = serde_json::json!({
             "type":"remote","tag":"remote-day-tls",
             "url":"https://rules.example/rules.json",
