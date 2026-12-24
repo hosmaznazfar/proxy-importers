@@ -8741,8 +8741,6 @@ fn valid_singbox_hysteria_outbound(value: &Value, version: SingBoxVersion) -> bo
         }
         _ => None,
     };
-    let auth_string = value.get("auth_str").and_then(Value::as_str).unwrap_or("");
-    let auth_is_nonempty = auth.as_ref().is_some_and(|auth| !auth.is_empty());
     let mut fields = vec![
         "type",
         "tag",
