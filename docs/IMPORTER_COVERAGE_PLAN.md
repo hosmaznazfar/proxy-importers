@@ -140,7 +140,7 @@ For every sub-phase: add positive and negative fixtures for both applicable trac
 - [x] Source/diff audit reviewed strict allowed-key sets, dispatch conditions, version gates, nested TLS/EAP-TLS handling, `Listable` scalar/array acceptance, independent inline/path precedence, user-pool reuse and all fixture call sites. Endpoint references and detour graph resolution are closed in SB-4.6.
 - [ ] Maintainer-local focused beta5 tests, formatting, workspace all-target/all-feature tests and warning-denied Clippy.
 
-**SB-4.4 disposition:** implementation and source/diff audit complete; maintainer-local verification pending.
+**SB-4.4 disposition:** implementation, source/diff audit and maintainer verification complete (2026-12-24).
 
 ### SB-4.5 MASQUE client/server implementation and source audit (2026-12-24)
 
@@ -156,7 +156,7 @@ For every sub-phase: add positive and negative fixtures for both applicable trac
 - [x] Source/diff audit reviewed root and nested allowed-key sets, feature-track dispatch, HTTP2/QUIC version gates, TLS and fallback cross-fields, URI-template expansion constraints, IP pool arithmetic, exact `buildAllowedRoutes` duplicate/overlap semantics, and fixture preservation. No network, TLS handshake, certificate read, auth exchange, listener, TUN interface, route or host mutation is performed during import.
 - [ ] Maintainer-local focused beta5 tests, formatting, workspace all-target/all-feature tests and warning-denied Clippy.
 
-**SB-4.5 disposition:** implementation and source/diff audit complete; maintainer-local verification pending. The SB-4.6 endpoint-reference graph and regression closure is now implemented and source/diff-audited; the consolidated maintainer verification checkpoint covers SB-4.4–4.6.
+**SB-4.5 disposition:** implementation, source/diff audit and maintainer verification complete (2026-12-24). SB-4.6 endpoint-reference graph and regression closure is implemented, source/diff-audited and maintainer-verified.
 
 
 ### SB-4.6 endpoint graph and regression closure (2026-12-24)
@@ -172,7 +172,7 @@ For every sub-phase: add positive and negative fixtures for both applicable trac
 - [x] Source/diff audit reviewed every endpoint detour/reference call site, graph construction, version gate, certificate-provider tag namespace, DNS and route reference path, duplicate-tag behavior and all new regression fixtures. Upstream evidence is pinned to SagerNet/sing-box v1.14.11 and v1.15.0-beta.5; beta5 remains prerelease, not stable or LTS.
 - [ ] Maintainer-local focused stable/beta endpoint tests, cargo fmt --all -- --check, workspace all-target/all-feature tests and warning-denied Clippy.
 
-**SB-4.6 disposition:** implementation and source/diff audit complete; maintainer-local verification pending. SB-4 is implementation-complete and ready for the consolidated maintainer verification checkpoint; native sing-box binary validation remains SB-7.
+**SB-4.6 disposition:** implementation, source/diff audit and maintainer verification complete (2026-12-24). SB-4 is closed; native sing-box binary validation remains SB-7.
 
 
 
