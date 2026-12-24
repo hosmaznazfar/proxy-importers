@@ -6444,6 +6444,15 @@ fn valid_singbox_route_options_action_fields(value: &Value, version: SingBoxVers
                 "wrong-timestamp",
             ],
         )
+        // Upstream tlsspoof.ParseOptions rejects a method without a spoof SNI.
+        && (value
+            .get("tls_spoof_method")
+            .and_then(Value::as_str)
+            .is_none_or(str::is_empty)
+            || value
+                .get("tls_spoof")
+                .and_then(Value::as_str)
+                .is_some_and(|spoof| !spoof.is_empty()))
         && !(fragment_enabled && record_fragment_enabled)
 }
 
@@ -18770,6 +18779,46 @@ mod singbox_tls_schema_tests {
             &serde_json::json!({"rules":[beta_protocol]}),
             v15
         ));
+
+        for version in [v14, v15] {
+            let valid_spoof = serde_json::json!({
+                "domain":"example.org",
+                "action":"route-options",
+                "tls_spoof":"spoof.fixture.invalid",
+                "tls_spoof_method":"wrong-checksum"
+            });
+            assert!(valid_singbox_route_options(
+                &serde_json::json!({"rules":[valid_spoof]}),
+                version
+            ));
+
+            for invalid_spoof in [
+                serde_json::json!({
+                    "domain":"example.org",
+                    "action":"route-options",
+                    "tls_spoof_method":"wrong-checksum"
+                }),
+                serde_json::json!({
+                    "domain":"example.org",
+                    "action":"route",
+                    "outbound":"proxy",
+                    "tls_spoof_method":"wrong-checksum"
+                }),
+                serde_json::json!({
+                    "domain":"example.org",
+                    "action":"bypass",
+                    "tls_spoof_method":"wrong-checksum"
+                }),
+            ] {
+                assert!(
+                    !valid_singbox_route_options(
+                        &serde_json::json!({"rules":[invalid_spoof]}),
+                        version
+                    ),
+                    "tls_spoof_method without tls_spoof accepted for {version:?}: {invalid_spoof}"
+                );
+            }
+        }
 
         for invalid in [
             serde_json::json!({"domain":"example.org","action":"unknown"}),
