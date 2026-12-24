@@ -3684,7 +3684,7 @@ pub(super) fn valid_singbox_sstp_server_endpoint(
         && tls_enabled
         && valid_singbox_inbound_tls_container(tls, version)
         && ((tls_has_certificate && tls_has_key) || tls_has_provider || tls_has_acme)
-        && !(tls_has_certificate != tls_has_key)
+        && tls_has_certificate == tls_has_key
         && users_valid
         && value.get("eap_tls").is_none_or(|options| {
             options.is_null()
@@ -3746,13 +3746,14 @@ fn valid_singbox_masque_uri_literal(value: &str) -> bool {
     let mut index = 0;
     while index < bytes.len() {
         let character = bytes[index];
-        if character == b'%' {
-            if index + 2 >= bytes.len()
+        if character == b'%'
+            && (index + 2 >= bytes.len()
                 || !bytes[index + 1].is_ascii_hexdigit()
-                || !bytes[index + 2].is_ascii_hexdigit()
-            {
-                return false;
-            }
+                || !bytes[index + 2].is_ascii_hexdigit())
+        {
+            return false;
+        }
+        if character == b'%' {
             index += 3;
             continue;
         }
@@ -3840,12 +3841,10 @@ fn valid_singbox_masque_path(value: Option<&Value>) -> bool {
         {
             return false;
         }
-        if !in_query {
-            if literal.contains('?') || operator != 0 {
-                in_query = true;
-            } else if variables.len() != 1 {
-                return false;
-            }
+        if !in_query && (literal.contains('?') || operator != 0) {
+            in_query = true;
+        } else if !in_query && variables.len() != 1 {
+            return false;
         }
         if in_query && operator == 0 {
             let query_key = literal
@@ -4436,7 +4435,7 @@ pub(super) fn valid_singbox_masque_server_endpoint(
         && valid_singbox_inbound_tls_container(tls, version)
         && (!tls_enabled
             || (((tls_has_certificate && tls_has_key) || tls_has_provider || tls_has_acme)
-                && !(tls_has_certificate != tls_has_key)))
+                && tls_has_certificate == tls_has_key))
         && valid_singbox_masque_common(value)
 }
 
