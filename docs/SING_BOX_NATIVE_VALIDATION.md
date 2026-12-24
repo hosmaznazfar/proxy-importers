@@ -502,7 +502,7 @@ A successful native `check` validates configuration decoding/construction only. 
 
 ## Route root and action differential fixtures (both pinned versions)
 
-These fixtures cover upstream Go decoding/constructor constraints that complement the Rust route schema tests. Run each negative fixture with the exact stable v1.14.11 binary and prerelease v1.15.0-beta.5 binary; each command is expected to fail.
+These fixtures cover upstream Go decoding/constructor constraints that complement the Rust route schema tests. The route-root object-reference fixtures fail with stable v1.14.11 and pass with prerelease v1.15.0-beta.5. The TLS spoof dependency fixture fails on both.
 
 /tmp/sing-box-route-final-object-negative.json:
 
@@ -531,6 +531,19 @@ These fixtures cover upstream Go decoding/constructor constraints that complemen
 }
 ```
 
+/tmp/sing-box-route-root-beta-object-references-positive.json:
+
+```json
+{
+  "outbounds": [{"type": "direct", "tag": "direct"}],
+  "route": {
+    "final": {"tag": "direct"},
+    "geoip": {"download_detour": {"tag": "direct"}},
+    "geosite": {"download_detour": {"tag": "direct"}}
+  }
+}
+```
+
 /tmp/sing-box-route-tls-spoof-method-without-spoof-negative.json:
 
 ```json
@@ -546,15 +559,16 @@ These fixtures cover upstream Go decoding/constructor constraints that complemen
 }
 ```
 
-Run the expected-negative fixtures:
+Run the first three fixtures with both exact binaries: stable v1.14.11 must reject them, while beta5 must accept them. Run the TLS spoof dependency fixture with both binaries; it must fail on both.
 
 ```fish
 sing-box check -c /tmp/sing-box-route-final-object-negative.json
 sing-box check -c /tmp/sing-box-route-geoip-detour-object-negative.json
 sing-box check -c /tmp/sing-box-route-geosite-detour-object-negative.json
+sing-box check -c /tmp/sing-box-route-root-beta-object-references-positive.json
 sing-box check -c /tmp/sing-box-route-tls-spoof-method-without-spoof-negative.json
 ```
 
-The first three are string-versus-object type boundaries: route.final and GeoIP/Geosite download_detour remain strings in both pinned tags, even though beta5 has object-form OutboundReference fields elsewhere. The fourth reaches the route action constructor and must fail because tlsspoof.ParseOptions rejects a spoof method without a spoof SNI. The TLS spoof fixture intentionally does not include a positive spoof case because runtime support is platform-dependent.
+The first three are version boundaries: stable route.final and GeoIP/Geosite download_detour are strings, while beta5 uses OutboundReference and accepts the tag objects. Run those same fixtures with stable (expected failure) and beta5 (expected success). The fourth reaches the route action constructor and must fail on both versions because tlsspoof.ParseOptions rejects a spoof method without a spoof SNI. The TLS spoof fixture intentionally does not include a positive spoof case because runtime support is platform-dependent.
 
 Existing route matcher regex fixtures above remain required: Go RE2 compilation is native-only. Native check validates decoding/config construction, not connectivity or route behavior.
