@@ -4695,8 +4695,8 @@ mod tests {
             {"type":"ikev2-server","tag":"ikev2-server-fixture","address":["192.0.2.1/24"],"pre_shared_key":"synthetic-ikev2-psk"},
             {"type":"sstp-client","tag":"sstp-client-fixture","server":"vpn.fixture.invalid","tls":{"enabled":true},"username":"synthetic-user","password":"synthetic-password","auth_methods":["mschapv2"]},
             {"type":"sstp-server","tag":"sstp-server-fixture","tls":{"enabled":true,"certificate":["synthetic-server-cert"],"key":["synthetic-server-key"]},"address":["192.0.2.2/24"],"users":[{"username":"synthetic-user","password":"synthetic-password"}]},
-            {"type":"masque-client","tag":"masque-client-fixture","server":"masque.fixture.invalid"},
-            {"type":"masque-server","tag":"masque-server-fixture","address":["192.0.2.3/32"]}
+            {"type":"masque-client","tag":"masque-client-fixture","server":"masque.fixture.invalid","server_port":443,"tls":{"enabled":true}},
+            {"type":"masque-server","tag":"masque-server-fixture","tls":{"enabled":true,"certificate":["synthetic-masque-server-cert"],"key":["synthetic-masque-server-key"]},"address":["192.0.2.3/24"]}
         ]}"#;
         let parsed =
             parse_profile_detailed_with_singbox_version(input, SingBoxVersion::V1_15_0Beta4)
