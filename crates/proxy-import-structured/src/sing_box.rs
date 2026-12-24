@@ -18817,7 +18817,7 @@ mod singbox_tls_schema_tests {
             &serde_json::json!({"external_ui_download_detour": {"tag": "direct"}}),
             v14
         ));
-        assert!(!valid_singbox_clash_api(
+        assert!(valid_singbox_clash_api(
             &serde_json::json!({"external_ui_download_detour": "direct"}),
             v15
         ));
@@ -18825,11 +18825,6 @@ mod singbox_tls_schema_tests {
             &serde_json::json!({"external_ui_download_detour": {"tag": "direct"}}),
             v15
         ));
-        assert!(valid_singbox_clash_api(
-            &serde_json::json!({"external_ui_download_detour": "direct"}),
-            v15
-        ));
-
         assert!(valid_singbox_experimental_options(
             &serde_json::json!({
                 "cache_file": beta_cache,
