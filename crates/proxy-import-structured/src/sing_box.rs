@@ -861,7 +861,7 @@ pub(super) fn valid_singbox_openvpn_client_endpoint(
     value: &Value,
     version: SingBoxVersion,
 ) -> bool {
-    let allowed = [
+    let mut allowed = vec![
         "type",
         "tag",
         "mode",
@@ -945,10 +945,14 @@ pub(super) fn valid_singbox_openvpn_client_endpoint(
         "fallback_delay",
         "domain_strategy",
     ];
+    if version == SingBoxVersion::V1_15_0Beta4 {
+        allowed.push("on_demand");
+    }
     if !has_only_keys(value, &allowed)
         || value.get("type").and_then(Value::as_str) != Some("openvpn-client")
         || value.get("tag").is_some_and(|tag| !tag.is_string())
         || !valid_singbox_dial_fields_for_version(value, version)
+        || !optional_bool(value.get("on_demand"))
     {
         return false;
     }
@@ -2372,7 +2376,7 @@ pub(super) fn valid_singbox_openvpn_server_endpoint(
 }
 
 pub(super) fn valid_singbox_openconnect_endpoint(value: &Value, version: SingBoxVersion) -> bool {
-    let allowed = [
+    let mut allowed = vec![
         "type",
         "tag",
         "system",
@@ -2440,10 +2444,14 @@ pub(super) fn valid_singbox_openconnect_endpoint(value: &Value, version: SingBox
         "fallback_delay",
         "domain_strategy",
     ];
+    if version == SingBoxVersion::V1_15_0Beta4 {
+        allowed.push("on_demand");
+    }
     !(!has_only_keys(value, &allowed)
         || value.get("type").and_then(Value::as_str) != Some("openconnect")
         || value.get("tag").is_some_and(|tag| !tag.is_string())
         || !valid_singbox_dial_fields_for_version(value, version)
+        || !optional_bool(value.get("on_demand"))
         || [
             "name",
             "server",
@@ -2629,8 +2637,25 @@ pub(super) fn valid_singbox_openconnect_endpoint(value: &Value, version: SingBox
             && value.get("compression_mode").and_then(Value::as_str) == Some("all")))
 }
 
+fn valid_singbox_tailscale_derp_server(value: &Value, version: SingBoxVersion) -> bool {
+    if let Some(server) = value.as_str() {
+        return valid_singbox_server(server);
+    }
+    has_only_keys(value, &["server", "server_port", "stun_port", "tls"])
+        && value
+            .get("server")
+            .and_then(Value::as_str)
+            .is_some_and(valid_singbox_server)
+        && ["server_port", "stun_port"].iter().all(|key| {
+            value
+                .get(*key)
+                .is_none_or(|port| port.is_null() || port.as_u64().is_some_and(|port| port <= u16::MAX as u64))
+        })
+        && valid_singbox_outbound_tls(value.get("tls"), version)
+}
+
 pub(super) fn valid_singbox_tailscale_endpoint(value: &Value, version: SingBoxVersion) -> bool {
-    let allowed = [
+    let mut allowed = vec![
         "type",
         "tag",
         "state_directory",
@@ -2653,6 +2678,12 @@ pub(super) fn valid_singbox_tailscale_endpoint(value: &Value, version: SingBoxVe
         "udp_timeout",
         "ssh_server",
         "taildrop_directory",
+        "on_demand",
+        "derp_region",
+        "derp_servers",
+        "disable_control_derp_servers",
+        "derp_dialer",
+        "wireguard_dialer",
         "detour",
         "bind_interface",
         "inet4_bind_address",
@@ -2676,6 +2707,9 @@ pub(super) fn valid_singbox_tailscale_endpoint(value: &Value, version: SingBoxVe
         "fallback_delay",
         "domain_strategy",
     ];
+    if version == SingBoxVersion::V1_14_10 {
+        allowed.retain(|key| !matches!(*key, "on_demand" | "derp_region" | "derp_servers" | "disable_control_derp_servers" | "derp_dialer" | "wireguard_dialer"));
+    }
     if !has_only_keys(value, &allowed)
         || value.get("type").and_then(Value::as_str) != Some("tailscale")
         || value.get("tag").is_some_and(|tag| !tag.is_string())
@@ -2697,6 +2731,8 @@ pub(super) fn valid_singbox_tailscale_endpoint(value: &Value, version: SingBoxVe
             "exit_node_allow_lan_access",
             "advertise_exit_node",
             "system_interface",
+            "on_demand",
+            "disable_control_derp_servers",
         ]
         .iter()
         .any(|key| !optional_bool(value.get(*key)))
@@ -2734,6 +2770,41 @@ pub(super) fn valid_singbox_tailscale_endpoint(value: &Value, version: SingBoxVe
         || value
             .get("ssh_server")
             .is_some_and(|ssh| !valid_singbox_tailscale_ssh_server(ssh))
+        || value.get("derp_region").is_some_and(|region| !region.is_null() && region.as_i64().is_none())
+        || value.get("derp_servers").is_some_and(|servers| match servers {
+            Value::String(_) => !valid_singbox_tailscale_derp_server(servers, version),
+            Value::Array(servers) => servers.iter().any(|server| !valid_singbox_tailscale_derp_server(server, version)),
+            Value::Null => false,
+            _ => true,
+        })
+        || value.get("derp_dialer").is_some_and(|dialer| {
+            !dialer.is_null()
+                && (!has_only_keys(dialer, SINGBOX_OUTBOUND_DIALER_FIELDS)
+                    || !valid_singbox_dial_fields_for_version(dialer, version))
+        })
+        || value.get("wireguard_dialer").is_some_and(|dialer| {
+            !dialer.is_null()
+                && (!has_only_keys(dialer, SINGBOX_OUTBOUND_DIALER_FIELDS)
+                    || !valid_singbox_dial_fields_for_version(dialer, version))
+        })
+    {
+        return false;
+    }
+    let derp_region = value.get("derp_region").and_then(Value::as_i64).unwrap_or(0);
+    let has_custom_derp_servers = value.get("derp_servers").is_some_and(|servers| match servers {
+        Value::String(server) => !server.is_empty(),
+        Value::Array(servers) => !servers.is_empty(),
+        _ => false,
+    });
+    let disable_control_derp = value.get("disable_control_derp_servers").and_then(Value::as_bool) == Some(true);
+    let derp_dialer_detour = value.get("derp_dialer").and_then(|dialer| singbox_outbound_reference_tag(dialer.get("detour")?, version));
+    let wireguard_dialer_detour = value.get("wireguard_dialer").and_then(|dialer| singbox_outbound_reference_tag(dialer.get("detour")?, version));
+    if (derp_region != 0 && (has_custom_derp_servers || disable_control_derp))
+        || (derp_dialer_detour.is_some_and(|tag| !tag.is_empty())
+            && !has_custom_derp_servers && !disable_control_derp && derp_region == 0)
+        || (wireguard_dialer_detour.is_some_and(|tag| !tag.is_empty())
+            && (value.get("listen_port").and_then(Value::as_u64).unwrap_or(0) != 0
+                || value.get("relay_server_port").is_some_and(|port| !port.is_null())))
     {
         return false;
     }
