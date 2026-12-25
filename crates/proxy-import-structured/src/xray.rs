@@ -1782,9 +1782,6 @@ fn xray_xhttp_room_size_sufficient(table_len: usize, from: i32, to: i32) -> bool
                 return true;
             }
         }
-        if power >= REQUIRED && exponent >= from {
-            return true;
-        }
     }
     total >= REQUIRED
 }
@@ -1971,15 +1968,13 @@ fn valid_xray_xhttp_settings(settings: &Value) -> bool {
     }
     if let Some(xmux) = effective.get("xmux") {
         let parse_range = |key: &str| -> Option<(i32, i32)> {
-            xmux.get(key)
-                .map(|value| {
-                    if value.as_str() == Some("") {
-                        Some((0, 0))
-                    } else {
-                        xray_i32_range(value)
-                    }
-                })
-                .unwrap_or(Some((0, 0)))
+            xmux.get(key).map_or(Some((0, 0)), |value| {
+                if value.as_str() == Some("") {
+                    Some((0, 0))
+                } else {
+                    xray_i32_range(value)
+                }
+            })
         };
         let max_connections_to = parse_range("maxConnections")
             .map(|(_, to)| to)
@@ -2002,16 +1997,13 @@ fn valid_xray_xhttp_settings(settings: &Value) -> bool {
     }
 
     let range = |key: &str| -> Option<(i32, i32)> {
-        effective
-            .get(key)
-            .map(|value| {
-                if value.as_str() == Some("") {
-                    Some((0, 0))
-                } else {
-                    xray_i32_range(value)
-                }
-            })
-            .unwrap_or(Some((0, 0)))
+        effective.get(key).map_or(Some((0, 0)), |value| {
+            if value.as_str() == Some("") {
+                Some((0, 0))
+            } else {
+                xray_i32_range(value)
+            }
+        })
     };
     if let Some((from, to)) = range("xPaddingBytes") {
         if (from != 0 || to != 0) && (from <= 0 || to <= 0) {
