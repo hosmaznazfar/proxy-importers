@@ -1848,10 +1848,20 @@ fn xray_warp_private_key_valid(value: &str) -> bool {
     if tag != 0x02 || version != [1] { return false; }
     let Some((tag, scalar, rest)) = xray_der_tlv(rest) else { return false; };
     if tag != 0x04 || scalar.len() != 32 { return false; }
-    if rest.is_empty() { return true; }
-    let Some((tag, params, rest)) = xray_der_tlv(rest) else { return false; };
-    if tag != 0xa0 || !rest.is_empty() { return false; }
-    xray_der_single(params, 0x06) == Some(PRIME256V1_OID)
+    let mut remaining = rest;
+    while !remaining.is_empty() {
+        let Some((tag, params, tail)) = xray_der_tlv(remaining) else { return false; };
+        match tag {
+            0xa0 if xray_der_single(params, 0x06) == Some(PRIME256V1_OID) => {}
+            0xa1 => {
+                let Some(bits) = xray_der_single(params, 0x03) else { return false; };
+                if bits.is_empty() || bits[0] != 0 { return false; }
+            }
+            _ => return false,
+        }
+        remaining = tail;
+    }
+    true
 }
 fn xray_warp_public_key_valid(value: &str) -> bool {
     let Some(der) = xray_warp_der_bytes(value) else { return false; };
@@ -1868,7 +1878,7 @@ fn xray_warp_public_key_valid(value: &str) -> bool {
     tag == 0x03 && !bits.is_empty() && bits[0] == 0 && rest.is_empty()
 }
 fn xray_ip_prefix_family(value: &str) -> Option<bool> {
-    use std::net::{IpAddr, Ipv4Addr};
+    use std::net::IpAddr;
     let (address, prefix) = value.split_once('/').unwrap_or((value, ""));
     let parsed = address.parse::<IpAddr>().ok()?;
     if !prefix.is_empty() && prefix.parse::<u8>().ok()? > if parsed.is_ipv4() { 32 } else { 128 } { return None; }
@@ -4405,6 +4415,115 @@ mod xr24_transport_envelope_tests {
                 "non-h3-only ALPN {congestion}"
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod xr54_masque_schema_tests {
+    use super::*;
+
+    const WARP_PRIVATE_KEY: &str = "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg0UCMbJv0v+CvzUX6rXaGLQcWHnb9/bLYPdy7qLQ3tluhRANCAATw1o+l3zlpsfkZl4+tY3M8kaIq9PFYd1ytqo8cahqOgMEdJsqHwVHwZ1LyEjkBiA8F+YHsfBMMrQ4EvdFXnJVM";
+    const WARP_PUBLIC_KEY: &str = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEEkj+94QQGIZb5Xf+YjPPWFzQN7VIbWqXLf1WpjoHXDJl9Gf0Uv3y9H/lQy38YWYnhvBqwl1UcMYUmpAkN2U+Dw==";
+
+    fn masque(settings: Value) -> Value {
+        serde_json::json!({
+            "protocol": "masque",
+            "settings": {"address": "masque.fixture.invalid", "port": 443},
+            "streamSettings": {
+                "method": "masque",
+                "security": "tls",
+                "tlsSettings": {},
+                "masqueSettings": settings
+            }
+        })
+    }
+
+    #[test]
+    fn masque_host_path_headers_and_xmux_follow_builder_constraints() {
+        for settings in [
+            serde_json::json!({}),
+            serde_json::json!({"host": "masque.fixture.invalid:443"}),
+            serde_json::json!({"path": "/connect-udp/{target}/{ipproto}"}),
+            serde_json::json!({"path": "/.well-known/masque/udp{?target,ipproto}"}),
+            serde_json::json!({"headers": {"X-Test": "safe\\tvalue"}}),
+            serde_json::json!({"xmux": {"maxConnections": "1-2"}}),
+            serde_json::json!({"xmux": {"hKeepAlivePeriod": -1}}),
+        ] {
+            assert!(parse_xray(&masque(settings.clone())).is_some(), "{settings}");
+        }
+        for settings in [
+            serde_json::json!({"host": "https://masque.fixture.invalid"}),
+            serde_json::json!({"host": "user@masque.fixture.invalid"}),
+            serde_json::json!({"path": "connect-udp"}),
+            serde_json::json!({"path": "/{unsupported}"}),
+            serde_json::json!({"headers": {"Host": "masque.fixture.invalid"}}),
+            serde_json::json!({"headers": {"Capsule-Protocol": "?1"}}),
+            serde_json::json!({"headers": {"X-Test": "bad\\rvalue"}}),
+            serde_json::json!({"headers": {"bad header": "x"}}),
+            serde_json::json!({"xmux": {"maxConnections": "1-2", "maxConcurrency": "1-2"}}),
+            serde_json::json!({"xmux": {"unknown": true}}),
+        ] {
+            assert!(parse_xray(&masque(settings.clone())).is_none(), "{settings}");
+        }
+    }
+
+    #[test]
+    fn masque_basic_auth_and_warp_are_mutually_exclusive_and_validated() {
+        let basic = serde_json::json!({"user": "proxy-user", "pass": "synthetic-pass"});
+        assert!(parse_xray(&masque(basic.clone())).is_some());
+        assert!(parse_xray(&masque(serde_json::json!({
+            "user": "proxy:user", "pass": "synthetic-pass"
+        }))).is_none());
+        assert!(parse_xray(&masque(serde_json::json!({
+            "user": "proxy-user",
+            "headers": {"authorization": "Basic synthetic"}
+        }))).is_none());
+
+        let warp = serde_json::json!({
+            "warp": {
+                "privateKey": WARP_PRIVATE_KEY,
+                "publicKey": WARP_PUBLIC_KEY,
+                "address": ["172.16.0.2/32", "2001:db8::1/128"]
+            }
+        });
+        assert!(parse_xray(&masque(warp.clone())).is_some());
+        assert!(parse_xray(&masque(serde_json::json!({
+            "warp": {
+                "privateKey": WARP_PRIVATE_KEY,
+                "publicKey": WARP_PUBLIC_KEY,
+                "address": ["172.16.0.2"]
+            },
+            "user": "proxy-user"
+        }))).is_none());
+
+        for addresses in [
+            serde_json::json!([]),
+            serde_json::json!(["not-an-ip"]),
+            serde_json::json!(["172.16.0.1/33"]),
+            serde_json::json!(["172.16.0.1", "172.16.0.2"]),
+            serde_json::json!(["2001:db8::1", "2001:db8::2"]),
+        ] {
+            let invalid = serde_json::json!({"warp": {
+                "privateKey": WARP_PRIVATE_KEY,
+                "publicKey": WARP_PUBLIC_KEY,
+                "address": addresses
+            }});
+            assert!(parse_xray(&masque(invalid.clone())).is_none(), "{invalid}");
+        }
+        assert!(parse_xray(&masque(serde_json::json!({
+            "warp": {
+                "privateKey": "not-a-key",
+                "publicKey": WARP_PUBLIC_KEY,
+                "address": ["172.16.0.2/32"]
+            }
+        }))).is_none());
+        assert!(parse_xray(&masque(serde_json::json!({
+            "warp": {
+                "privateKey": WARP_PRIVATE_KEY,
+                "publicKey": "not-a-key",
+                "address": ["172.16.0.2/32"]
+            }
+        }))).is_none());
     }
 }
 
