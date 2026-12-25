@@ -2622,6 +2622,11 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
     {
         return None;
     }
+    let email = if flattened {
+        s.get("email")
+    } else {
+        user.and_then(|user| user.get("email")).or_else(|| s.get("email"))
+    };
     let name = v
         .get("tag")
         .and_then(Value::as_str)
@@ -2635,11 +2640,6 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
             value: headers.clone(),
         });
     }
-    let email = if flattened {
-        s.get("email")
-    } else {
-        user.and_then(|user| user.get("email")).or_else(|| s.get("email"))
-    };
     if let Some(email) = email {
         e.push(OptionEntry {
             key: "xrayEmail".into(),
