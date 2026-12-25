@@ -6468,19 +6468,43 @@ mod xr42_finalmask_packet_and_noise_tests {
             assert!(!valid_xray_packet_bytes(Some(&value), None));
         }
 
-        assert!(valid_xray_packet_bytes(Some(&serde_json::json!([null, 255])), None));
-        assert!(valid_xray_packet_bytes(Some(&serde_json::json!("hello")), Some("str")));
-        assert!(valid_xray_packet_bytes(Some(&serde_json::json!("aabb")), Some("hex")));
+        assert!(valid_xray_packet_bytes(
+            Some(&serde_json::json!([null, 255])),
+            None
+        ));
+        assert!(valid_xray_packet_bytes(
+            Some(&serde_json::json!("hello")),
+            Some("str")
+        ));
+        assert!(valid_xray_packet_bytes(
+            Some(&serde_json::json!("aabb")),
+            Some("hex")
+        ));
         assert!(valid_xray_packet_bytes(Some(&Value::Null), Some("hex")));
-        assert!(valid_xray_packet_bytes(Some(&serde_json::json!("AQID")), Some("base64")));
-        assert!(valid_xray_packet_bytes(Some(&Value::Null), Some("base64")));
+        assert!(valid_xray_packet_bytes(
+            Some(&serde_json::json!("AQID")),
+            Some("base64")
+        ));
+        assert!(valid_xray_packet_bytes(
+            Some(&Value::Null),
+            Some("base64")
+        ));
         assert!(valid_xray_packet_bytes(
             Some(&serde_json::json!("AQ\r\nID")),
             Some("base64")
         ));
-        assert!(!valid_xray_packet_bytes(Some(&serde_json::json!("abc")), Some("hex")));
-        assert!(!valid_xray_packet_bytes(Some(&serde_json::json!("%%%")), Some("base64")));
-        assert!(!valid_xray_packet_bytes(Some(&serde_json::json!([1, 2])), Some("str")));
+        assert!(!valid_xray_packet_bytes(
+            Some(&serde_json::json!("abc")),
+            Some("hex")
+        ));
+        assert!(!valid_xray_packet_bytes(
+            Some(&serde_json::json!("%%%")),
+            Some("base64")
+        ));
+        assert!(!valid_xray_packet_bytes(
+            Some(&serde_json::json!([1, 2])),
+            Some("str")
+        ));
     }
 
     #[test]
@@ -6514,40 +6538,59 @@ mod xr42_finalmask_packet_and_noise_tests {
     #[test]
     fn finalmask_custom_and_noise_packets_reject_wrong_json_shapes() {
         let custom = serde_json::json!({
-            "udp": [{"type": "header-custom", "settings": {
-                "client": [{"type": "array", "packet": "not-an-array"}]
-            }}]
+            "udp": [{
+                "type": "header-custom",
+                "settings": {
+                    "client": [{
+                        "type": "array",
+                        "packet": "not-an-array"
+                    }]
+                }
+            }]
         });
         assert!(!valid_xray_finalmask(&custom));
 
         let exp = serde_json::json!({
-            "udp": [{"type": "noise", "settings": {
-                "noise": [{"type": "exp", "packet": "<r 10-20>"}]
-            }}]
+            "udp": [{
+                "type": "noise",
+                "settings": {
+                    "noise": [{"type": "exp", "packet": "<r 10-20>"}]
+                }
+            }]
         });
         assert!(valid_xray_finalmask(&exp));
+
         let uppercase_exp = serde_json::json!({
-            "udp": [{"type": "noise", "settings": {
-                "noise": [{"type": "EXP", "packet": "<r 10-20>"}]
-            }}]
+            "udp": [{
+                "type": "noise",
+                "settings": {
+                    "noise": [{"type": "EXP", "packet": "<r 10-20>"}]
+                }
+            }]
         });
         assert!(valid_xray_finalmask(&uppercase_exp));
+
         let valid_custom_hex = serde_json::json!({
-            "udp": [{"type": "header-custom", "settings": {
-                "client": [{"type": "HEX", "packet": "aabb"}]
-            }}]
+            "udp": [{
+                "type": "header-custom",
+                "settings": {
+                    "client": [{"type": "HEX", "packet": "aabb"}]
+                }
+            }]
         });
         assert!(valid_xray_finalmask(&valid_custom_hex));
 
         let invalid_exp = serde_json::json!({
-            "udp": [{"type": "noise", "settings": {
-                "noise": [{"type": "exp", "packet": "<r 20-10>"}]
-            }}]
+            "udp": [{
+                "type": "noise",
+                "settings": {
+                    "noise": [{"type": "exp", "packet": "<r 20-10>"}]
+                }
+            }]
         });
         assert!(!valid_xray_finalmask(&invalid_exp));
     }
 }
-
 
 #[cfg(test)]
 mod xr43_finalmask_filter_rule_tests {
@@ -6584,19 +6627,24 @@ mod xr43_finalmask_filter_rule_tests {
         }
 
         assert!(valid_xray_finalmask(&serde_json::json!({
-            "tcp": [{"type": "filter", "settings": {
-                "blockedSourceIPs": ["192.0.2.0/24", "geoip:cn"],
-                "allowedSourceIPs": ["!10.0.0.0/8"]
-            }}]
+            "tcp": [{
+                "type": "filter",
+                "settings": {
+                    "blockedSourceIPs": ["192.0.2.0/24", "geoip:cn"],
+                    "allowedSourceIPs": ["!10.0.0.0/8"]
+                }
+            }]
         })));
         assert!(!valid_xray_finalmask(&serde_json::json!({
-            "udp": [{"type": "filter", "settings": {
-                "blockedSourceIPs": ["192.0.2.0/129"]
-            }}]
+            "udp": [{
+                "type": "filter",
+                "settings": {
+                    "blockedSourceIPs": ["192.0.2.0/129"]
+                }
+            }]
         })));
     }
 }
-
 
 #[cfg(test)]
 mod xr44_finalmask_xdns_realm_tests {
@@ -6605,24 +6653,75 @@ mod xr44_finalmask_xdns_realm_tests {
     #[test]
     fn xdns_domain_checks_match_new_domain_limits() {
         assert!(valid_xray_xdns_domain("example.com", None, None, None));
-        assert!(valid_xray_xdns_domain("xn--bcher-kva.example", None, None, None));
-        assert!(valid_xray_xdns_domain("bücher.example", None, None, None));
+        assert!(valid_xray_xdns_domain(
+            "xn--bcher-kva.example",
+            None,
+            None,
+            None
+        ));
+        assert!(valid_xray_xdns_domain(
+            "bücher.example",
+            None,
+            None,
+            None
+        ));
         assert!(valid_xray_xdns_domain("a.b.c", None, None, None));
         assert!(valid_xray_xdns_domain("", None, None, None));
-        assert!(!valid_xray_xdns_domain("example.com.", None, None, None));
-        assert!(!valid_xray_xdns_domain("bad..example", None, None, None));
-        assert!(!valid_xray_xdns_domain("a".repeat(64).as_str(), None, None, None));
-        assert!(!valid_xray_xdns_domain("example.com", Some(&serde_json::json!(10)), None, None));
-        assert!(!valid_xray_xdns_domain("example.com", None, Some(&serde_json::json!(1)), None));
-        assert!(!valid_xray_xdns_domain("example.com", None, None, Some(&serde_json::json!(5000))));
+        assert!(!valid_xray_xdns_domain(
+            "example.com.",
+            None,
+            None,
+            None
+        ));
+        assert!(!valid_xray_xdns_domain(
+            "bad..example",
+            None,
+            None,
+            None
+        ));
+        assert!(!valid_xray_xdns_domain(
+            "a".repeat(64).as_str(),
+            None,
+            None,
+            None
+        ));
+        assert!(!valid_xray_xdns_domain(
+            "example.com",
+            Some(&serde_json::json!(10)),
+            None,
+            None
+        ));
+        assert!(!valid_xray_xdns_domain(
+            "example.com",
+            None,
+            Some(&serde_json::json!(1)),
+            None
+        ));
+        assert!(!valid_xray_xdns_domain(
+            "example.com",
+            None,
+            None,
+            Some(&serde_json::json!(5000))
+        ));
     }
 
     #[test]
     fn xdns_resolver_addresses_check_url_scheme_and_authority() {
-        for address in ["192.0.2.1", "192.0.2.1:5353", "udp://192.0.2.1:53", "tcp://[2001:db8::1]:53", "https://dns.example/dns-query"] {
+        for address in [
+            "192.0.2.1",
+            "192.0.2.1:5353",
+            "udp://192.0.2.1:53",
+            "tcp://[2001:db8::1]:53",
+            "https://dns.example/dns-query",
+        ] {
             assert!(valid_xray_xdns_resolver_address(address), "{address}");
         }
-        for address in ["ftp://dns.example", "udp://", "udp://host:invalid", "https://%"] {
+        for address in [
+            "ftp://dns.example",
+            "udp://",
+            "udp://host:invalid",
+            "https://%",
+        ] {
             assert!(!valid_xray_xdns_resolver_address(address), "{address}");
         }
     }
@@ -6630,17 +6729,21 @@ mod xr44_finalmask_xdns_realm_tests {
     #[test]
     fn xmc_builder_requires_nonempty_texture_fields_but_does_not_verify_signature() {
         let valid = serde_json::json!({
-            "udp": [{"type": "xmc", "settings": {
-                "password": "xmc-password",
-                "profiles": [{
-                    "username": "Player_1",
-                    "uuid": "00000000-0000-4000-8000-000000000001",
-                    "texturesValue": "not-cryptographically-checked",
-                    "texturesSignature": "also-not-cryptographically-checked"
-                }]
-            }}]
+            "udp": [{
+                "type": "xmc",
+                "settings": {
+                    "password": "xmc-password",
+                    "profiles": [{
+                        "username": "Player_1",
+                        "uuid": "00000000-0000-4000-8000-000000000001",
+                        "texturesValue": "not-cryptographically-checked",
+                        "texturesSignature": "also-not-cryptographically-checked"
+                    }]
+                }
+            }]
         });
         assert!(valid_xray_finalmask(&valid));
+
         let mut missing_signature = valid.clone();
         missing_signature["udp"][0]["settings"]["profiles"][0]["texturesSignature"] =
             serde_json::json!("");
@@ -6650,8 +6753,12 @@ mod xr44_finalmask_xdns_realm_tests {
     #[test]
     fn realm_url_is_parsed_structurally() {
         assert!(valid_xray_realm_url("realm://token@example.com/id"));
-        assert!(valid_xray_realm_url("realm+http://token@example.com:8080/id"));
-        assert!(valid_xray_realm_url("realm://token%40part@example.com/id%2Fpart"));
+        assert!(valid_xray_realm_url(
+            "realm+http://token@example.com:8080/id"
+        ));
+        assert!(valid_xray_realm_url(
+            "realm://token%40part@example.com/id%2Fpart"
+        ));
         assert!(!valid_xray_realm_url("realm://@example.com/id"));
         assert!(!valid_xray_realm_url("realm://token@example.com/"));
         assert!(!valid_xray_realm_url("https://token@example.com/id"));
@@ -6665,7 +6772,6 @@ mod xr44_finalmask_xdns_realm_tests {
         assert!(!valid_xray_stun_server("2001:db8::1:3478"));
     }
 }
-
 
 #[cfg(test)]
 mod xr45_finalmask_optional_transform_and_port_tests {
@@ -6695,7 +6801,11 @@ mod xr45_finalmask_optional_transform_and_port_tests {
             0
         ));
         assert!(valid_xray_custom_item(
-            &serde_json::json!({"type": "array", "packet": [1], "reuse": ""}),
+            &serde_json::json!({
+                "type": "array",
+                "packet": [1],
+                "reuse": ""
+            }),
             false
         ));
     }
@@ -6708,4 +6818,3 @@ mod xr45_finalmask_optional_transform_and_port_tests {
         assert!(!valid_xray_port_list(Some(&serde_json::json!("1000-nope"))));
     }
 }
-
