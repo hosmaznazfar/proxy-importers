@@ -2276,8 +2276,8 @@ fn valid_xray_outbound_user_id(value: &str) -> bool {
     if !(32..=36).contains(&bytes.len()) {
         return false;
     }
-    let mut offset = 0;
-    for group_len in [8, 4, 4, 4, 12] {
+    let mut offset = 0_usize;
+    for group_len in [8_usize, 4, 4, 4, 12] {
         if bytes.get(offset) == Some(&b'-') {
             offset += 1;
         }
