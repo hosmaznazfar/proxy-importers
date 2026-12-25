@@ -1354,7 +1354,7 @@ Freedom/direct outbound settings type-check both `targetStrategy` and `domainStr
 
 Per-outbound parsing validates the common envelope and skips malformed entries individually. The separate profile graph validator checks the outbound-only tag namespace, preserves case-sensitive nonempty tags, permits repeated empty tags, rejects malformed tag types, and does not resolve references against inbound/routing tags. No socket/interface operation or strategy application occurs. This is not complete profile archival.
 
-Implementation/test commits: `9ef2411`, `97ba2ae`, `19c14f4`, `c32cfad`, `c7b2123`, `855239e`, `d1e0a16`, `aeca22d`, `d7438d7`, `0a86b37`, `7a0b310`, `278cacf`, `8e08990`, `0d7df15`, `02fd36b`, `211ea8d`, `7d4e26e`, `88dd402`, `0cd7e8f`, `4452023`, `474d139`. Source-specific skip diagnostics now distinguish removed `proxySettings`, Freedom/direct, WireGuard, MASQUE and DNS outbounds. Local Xray-only, structured all-features, workspace, formatting and warning-denied Clippy verification is pending.
+Implementation/test commits: `9ef2411`, `97ba2ae`, `19c14f4`, `c32cfad`, `c7b2123`, `855239e`, `d1e0a16`, `aeca22d`, `d7438d7`, `0a86b37`, `7a0b310`, `278cacf`, `8e08990`, `0d7df15`, `02fd36b`, `211ea8d`, `7d4e26e`, `88dd402`, `0cd7e8f`, `4452023`, `474d139`, `74e071a`, `4ca48ea`. Source-specific skip diagnostics now distinguish removed `proxySettings`, Freedom/direct, WireGuard, MASQUE and DNS outbounds. Local Xray-only, structured all-features, workspace, formatting and warning-denied Clippy verification is pending.
 
 
 ## Xray v26.11.9 XR-6.6 call-site audit checkpoint (2026-12-25; maintainer verification pending)
@@ -1373,3 +1373,6 @@ Confirmed semantics: protocol IDs are lowercased; `sendThrough` accepts IP/speci
 Intentional differences are documented: unknown fields and explicit nulls are stricter in the importer than Go JSON decoding; `proxySettings` is rejected even when explicitly null; malformed outbound envelopes are skipped locally; unsupported special-purpose outbounds are not materialized; full source-profile archival and runtime activation are not claimed. Source-specific metadata remains inert.
 
 XR-6.5–XR-6.7 implementation and source audits are complete. Maintainer-local formatting, Xray-only tests, structured all-features tests, full workspace tests and warning-denied Clippy remain pending.
+
+
+Null `streamSettings` is treated as absent for generic and MASQUE parsing; the Hysteria node projection still requires its transport settings to recover the Hysteria v2 auth/transport fields. Null `mux` is treated as absent.
