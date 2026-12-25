@@ -1164,7 +1164,7 @@ The final source/diff pass additionally checked DERP single/listable string and 
 
 The v1.15.0-beta.6 overlay was checked across route/rule-set/experimental options, HTTPClient/Dialer/DomainResolve/TLS/OutboundReference options and their runtime constructors; those files and the pinned sing common dependency are identical to beta.5. The only relevant runtime-file difference is Clash API WebSocket-origin middleware, outside importer schema/activation scope. Beta.5 remains the explicit phase pin.
 
-SB-6 is not closed until the maintainer runs the complete feature matrix, workspace tests, formatting and warning-denied Clippy against the latest implementation commits. Go RE2, exact route-action constructor behavior and local/remote rule-set file parsing remain native-only in SING_BOX_NATIVE_VALIDATION.md.
+SB-6.1 through SB-6.8 are implemented, source/diff-audited and maintainer-verified on 2026-12-25 against stable sing-box v1.14.11 and prerelease v1.15.0-beta.5. The maintainer confirmed the stable-only, beta-only, combined-feature, all-feature, workspace all-targets/all-features, formatting and warning-denied Clippy checks passed after the final SB-6.7 archive-fixture correction. SB-6.8 closure confirms route and experimental profile sections are retained verbatim with explicit skipped reasons and remain inactive; no routing, DNS, rule-set fetch/file access, cache I/O, API listener or runtime debug behavior is activated by import. Native exact-binary checks remain separate in SING_BOX_NATIVE_VALIDATION.md. Go RE2 compilation, exact-binary route-action constructor behavior and local/remote rule-set file parsing remain native-only in SING_BOX_NATIVE_VALIDATION.md.
 
 
 ### SB-6.5/SB-6.6 maintainer test feedback correction (2026-12-25)
@@ -1195,3 +1195,8 @@ The maintainer confirmed all SB-6.5/SB-6.6 checks passed: stable v1.14, beta v1.
 ### SB-6.7 experimental archive fixture correction (2026-12-25)
 
 The maintainer's feature-matrix run passed the focused stable/beta validator tests but exposed one archive integration fixture that still supplied `debug.oom_killer: false`. This correctly fails the newly aligned constructor validator because the option must be absent or null. Removed the invalid field from the positive archive fixture and added it to the malformed-import cases, preserving direct coverage of rejection through the full import/archive path. Code commit: `183de5e45f69536cbce3a501754d3f15f940feaf`. SB-6.7 verification remains pending the maintainer rerun.
+
+
+### SB-6.7/SB-6.8 maintainer verification — CLOSED (2026-12-25)
+
+The maintainer confirmed all SB-6.7 corrections pass the complete stable/beta/combined/all-feature and workspace test matrix, formatting and warning-denied Clippy. The final closure audit found the existing route-only and experimental archive tests assert original profile values, empty node output and the explicit non-activation skipped reasons. The full phase SB-6.1–SB-6.8 is now closed for Rust schema/profile validation. This does not close SB-7 native exact-binary checks.
