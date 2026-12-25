@@ -2296,6 +2296,44 @@ fn valid_xray_outbound_user_id(value: &str) -> bool {
     offset == bytes.len()
 }
 
+fn valid_xray_optional_u32_array(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| {
+        value.as_array().is_some_and(|items| {
+            items
+                .iter()
+                .all(|item| item.as_u64().is_some_and(|number| number <= u32::MAX as u64))
+        })
+    })
+}
+
+fn valid_xray_vless_reverse(value: Option<&Value>) -> bool {
+    value.is_none_or(|reverse| {
+        has_only_keys(reverse, &["tag", "sniffing"])
+            && reverse
+                .get("tag")
+                .and_then(Value::as_str)
+                .is_some_and(|tag| !tag.is_empty())
+            && reverse.get("sniffing").is_none_or(|sniffing| {
+                has_only_keys(
+                    sniffing,
+                    &[
+                        "enabled",
+                        "destOverride",
+                        "domainsExcluded",
+                        "ipsExcluded",
+                        "metadataOnly",
+                        "routeOnly",
+                    ],
+                ) && optional_bool(sniffing.get("enabled"))
+                    && optional_string_or_array(sniffing.get("destOverride"))
+                    && optional_string_or_array(sniffing.get("domainsExcluded"))
+                    && optional_string_or_array(sniffing.get("ipsExcluded"))
+                    && optional_bool(sniffing.get("metadataOnly"))
+                    && optional_bool(sniffing.get("routeOnly"))
+            })
+    })
+}
+
 fn valid_xray_optional_unsigned(value: Option<&Value>, maximum: u64) -> bool {
     value.is_none_or(|value| value.as_u64().is_some_and(|number| number <= maximum))
 }
@@ -2384,7 +2422,17 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
     let (root_keys, nested_key, server_keys) = match p {
         Protocol::Vless => (
             &[
-                "address", "port", "id", "flow", "encryption", "level", "email",
+                "address",
+                "port",
+                "id",
+                "flow",
+                "encryption",
+                "level",
+                "email",
+                "seed",
+                "reverse",
+                "testpre",
+                "testseed",
             ][..],
             "vnext",
             &["address", "port", "users"][..],
@@ -2494,6 +2542,10 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
             if !optional_string(s.get("id"))
                 || !optional_string(s.get("flow"))
                 || !optional_string(s.get("encryption"))
+                || !optional_string(s.get("seed"))
+                || !valid_xray_vless_reverse(s.get("reverse"))
+                || !valid_xray_optional_unsigned(s.get("testpre"), u32::MAX as u64)
+                || !valid_xray_optional_u32_array(s.get("testseed"))
             {
                 return None;
             }
@@ -2701,6 +2753,30 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
         e.push(OptionEntry {
             key: "xrayHttpHeaders".into(),
             value: headers.clone(),
+        });
+    }
+    if let Some(seed) = settings.get("seed") {
+        e.push(OptionEntry {
+            key: "xrayVlessSeed".into(),
+            value: seed.clone(),
+        });
+    }
+    if let Some(reverse) = settings.get("reverse") {
+        e.push(OptionEntry {
+            key: "xrayVlessReverse".into(),
+            value: reverse.clone(),
+        });
+    }
+    if let Some(testpre) = settings.get("testpre") {
+        e.push(OptionEntry {
+            key: "xrayVlessTestPre".into(),
+            value: testpre.clone(),
+        });
+    }
+    if let Some(testseed) = settings.get("testseed") {
+        e.push(OptionEntry {
+            key: "xrayVlessTestSeed".into(),
+            value: testseed.clone(),
         });
     }
     if let Some(email) = email {
@@ -3256,6 +3332,63 @@ mod finalmask_schema_tests {
         valid_flow["settings"]["vnext"][0]["users"][0]["flow"] =
             serde_json::json!("xtls-rprx-vision-udp443");
         assert!(parse_xray(&valid_flow).is_some());
+    }
+
+    #[test]
+    fn xray_vless_advanced_root_fields_are_typed_and_preserved() {
+        let source = serde_json::json!({
+            "protocol": "vless",
+            "settings": {
+                "address": "vless-advanced.fixture.invalid",
+                "port": 443,
+                "id": "synthetic-vless-id",
+                "encryption": "none",
+                "seed": "legacy-seed",
+                "reverse": {
+                    "tag": "reverse-tag",
+                    "sniffing": {
+                        "enabled": true,
+                        "destOverride": ["http", "tls"],
+                        "domainsExcluded": "domain:example.invalid",
+                        "ipsExcluded": ["192.0.2.1"],
+                        "metadataOnly": true,
+                        "routeOnly": false
+                    }
+                },
+                "testpre": 12,
+                "testseed": [1, 2, 3]
+            }
+        });
+        let parsed = parse_xray(&source).expect("valid VLESS advanced fields");
+        assert_eq!(
+            parsed.option("xrayVlessSeed"),
+            Some(&serde_json::json!("legacy-seed"))
+        );
+        assert_eq!(
+            parsed.option("xrayVlessReverse"),
+            Some(&source["settings"]["reverse"])
+        );
+        assert_eq!(
+            parsed.option("xrayVlessTestPre"),
+            Some(&serde_json::json!(12))
+        );
+        assert_eq!(
+            parsed.option("xrayVlessTestSeed"),
+            Some(&serde_json::json!([1, 2, 3]))
+        );
+
+        for (key, invalid_value) in [
+            ("seed", serde_json::json!(7)),
+            ("reverse", serde_json::json!({"tag": ""})),
+            ("reverse", serde_json::json!({"tag": "ok", "sniffing": {"enabled": "yes"}})),
+            ("testpre", serde_json::json!(4294967296_u64)),
+            ("testseed", serde_json::json!([1, -1])),
+            ("testseed", serde_json::json!("1,2,3")),
+        ] {
+            let mut invalid = source.clone();
+            invalid["settings"][key] = invalid_value;
+            assert!(parse_xray(&invalid).is_none(), "{key}");
+        }
     }
 
     #[test]
