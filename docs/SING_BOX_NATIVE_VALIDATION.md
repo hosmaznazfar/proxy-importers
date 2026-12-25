@@ -1,9 +1,54 @@
 # sing-box native differential validation
 
-**Status:** Pending maintainer execution  
+**Status:** SB-7.1–SB-7.4 documented and source-audited; exact-binary maintainer execution pending  
 **Pinned stable target:** sing-box v1.14.11  
 **Pinned prerelease target:** sing-box v1.15.0-beta.5  
 **Purpose:** Compare importer assumptions with each exact native configuration validator. This guide does not claim either binary has been run by the importer maintainers.
+
+## SB-7 sub-phase execution model
+
+| Sub-phase | Scope | Current state |
+|---|---|---|
+| **SB-7.1 — Exact binary and provenance baseline** | Record exact stable/prerelease executable versions, source release/tag, binary paths and SHA-256 digests; isolate the binaries and preserve command/output evidence. | Procedure and recording template added; maintainer execution pending. |
+| **SB-7.2 — Outbound, transport and TLS differential** | Exercise stable/beta positive and negative configurations, including TLS field gates, Naive connection rotation, bind-address IP-versus-prefix decoding and TLS custom-unmarshal constraints. | Source differential and fixtures documented; maintainer execution pending. |
+| **SB-7.3 — DNS native semantics** | Exercise DNS matcher construction, CIDR/port grammar, Go RE2, DNS response RR zone/base64 parsing and malformed response records. | Source differential and fixtures documented; maintainer execution pending. |
+| **SB-7.4 — Route matcher native validation** | Exercise domain/domain-suffix empties, domain/process-path/package-name Go RE2 compilation, and empty matcher lists. | Source differential and fixtures documented; maintainer execution pending. |
+| **SB-7.5 — RuleSet native parsing and file semantics** | Validate inline/local/remote RuleSet construction, format inference, multi-tag placeholders and actual local source-file parsing. | Existing fixture set retained; not part of this batch. |
+| **SB-7.6 — Route references and action constructors** | Validate cross-section references, versioned OutboundReference forms and constructor-only action constraints. | Existing fixture set retained; not part of this batch. |
+| **SB-7.7 — Experimental/runtime construction boundaries** | Validate cache/debug/Clash API constructor constraints without starting listeners or mutating runtime state. | Existing fixture set retained; not part of this batch. |
+| **SB-7.8 — Final differential acceptance** | Reconcile every result with importer fixtures, record deviations and close native acceptance only after both exact binaries complete the full matrix. | Not started. |
+
+A sub-phase is not native-verified merely because its fixture and command are documented. Only maintainer-reported runs of the exact pinned executables can close the native acceptance gate.
+
+## SB-7.1 — Exact binary and provenance baseline
+
+Use two distinct executable paths; do not rely on a mutable PATH entry, shell alias, package-manager symlink or a single binary that is replaced between runs. Adjust the paths to the actual local installations:
+
+```fish
+set -l SB114 /absolute/path/to/sing-box-1.14.11
+set -l SB115 /absolute/path/to/sing-box-1.15.0-beta.5
+
+test -x $SB114
+test -x $SB115
+
+$SB114 version
+$SB115 version
+sha256sum $SB114
+sha256sum $SB115
+```
+
+Record for each executable: release tag, complete version output, absolute path, SHA-256 digest, acquisition/build provenance, and date. The stable binary must identify exactly v1.14.11; the prerelease binary must identify exactly v1.15.0-beta.5. If the output reports a commit/build suffix, retain it verbatim. Do not silently substitute beta.6 or a later stable release.
+
+Run each fixture with its corresponding absolute executable, for example:
+
+```fish
+$SB114 check -c /tmp/sing-box-1.14-positive.json
+$SB115 check -c /tmp/sing-box-1.15-positive.json
+```
+
+Keep stable and prerelease output in separate logs. For every command record the executable path, exact command, exit status, stdout and stderr. Do not include production profiles or credentials. The fixtures use reserved .invalid names and synthetic credentials. Native check is configuration validation only; it must not be used as a reason to start a service, create an interface, contact a remote server, or mutate host networking.
+
+## SB-7.2 — Outbound, transport and TLS differential
 
 ## Preconditions
 
@@ -17,7 +62,7 @@ The stable run must identify v1.14.11. The prerelease run must identify v1.15.0-
 
 Save the following fixtures exactly as named. Use only synthetic credentials and reserved `.invalid` hostnames; the native check command validates configuration construction and does not establish remote reachability.
 
-## Stable 1.14.11 fixtures
+### Stable 1.14.11 fixtures
 
 Save as `/tmp/sing-box-1.14-positive.json`:
 
@@ -78,9 +123,30 @@ Expected results:
 sing-box check -c /tmp/sing-box-1.14-positive.json
 sing-box check -c /tmp/sing-box-1.14-negative.json
 sing-box check -c /tmp/sing-box-1.14-rotation-negative.json
+sing-box check -c /tmp/sing-box-1.14-bind-prefix-negative.json
 ```
 
-The positive fixture must pass. The negative fixture must fail because 1.14.11 does not define outbound TLS `certificate_sha256`.
+The positive fixture must pass. The TLS pin, Naive connection-rotation and bind-prefix negative fixtures must fail: v1.14.11 does not define outbound TLS `certificate_sha256` or Naive `connection_rotation_interval`, and its `DialerOptions.Inet4BindAddress` is `*badoption.Addr`, not beta5's prefix-capable `BindAddress`.
+
+Save as `/tmp/sing-box-1.14-bind-prefix-negative.json`. Stable `badoption.Addr` accepts a single address, not a CIDR prefix:
+
+```json
+{
+  "outbounds": [
+    {
+      "type": "vless",
+      "tag": "fixture-vless",
+      "server": "vless.fixture.invalid",
+      "server_port": 443,
+      "uuid": "00000000-0000-4000-8000-000000000014",
+      "inet4_bind_address": "192.0.2.0/24"
+    },
+    { "type": "direct", "tag": "direct" }
+  ]
+}
+```
+
+Expected: stable v1.14.11 rejects this fixture. The corresponding beta5 positive fixture below uses the same prefix form and must pass.
 
 Save as `/tmp/sing-box-1.14-rotation-negative.json`. This isolates the beta-only Naive outbound option:
 
@@ -109,7 +175,7 @@ sing-box check -c /tmp/sing-box-1.14-rotation-negative.json
 
 It must fail because v1.14.11 does not define `connection_rotation_interval` for Naive outbound options.
 
-## Prerelease 1.15.0-beta.5 fixtures
+### Prerelease 1.15.0-beta.5 fixtures
 
 Save as `/tmp/sing-box-1.15-positive.json`:
 
@@ -185,7 +251,7 @@ sing-box check -c /tmp/sing-box-1.15-negative.json
 
 The positive fixture must pass. The negative fixture must fail with a schema/decoder error.
 
-## DNS matcher semantic fixtures (both versions)
+## SB-7.3 — DNS native semantics (both versions)
 
 Run these fixtures with both exact binaries after recording each `sing-box version`. The same CIDR strings are intentional: v1.14.11 consumes listable strings, while v1.15.0-beta.5 consumes Prefixable values.
 
@@ -214,6 +280,7 @@ Save as `/tmp/sing-box-dns-positive.json`:
       {
         "match_response": "response-eval",
         "ip_cidr": "198.51.100.0/24",
+        "response_answer": "fixture.invalid. 60 IN A 192.0.2.1",
         "server": "dns-local"
       },
       {
@@ -481,7 +548,7 @@ sing-box check -c /tmp/sing-box-rule-set-remote-multiple-tags-initial-path-place
 
 The positive fixtures must pass; each negative fixture must fail. Inline RuleSets require exactly one tag. Local RuleSets with multiple tags require `{tag}` in `path`; remote RuleSets with multiple tags require it in `url` and in any non-empty `initial_path`. Single-tag local/remote RuleSets do not require placeholders. Regex syntax inside headless rules remains part of native Go RE2 validation.
 
-## Route matcher semantic fixtures (both versions)
+## SB-7.4 — Route matcher native validation (both versions)
 
 Run these fixtures with both pinned binaries. They exercise the route matchers that construct Go regexes at runtime and verify empty domain matcher handling.
 
@@ -506,6 +573,26 @@ Save as `/tmp/sing-box-route-matchers-positive.json`:
 ```
 
 Save these independent negative fixtures:
+
+`/tmp/sing-box-route-empty-domain-regex-list-negative.json` — an empty list supplies no matcher and leaves the rule without conditions:
+
+```json
+{
+  "route": {
+    "rules": [{ "domain_regex": [], "action": "reject" }]
+  }
+}
+```
+
+`/tmp/sing-box-route-empty-process-path-regex-list-negative.json`:
+
+```json
+{
+  "route": {
+    "rules": [{ "process_path_regex": [], "action": "reject" }]
+  }
+}
+```
 
 `/tmp/sing-box-route-domain-empty-negative.json`
 
@@ -561,6 +648,8 @@ Run with both exact binaries:
 
 ```fish
 sing-box check -c /tmp/sing-box-route-matchers-positive.json
+sing-box check -c /tmp/sing-box-route-empty-domain-regex-list-negative.json
+sing-box check -c /tmp/sing-box-route-empty-process-path-regex-list-negative.json
 sing-box check -c /tmp/sing-box-route-domain-empty-negative.json
 sing-box check -c /tmp/sing-box-route-domain-suffix-empty-negative.json
 sing-box check -c /tmp/sing-box-route-domain-regex-negative.json
@@ -568,7 +657,7 @@ sing-box check -c /tmp/sing-box-route-process-path-regex-negative.json
 sing-box check -c /tmp/sing-box-route-package-name-regex-negative.json
 ```
 
-The positive fixture must pass; each negative fixture must fail. The importer validates list/value types, rejects empty `domain` and `domain_suffix` entries across route, DNS, and headless rule schemas, and validates CIDR and port-range syntax. Regex compilation remains a native-only check because sing-box uses Go RE2; do not substitute Rust regex compilation, whose accepted syntax and semantics are not identical.
+The positive fixture must pass; each negative fixture must fail. Empty `domain_regex` and `process_path_regex` lists are not active conditions and therefore must not make an otherwise empty rule valid. The importer validates list/value types, rejects empty `domain` and `domain_suffix` entries across route, DNS, and headless rule schemas, and validates CIDR and port-range syntax. Regex compilation remains a native-only check because sing-box uses Go RE2; do not substitute Rust regex compilation, whose accepted syntax and semantics are not identical. A successful check proves construction/compilation only, not that a process-path or Android package matcher can observe metadata on the current host.
 
 ## Rust feature-matrix acceptance
 
