@@ -6729,7 +6729,7 @@ mod xr44_finalmask_xdns_realm_tests {
     #[test]
     fn xmc_builder_requires_nonempty_texture_fields_but_does_not_verify_signature() {
         let valid = serde_json::json!({
-            "udp": [{
+            "tcp": [{
                 "type": "xmc",
                 "settings": {
                     "password": "xmc-password",
