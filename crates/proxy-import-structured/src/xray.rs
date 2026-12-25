@@ -9384,6 +9384,43 @@ mod xr6_dialer_proxy_graph_tests {
     }
 
     #[test]
+    fn xray_sockopt_is_validated_recursively_in_xhttp_download_settings() {
+        let source = serde_json::json!({
+            "protocol": "vless",
+            "settings": {
+                "vnext": [{
+                    "address": "nested-sockopt.fixture.invalid",
+                    "port": 443,
+                    "users": [{
+                        "id": "00000000-0000-4000-8000-000000000001",
+                        "encryption": "none"
+                    }]
+                }]
+            },
+            "streamSettings": {
+                "method": "xhttp",
+                "security": "tls",
+                "tlsSettings": {},
+                "xhttpSettings": {
+                    "downloadSettings": {
+                        "method": "raw",
+                        "sockopt": {
+                            "mark": 123,
+                            "happyEyeballs": {"interleave": 2}
+                        }
+                    }
+                }
+            }
+        });
+        assert!(parse_xray(&source).is_some());
+
+        let mut invalid = source;
+        invalid["streamSettings"]["xhttpSettings"]["downloadSettings"]["sockopt"]["mark"] =
+            serde_json::json!(i64::from(i32::MAX) + 1);
+        assert!(parse_xray(&invalid).is_none());
+    }
+
+    #[test]
     fn xray_mux_matches_mux_config_build_enum_and_signed_widths() {
         for policy in ["", "reject", "allow", "skip"] {
             assert!(valid_xray_mux(&serde_json::json!({
