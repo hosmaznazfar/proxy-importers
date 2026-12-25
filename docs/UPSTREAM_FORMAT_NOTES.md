@@ -2011,3 +2011,6 @@ The XDNS domain check uses the direct Rust `idna::domain_to_ascii` API rather th
 
 
 One additional XDNS Build detail: `XDNS.Build` calls `NewDomain` only inside the loop over each domain's `Names` slice. Thus `lenLimit`, `labelLimit`, and `edns0` receive their semantic range/capacity checks only when that slice contains at least one name; when it is absent or empty, only JSON destination-type widths are enforced. The importer mirrors this conditional validation while still checking `int32` representability for the fields during schema validation.
+
+
+XDNS `edns0` is first decoded as a Go `int32`; only then does `NewDomain` cast it to `uint16` and accept zero or 512–4096. The importer enforces signed-32-bit representability even when `names` is empty, but applies the uint16/range rule only when at least one name causes `NewDomain` to run.
