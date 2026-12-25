@@ -3788,8 +3788,7 @@ mod tests {
                     "max_threads": 1000,
                     "panic_on_fault": false,
                     "trace_back": "all",
-                    "memory_limit": 1073741824,
-                    "oom_killer": false
+                    "memory_limit": 1073741824
                 }
             }
         }"#;
@@ -3822,6 +3821,7 @@ mod tests {
             r#"{"outbounds":[],"experimental":{"v2ray_api":{"stats":{"users":[1]}}}}"#,
             r#"{"outbounds":[],"experimental":{"debug":{"max_threads":"many"}}}"#,
             r#"{"outbounds":[],"experimental":{"debug":{"memory_limit":-1}}}"#,
+            r#"{"outbounds":[],"experimental":{"debug":{"oom_killer":false}}}"#,
             r#"{"outbounds":[],"experimental":{"unknown":true}}"#,
         ] {
             let input = ImportInput {
