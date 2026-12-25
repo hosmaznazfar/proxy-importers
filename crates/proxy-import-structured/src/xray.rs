@@ -1857,7 +1857,15 @@ fn xray_warp_pkcs8_private_key_valid(value: &str) -> bool {
     let Some((tag, curve, algorithm_rest)) = xray_der_tlv(algorithm_rest) else { return false; };
     if tag != 0x06 || curve != PRIME256V1_OID || !algorithm_rest.is_empty() { return false; }
     let Some((tag, private_key, rest)) = xray_der_tlv(rest) else { return false; };
-    if tag != 0x04 || !rest.is_empty() { return false; }
+    if tag != 0x04 {
+        return false;
+    }
+    if !rest.is_empty() {
+        let Some((tag, _, tail)) = xray_der_tlv(rest) else { return false; };
+        if tag != 0xa0 || !tail.is_empty() {
+            return false;
+        }
+    }
     let Some(sec1) = xray_der_single(private_key, 0x30) else { return false; };
     let Some((tag, version, rest)) = xray_der_tlv(sec1) else { return false; };
     if tag != 0x02 || version != [1] { return false; }
