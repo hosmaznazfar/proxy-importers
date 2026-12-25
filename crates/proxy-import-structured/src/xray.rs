@@ -2887,6 +2887,23 @@ fn valid_xray_xhttp_settings(settings: &Value) -> bool {
 /// the core-independent option vocabulary. Source-specific objects that cannot be
 /// represented safely are retained under namespaced keys so adapters can reject them
 /// explicitly instead of silently discarding their semantics.
+fn normalize_xray_transport_method(value: &str) -> Option<&'static str> {
+    match value.to_ascii_lowercase().as_str() {
+        "tcp" | "raw" => Some("raw"),
+        "ws" | "websocket" => Some("ws"),
+        "kcp" | "mkcp" => Some("mkcp"),
+        "grpc" => Some("grpc"),
+        "httpupgrade" => Some("httpupgrade"),
+        "xhttp" | "splithttp" => Some("xhttp"),
+        "hysteria" => Some("hysteria"),
+        "masque" => Some("masque"),
+        "xdrive" => Some("xdrive"),
+        // These names were removed from the Xray transport registry.
+        "http" | "h2" | "h3" | "quic" | "xtls" => None,
+        _ => None,
+    }
+}
+
 fn valid_xray_stream_settings_envelope(value: &Value) -> bool {
     let Some(object) = value.as_object() else {
         return false;
@@ -2922,6 +2939,23 @@ fn valid_xray_stream_settings_envelope(value: &Value) -> bool {
         && optional_string(object.get("network"))
         && optional_string(object.get("method"))
         && optional_string(object.get("security"))
+        && normalize_xray_transport_method(
+            object
+                .get("method")
+                .and_then(Value::as_str)
+                .or_else(|| object.get("network").and_then(Value::as_str))
+                .unwrap_or("raw"),
+        )
+        .is_some()
+        && object
+            .get("security")
+            .and_then(Value::as_str)
+            .is_none_or(|security| {
+                matches!(
+                    security.to_ascii_lowercase().as_str(),
+                    "" | "none" | "tls" | "reality"
+                )
+            })
 }
 
 fn parse_xray_stream_settings(
@@ -2978,28 +3012,12 @@ fn parse_xray_stream_settings_inner(
     // "network". Method wins when both are present, matching upstream Build().
     let network_value = object.get("network").and_then(Value::as_str);
     let method_value = object.get("method").and_then(Value::as_str);
-    fn normalize_method(value: &str) -> Option<&'static str> {
-        match value.to_ascii_lowercase().as_str() {
-            "tcp" | "raw" => Some("raw"),
-            "ws" | "websocket" => Some("ws"),
-            "kcp" | "mkcp" => Some("mkcp"),
-            "grpc" => Some("grpc"),
-            "httpupgrade" => Some("httpupgrade"),
-            "xhttp" | "splithttp" => Some("xhttp"),
-            "hysteria" => Some("hysteria"),
-            "masque" => Some("masque"),
-            "xdrive" => Some("xdrive"),
-            // These names were removed from the Xray transport registry.
-            "http" | "h2" | "h3" | "quic" | "xtls" => None,
-            _ => None,
-        }
-    }
     // Xray v26.11.9 assigns Method to Network when Method is present.
     // It does not require the two source fields to agree: Method wins.
     let network = if let Some(method) = method_value {
-        normalize_method(method)?
+        normalize_xray_transport_method(method)?
     } else if let Some(network) = network_value {
-        normalize_method(network)?
+        normalize_xray_transport_method(network)?
     } else {
         "raw"
     };
@@ -4012,13 +4030,15 @@ fn collect_xray_dialer_proxy_refs(stream: &Value, depth: usize, refs: &mut Vec<S
         }
     }
 
-    let method = object
-        .get("method")
-        .and_then(Value::as_str)
-        .or_else(|| object.get("network").and_then(Value::as_str))
-        .unwrap_or("raw")
-        .to_ascii_lowercase();
-    if matches!(method.as_str(), "xhttp" | "splithttp") {
+    let method = normalize_xray_transport_method(
+        object
+            .get("method")
+            .and_then(Value::as_str)
+            .or_else(|| object.get("network").and_then(Value::as_str))
+            .unwrap_or("raw"),
+    )
+    .unwrap_or("raw");
+    if method == "xhttp" {
         // Both JSON field names map to the same SplitHTTPConfig pointer.
         // The stream parser rejects simultaneous aliases; either one can be
         // selected regardless of which transport alias named the method.
