@@ -236,6 +236,122 @@ fn valid_xray_port_list(value: Option<&Value>) -> bool {
     })
 }
 
+fn valid_xray_packet_bytes(value: Option<&Value>, kind: Option<&str>) -> bool {
+    let Some(value) = value else {
+        return true;
+    };
+    let kind = kind.unwrap_or("").to_ascii_lowercase();
+    match kind.as_str() {
+        "" | "array" => value.is_null()
+            || value.as_array().is_some_and(|items| {
+                items
+                    .iter()
+                    .all(|item| item.as_u64().is_some_and(|byte| byte <= u8::MAX as u64))
+            }),
+        "str" => value.is_null() || value.is_string(),
+        "hex" => value.as_str().is_some_and(|encoded| {
+            encoded.len() % 2 == 0 && encoded.bytes().all(|byte| byte.is_ascii_hexdigit())
+        }),
+        "base64" => value
+            .as_str()
+            .is_some_and(|encoded| STANDARD.decode(encoded).is_ok()),
+        _ => false,
+    }
+}
+
+fn xray_parse_range_string(value: &str) -> Option<(i32, i32)> {
+    if let Ok(number) = value.parse::<i32>() {
+        return Some((number, number));
+    }
+    if value.is_empty() {
+        return Some((0, 0));
+    }
+    let split = if let Some(stripped) = value.strip_prefix('-') {
+        stripped.find('-').map(|index| index + 1)?
+    } else {
+        value.find('-')?
+    };
+    let from = value[..split].parse::<i32>().ok()?;
+    let to = value[split + 1..].parse::<i32>().ok()?;
+    Some((from, to))
+}
+
+fn valid_xray_noise_expression(expression: &str) -> bool {
+    let bytes = expression.as_bytes();
+    let mut cursor = 0;
+    let mut segments = 0;
+
+    while cursor < bytes.len() {
+        while cursor < bytes.len() && bytes[cursor].is_ascii_whitespace() {
+            cursor += 1;
+        }
+        if cursor == bytes.len() {
+            break;
+        }
+        if bytes[cursor] != b'<' {
+            return false;
+        }
+        cursor += 1;
+        while cursor < bytes.len() && bytes[cursor].is_ascii_whitespace() {
+            cursor += 1;
+        }
+        let key_start = cursor;
+        while cursor < bytes.len() && bytes[cursor].is_ascii_lowercase() {
+            cursor += 1;
+        }
+        if cursor == key_start {
+            return false;
+        }
+        let key = &expression[key_start..cursor];
+        let had_separator = cursor < bytes.len() && bytes[cursor].is_ascii_whitespace();
+        while cursor < bytes.len() && bytes[cursor].is_ascii_whitespace() {
+            cursor += 1;
+        }
+        let argument_start = cursor;
+        while cursor < bytes.len() && bytes[cursor] != b'>' {
+            cursor += 1;
+        }
+        if cursor == bytes.len() {
+            return false;
+        }
+        let argument = expression[argument_start..cursor].trim_end();
+        if !had_separator && !argument.is_empty() {
+            return false;
+        }
+
+        let valid_segment = match key {
+            "b" => {
+                let compact: String = argument
+                    .chars()
+                    .filter(|character| !character.is_whitespace())
+                    .collect();
+                let compact = compact
+                    .strip_prefix("0x")
+                    .or_else(|| compact.strip_prefix("0X"))
+                    .unwrap_or(&compact);
+                !compact.is_empty()
+                    && compact.len() % 2 == 0
+                    && compact.bytes().all(|byte| byte.is_ascii_hexdigit())
+            }
+            "r" | "rc" | "rd" => {
+                let Some((from, to)) = xray_parse_range_string(argument) else {
+                    return false;
+                };
+                !argument.is_empty() && from >= 0 && to >= from && to <= 65535
+            }
+            "t" | "c" | "n" => argument.is_empty(),
+            _ => false,
+        };
+        if !valid_segment {
+            return false;
+        }
+        segments += 1;
+        cursor += 1;
+    }
+
+    segments > 0
+}
+
 fn valid_xray_custom_transform(value: &Value, depth: usize) -> bool {
     if depth > 32
         || !has_only_keys(value, &["op", "args"])
@@ -266,6 +382,12 @@ fn valid_xray_custom_transform(value: &Value, depth: usize) -> bool {
                 && optional_string(arg.get("reuse"))
                 && valid_xray_custom_var(arg.get("reuse"))
                 && optional_string(arg.get("metadata"))
+                && arg.get("bytes").is_none_or(|bytes| {
+                    valid_xray_packet_bytes(
+                        Some(bytes),
+                        arg.get("type").and_then(Value::as_str),
+                    )
+                })
                 && arg
                     .get("u64")
                     .is_none_or(|number| number.as_u64().is_some())
@@ -396,16 +518,10 @@ fn valid_xray_custom_item(value: &Value, tcp: bool) -> bool {
             .is_none_or(str::is_empty)
             || value.get("packet").is_some())
         && value.get("packet").is_none_or(|packet| {
-            let kind = value
-                .get("type")
-                .and_then(Value::as_str)
-                .unwrap_or("")
-                .to_ascii_lowercase();
-            if matches!(kind.as_str(), "str" | "hex" | "base64") {
-                packet.is_string()
-            } else {
-                packet.is_string() || packet.is_array()
-            }
+            valid_xray_packet_bytes(
+                Some(packet),
+                value.get("type").and_then(Value::as_str),
+            )
         })
         && (count != 0
             || value
@@ -970,18 +1086,20 @@ fn valid_xray_finalmask_settings(kind: &str, settings: &Value, tcp: bool) -> boo
                         .and_then(Value::as_str)
                         .is_none_or(str::is_empty)
                         || item.get("packet").is_some())
-                    && (item.get("type").and_then(Value::as_str) != Some("exp")
-                        || item.get("packet").is_some())
+                    && (item.get("type").and_then(Value::as_str).is_none_or(|kind| {
+                        !kind.eq_ignore_ascii_case("exp") || item.get("packet").is_some()
+                    }))
                     && item.get("packet").is_none_or(|packet| {
                         let kind = item
                             .get("type")
                             .and_then(Value::as_str)
-                            .unwrap_or("")
-                            .to_ascii_lowercase();
-                        match kind.as_str() {
-                            "exp" | "str" | "hex" | "base64" => packet.is_string(),
-                            "" | "array" => packet.is_string() || packet.is_array(),
-                            _ => false,
+                            .unwrap_or("");
+                        if kind.eq_ignore_ascii_case("exp") {
+                            packet
+                                .as_str()
+                                .is_some_and(valid_xray_noise_expression)
+                        } else {
+                            valid_xray_packet_bytes(Some(packet), Some(kind))
                         }
                     })
             })
@@ -6241,3 +6359,88 @@ mod xr41_finalmask_envelope_quic_tests {
         );
     }
 }
+
+#[cfg(test)]
+mod xr42_finalmask_packet_and_noise_tests {
+    use super::*;
+
+    #[test]
+    fn custom_packet_types_match_xray_byte_slice_decoding() {
+        for value in [
+            serde_json::json!([0, 1, 127, 255]),
+            serde_json::Value::Null,
+        ] {
+            assert!(valid_xray_packet_bytes(Some(&value), None));
+            assert!(valid_xray_packet_bytes(Some(&value), Some("array")));
+        }
+        for value in [
+            serde_json::json!("bytes"),
+            serde_json::json!([0, 256]),
+            serde_json::json!([-1]),
+            serde_json::json!([1.5]),
+            serde_json::json!({}),
+        ] {
+            assert!(!valid_xray_packet_bytes(Some(&value), None));
+        }
+
+        assert!(valid_xray_packet_bytes(Some(&serde_json::json!("hello")), Some("str")));
+        assert!(valid_xray_packet_bytes(Some(&serde_json::json!("aabb")), Some("hex")));
+        assert!(valid_xray_packet_bytes(Some(&serde_json::json!("AQID")), Some("base64")));
+        assert!(!valid_xray_packet_bytes(Some(&serde_json::json!("abc")), Some("hex")));
+        assert!(!valid_xray_packet_bytes(Some(&serde_json::json!("%%%")), Some("base64")));
+        assert!(!valid_xray_packet_bytes(Some(&serde_json::json!([1, 2])), Some("str")));
+    }
+
+    #[test]
+    fn noise_expression_parser_matches_registered_segment_grammar() {
+        for expression in [
+            "<b 0xAABB><r 10-20><rc 4><rd 1-3><t><c><n>",
+            "  < b aa bb >  <r 0> ",
+            "<b FF>",
+        ] {
+            assert!(valid_xray_noise_expression(expression), "{expression}");
+        }
+        for expression in [
+            "",
+            "literal",
+            "<B FF>",
+            "<b>",
+            "<b xyz>",
+            "<r>",
+            "<r 20-10>",
+            "<r -1-2>",
+            "<r 1-65536>",
+            "<t 1>",
+            "<unknown>",
+            "<r 1> trailing",
+            "<r 1",
+        ] {
+            assert!(!valid_xray_noise_expression(expression), "{expression}");
+        }
+    }
+
+    #[test]
+    fn finalmask_custom_and_noise_packets_reject_wrong_json_shapes() {
+        let custom = serde_json::json!({
+            "udp": [{"type": "header-custom", "settings": {
+                "client": [{"type": "array", "packet": "not-an-array"}]
+            }}]
+        });
+        assert!(!valid_xray_finalmask(&custom));
+
+        let exp = serde_json::json!({
+            "udp": [{"type": "noise", "settings": {
+                "noise": [{"type": "exp", "packet": "<r 10-20>"}]
+            }}]
+        });
+        assert!(valid_xray_finalmask(&exp));
+
+        let invalid_exp = serde_json::json!({
+            "udp": [{"type": "noise", "settings": {
+                "noise": [{"type": "exp", "packet": "<r 20-10>"}]
+            }}]
+        });
+        assert!(!valid_xray_finalmask(&invalid_exp));
+    }
+}
+
