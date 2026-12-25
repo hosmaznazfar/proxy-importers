@@ -2141,3 +2141,31 @@ Pinned tag/commit: XTLS/Xray-core `v26.11.9`, `676eaf66f8f05d4d558ee7a74b4736623
 - DNS-backed TLS ECH (`echConfigList` containing `://`) uses `echSockopt` through `transport/internet/tls/ech.go` and `internet.DialSystem`, so that `dialerProxy` participates in the same graph. Static/base64 ECH config does not use `echSockopt` for dialing and is not treated as an active graph edge. The importer resolves only outbound tags in the current Xray profile, including forward references and effective recursively nested XHTTP downloadSettings after SplitHTTP Extra replacement. It does not start handlers, dial, or execute the graph. `sendThrough`, `targetStrategy` and removed `proxySettings` remain XR-6.5.
 
 Implementation is committed through `8ddbea9`, `865bdfc`, `b49c720`, `dca2fd0`, `2d3f7a7`, `7b21251`, `1f1950f`, `516b0e8`, `b047ff1`, `67b48ef`, `5582719`, `053be4c`, `3ab0944`, `2d0c7ac`, `b859c04`, `d37fa2c`, `5ceeb71`, `ed866d4`, `7dfbdda`, `39ac5e9`, `66bb90b`, `903c626`, `107e607`, and `647f136`. Maintainer confirmed the latest Xray-only, structured all-features, full workspace, formatting and warning-denied Clippy checks passed after the final regression corrections. This closes XR-6.1–XR-6.4 importer verification only; XR-6.5–XR-6.7 and native XR-7 acceptance remain open.
+
+
+## Xray v26.11.9 XR-6.5 source differential and implementation checkpoint (2026-12-25; local verification pending)
+
+Pinned source: XTLS/Xray-core commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9`.
+
+### `OutboundDetourConfig` envelope — `infra/conf/xray.go`
+
+- `protocol` and `tag` are strings; `sendThrough` is `*string`; `settings` is `*json.RawMessage`; `streamSettings` is `*StreamConfig`; `proxySettings` is `*json.RawMessage`; `mux` is `*MuxConfig`; and `targetStrategy` is a string.
+- `OutboundDetourConfig.Build()` rejects non-nil `proxySettings` as removed, naming `streamSettings.sockopt.dialerProxy` as the replacement.
+- Top-level `targetStrategy` is case-insensitive and uses the same values as `SocketConfig.domainStrategy`: empty/`asis`, `useip`, `useipv4`, `useipv6`, `useipv4v6`, `useipv6v4`, `forceip`, `forceipv4`, `forceipv6`, `forceipv4v6`, `forceipv6v4`.
+- `sendThrough` is parsed by `ParseSendThough`: the first slash-delimited component becomes the address and the second component becomes `ViaCidr`; the CIDR suffix itself is not validated in this builder. Without a slash, IP addresses and the exact domain tokens `origin` and `srcip` are accepted; other domain names are rejected.
+- `mux` is built at the outbound envelope level; its schema and enum parity are already covered by XR-6.2. Null pointer values for `streamSettings` and `mux` decode as absent; importer strict-null policy is applied only where documented.
+
+### Freedom strategy migration — `infra/conf/xray.go` and `infra/conf/freedom.go`
+
+- The top-level outbound `targetStrategy` is converted into `SenderConfig.TargetStrategy` before protocol settings are built.
+- For a Freedom config, a non-AS_IS top-level outbound target strategy is migrated into `streamSettings.sockopt.domainStrategy` and the sender target strategy is reset to AS_IS.
+- If the top-level strategy is AS_IS, the builder falls back to `FreedomConfig.domainStrategy` (not `FreedomConfig.targetStrategy`). A selected non-AS_IS fallback is migrated to the same socket field.
+- The selected migration value overwrites an existing `streamSettings.sockopt.domainStrategy`; the top-level outbound strategy wins when both it and `FreedomConfig.domainStrategy` are non-AS_IS.
+- `FreedomConfig.targetStrategy` is separately consumed by `FreedomConfig.Build()` to populate the Freedom proxy config's domain strategy. It is not the socket-migration fallback.
+- The importer validates these strategy values and tests the source precedence, but direct/freedom remain unsupported special-purpose outbounds and are not materialized as ProxyNodes.
+
+### Importer checkpoint
+
+The implementation validates the common outbound envelope before profile graph resolution, validates outbound tag types and namespace behavior, rejects removed `proxySettings`, and preserves `sendThrough` and `targetStrategy` as inert source-specific node options. It does not resolve interfaces, execute CIDR routing, apply domain strategies, create sockets, instantiate handlers, or archive the complete source profile. Unsupported special-purpose outbounds remain skipped.
+
+Implementation/test commits: `9ef2411a059e0f6530e1aa0f7b266a05e79d593b`, `97ba2ae4c241478fd0af8cd15f8be87e1d050761`, `19c14f42ebbacda684efffb80448a68ebce7e63f`. Maintainer-local focused Xray tests, formatting, full workspace tests and warning-denied Clippy are pending.
