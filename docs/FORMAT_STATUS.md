@@ -1308,3 +1308,5 @@ XR-5.3 strict nested-pointer correction: original outer downloadSettings is sche
 XR-5.3 avoids duplicate validation of the same nested downloadSettings object while retaining separate validation for original and Extra-replaced pointers. Commit: da994073. Maintainer verification pending.
 
 Added exhaustive SplitHTTP malformed-field-type regression coverage and completed nested download pointer recursion optimization/protocol-context comments. Commits: f027d9f9, da994073, 4ef7587d. Maintainer verification pending.
+
+Fixed SplitHTTP effective config handling after maintainer tests: absent Extra retains all outer fields; object Extra replaces the config with outer Host/Path/Mode copied back; JSON null Extra decodes to a zero-value config before those three fields are copied. Added regression tests. Commits: f719e604, 0c22350f, 54d368ff. Verification pending.
