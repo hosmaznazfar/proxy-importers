@@ -3548,7 +3548,7 @@ mod tests {
 
     #[cfg(feature = "xray")]
     #[test]
-    fn xray_sockopt_is_preserved_as_opaque_source_specific_data() {
+    fn xray_sockopt_is_validated_and_preserved_as_source_specific_data() {
         let input = r#"{"outbounds":[{"protocol":"vless","tag":"sockopt-fixture","settings":{"vnext":[{"address":"sockopt.fixture.invalid","port":443,"users":[{"id":"11111111-1111-4111-8111-111111111111"}]}]},"streamSettings":{"method":"raw","sockopt":{"mark":1234,"tproxy":"off","domainStrategy":"UseIP","interface":"eth0","customSockopt":[{"system":"linux","network":"tcp","type":"str","level":"6","opt":"13","value":"bbr"}],"happyEyeballs":{"tryDelayMs":250,"prioritizeIPv6":true}}}}]}"#;
         let parsed = parse_profile(input).unwrap();
         assert_eq!(parsed.len(), 1);
