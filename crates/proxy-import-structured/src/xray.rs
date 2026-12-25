@@ -9532,6 +9532,200 @@ mod xr53_xhttp_download_settings_tests {
 }
 
 #[cfg(test)]
+#[cfg(test)]
+mod xr6_outbound_envelope_tests {
+    use super::*;
+
+    fn vless_outbound() -> Value {
+        serde_json::json!({
+            "protocol": "vless",
+            "settings": {
+                "vnext": [{
+                    "address": "envelope.fixture.invalid",
+                    "port": 443,
+                    "users": [{
+                        "id": "00000000-0000-4000-8000-000000000001",
+                        "encryption": "none"
+                    }]
+                }]
+            }
+        })
+    }
+
+    #[test]
+    fn xray_send_through_and_target_strategy_are_typed_and_preserved() {
+        let mut source = vless_outbound();
+        source["sendThrough"] = serde_json::json!("192.0.2.10");
+        source["targetStrategy"] = serde_json::json!("UseIPv4");
+        let parsed = parse_xray(&source).expect("valid outbound envelope");
+        assert_eq!(parsed.option("xraySendThrough"), Some(&source["sendThrough"]));
+        assert_eq!(
+            parsed.option("xrayTargetStrategy"),
+            Some(&source["targetStrategy"])
+        );
+
+        for address in [
+            "192.0.2.10",
+            "2001:db8::10",
+            "origin",
+            "srcip",
+            "192.0.2.10/24",
+            "2001:db8::10/64",
+            "example.invalid/24",
+        ] {
+            assert!(valid_xray_send_through(Some(&serde_json::json!(address))), "{address}");
+        }
+        for address in ["", "edge.fixture.invalid", "localhost"] {
+            assert!(
+                !valid_xray_send_through(Some(&serde_json::json!(address))),
+                "{address}"
+            );
+        }
+        assert!(!valid_xray_send_through(Some(&serde_json::json!(42))));
+        assert!(!valid_xray_domain_strategy(Some(&serde_json::json!("useipv4v6v6"))));
+        assert!(valid_xray_domain_strategy(Some(&serde_json::json!("FoRcEiPv6"))));
+    }
+
+    #[test]
+    fn xray_outbound_envelope_rejects_removed_proxy_settings_and_bad_fields() {
+        let base = vless_outbound();
+        assert!(parse_xray(&base).is_some());
+
+        let mut removed = base.clone();
+        removed["proxySettings"] = serde_json::json!({});
+        assert!(parse_xray(&removed).is_none());
+
+        let mut bad_send_through = base.clone();
+        bad_send_through["sendThrough"] = serde_json::json!("edge.fixture.invalid");
+        assert!(parse_xray(&bad_send_through).is_none());
+
+        let mut bad_strategy = base.clone();
+        bad_strategy["targetStrategy"] = serde_json::json!("useipv4v6v6");
+        assert!(parse_xray(&bad_strategy).is_none());
+
+        let mut bad_type = base;
+        bad_type["sendThrough"] = serde_json::json!(123);
+        assert!(parse_xray(&bad_type).is_none());
+    }
+
+    fn expected_freedom_socket_migration(outbound: &Value) -> Option<&str> {
+        let target_strategy = outbound
+            .get("targetStrategy")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        if !target_strategy.is_empty() && !target_strategy.eq_ignore_ascii_case("asis") {
+            return Some(target_strategy);
+        }
+        let freedom_domain_strategy = outbound
+            .get("settings")
+            .and_then(|settings| settings.get("domainStrategy"))
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        if !freedom_domain_strategy.is_empty()
+            && !freedom_domain_strategy.eq_ignore_ascii_case("asis")
+        {
+            Some(freedom_domain_strategy)
+        } else {
+            None
+        }
+    }
+
+    #[test]
+    fn xray_freedom_domain_strategy_migration_precedence_matches_build() {
+        // OutboundDetourConfig.Build first chooses its top-level targetStrategy.
+        // If that is AS_IS, it falls back to FreedomConfig.domainStrategy.
+        // A selected non-AS_IS value overwrites streamSettings.sockopt.domainStrategy.
+        let both = serde_json::json!({
+            "protocol": "freedom",
+            "targetStrategy": "UseIPv4",
+            "settings": {
+                "targetStrategy": "ForceIPv6",
+                "domainStrategy": "ForceIPv4"
+            },
+            "streamSettings": {
+                "sockopt": {"domainStrategy": "UseIPv6"}
+            }
+        });
+        assert!(valid_xray_outbound_envelope(&both));
+        assert_eq!(
+            expected_freedom_socket_migration(&both),
+            Some("UseIPv4")
+        );
+
+        let fallback = serde_json::json!({
+            "protocol": "freedom",
+            "targetStrategy": "ASIS",
+            "settings": {"domainStrategy": "ForceIPv6"},
+            "streamSettings": {
+                "sockopt": {"domainStrategy": "UseIPv4"}
+            }
+        });
+        assert!(valid_xray_outbound_envelope(&fallback));
+        assert_eq!(
+            expected_freedom_socket_migration(&fallback),
+            Some("ForceIPv6")
+        );
+
+        let no_migration_from_freedom_target = serde_json::json!({
+            "protocol": "freedom",
+            "settings": {"targetStrategy": "ForceIPv6"}
+        });
+        assert!(valid_xray_outbound_envelope(&no_migration_from_freedom_target));
+        assert_eq!(
+            expected_freedom_socket_migration(&no_migration_from_freedom_target),
+            None
+        );
+    }
+
+    #[test]
+    fn xray_profile_envelope_checks_apply_to_the_outbound_tag_namespace() {
+        let invalid_removed_field = serde_json::json!({
+            "outbounds": [{
+                "protocol": "freedom",
+                "tag": "direct",
+                "proxySettings": {}
+            }]
+        });
+        assert!(!validate_xray_profile_dialer_proxy_graph(&invalid_removed_field));
+
+        let invalid_tag = serde_json::json!({
+            "outbounds": [{
+                "protocol": "freedom",
+                "tag": 7
+            }]
+        });
+        assert!(!validate_xray_profile_dialer_proxy_graph(&invalid_tag));
+
+        let invalid_root = serde_json::json!({"outbounds": "not-an-array"});
+        assert!(!validate_xray_profile_dialer_proxy_graph(&invalid_root));
+
+        let inbound_tag_is_not_an_outbound_target = serde_json::json!({
+            "inbounds": [{"tag": "inbound-only"}],
+            "outbounds": [{
+                "protocol": "vless",
+                "tag": "node",
+                "streamSettings": {"sockopt": {"dialerProxy": "inbound-only"}}
+            }]
+        });
+        assert!(!validate_xray_profile_dialer_proxy_graph(
+            &inbound_tag_is_not_an_outbound_target
+        ));
+
+        let case_sensitive_tags = serde_json::json!({
+            "outbounds": [
+                {"protocol": "freedom", "tag": "Edge"},
+                {"protocol": "freedom", "tag": "edge"},
+                {
+                    "protocol": "vless",
+                    "tag": "node",
+                    "streamSettings": {"sockopt": {"dialerProxy": "Edge"}}
+                }
+            ]
+        });
+        assert!(validate_xray_profile_dialer_proxy_graph(&case_sensitive_tags));
+    }
+}
+
 mod xr6_dialer_proxy_graph_tests {
     use super::*;
 
