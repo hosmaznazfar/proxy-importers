@@ -1786,7 +1786,7 @@ fn xray_xhttp_room_size_sufficient(table_len: usize, from: i32, to: i32) -> bool
 }
 
 fn valid_xray_xhttp_settings(settings: &Value) -> bool {
-    fn valid_fields(settings: &Value) -> bool {
+    fn valid_fields(settings: &Value, allow_unknown_fields: bool) -> bool {
         let Some(object) = settings.as_object() else {
             return false;
         };
@@ -1848,7 +1848,7 @@ fn valid_xray_xhttp_settings(settings: &Value) -> bool {
             "h2Params",
             "extra",
         ];
-        if !has_only_keys(settings, &allowed_fields)
+        if (!allow_unknown_fields && !has_only_keys(settings, &allowed_fields))
             || string_fields
                 .iter()
                 .any(|key| !optional_string(object.get(*key)))
@@ -1920,7 +1920,7 @@ fn valid_xray_xhttp_settings(settings: &Value) -> bool {
         true
     }
 
-    if !valid_fields(settings) {
+    if !valid_fields(settings, false) {
         return false;
     }
     let Some(object) = settings.as_object() else {
@@ -1937,17 +1937,22 @@ fn valid_xray_xhttp_settings(settings: &Value) -> bool {
 
     // SplitHTTPConfig.Extra is unmarshaled into a fresh config. Only the outer
     // Host, Path and Mode are then copied over; other outer fields are ignored.
-    let mut effective = object
-        .get("extra")
-        .and_then(Value::as_object)
-        .cloned()
-        .unwrap_or_default();
-    for key in ["host", "path", "mode"] {
-        let value = object.get(key).and_then(Value::as_str).unwrap_or("");
-        effective.insert(key.to_owned(), Value::String(value.to_owned()));
+    // Without Extra, Build operates on the original config. When Extra is
+    // present, it replaces the config and only Host/Path/Mode are copied back.
+    let mut effective = match object.get("extra") {
+        Some(Value::Object(extra)) => extra.clone(),
+        Some(Value::Null) => object.clone(),
+        None => object.clone(),
+        Some(_) => return false,
+    };
+    if object.get("extra").is_some_and(Value::is_object) {
+        for key in ["host", "path", "mode"] {
+            let value = object.get(key).and_then(Value::as_str).unwrap_or("");
+            effective.insert(key.to_owned(), Value::String(value.to_owned()));
+        }
     }
     let effective = Value::Object(effective);
-    if !valid_fields(&effective) {
+    if !valid_fields(&effective, object.contains_key("extra")) {
         return false;
     }
     if effective
@@ -2521,16 +2526,12 @@ fn parse_xray_stream_settings_inner(
                     .get("downloadSettings")
                     .filter(|value| !value.is_null());
                 if let Some(download) = outer_download {
-                    if parse_xray_stream_settings_inner(
+                    parse_xray_stream_settings_inner(
                         Some(download),
                         protocol,
                         depth + 1,
                         true,
-                    )
-                    .is_none()
-                    {
-                        return None;
-                    }
+                    )?;
                 }
 
                 // Extra replaces the complete SplitHTTPConfig before only the
