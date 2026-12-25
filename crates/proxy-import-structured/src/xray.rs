@@ -256,10 +256,19 @@ fn valid_xray_xdns_domain(
         return false;
     }
 
-    let edns0 = edns0
-        .and_then(Value::as_i64)
-        .unwrap_or(0)
-        .rem_euclid(1 << 16);
+    let edns0 = match edns0 {
+        None => 0,
+        Some(value) => {
+            let Some(value) = value.as_i64() else {
+                return false;
+            };
+            let Ok(value) = i32::try_from(value) else {
+                return false;
+            };
+            i64::from(value)
+        }
+    }
+    .rem_euclid(1 << 16);
     edns0 == 0 || (512..=4096).contains(&edns0)
 }
 
@@ -1293,7 +1302,9 @@ fn valid_xray_finalmask_settings(kind: &str, settings: &Value, tcp: bool) -> boo
                             && domain.get("labelLimit").is_none_or(|n| {
                                 n.as_i64().is_some_and(|v| (0..=63).contains(&v))
                             })
-                            && domain.get("edns0").is_none_or(|n| n.as_i64().is_some())
+                            && domain.get("edns0").is_none_or(|n| {
+                                n.as_i64().is_some_and(|value| i32::try_from(value).is_ok())
+                            })
                             && domain.get("names").is_none_or(|names| {
                                 names.as_array().is_some_and(|names| {
                                     names.iter().all(|name| {
@@ -6739,6 +6750,18 @@ mod xr44_finalmask_xdns_realm_tests {
             None,
             None,
             Some(&serde_json::json!(5000))
+        ));
+        assert!(!valid_xray_xdns_domain(
+            "example.com",
+            None,
+            None,
+            Some(&serde_json::json!(2147483648_i64))
+        ));
+        assert!(!valid_xray_xdns_domain(
+            "example.com",
+            None,
+            None,
+            Some(&serde_json::json!(-2147483649_i64))
         ));
     }
 
