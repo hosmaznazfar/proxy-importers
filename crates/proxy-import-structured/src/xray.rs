@@ -7442,6 +7442,19 @@ mod xr51_xr52_xhttp_builder_tests {
         });
         assert!(valid_xray_xhttp_settings(&overridden_outer_constraint));
 
+        // A JSON null Extra is non-nil raw JSON upstream: it decodes into a
+        // zero-value SplitHTTPConfig, then only outer Host/Path/Mode are copied.
+        assert!(valid_xray_xhttp_settings(&serde_json::json!({
+            "mode": "stream-up",
+            "uplinkDataPlacement": "header",
+            "extra": null
+        })));
+
+        // Without Extra, all outer fields remain effective.
+        assert!(!valid_xray_xhttp_settings(&serde_json::json!({
+            "serverMaxHeaderBytes": -1
+        })));
+
         // The first extra object is decoded into SplitHTTPConfig, but its own
         // nested json.RawMessage extra is not decoded by the upstream builder.
         assert!(valid_xray_xhttp_settings(&serde_json::json!({
