@@ -4278,13 +4278,13 @@ The XR-5 implementation/source audit is complete:
 
 Audit and validate every field of `streamSettings.sockopt` against `SocketConfig.Build()` and the generated socket protobuf:
 
-- `mark` signed int32; `tcpFastOpen` boolean-or-number handling and conversion boundaries; `tproxy` values/default behavior; `acceptProxyProtocol` (inbound-only and therefore invalid for outbound import); `domainStrategy` exact case-insensitive strategy set; `dialerProxy` nonempty/reference semantics; signed int32 keepalive, congestion-window, MSS and user-timeout fields; `tcpCongestion`; `penetrate`; `v6only`; `interface`; and `tcpMptcp`.
+- `mark` signed int32; `tcpFastOpen` boolean-or-number handling and conversion boundaries; `tproxy` values/default behavior; `acceptProxyProtocol` (typed bool; the tagged JSON struct and Build accept/copy it, even though its practical semantics are listener-oriented); `domainStrategy` exact case-insensitive strategy set; `dialerProxy` nonempty/reference semantics; signed int32 keepalive, congestion-window, MSS and user-timeout fields; `tcpCongestion`; `penetrate`; `v6only`; `interface`; and `tcpMptcp`.
 - `addressPortStrategy` exact enum and default; `trustedXForwardedFor` string-list shape and transport applicability.
 - `happyEyeballs` nested allowlist, bool/uint32/uint64 widths, and source defaults (interleave 1, delay 0, max concurrent try 4).
 - `customSockopt` array entries: system/network/level/opt/value/type fields, exact source accepted types, and any restrictions imposed by Build or the actual platform consumer. Do not invent numeric parsing for string-valued level/opt fields.
 - Preserve the complete original object. Validate both top-level outbound stream settings and recursively nested XHTTP downloadSettings. Do not execute socket operations, resolve interfaces, mutate routes, set marks, or apply custom options.
 
-Acceptance: positive, negative, null/absence, boundary and alias/case fixtures for every field; no unsupported inbound-only behavior silently retained as active outbound configuration.
+Acceptance: positive, negative, null/absence, boundary and alias/case fixtures for every field; distinguish fields accepted/copied by the tagged builder from fields present only in generated protobufs.
 
 ### XR-6.2 — outbound mux schema and normalization
 
