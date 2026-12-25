@@ -1192,7 +1192,7 @@ Current missing transport schemas are `splithttp`/SplitHTTP settings, MASQUE tra
 
 - **Outbound registry:** current parser admission is limited to VLESS, VMess, Trojan, Shadowsocks, SOCKS, HTTP, Hysteria and MASQUE client nodes. Shared aliases `hysteria2`, `hy2`, and `socks5` are rejected for Xray. Direct/freedom, block/blackhole, loopback, DNS and device-level WireGuard are not flattened into ProxyNode.
 - **Protocol-specific schemas:** separate allowlists and server/user cardinality checks are implemented for the six VLESS/VMess/Trojan/Shadowsocks/SOCKS/HTTP families. VLESS encryption/Flow and ID parsing, VMess experiments, level widths, HTTP headers and source metadata retention have new regressions.
-- **Legacy mux:** signed-int16 and enum validation now includes `xudpProxyUDP443: skip`; source object is retained as `xrayLegacyMux` because Xray v26.11.9 ignores the deprecated field.
+- **Legacy mux:** JSON field types and signed-int16 concurrency widths are validated; `xudpProxyUDP443` is type-checked as a string but not enum-restricted because the v26.11.9 outbound builder ignores the deprecated field. The source object is retained as `xrayLegacyMux`.
 - **Verification:** implementation is committed, but maintainer-local tests/fmt/workspace/Clippy are pending. This is a progress checkpoint, not XR-1 completion.
 
 
