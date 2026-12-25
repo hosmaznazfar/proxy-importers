@@ -4771,6 +4771,27 @@ mod xr56_advanced_transport_integration_tests {
     }
 
     #[test]
+    fn xdrive_h3_and_google_drive_mux_defaults_are_not_materialized_by_import() {
+        for alpn in [serde_json::json!(["h3"]), serde_json::json!(["http/1.1"])] {
+            let source = vless(serde_json::json!({
+                "method": "xdrive",
+                "security": "tls",
+                "tlsSettings": {"alpn": alpn},
+                "xdriveSettings": {
+                    "service": "google-drive",
+                    "secrets": ["client-id", "client-secret", "refresh-token"]
+                }
+            }));
+            let node = parse_xray(&source).expect("valid Google Drive XDrive transport");
+            assert_eq!(
+                node.option("xrayXdriveSettings"),
+                Some(&source["streamSettings"]["xdriveSettings"])
+            );
+            assert!(node.option("xrayXdriveSettings").unwrap().get("xmux").is_none());
+        }
+    }
+
+    #[test]
     fn xdrive_settings_in_nested_streams_are_schema_checked_but_not_outbound_mux_checked() {
         let nested = outbound(serde_json::json!({
             "method": "xhttp",
