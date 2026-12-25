@@ -143,3 +143,5 @@ Regression tests cover the alias leak, special-purpose/non-node outbound rejecti
 **XR-1 VLESS advanced-field follow-up:** flattened `seed`, `reverse`, `testpre`, and `testseed` are now validated and retained as `xrayVlessSeed`, `xrayVlessReverse`, `xrayVlessTestPre`, and `xrayVlessTestSeed`. Reverse sniffing uses a strict tagged field/type allowlist. These are source-specific preservation entries; no runtime adapter support is implied.
 
 **XR-1.5 follow-up:** root `tag` type is checked; VLESS Reverse sniffing `destOverride` values are validated against the pinned protocol-name enum; legacy VMess `alterId` is preserved source-specifically in flattened and nested user forms; VLESS/SOCKS server/user cardinality regressions are present. Maintainer-local test/fmt/Clippy verification is still outstanding.
+
+VMess `experiments` is retained as `xrayVmessExperiments` to avoid treating this Xray-specific account field as a generic runtime option.
