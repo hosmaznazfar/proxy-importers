@@ -1177,7 +1177,9 @@ fn valid_xray_finalmask_settings(kind: &str, settings: &Value, tcp: bool) -> boo
             }
             let script = settings.get("script").and_then(Value::as_str).unwrap_or("");
             let Some(items) = settings.get("noise").and_then(Value::as_array) else {
-                return settings.get("noise").is_none() && script.is_empty();
+                // A missing noise array is valid when a Lua script is supplied;
+                // compilation is intentionally deferred to native Xray validation.
+                return settings.get("noise").is_none();
             };
             if !script.is_empty() && !items.is_empty() {
                 return false;
@@ -6603,6 +6605,15 @@ mod xr42_finalmask_packet_and_noise_tests {
             }]
         });
         assert!(!valid_xray_finalmask(&invalid_exp));
+
+        // Script compilation is an Xray Build concern; the importer preserves
+        // script text without executing or compiling Lua.
+        assert!(valid_xray_finalmask(&serde_json::json!({
+            "udp": [{
+                "type": "noise",
+                "settings": {"script": "not compiled by the importer"}
+            }]
+        })));
     }
 }
 
