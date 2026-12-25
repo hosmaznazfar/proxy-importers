@@ -1185,7 +1185,7 @@ Use [XRAY_COVERAGE_BASELINE.md](XRAY_COVERAGE_BASELINE.md) as the current author
 - describe `sockopt` as wholly opaque (selected field types, bounds and enums are validated, then the full object is retained);
 - call legacy HTTP/H2 a supported transport (the current method normalizer rejects `http` and `h2`, matching the pinned source's removed-feature behavior).
 
-Current missing transport schemas are `splithttp`/SplitHTTP settings, MASQUE transport settings, and XDrive settings. The previously identified non-native `hysteria2`/`hy2` alias gap is closed in XR-1; `socks5` is also rejected on the Xray path. Parser retention does not imply Proxyctl runtime support. Xray native binary acceptance remains unrecorded and is reserved for XR-7.
+XR-2 now recognizes `splithttp`/SplitHTTP, MASQUE and XDrive transport methods and retains their corresponding settings objects source-specifically; full nested MASQUE/XDrive field validation remains XR-5. The previously identified non-native `hysteria2`/`hy2` alias gap is closed in XR-1; `socks5` is also rejected on the Xray path. Parser retention does not imply Proxyctl runtime support. Xray native binary acceptance remains unrecorded and is reserved for XR-7.
 
 
 ## Xray XR-1 outbound matrix checkpoint — 2026-12-25
@@ -1200,6 +1200,11 @@ XR-1 follow-up: VLESS now enforces required tagged Encryption and supported Flow
 
 XR-1 VLESS advanced fields: flattened `seed`, `reverse`, `testpre`, and `testseed` are validated and retained as source-specific `xrayVlessSeed`, `xrayVlessReverse`, `xrayVlessTestPre`, and `xrayVlessTestSeed`. Reverse sniffing fields are type-checked; no runtime behavior is implied.
 
-XR-1.5 audit note: root `tag` type, VLESS Reverse sniffing `destOverride` enum values, legacy VMess `alterId` in flattened/nested forms, and VLESS/SOCKS cardinality now have regression coverage. Maintainer-local verification remains pending.
+XR-1.5 audit note: root `tag` type, VLESS Reverse sniffing `destOverride` enum values, legacy VMess `alterId` in flattened/nested forms, and VLESS/SOCKS cardinality now have regression coverage. Maintainer-local verification passed for XR-1; XR-2's first transport-registry increment is committed and awaits its focused/local verification.
 
 VMess `experiments` is retained as source-specific `xrayVmessExperiments`; no generic runtime behavior is implied.
+
+
+## Xray XR-2 transport-registry checkpoint — 2026-12-25
+
+The parser now recognizes Xray v26.11.9's case-insensitive transport names and aliases (RAW/TCP, WS/WebSocket, KCP/mKCP, XHTTP/SplitHTTP, gRPC, HTTPUpgrade, Hysteria, MASQUE and XDrive). It accepts the legacy `splithttpSettings` field as the XHTTP settings alias, rejects simultaneous alias objects and mismatched transport settings, and continues to reject removed HTTP/H2/H3/QUIC/XTLS methods. Hysteria and MASQUE require TLS; REALITY is limited to RAW, XHTTP/SplitHTTP and gRPC; MASQUE transport is bound to the MASQUE outbound and XDrive to VLESS. MASQUE outbound parsing now accepts its separate transport settings object. XDrive VLESS encryption/Flow/TestPre restrictions are checked. MASQUE/XDrive nested builder schemas remain XR-5; mux behavior and XDrive's mux prerequisite remain XR-6. The code and regressions are committed; maintainer verification is pending. No runtime adapter support is implied.
