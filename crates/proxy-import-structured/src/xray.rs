@@ -7583,11 +7583,27 @@ mod xr53_xhttp_download_settings_tests {
             "method": "xhttp",
             "xhttpSettings": {
                 "mode": "stream-one",
-                "downloadSettings": {"method": "unknown"},
+                "downloadSettings": {
+                    "method": "ws",
+                    "wsSettings": {"path": "/outer-download"}
+                },
                 "extra": {"path": "/merged"}
             }
         }));
         assert!(parse_xray(&ignored_outer_download).is_some());
+
+        let malformed_ignored_outer_download = outbound(serde_json::json!({
+            "method": "xhttp",
+            "xhttpSettings": {
+                "mode": "stream-one",
+                "downloadSettings": {
+                    "method": "ws",
+                    "wsSettings": {"heartbeatPeriod": "wrong-type"}
+                },
+                "extra": {"path": "/merged"}
+            }
+        }));
+        assert!(parse_xray(&malformed_ignored_outer_download).is_none());
 
         let merged_download = outbound(serde_json::json!({
             "method": "xhttp",
