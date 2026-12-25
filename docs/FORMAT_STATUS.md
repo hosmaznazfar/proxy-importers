@@ -1302,3 +1302,5 @@ Implemented and source-audited SplitHTTP/XHTTP field validation, source enum/def
 XR-5.1–XR-5.3 follow-up audit added StreamConfig address/port preservation, optional nested Hysteria settings, nested XDrive H3 FinalMask validation, and exact one-level SplitHTTP Extra decoding semantics (inner json.RawMessage remains opaque). Commits: 4cb08535, 16853b71, f2308e03, 51d76f8c, 4f59130c, 99400ac9, 64277b14, b47e1cab. Maintainer-local verification remains pending.
 
 Final XR-5.1–XR-5.3 audit correction committed as b2f6932c: inner SplitHTTP Extra remains opaque json.RawMessage; the outer Extra object/null is the only decoded layer. Maintainer verification remains pending.
+
+XR-5.3 strict nested-pointer correction: original outer downloadSettings is schema-validated even when Extra replaces it, matching the initial typed JSON decode boundary; stream-one rejection applies only to the effective merged pointer. This importer remains stricter for unsupported nested methods/unknown fields. Commits: 5f550c0b, b09d0a14. Maintainer verification pending.
