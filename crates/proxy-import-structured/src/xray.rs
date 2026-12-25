@@ -2459,7 +2459,7 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
             .get("hysteriaSettings")?
             .get("auth")
             .and_then(Value::as_str)
-            .filter(|auth| !auth.is_empty())?;
+            .filter(|auth| !auth.is_empty());
         if let Some(mux) = mux {
             push_option(&mut entries, "xrayLegacyMux", mux);
         }
@@ -2474,7 +2474,7 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
             port,
             name,
             None,
-            Some(auth),
+            auth,
             entries,
         ));
     }
