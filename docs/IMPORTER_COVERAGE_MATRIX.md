@@ -1,11 +1,11 @@
 # Importer protocol and field coverage matrix
 
 **Status:** Preliminary evidence matrix — review required  
-**Evidence date:** 2026-12-24  
+**Evidence date:** 2026-12-25  
 **Companion plan:** [IMPORTER_COVERAGE_PLAN.md](IMPORTER_COVERAGE_PLAN.md)  
 **Purpose:** Separate source-runtime capabilities, importer parser behavior, normalized-model preservation, and destination-core compatibility. This is not a blanket compatibility promise.
 
-**Sing-box gate (2026-12-24):** SB-3 is maintainer-verified on stable 1.14.11 and prerelease 1.15.0-beta.5. SB-4.1 registry/envelope, SB-4.2 existing-endpoint differential and SB-4.3 IKEv2 client/server are maintainer-verified on both pinned tracks. The final IKEv2 audit includes DER-form DN validation, the upstream split-DNS total-length bound, beta5 `BuildVPNAddressPools`-compatible user-prefix validation and rejection of IPv4-mapped IPv6 server-pool prefixes shorter than `/96`; the maintainer reran the focused/workspace checks successfully after OpenVPN fixture and Clippy corrections. SB-4.4 SSTP, SB-4.5 MASQUE and SB-4.6 endpoint graph are implemented, source/diff-audited and maintainer-verified; SB-4 is closed. The closure audit now resolves listener versus dialer detours, endpoint/nested Tailscale DNS and namespace references, certificate-provider/HTTP-client references and endpoint graph cycles. Native sing-box binary validation remains in SB-7.
+**Sing-box gate (2026-12-25):** SB-1 through SB-6 Rust schema/profile coverage is maintainer-verified on stable v1.14.11 and prerelease v1.15.0-beta.5. SB-7.1 through SB-7.4 source differential notes and native fixtures are documented; exact-binary execution and result records remain pending. The SB-7.2 fixtures cover the TLS and Naive version boundary plus stable address/beta prefix decoding; SB-7.3 covers DNS matcher/CIDR/port/Go-RE2 and response-RR parsing; SB-7.4 covers route matcher constructors, Go-RE2 and empty matcher lists. These are native acceptance procedures, not results. See `SING_BOX_NATIVE_VALIDATION.md`.
 
 ## 1. Version and evidence baseline
 
