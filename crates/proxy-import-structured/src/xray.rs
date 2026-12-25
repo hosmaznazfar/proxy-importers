@@ -9694,9 +9694,33 @@ mod xr6_outbound_envelope_tests {
         bad_strategy["targetStrategy"] = serde_json::json!("useipv4v6v6");
         assert!(parse_xray(&bad_strategy).is_none());
 
-        let mut bad_type = base;
+        let mut bad_type = base.clone();
         bad_type["sendThrough"] = serde_json::json!(123);
         assert!(parse_xray(&bad_type).is_none());
+
+        let mut null_proxy_settings = base.clone();
+        null_proxy_settings["proxySettings"] = Value::Null;
+        assert!(parse_xray(&null_proxy_settings).is_none());
+
+        let mut null_send_through = base.clone();
+        null_send_through["sendThrough"] = Value::Null;
+        assert!(parse_xray(&null_send_through).is_none());
+
+        let mut null_target_strategy = base.clone();
+        null_target_strategy["targetStrategy"] = Value::Null;
+        assert!(parse_xray(&null_target_strategy).is_none());
+
+        let mut null_tag = base.clone();
+        null_tag["tag"] = Value::Null;
+        assert!(parse_xray(&null_tag).is_none());
+
+        let mut null_stream_settings = base.clone();
+        null_stream_settings["streamSettings"] = Value::Null;
+        assert!(parse_xray(&null_stream_settings).is_some());
+
+        let mut null_mux = base;
+        null_mux["mux"] = Value::Null;
+        assert!(parse_xray(&null_mux).is_some());
     }
 
     fn expected_freedom_socket_migration(outbound: &Value) -> Option<&str> {
