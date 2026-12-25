@@ -6745,7 +6745,7 @@ mod xr44_finalmask_xdns_realm_tests {
         assert!(valid_xray_finalmask(&valid));
 
         let mut missing_signature = valid.clone();
-        missing_signature["udp"][0]["settings"]["profiles"][0]["texturesSignature"] =
+        missing_signature["tcp"][0]["settings"]["profiles"][0]["texturesSignature"] =
             serde_json::json!("");
         assert!(!valid_xray_finalmask(&missing_signature));
     }
