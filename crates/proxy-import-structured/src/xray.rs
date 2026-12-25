@@ -2442,6 +2442,42 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
             .map(str::to_owned);
         return Some(node(p, server, port, name, None, None, entries));
     }
+    if p == Protocol::Hysteria {
+        if !has_only_keys(settings, &["version", "address", "port"])
+            || settings.get("version").and_then(Value::as_u64) != Some(2)
+        {
+            return None;
+        }
+        let server = settings.get("address")?.as_str()?.to_owned();
+        let port: u16 = settings.get("port")?.as_u64()?.try_into().ok()?;
+        if server.trim().is_empty() || port == 0 {
+            return None;
+        }
+        let stream = v.get("streamSettings")?;
+        let mut entries = parse_xray_stream_settings(Some(stream), p)?;
+        let auth = stream
+            .get("hysteriaSettings")?
+            .get("auth")
+            .and_then(Value::as_str)
+            .filter(|auth| !auth.is_empty())?;
+        if let Some(mux) = mux {
+            push_option(&mut entries, "xrayLegacyMux", mux);
+        }
+        let name = v
+            .get("tag")
+            .and_then(Value::as_str)
+            .filter(|tag| !tag.is_empty() && *tag != "proxy")
+            .map(str::to_owned);
+        return Some(node(
+            p,
+            server,
+            port,
+            name,
+            None,
+            Some(auth),
+            entries,
+        ));
+    }
     let flattened = settings.get("address").is_some();
     let (root_keys, nested_key, server_keys) = match p {
         Protocol::Vless => (
