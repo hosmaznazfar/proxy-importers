@@ -234,14 +234,10 @@ fn valid_xray_xdns_domain(
     {
         return false;
     }
-    let labels: Vec<_> = if domain.is_empty() {
-        Vec::new()
-    } else {
-        domain.split('.').collect()
-    };
-    if labels
-        .iter()
-        .any(|label| label.is_empty() || label.len() > 63)
+    if !domain.is_empty()
+        && domain
+            .split('.')
+            .any(|label| label.is_empty() || label.len() > 63)
     {
         return false;
     }
@@ -374,9 +370,9 @@ fn valid_xray_ip_rule(rule: &str) -> bool {
 fn valid_xray_ip_rule_array(value: Option<&Value>) -> bool {
     value.is_none_or(|value| {
         value.as_array().is_some_and(|rules| {
-            rules.iter().all(|rule| {
-                rule.as_str().is_some_and(valid_xray_ip_rule)
-            })
+            rules
+                .iter()
+                .all(|rule| rule.as_str().is_some_and(valid_xray_ip_rule))
         })
     })
 }
