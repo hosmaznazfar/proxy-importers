@@ -1446,18 +1446,14 @@ fn parse_xray_stream_settings(
             _ => None,
         }
     }
-    let network = match (network_value, method_value) {
-        (Some(network), Some(method)) => {
-            let network = normalize_method(network)?;
-            let method = normalize_method(method)?;
-            if network != method {
-                return None;
-            }
-            method
-        }
-        (Some(network), None) => normalize_method(network)?,
-        (None, Some(method)) => normalize_method(method)?,
-        (None, None) => "raw",
+    // Xray v26.11.9 assigns Method to Network when Method is present.
+    // It does not require the two source fields to agree: Method wins.
+    let network = if let Some(method) = method_value {
+        normalize_method(method)?
+    } else if let Some(network) = network_value {
+        normalize_method(network)?
+    } else {
+        "raw"
     };
     let transport_settings: &[&str] = match network {
         "raw" => &["rawSettings", "tcpSettings"],
@@ -4572,4 +4568,46 @@ mod finalmask_schema_tests {
             assert!(parse_xray(&removed).is_none(), "{removed_network}");
         }
     }
+    #[test]
+    fn xray_method_overrides_legacy_network_alias_as_upstream_does() {
+        let base = serde_json::json!({
+            "protocol": "vless",
+            "settings": {
+                "vnext": [{
+                    "address": "method-precedence.fixture.invalid",
+                    "port": 443,
+                    "users": [{
+                        "id": "00000000-0000-4000-8000-000000000001",
+                        "encryption": "none"
+                    }]
+                }]
+            },
+            "streamSettings": {
+                "network": "ws",
+                "method": "splithttp",
+                "splithttpSettings": {
+                    "path": "/method-wins",
+                    "mode": "stream-up"
+                }
+            }
+        });
+        let parsed = parse_xray(&base).expect("method overrides legacy network");
+        assert_eq!(parsed.option("type"), Some(&serde_json::json!("xhttp")));
+        assert_eq!(
+            parsed.option("path"),
+            Some(&serde_json::json!("/method-wins"))
+        );
+        assert_eq!(
+            parsed.option("xrayXhttpSettings"),
+            Some(&base["streamSettings"]["splithttpSettings"])
+        );
+
+        let mut legacy_only = base.clone();
+        legacy_only["streamSettings"].as_object_mut().unwrap().remove("method");
+        legacy_only["streamSettings"]["network"] = serde_json::json!("websocket");
+        legacy_only["streamSettings"]["wsSettings"] = serde_json::json!({"path": "/legacy"});
+        let parsed = parse_xray(&legacy_only).expect("legacy network remains supported");
+        assert_eq!(parsed.option("type"), Some(&serde_json::json!("ws")));
+    }
+
 }
