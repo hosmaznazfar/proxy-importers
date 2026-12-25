@@ -1912,6 +1912,9 @@ fn xray_ip_prefix_family(value: &str) -> Option<bool> {
     };
     let parsed = address.parse::<IpAddr>().ok()?;
     if let Some(prefix) = prefix {
+        if !prefix.bytes().all(|byte| byte.is_ascii_digit()) {
+            return None;
+        }
         let prefix = prefix.parse::<u8>().ok()?;
         let maximum = if parsed.is_ipv4() { 32 } else { 128 };
         if prefix > maximum {
@@ -2022,7 +2025,12 @@ fn valid_xray_s3_settings(settings: &Value, remote_folder: &str, secrets: &[Stri
     true
 }
 fn endpoint_host_is_ip(url: &url::Url) -> bool {
-    url.host_str().is_some_and(|host| host.parse::<std::net::IpAddr>().is_ok())
+    url.host_str().is_some_and(|host| {
+        host.trim_start_matches('[')
+            .trim_end_matches(']')
+            .parse::<std::net::IpAddr>()
+            .is_ok()
+    })
 }
 fn valid_xray_xdrive_settings(settings: &Value) -> bool {
     let Some(object) = settings.as_object() else { return false; };
