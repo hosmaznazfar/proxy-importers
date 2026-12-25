@@ -1279,3 +1279,6 @@ Xray-only feature-build follow-up: Sing-box-specific test cases are now gated be
 
 
 **Xray XR-4.4 IDNA parser refinement (2026-12-25):** replaced URL-host parsing as the XDNS domain validator with the direct `idna::domain_to_ascii` API, because WHATWG URL host parsing also applies special IPv4 normalization that Go's `idna.ToASCII` does not. Added regression coverage for numeric-looking domain labels (for example `127.1` and `1.2.3.999`). The Xray feature now enables the optional workspace `idna 1.1.0` dependency; lockfile updated. Commits: `1f4080c7`, `8ff0da1e`, `f4b5303f`, `865e14de`, and `adb91f04`. Maintainer-local verification remains pending.
+
+
+**Xray XR-4.4 XDNS Build-boundary correction (2026-12-25):** final source review established that Xray's `dnsmessage.NewName` stores the raw `domain + "."` string; Build checks total raw name length and the base32 capacity calculation but does not validate individual DNS label lengths or reject a single leading/trailing dot. The importer now mirrors the explicit consecutive-dot rejection, permissive IDNA conversion, raw name length and capacity checks. Regression tests cover trailing-dot and 64-byte-label acceptance. Commit: `e6c41291`. The IDNA profile can still differ at unusual Unicode code points; native differential validation remains XR-7.
