@@ -717,6 +717,7 @@ dependencies = [
  "proxy-import-model",
  "proxy-import-report",
  "serde_json",
+ "idna",
  "url",
 ]
 
