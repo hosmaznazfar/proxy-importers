@@ -31,6 +31,7 @@ thiserror = "2.0.21"
 base64 = "0.23.1"
 percent-encoding = "2.3.2"
 url = "2.5.9"
+idna = "1.1.0"
 proxy-import-model = { path = "crates/proxy-import-model", version = "1.0.0" }
 proxy-import-report = { path = "crates/proxy-import-report", version = "1.0.0" }
 proxy-import-api = { path = "crates/proxy-import-api", version = "1.0.0" }
