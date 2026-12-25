@@ -3258,6 +3258,22 @@ mod finalmask_schema_tests {
         invalid_socks_user["settings"]["servers"][0]["users"] =
             serde_json::json!([{"user": "synthetic-user", "pass": "synthetic-password"}]);
         assert!(parse_xray(&invalid_socks_user).is_some());
+
+        let vmess = serde_json::json!({
+            "protocol": "vmess",
+            "settings": {
+                "address": "vmess-schema.fixture.invalid",
+                "port": 443,
+                "id": "synthetic-vmess-id",
+                "security": "auto",
+                "experiments": "synthetic-experiment"
+            }
+        });
+        let parsed = parse_xray(&vmess).expect("valid VMess flattened outbound");
+        assert_eq!(
+            parsed.option("experiments"),
+            Some(&serde_json::json!("synthetic-experiment"))
+        );
     }
 
     #[test]
