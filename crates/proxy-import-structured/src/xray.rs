@@ -321,8 +321,9 @@ fn valid_xray_realm_url(value: &str) -> bool {
     if url.host_str().is_none_or(str::is_empty) {
         return false;
     }
-    let token_present = !url.username().is_empty()
-        || url.password().is_some_and(|password| !password.is_empty());
+    // Go's User.String() is also non-empty for an explicit empty password
+    // ("user:") or password-only userinfo (":pass").
+    let token_present = !url.username().is_empty() || url.password().is_some();
     let id = url.path().strip_prefix('/').unwrap_or(url.path());
     token_present && !id.is_empty()
 }
@@ -6779,6 +6780,7 @@ mod xr44_finalmask_xdns_realm_tests {
         assert!(valid_xray_realm_url(
             "realm://token%40part@example.com/id%2Fpart"
         ));
+        assert!(valid_xray_realm_url("realm://:@example.com/id"));
         assert!(!valid_xray_realm_url("realm://@example.com/id"));
         assert!(!valid_xray_realm_url("realm://token@example.com/"));
         assert!(!valid_xray_realm_url("https://token@example.com/id"));
