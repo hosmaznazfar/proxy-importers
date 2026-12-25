@@ -1902,7 +1902,7 @@ fn xray_warp_sec1_private_key_valid(value: &str) -> bool {
             0xa0 if xray_der_single(params, 0x06) == Some(PRIME256V1_OID) => has_curve = true,
             0xa1 => {
                 let Some(bits) = xray_der_single(params, 0x03) else { return false; };
-                if bits.is_empty() || bits[0] != 0 { return false; }
+                if !xray_warp_public_point_valid(bits) { return false; }
             }
             _ => return false,
         }
