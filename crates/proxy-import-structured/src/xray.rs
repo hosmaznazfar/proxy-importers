@@ -1828,6 +1828,7 @@ fn valid_xray_xhttp_settings(settings: &Value) -> bool {
             "sessionIDPlacement",
             "sessionIDKey",
             "sessionIDTable",
+            "sessionIDLength",
             "seqPlacement",
             "seqKey",
             "uplinkDataPlacement",
