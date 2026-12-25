@@ -1860,3 +1860,5 @@ Outstanding XR-1 differential items include the exact legacy V2RayN-only VMess `
 
 
 XR-1 follow-up source detail: Xray v26.11.9 `VMessAccount` contains `id`, `security`, and `experiments`; it has no `alterId`. The parser therefore preserves legacy V2RayN `alterId` as `xrayLegacyAlterId` rather than normalizing it to generic `aid`. VLESS builder requires Encryption and accepts only `none` or the supported `mlkem768x25519plus.<native|xorpub|random>.<1rtt|0rtt>...` form; Flow is empty, `xtls-rprx-vision`, or `xtls-rprx-vision-udp443`. VLESS `seed` is not used by the tagged builder, while `reverse`, `testpre`, and `testseed` are not currently represented by the standalone node parser.
+
+XR-1 VLESS advanced-field follow-up: the flattened VLESS config's `seed`, `reverse`, `testpre`, and `testseed` fields are now schema-checked and preserved as source-specific options. The tagged source comments out the Seed-to-account mapping; Reverse is built into the VLESS account; TestPre/TestSeed are account fields. The importer preserves all four without claiming adapter support. Reverse's nested sniffing keys/types follow the exact tagged `SniffingConfig` shape.
