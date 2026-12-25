@@ -267,8 +267,8 @@ fn valid_xray_xdns_domain(
             };
             i64::from(value)
         }
-    }
-    .rem_euclid(1 << 16);
+    };
+    let edns0 = edns0.rem_euclid(1 << 16);
     edns0 == 0 || (512..=4096).contains(&edns0)
 }
 
