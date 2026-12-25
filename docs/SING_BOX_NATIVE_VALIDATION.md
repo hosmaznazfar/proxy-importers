@@ -366,28 +366,6 @@ Save the following independent negative fixtures:
 }
 ```
 
-`/tmp/sing-box-dns-wireguard-protocol-stable-negative.json` — `wireguard` is not a stable v1.14.11 DNS protocol matcher:
-
-```json
-{
-  "dns": {
-    "servers": [{ "type": "local", "tag": "dns-local" }],
-    "rules": [{ "protocol": "wireguard", "server": "dns-local" }]
-  }
-}
-```
-
-Save as `/tmp/sing-box-dns-wireguard-protocol-beta-positive.json`. The same matcher is registered in beta5:
-
-```json
-{
-  "dns": {
-    "servers": [{ "type": "local", "tag": "dns-local" }],
-    "rules": [{ "protocol": "wireguard", "server": "dns-local" }]
-  }
-}
-```
-
 `/tmp/sing-box-dns-record-negative.json`
 
 ```json
@@ -415,11 +393,9 @@ sing-box check -c /tmp/sing-box-dns-cidr-negative.json
 sing-box check -c /tmp/sing-box-dns-regex-negative.json
 sing-box check -c /tmp/sing-box-dns-record-negative.json
 sing-box check -c /tmp/sing-box-dns-record-base64-positive.json
-sing-box check -c /tmp/sing-box-dns-wireguard-protocol-stable-negative.json
-sing-box check -c /tmp/sing-box-dns-wireguard-protocol-beta-positive.json
 ```
 
-The positive matcher, zone-text RR and Base64-wire RR fixtures must pass; each common negative fixture must fail on both versions. The WireGuard DNS protocol matcher must fail on stable v1.14.11 and pass on beta5. The importer validates CIDR and port-range syntax, but regex compilation and full DNS resource-record parsing are intentionally left to these exact native binaries because upstream uses Go RE2 and miekg/dns zone/base64 record parsers. Do not mark this semantic portion complete until both versions produce the expected results.
+The positive matcher, zone-text RR and Base64-wire RR fixtures must pass; each negative fixture must fail on both versions. Do not infer native rejection of protocol strings solely from the `enum` annotation on `option/rule_dns.go`; see the source note on `NewProtocolItem`. The importer validates CIDR and port-range syntax, but regex compilation and full DNS resource-record parsing are intentionally left to these exact native binaries because upstream uses Go RE2 and miekg/dns zone/base64 record parsers. Do not mark this semantic portion complete until both versions produce the expected results.
 
 ## Route rule-set fixtures (both versions)
 
