@@ -227,9 +227,7 @@ fn valid_xray_xdns_domain(
 ) -> bool {
     // Xray's Punycode IDNA profile does not enforce DNS label-length rules;
     // NewDomain separately rejects consecutive dots and checks total name length.
-    if domain.contains("..")
-        || (!domain.is_empty() && idna::domain_to_ascii(domain).is_err())
-    {
+    if domain.contains("..") || (!domain.is_empty() && idna::domain_to_ascii(domain).is_err()) {
         return false;
     }
 
@@ -284,8 +282,7 @@ fn valid_xray_xdns_resolver_address(address: &str) -> bool {
     if !matches!(scheme, "udp" | "tcp" | "https") {
         return false;
     }
-    url::Url::parse(&candidate)
-        .is_ok_and(|url| url.host_str().is_some_and(|host| !host.is_empty()))
+    url::Url::parse(&candidate).is_ok_and(|url| url.host_str().is_some_and(|host| !host.is_empty()))
 }
 
 fn valid_xray_stun_server(value: &str) -> bool {
@@ -325,9 +322,9 @@ fn valid_xray_realm_url(value: &str) -> bool {
     // an explicitly empty password (":@"). Rust's URL parser normalizes the
     // latter, so inspect the original authority to retain that distinction.
     let authority = remainder.split(['/', '?', '#']).next().unwrap_or("");
-    let token_present = authority.rsplit_once('@').is_some_and(|(userinfo, _)| {
-        !userinfo.is_empty()
-    });
+    let token_present = authority
+        .rsplit_once('@')
+        .is_some_and(|(userinfo, _)| !userinfo.is_empty());
     let id = url.path().strip_prefix('/').unwrap_or(url.path());
     token_present && !id.is_empty()
 }
@@ -369,9 +366,9 @@ fn valid_xray_ip_rule(rule: &str) -> bool {
         return false;
     };
     prefix.is_none_or(|prefix| {
-        prefix.parse::<u8>().is_ok_and(|prefix| {
-            prefix <= if address.is_ipv4() { 32 } else { 128 }
-        })
+        prefix
+            .parse::<u8>()
+            .is_ok_and(|prefix| prefix <= if address.is_ipv4() { 32 } else { 128 })
     })
 }
 
@@ -422,8 +419,7 @@ fn valid_xray_packet_bytes(value: Option<&Value>, kind: Option<&str>) -> bool {
                 true
             } else if let Some(items) = value.as_array() {
                 items.iter().all(|item| {
-                    item.is_null()
-                        || item.as_u64().is_some_and(|byte| byte <= u8::MAX as u64)
+                    item.is_null() || item.as_u64().is_some_and(|byte| byte <= u8::MAX as u64)
                 })
             } else if let Some(encoded) = value.as_str() {
                 let clean: String = encoded
@@ -439,8 +435,7 @@ fn valid_xray_packet_bytes(value: Option<&Value>, kind: Option<&str>) -> bool {
         "hex" => {
             value.is_null()
                 || value.as_str().is_some_and(|encoded| {
-                    encoded.len() % 2 == 0
-                        && encoded.bytes().all(|byte| byte.is_ascii_hexdigit())
+                    encoded.len() % 2 == 0 && encoded.bytes().all(|byte| byte.is_ascii_hexdigit())
                 })
         }
         "base64" => {
@@ -574,23 +569,23 @@ fn valid_xray_custom_transform(value: &Value, depth: usize) -> bool {
             }
             let count = (arg.get("bytes").is_some() as usize)
                 + (arg.get("u64").is_some_and(|number| !number.is_null()) as usize)
-                + (arg.get("reuse")
+                + (arg
+                    .get("reuse")
                     .and_then(Value::as_str)
                     .is_some_and(|value| !value.is_empty()) as usize)
-                + (arg.get("metadata")
+                + (arg
+                    .get("metadata")
                     .and_then(Value::as_str)
                     .is_some_and(|value| !value.is_empty()) as usize)
-                + (arg.get("transform")
+                + (arg
+                    .get("transform")
                     .is_some_and(|transform| !transform.is_null()) as usize);
             count == 1
                 && optional_string(arg.get("reuse"))
                 && valid_xray_custom_var(arg.get("reuse"))
                 && optional_string(arg.get("metadata"))
                 && arg.get("bytes").is_none_or(|bytes| {
-                    valid_xray_packet_bytes(
-                        Some(bytes),
-                        arg.get("type").and_then(Value::as_str),
-                    )
+                    valid_xray_packet_bytes(Some(bytes), arg.get("type").and_then(Value::as_str))
                 })
                 && arg
                     .get("u64")
@@ -728,10 +723,7 @@ fn valid_xray_custom_item(value: &Value, tcp: bool) -> bool {
                     || value.get("packet").is_some()
             })
         && value.get("packet").is_none_or(|packet| {
-            valid_xray_packet_bytes(
-                Some(packet),
-                value.get("type").and_then(Value::as_str),
-            )
+            valid_xray_packet_bytes(Some(packet), value.get("type").and_then(Value::as_str))
         })
         && (count != 0
             || value
@@ -1155,9 +1147,8 @@ fn valid_xray_finalmask_settings(kind: &str, settings: &Value, tcp: bool) -> boo
                 .get("ips")
                 .and_then(Value::as_array)
                 .is_none_or(|ips| {
-                    ips.iter().all(|value| {
-                        value.as_str().is_some_and(valid_xray_netip_addr)
-                    })
+                    ips.iter()
+                        .all(|value| value.as_str().is_some_and(valid_xray_netip_addr))
                 })
         }
         "fragment" => {
@@ -1291,25 +1282,17 @@ fn valid_xray_finalmask_settings(kind: &str, settings: &Value, tcp: bool) -> boo
                             .get("rand")
                             .and_then(xray_i32_range)
                             .is_some_and(|(_, b)| b > 0))
-                    && item
-                        .get("type")
-                        .and_then(Value::as_str)
-                        .is_none_or(|kind| {
-                            matches!(kind.to_ascii_lowercase().as_str(), "" | "array")
-                                || item.get("packet").is_some()
-                        })
+                    && item.get("type").and_then(Value::as_str).is_none_or(|kind| {
+                        matches!(kind.to_ascii_lowercase().as_str(), "" | "array")
+                            || item.get("packet").is_some()
+                    })
                     && (item.get("type").and_then(Value::as_str).is_none_or(|kind| {
                         !kind.eq_ignore_ascii_case("exp") || item.get("packet").is_some()
                     }))
                     && item.get("packet").is_none_or(|packet| {
-                        let kind = item
-                            .get("type")
-                            .and_then(Value::as_str)
-                            .unwrap_or("");
+                        let kind = item.get("type").and_then(Value::as_str).unwrap_or("");
                         if kind.eq_ignore_ascii_case("exp") {
-                            packet
-                                .as_str()
-                                .is_some_and(valid_xray_noise_expression)
+                            packet.as_str().is_some_and(valid_xray_noise_expression)
                         } else {
                             valid_xray_packet_bytes(Some(packet), Some(kind))
                         }
@@ -1400,25 +1383,23 @@ fn valid_xray_finalmask_settings(kind: &str, settings: &Value, tcp: bool) -> boo
                                 names.as_array().is_some_and(|names| {
                                     names.is_empty()
                                         || ((domain.get("lenLimit").is_none_or(|value| {
-                                            value.as_i64().is_some_and(|value| {
-                                                (0..=255).contains(&value)
+                                            value
+                                                .as_i64()
+                                                .is_some_and(|value| (0..=255).contains(&value))
+                                        })) && (domain.get("labelLimit").is_none_or(|value| {
+                                            value
+                                                .as_i64()
+                                                .is_some_and(|value| (0..=63).contains(&value))
+                                        })) && names.iter().all(|name| {
+                                            name.as_str().is_some_and(|name| {
+                                                valid_xray_xdns_domain(
+                                                    name,
+                                                    domain.get("lenLimit"),
+                                                    domain.get("labelLimit"),
+                                                    domain.get("edns0"),
+                                                )
                                             })
                                         }))
-                                            && (domain.get("labelLimit").is_none_or(|value| {
-                                                value.as_i64().is_some_and(|value| {
-                                                    (0..=63).contains(&value)
-                                                })
-                                            }))
-                                            && names.iter().all(|name| {
-                                                name.as_str().is_some_and(|name| {
-                                                    valid_xray_xdns_domain(
-                                                        name,
-                                                        domain.get("lenLimit"),
-                                                        domain.get("labelLimit"),
-                                                        domain.get("edns0"),
-                                                    )
-                                                })
-                                            }))
                                 })
                             })
                             && domain.get("types").is_none_or(|v| {
@@ -1478,9 +1459,8 @@ fn valid_xray_finalmask_settings(kind: &str, settings: &Value, tcp: bool) -> boo
                     .and_then(Value::as_array)
                     .is_some_and(|a| {
                         !a.is_empty()
-                            && a.iter().all(|v| {
-                                v.as_str().is_some_and(valid_xray_stun_server)
-                            })
+                            && a.iter()
+                                .all(|v| v.as_str().is_some_and(valid_xray_stun_server))
                     })
                 && settings.get("tlsConfig").is_none_or(valid_xray_tls_config)
                 && settings.get("portMapping").is_none_or(|m| {
@@ -6615,10 +6595,7 @@ mod xr42_finalmask_packet_and_noise_tests {
             Some(&serde_json::json!("AQID")),
             Some("base64")
         ));
-        assert!(valid_xray_packet_bytes(
-            Some(&Value::Null),
-            Some("base64")
-        ));
+        assert!(valid_xray_packet_bytes(Some(&Value::Null), Some("base64")));
         assert!(valid_xray_packet_bytes(
             Some(&serde_json::json!("AQ\r\nID")),
             Some("base64")
@@ -6839,34 +6816,19 @@ mod xr44_finalmask_xdns_realm_tests {
             None,
             None
         ));
-        assert!(valid_xray_xdns_domain(
-            "bücher.example",
-            None,
-            None,
-            None
-        ));
+        assert!(valid_xray_xdns_domain("bücher.example", None, None, None));
         assert!(valid_xray_xdns_domain("a.b.c", None, None, None));
         assert!(valid_xray_xdns_domain("127.1", None, None, None));
         assert!(valid_xray_xdns_domain("1.2.3.999", None, None, None));
         assert!(valid_xray_xdns_domain("", None, None, None));
-        assert!(valid_xray_xdns_domain(
-            "example.com.",
-            None,
-            None,
-            None
-        ));
+        assert!(valid_xray_xdns_domain("example.com.", None, None, None));
         assert!(valid_xray_xdns_domain(
             "a".repeat(64).as_str(),
             None,
             None,
             None
         ));
-        assert!(!valid_xray_xdns_domain(
-            "bad..example",
-            None,
-            None,
-            None
-        ));
+        assert!(!valid_xray_xdns_domain("bad..example", None, None, None));
         assert!(!valid_xray_xdns_domain(
             "example.com",
             Some(&serde_json::json!(10)),
@@ -7038,7 +7000,9 @@ mod xr45_finalmask_optional_transform_and_port_tests {
     fn port_list_ranges_follow_source_unmarshal_admission() {
         assert!(valid_xray_port_list(Some(&serde_json::json!("1000-2000"))));
         assert!(valid_xray_port_list(Some(&serde_json::json!("2000-1000"))));
-        assert!(valid_xray_port_list(Some(&serde_json::json!("env:UDP_PORTS"))));
+        assert!(valid_xray_port_list(Some(&serde_json::json!(
+            "env:UDP_PORTS"
+        ))));
         assert!(!valid_xray_port_list(Some(&serde_json::json!("1000-nope"))));
     }
 }
