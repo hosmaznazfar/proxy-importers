@@ -2182,7 +2182,7 @@ Implementation/test commits: `9ef2411a059e0f6530e1aa0f7b266a05e79d593b`, `97ba2a
 
 ### Profile graph extraction
 
-The profile graph pass runs before outbound flattening but only extracts dependency edges. It uses the same socket schema validator as the parser before reading `dialerProxy`; malformed socket objects and malformed stream/TLS containers are ignored by graph extraction and remain per-outbound parser failures. A well-typed nonempty reference still must resolve against a nonempty outbound tag, and duplicate tags/cycles remain graph-level failures.
+The profile graph pass runs before outbound flattening but only extracts dependency edges. It shares the parser's stream-settings envelope/transport normalization, active TLS-config validator and socket schema before reading `dialerProxy`; malformed socket objects and malformed stream/TLS containers are ignored by graph extraction and remain per-outbound parser failures. A well-typed nonempty reference still must resolve against a nonempty outbound tag, and duplicate tags/cycles remain graph-level failures.
 
 XHTTP/SplitHTTP `method`/`network` precedence and `xhttpSettings`/`splithttpSettings` selection follow the parser's effective source path. An object-valued `extra` replaces outer settings for graph purposes; `extra: null` behaves as absent and leaves outer `downloadSettings` effective. Nested recursion is bounded; over-depth structures are left for the nested StreamConfig parser to reject locally.
 
