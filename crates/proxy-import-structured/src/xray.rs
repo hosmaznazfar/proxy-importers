@@ -1757,6 +1757,201 @@ fn extract_xray_path_ed(path: &str) -> (String, Option<u32>) {
     )
 }
 
+
+fn xray_xhttp_room_size_sufficient(table_len: usize, from: i32, to: i32) -> bool {
+    const REQUIRED: u128 = 2u128 << 30;
+    if from <= 0 || to < from || table_len == 0 {
+        return false;
+    }
+    let base = table_len as u128;
+    if base == 1 {
+        return (to as u128 - from as u128 + 1) >= REQUIRED;
+    }
+    let mut total = 0u128;
+    let mut power = 1u128;
+    for exponent in 1..=to {
+        power = power.saturating_mul(base);
+        if exponent >= from {
+            total = total.saturating_add(power);
+            if total >= REQUIRED {
+                return true;
+            }
+        }
+        if power >= REQUIRED && exponent >= from {
+            return true;
+        }
+    }
+    total >= REQUIRED
+}
+
+fn valid_xray_xhttp_settings(settings: &Value) -> bool {
+    fn valid_fields(settings: &Value) -> bool {
+        let Some(object) = settings.as_object() else {
+            return false;
+        };
+        let string_fields = [
+            "host", "path", "mode", "xPaddingKey", "xPaddingHeader",
+            "xPaddingPlacement", "xPaddingMethod", "uplinkHTTPMethod",
+            "sessionIDPlacement", "sessionIDKey", "sessionIDTable",
+            "seqPlacement", "seqKey", "uplinkDataPlacement", "uplinkDataKey",
+        ];
+        let bool_fields = ["xPaddingObfsMode", "noGRPCHeader", "noSSEHeader"];
+        let range_fields = [
+            "xPaddingBytes", "sessionIDLength", "uplinkChunkSize",
+            "scMaxEachPostBytes", "scMinPostsIntervalMs", "scStreamUpServerSecs",
+        ];
+        let allowed_fields = [
+            "host", "path", "mode", "headers", "xPaddingBytes", "xPaddingObfsMode",
+            "xPaddingKey", "xPaddingHeader", "xPaddingPlacement", "xPaddingMethod",
+            "uplinkHTTPMethod", "sessionIDPlacement", "sessionIDKey", "sessionIDTable",
+            "seqPlacement", "seqKey", "uplinkDataPlacement", "uplinkDataKey",
+            "uplinkChunkSize", "noGRPCHeader", "noSSEHeader", "scMaxEachPostBytes",
+            "scMinPostsIntervalMs", "scMaxBufferedPosts", "scStreamUpServerSecs",
+            "serverMaxHeaderBytes", "xmux", "downloadSettings", "h2Params", "extra",
+        ];
+        if !has_only_keys(settings, &allowed_fields)
+            || string_fields.iter().any(|key| !optional_string(object.get(*key)))
+            || bool_fields.iter().any(|key| !optional_bool(object.get(*key)))
+            || range_fields.iter().any(|key| {
+                object.get(*key).is_some_and(|value| {
+                    if value.as_str() == Some("") { true } else { xray_i32_range(value).is_some() == false }
+                })
+            })
+            || object.get("scMaxBufferedPosts").is_some_and(|value| value.as_i64().is_none())
+            || object.get("serverMaxHeaderBytes").is_some_and(|value| {
+                value.as_i64().is_none_or(|number| number < 0 || i32::try_from(number).is_err())
+            })
+            || object.get("extra").is_some_and(|value| !value.is_object() && !value.is_null())
+            || object.get("downloadSettings").is_some_and(|value| !value.is_object())
+        {
+            return false;
+        }
+        if let Some(headers) = object.get("headers") {
+            let Some(headers) = headers.as_object() else { return false; };
+            if headers.values().any(|value| !value.is_string())
+                || headers.keys().any(|key| key.eq_ignore_ascii_case("host"))
+            {
+                return false;
+            }
+        }
+        if let Some(xmux) = object.get("xmux") {
+            let range_keys = [
+                "maxConcurrency", "maxConnections", "cMaxReuseTimes",
+                "hMaxRequestTimes", "hMaxReusableSecs",
+            ];
+            let parse_range = |value: &Value| {
+                if value.as_str() == Some("") { Some((0, 0)) } else { xray_i32_range(value) }
+            };
+            if !has_only_keys(xmux, &[
+                "maxConcurrency", "maxConnections", "cMaxReuseTimes",
+                "hMaxRequestTimes", "hMaxReusableSecs", "hKeepAlivePeriod",
+            ]) || range_keys.iter().any(|key| {
+                xmux.get(*key).is_some_and(|value| parse_range(value).is_none())
+            }) || xmux.get("hKeepAlivePeriod").is_some_and(|value| value.as_i64().is_none())
+            {
+                return false;
+            }
+            let max_connections_to = xmux.get("maxConnections").and_then(parse_range).map(|(_, to)| to).unwrap_or(0);
+            let max_concurrency_to = xmux.get("maxConcurrency").and_then(parse_range).map(|(_, to)| to).unwrap_or(0);
+            if max_connections_to > 0 && max_concurrency_to > 0 {
+                return false;
+            }
+        }
+        true
+    }
+
+    if !valid_fields(settings) {
+        return false;
+    }
+    let Some(object) = settings.as_object() else { return false; };
+
+    // SplitHTTPConfig.Extra is unmarshaled into a fresh config. Only the outer
+    // Host, Path and Mode are then copied over; other outer fields are ignored.
+    let mut effective = object.get("extra")
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default();
+    for key in ["host", "path", "mode"] {
+        let value = object.get(key).and_then(Value::as_str).unwrap_or("");
+        effective.insert(key.to_owned(), Value::String(value.to_owned()));
+    }
+    let effective = Value::Object(effective);
+    if !valid_fields(&effective) {
+        return false;
+    }
+
+    let get_string = |key: &str, default: &str| {
+        effective.get(key).and_then(Value::as_str).unwrap_or(default)
+    };
+    let mode = get_string("mode", "");
+    let mode = if mode.is_empty() { "auto" } else { mode };
+    if !matches!(mode, "auto" | "packet-up" | "stream-up" | "stream-one") {
+        return false;
+    }
+
+    let range = |key: &str| -> Option<(i32, i32)> {
+        effective.get(key).map(|value| {
+            if value.as_str() == Some("") { Some((0, 0)) } else { xray_i32_range(value) }
+        }).unwrap_or(Some((0, 0)))
+    };
+    if let Some((from, to)) = range("xPaddingBytes") {
+        if (from != 0 || to != 0) && (from <= 0 || to <= 0) {
+            return false;
+        }
+    } else {
+        return false;
+    }
+
+    let padding_placement = get_string("xPaddingPlacement", "");
+    if !matches!(padding_placement, "" | "cookie" | "header" | "query" | "queryInHeader") {
+        return false;
+    }
+    let padding_method = get_string("xPaddingMethod", "");
+    if !matches!(padding_method, "" | "repeat-x" | "tokenish") {
+        return false;
+    }
+    let uplink_placement = get_string("uplinkDataPlacement", "");
+    if !matches!(uplink_placement, "" | "auto" | "body" | "cookie" | "header")
+        || (matches!(uplink_placement, "cookie" | "header") && mode != "packet-up")
+    {
+        return false;
+    }
+    let uplink_method = get_string("uplinkHTTPMethod", "");
+    if uplink_method.eq_ignore_ascii_case("GET") && mode != "packet-up" {
+        return false;
+    }
+    for key in ["sessionIDPlacement", "seqPlacement"] {
+        if !matches!(get_string(key, ""), "" | "path" | "cookie" | "header" | "query") {
+            return false;
+        }
+    }
+
+    let table = get_string("sessionIDTable", "");
+    if !table.is_empty() {
+        let table_len = match table {
+            "ALPHABET" => 26,
+            "Alphabet" => 52,
+            "BASE36" | "base36" => 36,
+            "Base62" => 62,
+            "HEX" | "hex" => 16,
+            "alphabet" => 26,
+            "number" => 10,
+            other => other.len(),
+        };
+        if !table.is_ascii() {
+            return false;
+        }
+        let Some((from, to)) = range("sessionIDLength") else { return false; };
+        if from <= 0 || !xray_xhttp_room_size_sufficient(table_len, from, to) {
+            return false;
+        }
+    }
+
+    // h2Params is json.RawMessage: any JSON value is copied at Build time.
+    // The full source object is preserved; no speculative inner schema is applied.
+    true
+}
+
 /// Convert the Xray streamSettings subset understood by the shared adapters into
 /// the core-independent option vocabulary. Source-specific objects that cannot be
 /// represented safely are retained under namespaced keys so adapters can reject them
@@ -2151,153 +2346,7 @@ fn parse_xray_stream_settings(
                 .get("xhttpSettings")
                 .or_else(|| object.get("splithttpSettings"))
             {
-                let string_fields = [
-                    "host",
-                    "path",
-                    "mode",
-                    "xPaddingKey",
-                    "xPaddingHeader",
-                    "xPaddingPlacement",
-                    "xPaddingMethod",
-                    "uplinkHTTPMethod",
-                    "sessionIDPlacement",
-                    "sessionIDKey",
-                    "sessionIDTable",
-                    "seqPlacement",
-                    "seqKey",
-                    "uplinkDataPlacement",
-                    "uplinkDataKey",
-                ];
-                let bool_fields = ["xPaddingObfsMode", "noGRPCHeader", "noSSEHeader"];
-                let integer_fields = ["serverMaxHeaderBytes"];
-                let range_fields = [
-                    "xPaddingBytes",
-                    "sessionIDLength",
-                    "uplinkChunkSize",
-                    "scMaxEachPostBytes",
-                    "scMinPostsIntervalMs",
-                    "scStreamUpServerSecs",
-                ];
-                let allowed_fields = [
-                    "host",
-                    "path",
-                    "mode",
-                    "headers",
-                    "xPaddingBytes",
-                    "xPaddingObfsMode",
-                    "xPaddingKey",
-                    "xPaddingHeader",
-                    "xPaddingPlacement",
-                    "xPaddingMethod",
-                    "uplinkHTTPMethod",
-                    "sessionIDPlacement",
-                    "sessionIDKey",
-                    "sessionIDTable",
-                    "sessionIDLength",
-                    "seqPlacement",
-                    "seqKey",
-                    "uplinkDataPlacement",
-                    "uplinkDataKey",
-                    "uplinkChunkSize",
-                    "noGRPCHeader",
-                    "noSSEHeader",
-                    "scMaxEachPostBytes",
-                    "scMinPostsIntervalMs",
-                    "scMaxBufferedPosts",
-                    "scStreamUpServerSecs",
-                    "serverMaxHeaderBytes",
-                    "xmux",
-                    "downloadSettings",
-                    "h2Params",
-                    "extra",
-                ];
-                // Upstream Int32Range.UnmarshalJSON accepts an int32 integer or a range
-                // string ("1-2", negative bounds, ""); it never accepts {"from","to"} objects.
-                let parse_range = |range: &Value| {
-                    if range.as_str() == Some("") {
-                        Some((0, 0))
-                    } else {
-                        xray_i32_range(range)
-                    }
-                };
-                let valid_range = |range: &Value| parse_range(range).is_some();
-                if string_fields
-                    .iter()
-                    .any(|key| !optional_string(settings.get(*key)))
-                    || bool_fields
-                        .iter()
-                        .any(|key| !optional_bool(settings.get(*key)))
-                    || integer_fields.iter().any(|key| {
-                        settings.get(*key).is_some_and(|value| {
-                            value.as_i64().is_none_or(|number| {
-                                number < 0
-                                    || (*key == "serverMaxHeaderBytes"
-                                        && i32::try_from(number).is_err())
-                            })
-                        })
-                    })
-                    || range_fields
-                        .iter()
-                        .any(|key| settings.get(*key).is_some_and(|value| !valid_range(value)))
-                    || settings
-                        .get("scMaxBufferedPosts")
-                        .is_some_and(|value| value.as_i64().is_none())
-                    || settings
-                        .get("extra")
-                        .is_some_and(|value| !value.is_object() && !value.is_null())
-                    || !has_only_keys(settings, &allowed_fields)
-                {
-                    return None;
-                }
-                if let Some(headers) = settings.get("headers") {
-                    let headers = headers.as_object()?;
-                    if headers.values().any(|value| !value.is_string()) {
-                        return None;
-                    }
-                }
-                if let Some(xmux) = settings.get("xmux") {
-                    let range_keys = [
-                        "maxConcurrency",
-                        "maxConnections",
-                        "cMaxReuseTimes",
-                        "hMaxRequestTimes",
-                        "hMaxReusableSecs",
-                    ];
-                    let max_connections_to = xmux
-                        .get("maxConnections")
-                        .and_then(parse_range)
-                        .map(|(_, to)| to)
-                        .unwrap_or(0);
-                    let max_concurrency_to = xmux
-                        .get("maxConcurrency")
-                        .and_then(parse_range)
-                        .map(|(_, to)| to)
-                        .unwrap_or(0);
-                    if !has_only_keys(
-                        xmux,
-                        &[
-                            "maxConcurrency",
-                            "maxConnections",
-                            "cMaxReuseTimes",
-                            "hMaxRequestTimes",
-                            "hMaxReusableSecs",
-                            "hKeepAlivePeriod",
-                        ],
-                    ) || range_keys
-                        .iter()
-                        .any(|key| xmux.get(*key).is_some_and(|value| !valid_range(value)))
-                        || xmux
-                            .get("hKeepAlivePeriod")
-                            .is_some_and(|value| value.as_i64().is_none())
-                        || (max_connections_to > 0 && max_concurrency_to > 0)
-                    {
-                        return None;
-                    }
-                }
-                if settings
-                    .get("downloadSettings")
-                    .is_some_and(|value| !value.is_object())
-                {
+                if !valid_xray_xhttp_settings(settings) {
                     return None;
                 }
                 push_string_option(&mut entries, "host", settings.get("host"));
@@ -2306,9 +2355,6 @@ fn parse_xray_stream_settings(
                 if let Some(extra) = settings.get("extra") {
                     push_option(&mut entries, "extra", extra);
                 }
-                // Retain the full source schema, including fields that the shared
-                // ProxyNode and current adapters cannot represent. This is archival
-                // preservation only; it does not enable XHTTP in a destination core.
                 push_option(&mut entries, "xrayXhttpSettings", settings);
             }
         }
