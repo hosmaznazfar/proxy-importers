@@ -1782,8 +1782,16 @@ fn xray_xhttp_room_size_sufficient(table_len: usize, from: i32, to: i32) -> bool
 }
 
 fn valid_xray_xmux_settings(settings: &Value) -> bool {
-    if settings.is_null() { return true; }
-    let range_keys = ["maxConcurrency", "maxConnections", "cMaxReuseTimes", "hMaxRequestTimes", "hMaxReusableSecs"];
+    if settings.is_null() {
+        return true;
+    }
+    let range_keys = [
+        "maxConcurrency",
+        "maxConnections",
+        "cMaxReuseTimes",
+        "hMaxRequestTimes",
+        "hMaxReusableSecs",
+    ];
     let parse_range = |value: &Value| {
         if value.is_null() || value.as_str() == Some("") {
             Some((0, 0))
@@ -1791,33 +1799,87 @@ fn valid_xray_xmux_settings(settings: &Value) -> bool {
             xray_i32_range(value)
         }
     };
-    if !has_only_keys(settings, &["maxConcurrency", "maxConnections", "cMaxReuseTimes", "hMaxRequestTimes", "hMaxReusableSecs", "hKeepAlivePeriod"])
-        || range_keys.iter().any(|key| settings.get(*key).is_some_and(|value| parse_range(value).is_none()))
-        || settings.get("hKeepAlivePeriod").is_some_and(|value| !value.is_null() && value.as_i64().is_none()) { return false; }
-    let max_connections_to = settings.get("maxConnections").and_then(parse_range).map_or(0, |(_, to)| to);
-    let max_concurrency_to = settings.get("maxConcurrency").and_then(parse_range).map_or(0, |(_, to)| to);
+    if !has_only_keys(
+        settings,
+        &[
+            "maxConcurrency",
+            "maxConnections",
+            "cMaxReuseTimes",
+            "hMaxRequestTimes",
+            "hMaxReusableSecs",
+            "hKeepAlivePeriod",
+        ],
+    ) || range_keys.iter().any(|key| {
+        settings
+            .get(*key)
+            .is_some_and(|value| parse_range(value).is_none())
+    }) || settings
+        .get("hKeepAlivePeriod")
+        .is_some_and(|value| !value.is_null() && value.as_i64().is_none())
+    {
+        return false;
+    }
+    let max_connections_to = settings
+        .get("maxConnections")
+        .and_then(parse_range)
+        .map_or(0, |(_, to)| to);
+    let max_concurrency_to = settings
+        .get("maxConcurrency")
+        .and_then(parse_range)
+        .map_or(0, |(_, to)| to);
     !(max_connections_to > 0 && max_concurrency_to > 0)
 }
 fn xray_header_value_valid(value: &str) -> bool {
-    value.bytes().all(|byte| byte == b'\t' || (byte >= 0x20 && byte != 0x7f))
+    value
+        .bytes()
+        .all(|byte| byte == b'\t' || (byte >= 0x20 && byte != 0x7f))
 }
 fn xray_header_name_valid(name: &str) -> bool {
-    !name.is_empty() && name.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte,
-        0x21 | 0x23 | 0x24 | 0x25 | 0x26 | 0x27 | 0x2a | 0x2b | 0x2d | 0x2e |
-        0x5e | 0x5f | 0x60 | 0x7c | 0x7e))
+    !name.is_empty()
+        && name.bytes().all(|byte| {
+            byte.is_ascii_alphanumeric()
+                || matches!(
+                    byte,
+                    0x21 | 0x23
+                        | 0x24
+                        | 0x25
+                        | 0x26
+                        | 0x27
+                        | 0x2a
+                        | 0x2b
+                        | 0x2d
+                        | 0x2e
+                        | 0x5e
+                        | 0x5f
+                        | 0x60
+                        | 0x7c
+                        | 0x7e
+                )
+        })
 }
 fn xray_der_tlv(input: &[u8]) -> Option<(u8, &[u8], &[u8])> {
     let (&tag, rest) = input.split_first()?;
     let (&first_len, rest) = rest.split_first()?;
-    let (length, rest) = if first_len & 0x80 == 0 { (first_len as usize, rest) } else {
+    let (length, rest) = if first_len & 0x80 == 0 {
+        (first_len as usize, rest)
+    } else {
         let count = (first_len & 0x7f) as usize;
-        if count == 0 || count > std::mem::size_of::<usize>() || rest.len() < count || rest[0] == 0 { return None; }
+        if count == 0 || count > std::mem::size_of::<usize>() || rest.len() < count || rest[0] == 0
+        {
+            return None;
+        }
         let mut length = 0usize;
-        for byte in &rest[..count] { length = length.checked_mul(256)?.checked_add(*byte as usize)?; }
-        if length < 128 { return None; }
+        for byte in &rest[..count] {
+            length = length.checked_mul(256)?.checked_add(*byte as usize)?;
+        }
+        if length < 128 {
+            return None;
+        }
         (length, &rest[count..])
     };
-    if rest.len() < length { return None; }
+    if rest.len() < length {
+        return None;
+    }
     Some((tag, &rest[..length], &rest[length..]))
 }
 fn xray_der_single(input: &[u8], tag: u8) -> Option<&[u8]> {
@@ -1830,20 +1892,22 @@ fn xray_warp_der_bytes(value: &str) -> Option<Vec<u8>> {
     let encoded = if value.starts_with("-----BEGIN ") {
         let (_, body) = value.split_once('\n')?;
         let (body, _) = body.split_once("-----END ")?;
-        let body = body
-            .split_once("\n\n")
-            .map_or(body, |(_, payload)| payload);
+        let body = body.split_once("\n\n").map_or(body, |(_, payload)| payload);
         body.lines().collect::<String>()
-    } else { value.to_owned() };
-    let compact = encoded.bytes().filter(|byte| !matches!(*byte, b'\r' | b'\n')).collect::<Vec<_>>();
+    } else {
+        value.to_owned()
+    };
+    let compact = encoded
+        .bytes()
+        .filter(|byte| !matches!(*byte, b'\r' | b'\n'))
+        .collect::<Vec<_>>();
     STANDARD.decode(compact).ok()
 }
 fn xray_p256_private_scalar_valid(scalar: &[u8]) -> bool {
     const ORDER: &[u8] = &[
-        0xff, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00,
-        0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
-        0xbc, 0xe6, 0xfa, 0xad, 0xa7, 0x17, 0x9e, 0x84,
-        0xf3, 0xb9, 0xca, 0xc2, 0xfc, 0x63, 0x25, 0x51,
+        0xff, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+        0xff, 0xbc, 0xe6, 0xfa, 0xad, 0xa7, 0x17, 0x9e, 0x84, 0xf3, 0xb9, 0xca, 0xc2, 0xfc, 0x63,
+        0x25, 0x51,
     ];
     scalar.len() == 32 && scalar.iter().any(|byte| *byte != 0) && scalar < ORDER
 }
@@ -1853,39 +1917,79 @@ fn xray_warp_public_point_valid(bits: &[u8]) -> bool {
 fn xray_warp_pkcs8_private_key_valid(value: &str) -> bool {
     const EC_PUBLIC_KEY_OID: &[u8] = &[0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01];
     const PRIME256V1_OID: &[u8] = &[0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07];
-    let Some(der) = xray_warp_der_bytes(value) else { return false; };
-    let Some(outer) = xray_der_single(&der, 0x30) else { return false; };
-    let Some((tag, version, rest)) = xray_der_tlv(outer) else { return false; };
-    if tag != 0x02 || version != [0] { return false; }
-    let Some((tag, algorithm, rest)) = xray_der_tlv(rest) else { return false; };
-    if tag != 0x30 { return false; }
-    let Some((tag, oid, algorithm_rest)) = xray_der_tlv(algorithm) else { return false; };
-    if tag != 0x06 || oid != EC_PUBLIC_KEY_OID { return false; }
-    let Some((tag, curve, algorithm_rest)) = xray_der_tlv(algorithm_rest) else { return false; };
-    if tag != 0x06 || curve != PRIME256V1_OID || !algorithm_rest.is_empty() { return false; }
-    let Some((tag, private_key, rest)) = xray_der_tlv(rest) else { return false; };
+    let Some(der) = xray_warp_der_bytes(value) else {
+        return false;
+    };
+    let Some(outer) = xray_der_single(&der, 0x30) else {
+        return false;
+    };
+    let Some((tag, version, rest)) = xray_der_tlv(outer) else {
+        return false;
+    };
+    if tag != 0x02 || version != [0] {
+        return false;
+    }
+    let Some((tag, algorithm, rest)) = xray_der_tlv(rest) else {
+        return false;
+    };
+    if tag != 0x30 {
+        return false;
+    }
+    let Some((tag, oid, algorithm_rest)) = xray_der_tlv(algorithm) else {
+        return false;
+    };
+    if tag != 0x06 || oid != EC_PUBLIC_KEY_OID {
+        return false;
+    }
+    let Some((tag, curve, algorithm_rest)) = xray_der_tlv(algorithm_rest) else {
+        return false;
+    };
+    if tag != 0x06 || curve != PRIME256V1_OID || !algorithm_rest.is_empty() {
+        return false;
+    }
+    let Some((tag, private_key, rest)) = xray_der_tlv(rest) else {
+        return false;
+    };
     if tag != 0x04 {
         return false;
     }
     if !rest.is_empty() {
-        let Some((tag, _, tail)) = xray_der_tlv(rest) else { return false; };
+        let Some((tag, _, tail)) = xray_der_tlv(rest) else {
+            return false;
+        };
         if tag != 0xa0 || !tail.is_empty() {
             return false;
         }
     }
-    let Some(sec1) = xray_der_single(private_key, 0x30) else { return false; };
-    let Some((tag, version, rest)) = xray_der_tlv(sec1) else { return false; };
-    if tag != 0x02 || version != [1] { return false; }
-    let Some((tag, scalar, rest)) = xray_der_tlv(rest) else { return false; };
-    if tag != 0x04 || !xray_p256_private_scalar_valid(scalar) { return false; }
+    let Some(sec1) = xray_der_single(private_key, 0x30) else {
+        return false;
+    };
+    let Some((tag, version, rest)) = xray_der_tlv(sec1) else {
+        return false;
+    };
+    if tag != 0x02 || version != [1] {
+        return false;
+    }
+    let Some((tag, scalar, rest)) = xray_der_tlv(rest) else {
+        return false;
+    };
+    if tag != 0x04 || !xray_p256_private_scalar_valid(scalar) {
+        return false;
+    }
     let mut remaining = rest;
     while !remaining.is_empty() {
-        let Some((tag, params, tail)) = xray_der_tlv(remaining) else { return false; };
+        let Some((tag, params, tail)) = xray_der_tlv(remaining) else {
+            return false;
+        };
         match tag {
             0xa0 if xray_der_single(params, 0x06) == Some(PRIME256V1_OID) => {}
             0xa1 => {
-                let Some(bits) = xray_der_single(params, 0x03) else { return false; };
-                if !xray_warp_public_point_valid(bits) { return false; }
+                let Some(bits) = xray_der_single(params, 0x03) else {
+                    return false;
+                };
+                if !xray_warp_public_point_valid(bits) {
+                    return false;
+                }
             }
             _ => return false,
         }
@@ -1895,20 +1999,38 @@ fn xray_warp_pkcs8_private_key_valid(value: &str) -> bool {
 }
 fn xray_warp_sec1_private_key_valid(value: &str) -> bool {
     const PRIME256V1_OID: &[u8] = &[0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07];
-    let Some(der) = xray_warp_der_bytes(value) else { return false; };
-    let Some(sequence) = xray_der_single(&der, 0x30) else { return false; };
-    let Some((tag, version, rest)) = xray_der_tlv(sequence) else { return false; };
-    if tag != 0x02 || version != [1] { return false; }
-    let Some((tag, scalar, mut rest)) = xray_der_tlv(rest) else { return false; };
-    if tag != 0x04 || !xray_p256_private_scalar_valid(scalar) { return false; }
+    let Some(der) = xray_warp_der_bytes(value) else {
+        return false;
+    };
+    let Some(sequence) = xray_der_single(&der, 0x30) else {
+        return false;
+    };
+    let Some((tag, version, rest)) = xray_der_tlv(sequence) else {
+        return false;
+    };
+    if tag != 0x02 || version != [1] {
+        return false;
+    }
+    let Some((tag, scalar, mut rest)) = xray_der_tlv(rest) else {
+        return false;
+    };
+    if tag != 0x04 || !xray_p256_private_scalar_valid(scalar) {
+        return false;
+    }
     let mut has_curve = false;
     while !rest.is_empty() {
-        let Some((tag, params, tail)) = xray_der_tlv(rest) else { return false; };
+        let Some((tag, params, tail)) = xray_der_tlv(rest) else {
+            return false;
+        };
         match tag {
             0xa0 if xray_der_single(params, 0x06) == Some(PRIME256V1_OID) => has_curve = true,
             0xa1 => {
-                let Some(bits) = xray_der_single(params, 0x03) else { return false; };
-                if !xray_warp_public_point_valid(bits) { return false; }
+                let Some(bits) = xray_der_single(params, 0x03) else {
+                    return false;
+                };
+                if !xray_warp_public_point_valid(bits) {
+                    return false;
+                }
             }
             _ => return false,
         }
@@ -1920,17 +2042,35 @@ fn xray_warp_private_key_valid(value: &str) -> bool {
     xray_warp_pkcs8_private_key_valid(value) || xray_warp_sec1_private_key_valid(value)
 }
 fn xray_warp_public_key_valid(value: &str) -> bool {
-    let Some(der) = xray_warp_der_bytes(value) else { return false; };
-    let Some(sequence) = xray_der_single(&der, 0x30) else { return false; };
-    let Some((tag, algorithm, rest)) = xray_der_tlv(sequence) else { return false; };
-    if tag != 0x30 { return false; }
-    let Some((tag, _, algorithm_rest)) = xray_der_tlv(algorithm) else { return false; };
-    if tag != 0x06 { return false; }
-    if !algorithm_rest.is_empty() {
-        let Some((_, _, rest)) = xray_der_tlv(algorithm_rest) else { return false; };
-        if !rest.is_empty() { return false; }
+    let Some(der) = xray_warp_der_bytes(value) else {
+        return false;
+    };
+    let Some(sequence) = xray_der_single(&der, 0x30) else {
+        return false;
+    };
+    let Some((tag, algorithm, rest)) = xray_der_tlv(sequence) else {
+        return false;
+    };
+    if tag != 0x30 {
+        return false;
     }
-    let Some((tag, bits, rest)) = xray_der_tlv(rest) else { return false; };
+    let Some((tag, _, algorithm_rest)) = xray_der_tlv(algorithm) else {
+        return false;
+    };
+    if tag != 0x06 {
+        return false;
+    }
+    if !algorithm_rest.is_empty() {
+        let Some((_, _, rest)) = xray_der_tlv(algorithm_rest) else {
+            return false;
+        };
+        if !rest.is_empty() {
+            return false;
+        }
+    }
+    let Some((tag, bits, rest)) = xray_der_tlv(rest) else {
+        return false;
+    };
     tag == 0x03 && !bits.is_empty() && bits[0] == 0 && rest.is_empty()
 }
 fn xray_ip_prefix_family(value: &str) -> Option<bool> {
@@ -1957,7 +2097,10 @@ fn xray_ip_prefix_family(value: &str) -> Option<bool> {
         return Some(false);
     }
 
-    value.parse::<IpAddr>().ok().map(|address| address.is_ipv4())
+    value
+        .parse::<IpAddr>()
+        .ok()
+        .map(|address| address.is_ipv4())
 }
 
 fn xray_url_has_userinfo(value: &str) -> bool {
@@ -1970,14 +2113,27 @@ fn xray_url_has_userinfo(value: &str) -> bool {
 }
 
 fn valid_xray_masque_settings(settings: &Value) -> bool {
-    let Some(object) = settings.as_object() else { return false; };
-    if !has_only_keys(settings, &["host", "path", "user", "pass", "headers", "warp", "xmux"])
-        || ["host", "path", "user", "pass"].iter().any(|key| !optional_string(object.get(*key)))
-        || object.get("headers").is_some_and(|value| !value.is_null() && !value.is_object())
-        || !valid_xray_xmux_settings(object.get("xmux").unwrap_or(&Value::Null)) { return false; }
+    let Some(object) = settings.as_object() else {
+        return false;
+    };
+    if !has_only_keys(
+        settings,
+        &["host", "path", "user", "pass", "headers", "warp", "xmux"],
+    ) || ["host", "path", "user", "pass"]
+        .iter()
+        .any(|key| !optional_string(object.get(*key)))
+        || object
+            .get("headers")
+            .is_some_and(|value| !value.is_null() && !value.is_object())
+        || !valid_xray_xmux_settings(object.get("xmux").unwrap_or(&Value::Null))
+    {
+        return false;
+    }
     let host = object.get("host").and_then(Value::as_str).unwrap_or("");
     if !host.is_empty() {
-        let Ok(parsed) = url::Url::parse(&format!("https://{host}")) else { return false; };
+        let Ok(parsed) = url::Url::parse(&format!("https://{host}")) else {
+            return false;
+        };
         if parsed.host_str().is_none()
             || xray_url_has_userinfo(&format!("https://{host}"))
             || !parsed.username().is_empty()
@@ -1991,17 +2147,27 @@ fn valid_xray_masque_settings(settings: &Value) -> bool {
     }
     let path = object.get("path").and_then(Value::as_str).unwrap_or("");
     if !path.is_empty() {
-        let expanded = path.replace("{?target,ipproto}", "?target=*&ipproto=*")
+        let expanded = path
+            .replace("{?target,ipproto}", "?target=*&ipproto=*")
             .replace("{?ipproto,target}", "?ipproto=*&target=*")
             .replace("{&target,ipproto}", "&target=*&ipproto=*")
             .replace("{&ipproto,target}", "&ipproto=*&target=*")
-            .replace("{target}", "*").replace("{ipproto}", "*");
-        if !expanded.starts_with('/') || expanded.chars().any(|character| matches!(character, '{' | '}')) { return false; }
+            .replace("{target}", "*")
+            .replace("{ipproto}", "*");
+        if !expanded.starts_with('/')
+            || expanded
+                .chars()
+                .any(|character| matches!(character, '{' | '}'))
+        {
+            return false;
+        }
     }
     let user = object.get("user").and_then(Value::as_str).unwrap_or("");
     let pass = object.get("pass").and_then(Value::as_str).unwrap_or("");
     let has_basic_auth = !user.is_empty() || !pass.is_empty();
-    if has_basic_auth && user.contains(':') { return false; }
+    if has_basic_auth && user.contains(':') {
+        return false;
+    }
     if let Some(headers) = object.get("headers").filter(|value| !value.is_null()) {
         let Some(headers) = headers.as_object() else {
             return false;
@@ -2022,12 +2188,22 @@ fn valid_xray_masque_settings(settings: &Value) -> bool {
     }
     if let Some(warp) = object.get("warp").filter(|value| !value.is_null()) {
         if !has_only_keys(warp, &["privateKey", "publicKey", "address"])
-            || !optional_string(warp.get("privateKey")) || !optional_string(warp.get("publicKey"))
-            || warp.get("address").is_none_or(|value| value.as_array().is_none_or(|items| items.is_empty() || items.iter().any(|item| !item.is_string())))
-            || has_basic_auth { return false; }
+            || !optional_string(warp.get("privateKey"))
+            || !optional_string(warp.get("publicKey"))
+            || warp.get("address").is_none_or(|value| {
+                value.as_array().is_none_or(|items| {
+                    items.is_empty() || items.iter().any(|item| !item.is_string())
+                })
+            })
+            || has_basic_auth
+        {
+            return false;
+        }
         let private_key = warp.get("privateKey").and_then(Value::as_str).unwrap_or("");
         let public_key = warp.get("publicKey").and_then(Value::as_str).unwrap_or("");
-        if !xray_warp_private_key_valid(private_key) || !xray_warp_public_key_valid(public_key) { return false; }
+        if !xray_warp_private_key_valid(private_key) || !xray_warp_public_key_valid(public_key) {
+            return false;
+        }
         let Some(addresses) = warp.get("address").and_then(Value::as_array) else {
             return false;
         };
@@ -2051,18 +2227,30 @@ fn valid_xray_masque_settings(settings: &Value) -> bool {
 }
 
 fn xray_s3_name_valid(name: &str) -> bool {
-    name.chars().all(|character| character >= '\u{20}' && character != '\u{7f}' && character != '\\')
-        && name.split('/').all(|part| !part.is_empty() && part != "." && part != "..")
+    name.chars()
+        .all(|character| character >= '\u{20}' && character != '\u{7f}' && character != '\\')
+        && name
+            .split('/')
+            .all(|part| !part.is_empty() && part != "." && part != "..")
 }
 fn valid_xray_s3_settings(settings: &Value, remote_folder: &str, secrets: &[String]) -> bool {
-    let Some(s3) = settings.as_object() else { return false; };
+    let Some(s3) = settings.as_object() else {
+        return false;
+    };
     if !has_only_keys(settings, &["endpoint", "region", "bucket", "pathStyle"])
-        || ["endpoint", "region", "bucket"].iter().any(|key| !optional_string(s3.get(*key)))
-        || s3.get("pathStyle").is_some_and(|value| !value.is_null() && !value.is_boolean()) {
+        || ["endpoint", "region", "bucket"]
+            .iter()
+            .any(|key| !optional_string(s3.get(*key)))
+        || s3
+            .get("pathStyle")
+            .is_some_and(|value| !value.is_null() && !value.is_boolean())
+    {
         return false;
     }
     let endpoint = s3.get("endpoint").and_then(Value::as_str).unwrap_or("");
-    let Ok(url) = url::Url::parse(endpoint) else { return false; };
+    let Ok(url) = url::Url::parse(endpoint) else {
+        return false;
+    };
     if !matches!(url.scheme(), "http" | "https")
         || url.host_str().is_none()
         || xray_url_has_userinfo(endpoint)
@@ -2074,7 +2262,11 @@ fn valid_xray_s3_settings(settings: &Value, remote_folder: &str, secrets: &[Stri
         return false;
     }
     let region = s3.get("region").and_then(Value::as_str).unwrap_or("");
-    if !xray_header_value_valid(region) || region.chars().any(|character| matches!(character, '/' | ',' | ' ' | '\t')) {
+    if !xray_header_value_valid(region)
+        || region
+            .chars()
+            .any(|character| matches!(character, '/' | ',' | ' ' | '\t'))
+    {
         return false;
     }
     let bucket = s3.get("bucket").and_then(Value::as_str).unwrap_or("");
@@ -2085,9 +2277,7 @@ fn valid_xray_s3_settings(settings: &Value, remote_folder: &str, secrets: &[Stri
     if !path_style
         && (endpoint_host_is_ip(&url)
             || bucket.bytes().any(|byte| {
-                !(byte.is_ascii_lowercase()
-                    || byte.is_ascii_digit()
-                    || matches!(byte, b'-' | b'.'))
+                !(byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'-' | b'.'))
             })
             || bucket.contains("..")
             || bucket.starts_with('.')
@@ -2099,9 +2289,16 @@ fn valid_xray_s3_settings(settings: &Value, remote_folder: &str, secrets: &[Stri
     if !xray_s3_name_valid(prefix) || prefix.starts_with('/') {
         return false;
     }
-    if !(2..=3).contains(&secrets.len()) || secrets[0].is_empty() || secrets[1].is_empty()
-        || secrets.iter().any(|secret| !xray_header_value_valid(secret))
-        || secrets[0].chars().any(|character| matches!(character, '/' | ' ' | ',' | '\t')) {
+    if !(2..=3).contains(&secrets.len())
+        || secrets[0].is_empty()
+        || secrets[1].is_empty()
+        || secrets
+            .iter()
+            .any(|secret| !xray_header_value_valid(secret))
+        || secrets[0]
+            .chars()
+            .any(|character| matches!(character, '/' | ' ' | ',' | '\t'))
+    {
         return false;
     }
     true
@@ -2115,27 +2312,62 @@ fn endpoint_host_is_ip(url: &url::Url) -> bool {
     })
 }
 fn valid_xray_xdrive_settings(settings: &Value) -> bool {
-    let Some(object) = settings.as_object() else { return false; };
+    let Some(object) = settings.as_object() else {
+        return false;
+    };
     let string_fields = ["remoteFolder", "service"];
     let uint32_fields = [
-        "segmentBytes", "flushIntervalMs", "pollIntervalMs", "maxPollIntervalMs",
-        "sessionTtlSeconds", "concurrency", "eagerWindowMs", "holeTimeoutMs",
+        "segmentBytes",
+        "flushIntervalMs",
+        "pollIntervalMs",
+        "maxPollIntervalMs",
+        "sessionTtlSeconds",
+        "concurrency",
+        "eagerWindowMs",
+        "holeTimeoutMs",
     ];
-    if !has_only_keys(settings, &[
-        "remoteFolder", "service", "secrets", "segmentBytes", "flushIntervalMs",
-        "pollIntervalMs", "maxPollIntervalMs", "sessionTtlSeconds", "concurrency",
-        "eagerWindowMs", "holeTimeoutMs", "template", "s3", "xmux",
-    ]) || string_fields.iter().any(|key| !optional_string(object.get(*key)))
-        || uint32_fields.iter().any(|key| object.get(*key).is_some_and(|value| {
-            !value.is_null() && value.as_u64().is_none_or(|number| number > u32::MAX as u64)
-        })) {
+    if !has_only_keys(
+        settings,
+        &[
+            "remoteFolder",
+            "service",
+            "secrets",
+            "segmentBytes",
+            "flushIntervalMs",
+            "pollIntervalMs",
+            "maxPollIntervalMs",
+            "sessionTtlSeconds",
+            "concurrency",
+            "eagerWindowMs",
+            "holeTimeoutMs",
+            "template",
+            "s3",
+            "xmux",
+        ],
+    ) || string_fields
+        .iter()
+        .any(|key| !optional_string(object.get(*key)))
+        || uint32_fields.iter().any(|key| {
+            object.get(*key).is_some_and(|value| {
+                !value.is_null() && value.as_u64().is_none_or(|number| number > u32::MAX as u64)
+            })
+        })
+    {
         return false;
     }
     let secrets = match object.get("secrets") {
         None | Some(Value::Null) => Vec::new(),
         Some(Value::Array(values)) => {
-            if values.iter().any(|value| !value.is_null() && !value.is_string()) { return false; }
-            values.iter().map(|value| value.as_str().unwrap_or("").to_owned()).collect()
+            if values
+                .iter()
+                .any(|value| !value.is_null() && !value.is_string())
+            {
+                return false;
+            }
+            values
+                .iter()
+                .map(|value| value.as_str().unwrap_or("").to_owned())
+                .collect()
         }
         Some(_) => return false,
     };
@@ -2144,7 +2376,8 @@ fn valid_xray_xdrive_settings(settings: &Value) -> bool {
             || ["endpoint", "region", "bucket"]
                 .iter()
                 .any(|key| !optional_string(s3.get(*key)))
-            || s3.get("pathStyle")
+            || s3
+                .get("pathStyle")
                 .is_some_and(|value| !value.is_null() && !value.is_boolean()))
     {
         return false;
@@ -2158,9 +2391,16 @@ fn valid_xray_xdrive_settings(settings: &Value) -> bool {
         "google-drive" | "Google Drive" if secrets.len() == 3 => {}
         "template" if object.contains_key("template") => {}
         "s3" => {
-            let Some(s3) = object.get("s3").filter(|value| !value.is_null()) else { return false; };
-            let remote_folder = object.get("remoteFolder").and_then(Value::as_str).unwrap_or("");
-            if !valid_xray_s3_settings(s3, remote_folder, &secrets) { return false; }
+            let Some(s3) = object.get("s3").filter(|value| !value.is_null()) else {
+                return false;
+            };
+            let remote_folder = object
+                .get("remoteFolder")
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            if !valid_xray_s3_settings(s3, remote_folder, &secrets) {
+                return false;
+            }
         }
         _ => return false,
     }
@@ -4788,7 +5028,8 @@ mod xr56_advanced_transport_integration_tests {
 
         wrong_masque["streamSettings"]["method"] = serde_json::json!("masque");
         wrong_masque["protocol"] = serde_json::json!("masque");
-        wrong_masque["settings"] = serde_json::json!({"address": "masque.fixture.invalid", "port": 443});
+        wrong_masque["settings"] =
+            serde_json::json!({"address": "masque.fixture.invalid", "port": 443});
         assert!(parse_xray(&wrong_masque).is_some());
 
         wrong_xdrive["streamSettings"]["method"] = serde_json::json!("xdrive");
@@ -4812,7 +5053,12 @@ mod xr56_advanced_transport_integration_tests {
                 node.option("xrayXdriveSettings"),
                 Some(&source["streamSettings"]["xdriveSettings"])
             );
-            assert!(node.option("xrayXdriveSettings").unwrap().get("xmux").is_none());
+            assert!(
+                node.option("xrayXdriveSettings")
+                    .unwrap()
+                    .get("xmux")
+                    .is_none()
+            );
         }
     }
 
@@ -4881,7 +5127,10 @@ mod xr54_masque_schema_tests {
             serde_json::json!({"xmux": {"maxConnections": null, "hKeepAlivePeriod": null}}),
             serde_json::json!({"xmux": {"hKeepAlivePeriod": -1}}),
         ] {
-            assert!(parse_xray(&masque(settings.clone())).is_some(), "{settings}");
+            assert!(
+                parse_xray(&masque(settings.clone())).is_some(),
+                "{settings}"
+            );
         }
         for settings in [
             serde_json::json!({"host": "https://masque.fixture.invalid"}),
@@ -4904,7 +5153,10 @@ mod xr54_masque_schema_tests {
                 "unknown": true
             }}),
         ] {
-            assert!(parse_xray(&masque(settings.clone())).is_none(), "{settings}");
+            assert!(
+                parse_xray(&masque(settings.clone())).is_none(),
+                "{settings}"
+            );
         }
     }
 
@@ -4912,13 +5164,19 @@ mod xr54_masque_schema_tests {
     fn masque_basic_auth_and_warp_are_mutually_exclusive_and_validated() {
         let basic = serde_json::json!({"user": "proxy-user", "pass": "synthetic-pass"});
         assert!(parse_xray(&masque(basic.clone())).is_some());
-        assert!(parse_xray(&masque(serde_json::json!({
-            "user": "proxy:user", "pass": "synthetic-pass"
-        }))).is_none());
-        assert!(parse_xray(&masque(serde_json::json!({
-            "user": "proxy-user",
-            "headers": {"authorization": "Basic synthetic"}
-        }))).is_none());
+        assert!(
+            parse_xray(&masque(serde_json::json!({
+                "user": "proxy:user", "pass": "synthetic-pass"
+            })))
+            .is_none()
+        );
+        assert!(
+            parse_xray(&masque(serde_json::json!({
+                "user": "proxy-user",
+                "headers": {"authorization": "Basic synthetic"}
+            })))
+            .is_none()
+        );
 
         let warp = serde_json::json!({
             "warp": {
@@ -4945,29 +5203,38 @@ mod xr54_masque_schema_tests {
             "-----BEGIN EC PRIVATE KEY-----\n{}\n-----END EC PRIVATE KEY-----",
             WARP_SEC1_PRIVATE_KEY
         );
-        assert!(parse_xray(&masque(serde_json::json!({
-            "warp": {
-                "privateKey": pem_private,
-                "publicKey": WARP_SEC1_PUBLIC_KEY,
-                "address": ["172.16.0.2/32"]
-            }
-        }))).is_some());
-        assert!(parse_xray(&masque(serde_json::json!({
-            "warp": {
-                "privateKey": WARP_PRIVATE_KEY,
-                "publicKey": WARP_PUBLIC_KEY,
-                "address": ["172.16.0.2"]
-            },
-            "user": "proxy-user"
-        }))).is_none());
+        assert!(
+            parse_xray(&masque(serde_json::json!({
+                "warp": {
+                    "privateKey": pem_private,
+                    "publicKey": WARP_SEC1_PUBLIC_KEY,
+                    "address": ["172.16.0.2/32"]
+                }
+            })))
+            .is_some()
+        );
+        assert!(
+            parse_xray(&masque(serde_json::json!({
+                "warp": {
+                    "privateKey": WARP_PRIVATE_KEY,
+                    "publicKey": WARP_PUBLIC_KEY,
+                    "address": ["172.16.0.2"]
+                },
+                "user": "proxy-user"
+            })))
+            .is_none()
+        );
 
-        assert!(parse_xray(&masque(serde_json::json!({
-            "warp": {
-                "privateKey": WARP_PRIVATE_KEY,
-                "publicKey": WARP_PUBLIC_KEY,
-                "address": ["fe80::1%synthetic-zone"]
-            }
-        }))).is_some());
+        assert!(
+            parse_xray(&masque(serde_json::json!({
+                "warp": {
+                    "privateKey": WARP_PRIVATE_KEY,
+                    "publicKey": WARP_PUBLIC_KEY,
+                    "address": ["fe80::1%synthetic-zone"]
+                }
+            })))
+            .is_some()
+        );
         for addresses in [
             serde_json::json!([]),
             serde_json::json!(["not-an-ip"]),
@@ -4985,20 +5252,26 @@ mod xr54_masque_schema_tests {
             }});
             assert!(parse_xray(&masque(invalid.clone())).is_none(), "{invalid}");
         }
-        assert!(parse_xray(&masque(serde_json::json!({
-            "warp": {
-                "privateKey": "not-a-key",
-                "publicKey": WARP_PUBLIC_KEY,
-                "address": ["172.16.0.2/32"]
-            }
-        }))).is_none());
-        assert!(parse_xray(&masque(serde_json::json!({
-            "warp": {
-                "privateKey": WARP_PRIVATE_KEY,
-                "publicKey": "not-a-key",
-                "address": ["172.16.0.2/32"]
-            }
-        }))).is_none());
+        assert!(
+            parse_xray(&masque(serde_json::json!({
+                "warp": {
+                    "privateKey": "not-a-key",
+                    "publicKey": WARP_PUBLIC_KEY,
+                    "address": ["172.16.0.2/32"]
+                }
+            })))
+            .is_none()
+        );
+        assert!(
+            parse_xray(&masque(serde_json::json!({
+                "warp": {
+                    "privateKey": WARP_PRIVATE_KEY,
+                    "publicKey": "not-a-key",
+                    "address": ["172.16.0.2/32"]
+                }
+            })))
+            .is_none()
+        );
     }
 }
 
@@ -5049,7 +5322,10 @@ mod xr55_xdrive_schema_tests {
             serde_json::json!({"service": "template", "template": {"put": "/{name}"}}),
             valid_s3(),
         ] {
-            assert!(parse_xray(&xdrive(settings.clone())).is_some(), "{settings}");
+            assert!(
+                parse_xray(&xdrive(settings.clone())).is_some(),
+                "{settings}"
+            );
         }
         for settings in [
             serde_json::json!({}),
@@ -5062,28 +5338,52 @@ mod xr55_xdrive_schema_tests {
             serde_json::json!({"service": "Google drive", "secrets": ["id", "secret", "refresh"]}),
             serde_json::json!({"service": "local", "unknown": true}),
         ] {
-            assert!(parse_xray(&xdrive(settings.clone())).is_none(), "{settings}");
+            assert!(
+                parse_xray(&xdrive(settings.clone())).is_none(),
+                "{settings}"
+            );
         }
     }
 
     #[test]
     fn xdrive_unsigned_fields_match_uint32_and_null_zero_semantics() {
         let keys = [
-            "segmentBytes", "flushIntervalMs", "pollIntervalMs", "maxPollIntervalMs",
-            "sessionTtlSeconds", "concurrency", "eagerWindowMs", "holeTimeoutMs",
+            "segmentBytes",
+            "flushIntervalMs",
+            "pollIntervalMs",
+            "maxPollIntervalMs",
+            "sessionTtlSeconds",
+            "concurrency",
+            "eagerWindowMs",
+            "holeTimeoutMs",
         ];
         for key in keys {
             let mut valid = serde_json::json!({"service": "local"});
             valid[key] = serde_json::json!(4294967295u64);
-            assert!(parse_xray(&xdrive(valid.clone())).is_some(), "{key}: {valid}");
+            assert!(
+                parse_xray(&xdrive(valid.clone())).is_some(),
+                "{key}: {valid}"
+            );
             valid[key] = serde_json::json!(4294967296u64);
-            assert!(parse_xray(&xdrive(valid.clone())).is_none(), "{key}: {valid}");
+            assert!(
+                parse_xray(&xdrive(valid.clone())).is_none(),
+                "{key}: {valid}"
+            );
             valid[key] = Value::Null;
-            assert!(parse_xray(&xdrive(valid.clone())).is_some(), "{key}: {valid}");
+            assert!(
+                parse_xray(&xdrive(valid.clone())).is_some(),
+                "{key}: {valid}"
+            );
             valid[key] = serde_json::json!(-1);
-            assert!(parse_xray(&xdrive(valid.clone())).is_none(), "{key}: {valid}");
+            assert!(
+                parse_xray(&xdrive(valid.clone())).is_none(),
+                "{key}: {valid}"
+            );
             valid[key] = serde_json::json!("1");
-            assert!(parse_xray(&xdrive(valid.clone())).is_none(), "{key}: {valid}");
+            assert!(
+                parse_xray(&xdrive(valid.clone())).is_none(),
+                "{key}: {valid}"
+            );
         }
         let reversed_poll_bounds = serde_json::json!({
             "service": "local", "pollIntervalMs": 900, "maxPollIntervalMs": 10
@@ -5093,33 +5393,57 @@ mod xr55_xdrive_schema_tests {
 
     #[test]
     fn xdrive_secrets_template_and_xmux_types_are_checked_without_leaking_values() {
-        assert!(parse_xray(&xdrive(serde_json::json!({
-            "service": "google-drive", "secrets": [null, null, null]
-        }))).is_some());
-        assert!(parse_xray(&xdrive(serde_json::json!({
-            "service": "google-drive", "secrets": ["id", 1, "refresh"]
-        }))).is_none());
-        assert!(parse_xray(&xdrive(serde_json::json!({
-            "service": "template", "template": ["raw", 1, true]
-        }))).is_some());
-        assert!(parse_xray(&xdrive(serde_json::json!({
-            "service": "local", "xmux": null
-        }))).is_some());
-        assert!(parse_xray(&xdrive(serde_json::json!({
-            "service": "local",
-            "xmux": {"maxConnections": "1-2", "hKeepAlivePeriod": -1}
-        }))).is_some());
-        assert!(parse_xray(&xdrive(serde_json::json!({
-            "service": "local",
-            "xmux": {"maxConnections": null, "hKeepAlivePeriod": null}
-        }))).is_some());
-        assert!(parse_xray(&xdrive(serde_json::json!({
-            "service": "local",
-            "xmux": {"maxConnections": "1-2", "maxConcurrency": "1-3"}
-        }))).is_none());
-        assert!(parse_xray(&xdrive(serde_json::json!({
-            "service": "local", "xmux": {"unknown": true}
-        }))).is_none());
+        assert!(
+            parse_xray(&xdrive(serde_json::json!({
+                "service": "google-drive", "secrets": [null, null, null]
+            })))
+            .is_some()
+        );
+        assert!(
+            parse_xray(&xdrive(serde_json::json!({
+                "service": "google-drive", "secrets": ["id", 1, "refresh"]
+            })))
+            .is_none()
+        );
+        assert!(
+            parse_xray(&xdrive(serde_json::json!({
+                "service": "template", "template": ["raw", 1, true]
+            })))
+            .is_some()
+        );
+        assert!(
+            parse_xray(&xdrive(serde_json::json!({
+                "service": "local", "xmux": null
+            })))
+            .is_some()
+        );
+        assert!(
+            parse_xray(&xdrive(serde_json::json!({
+                "service": "local",
+                "xmux": {"maxConnections": "1-2", "hKeepAlivePeriod": -1}
+            })))
+            .is_some()
+        );
+        assert!(
+            parse_xray(&xdrive(serde_json::json!({
+                "service": "local",
+                "xmux": {"maxConnections": null, "hKeepAlivePeriod": null}
+            })))
+            .is_some()
+        );
+        assert!(
+            parse_xray(&xdrive(serde_json::json!({
+                "service": "local",
+                "xmux": {"maxConnections": "1-2", "maxConcurrency": "1-3"}
+            })))
+            .is_none()
+        );
+        assert!(
+            parse_xray(&xdrive(serde_json::json!({
+                "service": "local", "xmux": {"unknown": true}
+            })))
+            .is_none()
+        );
     }
 
     #[test]
@@ -5158,7 +5482,13 @@ mod xr55_xdrive_schema_tests {
             invalid["s3"]["endpoint"] = serde_json::json!(endpoint);
             assert!(parse_xray(&xdrive(invalid)).is_none(), "{endpoint}");
         }
-        for region in ["bad/region", "bad,region", "bad region", "bad\tregion", "bad\rregion"] {
+        for region in [
+            "bad/region",
+            "bad,region",
+            "bad region",
+            "bad\tregion",
+            "bad\rregion",
+        ] {
             let mut invalid = valid_s3();
             invalid["s3"]["region"] = serde_json::json!(region);
             assert!(parse_xray(&xdrive(invalid)).is_none(), "{region:?}");
@@ -5168,7 +5498,14 @@ mod xr55_xdrive_schema_tests {
             invalid["s3"]["bucket"] = serde_json::json!(bucket);
             assert!(parse_xray(&xdrive(invalid)).is_none(), "{bucket:?}");
         }
-        for prefix in ["", "/", "/absolute", "folder//", "folder/../other", "folder\\\\other"] {
+        for prefix in [
+            "",
+            "/",
+            "/absolute",
+            "folder//",
+            "folder/../other",
+            "folder\\\\other",
+        ] {
             let mut invalid = valid_s3();
             invalid["remoteFolder"] = serde_json::json!(prefix);
             assert!(parse_xray(&xdrive(invalid)).is_none(), "{prefix:?}");
@@ -5186,7 +5523,13 @@ mod xr55_xdrive_schema_tests {
             invalid["secrets"] = secrets;
             assert!(parse_xray(&xdrive(invalid.clone())).is_none(), "{invalid}");
         }
-        for bucket in ["UpperCase", ".leading", "trailing.", "double..dot", "under_score"] {
+        for bucket in [
+            "UpperCase",
+            ".leading",
+            "trailing.",
+            "double..dot",
+            "under_score",
+        ] {
             let mut invalid = valid_s3();
             invalid["s3"]["pathStyle"] = serde_json::json!(false);
             invalid["s3"]["bucket"] = serde_json::json!(bucket);
