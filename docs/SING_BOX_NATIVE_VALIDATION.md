@@ -3,7 +3,7 @@
 **Status:** SB-7.1–SB-7.4 maintainer-reported passing; SB-7.5–SB-7.7 fixtures source-audited and awaiting exact-binary execution; SB-7.8 closure pending  
 **Pinned stable target:** sing-box v1.14.11  
 **Pinned prerelease target:** sing-box v1.15.0-beta.5  
-**Purpose:** Compare importer assumptions with each exact native configuration validator. This guide does not claim either binary has been run by the importer maintainers.
+**Purpose:** Compare importer assumptions with each exact native configuration validator. SB-7.1–SB-7.4 results are recorded as maintainer-reported passes; SB-7.5–SB-7.7 remain unverified until their exact-binary runs are reported.
 
 ## SB-7 sub-phase execution model
 
