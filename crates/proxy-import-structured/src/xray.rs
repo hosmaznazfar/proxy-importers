@@ -242,13 +242,24 @@ fn valid_xray_packet_bytes(value: Option<&Value>, kind: Option<&str>) -> bool {
     };
     let kind = kind.unwrap_or("").to_ascii_lowercase();
     match kind.as_str() {
-        "" | "array" => value.is_null()
-            || value.as_array().is_some_and(|items| {
+        "" | "array" => {
+            if value.is_null() {
+                true
+            } else if let Some(items) = value.as_array() {
                 items.iter().all(|item| {
                     item.is_null()
                         || item.as_u64().is_some_and(|byte| byte <= u8::MAX as u64)
                 })
-            }),
+            } else if let Some(encoded) = value.as_str() {
+                let clean: String = encoded
+                    .chars()
+                    .filter(|character| *character != '\r' && *character != '\n')
+                    .collect();
+                STANDARD.decode(clean).is_ok()
+            } else {
+                false
+            }
+        },
         "str" => value.is_null() || value.is_string(),
         "hex" => value.is_null() || value.as_str().is_some_and(|encoded| {
             encoded.len() % 2 == 0 && encoded.bytes().all(|byte| byte.is_ascii_hexdigit())
@@ -6373,13 +6384,14 @@ mod xr42_finalmask_packet_and_noise_tests {
     fn custom_packet_types_match_xray_byte_slice_decoding() {
         for value in [
             serde_json::json!([0, 1, 127, 255]),
+            serde_json::json!("AQID"),
             serde_json::Value::Null,
         ] {
             assert!(valid_xray_packet_bytes(Some(&value), None));
             assert!(valid_xray_packet_bytes(Some(&value), Some("array")));
         }
         for value in [
-            serde_json::json!("bytes"),
+            serde_json::json!("not-base64!"),
             serde_json::json!([0, 256]),
             serde_json::json!([-1]),
             serde_json::json!([1.5]),
