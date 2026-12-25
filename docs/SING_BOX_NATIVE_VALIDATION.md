@@ -1052,6 +1052,40 @@ Save as /tmp/sing-box-route-action-positive.json:
 }
 ~~~
 
+Save as /tmp/sing-box-route-action-rule-set-string-detour-positive.json. String-form download detours are supported on both tracks:
+
+~~~json
+{
+  "outbounds": [{"type":"direct","tag":"direct"}],
+  "route": {
+    "rule_set": [{
+      "type":"remote",
+      "tag":"remote-rules",
+      "format":"source",
+      "url":"https://rules.fixture.invalid/rules.json",
+      "download_detour":"direct"
+    }]
+  }
+}
+~~~
+
+Save as /tmp/sing-box-route-action-rule-set-beta-object-detour-positive.json. The beta5 RuleSet download detour accepts an OutboundReference object:
+
+~~~json
+{
+  "outbounds": [{"type":"direct","tag":"direct"}],
+  "route": {
+    "rule_set": [{
+      "type":"remote",
+      "tag":"remote-rules",
+      "format":"source",
+      "url":"https://rules.fixture.invalid/rules.json",
+      "download_detour":{"tag":"direct"}
+    }]
+  }
+}
+~~~
+
 Save as /tmp/sing-box-route-action-beta-object-positive.json. The outbound object form is beta5-only:
 
 ~~~json
@@ -1160,6 +1194,10 @@ Run positive common fixtures with both versions; run the object and beta-sniffer
 ~~~fish
 $SB114 check -c /tmp/sing-box-route-action-positive.json
 $SB115 check -c /tmp/sing-box-route-action-positive.json
+$SB114 check -c /tmp/sing-box-route-action-rule-set-string-detour-positive.json
+$SB115 check -c /tmp/sing-box-route-action-rule-set-string-detour-positive.json
+$SB115 check -c /tmp/sing-box-route-action-rule-set-beta-object-detour-positive.json
+$SB114 check -c /tmp/sing-box-route-action-rule-set-beta-object-detour-positive.json
 $SB115 check -c /tmp/sing-box-route-action-beta-object-positive.json
 $SB115 check -c /tmp/sing-box-route-action-beta-sniffers-positive.json
 $SB114 check -c /tmp/sing-box-route-action-beta-object-positive.json
@@ -1176,7 +1214,7 @@ $SB114 check -c /tmp/sing-box-route-action-tls-fragment-conflict-negative.json
 $SB115 check -c /tmp/sing-box-route-action-tls-fragment-conflict-negative.json
 ~~~
 
-Expected: common positive passes; beta object/sniffers pass only on beta5. The missing-outbound fixture is intentionally differential: stable stores its legacy string target without resolving it during NewRuleAction construction, while beta5 binds OutboundReference during construction and rejects the unknown tag. The other common negatives (empty route-options, unknown sniffer, TLS spoof dependency and fragment conflict) fail on both. The beta5 sniff registry adds WireGuard and Tailscale discovery; stable does not. The TLS fragment conflict must fail on both, although stable models two booleans and beta5 merges the legacy tls_record_fragment flag into the typed fragment enum. Record any mismatch before changing importer behavior.
+Expected: common positive and string-form RuleSet download detour pass on both; beta object-form RuleSet download detour and route-action object/sniffers pass only on beta5. The missing-outbound fixture is intentionally differential: stable stores its legacy string target without resolving it during NewRuleAction construction, while beta5 binds OutboundReference during construction and rejects the unknown tag. The other common negatives (empty route-options, unknown sniffer, TLS spoof dependency and fragment conflict) fail on both. The beta5 sniff registry adds WireGuard and Tailscale discovery; stable does not. The TLS fragment conflict must fail on both, although stable models two booleans and beta5 merges the legacy tls_record_fragment flag into the typed fragment enum. Record any mismatch before changing importer behavior.
 
 ## SB-7.7 — Experimental/runtime construction boundaries (both versions)
 
