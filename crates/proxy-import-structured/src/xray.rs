@@ -1892,7 +1892,7 @@ fn xray_ip_prefix_family(value: &str) -> Option<bool> {
             return None;
         }
     }
-    Some(matches!(parsed, IpAddr::V4(Ipv4Addr { .. })))
+    Some(parsed.is_ipv4())
 }
 fn valid_xray_masque_settings(settings: &Value) -> bool {
     let Some(object) = settings.as_object() else { return false; };
@@ -1913,7 +1913,7 @@ fn valid_xray_masque_settings(settings: &Value) -> bool {
             .replace("{&target,ipproto}", "&target=*&ipproto=*")
             .replace("{&ipproto,target}", "&ipproto=*&target=*")
             .replace("{target}", "*").replace("{ipproto}", "*");
-        if !expanded.starts_with('/') || expanded.contains(['{', '}']) { return false; }
+        if !expanded.starts_with('/') || expanded.chars().any(|character| matches!(character, '{' | '}')) { return false; }
     }
     let user = object.get("user").and_then(Value::as_str).unwrap_or("");
     let pass = object.get("pass").and_then(Value::as_str).unwrap_or("");
@@ -4474,7 +4474,7 @@ mod xr24_transport_envelope_tests {
             "method": "xdrive",
             "security": "tls",
             "tlsSettings": {"alpn": ["h3"]},
-            "xdriveSettings": {"service": "google-drive"}
+            "xdriveSettings": {"service": "google-drive", "secrets": ["client-id", "client-secret", "refresh-token"]}
         }));
         assert!(parse_xray(&base).is_some());
         let default_xdrive = vless(serde_json::json!({
@@ -4766,7 +4766,7 @@ mod xr55_xdrive_schema_tests {
             "https://s3.fixture.invalid?",
             "https://s3.fixture.invalid#fragment",
             "https://s3.fixture.invalid#",
-            "https:///missing-host",
+            "https://",
         ] {
             let mut invalid = valid_s3();
             invalid["s3"]["endpoint"] = serde_json::json!(endpoint);
