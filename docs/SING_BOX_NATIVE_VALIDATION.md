@@ -37,7 +37,12 @@ sha256sum $SB114
 sha256sum $SB115
 ```
 
-Record for each executable: release tag, complete version output, absolute path, SHA-256 digest, acquisition/build provenance, and date. The stable binary must identify exactly v1.14.11; the prerelease binary must identify exactly v1.15.0-beta.5. If the output reports a commit/build suffix, retain it verbatim. Do not silently substitute beta.6 or a later stable release.
+Record for each executable: release tag, complete version output, absolute path, SHA-256 digest, acquisition/build provenance, and date. Use this table in the maintainer report:
+
+| Track | Required version output | Absolute path | SHA-256 | Acquisition/build provenance | Execution date |
+|---|---|---|---|---|---|
+| Stable | `v1.14.11` | Pending | Pending | Pending | Pending |
+| Prerelease | `v1.15.0-beta.5` | Pending | Pending | Pending | Pending | The stable binary must identify exactly v1.14.11; the prerelease binary must identify exactly v1.15.0-beta.5. If the output reports a commit/build suffix, retain it verbatim. Do not silently substitute beta.6 or a later stable release.
 
 Run each fixture with its corresponding absolute executable, for example:
 
@@ -58,7 +63,7 @@ Use two separate binaries or isolated installations. Before each fixture, record
 sing-box version
 ```
 
-The stable run must identify v1.14.11. The prerelease run must identify v1.15.0-beta.5. Do not substitute a different patch/beta version and record it as this test.
+The stable run must identify v1.14.11. The prerelease run must identify v1.15.0-beta.5. Do not substitute a different patch/beta version and record it as this test. The `sing-box check` commands below are shorthand: invoke the absolute `$SB114` executable for every stable expectation and `$SB115` for every prerelease expectation; never let PATH select the binary.
 
 Save the following fixtures exactly as named. Use only synthetic credentials and reserved `.invalid` hostnames; the native check command validates configuration construction and does not establish remote reachability.
 
@@ -220,6 +225,38 @@ Save as `/tmp/sing-box-1.15-positive.json`:
 }
 ```
 
+Save as `/tmp/sing-box-1.15-fragment-legacy-bool-positive.json`. Beta5's custom TLS decoder retains the legacy boolean form (`true` maps to `segment`):
+
+```json
+{
+  "outbounds": [{
+    "type": "vless",
+    "tag": "fixture-vless",
+    "server": "vless.fixture.invalid",
+    "server_port": 443,
+    "uuid": "00000000-0000-4000-8000-000000000015",
+    "tls": { "enabled": true, "fragment": true }
+  },
+  { "type": "direct", "tag": "direct" }]
+}
+```
+
+Save as `/tmp/sing-box-1.15-fragment-record-conflict-negative.json`. The custom unmarshaller rejects an active `fragment` together with `record_fragment: true`:
+
+```json
+{
+  "outbounds": [{
+    "type": "vless",
+    "tag": "fixture-vless",
+    "server": "vless.fixture.invalid",
+    "server_port": 443,
+    "uuid": "00000000-0000-4000-8000-000000000015",
+    "tls": { "enabled": true, "fragment": "segment", "record_fragment": true }
+  },
+  { "type": "direct", "tag": "direct" }]
+}
+```
+
 Save as `/tmp/sing-box-1.15-negative.json`. This uses an unsupported TLS fragment enum value:
 
 ```json
@@ -247,9 +284,11 @@ Expected results:
 ```fish
 sing-box check -c /tmp/sing-box-1.15-positive.json
 sing-box check -c /tmp/sing-box-1.15-negative.json
+sing-box check -c /tmp/sing-box-1.15-fragment-legacy-bool-positive.json
+sing-box check -c /tmp/sing-box-1.15-fragment-record-conflict-negative.json
 ```
 
-The positive fixture must pass. The negative fixture must fail with a schema/decoder error.
+The positive fixtures must pass. The unsupported-enum and fragment/record-fragment conflict fixtures must fail with schema/decoder errors.
 
 ## SB-7.3 — DNS native semantics (both versions)
 
@@ -353,9 +392,10 @@ sing-box check -c /tmp/sing-box-dns-port-negative.json
 sing-box check -c /tmp/sing-box-dns-cidr-negative.json
 sing-box check -c /tmp/sing-box-dns-regex-negative.json
 sing-box check -c /tmp/sing-box-dns-record-negative.json
+sing-box check -c /tmp/sing-box-dns-record-base64-positive.json
 ```
 
-The positive fixture must pass; each negative fixture must fail. The importer validates CIDR and port-range syntax, but regex compilation and full DNS resource-record parsing are intentionally left to these exact native binaries because upstream uses Go RE2 and miekg/dns zone/base64 record parsers. Do not mark this semantic portion complete until both versions produce the expected results.
+The positive matcher, zone-text RR and Base64-wire RR fixtures must pass; each negative fixture must fail. The importer validates CIDR and port-range syntax, but regex compilation and full DNS resource-record parsing are intentionally left to these exact native binaries because upstream uses Go RE2 and miekg/dns zone/base64 record parsers. Do not mark this semantic portion complete until both versions produce the expected results.
 
 ## Route rule-set fixtures (both versions)
 
