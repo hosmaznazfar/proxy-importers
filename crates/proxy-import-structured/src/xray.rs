@@ -7401,6 +7401,15 @@ mod xr51_xhttp_builder_tests {
             "extra": {"xPaddingBytes": {"from": 1, "to": 2}}
         });
         assert!(!valid_xray_xhttp_settings(&malformed));
+
+        // The first extra object is decoded into SplitHTTPConfig, but its own
+        // nested json.RawMessage extra is not decoded by the upstream builder.
+        assert!(valid_xray_xhttp_settings(&serde_json::json!({
+            "extra": {"extra": "opaque raw payload"}
+        })));
+        assert!(!valid_xray_xhttp_settings(&serde_json::json!({
+            "extra": ["not", "a", "SplitHTTPConfig"]
+        })));
     }
 
     #[test]
