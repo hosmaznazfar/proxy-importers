@@ -214,12 +214,12 @@ fn valid_xray_xdns_domain(
     }
     let len_limit = if len_limit == 0 { 255 } else { len_limit };
     let label_limit = if label_limit == 0 { 63 } else { label_limit };
-    // dnsmessage.Name.Length counts label-length octets and the root octet,
-    // while the input's dots are separators rather than wire bytes.
+    // dnsmessage.Name.Length replaces the input's inter-label dots with
+    // one length octet per label and appends the root octet: len(domain) + 2.
     let name_length = if domain.is_empty() {
         1
     } else {
-        domain.len() as i64 + labels.len() as i64
+        domain.len() as i64 + 2
     };
     let available = len_limit - name_length - 1;
     if available < 0 {
