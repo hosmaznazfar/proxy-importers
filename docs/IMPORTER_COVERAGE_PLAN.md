@@ -63,7 +63,7 @@ These are retained from the current format status and prior implementation notes
 
 1. **Mihomo v1.19.34** — importer implementation and maintainer-reported Rust validation are complete; M17 native differential validation remains explicitly pending and does not block starting the next importer phase. Do not mark Mihomo fully closed until the pinned native positive/negative fixtures pass.
 2. **sing-box 1.14.11 + 1.15.0-beta.5 — COMPLETE (2026-12-25)** — SB-1 through SB-6 Rust schema/profile coverage is complete for the pinned stable and prerelease tracks. SB-7 exact-binary native validation remains a separate acceptance gate; beta.5 remains prerelease, not stable or LTS.
-3. **Xray v26.11.9 — XR-0 complete; XR-1 implementation underway (2026-12-25)** — registry aliases, protocol-specific outbound schemas, VLESS native-builder constraints, HTTP headers, metadata preservation and legacy mux validation are committed; maintainer-local verification is pending.
+3. **Xray v26.11.9 — XR-0 and XR-1 complete; XR-2 implementation underway (2026-12-25)** — registry aliases, protocol-specific outbound schemas, VLESS native-builder constraints, HTTP headers, metadata preservation and legacy mux validation are committed; maintainer-local verification is pending.
 4. **Cross-core structured regression** — compare equivalent profiles, field preservation, version gates and adapter outcomes for the three core importers.
 5. **OpenVPN, WireGuard and AmneziaWG** — complete their dedicated format/version coverage.
 6. **Mobile formats** — resume only after the three core importers and the preceding VPN-format stage are complete.
@@ -3915,7 +3915,7 @@ The maintainer's feature-matrix run passed the focused stable/beta validator tes
 **Current checkpoint (2026-12-25):** XR-0 baseline reconciliation is complete and recorded in [XRAY_COVERAGE_BASELINE.md](XRAY_COVERAGE_BASELINE.md). This is documentation/source inventory only; no Cargo or native Xray checks were run during XR-0. The baseline supersedes stale historical matrix/status statements where noted.
 
 1. **XR-0 — Baseline and coverage reconciliation (COMPLETE):** pin upstream source; inventory current parser and inline tests; reconcile historical status contradictions; classify implemented, preserved-only, unsupported, unverified and native-only behavior; publish the exact XR-1–XR-8 checklist.
-2. **XR-1 — Outbound registry and protocol schemas:** compare the exact `outboundConfigLoader` registry with the parser; validate VLESS, VMess, Trojan, Shadowsocks, SOCKS, HTTP, Hysteria v2 and MASQUE client settings; reject special-purpose/non-node protocols and non-native aliases. Apply an Xray-specific registry allowlist to close the shared `hysteria2`/`hy2` mapper leak and reject other non-native aliases (implemented with regressions); audit credential placement/defaults, one-server/one-user constraints, mux numeric bounds and all unknown fields.
+2. **XR-1 — Outbound registry and protocol schemas (COMPLETE; maintainer-verified 2026-12-25):** compare the exact `outboundConfigLoader` registry with the parser; validate VLESS, VMess, Trojan, Shadowsocks, SOCKS, HTTP, Hysteria v2 and MASQUE client settings; reject special-purpose/non-node protocols and non-native aliases. The Xray-specific registry allowlist closes the shared `hysteria2`/`hy2` mapper leak and rejects `socks5`; protocol-specific envelopes, credential/cardinality constraints, VLESS encryption/flow, Trojan flow, Shadowsocks cipher and source-only metadata regressions passed maintainer-local focused tests, feature tests, formatting, workspace tests and warning-denied Clippy. Xray mux enum/default semantics and XDrive mux activation remain explicitly deferred to XR-6.
 3. **XR-2 — Transport registry and schemas:** compare `TransportProtocol.Build` and `StreamConfig` field-by-field. Cover RAW/TCP, WebSocket, gRPC, HTTPUpgrade, mKCP, XHTTP, `splithttp` alias and `splithttpSettings`, Hysteria, MASQUE and XDrive; retain removed HTTP/H2/H3/QUIC rejection; validate transport/method/security compatibility and cross-field conflicts.
 4. **XR-3 — TLS, REALITY and ECH:** audit TLS/REALITY fields, types, defaults, aliases, fingerprint registry, comma-separated pins, certificate representations, ECH key/config/resolver forms, ALPN constraints, security/method compatibility and sensitive path/material boundaries.
 5. **XR-4 — FinalMask completeness:** compare all registered TCP/UDP mask types and nested builders, QUIC parameters, byte/range semantics, Lua/noise expressions, custom packet decoding, XDNS domain/resolver behavior and XMC signature handling. Implement only safe bounded semantics; otherwise explicitly classify preserved-only gaps.
@@ -3924,14 +3924,14 @@ The maintainer's feature-matrix run passed the focused stable/beta validator tes
 8. **XR-7 — Native Xray validation:** pin the exact v26.11.9 binary (version output, SHA-256, acquisition/build provenance); prepare synthetic positive/negative native fixtures; run only configuration validation, not service startup/network traffic; record accepted-but-inactive and native-only behavior.
 9. **XR-8 — Final differential acceptance:** compare source registry/structs/builders, parser, fixture matrix, Rust tests, native results and diagnostics; run focused Xray tests, formatting, workspace tests and warning-denied Clippy locally; audit every changed file; update all coverage documents. Close Xray only when all rows have evidence and no silent loss remains.
 
-**XR-0 findings requiring explicit follow-up:** (a) XR-0 found a shared-mapper `hysteria2`/`hy2` alias leak; XR-1 now closes it, and also rejects `socks5`, using the pinned Xray client outbound allowlist; (b) current parser lacks `splithttp`, `masque` and `xdrive` transport method support and their source settings fields; (c) older docs incorrectly classify current Hysteria/MASQUE outbound support, sockopt validation and HTTP/H2 handling; (d) legacy `mux` int16/type behavior is now matched in XR-1; the outbound path ignores the deprecated field, so the separate enum builder is not invoked and the object is retained source-only; (e) outbound dial/reference fields are currently excluded by the strict root allowlist.
+**XR-0 findings and follow-ups:** (a) XR-1 closes the shared-mapper `hysteria2`/`hy2` leak and rejects `socks5`; (b) XR-2 now recognizes `splithttp`, `masque`, and `xdrive` methods and their corresponding settings objects, with deeper MASQUE/XDrive field validation assigned to XR-5; (c) older docs incorrectly classified Hysteria/MASQUE support and removed HTTP/H2 names; (d) source audit correction: exact v26.11.9 `OutboundDetourConfig` has `MuxSettings *MuxConfig` and calls `MuxConfig.Build()`; XR-1 currently retains the source mux object and checks int16 field widths, but does not yet mirror its defaulting/`xudpProxyUDP443` enum or activate its XDrive dependency. Those semantics are explicitly assigned to XR-6 (not ignored by upstream); (e) outbound dial/reference fields remain excluded by the strict root allowlist.
 
 For each implementation subphase: inspect the plan and exact pinned source; add positive, negative, unknown-field and preservation tests; preserve full source objects where required; keep secrets out of fixtures/diagnostics; audit changed code and validator call sites; update status/matrix/upstream notes; then wait for maintainer-local focused tests, `cargo fmt --all`, full workspace all-target/all-feature tests and warning-denied Clippy before marking verification complete. Native Xray validation remains XR-7. Do not equate preserved-only data with normalized fields or runtime support.
 
 
 ### XR-1 implementation checkpoint — outbound registry and first protocol schemas (2026-12-25)
 
-**Status:** implementation/source audit committed; maintainer-local tests, formatting and Clippy verification pending. This is not XR-1 closure.
+**Status:** COMPLETE — maintainer reported the Xray-only feature tests, all-features structured tests, embedded NapsternetV tests, workspace tests, formatting and warning-denied Clippy passed after the regression fixes.
 
 Completed in the current implementation batch:
 - Restrict Xray protocol dispatch to the pinned client outbound names `vless`, `vmess`, `trojan`, `shadowsocks`, `socks`, `http`, `hysteria`, and `masque`. Shared mapper aliases `hysteria2`, `hy2`, and `socks5` are rejected on the Xray path.
@@ -3950,9 +3950,9 @@ XR-1 implementation checklist:
 2. **XR-1.2 protocol-specific envelopes:** implemented — per-protocol flattened/nested allowlists, required endpoint fields, single-server cardinality, VLESS/VMess exactly one user, optional SOCKS/HTTP user cardinality, and malformed-user/type rejection.
 3. **XR-1.3 builder-facing constraints:** implemented in the importer subset — Xray UUID parsing behavior, required VLESS Encryption and supported Flow values, Trojan Flow/password rules, Shadowsocks method/password checks, source integer widths, Hysteria v2 version and MASQUE remote-DNS checks.
 4. **XR-1.4 source-only metadata and legacy fields:** implemented — HTTP headers, VMess experiments, email/level, VLESS seed/reverse/testpre/testseed, legacy VMess alterId and ignored legacy mux are retained under source-specific keys; no runtime support is implied.
-5. **XR-1.5 final differential and local verification:** pending — finish the changed-code/fixture/diagnostic audit, then maintainer-local targeted Xray tests, `cargo fmt --all`, workspace all-target/all-feature tests and warning-denied Clippy. Fix every reported issue before marking XR-1 verified.
+5. **XR-1.5 final differential and local verification:** COMPLETE — final source/fixture audit committed; maintainer reported the Xray-only feature tests, all-features structured tests, embedded NapsternetV tests, workspace all-target/all-feature tests, formatting and warning-denied Clippy passed.
 
-The exact-tag outbound registry and builder source review is recorded in `UPSTREAM_FORMAT_NOTES.md`. The current source/fixture implementation is committed, but XR-1 remains open until the maintainer-local verification gate passes. Do not start XR-2 before XR-1.5 is complete. Native executable acceptance remains XR-7.
+The exact-tag outbound registry and builder source review is recorded in `UPSTREAM_FORMAT_NOTES.md`. XR-1 is closed based on the maintainer's reported verification. XR-2 is now active; native executable acceptance remains XR-7.
 
 
 **XR-1 follow-up correction (2026-12-25):** exact-tag `VMessAccount` has only `id`, `security`, and `experiments`; the old V2RayN `alterId` field is not native to Xray v26.11.9. The importer retains it as `xrayLegacyAlterId` rather than emitting generic `aid`. VLESS `seed`, `reverse`, `testpre`, and `testseed` are now schema-checked and retained source-specifically, with no adapter/runtime claim.
@@ -3962,3 +3962,33 @@ The exact-tag outbound registry and builder source review is recorded in `UPSTRE
 **XR-1.5 audit note (2026-12-25):** the outbound envelope now also type-checks `tag`; VLESS Reverse sniffing `destOverride` values are constrained to the v26.11.9-supported protocol names; legacy VMess `alterId` is source-specific in both flattened and nested-user forms; server/user cardinality regressions cover VLESS and SOCKS. Only final source/diff/diagnostic audit and maintainer-local verification remain.
 
 **XR-1.5 maintainer-test follow-up (2026-12-25):** the first `--no-default-features --features xray` run exposed that several Sing-box-only test functions were not feature-gated; those tests (including the shared Sing-box fixture and `skips_direct`) are now gated by `sing-box-core`, while an independent Xray config-array regression covers the Xray-only build. The same run found a real regression from the XR-1 parser rewrite: the dedicated Xray Hysteria v2 outbound path had been omitted; it is restored, preserving optional transport auth. The old generic `mux` assertion is updated to the intentionally source-specific `xrayLegacyMux` key, including the embedded NapsternetV test. The `url` dependency is now optional and activated by `sing-box-core`, avoiding an unused-dependency warning in Xray-only builds. These corrections are committed; maintainer-local rerun is still pending.
+
+
+### XR-2 implementation checkpoint — transport registry and method compatibility (2026-12-25)
+
+**Status:** first transport-registry increment committed; maintainer-local verification pending. This is not XR-2 closure.
+
+Pinned source reviewed:
+- `infra/conf/transport_internet.go`: `TransportProtocol.Build`, `StreamConfig`, transport settings construction, TLS/REALITY constraints, and the XDrive/MASQUE outbound restrictions.
+- `infra/conf/transport_method.go`: RAW/TCP, SplitHTTP, mKCP, gRPC, WebSocket, HTTPUpgrade, Hysteria, MASQUE, and XDrive settings builders.
+- `infra/conf/xray.go`: `OutboundDetourConfig.Build` and `validateXDrive`.
+- `infra/conf/masque.go`: MASQUE client endpoint requirements.
+
+Committed in this increment:
+- Normalize registered transport names case-insensitively and recognize the exact aliases: RAW/TCP, WS/WebSocket, KCP/mKCP, XHTTP/SplitHTTP, gRPC, HTTPUpgrade, Hysteria, MASQUE and XDrive.
+- Accept `splithttpSettings` as the legacy alias for `xhttpSettings`; reject both aliases being present simultaneously.
+- Apply a selected-settings allowlist so a transport cannot carry another method's settings object; preserve the RAW/TCP alias conflict rejection.
+- Keep removed `http`, `h2`, `h3`, `quic` and legacy `xtls` methods rejected.
+- Require TLS for Hysteria and MASQUE transports; restrict REALITY to RAW, XHTTP/SplitHTTP and gRPC; bind MASQUE transport to the MASQUE outbound and XDrive to VLESS.
+- Parse the MASQUE outbound's registered `streamSettings` instead of rejecting it, and retain `masqueSettings` and `xdriveSettings` under source-specific keys.
+- Enforce XDrive's VLESS encryption, Flow and TestPre restrictions from `validateXDrive`. XDrive mux prerequisites/defaults remain XR-6 work; detailed MASQUE/XDrive nested settings schemas remain XR-5 work.
+- Add alias, wrong-settings, removed-method, MASQUE/TLS, XDrive/VLESS and XDrive account-constraint regressions; update the Hysteria transport fixture to include TLS as required by the pinned transport compatibility documentation.
+
+**XR-2 checklist:**
+1. **XR-2.1 registry and alias normalization:** implemented; maintainer verification pending.
+2. **XR-2.2 selected settings object and method/security compatibility:** implemented for the current transport set; mux-dependent XDrive behavior remains XR-6.
+3. **XR-2.3 RAW/TCP, WS, gRPC, HTTPUpgrade and mKCP field-by-field audit:** existing subsets remain under differential review; complete remaining type/range/unknown-field regressions before closure.
+4. **XR-2.4 Hysteria, MASQUE and XDrive transport envelopes:** basic method/transport pairing and preservation implemented; detailed nested MASQUE/XDrive validation remains XR-5.
+5. **XR-2.5 differential, diagnostics and maintainer verification:** pending; audit the complete transport matrix and changed code, then run focused Xray tests, feature builds, formatting, workspace tests and warning-denied Clippy.
+
+The parser preserves MASQUE/XDrive transport objects only under Xray-specific option keys; this does not imply Proxyctl adapter or runtime support. Exact source behavior is recorded in `UPSTREAM_FORMAT_NOTES.md`. Native Xray validation remains XR-7.
