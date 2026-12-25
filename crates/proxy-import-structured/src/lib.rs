@@ -3563,6 +3563,15 @@ mod tests {
 
     #[cfg(feature = "xray")]
     #[test]
+    fn xray_accepts_config_arrays_with_required_vless_encryption() {
+        let input = r#"[{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"array.xray.invalid","port":443,"users":[{"id":"00000000-0000-4000-8000-000000000001","encryption":"none"}]}]}}]}]"#;
+        let parsed = parse_profile(input).unwrap();
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0].server, "array.xray.invalid");
+    }
+
+    #[cfg(feature = "xray")]
+    #[test]
     fn xray_sockopt_is_validated_and_preserved_as_source_specific_data() {
         let input = r#"{"outbounds":[{"protocol":"vless","tag":"sockopt-fixture","settings":{"vnext":[{"address":"sockopt.fixture.invalid","port":443,"users":[{"id":"11111111-1111-4111-8111-111111111111","encryption":"none"}]}]},"streamSettings":{"method":"raw","sockopt":{"mark":1234,"tproxy":"off","domainStrategy":"UseIP","interface":"eth0","customSockopt":[{"system":"linux","network":"tcp","type":"str","level":"6","opt":"13","value":"bbr"}],"happyEyeballs":{"tryDelayMs":250,"prioritizeIPv6":true}}}}]}"#;
         let parsed = parse_profile(input).unwrap();
