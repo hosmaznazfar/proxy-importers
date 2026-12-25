@@ -9710,6 +9710,21 @@ mod xr6_dialer_proxy_graph_tests {
         ]));
         assert!(!validate_xray_profile_dialer_proxy_graph(&missing_ech_sockopt));
 
+        let unused_ech_sockopt = profile(serde_json::json!([
+            {
+                "protocol": "vless",
+                "tag": "outer",
+                "streamSettings": {
+                    "security": "tls",
+                    "tlsSettings": {
+                        "echConfigList": "AQID",
+                        "echSockopt": {"dialerProxy": "not-used"}
+                    }
+                }
+            }
+        ]));
+        assert!(validate_xray_profile_dialer_proxy_graph(&unused_ech_sockopt));
+
         let missing_nested = profile(serde_json::json!([
             {
                 "protocol": "vless",
