@@ -2306,6 +2306,28 @@ fn valid_xray_optional_u32_array(value: Option<&Value>) -> bool {
     })
 }
 
+fn valid_xray_sniffing_dest_override(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| {
+        let values: Vec<&str> = match value {
+            Value::String(value) => value.split(',').map(str::trim).collect(),
+            Value::Array(items) => {
+                let Some(values) = items.iter().map(Value::as_str).collect::<Option<Vec<_>>>()
+                else {
+                    return false;
+                };
+                values
+            }
+            _ => return false,
+        };
+        values.iter().all(|protocol| {
+            matches!(
+                protocol.to_ascii_lowercase().as_str(),
+                "http" | "tls" | "https" | "ssl" | "quic" | "fakedns" | "fakedns+others"
+            )
+        })
+    })
+}
+
 fn valid_xray_vless_reverse(value: Option<&Value>) -> bool {
     value.is_none_or(|reverse| {
         has_only_keys(reverse, &["tag", "sniffing"])
@@ -2325,7 +2347,7 @@ fn valid_xray_vless_reverse(value: Option<&Value>) -> bool {
                         "routeOnly",
                     ],
                 ) && optional_bool(sniffing.get("enabled"))
-                    && optional_string_or_array(sniffing.get("destOverride"))
+                    && valid_xray_sniffing_dest_override(sniffing.get("destOverride"))
                     && optional_string_or_array(sniffing.get("domainsExcluded"))
                     && optional_string_or_array(sniffing.get("ipsExcluded"))
                     && optional_bool(sniffing.get("metadataOnly"))
@@ -3443,6 +3465,7 @@ mod finalmask_schema_tests {
             ("seed", serde_json::json!(7)),
             ("reverse", serde_json::json!({"tag": ""})),
             ("reverse", serde_json::json!({"tag": "ok", "sniffing": {"enabled": "yes"}})),
+            ("reverse", serde_json::json!({"tag": "ok", "sniffing": {"destOverride": ["unknown"]}})),
             ("testpre", serde_json::json!(4294967296_u64)),
             ("testseed", serde_json::json!([1, -1])),
             ("testseed", serde_json::json!("1,2,3")),
