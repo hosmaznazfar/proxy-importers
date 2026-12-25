@@ -3420,6 +3420,7 @@ mod tests {
                 },
                 "streamSettings": {
                     "network": "hysteria",
+                    "security": "tls",
                     "hysteriaSettings": {
                         "version": 2,
                         "auth": "synthetic-hysteria-auth",
