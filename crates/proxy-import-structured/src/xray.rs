@@ -2349,16 +2349,6 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
         return None;
     }
     let p = proto(&protocol)?;
-    if matches!(
-        p,
-        Protocol::Tuic
-            | Protocol::AnyTls
-            | Protocol::Naive
-            | Protocol::WireGuard
-            | Protocol::Juicity
-    ) {
-        return None;
-    }
     let settings = v.get("settings")?;
     if p == Protocol::Masque {
         if v.get("streamSettings").is_some()
@@ -3184,6 +3174,28 @@ mod finalmask_schema_tests {
             assert!(
                 parse_xray(&source).is_none(),
                 "Xray must reject non-registry protocol alias {protocol}"
+            );
+        }
+    }
+
+    #[test]
+    fn xray_registered_non_node_outbounds_are_not_flattened() {
+        for protocol in [
+            "direct",
+            "freedom",
+            "block",
+            "blackhole",
+            "loopback",
+            "dns",
+            "wireguard",
+        ] {
+            let source = serde_json::json!({
+                "protocol": protocol,
+                "settings": {}
+            });
+            assert!(
+                parse_xray(&source).is_none(),
+                "Xray {protocol} is not a standalone proxy-node outbound"
             );
         }
     }
