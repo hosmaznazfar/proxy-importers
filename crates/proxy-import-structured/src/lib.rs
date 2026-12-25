@@ -2261,7 +2261,7 @@ mod tests {
                     "settings": {
                         "address": "vless.flat.fixture.invalid",
                         "port": 5856,
-                        "id": "11111111-1111-4111-8111-111111111111", "encryption": "none",
+                        "id": "11111111-1111-4111-8111-111111111111",
                         "encryption": "mlkem768x25519plus.native.0rtt.synthetic-key",
                         "flow": "xtls-rprx-vision",
                         "email": "vless-user"
@@ -3549,7 +3549,7 @@ mod tests {
     #[cfg(feature = "xray")]
     #[test]
     fn xray_sockopt_is_validated_and_preserved_as_source_specific_data() {
-        let input = r#"{"outbounds":[{"protocol":"vless","tag":"sockopt-fixture","settings":{"vnext":[{"address":"sockopt.fixture.invalid","port":443,"users":[{"id":"11111111-1111-4111-8111-111111111111"}]}]},"streamSettings":{"method":"raw","sockopt":{"mark":1234,"tproxy":"off","domainStrategy":"UseIP","interface":"eth0","customSockopt":[{"system":"linux","network":"tcp","type":"str","level":"6","opt":"13","value":"bbr"}],"happyEyeballs":{"tryDelayMs":250,"prioritizeIPv6":true}}}}]}"#;
+        let input = r#"{"outbounds":[{"protocol":"vless","tag":"sockopt-fixture","settings":{"vnext":[{"address":"sockopt.fixture.invalid","port":443,"users":[{"id":"11111111-1111-4111-8111-111111111111","encryption":"none"}]}]},"streamSettings":{"method":"raw","sockopt":{"mark":1234,"tproxy":"off","domainStrategy":"UseIP","interface":"eth0","customSockopt":[{"system":"linux","network":"tcp","type":"str","level":"6","opt":"13","value":"bbr"}],"happyEyeballs":{"tryDelayMs":250,"prioritizeIPv6":true}}}}]}"#;
         let parsed = parse_profile(input).unwrap();
         assert_eq!(parsed.len(), 1);
         let sockopt = parsed[0]
