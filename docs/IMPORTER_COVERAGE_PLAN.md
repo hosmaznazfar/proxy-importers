@@ -3940,7 +3940,7 @@ Completed in the current implementation batch:
 - Match the pinned Xray UUID parser's short-name behavior and validate UUID-shaped long IDs. Require VLESS encryption; validate `none` and the tagged ML-KEM format, and constrain VLESS Flow to the two values accepted by the v26.11.9 builder.
 - Preserve VMess `experiments`; type-check user/server `level` against the source uint32/byte widths and retain `email`/`level` as `xrayEmail`/`xrayLevel` metadata.
 - Add Xray HTTP outbound `headers` map validation and preserve it as `xrayHttpHeaders`.
-- Validate legacy root `mux` concurrency fields as signed int16 and accept `reject`, `allow`, or `skip`; preserve it as `xrayLegacyMux` because v26.11.9 logs that this legacy field is ignored.
+- Validate legacy root `mux` field types and signed-int16 concurrency widths; preserve it as `xrayLegacyMux` because v26.11.9 logs that this legacy field is ignored. The outbound path does not invoke `MuxConfig.Build`, so its enum check is not applied.
 - Update twelve synthetic VLESS fixtures to include the now-required `encryption: "none"`, so their tests continue to exercise the intended transport/security behavior.
 
 New regression coverage is in `xray.rs` for registry aliases/non-node entries, VLESS UUID/encryption/Flow, protocol-specific fields and user shapes, HTTP headers, VMess experiments, level bounds, and legacy mux. Existing integration fixtures in `lib.rs` were adjusted for the required VLESS encryption field.
