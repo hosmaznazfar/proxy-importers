@@ -3990,18 +3990,24 @@ fn collect_xray_dialer_proxy_refs(stream: &Value, depth: usize, refs: &mut Vec<S
     }
     // TLS ECH DNS lookups also use internet.DialSystem with this
     // SocketConfig, so echSockopt.dialerProxy belongs to the same graph.
-    if let Some(tls) = object.get("tlsSettings") {
-        if let Some(tls) = tls.as_object() {
-            let ech_uses_dns = tls
-                .get("echConfigList")
-                .and_then(Value::as_str)
-                .is_some_and(|value| value.contains("://"));
-            if ech_uses_dns
-                && let Some(sockopt) = tls.get("echSockopt")
-                && !collect_xray_socket_dialer_proxy_ref(sockopt, refs)
-            {
-                return false;
-            }
+    // TLS settings are inactive unless StreamConfig selects TLS security.
+    let uses_tls = object
+        .get("security")
+        .and_then(Value::as_str)
+        .is_some_and(|security| security.eq_ignore_ascii_case("tls"));
+    if uses_tls
+        && let Some(tls) = object.get("tlsSettings")
+        && let Some(tls) = tls.as_object()
+    {
+        let ech_uses_dns = tls
+            .get("echConfigList")
+            .and_then(Value::as_str)
+            .is_some_and(|value| value.contains("://"));
+        if ech_uses_dns
+            && let Some(sockopt) = tls.get("echSockopt")
+            && !collect_xray_socket_dialer_proxy_ref(sockopt, refs)
+        {
+            return false;
         }
     }
 
