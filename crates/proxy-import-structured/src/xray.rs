@@ -1388,7 +1388,6 @@ fn parse_xray_stream_settings(
             "realitySettings",
             "wsSettings",
             "grpcSettings",
-            "httpSettings",
             "httpupgradeSettings",
             "xhttpSettings",
             "splithttpSettings",
@@ -1515,7 +1514,6 @@ fn parse_xray_stream_settings(
             if [
                 "wsSettings",
                 "grpcSettings",
-                "httpSettings",
                 "httpupgradeSettings",
                 "xhttpSettings",
                 "kcpSettings",
@@ -1529,7 +1527,6 @@ fn parse_xray_stream_settings(
         "ws" => {
             if [
                 "grpcSettings",
-                "httpSettings",
                 "httpupgradeSettings",
                 "xhttpSettings",
             ]
@@ -1598,7 +1595,6 @@ fn parse_xray_stream_settings(
                 "rawSettings",
                 "wsSettings",
                 "grpcSettings",
-                "httpSettings",
                 "httpupgradeSettings",
                 "xhttpSettings",
             ]
@@ -1659,7 +1655,6 @@ fn parse_xray_stream_settings(
         "grpc" => {
             if [
                 "wsSettings",
-                "httpSettings",
                 "httpupgradeSettings",
                 "xhttpSettings",
             ]
@@ -1730,7 +1725,6 @@ fn parse_xray_stream_settings(
             if [
                 "wsSettings",
                 "grpcSettings",
-                "httpSettings",
                 "xhttpSettings",
             ]
             .iter()
@@ -1766,7 +1760,6 @@ fn parse_xray_stream_settings(
             if [
                 "wsSettings",
                 "grpcSettings",
-                "httpSettings",
                 "httpupgradeSettings",
             ]
             .iter()
@@ -1925,7 +1918,6 @@ fn parse_xray_stream_settings(
                 "tcpSettings",
                 "wsSettings",
                 "grpcSettings",
-                "httpSettings",
                 "httpupgradeSettings",
                 "xhttpSettings",
             ]
@@ -4609,6 +4601,34 @@ mod finalmask_schema_tests {
         legacy_only["streamSettings"]["wsSettings"] = serde_json::json!({"path": "/legacy"});
         let parsed = parse_xray(&legacy_only).expect("legacy network remains supported");
         assert_eq!(parsed.option("type"), Some(&serde_json::json!("ws")));
+    }
+
+    #[test]
+    fn xray_removed_http_settings_are_not_silently_ignored() {
+        let input = serde_json::json!({
+            "protocol": "vless",
+            "settings": {
+                "vnext": [{
+                    "address": "removed-http.fixture.invalid",
+                    "port": 443,
+                    "users": [{
+                        "id": "00000000-0000-4000-8000-000000000001",
+                        "encryption": "none"
+                    }]
+                }]
+            },
+            "streamSettings": {
+                "method": "xdrive",
+                "security": "tls",
+                "tlsSettings": {},
+                "xdriveSettings": {},
+                "httpSettings": {
+                    "host": ["legacy.fixture.invalid"],
+                    "path": "/"
+                }
+            }
+        });
+        assert!(parse_xray(&input).is_none());
     }
 
 }
