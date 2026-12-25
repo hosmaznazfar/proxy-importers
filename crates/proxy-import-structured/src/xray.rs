@@ -116,7 +116,7 @@ fn valid_xray_sockopt(value: &Value) -> bool {
         value.as_bool().is_some()
             || value
                 .as_f64()
-                .is_some_and(|number| number.is_finite() && number >= i32::MIN as f64)
+                .is_some_and(|number| number.is_finite() && number.trunc() >= i32::MIN as f64)
     });
     let domain_strategy_valid = optional_string_field("domainStrategy")
         && object
@@ -9411,6 +9411,12 @@ mod xr6_dialer_proxy_graph_tests {
             "trustedXForwardedFor": ["192.0.2.1"]
         });
         assert!(valid_xray_sockopt(&value));
+        assert!(valid_xray_sockopt(&serde_json::json!({
+            "tcpFastOpen": -2147483648.9
+        })));
+        assert!(valid_xray_sockopt(&serde_json::json!({
+            "tcpFastOpen": 0.5
+        })));
         assert!(!valid_xray_sockopt(&serde_json::json!({
             "happyEyeballs": {"tryDelayMs": -1}
         })));
