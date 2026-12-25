@@ -3752,7 +3752,7 @@ mod tests {
     #[test]
     fn singbox_experimental_options_are_validated_and_archived() {
         let valid = r#"{
-            "outbounds": [],
+            "outbounds": [{"type": "direct", "tag": "direct"}],
             "experimental": {
                 "cache_file": {
                     "enabled": true,
