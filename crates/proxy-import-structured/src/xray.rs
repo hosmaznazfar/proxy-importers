@@ -2245,6 +2245,35 @@ fn valid_xray_shadowsocks_method(method: &str) -> bool {
     )
 }
 
+fn valid_xray_uuid(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    if (1..=30).contains(&bytes.len()) {
+        // Xray's UUID parser derives a deterministic UUID from short names.
+        return true;
+    }
+    if !(32..=36).contains(&bytes.len()) {
+        return false;
+    }
+    let mut offset = 0;
+    for group_len in [8, 4, 4, 4, 12] {
+        if bytes.get(offset) == Some(&b'-') {
+            offset += 1;
+        }
+        let Some(end) = offset.checked_add(group_len) else {
+            return false;
+        };
+        if end > bytes.len()
+            || !bytes[offset..end]
+                .iter()
+                .all(|byte| byte.is_ascii_hexdigit())
+        {
+            return false;
+        }
+        offset = end;
+    }
+    offset == bytes.len()
+}
+
 fn valid_xray_optional_unsigned(value: Option<&Value>, maximum: u64) -> bool {
     value.is_none_or(|value| value.as_u64().is_some_and(|number| number <= maximum))
 }
@@ -2738,6 +2767,11 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
             });
         }
     }
+    if matches!(p, Protocol::Vless | Protocol::Vmess)
+        && identity.is_none_or(|identity| !valid_xray_uuid(identity))
+    {
+        return None;
+    }
     if !credentials_valid(p, identity, secret) {
         return None;
     }
@@ -3105,6 +3139,35 @@ mod finalmask_schema_tests {
                 "Xray must reject non-registry protocol alias {protocol}"
             );
         }
+    }
+
+    #[test]
+    fn xray_user_ids_follow_the_pinned_uuid_parser() {
+        assert!(valid_xray_uuid("synthetic"));
+        assert!(valid_xray_uuid("00000000-0000-4000-8000-000000000001"));
+        assert!(valid_xray_uuid("00000000000040008000000000000001"));
+        assert!(!valid_xray_uuid(""));
+        assert!(!valid_xray_uuid("x".repeat(31).as_str()));
+        assert!(!valid_xray_uuid("00000000-0000-4000-8000-00000000000z"));
+
+        let source = serde_json::json!({
+            "protocol": "vless",
+            "settings": {
+                "vnext": [{
+                    "address": "uuid.fixture.invalid",
+                    "port": 443,
+                    "users": [{
+                        "id": "00000000-0000-4000-8000-000000000001",
+                        "encryption": "none"
+                    }]
+                }]
+            }
+        });
+        assert!(parse_xray(&source).is_some());
+        let mut malformed = source;
+        malformed["settings"]["vnext"][0]["users"][0]["id"] =
+            serde_json::json!("00000000-0000-4000-8000-00000000000z");
+        assert!(parse_xray(&malformed).is_none());
     }
 
     #[test]
