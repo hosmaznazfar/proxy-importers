@@ -1822,10 +1822,13 @@ fn xray_warp_der_bytes(value: &str) -> Option<Vec<u8>> {
     let value = value.trim();
     let encoded = if value.starts_with("-----BEGIN ") {
         let (_, body) = value.split_once('\n')?;
-        let (_, body) = body.rsplit_once("-----END ")?;
+        let (body, _) = body.split_once("-----END ")?;
+        let body = body
+            .split_once("\\n\\n")
+            .map_or(body, |(_, payload)| payload);
         body.lines().collect::<String>()
     } else { value.to_owned() };
-    let compact = encoded.bytes().filter(|byte| !byte.is_ascii_whitespace()).collect::<Vec<_>>();
+    let compact = encoded.bytes().filter(|byte| !matches!(byte, b'\\r' | b'\\n')).collect::<Vec<_>>();
     STANDARD.decode(compact).ok()
 }
 fn xray_p256_private_scalar_valid(scalar: &[u8]) -> bool {
@@ -1932,7 +1935,7 @@ fn xray_ip_prefix_family(value: &str) -> Option<bool> {
     }
 
     if let Some((address, zone)) = value.split_once('%') {
-        if zone.is_empty() || zone.contains('%') {
+        if zone.is_empty() {
             return None;
         }
         address.parse::<Ipv6Addr>().ok()?;
