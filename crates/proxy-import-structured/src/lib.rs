@@ -549,15 +549,30 @@ fn skip_reason(value: &Value) -> &'static str {
     let Some(kind) = kind else {
         return "outbound entry has no recognized protocol field";
     };
+    #[cfg(feature = "xray")]
+    if object.contains_key("protocol")
+        && let Some(reason) = xray::xray_outbound_envelope_skip_reason(value)
+    {
+        return reason;
+    }
     match kind {
+        "wireguard" if object.contains_key("protocol") => {
+            return "Xray WireGuard outbound is registered upstream but is not supported by the standalone ProxyNode importer";
+        }
         "wireguard" => {
             return "sing-box WireGuard outbound is a removed error stub; retain the endpoint form as profile data";
         }
         "shadowsocksr" => {
             return "ShadowsocksR outbound is a removed error stub and cannot be activated";
         }
+        "dns" if object.contains_key("protocol") => {
+            return "Xray DNS outbound is a profile-level resolver action and has no standalone ProxyNode mapping";
+        }
         "dns" => {
             return "sing-box DNS outbound was removed; use route actions instead";
+        }
+        "masque" if object.contains_key("protocol") => {
+            return "Xray MASQUE outbound is missing valid endpoint or transport fields";
         }
         "masque" => {
             return "MASQUE is registered as an endpoint, not a sing-box proxy outbound";
@@ -580,8 +595,14 @@ fn skip_reason(value: &Value) -> &'static str {
         "tor" => {
             return "Tor outbound launches a local Tor service and has no standalone ProxyNode mapping";
         }
-        "direct" => {
-            return "direct outbound configures local dialer behavior and is not a standalone proxy node";
+        "direct" | "freedom" => {
+            return "Xray direct/freedom outbound configures local dialer behavior and is not a standalone proxy node";
+        }
+        "loopback" => {
+            return "Xray loopback outbound is a local service loop and is not a standalone proxy node";
+        }
+        "blackhole" | "block" => {
+            return "Xray blackhole/block outbound is a local policy sink and is not a standalone proxy node";
         }
         "block" => {
             return "block outbound is a local policy sink and is not a standalone proxy node";
