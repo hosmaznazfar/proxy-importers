@@ -290,10 +290,9 @@ fn valid_xray_xdns_resolver_address(address: &str) -> bool {
 
 fn valid_xray_stun_server(value: &str) -> bool {
     if let Some(rest) = value.strip_prefix('[') {
-        let Some((host, suffix)) = rest.split_once(']') else {
+        let Some((_, suffix)) = rest.split_once(']') else {
             return false;
         };
-        let _ = host;
         suffix
             .strip_prefix(':')
             .is_some_and(|port| !port.contains(':'))
