@@ -1953,7 +1953,6 @@ fn xray_s3_name_valid(name: &str) -> bool {
 }
 fn valid_xray_s3_settings(settings: &Value, remote_folder: &str, secrets: &[String]) -> bool {
     let Some(s3) = settings.as_object() else { return false; };
-    if !has_only_keys(s3.get("unused").unwrap_or(&Value::Null), &[]) { /* no-op: keep object shape below */ }
     if !has_only_keys(settings, &["endpoint", "region", "bucket", "pathStyle"])
         || ["endpoint", "region", "bucket"].iter().any(|key| !optional_string(s3.get(*key)))
         || s3.get("pathStyle").is_some_and(|value| !value.is_null() && !value.is_boolean()) {
@@ -1967,7 +1966,7 @@ fn valid_xray_s3_settings(settings: &Value, remote_folder: &str, secrets: &[Stri
         return false;
     }
     let region = s3.get("region").and_then(Value::as_str).unwrap_or("");
-    if !xray_header_value_valid(region) || region.contains(['/', ',', ' ', '\t']) {
+    if !xray_header_value_valid(region) || region.chars().any(|character| matches!(character, '/' | ',' | ' ' | '\t')) {
         return false;
     }
     let bucket = s3.get("bucket").and_then(Value::as_str).unwrap_or("");
@@ -1988,7 +1987,7 @@ fn valid_xray_s3_settings(settings: &Value, remote_folder: &str, secrets: &[Stri
     }
     if !(2..=3).contains(&secrets.len()) || secrets[0].is_empty() || secrets[1].is_empty()
         || secrets.iter().any(|secret| !xray_header_value_valid(secret))
-        || secrets[0].contains(['/', ' ', ',', '\t']) {
+        || secrets[0].chars().any(|character| matches!(character, '/' | ' ' | ',' | '\t')) {
         return false;
     }
     true
@@ -2027,8 +2026,6 @@ fn valid_xray_xdrive_settings(settings: &Value) -> bool {
             || s3.get("pathStyle").is_some_and(|value| !value.is_null() && !value.is_boolean()) {
             return false;
         }
-    } else if object.get("s3").is_some_and(|value| !value.is_null()) {
-        return false;
     }
     if !valid_xray_xmux_settings(object.get("xmux").unwrap_or(&Value::Null)) {
         return false;
