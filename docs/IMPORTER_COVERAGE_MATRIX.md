@@ -1282,4 +1282,17 @@ The implementation is committed in `8ddbea9`, `865bdfc`, `b49c720`, `dca2fd0`, `
 | Freedom migration | Source semantics tested | Top-level outbound `targetStrategy` takes precedence; otherwise `FreedomConfig.domainStrategy` migrates to `sockopt.domainStrategy` and overwrites an existing value. `FreedomConfig.targetStrategy` remains separate. Freedom/direct are not imported as ProxyNodes. |
 | Outbound tag namespace | Validated before flattening | Nonempty tags are unique and case-sensitive; empty tags remain untagged; inbound/routing tags are not targets. Root `outbounds` must be an array. Per-outbound envelope failures remain outbound-local. |
 
-Implementation/test commits: `9ef2411`, `97ba2ae`, `19c14f4`, `c32cfad`, `c7b2123`, `855239e`, `d1e0a16`, `aeca22d`, `d7438d7`. Source-specific skip diagnostics distinguish removed `proxySettings` and Xray special-purpose outbound types. Maintainer-local verification is pending. The existing profile parser still projects supported nodes and skipped diagnostics; this work does not add complete source-profile archival or execute dependencies.
+Implementation/test commits: `9ef2411`, `97ba2ae`, `19c14f4`, `c32cfad`, `c7b2123`, `855239e`, `d1e0a16`, `aeca22d`, `d7438d7`, `0a86b37`, `7a0b310`, `278cacf`, `8e08990`, `0d7df15`. Source-specific skip diagnostics distinguish removed `proxySettings` and Xray special-purpose outbound types. Maintainer-local verification is pending. The existing profile parser still projects supported nodes and skipped diagnostics; this work does not add complete source-profile archival or execute dependencies.
+
+
+### XR-6.6 call-site/recursion audit checkpoint
+
+| Call site | Audit result |
+|---|---|
+| Standalone outbound and profile projection | Common envelope validation is applied per outbound; malformed entries remain skipped individually. Profile graph validation runs before flattening and is limited to tags/references. |
+| Top-level and nested `sockopt` | Same closed `valid_xray_sockopt` schema; nested XHTTP/SplitHTTP download settings recurse with bounded depth. |
+| TLS ECH `echSockopt` | Same socket schema; graph edges are active only for DNS-backed ECH config. |
+| Outbound `mux` / XDrive | Mux schema is validated once; XDrive checks consume validated values and apply source prerequisites. |
+| Alias/Extra handling | `method` wins `network`; XHTTP/SplitHTTP aliases follow the selected parser path; object `extra` replaces outer download settings and `extra: null` leaves them effective. |
+
+Malformed stream/TLS/socket containers are ignored by graph extraction and rejected by the per-outbound parser, preventing unrelated profile-wide errors. Graph edges are extracted only from schema-valid socket objects. Source-specific metadata remains inert; no runtime activation or secret-bearing diagnostics are introduced. Local verification is pending.
