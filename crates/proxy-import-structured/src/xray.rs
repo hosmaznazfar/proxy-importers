@@ -4005,16 +4005,28 @@ fn collect_xray_dialer_proxy_refs(stream: &Value, depth: usize, refs: &mut Vec<S
         }
     }
 
+    if object
+        .get("method")
+        .is_some_and(|value| !value.is_string())
+        || object
+            .get("network")
+            .is_some_and(|value| !value.is_string())
+    {
+        return true;
+    }
     let method = object
         .get("method")
-        .or_else(|| object.get("network"))
         .and_then(Value::as_str)
+        .or_else(|| object.get("network").and_then(Value::as_str))
         .unwrap_or("raw")
         .to_ascii_lowercase();
     if matches!(method.as_str(), "xhttp" | "splithttp") {
         // Both JSON field names map to the same SplitHTTPConfig pointer.
         // The stream parser rejects simultaneous aliases; either one can be
         // selected regardless of which transport alias named the method.
+        if object.contains_key("xhttpSettings") && object.contains_key("splithttpSettings") {
+            return true;
+        }
         if let Some(settings) = object
             .get("xhttpSettings")
             .or_else(|| object.get("splithttpSettings"))
