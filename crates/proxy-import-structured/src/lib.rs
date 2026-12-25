@@ -150,6 +150,10 @@ fn parse_profile_detailed_inner(
         return Err(ProfileError::ResourceLimitExceeded);
     }
     let root: Value = serde_json::from_str(input).map_err(|_| ProfileError::InvalidJson)?;
+    #[cfg(feature = "xray")]
+    if !xray::validate_xray_profile_dialer_proxy_graph(&root) {
+        return Err(ProfileError::InvalidProfileSection);
+    }
     #[cfg(feature = "sing-box-core")]
     if looks_like_singbox_profile(input) {
         let version_enabled = match sing_box_version {
