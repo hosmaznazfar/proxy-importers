@@ -1828,7 +1828,7 @@ fn xray_warp_der_bytes(value: &str) -> Option<Vec<u8>> {
     let compact = encoded.bytes().filter(|byte| !byte.is_ascii_whitespace()).collect::<Vec<_>>();
     STANDARD.decode(compact).ok()
 }
-fn xray_warp_private_key_valid(value: &str) -> bool {
+fn xray_warp_pkcs8_private_key_valid(value: &str) -> bool {
     const EC_PUBLIC_KEY_OID: &[u8] = &[0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01];
     const PRIME256V1_OID: &[u8] = &[0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07];
     let Some(der) = xray_warp_der_bytes(value) else { return false; };
@@ -1862,6 +1862,32 @@ fn xray_warp_private_key_valid(value: &str) -> bool {
         remaining = tail;
     }
     true
+}
+fn xray_warp_sec1_private_key_valid(value: &str) -> bool {
+    const PRIME256V1_OID: &[u8] = &[0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07];
+    let Some(der) = xray_warp_der_bytes(value) else { return false; };
+    let Some(sequence) = xray_der_single(&der, 0x30) else { return false; };
+    let Some((tag, version, rest)) = xray_der_tlv(sequence) else { return false; };
+    if tag != 0x02 || version != [1] { return false; }
+    let Some((tag, scalar, mut rest)) = xray_der_tlv(rest) else { return false; };
+    if tag != 0x04 || scalar.len() != 32 { return false; }
+    let mut has_curve = false;
+    while !rest.is_empty() {
+        let Some((tag, params, tail)) = xray_der_tlv(rest) else { return false; };
+        match tag {
+            0xa0 if xray_der_single(params, 0x06) == Some(PRIME256V1_OID) => has_curve = true,
+            0xa1 => {
+                let Some(bits) = xray_der_single(params, 0x03) else { return false; };
+                if bits.is_empty() || bits[0] != 0 { return false; }
+            }
+            _ => return false,
+        }
+        rest = tail;
+    }
+    has_curve
+}
+fn xray_warp_private_key_valid(value: &str) -> bool {
+    xray_warp_pkcs8_private_key_valid(value) || xray_warp_sec1_private_key_valid(value)
 }
 fn xray_warp_public_key_valid(value: &str) -> bool {
     let Some(der) = xray_warp_der_bytes(value) else { return false; };
@@ -1951,7 +1977,7 @@ fn valid_xray_masque_settings(settings: &Value) -> bool {
 }
 
 fn xray_s3_name_valid(name: &str) -> bool {
-    name.chars().all(|character| !character.is_control() && character != '\\')
+    name.chars().all(|character| character >= '\u{20}' && character != '\u{7f}' && character != '\\')
         && name.split('/').all(|part| !part.is_empty() && part != "." && part != "..")
 }
 fn valid_xray_s3_settings(settings: &Value, remote_folder: &str, secrets: &[String]) -> bool {
@@ -7211,7 +7237,7 @@ mod xr35_security_boundary_tests {
                     "method": "xdrive",
                     "security": "tls",
                     "tlsSettings": {"alpn": alpn},
-                    "xdriveSettings": {"service": "google-drive"},
+                    "xdriveSettings": {"service": "google-drive", "secrets": ["client-id", "client-secret", "refresh-token"]},
                     "finalmask": {"udp": [{"type": "noise", "settings": {}}]}
                 }
             });
@@ -7236,7 +7262,7 @@ mod xr35_security_boundary_tests {
                 "method": "xdrive",
                 "security": "tls",
                 "tlsSettings": {"alpn": "h3"},
-                "xdriveSettings": {"service": "google-drive"},
+                "xdriveSettings": {"service": "google-drive", "secrets": ["client-id", "client-secret", "refresh-token"]},
                 "finalmask": {"udp": [{"type": "mkcp-legacy", "settings": {}}]}
             }
         });
@@ -8252,7 +8278,7 @@ mod xr53_xhttp_download_settings_tests {
                         "method": "xdrive",
                         "security": "tls",
                         "tlsSettings": {"alpn": "h3"},
-                        "xdriveSettings": {"service": "google-drive"},
+                        "xdriveSettings": {"service": "google-drive", "secrets": ["client-id", "client-secret", "refresh-token"]},
                         "finalmask": mask
                     }
                 }
