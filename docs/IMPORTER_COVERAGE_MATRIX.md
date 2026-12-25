@@ -1295,7 +1295,7 @@ Implementation/test commits: `9ef2411`, `97ba2ae`, `19c14f4`, `c32cfad`, `c7b212
 | Outbound `mux` / XDrive | Mux schema is validated once; XDrive checks consume validated values and apply source prerequisites. |
 | Alias/Extra handling | `method` wins `network`; XHTTP/SplitHTTP aliases follow the selected parser path; object `extra` replaces outer download settings and `extra: null` leaves them effective. |
 
-Malformed stream/TLS/socket containers are ignored by graph extraction and rejected by the per-outbound parser, preventing unrelated profile-wide errors. Graph edges are extracted only from schema-valid socket objects. Source-specific metadata remains inert; no runtime activation or secret-bearing diagnostics are introduced. Local verification is pending.
+Malformed stream/TLS/socket containers are ignored by graph extraction and rejected by the per-outbound parser, preventing unrelated profile-wide errors. Graph edges are extracted only from schema-valid socket objects. Source-specific metadata remains inert; the tag graph is validation-only, with `dialerProxy` retained inside `xraySockopt` rather than represented as linked dependencies. No runtime activation or secret-bearing diagnostics are introduced. Local verification is pending.
 
 
 ### XR-6.7 final differential audit
