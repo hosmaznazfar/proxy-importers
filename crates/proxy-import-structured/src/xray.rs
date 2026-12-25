@@ -1784,10 +1784,16 @@ fn xray_xhttp_room_size_sufficient(table_len: usize, from: i32, to: i32) -> bool
 fn valid_xray_xmux_settings(settings: &Value) -> bool {
     if settings.is_null() { return true; }
     let range_keys = ["maxConcurrency", "maxConnections", "cMaxReuseTimes", "hMaxRequestTimes", "hMaxReusableSecs"];
-    let parse_range = |value: &Value| if value.as_str() == Some("") { Some((0, 0)) } else { xray_i32_range(value) };
+    let parse_range = |value: &Value| {
+        if value.is_null() || value.as_str() == Some("") {
+            Some((0, 0))
+        } else {
+            xray_i32_range(value)
+        }
+    };
     if !has_only_keys(settings, &["maxConcurrency", "maxConnections", "cMaxReuseTimes", "hMaxRequestTimes", "hMaxReusableSecs", "hKeepAlivePeriod"])
         || range_keys.iter().any(|key| settings.get(*key).is_some_and(|value| parse_range(value).is_none()))
-        || settings.get("hKeepAlivePeriod").is_some_and(|value| value.as_i64().is_none()) { return false; }
+        || settings.get("hKeepAlivePeriod").is_some_and(|value| !value.is_null() && value.as_i64().is_none()) { return false; }
     let max_connections_to = settings.get("maxConnections").and_then(parse_range).map_or(0, |(_, to)| to);
     let max_concurrency_to = settings.get("maxConcurrency").and_then(parse_range).map_or(0, |(_, to)| to);
     !(max_connections_to > 0 && max_concurrency_to > 0)
@@ -1999,7 +2005,7 @@ fn valid_xray_masque_settings(settings: &Value) -> bool {
     if has_basic_auth && user.contains(':') { return false; }
     if let Some(headers) = object.get("headers").filter(|value| !value.is_null()) {
         for (name, value) in headers.as_object().unwrap() {
-            let Some(value) = value.as_str() else { return false; };
+            let Some(value) = value.as_str().or_else(|| value.is_null().then_some("")) else { return false; };
             if !xray_header_name_valid(name) || !xray_header_value_valid(value) { return false; }
             match name.to_ascii_lowercase().as_str() {
                 "host" | "capsule-protocol" => return false,
