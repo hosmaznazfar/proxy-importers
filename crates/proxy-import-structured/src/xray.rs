@@ -7440,6 +7440,31 @@ mod xr51_xhttp_builder_tests {
     }
 
     #[test]
+    fn xhttp_rejects_malformed_field_types_and_unknown_keys() {
+        let invalid = [
+            serde_json::json!({"host": 1}),
+            serde_json::json!({"xPaddingObfsMode": "true"}),
+            serde_json::json!({"noGRPCHeader": 1}),
+            serde_json::json!({"xPaddingBytes": {"from": 1, "to": 2}}),
+            serde_json::json!({"sessionIDLength": true}),
+            serde_json::json!({"scMaxBufferedPosts": "30"}),
+            serde_json::json!({"serverMaxHeaderBytes": "8192"}),
+            serde_json::json!({"headers": {"X-Test": 1}}),
+            serde_json::json!({"xmux": {"hKeepAlivePeriod": "10"}}),
+            serde_json::json!({"xmux": {"maxConnections": {"from": 1, "to": 2}}}),
+            serde_json::json!({"downloadSettings": "not-an-object"}),
+            serde_json::json!({"extra": ["not-an-object"]}),
+            serde_json::json!({"unknownXhttpField": true}),
+        ];
+        for settings in invalid {
+            assert!(
+                !valid_xray_xhttp_settings(&settings),
+                "unexpectedly accepted {settings}"
+            );
+        }
+    }
+
+    #[test]
     fn xhttp_h2params_is_raw_json_and_xmux_uses_source_types() {
         assert!(valid_xray_xhttp_settings(&serde_json::json!({
             "h2Params": ["opaque", 1, true],
