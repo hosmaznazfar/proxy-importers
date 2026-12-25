@@ -9528,6 +9528,14 @@ mod xr6_dialer_proxy_graph_tests {
         ]));
         assert!(!validate_xray_profile_dialer_proxy_graph(&duplicate));
 
+        // Xray's outbound manager stores empty tags in its untagged handler
+        // list, so repeated empty tags are not duplicate map keys.
+        let untagged = profile(serde_json::json!([
+            {"protocol": "freedom", "tag": ""},
+            {"protocol": "freedom", "tag": ""}
+        ]));
+        assert!(validate_xray_profile_dialer_proxy_graph(&untagged));
+
         let self_reference = profile(serde_json::json!([
             tagged_outbound("self", Some("self"))
         ]));
