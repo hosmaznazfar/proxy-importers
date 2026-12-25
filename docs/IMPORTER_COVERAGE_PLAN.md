@@ -4319,7 +4319,7 @@ Trace `sockopt.dialerProxy` through the pinned `transport/internet/dialer.go` an
 - Cover references to outbounds that appear later in the configuration, since lookup is by outbound manager/tag rather than a parser-order-only assumption.
 - Keep graph resolution at profile/archive level. A standalone ProxyNode must not pretend to contain or execute its dependency graph.
 
-Acceptance: positive chain fixtures, missing/duplicate/self/cycle negatives, forward-reference fixtures, and complete archived-profile preservation. No outbound handler is started.
+Acceptance: positive chain fixtures, missing/duplicate/self/cycle negatives, and forward-reference fixtures. Validate the graph before node flattening; preserve sockopt/transport source objects on accepted nodes, but do not claim complete Xray profile archival or persistence (that remains a separate capability). No outbound handler is started.
 
 ### XR-6.5 — outbound envelope, tag namespace and migration/compatibility edges
 
