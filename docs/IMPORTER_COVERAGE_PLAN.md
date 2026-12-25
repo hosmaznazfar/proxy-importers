@@ -63,7 +63,7 @@ These are retained from the current format status and prior implementation notes
 
 1. **Mihomo v1.19.34** — importer implementation and maintainer-reported Rust validation are complete; M17 native differential validation remains explicitly pending and does not block starting the next importer phase. Do not mark Mihomo fully closed until the pinned native positive/negative fixtures pass.
 2. **sing-box 1.14.11 + 1.15.0-beta.5 — COMPLETE (2026-12-25)** — SB-1 through SB-6 Rust schema/profile coverage is complete for the pinned stable and prerelease tracks. SB-7 exact-binary native validation remains a separate acceptance gate; beta.5 remains prerelease, not stable or LTS.
-3. **Xray v26.11.9 — XR-0 and XR-1 complete; XR-2 in progress (2026-12-25)** — XR-1 registry/protocol implementation and maintainer verification are complete; the XR-2 transport-registry increment (XR-2.1 and initial XR-2.2 compatibility checks) is maintainer-verified on commit `abc0d952`. XR-2.3–XR-2.5 field-by-field schema reconciliation and closure remain open.
+3. **Xray v26.11.9 — XR-0 and XR-1 complete; XR-2 code complete, maintainer closure verification pending (2026-12-25)** — XR-1 registry/protocol implementation and maintainer verification are complete; XR-2.1 and the initial XR-2.2 increment were maintainer-verified on `abc0d952`, and XR-2.3–XR-2.5 reconciliation is committed through `8e0d3efb` and agent-verified on Rust 1.100.1. Formal XR-2 closure awaits the maintainer's local check run.
 4. **Cross-core structured regression** — compare equivalent profiles, field preservation, version gates and adapter outcomes for the three core importers.
 5. **OpenVPN, WireGuard and AmneziaWG** — complete their dedicated format/version coverage.
 6. **Mobile formats** — resume only after the three core importers and the preceding VPN-format stage are complete.
@@ -3916,7 +3916,7 @@ The maintainer's feature-matrix run passed the focused stable/beta validator tes
 
 1. **XR-0 — Baseline and coverage reconciliation (COMPLETE):** pin upstream source; inventory current parser and inline tests; reconcile historical status contradictions; classify implemented, preserved-only, unsupported, unverified and native-only behavior; publish the exact XR-1–XR-8 checklist.
 2. **XR-1 — Outbound registry and protocol schemas (COMPLETE; maintainer-verified 2026-12-25):** compare the exact `outboundConfigLoader` registry with the parser; validate VLESS, VMess, Trojan, Shadowsocks, SOCKS, HTTP, Hysteria v2 and MASQUE client settings; reject special-purpose/non-node protocols and non-native aliases. The Xray-specific registry allowlist closes the shared `hysteria2`/`hy2` mapper leak and rejects `socks5`; protocol-specific envelopes, credential/cardinality constraints, VLESS encryption/flow, Trojan flow, Shadowsocks cipher and source-only metadata regressions passed maintainer-local focused tests, feature tests, formatting, workspace tests and warning-denied Clippy. Xray mux enum/default semantics and XDrive mux activation remain explicitly deferred to XR-6.
-3. **XR-2 — Transport registry and schemas:** compare `TransportProtocol.Build` and `StreamConfig` field-by-field. Cover RAW/TCP, WebSocket, gRPC, HTTPUpgrade, mKCP, XHTTP, `splithttp` alias and `splithttpSettings`, Hysteria, MASQUE and XDrive; retain removed HTTP/H2/H3/QUIC rejection; validate transport/method/security compatibility and cross-field conflicts.
+3. **XR-2 — Transport registry and schemas (IMPLEMENTATION COMPLETE; maintainer closure verification pending):** compare `TransportProtocol.Build` and `StreamConfig` field-by-field. Cover RAW/TCP, WebSocket, gRPC, HTTPUpgrade, mKCP, XHTTP, `splithttp` alias and `splithttpSettings`, Hysteria, MASQUE and XDrive; retain removed HTTP/H2/H3/QUIC rejection; validate transport/method/security compatibility and cross-field conflicts. Implemented through `8e0d3efb` (XR-2.1 verified on `abc0d952`); close on maintainer's local check confirmation.
 4. **XR-3 — TLS, REALITY and ECH:** audit TLS/REALITY fields, types, defaults, aliases, fingerprint registry, comma-separated pins, certificate representations, ECH key/config/resolver forms, ALPN constraints, security/method compatibility and sensitive path/material boundaries.
 5. **XR-4 — FinalMask completeness:** compare all registered TCP/UDP mask types and nested builders, QUIC parameters, byte/range semantics, Lua/noise expressions, custom packet decoding, XDNS domain/resolver behavior and XMC signature handling. Implement only safe bounded semantics; otherwise explicitly classify preserved-only gaps.
 6. **XR-5 — Advanced stream settings:** complete `splithttpSettings`, `masqueSettings`, `xdriveSettings`, nested XHTTP download transport, h2 parameters, aliases and malformed/unknown-field regressions. Distinguish source-schema acceptance from runtime adapter support.
@@ -3966,7 +3966,7 @@ The exact-tag outbound registry and builder source review is recorded in `UPSTRE
 
 ### XR-2 implementation checkpoint — transport registry and method compatibility (2026-12-25)
 
-**Status:** first transport-registry increment maintainer-verified on commit `abc0d952` (2026-12-25); XR-2.1 complete and initial XR-2.2 checks passing. This is not XR-2 closure.
+**Status:** XR-2.1 complete and maintainer-verified on `abc0d952`; XR-2.2–XR-2.5 implementation complete and agent-verified on Rust 1.100.1 through `8e0d3efb`. Formal XR-2 closure is pending the maintainer's local verification run.
 
 Pinned source reviewed:
 - `infra/conf/transport_internet.go`: `TransportProtocol.Build`, `StreamConfig`, transport settings construction, TLS/REALITY constraints, and the XDrive/MASQUE outbound restrictions.
@@ -3987,9 +3987,9 @@ Committed in this increment:
 **XR-2 checklist:**
 1. **XR-2.1 registry and alias normalization:** implemented and maintainer-verified on `abc0d952` (2026-12-25).
 2. **XR-2.2 selected settings object and method/security compatibility:** implemented for the current transport set and covered by the maintainer-verified `abc0d952` test run; cross-field/schema edge cases remain part of XR-2.3–XR-2.5 and mux-dependent XDrive behavior remains XR-6.
-3. **XR-2.3 RAW/TCP, WS, gRPC, HTTPUpgrade and mKCP field-by-field audit:** field reconciliation committed in `d44abc49` and agent-verified on Rust 1.100.1; maintainer-local verification pending with XR-2.5 closure.
-4. **XR-2.4 Hysteria, MASQUE and XDrive transport envelopes:** committed in `ba886c6f` and agent-verified on Rust 1.100.1 (adds omitted-settings defaults and XDrive-over-h3 FinalMask/QUIC constraints); detailed nested MASQUE/XDrive validation remains XR-5; maintainer-local verification pending.
-5. **XR-2.5 differential, diagnostics and maintainer verification:** pending; audit the complete transport matrix and changed code, then run focused Xray tests, feature builds, formatting, workspace tests and warning-denied Clippy.
+3. **XR-2.3 RAW/TCP, WS, gRPC, HTTPUpgrade and mKCP field-by-field audit:** implemented in `d44abc49` and agent-verified on Rust 1.100.1; maintainer verification pending with XR-2 closure.
+4. **XR-2.4 Hysteria, MASQUE and XDrive transport envelopes:** implemented in `ba886c6f` and agent-verified on Rust 1.100.1; detailed nested MASQUE/XDrive validation remains XR-5; maintainer verification pending with XR-2 closure.
+5. **XR-2.5 differential, diagnostics and maintainer verification:** code/differential audit and regression matrix implemented in `8e0d3efb`; agent-run Rust 1.100.1 Xray-only, structured all-features, workspace, isolated feature builds, formatting and warning-denied Clippy checks all passed. Maintainer-local verification run pending to close XR-2.
 
 The parser preserves MASQUE/XDrive transport objects only under Xray-specific option keys; this does not imply Proxyctl adapter or runtime support. Exact source behavior is recorded in `UPSTREAM_FORMAT_NOTES.md`. Native Xray validation remains XR-7.
 
@@ -4027,3 +4027,32 @@ Reviewed `StreamConfig.Build` transport pairings and `validateXDrive` / `Outboun
 - **XDrive envelope and h3 cross-field rules:** confirmed VLESS-only binding and `validateXDrive` account constraints (non-`none` encryption, empty Flow, zero `testpre`). Implemented the remaining `StreamConfig.Build` XDrive-over-h3 cross-field rules (`tlsSettings.alpn` equal to `["h3"]`, including scalar `"h3"` after `StringList` parsing): when the resolved `xdriveSettings.service` is `google-drive` (or deprecated `Google Drive` alias), every `finalmask.udp` mask must be `noise`; for any XDrive over h3, `finalmask.quicParams.congestion` `brutal`/`force-brutal` is rejected. MASQUE/XDrive nested field schemas remain XR-5, and XDrive mux prerequisites remain XR-6.
 
 Agent-run verification on Rust 1.100.1 for `ba886c6f6ef02324e4d28f9815ffc86e7ce4638f`: Xray-only tests (56 passed), structured all-features tests (184 passed), workspace `--all-targets --all-features` tests, `cargo fmt --all -- --check`, and warning-denied Clippy all passed. Maintainer-local verification is deferred to consolidated XR-2 closure review.
+
+### XR-2.5 differential, transport-matrix and closure-readiness audit (2026-12-25)
+
+Code and tests committed in `8e0d3efbe972cccff844d2de592b384171fdde8f`. Reviewed `TransportProtocol.Build`, `StreamConfig.Build`, `Int32Range.UnmarshalJSON` (`infra/conf/common.go`), and transport `Build()` semantics at exact Xray-core v26.11.9.
+
+**Corrections in XR-2.5:**
+- **Int32Range type fix:** XHTTP `range_fields` (`xPaddingBytes`, `sessionIDLength`, `uplinkChunkSize`, `scMaxEachPostBytes`, `scMinPostsIntervalMs`, `scStreamUpServerSecs`) and `xmux` range keys (`maxConcurrency`, `maxConnections`, `cMaxReuseTimes`, `hMaxRequestTimes`, `hMaxReusableSecs`) previously accepted only `{"from":..,"to":..}` objects, which upstream `Int32Range.UnmarshalJSON` **rejects**, and rejected upstream-valid integers and strings. They now accept upstream `int32` integers, integer/range strings (including negative bounds like `"-20--5"` and reversed bounds normalized by `ensureOrder`), and `""` (maps to `(0,0)`), and reject `{from,to}` objects. String integer bounds remain bounded to i32 rather than Go's 64-bit `strconv.Atoi` + `int32()` wraparound (consistent with existing FinalMask `xray_i32_range`).
+- **XHTTP int64 / xmux / extra types:** `scMaxBufferedPosts` and `xmux.hKeepAlivePeriod` are `int64` in Go with no `< 0` builder rejection; both now accept any int64 integer. `xmux.maxConnections`/`maxConcurrency` `To > 0` mutual exclusion (`maxConnections.To > 0 && maxConcurrency.To > 0`) is enforced. `extra` (`json.RawMessage` unmarshaled into `SplitHTTPConfig` struct) must be an object or `null`. Deep XHTTP enum/session-table/downloadSettings builder semantics and `extra` nested fields remain XR-5 as planned.
+- **Empty security string:** `security: ""` is now accepted alongside `"none"` (case-insensitive), matching upstream `case "", "none":`.
+- **Transport matrix coverage:** regression tests cover all case-insensitive aliases (`raw`/`tcp`, `ws`/`websocket`, `kcp`/`mkcp`, `grpc`, `httpupgrade`, `xhttp`/`splithttp`), canonical `type` vs VMess `net` options, removed methods (`http`, `h2`, `h3`, `quic`, `xtls`), unknown/empty methods, `method` overriding `network` even toward removed/unknown methods, `security` values (`""`/`none`/`tls`/`reality`/removed `xtls`/unknown), unselected security settings rejection, and XHTTP `Int32Range`/`xmux` regressions.
+
+**Deliberate strict-parser policies retained (stricter than upstream, recorded for XR-8 final acceptance):**
+- Unknown fields and non-selected transport settings objects are rejected (`has_only_keys`); upstream Go `json.Unmarshal` ignores unknown fields and builds all non-nil settings objects regardless of selected `ProtocolName`.
+- Duplicate alias pairs (`rawSettings`+`tcpSettings`, `xhttpSettings`+`splithttpSettings`) are rejected; upstream lets `rawSettings` override `tcpSettings` and `xhttpSettings` override `splithttpSettings`.
+- Explicit `null` for scalar string/bool/int fields is rejected by `optional_*` helpers; Go leaves scalars at zero on `null`.
+- `network: hysteria` requires `hysteriaSettings` with `version: 2` (tested repo policy); upstream skips builder on nil `HysteriaSettings`.
+- Unselected `tlsSettings`/`realitySettings` are rejected when `security` is not `tls`/`reality` (upstream ignores them).
+- Outbound TCP `acceptProxyProtocol: true` is rejected as listener-side policy; WS/HTTPUpgrade `acceptProxyProtocol` booleans are accepted and preserved (listener-side behavior is not activated).
+
+**Agent-run verification on Rust 1.100.1 (`8e0d3efbe972cccff844d2de592b384171fdde8f`):**
+- `cargo test -p proxy-import-structured --no-default-features --features xray`: 59 passed, 0 failed.
+- `cargo test -p proxy-import-structured --all-features`: 187 passed, 0 failed (lib suite).
+- `cargo test --workspace --all-targets --all-features`: all targets passed.
+- `cargo clippy --workspace --all-targets --all-features -- -D warnings`: clean.
+- `cargo fmt --all -- --check`: clean (no GitHub Actions used).
+- Isolated `--no-default-features`, `--features sing-box-1-14`, and `--features sing-box-1-15` builds: clean.
+- Graphify was not run: `graphify` binary and `graphify-out/graph.json` are absent in this environment.
+
+**XR-2 status:** all XR-2.1–XR-2.5 items are implemented and agent-verified. **XR-2 is not formally closed until the maintainer confirms the local check set on this commit.** Once confirmed, the next phase is **XR-3 (TLS, REALITY and ECH)**. Native Xray validation remains XR-7.
