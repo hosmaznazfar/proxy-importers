@@ -6706,3 +6706,46 @@ mod xr44_finalmask_xdns_realm_tests {
     }
 }
 
+
+#[cfg(test)]
+mod xr45_finalmask_optional_transform_and_port_tests {
+    use super::*;
+
+    #[test]
+    fn empty_reuse_and_metadata_do_not_count_as_transform_values() {
+        assert!(valid_xray_custom_transform(
+            &serde_json::json!({
+                "op": "copy",
+                "args": [{"reuse": "", "u64": 0}]
+            }),
+            0
+        ));
+        assert!(!valid_xray_custom_transform(
+            &serde_json::json!({
+                "op": "copy",
+                "args": [{"reuse": ""}]
+            }),
+            0
+        ));
+        assert!(valid_xray_custom_transform(
+            &serde_json::json!({
+                "op": "copy",
+                "args": [{"metadata": "", "bytes": [1, 2]}]
+            }),
+            0
+        ));
+        assert!(valid_xray_custom_item(
+            &serde_json::json!({"type": "array", "packet": [1], "reuse": ""}),
+            false
+        ));
+    }
+
+    #[test]
+    fn port_list_ranges_follow_source_unmarshal_admission() {
+        assert!(valid_xray_port_list(Some(&serde_json::json!("1000-2000"))));
+        assert!(valid_xray_port_list(Some(&serde_json::json!("2000-1000"))));
+        assert!(valid_xray_port_list(Some(&serde_json::json!("env:UDP_PORTS"))));
+        assert!(!valid_xray_port_list(Some(&serde_json::json!("1000-nope"))));
+    }
+}
+
