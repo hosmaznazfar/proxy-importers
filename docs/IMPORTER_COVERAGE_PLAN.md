@@ -4272,7 +4272,7 @@ The XR-5 implementation/source audit is complete:
 
 ## Xray v26.11.9 XR-6 implementation sequence — socket options, mux and outbound graph
 
-**Plan audit (2026-12-25):** XR-6 is now decomposed into source-backed sub-phases. The pinned source is XTLS/Xray-core commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9` (v26.11.9). Primary sources are `infra/conf/transport_sockopt.go`, `infra/conf/transport_internet.go`, `infra/conf/xray.go`, `transport/internet/config.proto`, `transport/internet/dialer.go`, and `app/proxyman/outbound/handler.go`. Use the exact pinned source and its called helpers/consumers as the acceptance boundary; current online documentation is supporting context, not a substitute for the tag.
+**Plan audit (2026-12-25):** XR-6 is now decomposed into source-backed sub-phases. The pinned source is XTLS/Xray-core commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9` (v26.11.9). Primary sources are `infra/conf/transport_sockopt.go`, `infra/conf/transport_internet.go`, `infra/conf/transport_security.go`, `infra/conf/xray.go`, `transport/internet/config.proto`, `transport/internet/dialer.go`, and `app/proxyman/outbound/handler.go`. Use the exact pinned source and its called helpers/consumers as the acceptance boundary; current online documentation is supporting context, not a substitute for the tag.
 
 ### XR-6.1 — complete outbound sockopt schema and Build parity
 
