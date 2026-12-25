@@ -242,27 +242,7 @@ fn valid_xray_sockopt(value: &Value) -> bool {
                 .as_f64()
                 .is_some_and(|number| number.is_finite() && number.trunc() >= i32::MIN as f64)
     });
-    let domain_strategy_valid = optional_string_field("domainStrategy")
-        && object
-            .get("domainStrategy")
-            .and_then(Value::as_str)
-            .is_none_or(|strategy| {
-                [
-                    "",
-                    "asis",
-                    "useip",
-                    "useipv4",
-                    "useipv6",
-                    "useipv4v6",
-                    "useipv6v4",
-                    "forceip",
-                    "forceipv4",
-                    "forceipv6",
-                    "forceipv4v6",
-                    "forceipv6v4",
-                ]
-                .contains(&strategy.to_ascii_lowercase().as_str())
-            });
+    let domain_strategy_valid = valid_xray_domain_strategy(object.get("domainStrategy"));
     let address_port_strategy_valid = optional_string_field("addressPortStrategy")
         && object
             .get("addressPortStrategy")
@@ -4185,11 +4165,6 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
         return None;
     }
     let mux = v.get("mux").filter(|value| !value.is_null());
-    if let Some(mux) = mux
-        && !valid_xray_mux(mux)
-    {
-        return None;
-    }
     // Keep the shared protocol mapper's aliases out of the Xray-specific
     // registry. Xray registers only these client outbound identifiers.
     let protocol = v.get("protocol")?.as_str()?.to_ascii_lowercase();
