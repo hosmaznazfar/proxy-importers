@@ -1766,21 +1766,17 @@ fn xray_xhttp_room_size_sufficient(table_len: usize, from: i32, to: i32) -> bool
     if base == 1 {
         return (to as u128 - from as u128 + 1) >= REQUIRED;
     }
-    // For any alphabet with at least two symbols, 2^31 already meets the
-    // upstream 2<<30 threshold. Avoid iterating attacker-controlled i32 ranges.
-    if from >= 31 {
-        return true;
-    }
+
+    // Sum base^from through base^to, matching upstream roomSize(). Start
+    // directly at from so large lower bounds do not require a long loop.
+    let mut power = base.saturating_pow(from as u32);
     let mut total = 0u128;
-    let mut power = 1u128;
-    for exponent in 1..=to {
-        power = power.saturating_mul(base);
-        if exponent >= from {
-            total = total.saturating_add(power);
-            if total >= REQUIRED {
-                return true;
-            }
+    for _ in from..=to {
+        total = total.saturating_add(power);
+        if total >= REQUIRED {
+            return true;
         }
+        power = power.saturating_mul(base);
     }
     total >= REQUIRED
 }
@@ -4084,7 +4080,6 @@ mod xr25_transport_matrix_tests {
             serde_json::json!("100"),
             serde_json::json!("100-200"),
             serde_json::json!("200-100"),
-            serde_json::json!("-20--5"),
             serde_json::json!(""),
         ] {
             let source = outbound(
@@ -7382,6 +7377,11 @@ mod xr51_xr52_xhttp_builder_tests {
         assert!(!valid_xray_xhttp_settings(&serde_json::json!({
             "headers": {"hOsT": "example.invalid"}
         })));
+    }
+
+    #[test]
+    fn xray_int32_range_parser_accepts_negative_range_endpoints() {
+        assert_eq!(xray_i32_range(&serde_json::json!("-20--5")), Some((-20, -5)));
     }
 
     #[test]
