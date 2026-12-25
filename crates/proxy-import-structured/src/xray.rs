@@ -1954,6 +1954,16 @@ fn xray_ip_prefix_family(value: &str) -> Option<bool> {
     value.parse::<IpAddr>().ok().map(|address| address.is_ipv4())
 }
 
+fn xray_url_has_userinfo(value: &str) -> bool {
+    value
+        .split_once("://")
+        .map(|(_, rest)| rest)
+        .unwrap_or("")
+        .split(['/', '?', '#'])
+        .next()
+        .is_some_and(|authority| authority.contains('@'))
+}
+
 fn valid_xray_masque_settings(settings: &Value) -> bool {
     let Some(object) = settings.as_object() else { return false; };
     if !has_only_keys(settings, &["host", "path", "user", "pass", "headers", "warp", "xmux"])
@@ -1963,8 +1973,16 @@ fn valid_xray_masque_settings(settings: &Value) -> bool {
     let host = object.get("host").and_then(Value::as_str).unwrap_or("");
     if !host.is_empty() {
         let Ok(parsed) = url::Url::parse(&format!("https://{host}")) else { return false; };
-        if parsed.host_str().is_none() || !parsed.username().is_empty() || parsed.password().is_some()
-            || parsed.path() != "/" || parsed.query().is_some() || parsed.fragment().is_some() { return false; }
+        if parsed.host_str().is_none()
+            || xray_url_has_userinfo(&format!("https://{host}"))
+            || !parsed.username().is_empty()
+            || parsed.password().is_some()
+            || parsed.path() != "/"
+            || parsed.query().is_some()
+            || parsed.fragment().is_some()
+        {
+            return false;
+        }
     }
     let path = object.get("path").and_then(Value::as_str).unwrap_or("");
     if !path.is_empty() {
@@ -2023,9 +2041,14 @@ fn valid_xray_s3_settings(settings: &Value, remote_folder: &str, secrets: &[Stri
     }
     let endpoint = s3.get("endpoint").and_then(Value::as_str).unwrap_or("");
     let Ok(url) = url::Url::parse(endpoint) else { return false; };
-    if !matches!(url.scheme(), "http" | "https") || url.host_str().is_none()
-        || !url.username().is_empty() || url.password().is_some()
-        || url.query().is_some() || url.fragment().is_some() {
+    if !matches!(url.scheme(), "http" | "https")
+        || url.host_str().is_none()
+        || xray_url_has_userinfo(endpoint)
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.query().is_some()
+        || url.fragment().is_some_and(|fragment| !fragment.is_empty())
+    {
         return false;
     }
     let region = s3.get("region").and_then(Value::as_str).unwrap_or("");
@@ -5030,6 +5053,9 @@ mod xr55_xdrive_schema_tests {
     #[test]
     fn xdrive_s3_validation_matches_endpoint_bucket_prefix_and_secret_rules() {
         assert!(parse_xray(&xdrive(valid_s3())).is_some());
+        let mut empty_fragment = valid_s3();
+        empty_fragment["s3"]["endpoint"] = serde_json::json!("https://s3.fixture.invalid#");
+        assert!(parse_xray(&xdrive(empty_fragment)).is_some());
         let mut virtual_hosted = valid_s3();
         virtual_hosted["s3"]["pathStyle"] = serde_json::json!(false);
         assert!(parse_xray(&xdrive(virtual_hosted.clone())).is_some());
@@ -5042,7 +5068,7 @@ mod xr55_xdrive_schema_tests {
             "https://s3.fixture.invalid?query=1",
             "https://s3.fixture.invalid?",
             "https://s3.fixture.invalid#fragment",
-            "https://s3.fixture.invalid#",
+            "https://@s3.fixture.invalid",
             "https://",
         ] {
             let mut invalid = valid_s3();
