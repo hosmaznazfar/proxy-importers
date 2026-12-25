@@ -613,9 +613,6 @@ fn skip_reason(value: &Value) -> &'static str {
         "blackhole" | "block" => {
             return "block outbound is a local policy sink and is not a standalone proxy node";
         }
-        "block" => {
-            return "block outbound is a local policy sink and is not a standalone proxy node";
-        }
         "bridge" => {
             return "bridge outbound creates a virtual network bridge and requires profile-level routing state";
         }
