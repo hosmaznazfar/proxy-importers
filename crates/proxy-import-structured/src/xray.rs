@@ -2570,10 +2570,11 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
                     && optional_string(user.get("encryption")),
             ),
             Protocol::Vmess => (
-                &["id", "security", "experiments", "level", "email"][..],
+                &["id", "security", "experiments", "alterId", "level", "email"][..],
                 optional_string(user.get("id"))
                     && optional_string(user.get("security"))
-                    && optional_string(user.get("experiments")),
+                    && optional_string(user.get("experiments"))
+                    && valid_xray_optional_unsigned(user.get("alterId"), u32::MAX as u64),
             ),
             Protocol::Socks | Protocol::Http => (
                 &["user", "pass", "level", "email"][..],
@@ -3389,6 +3390,26 @@ mod finalmask_schema_tests {
         assert_eq!(
             parsed.option("experiments"),
             Some(&serde_json::json!("synthetic-experiment"))
+        );
+
+        let nested_vmess = serde_json::json!({
+            "protocol": "vmess",
+            "settings": {
+                "vnext": [{
+                    "address": "vmess-nested.fixture.invalid",
+                    "port": 443,
+                    "users": [{
+                        "id": "synthetic-vmess-id",
+                        "security": "auto",
+                        "alterId": 0
+                    }]
+                }]
+            }
+        });
+        let parsed = parse_xray(&nested_vmess).expect("legacy nested VMess alterId");
+        assert_eq!(
+            parsed.option("xrayLegacyAlterId"),
+            Some(&serde_json::json!(0))
         );
     }
 
