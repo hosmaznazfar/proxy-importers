@@ -9483,6 +9483,20 @@ mod xr6_dialer_proxy_graph_tests {
     }
 
     #[test]
+    fn xray_ech_sockopt_uses_the_same_closed_socket_config_schema() {
+        assert!(valid_xray_tls_config(&serde_json::json!({
+            "echSockopt": {
+                "mark": 7,
+                "tcpFastOpen": true,
+                "happyEyeballs": {"interleave": 2}
+            }
+        })));
+        assert!(!valid_xray_tls_config(&serde_json::json!({
+            "echSockopt": {"receiveOriginalDestAddress": true}
+        })));
+    }
+
+    #[test]
     fn xray_mux_matches_mux_config_build_enum_and_signed_widths() {
         for policy in ["", "reject", "allow", "skip"] {
             assert!(valid_xray_mux(&serde_json::json!({
