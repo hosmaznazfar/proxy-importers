@@ -2887,28 +2887,12 @@ fn valid_xray_xhttp_settings(settings: &Value) -> bool {
 /// the core-independent option vocabulary. Source-specific objects that cannot be
 /// represented safely are retained under namespaced keys so adapters can reject them
 /// explicitly instead of silently discarding their semantics.
-fn parse_xray_stream_settings(
-    value: Option<&Value>,
-    protocol: Protocol,
-) -> Option<Vec<OptionEntry>> {
-    parse_xray_stream_settings_inner(value, protocol, 0, false)
-}
-
-fn parse_xray_stream_settings_inner(
-    value: Option<&Value>,
-    protocol: Protocol,
-    depth: usize,
-    nested: bool,
-) -> Option<Vec<OptionEntry>> {
-    if depth > 8 {
-        return None;
-    }
-    let Some(stream) = value else {
-        return Some(Vec::new());
+fn valid_xray_stream_settings_envelope(value: &Value) -> bool {
+    let Some(object) = value.as_object() else {
+        return false;
     };
-    let object = stream.as_object()?;
-    if !has_only_keys(
-        stream,
+    has_only_keys(
+        value,
         &[
             "address",
             "port",
@@ -2931,16 +2915,36 @@ fn parse_xray_stream_settings_inner(
             "xdriveSettings",
             "sockopt",
         ],
-    ) {
+    ) && optional_string(object.get("address"))
+        && object
+            .get("port")
+            .is_none_or(|value| value.as_u64().is_some_and(|port| port <= u16::MAX as u64))
+        && optional_string(object.get("network"))
+        && optional_string(object.get("method"))
+        && optional_string(object.get("security"))
+}
+
+fn parse_xray_stream_settings(
+    value: Option<&Value>,
+    protocol: Protocol,
+) -> Option<Vec<OptionEntry>> {
+    parse_xray_stream_settings_inner(value, protocol, 0, false)
+}
+
+fn parse_xray_stream_settings_inner(
+    value: Option<&Value>,
+    protocol: Protocol,
+    depth: usize,
+    nested: bool,
+) -> Option<Vec<OptionEntry>> {
+    if depth > 8 {
         return None;
     }
-    if object
-        .get("address")
-        .is_some_and(|value| !value.is_string())
-        || object
-            .get("port")
-            .is_some_and(|value| value.as_u64().is_none_or(|port| port > u16::MAX as u64))
-    {
+    let Some(stream) = value else {
+        return Some(Vec::new());
+    };
+    let object = stream.as_object()?;
+    if !valid_xray_stream_settings_envelope(stream) {
         return None;
     }
     let mut entries = Vec::new();
@@ -2974,13 +2978,6 @@ fn parse_xray_stream_settings_inner(
     // "network". Method wins when both are present, matching upstream Build().
     let network_value = object.get("network").and_then(Value::as_str);
     let method_value = object.get("method").and_then(Value::as_str);
-    if object
-        .get("network")
-        .is_some_and(|value| !value.is_string())
-        || object.get("method").is_some_and(|value| !value.is_string())
-    {
-        return None;
-    }
     fn normalize_method(value: &str) -> Option<&'static str> {
         match value.to_ascii_lowercase().as_str() {
             "tcp" | "raw" => Some("raw"),
@@ -3983,6 +3980,9 @@ fn collect_xray_dialer_proxy_refs(stream: &Value, depth: usize, refs: &mut Vec<S
         // rejected by parse_xray for the individual outbound.
         return true;
     };
+    if !valid_xray_stream_settings_envelope(stream) {
+        return true;
+    }
     if let Some(sockopt) = object.get("sockopt")
         && !collect_xray_socket_dialer_proxy_ref(sockopt, refs)
     {
@@ -4012,15 +4012,6 @@ fn collect_xray_dialer_proxy_refs(stream: &Value, depth: usize, refs: &mut Vec<S
         }
     }
 
-    if object
-        .get("method")
-        .is_some_and(|value| !value.is_string())
-        || object
-            .get("network")
-            .is_some_and(|value| !value.is_string())
-    {
-        return true;
-    }
     let method = object
         .get("method")
         .and_then(Value::as_str)
