@@ -1910,3 +1910,15 @@ Pinned source: XTLS/Xray-core tag `v26.11.9`, peeled commit `676eaf66f8f05d4d558
 ### XR-1 mux source-audit correction
 
 A prior checkpoint incorrectly stated that the outbound `mux` field was ignored by Xray v26.11.9. The pinned tag's `OutboundDetourConfig` contains `MuxSettings *MuxConfig`; `OutboundDetourConfig.Build()` calls `MuxSettings.Build()`, and `MuxConfig.Build()` applies defaults and validates `xudpProxyUDP443` against `reject|allow|skip`. The importer currently preserves this object under `xrayLegacyMux` and checks signed-int16 field widths, but does not yet mirror all builder behavior or activate it in Proxyctl. XR-6 must close this discrepancy, including XDrive's requirement for enabled mux (unless Reverse is configured). This correction supersedes the earlier statement that the enum builder is not invoked.
+
+
+## Xray v26.11.9 transport registry — XR-2
+
+Exact source: [`infra/conf/transport_internet.go`](https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/transport_internet.go).
+
+- `TransportProtocol.Build` lowercases the method and accepts `raw`/`tcp`, `xhttp`/`splithttp`, `kcp`/`mkcp`, `grpc`, `ws`/`websocket`, `httpupgrade`, `hysteria`, `masque`, and `xdrive`.
+- It rejects removed `http`, `h2`, `h3`, and `quic`; legacy `xtls` is rejected in the security switch.
+- `StreamConfig.Build` explicitly overwrites `Network` with `Method` when `Method` is non-nil. Therefore a parser must not reject differing `method` and `network` values solely because they disagree. The importer now follows this precedence.
+- Xray builds each non-nil transport settings object into a transport config; importer policy remains stricter where multiple competing objects cannot be represented safely. It accepts only the settings object associated with the selected effective method and rejects duplicate aliases.
+- Source-level security constraints: REALITY only supports RAW/TCP, XHTTP/SplitHTTP and gRPC; TLS is required for Hysteria and MASQUE in the current parser policy. XDrive is VLESS-only at importer boundary pending its deeper protocol/mux constraints audit.
+- Current parser preserves full XHTTP, MASQUE and XDrive settings in namespaced entries. Their deeper nested schemas are tracked in XR-5; preservation does not imply runtime support.
