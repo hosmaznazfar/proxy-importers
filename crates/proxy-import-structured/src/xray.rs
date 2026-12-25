@@ -111,8 +111,10 @@ fn valid_xray_outbound_envelope(value: &Value) -> bool {
         || object.contains_key("proxySettings")
         || object
             .get("streamSettings")
-            .is_some_and(|stream| !stream.is_object())
-        || object.get("mux").is_some_and(|mux| !valid_xray_mux(mux))
+            .is_some_and(|stream| !stream.is_null() && !stream.is_object())
+        || object
+            .get("mux")
+            .is_some_and(|mux| !mux.is_null() && !valid_xray_mux(mux))
     {
         return false;
     }
@@ -9532,7 +9534,6 @@ mod xr53_xhttp_download_settings_tests {
 }
 
 #[cfg(test)]
-#[cfg(test)]
 mod xr6_outbound_envelope_tests {
     use super::*;
 
@@ -9726,6 +9727,7 @@ mod xr6_outbound_envelope_tests {
     }
 }
 
+#[cfg(test)]
 mod xr6_dialer_proxy_graph_tests {
     use super::*;
 
