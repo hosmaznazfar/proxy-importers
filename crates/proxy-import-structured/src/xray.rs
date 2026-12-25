@@ -2794,7 +2794,7 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
         if transport.eq_ignore_ascii_case("xdrive")
             && (encryption == "none"
                 || flow.and_then(Value::as_str).is_some_and(|flow| !flow.is_empty())
-                || s.get("testpre").and_then(Value::as_u64).unwrap_or(0) != 0)
+                || settings.get("testpre").and_then(Value::as_u64).unwrap_or(0) != 0)
         {
             return None;
         }
