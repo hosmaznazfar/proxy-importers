@@ -5,6 +5,7 @@ use base64::{
 };
 use proxy_import_model::{OptionEntry, Protocol, ProxyNode};
 use serde_json::Value;
+use std::collections::{HashMap, VecDeque};
 
 use super::common::{
     credentials_valid, has_only_keys, node, optional_bool, optional_number, optional_string,
@@ -3798,6 +3799,173 @@ fn validate_xray_outbound_transport_security(
             !xray_requires_transport_security(server)
         }
         Protocol::Trojan => !xray_requires_transport_security(server),
+        _ => true,
+    }
+}
+
+fn collect_xray_dialer_proxy_refs(
+    stream: &Value,
+    depth: usize,
+    refs: &mut Vec<String>,
+) -> bool {
+    if depth > 8 {
+        return false;
+    }
+    let Some(object) = stream.as_object() else {
+        return false;
+    };
+    if let Some(sockopt) = object.get("sockopt") {
+        if let Some(sockopt) = sockopt.as_object() {
+            if let Some(target) = sockopt.get("dialerProxy") {
+                let Some(target) = target.as_str() else {
+                    return false;
+                };
+                if !target.is_empty() {
+                    refs.push(target.to_owned());
+                }
+            }
+        } else if !sockopt.is_null() {
+            return false;
+        }
+    }
+
+    let method = object
+        .get("method")
+        .or_else(|| object.get("network"))
+        .and_then(Value::as_str)
+        .unwrap_or("raw")
+        .to_ascii_lowercase();
+    if matches!(method.as_str(), "xhttp" | "splithttp") {
+        let settings_key = if method == "xhttp" {
+            "xhttpSettings"
+        } else {
+            "splithttpSettings"
+        };
+        if let Some(settings) = object.get(settings_key) {
+            let Some(settings) = settings.as_object() else {
+                return settings.is_null();
+            };
+            // SplitHTTPConfig.Build replaces its settings object with Extra,
+            // retaining only the outer host/path/mode. Follow the effective
+            // downloadSettings, not an outer value discarded by Extra.
+            let download = match settings.get("extra") {
+                None => settings.get("downloadSettings"),
+                Some(Value::Null) => None,
+                Some(Value::Object(extra)) => extra.get("downloadSettings"),
+                Some(_) => return false,
+            };
+            if let Some(download) = download {
+                if !download.is_null()
+                    && !collect_xray_dialer_proxy_refs(download, depth + 1, refs)
+                {
+                    return false;
+                }
+            }
+        }
+    }
+    true
+}
+
+fn validate_xray_outbound_dialer_graph(outbounds: &[Value]) -> bool {
+    if outbounds.len() > super::MAX_OUTBOUND_ENTRIES {
+        return false;
+    }
+    let mut tags = HashMap::<String, usize>::new();
+    for (index, outbound) in outbounds.iter().enumerate() {
+        let Some(object) = outbound.as_object() else {
+            continue;
+        };
+        if let Some(tag) = object.get("tag").and_then(Value::as_str) {
+            if tags.insert(tag.to_owned(), index).is_some() {
+                return false;
+            }
+        }
+    }
+
+    let mut edges = vec![Vec::<usize>::new(); outbounds.len()];
+    let mut indegree = vec![0usize; outbounds.len()];
+    for (index, outbound) in outbounds.iter().enumerate() {
+        let Some(stream) = outbound.get("streamSettings") else {
+            continue;
+        };
+        if stream.is_null() {
+            continue;
+        }
+        let mut refs = Vec::new();
+        if !collect_xray_dialer_proxy_refs(stream, 0, &mut refs) {
+            return false;
+        }
+        for target in refs {
+            let Some(target_index) = tags.get(&target).copied() else {
+                return false;
+            };
+            edges[index].push(target_index);
+            indegree[target_index] = indegree[target_index].saturating_add(1);
+        }
+    }
+
+    // Xray resolves dialerProxy by outbound tag at dial time. The importer
+    // rejects cyclic chains as a fail-closed profile-safety rule; it never
+    // constructs handlers or attempts to execute the chain.
+    let mut ready = VecDeque::new();
+    for (index, degree) in indegree.iter().enumerate() {
+        if *degree == 0 {
+            ready.push_back(index);
+        }
+    }
+    let mut visited = 0usize;
+    while let Some(index) = ready.pop_front() {
+        visited += 1;
+        for target in &edges[index] {
+            indegree[*target] -= 1;
+            if indegree[*target] == 0 {
+                ready.push_back(*target);
+            }
+        }
+    }
+    visited == outbounds.len()
+}
+
+pub(super) fn validate_xray_profile_dialer_proxy_graph(root: &Value) -> bool {
+    match root {
+        Value::Object(object) => object
+            .get("outbounds")
+            .and_then(Value::as_array)
+            .is_none_or(|outbounds| {
+                if !outbounds
+                    .iter()
+                    .any(|outbound| outbound.get("protocol").is_some())
+                {
+                    return true;
+                }
+                validate_xray_outbound_dialer_graph(outbounds)
+            }),
+        Value::Array(items) => {
+            if items.iter().any(|item| item.get("outbounds").is_some()) {
+                items.iter().all(|item| {
+                    let Some(outbounds) = item.get("outbounds") else {
+                        return true;
+                    };
+                    let Some(outbounds) = outbounds.as_array() else {
+                        return false;
+                    };
+                    if !outbounds
+                        .iter()
+                        .any(|outbound| outbound.get("protocol").is_some())
+                    {
+                        return true;
+                    }
+                    validate_xray_outbound_dialer_graph(outbounds)
+                })
+            } else if items
+                .iter()
+                .any(|outbound| outbound.get("protocol").is_some())
+            {
+                validate_xray_outbound_dialer_graph(items)
+            } else {
+                true
+            }
+        }
         _ => true,
     }
 }
