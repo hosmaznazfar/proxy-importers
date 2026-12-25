@@ -1864,3 +1864,5 @@ XR-1 follow-up source detail: Xray v26.11.9 `VMessAccount` contains `id`, `secur
 XR-1 VLESS advanced-field follow-up: the flattened VLESS config's `seed`, `reverse`, `testpre`, and `testseed` fields are now schema-checked and preserved as source-specific options. The tagged source comments out the Seed-to-account mapping; Reverse is built into the VLESS account; TestPre/TestSeed are account fields. The importer preserves all four without claiming adapter support. Reverse's nested sniffing keys/types follow the exact tagged `SniffingConfig` shape.
 
 XR-1.5 differential follow-up: the outbound root `tag` is a string field; VLESS Reverse's `SniffingConfig.DestOverride` is a StringList whose builder accepts only HTTP, TLS, HTTPS, SSL, QUIC, FakeDNS, and FakeDNS+Others protocol names (case-insensitive). The parser now checks those names in addition to the reverse/sniffing object keys and field types. Legacy VMess `alterId` remains source-only metadata in both flattened and nested forms.
+
+The importer retains VMess `experiments` as `xrayVmessExperiments`, a source-specific archival option rather than a generic runtime option.
