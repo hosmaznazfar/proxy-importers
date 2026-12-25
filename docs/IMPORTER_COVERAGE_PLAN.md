@@ -3941,7 +3941,7 @@ Completed in the current implementation batch:
 - Preserve VMess `experiments`; type-check user/server `level` against the source uint32/byte widths and retain `email`/`level` as `xrayEmail`/`xrayLevel` metadata.
 - Add Xray HTTP outbound `headers` map validation and preserve it as `xrayHttpHeaders`.
 - Validate legacy root `mux` field types and signed-int16 concurrency widths; preserve it as `xrayLegacyMux` because v26.11.9 logs that this legacy field is ignored. The outbound path does not invoke `MuxConfig.Build`, so its enum check is not applied.
-- Update twelve synthetic VLESS fixtures to include the now-required `encryption: "none"`, so their tests continue to exercise the intended transport/security behavior.
+- Update all affected VLESS integration fixtures to include the now-required `encryption: "none"` where the test is intended to exercise transport/security or another independent field.
 
 New regression coverage is in `xray.rs` for registry aliases/non-node entries, VLESS UUID/encryption/Flow, protocol-specific fields and user shapes, HTTP headers, VMess experiments, level bounds, and legacy mux. Existing integration fixtures in `lib.rs` were adjusted for the required VLESS encryption field.
 
