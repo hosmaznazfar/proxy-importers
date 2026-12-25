@@ -1819,7 +1819,7 @@ fn valid_xray_xhttp_settings(settings: &Value) -> bool {
             })
             || object.get("scMaxBufferedPosts").is_some_and(|value| value.as_i64().is_none())
             || object.get("serverMaxHeaderBytes").is_some_and(|value| {
-                value.as_i64().is_none_or(|number| number < 0 || i32::try_from(number).is_err())
+                value.as_i64().is_none_or(|number| i32::try_from(number).is_err())
             })
             || object.get("extra").is_some_and(|value| !value.is_object() && !value.is_null())
             || object.get("downloadSettings").is_some_and(|value| !value.is_object() && !value.is_null())
@@ -1849,11 +1849,6 @@ fn valid_xray_xhttp_settings(settings: &Value) -> bool {
             {
                 return false;
             }
-            let max_connections_to = xmux.get("maxConnections").and_then(parse_range).map(|(_, to)| to).unwrap_or(0);
-            let max_concurrency_to = xmux.get("maxConcurrency").and_then(parse_range).map(|(_, to)| to).unwrap_or(0);
-            if max_connections_to > 0 && max_concurrency_to > 0 {
-                return false;
-            }
         }
         true
     }
@@ -1881,6 +1876,22 @@ fn valid_xray_xhttp_settings(settings: &Value) -> bool {
         .is_some_and(|headers| headers.keys().any(|key| key.eq_ignore_ascii_case("host")))
     {
         return false;
+    }
+
+    if effective.get("serverMaxHeaderBytes").and_then(Value::as_i64).is_some_and(|number| number < 0) {
+        return false;
+    }
+    if let Some(xmux) = effective.get("xmux") {
+        let parse_range = |key: &str| -> Option<(i32, i32)> {
+            xmux.get(key).map(|value| {
+                if value.as_str() == Some("") { Some((0, 0)) } else { xray_i32_range(value) }
+            }).unwrap_or(Some((0, 0)))
+        };
+        let max_connections_to = parse_range("maxConnections").map(|(_, to)| to).unwrap_or(0);
+        let max_concurrency_to = parse_range("maxConcurrency").map(|(_, to)| to).unwrap_or(0);
+        if max_connections_to > 0 && max_concurrency_to > 0 {
+            return false;
+        }
     }
 
     let get_string = |key: &str, default: &str| {
