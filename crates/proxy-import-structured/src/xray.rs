@@ -190,6 +190,52 @@ fn valid_xray_string_array(value: Option<&Value>) -> bool {
     })
 }
 
+fn valid_xray_ip_rule(rule: &str) -> bool {
+    let mut rule = rule;
+    while let Some(rest) = rule.strip_prefix('!') {
+        rule = rest;
+    }
+    if rule.is_empty() {
+        return false;
+    }
+
+    if let Some(code) = rule.strip_prefix("geoip:") {
+        return !code.is_empty() && !code.trim_start_matches('!').is_empty();
+    }
+    for prefix in ["ext:", "ext-ip:"] {
+        if let Some(reference) = rule.strip_prefix(prefix) {
+            let Some((file, code)) = reference.split_once(':') else {
+                return false;
+            };
+            return !file.is_empty() && !code.is_empty() && !code.trim_start_matches('!').is_empty();
+        }
+    }
+
+    let (address, prefix) = match rule.split_once('/') {
+        Some((address, prefix)) if !prefix.contains('/') => (address, Some(prefix)),
+        Some(_) => return false,
+        None => (rule, None),
+    };
+    let Ok(address) = address.parse::<std::net::IpAddr>() else {
+        return false;
+    };
+    prefix.is_none_or(|prefix| {
+        prefix.parse::<u8>().is_ok_and(|prefix| {
+            prefix <= if address.is_ipv4() { 32 } else { 128 }
+        })
+    })
+}
+
+fn valid_xray_ip_rule_array(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| {
+        value.as_array().is_some_and(|rules| {
+            rules.iter().all(|rule| {
+                rule.as_str().is_some_and(valid_xray_ip_rule)
+            })
+        })
+    })
+}
+
 fn xray_i32_range(value: &Value) -> Option<(i32, i32)> {
     if let Some(number) = value.as_i64() {
         let number = i32::try_from(number).ok()?;
@@ -935,8 +981,8 @@ fn valid_xray_finalmask_settings(kind: &str, settings: &Value, tcp: bool) -> boo
     match kind {
         "filter" => {
             has_only_keys(settings, &["blockedSourceIPs", "allowedSourceIPs"])
-                && valid_xray_string_array(settings.get("blockedSourceIPs"))
-                && valid_xray_string_array(settings.get("allowedSourceIPs"))
+                && valid_xray_ip_rule_array(settings.get("blockedSourceIPs"))
+                && valid_xray_ip_rule_array(settings.get("allowedSourceIPs"))
         }
         "salamander" => {
             if !has_only_keys(settings, &["password", "packetSize"])
@@ -6477,6 +6523,55 @@ mod xr42_finalmask_packet_and_noise_tests {
             }}]
         });
         assert!(!valid_xray_finalmask(&invalid_exp));
+    }
+}
+
+
+#[cfg(test)]
+mod xr43_finalmask_filter_rule_tests {
+    use super::*;
+
+    #[test]
+    fn filter_ip_rules_validate_cidr_and_geodata_reference_syntax() {
+        for rule in [
+            "192.0.2.1",
+            "192.0.2.0/24",
+            "2001:db8::/32",
+            "!10.0.0.0/8",
+            "!!127.0.0.1",
+            "geoip:cn",
+            "!geoip:private",
+            "ext:custom-geoip.dat:cn",
+            "ext-ip:custom-geoip.dat:!private",
+        ] {
+            assert!(valid_xray_ip_rule(rule), "{rule}");
+        }
+        for rule in [
+            "",
+            "not-an-ip",
+            "192.0.2.0/33",
+            "2001:db8::/129",
+            "192.0.2.0/not-a-prefix",
+            "192.0.2.0/24/extra",
+            "geoip:",
+            "ext::cn",
+            "ext:custom-geoip.dat:",
+            "ext-ip:custom-geoip.dat:!!!",
+        ] {
+            assert!(!valid_xray_ip_rule(rule), "{rule}");
+        }
+
+        assert!(valid_xray_finalmask(&serde_json::json!({
+            "tcp": [{"type": "filter", "settings": {
+                "blockedSourceIPs": ["192.0.2.0/24", "geoip:cn"],
+                "allowedSourceIPs": ["!10.0.0.0/8"]
+            }}]
+        })));
+        assert!(!valid_xray_finalmask(&serde_json::json!({
+            "udp": [{"type": "filter", "settings": {
+                "blockedSourceIPs": ["192.0.2.0/129"]
+            }}]
+        })));
     }
 }
 
