@@ -2568,6 +2568,94 @@ fn valid_xray_optional_unsigned(value: Option<&Value>, maximum: u64) -> bool {
     value.is_none_or(|value| value.as_u64().is_some_and(|number| number <= maximum))
 }
 
+fn xray_requires_transport_security(address: &str) -> bool {
+    let trimmed = address.trim();
+    let unbracketed = trimmed
+        .strip_prefix('[')
+        .and_then(|rest| rest.strip_suffix(']'))
+        .unwrap_or(trimmed);
+    if let Ok(ip) = unbracketed.parse::<std::net::IpAddr>() {
+        return match ip {
+            std::net::IpAddr::V4(v4) => {
+                !(v4.is_private() || v4.is_loopback() || v4.is_link_local())
+            }
+            std::net::IpAddr::V6(v6) => {
+                let first = v6.segments()[0];
+                !(v6.is_unique_local() || v6.is_loopback() || (first & 0xffc0) == 0xfe80)
+            }
+        };
+    }
+    let domain = trimmed.to_ascii_lowercase();
+    let domain = domain.strip_suffix('.').unwrap_or(&domain);
+    const PRIVATE_SUFFIXES: [&str; 9] = [
+        "lan",
+        "localdomain",
+        "example",
+        "invalid",
+        "localhost",
+        "test",
+        "local",
+        "home.arpa",
+        "internal",
+    ];
+    let suffix_match = PRIVATE_SUFFIXES.iter().any(|suffix| {
+        domain == *suffix
+            || domain
+                .strip_suffix(suffix)
+                .is_some_and(|prefix| prefix.ends_with('.'))
+    });
+    if suffix_match {
+        return false;
+    }
+    // regexp:^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$
+    let bytes = domain.as_bytes();
+    let dotless = (1..=63).contains(&bytes.len())
+        && bytes[0].is_ascii_lowercase()
+        && (bytes.len() == 1
+            || (matches!(bytes[bytes.len() - 1], b'a'..=b'z' | b'0'..=b'9')
+                && bytes[1..bytes.len() - 1]
+                    .iter()
+                    .all(|b| matches!(b, b'a'..=b'z' | b'0'..=b'9' | b'-'))));
+    !dotless
+}
+
+fn validate_xray_outbound_transport_security(
+    protocol: Protocol,
+    v: &Value,
+    s: &Value,
+    flattened: bool,
+    user: Option<&Value>,
+    server: &str,
+) -> bool {
+    let stream_security_type_set = v
+        .get("streamSettings")
+        .and_then(|stream| stream.get("security"))
+        .and_then(Value::as_str)
+        .is_some_and(|security| {
+            matches!(security.to_ascii_lowercase().as_str(), "tls" | "reality")
+        });
+    if stream_security_type_set {
+        return true;
+    }
+    match protocol {
+        Protocol::Vless => {
+            let encryption = if flattened {
+                s.get("encryption")
+            } else {
+                user.and_then(|u| u.get("encryption"))
+            }
+            .and_then(Value::as_str)
+            .unwrap_or("");
+            if !encryption.is_empty() && encryption != "none" {
+                return true;
+            }
+            !xray_requires_transport_security(server)
+        }
+        Protocol::Trojan => !xray_requires_transport_security(server),
+        _ => true,
+    }
+}
+
 pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
     if !has_only_keys(v, &["protocol", "tag", "settings", "streamSettings", "mux"])
         || !optional_string(v.get("tag"))
@@ -3017,6 +3105,9 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
         .or_else(|| email.and_then(Value::as_str))
         .map(str::to_owned);
     let mut e = parse_xray_stream_settings(v.get("streamSettings"), p)?;
+    if !validate_xray_outbound_transport_security(p, v, s, flattened, user, &server) {
+        return None;
+    }
     if let Some(headers) = settings.get("headers") {
         e.push(OptionEntry {
             key: "xrayHttpHeaders".into(),
@@ -5763,5 +5854,230 @@ mod xr33_ech_schema_tests {
         ] {
             assert!(parse_xray(&tls_with_ech(bad)).is_none());
         }
+    }
+}
+
+#[cfg(test)]
+mod xr34_security_compat_tests {
+    use super::*;
+
+    fn outbound(protocol: &str, address: &str, stream: Value) -> Value {
+        let settings = if protocol == "trojan" {
+            serde_json::json!({
+                "servers": [{"address": address, "port": 443, "password": "synthetic-pass"}]
+            })
+        } else if protocol == "vmess" {
+            serde_json::json!({
+                "vnext": [{
+                    "address": address,
+                    "port": 443,
+                    "users": [{"id": "00000000-0000-4000-8000-000000000001"}]
+                }]
+            })
+        } else if protocol == "vless" {
+            serde_json::json!({
+                "vnext": [{
+                    "address": address,
+                    "port": 443,
+                    "users": [{
+                        "id": "00000000-0000-4000-8000-000000000001",
+                        "encryption": "none"
+                    }]
+                }]
+            })
+        } else {
+            serde_json::json!({"address": address, "port": 443})
+        };
+        serde_json::json!({
+            "protocol": protocol,
+            "settings": settings,
+            "streamSettings": stream
+        })
+    }
+
+    #[test]
+    fn xray_vless_without_security_requires_private_or_loopback_address() {
+        for address in [
+            "10.0.0.5",
+            "172.16.0.1",
+            "172.31.255.255",
+            "192.168.1.10",
+            "127.0.0.1",
+            "169.254.1.1",
+            "fc00::1",
+            "fdff::1",
+            "::1",
+            "[::1]",
+            "fe80::1",
+            "localhost",
+            "foo.local",
+            "a.lan",
+            "example",
+            "sub.example",
+            "service.internal",
+            "home.arpa",
+            "printer.home.arpa",
+            "x.test",
+            "x.invalid",
+            "FOO.LOCAL.",
+            "myhost",
+            "node-01",
+            "a",
+        ] {
+            assert!(
+                parse_xray(&outbound(
+                    "vless",
+                    address,
+                    serde_json::json!({"network": "tcp"})
+                ))
+                .is_some(),
+                "private/local address {address} must allow unencrypted VLESS"
+            );
+            assert!(
+                parse_xray(&outbound(
+                    "vless",
+                    address,
+                    serde_json::json!({"network": "tcp", "security": "none"})
+                ))
+                .is_some(),
+                "{address} with explicit security none"
+            );
+        }
+        for address in [
+            "8.8.8.8",
+            "1.1.1.1",
+            "172.32.0.1",
+            "192.169.1.1",
+            "100.64.0.1",
+            "2001:4860:4860::8888",
+            "[2001:4860:4860::8888]",
+            "example.com",
+            "sub.example.com",
+            "google.com",
+            "1host",
+            "host-",
+            "a_b",
+        ] {
+            assert!(
+                parse_xray(&outbound(
+                    "vless",
+                    address,
+                    serde_json::json!({"network": "tcp"})
+                ))
+                .is_none(),
+                "public address {address} must reject insecure VLESS"
+            );
+            assert!(
+                parse_xray(&outbound(
+                    "vless",
+                    address,
+                    serde_json::json!({"network": "tcp", "security": ""})
+                ))
+                .is_none(),
+                "{address} with security empty string"
+            );
+        }
+        let long63 = "a".repeat(63);
+        let long64 = "a".repeat(64);
+        assert!(parse_xray(&outbound("vless", &long63, serde_json::json!({}))).is_some());
+        assert!(parse_xray(&outbound("vless", &long64, serde_json::json!({}))).is_none());
+    }
+
+    #[test]
+    fn xray_vless_encryption_and_security_exempt_public_endpoints() {
+        // ML-KEM VLESS encryption exempts insecure stream security on public endpoints.
+        let mlkem = outbound(
+            "vless",
+            "8.8.8.8",
+            serde_json::json!({"network": "tcp", "security": "none"}),
+        );
+        let mut mlkem = mlkem;
+        mlkem["settings"]["vnext"][0]["users"][0]["encryption"] = serde_json::json!(
+            "mlkem768x25519plus.native.1rtt.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+        );
+        assert!(parse_xray(&mlkem).is_some());
+
+        // TLS (case-insensitive) and REALITY on public endpoints.
+        assert!(
+            parse_xray(&outbound(
+                "vless",
+                "example.com",
+                serde_json::json!({"network": "tcp", "security": "TLS", "tlsSettings": {}})
+            ))
+            .is_some()
+        );
+        let pbk = URL_SAFE_NO_PAD.encode([7_u8; 32]);
+        assert!(parse_xray(&outbound(
+            "vless",
+            "example.com",
+            serde_json::json!({"network": "raw", "security": "reality", "realitySettings": {"password": pbk}})
+        )).is_some());
+
+        // Flattened VLESS form uses root encryption and address.
+        let flat_insecure = serde_json::json!({
+            "protocol": "vless",
+            "settings": {"address": "example.com", "port": 443, "id": "00000000-0000-4000-8000-000000000001", "encryption": "none"},
+            "streamSettings": {"security": "none"}
+        });
+        assert!(parse_xray(&flat_insecure).is_none());
+        let flat_enc = serde_json::json!({
+            "protocol": "vless",
+            "settings": {"address": "example.com", "port": 443, "id": "00000000-0000-4000-8000-000000000001", "encryption": "mlkem768x25519plus.native.1rtt.short"},
+            "streamSettings": {"security": "none"}
+        });
+        assert!(parse_xray(&flat_enc).is_some());
+    }
+
+    #[test]
+    fn xray_trojan_requires_security_unless_address_is_private() {
+        for good_address in [
+            "10.1.2.3",
+            "192.168.0.2",
+            "127.0.0.1",
+            "localhost",
+            "trojan.local",
+            "mytrojan",
+        ] {
+            assert!(
+                parse_xray(&outbound(
+                    "trojan",
+                    good_address,
+                    serde_json::json!({"security": "none"})
+                ))
+                .is_some(),
+                "Trojan private address {good_address}"
+            );
+        }
+        for public in ["8.8.8.8", "trojan.example.com", "example.org"] {
+            assert!(
+                parse_xray(&outbound(
+                    "trojan",
+                    public,
+                    serde_json::json!({"security": "none"})
+                ))
+                .is_none(),
+                "Trojan public address {public} without security must fail"
+            );
+            assert!(parse_xray(&outbound("trojan", public, serde_json::json!({}))).is_none());
+            assert!(
+                parse_xray(&outbound(
+                    "trojan",
+                    public,
+                    serde_json::json!({"security": "tls", "tlsSettings": {"serverName": public}})
+                ))
+                .is_some()
+            );
+        }
+        // Upstream validateOutboundTransportSecurity only checks VLESS and Trojan:
+        // VMess/Shadowsocks without stream security remain accepted on public domains.
+        assert!(
+            parse_xray(&outbound(
+                "vmess",
+                "public.example.org",
+                serde_json::json!({"security": "none"})
+            ))
+            .is_some(),
+            "VMess must not be gated by VLESS/Trojan security rule"
+        );
     }
 }
