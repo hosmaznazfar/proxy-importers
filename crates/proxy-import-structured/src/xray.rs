@@ -7402,6 +7402,13 @@ mod xr51_xhttp_builder_tests {
         });
         assert!(!valid_xray_xhttp_settings(&malformed));
 
+        let overridden_outer_constraint = serde_json::json!({
+            "mode": "packet-up",
+            "xPaddingBytes": "0-10",
+            "extra": {"xPaddingBytes": "1-10"}
+        });
+        assert!(valid_xray_xhttp_settings(&overridden_outer_constraint));
+
         // The first extra object is decoded into SplitHTTPConfig, but its own
         // nested json.RawMessage extra is not decoded by the upstream builder.
         assert!(valid_xray_xhttp_settings(&serde_json::json!({
