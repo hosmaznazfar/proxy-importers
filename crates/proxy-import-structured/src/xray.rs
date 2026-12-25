@@ -1916,25 +1916,32 @@ fn xray_warp_public_key_valid(value: &str) -> bool {
     tag == 0x03 && !bits.is_empty() && bits[0] == 0 && rest.is_empty()
 }
 fn xray_ip_prefix_family(value: &str) -> Option<bool> {
-    use std::net::IpAddr;
-    let (address, prefix) = match value.split_once('/') {
-        Some((address, prefix)) if !prefix.is_empty() => (address, Some(prefix)),
-        Some(_) => return None,
-        None => (value, None),
-    };
-    let parsed = address.parse::<IpAddr>().ok()?;
-    if let Some(prefix) = prefix {
-        if !prefix.bytes().all(|byte| byte.is_ascii_digit()) {
+    use std::net::{IpAddr, Ipv6Addr};
+
+    if let Some((address, prefix)) = value.split_once('/') {
+        if prefix.is_empty()
+            || !prefix.bytes().all(|byte| byte.is_ascii_digit())
+            || (prefix.len() > 1 && prefix.starts_with('0'))
+        {
             return None;
         }
+        let address = address.parse::<IpAddr>().ok()?;
         let prefix = prefix.parse::<u8>().ok()?;
-        let maximum = if parsed.is_ipv4() { 32 } else { 128 };
-        if prefix > maximum {
+        let maximum = if address.is_ipv4() { 32 } else { 128 };
+        return (prefix <= maximum).then_some(address.is_ipv4());
+    }
+
+    if let Some((address, zone)) = value.split_once('%') {
+        if zone.is_empty() || zone.contains('%') {
             return None;
         }
+        address.parse::<Ipv6Addr>().ok()?;
+        return Some(false);
     }
-    Some(parsed.is_ipv4())
+
+    value.parse::<IpAddr>().ok().map(|address| address.is_ipv4())
 }
+
 fn valid_xray_masque_settings(settings: &Value) -> bool {
     let Some(object) = settings.as_object() else { return false; };
     if !has_only_keys(settings, &["host", "path", "user", "pass", "headers", "warp", "xmux"])
@@ -4670,10 +4677,20 @@ mod xr54_masque_schema_tests {
             "user": "proxy-user"
         }))).is_none());
 
+        assert!(parse_xray(&masque(serde_json::json!({
+            "warp": {
+                "privateKey": WARP_PRIVATE_KEY,
+                "publicKey": WARP_PUBLIC_KEY,
+                "address": ["fe80::1%synthetic-zone"]
+            }
+        }))).is_some());
         for addresses in [
             serde_json::json!([]),
             serde_json::json!(["not-an-ip"]),
             serde_json::json!(["172.16.0.1/33"]),
+            serde_json::json!(["172.16.0.1/032"]),
+            serde_json::json!(["172.16.0.1/+32"]),
+            serde_json::json!(["fe80::1%zone/128"]),
             serde_json::json!(["172.16.0.1", "172.16.0.2"]),
             serde_json::json!(["2001:db8::1", "2001:db8::2"]),
         ] {
