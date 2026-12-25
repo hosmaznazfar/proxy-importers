@@ -18,7 +18,7 @@ sing-box = ["sing-box-core", "sing-box-1-14"]
 sing-box-core = ["dep:url"]
 sing-box-1-14 = ["sing-box-core"]
 sing-box-1-15 = ["sing-box-core"]
-xray = ["dep:url"]
+xray = ["dep:url", "dep:idna"]
 sip008 = []
 
 [dependencies]
@@ -28,3 +28,4 @@ proxy-import-report.workspace = true
 serde_json.workspace = true
 base64.workspace = true
 url = { workspace = true, optional = true }
+idna = { workspace = true, optional = true }
