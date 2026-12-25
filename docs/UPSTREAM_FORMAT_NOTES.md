@@ -1758,7 +1758,7 @@ Pinned tags remain stable `v1.14.11` and prerelease `v1.15.0-beta.5`; beta5 is n
 - `route/rule/rule_item_domain.go` rejects empty strings in `domain` and `domain_suffix` before constructing the domain matcher in both tags.
 - `route/rule/rule_item_domain_regex.go`, `rule_item_process_path_regex.go` and `rule_item_package_name_regex.go` all call Go `regexp.Compile` for each expression. Rust regex compilation is not a valid substitute for Go RE2 acceptance and must not be used to claim native parity.
 - The process/package metadata accessors differ across the pins even though the config regex constructor contract is the same: stable process-path matching reads `ProcessPath`, and package matching reads `AndroidPackageNames`; beta5 reads `ProcessPaths` and `PackageNames`. A successful `sing-box check` only constructs these matchers; it does not prove that the current host exposes process or Android package metadata.
-- Empty regex slices do not create matcher items. An otherwise empty rule therefore fails the upstream `IsValid`/constructor path for missing conditions; dedicated empty-list negatives were added alongside malformed-regex negatives.
+- Empty regex slices do not create matcher items, but they are not rejected by the upstream default-rule validity check: `DefaultRule.IsValid` (and `DefaultDNSRule.IsValid`) compares the decoded struct with a zero value using `reflect.DeepEqual`; a non-nil empty slice differs from the nil zero-value slice. Thus an empty regex list can make the rule pass `IsValid` while adding no matcher in the constructor. The native guide records these as accepted empty-list fixtures, separate from malformed-regex negatives.
 
 ### Exact tagged source anchors
 
