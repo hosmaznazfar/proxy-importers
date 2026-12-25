@@ -4017,7 +4017,6 @@ fn collect_xray_dialer_proxy_refs(stream: &Value, depth: usize, refs: &mut Vec<S
             // retaining only the outer host/path/mode. Follow the effective
             // downloadSettings, not an outer value discarded by Extra.
             let download = match settings.get("extra") {
-                None => settings.get("downloadSettings"),
                 None | Some(Value::Null) => settings.get("downloadSettings"),
                 Some(Value::Object(extra)) => extra.get("downloadSettings"),
                 Some(_) => return true,
