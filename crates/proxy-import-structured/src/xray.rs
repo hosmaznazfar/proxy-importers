@@ -2409,11 +2409,11 @@ fn parse_xray_stream_settings(
 
     // StreamConfig.Build rejects non-noise UDP masks for XDrive Google Drive over h3
     // and rejects brutal/force-brutal congestion for any XDrive over h3.
-    let alpn_is_h3_only = match object.get("tlsSettings").and_then(|tls| tls.get("alpn")) {
-        Some(Value::String(list)) => list.split(',').collect::<Vec<_>>() == ["h3"],
-        Some(Value::Array(items)) => items.len() == 1 && items[0].as_str() == Some("h3"),
-        _ => false,
-    };
+    let alpn_is_h3_only = object
+        .get("tlsSettings")
+        .and_then(|tls| tls.get("alpn"))
+        .and_then(xray_string_list)
+        .is_some_and(|items| items == ["h3"]);
     let xdrive_h3 = network == "xdrive" && security == "tls" && alpn_is_h3_only;
     if xdrive_h3 && let Some(finalmask) = object.get("finalmask") {
         let google_drive_service = object
@@ -6078,6 +6078,122 @@ mod xr34_security_compat_tests {
             ))
             .is_some(),
             "VMess must not be gated by VLESS/Trojan security rule"
+        );
+    }
+}
+
+#[cfg(test)]
+mod xr35_security_boundary_tests {
+    use super::*;
+
+    #[test]
+    fn xray_tls_paths_and_material_are_metadata_only_and_not_io() {
+        // Deliberately nonexistent, non-UTF8-like, and sensitive-looking paths must never
+        // be opened or created; values are only type-checked and preserved as source data.
+        let fake_path = "/definitely/nonexistent/xr35-dir/private-key-or-keylog.pem";
+        let pem_marker = "-----BEGIN PRIVATE KEY-----\nsynthetic-not-parsed-by-importer\n-----END PRIVATE KEY-----";
+        let source = serde_json::json!({
+            "protocol": "vless",
+            "settings": {
+                "vnext": [{
+                    "address": "tls-xr35.fixture.invalid",
+                    "port": 443,
+                    "users": [{
+                        "id": "00000000-0000-4000-8000-000000000001",
+                        "encryption": "none"
+                    }]
+                }]
+            },
+            "streamSettings": {
+                "network": "tcp",
+                "security": "tls",
+                "tlsSettings": {
+                    "masterKeyLog": fake_path,
+                    "certificates": [{
+                        "certificateFile": "/definitely/nonexistent/xr35-dir/cert.pem",
+                        "keyFile": fake_path,
+                        "certificate": ["synthetic-cert-line"],
+                        "key": [pem_marker],
+                        "usage": "issue"
+                    }]
+                }
+            }
+        });
+        let parsed = parse_xray(&source).expect("metadata-only TLS material accepted");
+        let advanced = parsed
+            .option("xrayTlsSettings")
+            .expect("xrayTlsSettings preserved");
+        assert_eq!(advanced["masterKeyLog"], serde_json::json!(fake_path));
+        assert_eq!(
+            advanced["certificates"][0]["key"][0],
+            serde_json::json!(pem_marker)
+        );
+        // Path fields never leak into generic options beyond documented advanced metadata.
+        assert!(parsed.option("keyFile").is_none());
+        assert!(parsed.option("masterKeyLog").is_none());
+    }
+
+    #[test]
+    fn xray_xdrive_h3_alpn_string_list_forms_remain_exact() {
+        // xr35 guard: verify shared xray_string_list keeps exact case-sensitive h3 check.
+        let cases = [
+            (serde_json::json!(["h3"]), true),
+            (serde_json::json!("h3"), true),
+            (serde_json::json!(["H3"]), false),
+            (serde_json::json!("h3,h2"), false),
+            (serde_json::json!(["h3", "h2"]), false),
+        ];
+        for (alpn, _) in cases {
+            let source = serde_json::json!({
+                "protocol": "vless",
+                "settings": {
+                    "vnext": [{
+                        "address": "xdrive-xr35.fixture.invalid",
+                        "port": 443,
+                        "users": [{
+                            "id": "00000000-0000-4000-8000-000000000001",
+                            "encryption": "mlkem768x25519plus.native.1rtt.short"
+                        }]
+                    }]
+                },
+                "streamSettings": {
+                    "method": "xdrive",
+                    "security": "tls",
+                    "tlsSettings": {"alpn": alpn},
+                    "xdriveSettings": {"service": "google-drive"},
+                    "finalmask": {"udp": [{"type": "noise", "settings": {}}]}
+                }
+            });
+            assert!(
+                parse_xray(&source).is_some(),
+                "noise-only XDrive h3 case {alpn}"
+            );
+        }
+        let mut non_noise = serde_json::json!({
+            "protocol": "vless",
+            "settings": {
+                "vnext": [{
+                    "address": "xdrive-xr35.fixture.invalid",
+                    "port": 443,
+                    "users": [{
+                        "id": "00000000-0000-4000-8000-000000000001",
+                        "encryption": "mlkem768x25519plus.native.1rtt.short"
+                    }]
+                }]
+            },
+            "streamSettings": {
+                "method": "xdrive",
+                "security": "tls",
+                "tlsSettings": {"alpn": "h3"},
+                "xdriveSettings": {"service": "google-drive"},
+                "finalmask": {"udp": [{"type": "mkcp-legacy", "settings": {}}]}
+            }
+        });
+        assert!(parse_xray(&non_noise).is_none());
+        non_noise["streamSettings"]["tlsSettings"]["alpn"] = serde_json::json!(["h3", "h2"]);
+        assert!(
+            parse_xray(&non_noise).is_some(),
+            "non-h3-only ALPN skips XDrive h3 restriction"
         );
     }
 }
