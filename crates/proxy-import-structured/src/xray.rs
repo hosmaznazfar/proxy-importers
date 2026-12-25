@@ -9575,6 +9575,21 @@ mod xr6_outbound_envelope_tests {
             Some(&source["targetStrategy"])
         );
 
+        let mut chained = vless_outbound();
+        chained["sendThrough"] = serde_json::json!("origin");
+        chained["streamSettings"] = serde_json::json!({
+            "sockopt": {"dialerProxy": "base"}
+        });
+        let parsed_chained = parse_xray(&chained).expect("valid sendThrough plus dialerProxy");
+        assert_eq!(
+            parsed_chained.option("xraySendThrough"),
+            Some(&chained["sendThrough"])
+        );
+        assert_eq!(
+            parsed_chained.option("xraySockopt"),
+            Some(&chained["streamSettings"]["sockopt"])
+        );
+
         for address in [
             "192.0.2.10",
             "2001:db8::10",
