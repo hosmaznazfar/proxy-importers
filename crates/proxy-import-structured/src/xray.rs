@@ -632,58 +632,23 @@ fn valid_xray_base64_raw_url_len(encoded: &str, expected_len: usize) -> bool {
         .is_ok_and(|bytes| bytes.len() == expected_len)
 }
 
-fn valid_xray_ech_config_list(value: Option<&Value>) -> bool {
-    value.is_none_or(|value| {
-        let Some(config) = value.as_str() else {
-            return false;
-        };
-        if config.is_empty() {
-            return true;
-        }
-        if config.contains("://") {
-            let (domain, server) = config
-                .split_once('+')
-                .map_or((None, config), |(domain, server)| (Some(domain), server));
-            domain.is_none_or(|domain| !domain.is_empty())
-                && ["https://", "h2c://", "udp://"]
-                    .iter()
-                    .any(|scheme| server.starts_with(scheme))
-        } else {
-            STANDARD.decode(config).is_ok()
-        }
-    })
+fn xray_base64_std_decode(encoded: &str) -> bool {
+    // Go's base64.StdEncoding.DecodeString ignores CR and LF characters.
+    let clean: String = encoded
+        .chars()
+        .filter(|c| *c != '\r' && *c != '\n')
+        .collect();
+    STANDARD.decode(clean).is_ok()
 }
 
 fn valid_xray_ech_server_keys(value: Option<&Value>) -> bool {
+    // TLSConfig.Build only applies base64.StdEncoding.DecodeString to non-empty
+    // echServerKeys. ConvertToGoECHKeys framing runs later in ApplyECH (runtime,
+    // errors logged by GetTLSConfig) and is therefore not a Build-time check.
     value.is_none_or(|value| {
-        let Some(encoded) = value.as_str() else {
-            return false;
-        };
-        if encoded.is_empty() {
-            return true;
-        }
-        let Ok(bytes) = STANDARD.decode(encoded) else {
-            return false;
-        };
-        let mut offset = 0;
-        while offset < bytes.len() {
-            if bytes.len() - offset < 4 {
-                return false;
-            }
-            let key_length = u16::from_be_bytes([bytes[offset], bytes[offset + 1]]) as usize;
-            offset += 2;
-            if bytes.len() - offset < key_length + 2 {
-                return false;
-            }
-            offset += key_length;
-            let config_length = u16::from_be_bytes([bytes[offset], bytes[offset + 1]]) as usize;
-            offset += 2;
-            if bytes.len() - offset < config_length {
-                return false;
-            }
-            offset += config_length;
-        }
-        true
+        value
+            .as_str()
+            .is_some_and(|encoded| encoded.is_empty() || xray_base64_std_decode(encoded))
     })
 }
 
@@ -773,6 +738,7 @@ fn valid_xray_tls_config(value: &Value) -> bool {
         "cipherSuites",
         "masterKeyLog",
         "verifyPeerCertByName",
+        "echConfigList",
     ];
     bools.iter().all(|key| optional_bool(value.get(*key)))
         && strings.iter().all(|key| optional_string(value.get(*key)))
@@ -780,7 +746,6 @@ fn valid_xray_tls_config(value: &Value) -> bool {
         && valid_xray_tls_fingerprint(value.get("fingerprint"), false)
         && valid_xray_pinned_peer_sha256(value.get("pinnedPeerCertSha256"))
         && valid_xray_ech_server_keys(value.get("echServerKeys"))
-        && valid_xray_ech_config_list(value.get("echConfigList"))
         && valid_xray_alpn(value.get("alpn"))
         && value
             .get("curvePreferences")
@@ -4838,8 +4803,6 @@ mod finalmask_schema_tests {
                 serde_json::json!("not-a-sha256-pin"),
             ),
             ("echServerKeys", serde_json::json!("not base64!")),
-            ("echServerKeys", serde_json::json!("AAAA")),
-            ("echConfigList", serde_json::json!("not base64!")),
             ("echSockopt", serde_json::json!({"mark": "bad"})),
             (
                 "certificates",
@@ -4868,10 +4831,6 @@ mod finalmask_schema_tests {
             ),
             ("alpn", serde_json::json!(["h2", 7])),
             ("curvePreferences", serde_json::json!(["X25519", false])),
-            (
-                "echConfigList",
-                serde_json::json!("example.invalid+ftp://dns.invalid"),
-            ),
             ("alpn", serde_json::json!(["h2", "fromMitm"])),
             ("allowInsecure", serde_json::json!(true)),
         ] {
@@ -4891,6 +4850,23 @@ mod finalmask_schema_tests {
         unsafe_fingerprint["streamSettings"]["tlsSettings"]["fingerprint"] =
             serde_json::json!("unsafe");
         assert!(parse_xray(&unsafe_fingerprint).is_some());
+
+        for build_valid_ech in [
+            serde_json::json!({"echServerKeys": "AAAA"}),
+            serde_json::json!({"echConfigList": "not base64!"}),
+            serde_json::json!({"echConfigList": "example.invalid+ftp://dns.invalid"}),
+            serde_json::json!({"echConfigList": "https://1.1.1.1/dns-query"}),
+            serde_json::json!({"echConfigList": "example.invalid+udp://1.1.1.1"}),
+        ] {
+            let mut case = source.clone();
+            for (k, v) in build_valid_ech.as_object().expect("object") {
+                case["streamSettings"]["tlsSettings"][k] = v.clone();
+            }
+            assert!(
+                parse_xray(&case).is_some(),
+                "upstream TLSConfig.Build accepts {build_valid_ech}"
+            );
+        }
 
         let mut dns_ech = source.clone();
         dns_ech["streamSettings"]["tlsSettings"]["echConfigList"] =
@@ -5673,5 +5649,119 @@ mod xr32_reality_schema_tests {
             "streamSettings": {"network": "tcp", "security": "reality"}
         });
         assert!(parse_xray(&missing).is_none());
+    }
+}
+
+#[cfg(test)]
+mod xr33_ech_schema_tests {
+    use super::*;
+
+    fn tls_with_ech(ech: Value) -> Value {
+        serde_json::json!({
+            "protocol": "vless",
+            "settings": {
+                "vnext": [{
+                    "address": "ech-xr33.fixture.invalid",
+                    "port": 443,
+                    "users": [{
+                        "id": "00000000-0000-4000-8000-000000000001",
+                        "encryption": "none"
+                    }]
+                }]
+            },
+            "streamSettings": {
+                "network": "tcp",
+                "security": "tls",
+                "tlsSettings": ech
+            }
+        })
+    }
+
+    #[test]
+    fn xray_ech_server_keys_follow_tls_build_base64_boundary() {
+        for encoded in [
+            "".to_owned(),
+            STANDARD.encode([0_u8, 2, 1, 2, 0, 2, 3, 4]),
+            "AAAA".to_owned(),
+            "AQID".to_owned(),
+            "AQID\n".to_owned(),
+        ] {
+            let tls = serde_json::json!({"echServerKeys": encoded});
+            let parsed = parse_xray(&tls_with_ech(tls)).expect("Build-valid echServerKeys");
+            assert_eq!(
+                parsed
+                    .option("xrayTlsSettings")
+                    .and_then(|v| v.get("echServerKeys")),
+                Some(&serde_json::json!(encoded))
+            );
+        }
+        for bad in [
+            serde_json::json!("not base64!"),
+            serde_json::json!("AQI"),  // missing Std padding
+            serde_json::json!("-_8="), // URL-safe alphabet rejected by StdEncoding
+            serde_json::json!(123),
+            serde_json::json!(["AAAA"]),
+        ] {
+            assert!(
+                parse_xray(&tls_with_ech(serde_json::json!({"echServerKeys": bad}))).is_none(),
+                "{bad}"
+            );
+        }
+    }
+
+    #[test]
+    fn xray_ech_config_list_follows_build_string_and_preserves_forms() {
+        for config in [
+            "",
+            &STANDARD.encode(b"ech-config-bytes"),
+            "example.com+https://1.1.1.1/dns-query",
+            "example.com+h2c://127.0.0.1:8080/dns-query",
+            "https://1.1.1.1/dns-query",
+            "example.com+udp://1.1.1.1:53",
+            "+https://1.1.1.1/dns-query",
+            "not base64!",
+        ] {
+            let parsed = parse_xray(&tls_with_ech(serde_json::json!({"echConfigList": config})))
+                .unwrap_or_else(|| panic!("Build accepts string echConfigList {config:?}"));
+            assert_eq!(
+                parsed
+                    .option("xrayTlsSettings")
+                    .and_then(|v| v.get("echConfigList"))
+                    .and_then(Value::as_str),
+                Some(config)
+            );
+        }
+        for bad in [
+            serde_json::json!(7),
+            serde_json::json!(true),
+            serde_json::json!([]),
+        ] {
+            assert!(
+                parse_xray(&tls_with_ech(serde_json::json!({"echConfigList": bad}))).is_none(),
+                "{bad}"
+            );
+        }
+    }
+
+    #[test]
+    fn xray_ech_sockopt_is_built_and_preserved() {
+        let parsed = parse_xray(&tls_with_ech(serde_json::json!({
+            "echSockopt": {"mark": 42, "tcpNoDelay": true},
+            "echConfigList": "example.com+https://1.1.1.1/dns-query"
+        })))
+        .expect("valid echSockopt");
+        assert_eq!(
+            parsed
+                .option("xrayTlsSettings")
+                .and_then(|v| v.get("echSockopt")),
+            Some(&serde_json::json!({"mark": 42, "tcpNoDelay": true}))
+        );
+        for bad in [
+            serde_json::json!({"echSockopt": []}),
+            serde_json::json!({"echSockopt": {"mark": "42"}}),
+            serde_json::json!({"echSockopt": true}),
+        ] {
+            assert!(parse_xray(&tls_with_ech(bad)).is_none());
+        }
     }
 }
