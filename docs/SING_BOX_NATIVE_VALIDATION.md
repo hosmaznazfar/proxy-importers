@@ -244,6 +244,22 @@ Save as `/tmp/sing-box-1.15-fragment-legacy-bool-positive.json`. Beta5's custom 
 }
 ```
 
+Save as `/tmp/sing-box-1.15-record-fragment-legacy-positive.json`. The legacy field alone merges to the `record` fragment mode:
+
+```json
+{
+  "outbounds": [{
+    "type": "vless",
+    "tag": "fixture-vless",
+    "server": "vless.fixture.invalid",
+    "server_port": 443,
+    "uuid": "00000000-0000-4000-8000-000000000015",
+    "tls": { "enabled": true, "record_fragment": true }
+  },
+  { "type": "direct", "tag": "direct" }]
+}
+```
+
 Save as `/tmp/sing-box-1.15-fragment-record-conflict-negative.json`. The custom unmarshaller rejects an active `fragment` together with `record_fragment: true`:
 
 ```json
@@ -288,6 +304,7 @@ Expected results:
 sing-box check -c /tmp/sing-box-1.15-positive.json
 sing-box check -c /tmp/sing-box-1.15-negative.json
 sing-box check -c /tmp/sing-box-1.15-fragment-legacy-bool-positive.json
+sing-box check -c /tmp/sing-box-1.15-record-fragment-legacy-positive.json
 sing-box check -c /tmp/sing-box-1.15-fragment-record-conflict-negative.json
 ```
 
