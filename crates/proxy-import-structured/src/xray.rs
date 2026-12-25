@@ -2887,7 +2887,7 @@ fn parse_xray_stream_settings_inner(
         .and_then(|tls| tls.get("alpn"))
         .and_then(xray_string_list)
         .is_some_and(|items| items == ["h3"]);
-    let xdrive_h3 = !nested && network == "xdrive" && security == "tls" && alpn_is_h3_only;
+    let xdrive_h3 = network == "xdrive" && security == "tls" && alpn_is_h3_only;
     if xdrive_h3 && let Some(finalmask) = object.get("finalmask") {
         let google_drive_service = object
             .get("xdriveSettings")
