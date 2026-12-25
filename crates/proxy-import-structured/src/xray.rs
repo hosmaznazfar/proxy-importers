@@ -3835,8 +3835,11 @@ fn collect_xray_socket_dialer_proxy_ref(
     sockopt: &Value,
     refs: &mut Vec<String>,
 ) -> bool {
+    // The profile graph validator only extracts references. Schema-invalid
+    // socket settings are rejected by the outbound parser and must not turn
+    // one unsupported outbound into a profile-wide structural error.
     let Some(sockopt) = sockopt.as_object() else {
-        return sockopt.is_null();
+        return true;
     };
     if let Some(target) = sockopt.get("dialerProxy") {
         let Some(target) = target.as_str() else {
@@ -8027,7 +8030,7 @@ mod xr33_ech_schema_tests {
             parsed
                 .option("xrayTlsSettings")
                 .and_then(|v| v.get("echSockopt")),
-            Some(&serde_json::json!({"mark": 42, "tcpNoDelay": true}))
+            Some(&serde_json::json!({"mark": 42, "tcpKeepAliveIdle": 30}))
         );
         for bad in [
             serde_json::json!({"echSockopt": []}),
