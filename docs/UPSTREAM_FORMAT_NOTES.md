@@ -1999,3 +1999,6 @@ The final builder audit produced these additional corrections after the first XR
 - **Realm userinfo:** `url.PathUnescape(u.User.String())` treats explicit empty-password userinfo (for example `:`) as a non-empty token. The importer accounts for a present empty password rather than rejecting it.
 
 These are Build/schema acceptance corrections only. Environment-dependent geodata asset lookup, Lua compilation, Xray native config acceptance and actual FinalMask runtime behavior remain outside importer execution and are classified separately for XR-7/XR-8.
+
+
+The final standard-library cross-check used Go `net.SplitHostPort` and `net/netip` directly: `SplitHostPort` validates bracket placement and the last-colon separator but does not parse a numeric port or require a non-empty host; `netip.ParseAddr` splits at the first `%` and accepts any non-empty zone text, while `netip.ParsePrefix` rejects zones and rejects signed or multi-digit leading-zero prefix lengths. The importer mirrors these distinct rules for Realm STUN, Xicmp and UDPHop; Filter remains separate because its upstream `common/net.ParseAddress` uses `net.ParseIP`, strips brackets and trims surrounding whitespace.
