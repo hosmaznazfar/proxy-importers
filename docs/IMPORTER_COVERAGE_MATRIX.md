@@ -1201,3 +1201,5 @@ XR-1 follow-up: VLESS now enforces required tagged Encryption and supported Flow
 XR-1 VLESS advanced fields: flattened `seed`, `reverse`, `testpre`, and `testseed` are validated and retained as source-specific `xrayVlessSeed`, `xrayVlessReverse`, `xrayVlessTestPre`, and `xrayVlessTestSeed`. Reverse sniffing fields are type-checked; no runtime behavior is implied.
 
 XR-1.5 audit note: root `tag` type, VLESS Reverse sniffing `destOverride` enum values, legacy VMess `alterId` in flattened/nested forms, and VLESS/SOCKS cardinality now have regression coverage. Maintainer-local verification remains pending.
+
+VMess `experiments` is retained as source-specific `xrayVmessExperiments`; no generic runtime behavior is implied.
