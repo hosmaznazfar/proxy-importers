@@ -1176,7 +1176,7 @@ $SB114 check -c /tmp/sing-box-route-action-tls-fragment-conflict-negative.json
 $SB115 check -c /tmp/sing-box-route-action-tls-fragment-conflict-negative.json
 ~~~
 
-Expected: common positive passes; beta object/sniffers pass only on beta5; common negatives fail on both. The beta5 sniff registry adds WireGuard and Tailscale discovery; stable does not. The TLS fragment conflict must fail on both, although stable models two booleans and beta5 merges the legacy tls_record_fragment flag into the typed fragment enum. Record any mismatch before changing importer behavior.
+Expected: common positive passes; beta object/sniffers pass only on beta5. The missing-outbound fixture is intentionally differential: stable stores its legacy string target without resolving it during NewRuleAction construction, while beta5 binds OutboundReference during construction and rejects the unknown tag. The other common negatives (empty route-options, unknown sniffer, TLS spoof dependency and fragment conflict) fail on both. The beta5 sniff registry adds WireGuard and Tailscale discovery; stable does not. The TLS fragment conflict must fail on both, although stable models two booleans and beta5 merges the legacy tls_record_fragment flag into the typed fragment enum. Record any mismatch before changing importer behavior.
 
 ## SB-7.7 — Experimental/runtime construction boundaries (both versions)
 
