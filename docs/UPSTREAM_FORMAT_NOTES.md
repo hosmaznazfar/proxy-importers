@@ -2176,7 +2176,7 @@ Implementation/test commits: `9ef2411a059e0f6530e1aa0f7b266a05e79d593b`, `97ba2a
 ### Validator call sites
 
 - `parse_xray` validates the common outbound envelope before protocol projection. The same envelope validator is reached for standalone objects and each profile outbound during the existing projection loop.
-- `parse_xray_stream_settings_inner` validates top-level `streamSettings.sockopt` and recursively selected XHTTP/SplitHTTP `downloadSettings` sockopt values. TLS validation routes `echSockopt` through the same `valid_xray_sockopt` schema.
+- `parse_xray_stream_settings_inner` validates top-level `streamSettings.sockopt` and recursively selected XHTTP/SplitHTTP `downloadSettings` sockopt values. TLS validation routes `echSockopt` through the same `valid_xray_sockopt` schema; graph edges are collected only when stream security is `tls` and the ECH config is DNS-backed.
 - `valid_xray_mux` is called once through the common outbound envelope validator. XDrive VLESS prerequisite checks consume its already-validated values; they do not repeat mux schema validation.
 - `valid_xray_domain_strategy` is shared by top-level outbound `targetStrategy`, Freedom settings and `sockopt.domainStrategy`.
 
