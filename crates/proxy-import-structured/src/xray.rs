@@ -321,7 +321,7 @@ fn valid_xray_realm_url(value: &str) -> bool {
     // Go's url.User.String() distinguishes an absent userinfo ("@") from
     // an explicitly empty password (":@"). Rust's URL parser normalizes the
     // latter, so inspect the original authority to retain that distinction.
-    let authority = remainder.split(['/', '?', '#']).next().unwrap_or("");
+    let authority = remainder.split(|character| matches!(character, '/' | '?' | '#')).next().unwrap_or("");
     let token_present = authority
         .rsplit_once('@')
         .is_some_and(|(userinfo, _)| !userinfo.is_empty());
