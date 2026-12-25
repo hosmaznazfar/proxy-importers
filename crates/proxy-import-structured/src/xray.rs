@@ -6694,6 +6694,18 @@ mod xr44_finalmask_xdns_realm_tests {
     fn xdns_domain_checks_match_new_domain_limits() {
         assert!(valid_xray_xdns_domain("example.com", None, None, None));
         assert!(valid_xray_xdns_domain(
+            "example.com",
+            None,
+            None,
+            Some(&serde_json::json!(-65024))
+        ));
+        assert!(valid_xray_xdns_domain(
+            "example.com",
+            None,
+            None,
+            Some(&serde_json::json!(65536))
+        ));
+        assert!(valid_xray_xdns_domain(
             "xn--bcher-kva.example",
             None,
             None,
