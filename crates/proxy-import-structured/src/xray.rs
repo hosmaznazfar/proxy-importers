@@ -465,6 +465,82 @@ fn xray_parse_range_string(value: &str) -> Option<(i32, i32)> {
     Some((from, to))
 }
 
+fn valid_xray_noise_expression(expression: &str) -> bool {
+    let bytes = expression.as_bytes();
+    let mut cursor = 0;
+    let mut segments = 0;
+
+    while cursor < bytes.len() {
+        while cursor < bytes.len() && bytes[cursor].is_ascii_whitespace() {
+            cursor += 1;
+        }
+        if cursor == bytes.len() {
+            break;
+        }
+        if bytes[cursor] != b'<' {
+            return false;
+        }
+        cursor += 1;
+        while cursor < bytes.len() && bytes[cursor].is_ascii_whitespace() {
+            cursor += 1;
+        }
+        let key_start = cursor;
+        while cursor < bytes.len() && bytes[cursor].is_ascii_lowercase() {
+            cursor += 1;
+        }
+        if cursor == key_start {
+            return false;
+        }
+        let key = &expression[key_start..cursor];
+        let had_separator = cursor < bytes.len() && bytes[cursor].is_ascii_whitespace();
+        while cursor < bytes.len() && bytes[cursor].is_ascii_whitespace() {
+            cursor += 1;
+        }
+        let argument_start = cursor;
+        while cursor < bytes.len() && bytes[cursor] != b'>' {
+            cursor += 1;
+        }
+        if cursor == bytes.len() {
+            return false;
+        }
+        let argument = expression[argument_start..cursor].trim_end();
+        if !had_separator && !argument.is_empty() {
+            return false;
+        }
+
+        let valid_segment = match key {
+            "b" => {
+                let compact: String = argument
+                    .chars()
+                    .filter(|character| !character.is_whitespace())
+                    .collect();
+                let compact = compact
+                    .strip_prefix("0x")
+                    .or_else(|| compact.strip_prefix("0X"))
+                    .unwrap_or(&compact);
+                !compact.is_empty()
+                    && compact.len() % 2 == 0
+                    && compact.bytes().all(|byte| byte.is_ascii_hexdigit())
+            }
+            "r" | "rc" | "rd" => {
+                let Some((from, to)) = xray_parse_range_string(argument) else {
+                    return false;
+                };
+                !argument.is_empty() && from >= 0 && to >= from && to <= 65535
+            }
+            "t" | "c" | "n" => argument.is_empty(),
+            _ => false,
+        };
+        if !valid_segment {
+            return false;
+        }
+        segments += 1;
+        cursor += 1;
+    }
+
+    segments > 0
+}
+
 fn valid_xray_custom_transform(value: &Value, depth: usize) -> bool {
     if depth > 32
         || !has_only_keys(value, &["op", "args"])
