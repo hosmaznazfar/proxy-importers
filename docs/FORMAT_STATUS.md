@@ -1163,3 +1163,10 @@ The final source/diff pass additionally checked DERP single/listable string and 
 The v1.15.0-beta.6 overlay was checked across route/rule-set/experimental options, HTTPClient/Dialer/DomainResolve/TLS/OutboundReference options and their runtime constructors; those files and the pinned sing common dependency are identical to beta.5. The only relevant runtime-file difference is Clash API WebSocket-origin middleware, outside importer schema/activation scope. Beta.5 remains the explicit phase pin.
 
 SB-6 is not closed until the maintainer runs the complete feature matrix, workspace tests, formatting and warning-denied Clippy against the latest implementation commits. Go RE2, exact route-action constructor behavior and local/remote rule-set file parsing remain native-only in SING_BOX_NATIVE_VALIDATION.md.
+
+
+### SB-6.5/SB-6.6 maintainer test feedback correction (2026-12-25)
+
+The first maintainer feature-matrix run exposed six failures. The follow-up source review against sing-box `v1.14.11` and `v1.15.0-beta.5` separated validator defects from incorrect regression expectations: nullable pointer route defaults are accepted; `DebugOptions.oom_killer` is a nullable boolean; Apple HTTP client version 2 is supported; multi-tag remote RuleSets need `{tag}` in `initial_path` only when `initial_path` is non-empty; and `connect_timeout` uses sing-box `badoption.Duration` (day units are valid), unlike Go `time.Duration` fields such as URL-test intervals. The positive experimental fixture also incorrectly enabled deprecated Clash API `store_selected`, which sing-box rejects at startup.
+
+Corrections are committed in `eb62defbac59367e26388281b347da3aa0c6da4b` and `7e42762389553401dbae85ce4293f5309eabbe25`. SB-6.5/SB-6.6 remain implemented/source-audited but **maintainer verification is pending** until the stable, beta, combined-feature, workspace, formatting and warning-denied Clippy checks are rerun successfully.
