@@ -1828,9 +1828,7 @@ fn valid_xray_xhttp_settings(settings: &Value) -> bool {
         }
         if let Some(headers) = object.get("headers") {
             let Some(headers) = headers.as_object() else { return false; };
-            if headers.values().any(|value| !value.is_string())
-                || headers.keys().any(|key| key.eq_ignore_ascii_case("host"))
-            {
+            if headers.values().any(|value| !value.is_string()) {
                 return false;
             }
         }
@@ -1877,6 +1875,11 @@ fn valid_xray_xhttp_settings(settings: &Value) -> bool {
     }
     let effective = Value::Object(effective);
     if !valid_fields(&effective) {
+        return false;
+    }
+    if effective.get("headers").and_then(Value::as_object)
+        .is_some_and(|headers| headers.keys().any(|key| key.eq_ignore_ascii_case("host")))
+    {
         return false;
     }
 
