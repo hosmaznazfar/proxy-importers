@@ -2387,7 +2387,7 @@ mod tests {
             parsed[1]
                 .option_entries
                 .iter()
-                .find(|entry| entry.key == "aid")
+                .find(|entry| entry.key == "xrayLegacyAlterId")
                 .unwrap()
                 .value,
             serde_json::json!(0)
