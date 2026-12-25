@@ -3910,12 +3910,11 @@ fn collect_xray_dialer_proxy_refs(
                 Some(Value::Object(extra)) => extra.get("downloadSettings"),
                 Some(_) => return false,
             };
-            if let Some(download) = download {
-                if !download.is_null()
-                    && !collect_xray_dialer_proxy_refs(download, depth + 1, refs)
-                {
-                    return false;
-                }
+            if let Some(download) = download
+                && !download.is_null()
+                && !collect_xray_dialer_proxy_refs(download, depth + 1, refs)
+            {
+                return false;
             }
         }
     }
@@ -3935,10 +3934,9 @@ fn validate_xray_outbound_dialer_graph(outbounds: &[&Value]) -> bool {
             .get("tag")
             .and_then(Value::as_str)
             .filter(|tag| !tag.is_empty())
+            && tags.insert(tag.to_owned(), index).is_some()
         {
-            if tags.insert(tag.to_owned(), index).is_some() {
-                return false;
-            }
+            return false;
         }
     }
 
@@ -8021,7 +8019,7 @@ mod xr33_ech_schema_tests {
     #[test]
     fn xray_ech_sockopt_is_built_and_preserved() {
         let parsed = parse_xray(&tls_with_ech(serde_json::json!({
-            "echSockopt": {"mark": 42, "tcpNoDelay": true},
+            "echSockopt": {"mark": 42, "tcpKeepAliveIdle": 30},
             "echConfigList": "example.com+https://1.1.1.1/dns-query"
         })))
         .expect("valid echSockopt");
