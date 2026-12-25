@@ -190,6 +190,25 @@ fn valid_xray_string_array(value: Option<&Value>) -> bool {
     })
 }
 
+fn xray_i32_range(value: &Value) -> Option<(i32, i32)> {
+    if let Some(number) = value.as_i64() {
+        let number = i32::try_from(number).ok()?;
+        return Some((number, number));
+    }
+    let range = value.as_str()?;
+    if let Ok(number) = range.parse::<i32>() {
+        return Some((number, number));
+    }
+    let split = if let Some(stripped) = range.strip_prefix('-') {
+        stripped.find('-').map(|index| index + 1)?
+    } else {
+        range.find('-')?
+    };
+    let left = range[..split].parse::<i32>().ok()?;
+    let right = range[split + 1..].parse::<i32>().ok()?;
+    Some((left.min(right), left.max(right)))
+}
+
 fn valid_xray_xdns_domain(
     domain: &str,
     len_limit: Option<&Value>,
@@ -431,183 +450,6 @@ fn xray_parse_range_string(value: &str) -> Option<(i32, i32)> {
     let from = value[..split].parse::<i32>().ok()?;
     let to = value[split + 1..].parse::<i32>().ok()?;
     Some((from, to))
-}
-
-fn xray_i32_range(value: &Value) -> Option<(i32, i32)> {
-    if let Some(number) = value.as_i64() {
-        let number = i32::try_from(number).ok()?;
-        return Some((number, number));
-    }
-    let range = value.as_str()?;
-    if let Ok(number) = range.parse::<i32>() {
-        return Some((number, number));
-    }
-    let split = if let Some(stripped) = range.strip_prefix('-') {
-        stripped.find('-').map(|index| index + 1)?
-    } else {
-        range.find('-')?
-    };
-    let left = range[..split].parse::<i32>().ok()?;
-    let right = range[split + 1..].parse::<i32>().ok()?;
-    Some((left.min(right), left.max(right)))
-}
-
-fn valid_xray_range(value: Option<&Value>) -> bool {
-    value.is_none_or(|value| xray_i32_range(value).is_some())
-}
-
-fn valid_xray_port_list(value: Option<&Value>) -> bool {
-    value.is_none_or(|value| {
-        if let Some(number) = value.as_u64() {
-            return number <= u32::MAX as u64;
-        }
-        let Some(list) = value.as_str() else {
-            return false;
-        };
-        list.split(',').all(|part| {
-            let part = part.trim();
-            if part.is_empty() {
-                return true;
-            }
-            if let Some(name) = part.strip_prefix("env:") {
-                return !name.is_empty();
-            }
-            let (from, to) = part.split_once('-').unwrap_or((part, part));
-            from.parse::<u16>().is_ok() && to.parse::<u16>().is_ok()
-        })
-    })
-}
-
-fn valid_xray_packet_bytes(value: Option<&Value>, kind: Option<&str>) -> bool {
-    let Some(value) = value else {
-        return true;
-    };
-    let kind = kind.unwrap_or("").to_ascii_lowercase();
-    match kind.as_str() {
-        "" | "array" => {
-            if value.is_null() {
-                true
-            } else if let Some(items) = value.as_array() {
-                items.iter().all(|item| {
-                    item.is_null()
-                        || item.as_u64().is_some_and(|byte| byte <= u8::MAX as u64)
-                })
-            } else if let Some(encoded) = value.as_str() {
-                let clean: String = encoded
-                    .chars()
-                    .filter(|character| *character != '\r' && *character != '\n')
-                    .collect();
-                STANDARD.decode(clean).is_ok()
-            } else {
-                false
-            }
-        },
-        "str" => value.is_null() || value.is_string(),
-        "hex" => value.is_null() || value.as_str().is_some_and(|encoded| {
-            encoded.len() % 2 == 0 && encoded.bytes().all(|byte| byte.is_ascii_hexdigit())
-        }),
-        "base64" => value.is_null() || value.as_str().is_some_and(|encoded| {
-            let clean: String = encoded
-                .chars()
-                .filter(|character| *character != '\r' && *character != '\n')
-                .collect();
-            STANDARD.decode(clean).is_ok()
-        }),
-        _ => false,
-    }
-}
-
-fn xray_parse_range_string(value: &str) -> Option<(i32, i32)> {
-    if let Ok(number) = value.parse::<i32>() {
-        return Some((number, number));
-    }
-    if value.is_empty() {
-        return Some((0, 0));
-    }
-    let split = if let Some(stripped) = value.strip_prefix('-') {
-        stripped.find('-').map(|index| index + 1)?
-    } else {
-        value.find('-')?
-    };
-    let from = value[..split].parse::<i32>().ok()?;
-    let to = value[split + 1..].parse::<i32>().ok()?;
-    Some((from, to))
-}
-
-fn valid_xray_noise_expression(expression: &str) -> bool {
-    let bytes = expression.as_bytes();
-    let mut cursor = 0;
-    let mut segments = 0;
-
-    while cursor < bytes.len() {
-        while cursor < bytes.len() && bytes[cursor].is_ascii_whitespace() {
-            cursor += 1;
-        }
-        if cursor == bytes.len() {
-            break;
-        }
-        if bytes[cursor] != b'<' {
-            return false;
-        }
-        cursor += 1;
-        while cursor < bytes.len() && bytes[cursor].is_ascii_whitespace() {
-            cursor += 1;
-        }
-        let key_start = cursor;
-        while cursor < bytes.len() && bytes[cursor].is_ascii_lowercase() {
-            cursor += 1;
-        }
-        if cursor == key_start {
-            return false;
-        }
-        let key = &expression[key_start..cursor];
-        let had_separator = cursor < bytes.len() && bytes[cursor].is_ascii_whitespace();
-        while cursor < bytes.len() && bytes[cursor].is_ascii_whitespace() {
-            cursor += 1;
-        }
-        let argument_start = cursor;
-        while cursor < bytes.len() && bytes[cursor] != b'>' {
-            cursor += 1;
-        }
-        if cursor == bytes.len() {
-            return false;
-        }
-        let argument = expression[argument_start..cursor].trim_end();
-        if !had_separator && !argument.is_empty() {
-            return false;
-        }
-
-        let valid_segment = match key {
-            "b" => {
-                let compact: String = argument
-                    .chars()
-                    .filter(|character| !character.is_whitespace())
-                    .collect();
-                let compact = compact
-                    .strip_prefix("0x")
-                    .or_else(|| compact.strip_prefix("0X"))
-                    .unwrap_or(&compact);
-                !compact.is_empty()
-                    && compact.len() % 2 == 0
-                    && compact.bytes().all(|byte| byte.is_ascii_hexdigit())
-            }
-            "r" | "rc" | "rd" => {
-                let Some((from, to)) = xray_parse_range_string(argument) else {
-                    return false;
-                };
-                !argument.is_empty() && from >= 0 && to >= from && to <= 65535
-            }
-            "t" | "c" | "n" => argument.is_empty(),
-            _ => false,
-        };
-        if !valid_segment {
-            return false;
-        }
-        segments += 1;
-        cursor += 1;
-    }
-
-    segments > 0
 }
 
 fn valid_xray_custom_transform(value: &Value, depth: usize) -> bool {
