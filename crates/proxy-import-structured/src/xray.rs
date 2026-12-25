@@ -3944,7 +3944,10 @@ fn collect_xray_socket_dialer_proxy_ref(sockopt: &Value, refs: &mut Vec<String>)
     };
     if let Some(target) = sockopt.get("dialerProxy") {
         let Some(target) = target.as_str() else {
-            return false;
+            // The outbound parser owns the socket schema. A malformed
+            // dialerProxy value is not a graph edge and must remain an
+            // outbound-local validation failure.
+            return true;
         };
         if !target.is_empty() {
             refs.push(target.to_owned());
@@ -3955,10 +3958,13 @@ fn collect_xray_socket_dialer_proxy_ref(sockopt: &Value, refs: &mut Vec<String>)
 
 fn collect_xray_dialer_proxy_refs(stream: &Value, depth: usize, refs: &mut Vec<String>) -> bool {
     if depth > 8 {
-        return false;
+        // The recursive StreamConfig parser enforces its own depth limit.
+        return true;
     }
     let Some(object) = stream.as_object() else {
-        return false;
+        // This pass extracts references only; malformed stream settings are
+        // rejected by parse_xray for the individual outbound.
+        return true;
     };
     if let Some(sockopt) = object.get("sockopt")
         && !collect_xray_socket_dialer_proxy_ref(sockopt, refs)
@@ -3979,8 +3985,6 @@ fn collect_xray_dialer_proxy_refs(stream: &Value, depth: usize, refs: &mut Vec<S
             {
                 return false;
             }
-        } else if !tls.is_null() {
-            return false;
         }
     }
 
@@ -3999,16 +4003,16 @@ fn collect_xray_dialer_proxy_refs(stream: &Value, depth: usize, refs: &mut Vec<S
             .or_else(|| object.get("splithttpSettings"))
         {
             let Some(settings) = settings.as_object() else {
-                return settings.is_null();
+                return true;
             };
             // SplitHTTPConfig.Build replaces its settings object with Extra,
             // retaining only the outer host/path/mode. Follow the effective
             // downloadSettings, not an outer value discarded by Extra.
             let download = match settings.get("extra") {
                 None => settings.get("downloadSettings"),
-                Some(Value::Null) => None,
+                None | Some(Value::Null) => settings.get("downloadSettings"),
                 Some(Value::Object(extra)) => extra.get("downloadSettings"),
-                Some(_) => return false,
+                Some(_) => return true,
             };
             if let Some(download) = download
                 && !download.is_null()
