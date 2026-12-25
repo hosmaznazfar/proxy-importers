@@ -1354,7 +1354,7 @@ Freedom/direct outbound settings type-check both `targetStrategy` and `domainStr
 
 Per-outbound parsing validates the common envelope and skips malformed entries individually. The separate profile graph validator checks the outbound-only tag namespace, preserves case-sensitive nonempty tags, permits repeated empty tags, rejects malformed tag types, and does not resolve references against inbound/routing tags. No socket/interface operation or strategy application occurs. This is not complete profile archival.
 
-Implementation/test commits: `9ef2411`, `97ba2ae`, `19c14f4`, `c32cfad`, `c7b2123`, `855239e`, `d1e0a16`, `aeca22d`, `d7438d7`, `0a86b37`, `7a0b310`, `278cacf`, `8e08990`, `0d7df15`, `02fd36b`, `211ea8d`, `7d4e26e`, `88dd402`, `0cd7e8f`, `4452023`, `474d139`. Source-specific skip diagnostics now distinguish removed `proxySettings`, Freedom/direct, WireGuard, MASQUE and DNS outbounds. Local Xray-only, structured all-features, workspace, formatting and warning-denied Clippy verification is pending.
+Implementation/test commits: `9ef2411`, `97ba2ae`, `19c14f4`, `c32cfad`, `c7b2123`, `855239e`, `d1e0a16`, `aeca22d`, `d7438d7`, `0a86b37`, `7a0b310`, `278cacf`, `8e08990`, `0d7df15`, `02fd36b`, `211ea8d`, `7d4e26e`, `88dd402`, `0cd7e8f`, `4452023`, `474d139`, `4d9681e`. Source-specific skip diagnostics now distinguish removed `proxySettings`, Freedom/direct, WireGuard, MASQUE and DNS outbounds. Local Xray-only, structured all-features, workspace, formatting and warning-denied Clippy verification is pending.
 
 
 ## Xray v26.11.9 XR-6.6 call-site audit checkpoint (2026-12-25; maintainer verification pending)
@@ -1362,3 +1362,14 @@ Implementation/test commits: `9ef2411`, `97ba2ae`, `19c14f4`, `c32cfad`, `c7b212
 The call-site review covers standalone Xray parsing, profile parsing before outbound flattening, top-level and nested XHTTP/SplitHTTP `downloadSettings`, TLS ECH `echSockopt`, outbound `mux`, and XDrive mux prerequisites. The graph extractor is now schema-neutral: it extracts edges only from socket objects accepted by the same `valid_xray_sockopt` validator used by parsing, and ignores malformed stream/TLS/socket containers so the affected outbound is skipped locally. `extra: null` correctly leaves outer `downloadSettings` effective; object-valued `extra` replaces the outer settings. The nested parser and graph traversal both enforce recursion bounds.
 
 Duplicate envelope/mux validation was removed, and the same domain-strategy enum helper now serves top-level target strategy and socket/Freedom strategy checks. Preservation remains inert source data only; diagnostics are static and do not include source values. XR-6.6 audit regressions cover malformed schemas, ECH/socket call sites, nested aliases/Extra and special outbound branches. Local verification remains pending.
+
+
+## Xray v26.11.9 XR-6.7 final differential audit (2026-12-25; maintainer verification pending)
+
+The final source pass covers `OutboundDetourConfig.Build`, `FreedomConfig.Build`, `SocketConfig.Build`, `MuxConfig.Build`, `JSONConfigLoader.LoadWithID`, `outbound.Manager`, `DialSystem` and `Handler.SetOutboundGateway` at pinned Xray commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9`.
+
+Confirmed semantics: protocol IDs are lowercased; `sendThrough` accepts IP/special-token values without CIDR and preserves the source's permissive slash/CIDR split; `dialerProxy` takes precedence over send-through gateway application; top-level `targetStrategy` wins Freedom migration, otherwise the built Freedom strategy (settings `targetStrategy` if nonempty, else `domainStrategy`) is migrated to and overwrites `sockopt.domainStrategy`. The outbound manager rejects duplicate nonempty tags, stores empty tags as untagged handlers, and resolves exact tag names. Missing `dialerProxy` handlers fail at runtime; importer validation rejects missing tags earlier, and cycle rejection remains importer safety policy.
+
+Intentional differences are documented: unknown fields and explicit nulls are stricter in the importer than Go JSON decoding; `proxySettings` is rejected even when explicitly null; malformed outbound envelopes are skipped locally; unsupported special-purpose outbounds are not materialized; full source-profile archival and runtime activation are not claimed. Source-specific metadata remains inert.
+
+XR-6.5–XR-6.7 implementation and source audits are complete. Maintainer-local formatting, Xray-only tests, structured all-features tests, full workspace tests and warning-denied Clippy remain pending.
