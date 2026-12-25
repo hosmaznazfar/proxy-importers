@@ -3252,6 +3252,68 @@ mod finalmask_schema_tests {
     }
 
     #[test]
+    fn xray_outbound_server_and_user_cardinality_matches_builders() {
+        let vless = serde_json::json!({
+            "protocol": "vless",
+            "settings": {
+                "vnext": [{
+                    "address": "cardinality.fixture.invalid",
+                    "port": 443,
+                    "users": [{
+                        "id": "00000000-0000-4000-8000-000000000001",
+                        "encryption": "none"
+                    }]
+                }]
+            }
+        });
+        assert!(parse_xray(&vless).is_some());
+        let mut multiple_vnext = vless.clone();
+        let second_vnext = multiple_vnext["settings"]["vnext"][0].clone();
+        multiple_vnext["settings"]["vnext"]
+            .as_array_mut()
+            .unwrap()
+            .push(second_vnext);
+        assert!(parse_xray(&multiple_vnext).is_none());
+
+        let mut multiple_vless_users = vless.clone();
+        let second_user = multiple_vless_users["settings"]["vnext"][0]["users"][0].clone();
+        multiple_vless_users["settings"]["vnext"][0]["users"]
+            .as_array_mut()
+            .unwrap()
+            .push(second_user);
+        assert!(parse_xray(&multiple_vless_users).is_none());
+
+        let mut missing_vless_user = vless;
+        missing_vless_user["settings"]["vnext"][0]["users"] = serde_json::json!([]);
+        assert!(parse_xray(&missing_vless_user).is_none());
+
+        let socks = serde_json::json!({
+            "protocol": "socks",
+            "settings": {
+                "servers": [{
+                    "address": "socks-cardinality.fixture.invalid",
+                    "port": 1080,
+                    "users": []
+                }]
+            }
+        });
+        assert!(parse_xray(&socks).is_some());
+        let mut multiple_socks_users = socks.clone();
+        multiple_socks_users["settings"]["servers"][0]["users"] = serde_json::json!([
+            {"user": "one", "pass": "one"},
+            {"user": "two", "pass": "two"}
+        ]);
+        assert!(parse_xray(&multiple_socks_users).is_none());
+        let mut multiple_socks_servers = socks;
+        let second_server = multiple_socks_servers["settings"]["servers"][0].clone();
+        multiple_socks_servers["settings"]["servers"]
+            .as_array_mut()
+            .unwrap()
+            .push(second_server);
+        assert!(parse_xray(&multiple_socks_servers).is_none());
+    }
+
+    #[test]
     fn xray_outbound_tag_must_match_native_string_field() {
         let source = serde_json::json!({
             "protocol": "vless",
