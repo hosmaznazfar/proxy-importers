@@ -1947,6 +1947,107 @@ fn valid_xray_masque_settings(settings: &Value) -> bool {
     true
 }
 
+fn xray_s3_name_valid(name: &str) -> bool {
+    name.chars().all(|character| !character.is_control() && character != '\\')
+        && name.split('/').all(|part| !part.is_empty() && part != "." && part != "..")
+}
+fn valid_xray_s3_settings(settings: &Value, remote_folder: &str, secrets: &[String]) -> bool {
+    let Some(s3) = settings.as_object() else { return false; };
+    if !has_only_keys(s3.get("unused").unwrap_or(&Value::Null), &[]) { /* no-op: keep object shape below */ }
+    if !has_only_keys(settings, &["endpoint", "region", "bucket", "pathStyle"])
+        || ["endpoint", "region", "bucket"].iter().any(|key| !optional_string(s3.get(*key)))
+        || s3.get("pathStyle").is_some_and(|value| !value.is_null() && !value.is_boolean()) {
+        return false;
+    }
+    let endpoint = s3.get("endpoint").and_then(Value::as_str).unwrap_or("");
+    let Ok(url) = url::Url::parse(endpoint) else { return false; };
+    if !matches!(url.scheme(), "http" | "https") || url.host_str().is_none()
+        || !url.username().is_empty() || url.password().is_some()
+        || url.query().is_some() || url.fragment().is_some() {
+        return false;
+    }
+    let region = s3.get("region").and_then(Value::as_str).unwrap_or("");
+    if !xray_header_value_valid(region) || region.contains(['/', ',', ' ', '\t']) {
+        return false;
+    }
+    let bucket = s3.get("bucket").and_then(Value::as_str).unwrap_or("");
+    if !xray_s3_name_valid(bucket) || bucket.contains('/') {
+        return false;
+    }
+    let path_style = s3.get("pathStyle").and_then(Value::as_bool).unwrap_or(true);
+    if !path_style {
+        if endpoint_host_is_ip(&url) || bucket.bytes().any(|byte| {
+            !(byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'-' | b'.'))
+        }) || bucket.contains("..") || bucket.starts_with('.') || bucket.ends_with('.') {
+            return false;
+        }
+    }
+    let prefix = remote_folder.strip_suffix('/').unwrap_or(remote_folder);
+    if !xray_s3_name_valid(prefix) || prefix.starts_with('/') {
+        return false;
+    }
+    if !(2..=3).contains(&secrets.len()) || secrets[0].is_empty() || secrets[1].is_empty()
+        || secrets.iter().any(|secret| !xray_header_value_valid(secret))
+        || secrets[0].contains(['/', ' ', ',', '\t']) {
+        return false;
+    }
+    true
+}
+fn endpoint_host_is_ip(url: &url::Url) -> bool {
+    url.host_str().is_some_and(|host| host.parse::<std::net::IpAddr>().is_ok())
+}
+fn valid_xray_xdrive_settings(settings: &Value) -> bool {
+    let Some(object) = settings.as_object() else { return false; };
+    let string_fields = ["remoteFolder", "service"];
+    let uint32_fields = [
+        "segmentBytes", "flushIntervalMs", "pollIntervalMs", "maxPollIntervalMs",
+        "sessionTtlSeconds", "concurrency", "eagerWindowMs", "holeTimeoutMs",
+    ];
+    if !has_only_keys(settings, &[
+        "remoteFolder", "service", "secrets", "segmentBytes", "flushIntervalMs",
+        "pollIntervalMs", "maxPollIntervalMs", "sessionTtlSeconds", "concurrency",
+        "eagerWindowMs", "holeTimeoutMs", "template", "s3", "xmux",
+    ]) || string_fields.iter().any(|key| !optional_string(object.get(*key)))
+        || uint32_fields.iter().any(|key| object.get(*key).is_some_and(|value| {
+            !value.is_null() && value.as_u64().is_none_or(|number| number > u32::MAX as u64)
+        })) {
+        return false;
+    }
+    let secrets = match object.get("secrets") {
+        None | Some(Value::Null) => Vec::new(),
+        Some(Value::Array(values)) => {
+            if values.iter().any(|value| !value.is_null() && !value.is_string()) { return false; }
+            values.iter().map(|value| value.as_str().unwrap_or("").to_owned()).collect()
+        }
+        Some(_) => return false,
+    };
+    if let Some(s3) = object.get("s3").filter(|value| !value.is_null()) {
+        if !has_only_keys(s3, &["endpoint", "region", "bucket", "pathStyle"])
+            || ["endpoint", "region", "bucket"].iter().any(|key| !optional_string(s3.get(*key)))
+            || s3.get("pathStyle").is_some_and(|value| !value.is_null() && !value.is_boolean()) {
+            return false;
+        }
+    } else if object.get("s3").is_some_and(|value| !value.is_null()) {
+        return false;
+    }
+    if !valid_xray_xmux_settings(object.get("xmux").unwrap_or(&Value::Null)) {
+        return false;
+    }
+    let service = object.get("service").and_then(Value::as_str).unwrap_or("");
+    match service {
+        "local" => {}
+        "google-drive" | "Google Drive" if secrets.len() == 3 => {}
+        "template" if object.contains_key("template") => {}
+        "s3" => {
+            let Some(s3) = object.get("s3").filter(|value| !value.is_null()) else { return false; };
+            let remote_folder = object.get("remoteFolder").and_then(Value::as_str).unwrap_or("");
+            if !valid_xray_s3_settings(s3, remote_folder, &secrets) { return false; }
+        }
+        _ => return false,
+    }
+    true
+}
+
 fn valid_xray_xhttp_settings(settings: &Value) -> bool {
     fn valid_fields(settings: &Value, allow_unknown_fields: bool) -> bool {
         let Some(object) = settings.as_object() else {
@@ -2816,10 +2917,9 @@ fn parse_xray_stream_settings_inner(
         }
         "xdrive" => {
             if let Some(settings) = object.get("xdriveSettings") {
-                if !settings.is_object() {
+                if !valid_xray_xdrive_settings(settings) {
                     return None;
                 }
-                // Field-level XDrive validation is deliberately completed in XR-5.
                 push_option(&mut entries, "xrayXdriveSettings", settings);
             }
         }
