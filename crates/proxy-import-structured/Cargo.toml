@@ -15,7 +15,7 @@ description = "Structured sing-box, Xray and SIP008 JSON importers"
 default = ["sing-box", "xray", "sip008"]
 # `sing-box` is the backwards-compatible stable 1.14 schema facade.
 sing-box = ["sing-box-core", "sing-box-1-14"]
-sing-box-core = []
+sing-box-core = ["dep:url"]
 sing-box-1-14 = ["sing-box-core"]
 sing-box-1-15 = ["sing-box-core"]
 xray = []
@@ -27,4 +27,4 @@ proxy-import-api.workspace = true
 proxy-import-report.workspace = true
 serde_json.workspace = true
 base64.workspace = true
-url.workspace = true
+url = { workspace = true, optional = true }
