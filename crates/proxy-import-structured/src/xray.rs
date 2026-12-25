@@ -1270,12 +1270,19 @@ fn valid_xray_finalmask_settings(kind: &str, settings: &Value, tcp: bool) -> boo
                             let Some((host, prefix)) = ip.split_once('/') else {
                                 return false;
                             };
-                            host.parse::<std::net::IpAddr>()
-                                .ok()
-                                .zip(prefix.parse::<u8>().ok())
-                                .is_some_and(|(addr, prefix)| {
-                                    prefix <= if addr.is_ipv4() { 32 } else { 128 }
-                                })
+                            let valid_prefix = !prefix.is_empty()
+                                && (prefix.len() == 1
+                                    || prefix.as_bytes()[0].is_ascii_digit()
+                                        && prefix.as_bytes()[0] != b'0')
+                                && prefix.bytes().all(|byte| byte.is_ascii_digit());
+                            valid_prefix
+                                && host
+                                    .parse::<std::net::IpAddr>()
+                                    .ok()
+                                    .zip(prefix.parse::<u8>().ok())
+                                    .is_some_and(|(addr, prefix)| {
+                                        prefix <= if addr.is_ipv4() { 32 } else { 128 }
+                                    })
                         })
                     })
                 })
@@ -6907,6 +6914,33 @@ mod xr46_finalmask_netip_zone_tests {
                 "settings": {
                     "mode": "intervalLocal",
                     "remoteIPs": ["fe80::1%eth0"]
+                }
+            }]
+        })));
+        assert!(valid_xray_finalmask(&serde_json::json!({
+            "udp": [{
+                "type": "udphop",
+                "settings": {
+                    "mode": "intervalLocal",
+                    "remoteIPs": ["192.0.2.1/24"]
+                }
+            }]
+        })));
+        assert!(!valid_xray_finalmask(&serde_json::json!({
+            "udp": [{
+                "type": "udphop",
+                "settings": {
+                    "mode": "intervalLocal",
+                    "remoteIPs": ["192.0.2.1/024"]
+                }
+            }]
+        })));
+        assert!(!valid_xray_finalmask(&serde_json::json!({
+            "udp": [{
+                "type": "udphop",
+                "settings": {
+                    "mode": "intervalLocal",
+                    "remoteIPs": ["192.0.2.1/+24"]
                 }
             }]
         })));
