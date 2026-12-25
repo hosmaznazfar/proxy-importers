@@ -4060,13 +4060,13 @@ Code and tests landed in `f05f3dcb44bf77352d37d817a33909a4d2b8fc23` (superseding
 
 ### XR-3 implementation checkpoint — TLS, REALITY and ECH (2026-12-25)
 
-**Status:** IN PROGRESS — XR-3.1 implemented in `dd900daae7c798f2d321e123709e919b0f7df8cb` and agent-verified on Rust 1.100.1; XR-3.2–XR-3.5 active. Formal XR-3 closure will follow maintainer-local verification.
+**Status:** IN PROGRESS — XR-3.1 implemented in `dd900daae7c798f2d321e123709e919b0f7df8cb` and XR-3.2 implemented in `bdf48b8459e0e4768d9d8eb34b173cf818d1d440` (both agent-verified on Rust 1.100.1); XR-3.3–XR-3.5 active. Formal XR-3 closure will follow maintainer-local verification.
 
 **Pinned source:** XTLS/Xray-core `v26.11.9` (peeled `676eaf66f8f05d4d558ee7a74b4736623d3feeb9`): `infra/conf/transport_security.go` (`TLSConfig`, `TLSCertConfig`, `REALITYConfig`), `transport/internet/tls/config.go` (`GetTLSConfig`, `ParseCurveName`, `IsFromMitm`, pin/certificate handling), `transport/internet/tls/tls.go` (`GetFingerprint` and `PresetFingerprints`/`ModernFingerprints`/`OtherFingerprints` plus `init()` random preset population), `transport/internet/tls/ech.go` (`ApplyECH`, `ConvertToGoECHKeys`, DNS query schemes), `infra/conf/transport_internet.go` (`StreamConfig.Build`), and `infra/conf/xray.go` (`validateOutboundTransportSecurity`, `requiresTransportSecurity`).
 
 **XR-3 checklist:**
 1. **XR-3.1 TLS schema, fingerprint registry, ALPN and certificate sources:** implemented in `dd900daae7c798f2d321e123709e919b0f7df8cb` (agent-verified). Reconciles `TLSConfig`/`TLSCertConfig` field types and builder checks, deduplicates the stream `tlsSettings` validation so `valid_xray_tls_config` is the single schema validator (also shared by FinalMask XDNS `tlsConfig` and Realm `tlsConfig`, which upstream also build via `TLSConfig.Build`), and normalizes emitted `fp` to lowercase like `strings.ToLower(c.Fingerprint)`.
-2. **XR-3.2 REALITY client fields, aliases and defaults:** pending.
+2. **XR-3.2 REALITY client fields, aliases and defaults:** implemented in `bdf48b8459e0e4768d9d8eb34b173cf818d1d440` (agent-verified).
 3. **XR-3.3 ECH key/config/resolver forms and ECH socket settings:** pending.
 4. **XR-3.4 Outbound security/method compatibility:** pending — covers `StreamConfig.Build` security transport pairings plus `OutboundDetourConfig.Build` `validateOutboundTransportSecurity`.
 5. **XR-3.5 Sensitive path/material boundaries, differential matrix and closure-readiness audit:** pending.
@@ -4080,3 +4080,19 @@ Code and tests landed in `f05f3dcb44bf77352d37d817a33909a4d2b8fc23` (superseding
 - **Build vs runtime boundary:** `minVersion`/`maxVersion` strings, `cipherSuites` (colon-separated, unknown names skipped in `GetTLSConfig`), and curve names are accepted as strings by upstream `Build`; file existence and X.509 parsing of `certificateFile`/`certificate` are runtime/file-loading behaviors that the importer never executes on the host.
 
 Agent-run verification on Rust 1.100.1 for `dd900daae7c798f2d321e123709e919b0f7df8cb`: Xray-only tests (62 passed), structured all-features lib tests (190 passed), workspace `--all-targets --all-features` tests, `cargo fmt --all -- --check`, warning-denied workspace Clippy, and isolated no-default/`sing-box-1-14`/`sing-box-1-15` checks all passed. Maintainer-local verification deferred to XR-3 closure.
+
+
+### XR-3.2 REALITY client field and builder audit (`bdf48b8459e0e4768d9d8eb34b173cf818d1d440`)
+
+Audited `REALITYConfig.Build` client branch (`infra/conf/transport_security.go`) and `UClient` (`transport/internet/reality/reality.go`) against v26.11.9. Code and tests in `bdf48b8459e0e4768d9d8eb34b173cf818d1d440`.
+
+- **`fingerprint` default and rejection set:** upstream `REALITYConfig.Build` lowercases `fingerprint`, explicitly rejects `"unsafe"` and `"hellogolang"`, and then checks `tls.GetFingerprint(config.Fingerprint) == nil`. Because `GetFingerprint("")` returns `HelloChrome_Auto`, omitted and empty `fingerprint` are **accepted** by upstream REALITY (the previous Rust validator rejected both, and wrongly accepted `"hellogolang"` while rejecting `"random"`/`"randomized"`/`"randomizednoalpn"`). Fixed via the shared exact registry validator from XR-3.1; non-empty emitted `fp` is lowercased and omitted/empty `fp` is not emitted.
+- **`password` / `publicKey`:** upstream requires a non-empty 32-byte `base64.RawURLEncoding` public key; a non-empty `password` overrides `publicKey`. The strict importer policy rejecting conflicting non-empty `password` and `publicKey` values is retained (recorded for XR-8), while identical spellings or an empty `password` falling back to `publicKey` are accepted. Decoding now strips `\r`/`\n` before `URL_SAFE_NO_PAD` decode to match Go's `base64` newline handling.
+- **`shortId`:** `<= 16` ASCII hex characters with even length (`hex.Decode` compatibility), including empty `""` (`Build` produces an 8-zero-byte slice). Unchanged and covered by boundary tests.
+- **`spiderX`:** upstream defaults `""` to `"/"` and rejects non-empty values whose first byte is not `'/'`. Upstream's `SpiderY` query parameters (`p`, `c`, `t`, `i`, `r`) use best-effort `ParseInt` (`_` error) and never reject at `Build` time; type and leading-slash checks match.
+- **`mldsa65Verify`:** when non-empty, must be `base64.RawURLEncoding` decoding to exactly 1952 bytes (ML-DSA-65 public key). Verified unchanged with newline-tolerant decoding.
+- **Client `show` and `masterKeyLog` fields:** both are declared on upstream `REALITYConfig` and used client-side (`config.Show = c.Show` drives `UClient` debug output; `MasterKeyLog` is passed to `KeyLogWriterFromConfig` in `UClient`). They were previously rejected by the REALITY allowlist while `show` was misplaced in `tlsSettings`. Both are now accepted with `bool`/`string` types and preserved under source-specific `xrayRealitySettings` metadata; the importer never writes key-log files or emits debug output. `lib.rs` negative REALITY fixtures were strengthened to isolate each invalid field instead of relying on an invalid `"password":"key"` placeholder.
+- **Client-only boundary (deliberate strict policy):** server-only `REALITYConfig` fields (`dest`, `target`, `type`, `xver`, `serverNames`, `privateKey`, `minClientVer`, `maxClientVer`, `maxTimeDiff`, `shortIds`, `mldsa65Seed`, `limitFallbackUpload`, `limitFallbackDownload`) remain rejected on client outbounds even when upstream's dual-use builder would take its server branch (`Dest != nil`). Explicit `null` on scalar fields also remains rejected by importer policy.
+- **Transport pairing:** REALITY remains limited to RAW/TCP, XHTTP/SplitHTTP, and gRPC (case-insensitive, `method` precedence from XR-2.5) with `realitySettings` required and `tlsSettings` rejected; covered by an expanded transport matrix regression.
+
+Agent-run verification on Rust 1.100.1: Xray-only tests (65 passed), structured all-features lib tests (193 passed), workspace `--all-targets --all-features` tests, `cargo fmt --all -- --check`, warning-denied workspace Clippy, and isolated `sing-box-1-14`/`sing-box-1-15` checks all passed. Maintainer-local verification deferred to XR-3 closure.
