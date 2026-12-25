@@ -1193,7 +1193,7 @@ XR-2 now recognizes `splithttp`/SplitHTTP, MASQUE and XDrive transport methods a
 
 - **Outbound registry:** current parser admission is limited to VLESS, VMess, Trojan, Shadowsocks, SOCKS, HTTP, Hysteria and MASQUE client nodes. Shared aliases `hysteria2`, `hy2`, and `socks5` are rejected for Xray. Direct/freedom, block/blackhole, loopback, DNS and device-level WireGuard are not flattened into ProxyNode.
 - **Protocol-specific schemas:** separate allowlists and server/user cardinality checks are implemented for the six VLESS/VMess/Trojan/Shadowsocks/SOCKS/HTTP families. VLESS encryption/Flow and ID parsing, VMess experiments, level widths, HTTP headers and source metadata retention have new regressions.
-- **Legacy mux:** JSON field types and signed-int16 concurrency widths are validated; `xudpProxyUDP443` is type-checked as a string but its `reject|allow|skip` enum/default behavior is not yet mirrored; the v26.11.9 outbound builder does invoke `MuxConfig.Build()`. The source object is retained as `xrayLegacyMux`; complete mux and XDrive mux parity is deferred to XR-6.
+- **Outbound mux (XR-6.2 implementation; local verification pending):** `enabled`, signed-int16 `concurrency`/`xudpConcurrency`, and the case-sensitive `xudpProxyUDP443` values `""|reject|allow|skip` now mirror `MuxConfig.Build()`; empty/absent policy is preserved without materializing the runtime default `reject`. The source object remains `xrayLegacyMux`. `OutboundDetourConfig.Build()` does invoke `MuxSettings.Build()`; the earlier claim that this enum was ignored is superseded.
 - **Verification:** maintainer-local focused Xray-only/all-feature tests, embedded NapsternetV tests, workspace tests, formatting and warning-denied Clippy passed; XR-1 is complete.
 
 
@@ -1259,3 +1259,14 @@ XR-5.1–XR-5.3 are maintainer-verified after the maintainer reported Xray-only 
 
 
 **XR-5 closure (2026-12-25):** XR-5.1–XR-5.7 are formally closed and maintainer-verified. The maintainer reports 111 Xray-only tests, 239 structured all-features tests, the full workspace all-target/all-feature suite, formatting, and warning-denied workspace Clippy all passed. Final Clippy corrections: `190fcd7e8153b8a53e9472d47c48fa31c13654bf` and `bc26cc534b9fbf4a7b853c2a3563adc3873a7d29`. This is importer/schema verification, not runtime adapter or native Xray validation; XR-6 and XR-7 remain separate.
+
+## Xray v26.11.9 XR-6.1–XR-6.4 implementation matrix (2026-12-25; maintainer verification pending)
+
+| Area | Implementation state | Coverage and boundary |
+|---|---|---|
+| XR-6.1 `streamSettings.sockopt` | Implemented; local verification pending | Closed source-struct allowlist; signed int32, TCP Fast Open bool/number, strategy strings, Happy Eyeballs uint64/uint32, customSockopt string members, trustedXForwardedFor and remaining field types. Top-level and nested XHTTP downloadSettings covered. No options are applied. |
+| XR-6.2 outbound `mux` | Implemented; local verification pending | `enabled`, signed int16 concurrency values, exact case-sensitive UDP/443 enum/default behavior; source object preserved. Kept distinct from transport `xmux`. |
+| XR-6.3 XDrive outbound prerequisites | Implemented; local verification pending | VLESS-only, valid non-`none` encryption, empty Flow, zero TestPre, enabled mux/nonnegative concurrency/no `skip`; simplified Reverse account exception retained; nested downloadSettings excluded from outbound-only checks. |
+| XR-6.4 `dialerProxy` graph | Implemented; local verification pending | Resolves forward and backward references by outbound tag; rejects missing targets, duplicate nonempty tags, self-reference and cycles; follows effective nested XHTTP downloadSettings after Extra replacement. Empty tags remain untagged. Cycle rejection is an explicit importer safety policy, not a native Xray validation result. |
+
+The implementation is committed in `8ddbea9`, `865bdfc`, `b49c720`, `dca2fd0`, `2d3f7a7`, `7b21251`, `1f1950f`, `516b0e8`, `b047ff1`, `67b48ef`, and `5582719`. These are code/source-review checkpoints only. Maintainer-local Xray-only tests, structured all-features tests, full workspace tests, formatting and warning-denied Clippy are pending. XR-6.5 outbound envelope/migration behavior, XR-6.6 call-site audit and XR-6.7 final differential closure remain pending.
