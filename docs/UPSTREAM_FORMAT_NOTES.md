@@ -1852,7 +1852,7 @@ Exact-tag outbound registry and builder review used:
 - [`infra/conf/socks.go`](https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/socks.go) and [`infra/conf/http.go`](https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/http.go): one server; at most one optional user; HTTP supports a `map[string]string` headers field.
 - [`infra/conf/hysteria.go`](https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/hysteria.go): client requires version 2, address and port.
 - [`infra/conf/masque.go`](https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/masque.go): client requires address/port and validates every `remoteDNS` entry as an IP literal.
-- [`infra/conf/xray.go`](https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/xray.go): legacy outbound `mux` is warned as ignored; `MuxConfig` uses signed int16 concurrency values and `reject`/`allow`/`skip`.
+- [`infra/conf/xray.go`](https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/xray.go): legacy outbound `mux` is warned as ignored; `MuxConfig` uses signed int16 concurrency values and its separate `Build` method recognizes `reject`/`allow`/`skip`; however, the outbound-detour path only logs that legacy `mux` is ignored and does not invoke that method, so this parser validates only JSON types and int16 widths.
 
 The parser now enforces the registry boundary, per-protocol allowlists, source integer widths, user cardinality, VLESS ID/Flow/Encryption constraints, HTTP headers and the legacy mux shape. Legacy mux is retained as `xrayLegacyMux` rather than represented as active generic mux support. The shared protocol mapper remains unchanged for other source formats; Xray applies its own narrower registry filter.
 
