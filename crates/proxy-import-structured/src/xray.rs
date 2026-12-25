@@ -1941,11 +1941,11 @@ fn valid_xray_xhttp_settings(settings: &Value) -> bool {
     // present, it replaces the config and only Host/Path/Mode are copied back.
     let mut effective = match object.get("extra") {
         Some(Value::Object(extra)) => extra.clone(),
-        Some(Value::Null) => object.clone(),
+        Some(Value::Null) => serde_json::Map::new(),
         None => object.clone(),
         Some(_) => return false,
     };
-    if object.get("extra").is_some_and(Value::is_object) {
+    if object.contains_key("extra") {
         for key in ["host", "path", "mode"] {
             let value = object.get(key).and_then(Value::as_str).unwrap_or("");
             effective.insert(key.to_owned(), Value::String(value.to_owned()));
