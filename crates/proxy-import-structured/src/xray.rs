@@ -4830,7 +4830,9 @@ mod xr54_masque_schema_tests {
             serde_json::json!({"path": "/connect-udp/{target}/{ipproto}"}),
             serde_json::json!({"path": "/.well-known/masque/udp{?target,ipproto}"}),
             serde_json::json!({"headers": {"X-Test": "safe\\tvalue"}}),
+            serde_json::json!({"headers": {"X-Test": null}}),
             serde_json::json!({"xmux": {"maxConnections": "1-2"}}),
+            serde_json::json!({"xmux": {"maxConnections": null, "hKeepAlivePeriod": null}}),
             serde_json::json!({"xmux": {"hKeepAlivePeriod": -1}}),
         ] {
             assert!(parse_xray(&masque(settings.clone())).is_some(), "{settings}");
@@ -5046,6 +5048,10 @@ mod xr55_xdrive_schema_tests {
         assert!(parse_xray(&xdrive(serde_json::json!({
             "service": "local",
             "xmux": {"maxConnections": "1-2", "hKeepAlivePeriod": -1}
+        }))).is_some());
+        assert!(parse_xray(&xdrive(serde_json::json!({
+            "service": "local",
+            "xmux": {"maxConnections": null, "hKeepAlivePeriod": null}
         }))).is_some());
         assert!(parse_xray(&xdrive(serde_json::json!({
             "service": "local",
