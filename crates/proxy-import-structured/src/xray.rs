@@ -1491,10 +1491,10 @@ fn parse_xray_stream_settings(
     {
         return None;
     }
-    if network == "masque" && protocol != Protocol::Masque {
+    if network == "masque" && p != Protocol::Masque {
         return None;
     }
-    if network == "xdrive" && protocol != Protocol::Vless {
+    if network == "xdrive" && p != Protocol::Vless {
         return None;
     }
     if network != "hysteria" && object.contains_key("hysteriaSettings") {
@@ -2479,9 +2479,7 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
     let p = proto(&protocol)?;
     let settings = v.get("settings")?;
     if p == Protocol::Masque {
-        if v.get("streamSettings").is_some()
-            || !has_only_keys(settings, &["address", "port", "remoteDNS"])
-        {
+        if !has_only_keys(settings, &["address", "port", "remoteDNS"]) {
             return None;
         }
         let server = settings.get("address")?.as_str()?.to_owned();
@@ -2500,7 +2498,8 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
         }) {
             return None;
         }
-        let mut entries = Vec::new();
+        let stream = v.get("streamSettings")?;
+        let mut entries = parse_xray_stream_settings(Some(stream), p)?;
         if let Some(remote_dns) = remote_dns {
             push_option(&mut entries, "xrayRemoteDNS", remote_dns);
         }
