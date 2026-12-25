@@ -2124,7 +2124,7 @@ Pinned tag/commit: XTLS/Xray-core `v26.11.9`, `676eaf66f8f05d4d558ee7a74b4736623
 - Unknown tproxy strings map to Off; therefore importer validation intentionally checks string type but does not impose an enum that the upstream builder does not enforce.
 - Domain strategy and address/port strategy are case-insensitive exact enum switches. HappyEyeballs defaults are prioritizeIPv6=false, interleave=1, tryDelayMs=0 and maxConcurrentTry=4; fields are bool, uint32 and uint64. customSockopt fields are all strings; Build copies them without parsing level/opt/value into numbers.
 - `acceptProxyProtocol` is part of the JSON struct and Build copies it, so it remains accepted by the importer even though its practical semantics are listener-side. `receive_original_dest_address` exists in the protobuf but is not a field of this JSON config struct and is not accepted.
-- The importer adds a closed top-level allowlist and stricter explicit-null/unknown-field policy; it preserves the complete source object and never applies socket operations. The existing recursive StreamConfig path validates sockopt in XHTTP downloadSettings too.
+- The same JSON `SocketConfig` is also embedded as TLS `echSockopt`; `TLSConfig.Build()` invokes `ECHSocketSettings.Build()`, so the importer applies the same closed schema there. The importer adds a closed top-level allowlist and stricter explicit-null/unknown-field policy; it preserves the complete source object and never applies socket operations. The existing recursive StreamConfig path validates sockopt in XHTTP downloadSettings too.
 
 ### Outbound mux and XDrive — `infra/conf/xray.go`, `app/proxyman/outbound/handler.go`
 
