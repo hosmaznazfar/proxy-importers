@@ -12378,10 +12378,7 @@ fn valid_singbox_http_client_options(value: Option<&Value>, version: SingBoxVers
             .is_some_and(|tag| !optional_string(Some(tag)))
         || !valid_singbox_tls_enum(value.get("engine"), &["", "go", "apple"])
         || value.get("version").is_some_and(|field_version| {
-            !field_version.is_null()
-                && (!matches!(field_version.as_i64(), Some(0..=3))
-                    || (field_version.as_i64() == Some(3)
-                        && version == SingBoxVersion::V1_14_10))
+            !field_version.is_null() && !matches!(field_version.as_i64(), Some(0..=3))
         })
         || !optional_bool(value.get("disable_version_fallback"))
         || !valid_singbox_headers(value.get("headers"))
@@ -19152,7 +19149,7 @@ mod singbox_tls_schema_tests {
                 "disable_path_mtu_discovery":true
             }
         });
-        assert!(!valid_singbox_rule_set(&remote_http3_client_day_durations, v14));
+        assert!(valid_singbox_rule_set(&remote_http3_client_day_durations, v14));
         assert!(valid_singbox_rule_set(&remote_http3_client_day_durations, v15));
         assert!(!valid_singbox_rule_set(
             &serde_json::json!({
@@ -19192,11 +19189,22 @@ mod singbox_tls_schema_tests {
         });
         assert!(!valid_singbox_rule_set(&beta_rotation_day, v14));
         assert!(valid_singbox_rule_set(&beta_rotation_day, v15));
+        let apple_rotation_zero = serde_json::json!({
+            "type":"remote","tag":"remote-apple-rotation-zero",
+            "url":"https://rules.example/rules.json",
+            "http_client":{"engine":"apple","connection_rotation_interval":"0s"}
+        });
+        assert!(valid_singbox_rule_set(&apple_rotation_zero, v15));
+        let apple_rotation_nonzero = serde_json::json!({
+            "type":"remote","tag":"remote-apple-rotation-nonzero",
+            "url":"https://rules.example/rules.json",
+            "http_client":{"engine":"apple","connection_rotation_interval":"1s"}
+        });
+        assert!(!valid_singbox_rule_set(&apple_rotation_nonzero, v15));
         for apple_http_client in [
             serde_json::json!({"engine":"apple","version":2}),
             serde_json::json!({"engine":"apple","version":0,"disable_version_fallback":false}),
-            serde_json::json!({"engine":"apple","idle_timeout":"0s","max_concurrent_streams":0}),
-            serde_json::json!({"engine":"apple","connection_rotation_interval":"0s"})
+            serde_json::json!({"engine":"apple","idle_timeout":"0s","max_concurrent_streams":0})
         ] {
             assert!(valid_singbox_rule_set(
                 &serde_json::json!({
