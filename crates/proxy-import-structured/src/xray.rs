@@ -1885,9 +1885,12 @@ fn xray_ip_prefix_family(value: &str) -> Option<bool> {
         None => (value, None),
     };
     let parsed = address.parse::<IpAddr>().ok()?;
-    if let Some(prefix) = prefix
-        && prefix.parse::<u8>().ok()? > if parsed.is_ipv4() { 32 } else { 128 } {
-        return None;
+    if let Some(prefix) = prefix {
+        let prefix = prefix.parse::<u8>().ok()?;
+        let maximum = if parsed.is_ipv4() { 32 } else { 128 };
+        if prefix > maximum {
+            return None;
+        }
     }
     Some(matches!(parsed, IpAddr::V4(Ipv4Addr { .. })))
 }
@@ -4769,7 +4772,7 @@ mod xr55_xdrive_schema_tests {
             invalid["s3"]["endpoint"] = serde_json::json!(endpoint);
             assert!(parse_xray(&xdrive(invalid)).is_none(), "{endpoint}");
         }
-        for region in ["bad/region", "bad,region", "bad region", "bad\\tregion", "bad\\rregion"] {
+        for region in ["bad/region", "bad,region", "bad region", "bad\tregion", "bad\rregion"] {
             let mut invalid = valid_s3();
             invalid["s3"]["region"] = serde_json::json!(region);
             assert!(parse_xray(&xdrive(invalid)).is_none(), "{region:?}");
