@@ -11,6 +11,29 @@ use super::common::{
     optional_string_or_array, proto, push_option, push_string_option,
 };
 
+fn valid_xray_mux(value: &Value) -> bool {
+    let Some(object) = value.as_object() else {
+        return false;
+    };
+    let valid_i16 = |key: &str| {
+        object.get(key).is_none_or(|value| {
+            value
+                .as_i64()
+                .is_some_and(|number| i16::try_from(number).is_ok())
+        })
+    };
+    has_only_keys(
+        value,
+        &["enabled", "concurrency", "xudpConcurrency", "xudpProxyUDP443"],
+    ) && optional_bool(object.get("enabled"))
+        && valid_i16("concurrency")
+        && valid_i16("xudpConcurrency")
+        && object
+            .get("xudpProxyUDP443")
+            .and_then(Value::as_str)
+            .is_none_or(|policy| matches!(policy, "" | "reject" | "allow" | "skip"))
+}
+
 fn valid_xray_sockopt(value: &Value) -> bool {
     let Some(object) = value.as_object() else {
         return false;
@@ -3786,31 +3809,10 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
         return None;
     }
     let mux = v.get("mux").filter(|value| !value.is_null());
-    if let Some(mux) = mux {
-        let valid_i16 = |value: Option<&Value>| {
-            value.is_none_or(|value| {
-                value
-                    .as_i64()
-                    .is_some_and(|number| i16::try_from(number).is_ok())
-            })
-        };
-        if !has_only_keys(
-            mux,
-            &[
-                "enabled",
-                "concurrency",
-                "xudpConcurrency",
-                "xudpProxyUDP443",
-            ],
-        ) || !optional_bool(mux.get("enabled"))
-            || !valid_i16(mux.get("concurrency"))
-            || !valid_i16(mux.get("xudpConcurrency"))
-            || !optional_string(mux.get("xudpProxyUDP443"))
-        {
-            return None;
-        }
-        // OutboundDetourConfig only warns that legacy mux is ignored; its
-        // MuxConfig.Build enum validation is not invoked on this path.
+    if let Some(mux) = mux
+        && !valid_xray_mux(mux)
+    {
+        return None;
     }
     // Keep the shared protocol mapper's aliases out of the Xray-specific
     // registry. Xray registers only these client outbound identifiers.
@@ -4084,10 +4086,20 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
     if let Some(user) = user {
         let (user_keys, valid_user_fields) = match p {
             Protocol::Vless => (
-                &["id", "flow", "encryption", "level", "email"][..],
+                &[
+                    "id",
+                    "flow",
+                    "encryption",
+                    "level",
+                    "email",
+                    "testpre",
+                    "testseed",
+                ][..],
                 optional_string(user.get("id"))
                     && optional_string(user.get("flow"))
-                    && optional_string(user.get("encryption")),
+                    && optional_string(user.get("encryption"))
+                    && valid_xray_optional_unsigned(user.get("testpre"), u32::MAX as u64)
+                    && valid_xray_optional_u32_array(user.get("testseed")),
             ),
             Protocol::Vmess => (
                 &["id", "security", "experiments", "alterId", "level", "email"][..],
@@ -4135,14 +4147,44 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
             .and_then(|stream| stream.get("method").or_else(|| stream.get("network")))
             .and_then(Value::as_str)
             .unwrap_or("raw");
-        if transport.eq_ignore_ascii_case("xdrive")
-            && (encryption == "none"
+        if !flattened && user.is_some_and(|user| {
+            user.get("reverse").is_some_and(|reverse| !reverse.is_null())
+        }) {
+            // The tagged outbound builder explicitly rejects Reverse on vnext
+            // users; it is available only through the simplified outbound form.
+            return None;
+        }
+        if transport.eq_ignore_ascii_case("xdrive") {
+            let testpre = if flattened {
+                s.get("testpre")
+            } else {
+                user.and_then(|user| user.get("testpre"))
+            };
+            let reverse = flattened
+                && s.get("reverse").is_some_and(|reverse| !reverse.is_null());
+            let mux_satisfies_xdrive = mux.is_some_and(|mux| {
+                mux.get("enabled").and_then(Value::as_bool) == Some(true)
+                    && mux
+                        .get("concurrency")
+                        .and_then(Value::as_i64)
+                        .unwrap_or(0)
+                        >= 0
+                    && mux
+                        .get("xudpConcurrency")
+                        .and_then(Value::as_i64)
+                        .unwrap_or(0)
+                        >= 0
+                    && mux.get("xudpProxyUDP443").and_then(Value::as_str) != Some("skip")
+            });
+            if encryption == "none"
                 || flow
                     .and_then(Value::as_str)
                     .is_some_and(|flow| !flow.is_empty())
-                || settings.get("testpre").and_then(Value::as_u64).unwrap_or(0) != 0)
-        {
-            return None;
+                || testpre.and_then(Value::as_u64).unwrap_or(0) != 0
+                || (!reverse && !mux_satisfies_xdrive)
+            {
+                return None;
+            }
         }
     }
     if p == Protocol::Shadowsocks
@@ -6509,11 +6551,16 @@ mod finalmask_schema_tests {
         fractional["mux"] = serde_json::json!({"xudpConcurrency": 1.5});
         assert!(parse_xray(&fractional).is_none());
 
-        let mut ignored_policy = base;
-        ignored_policy["mux"] = serde_json::json!({"xudpProxyUDP443": "future-value"});
-        let parsed = parse_xray(&ignored_policy)
-            .expect("legacy mux is ignored by the tagged outbound builder");
-        assert_eq!(parsed.option("xrayLegacyMux"), Some(&ignored_policy["mux"]));
+        let mut invalid_policy = base.clone();
+        invalid_policy["mux"] = serde_json::json!({"xudpProxyUDP443": "future-value"});
+        assert!(parse_xray(&invalid_policy).is_none());
+
+        for policy in ["", "reject", "allow", "skip"] {
+            let mut valid_policy = base.clone();
+            valid_policy["mux"] = serde_json::json!({"xudpProxyUDP443": policy});
+            let parsed = parse_xray(&valid_policy).expect("MuxConfig.Build accepts this policy");
+            assert_eq!(parsed.option("xrayLegacyMux"), Some(&valid_policy["mux"]));
+        }
     }
 
     #[test]
