@@ -2311,7 +2311,6 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
     let settings = v.get("settings")?;
     if p == Protocol::Masque {
         if v.get("streamSettings").is_some()
-            || mux.is_some()
             || !has_only_keys(settings, &["address", "port", "remoteDNS"])
         {
             return None;
@@ -2335,6 +2334,9 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
         let mut entries = Vec::new();
         if let Some(remote_dns) = remote_dns {
             push_option(&mut entries, "xrayRemoteDNS", remote_dns);
+        }
+        if let Some(mux) = mux {
+            push_option(&mut entries, "xrayLegacyMux", mux);
         }
         let name = v
             .get("tag")
@@ -2665,7 +2667,7 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
     }
     if let Some(mux) = mux {
         e.push(OptionEntry {
-            key: "mux".into(),
+            key: "xrayLegacyMux".into(),
             value: mux.clone(),
         });
     }
@@ -3166,7 +3168,11 @@ mod finalmask_schema_tests {
                 "xudpConcurrency": value,
                 "xudpProxyUDP443": "skip"
             });
-            assert!(parse_xray(&source).is_some());
+            let parsed = parse_xray(&source).expect("valid legacy mux fields");
+            assert_eq!(
+                parsed.option("xrayLegacyMux"),
+                Some(&source["mux"])
+            );
         }
         for value in [-32769_i64, 32768_i64] {
             let mut source = base.clone();
