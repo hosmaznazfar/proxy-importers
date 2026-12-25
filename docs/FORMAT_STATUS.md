@@ -1306,3 +1306,5 @@ Final XR-5.1–XR-5.3 audit correction committed as b2f6932c: inner SplitHTTP Ex
 XR-5.3 strict nested-pointer correction: original outer downloadSettings is schema-validated even when Extra replaces it, matching the initial typed JSON decode boundary; stream-one rejection applies only to the effective merged pointer. This importer remains stricter for unsupported nested methods/unknown fields. Commits: 5f550c0b, b09d0a14. Maintainer verification pending.
 
 XR-5.3 avoids duplicate validation of the same nested downloadSettings object while retaining separate validation for original and Extra-replaced pointers. Commit: da994073. Maintainer verification pending.
+
+Added exhaustive SplitHTTP malformed-field-type regression coverage and completed nested download pointer recursion optimization/protocol-context comments. Commits: f027d9f9, da994073, 4ef7587d. Maintainer verification pending.
