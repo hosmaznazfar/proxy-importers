@@ -3409,7 +3409,7 @@ mod finalmask_schema_tests {
     }
 
     #[test]
-    fn xray_legacy_mux_matches_v26_11_9_field_ranges_and_enum() {
+    fn xray_legacy_mux_matches_v26_11_9_field_types_and_ranges() {
         let base = serde_json::json!({
             "protocol": "vless",
             "settings": {
