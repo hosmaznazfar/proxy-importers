@@ -190,6 +190,63 @@ fn valid_xray_string_array(value: Option<&Value>) -> bool {
     })
 }
 
+fn valid_xray_xdns_domain(
+    domain: &str,
+    len_limit: Option<&Value>,
+    label_limit: Option<&Value>,
+    edns0: Option<&Value>,
+) -> bool {
+    if domain.contains("..")
+        || domain.ends_with('.')
+        || domain.chars().any(char::is_whitespace)
+        || url::Host::parse(domain).is_err()
+    {
+        return false;
+    }
+    let labels: Vec<_> = if domain.is_empty() { Vec::new() } else { domain.split('.').collect() };
+    if labels.iter().any(|label| label.is_empty() || label.len() > 63) {
+        return false;
+    }
+    let len_limit = len_limit.and_then(Value::as_i64).unwrap_or(0);
+    let label_limit = label_limit.and_then(Value::as_i64).unwrap_or(0);
+    if !(0..=255).contains(&len_limit) || !(0..=63).contains(&label_limit) {
+        return false;
+    }
+    let len_limit = if len_limit == 0 { 255 } else { len_limit };
+    let label_limit = if label_limit == 0 { 63 } else { label_limit };
+    let name_length = domain.len() as i64 + labels.len() as i64 + 1;
+    let available = len_limit - name_length - 1;
+    if available < 0 {
+        return false;
+    }
+    let group = label_limit + 1;
+    let count = available / group;
+    let remainder = available % group;
+    let encoded_length = count * label_limit + if remainder > 1 { remainder - 1 } else { 0 };
+    if encoded_length * 5 / 8 < 17 {
+        return false;
+    }
+    let edns0 = edns0.and_then(Value::as_i64).unwrap_or(0).rem_euclid(1 << 16);
+    edns0 == 0 || (512..=4096).contains(&edns0)
+}
+
+fn valid_xray_xdns_resolver_address(address: &str) -> bool {
+    let candidate = if address.contains("://") { address.to_owned() } else { format!("udp://{address}") };
+    let Some((scheme, _)) = candidate.split_once("://") else { return false; };
+    matches!(scheme, "udp" | "tcp" | "https") && url::Url::parse(&candidate).is_ok()
+}
+
+fn valid_xray_realm_url(value: &str) -> bool {
+    let Some((scheme, _)) = value.split_once("://") else { return false; };
+    if !matches!(scheme, "realm" | "realm+http") { return false; }
+    let Ok(url) = url::Url::parse(value) else { return false; };
+    if url.host_str().is_none_or(str::is_empty) { return false; }
+    let token_present = !url.username().is_empty()
+        || url.password().is_some_and(|password| !password.is_empty());
+    let id = url.path().strip_prefix('/').unwrap_or(url.path());
+    token_present && !id.is_empty()
+}
+
 fn valid_xray_ip_rule(rule: &str) -> bool {
     let mut rule = rule;
     while let Some(rest) = rule.strip_prefix('!') {
@@ -1222,25 +1279,25 @@ fn valid_xray_finalmask_settings(kind: &str, settings: &Value, tcp: bool) -> boo
                             domain,
                             &["names", "lenLimit", "labelLimit", "types", "edns0"],
                         ) && valid_xray_string_array(domain.get("names"))
+                            && domain.get("lenLimit").is_none_or(|n| {
+                                n.as_i64().is_some_and(|v| (0..=255).contains(&v))
+                            })
+                            && domain.get("labelLimit").is_none_or(|n| {
+                                n.as_i64().is_some_and(|v| (0..=63).contains(&v))
+                            })
+                            && domain.get("edns0").is_none_or(|n| n.as_i64().is_some())
                             && domain.get("names").is_none_or(|names| {
                                 names.as_array().is_some_and(|names| {
-                                    names.iter().all(|n| {
-                                        n.as_str().is_some_and(|s| {
-                                            !s.contains("..") && !s.chars().any(char::is_whitespace)
+                                    names.iter().all(|name| {
+                                        name.as_str().is_some_and(|name| {
+                                            valid_xray_xdns_domain(
+                                                name,
+                                                domain.get("lenLimit"),
+                                                domain.get("labelLimit"),
+                                                domain.get("edns0"),
+                                            )
                                         })
                                     })
-                                })
-                            })
-                            && domain
-                                .get("lenLimit")
-                                .is_none_or(|n| n.as_i64().is_some_and(|v| (0..=255).contains(&v)))
-                            && domain
-                                .get("labelLimit")
-                                .is_none_or(|n| n.as_i64().is_some_and(|v| (0..=63).contains(&v)))
-                            && domain.get("edns0").is_none_or(|n| {
-                                n.as_i64().is_some_and(|v| {
-                                    let edns = v.rem_euclid(65536);
-                                    edns == 0 || (512..=4096).contains(&edns)
                                 })
                             })
                             && domain.get("types").is_none_or(|v| {
@@ -1262,18 +1319,7 @@ fn valid_xray_finalmask_settings(kind: &str, settings: &Value, tcp: bool) -> boo
                                 value.as_array().is_some_and(|addrs| {
                                     addrs.iter().all(|v| {
                                         v.as_str().is_some_and(|addr| {
-                                            let (scheme, target) =
-                                                addr.split_once("://").unwrap_or(("udp", addr));
-                                            matches!(scheme, "udp" | "tcp" | "https")
-                                                && !target.is_empty()
-                                                && (scheme == "https"
-                                                    || target.rsplit_once(':').is_none_or(
-                                                        |(host, port)| {
-                                                            !host.is_empty()
-                                                                && (port.is_empty()
-                                                                    || port.parse::<u16>().is_ok())
-                                                        },
-                                                    ))
+                                            valid_xray_xdns_resolver_address(addr)
                                         })
                                     })
                                 })
@@ -1305,18 +1351,7 @@ fn valid_xray_finalmask_settings(kind: &str, settings: &Value, tcp: bool) -> boo
                 return false;
             }
             let url = settings.get("url").and_then(Value::as_str).unwrap_or("");
-            let valid_url = ["realm://", "realm+http://"]
-                .iter()
-                .any(|scheme| url.starts_with(scheme))
-                && url.split_once("://").is_some_and(|(_, rest)| {
-                    rest.split_once('@').is_some_and(|(token, hostpath)| {
-                        !token.is_empty()
-                            && hostpath
-                                .split_once('/')
-                                .is_some_and(|(host, id)| !host.is_empty() && !id.is_empty())
-                    })
-                });
-            valid_url
+            valid_xray_realm_url(url)
                 && settings
                     .get("stunServers")
                     .and_then(Value::as_array)
@@ -6572,6 +6607,45 @@ mod xr43_finalmask_filter_rule_tests {
                 "blockedSourceIPs": ["192.0.2.0/129"]
             }}]
         })));
+    }
+}
+
+
+#[cfg(test)]
+mod xr44_finalmask_xdns_realm_tests {
+    use super::*;
+
+    #[test]
+    fn xdns_domain_checks_match_new_domain_limits() {
+        assert!(valid_xray_xdns_domain("example.com", None, None, None));
+        assert!(valid_xray_xdns_domain("xn--bcher-kva.example", None, None, None));
+        assert!(valid_xray_xdns_domain("", None, None, None));
+        assert!(!valid_xray_xdns_domain("example.com.", None, None, None));
+        assert!(!valid_xray_xdns_domain("bad..example", None, None, None));
+        assert!(!valid_xray_xdns_domain("a".repeat(64).as_str(), None, None, None));
+        assert!(!valid_xray_xdns_domain("example.com", Some(&serde_json::json!(10)), None, None));
+        assert!(!valid_xray_xdns_domain("example.com", None, Some(&serde_json::json!(1)), None));
+        assert!(!valid_xray_xdns_domain("example.com", None, None, Some(&serde_json::json!(5000))));
+    }
+
+    #[test]
+    fn xdns_resolver_addresses_check_url_scheme_and_authority() {
+        for address in ["192.0.2.1", "192.0.2.1:5353", "udp://192.0.2.1:53", "tcp://[2001:db8::1]:53", "https://dns.example/dns-query"] {
+            assert!(valid_xray_xdns_resolver_address(address), "{address}");
+        }
+        for address in ["ftp://dns.example", "udp://", "udp://host:invalid", "https://%"] {
+            assert!(!valid_xray_xdns_resolver_address(address), "{address}");
+        }
+    }
+
+    #[test]
+    fn realm_url_is_parsed_structurally() {
+        assert!(valid_xray_realm_url("realm://token@example.com/id"));
+        assert!(valid_xray_realm_url("realm+http://token@example.com:8080/id"));
+        assert!(valid_xray_realm_url("realm://token%40part@example.com/id%2Fpart"));
+        assert!(!valid_xray_realm_url("realm://@example.com/id"));
+        assert!(!valid_xray_realm_url("realm://token@example.com/"));
+        assert!(!valid_xray_realm_url("https://token@example.com/id"));
     }
 }
 
