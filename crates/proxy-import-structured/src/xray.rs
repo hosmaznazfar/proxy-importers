@@ -29,6 +29,7 @@ fn valid_xray_mux(value: &Value) -> bool {
     ) && optional_bool(object.get("enabled"))
         && valid_i16("concurrency")
         && valid_i16("xudpConcurrency")
+        && optional_string(object.get("xudpProxyUDP443"))
         && object
             .get("xudpProxyUDP443")
             .and_then(Value::as_str)
@@ -9473,6 +9474,7 @@ mod xr6_dialer_proxy_graph_tests {
         for invalid in [
             serde_json::json!({"xudpProxyUDP443": "Reject"}),
             serde_json::json!({"xudpProxyUDP443": "future"}),
+            serde_json::json!({"xudpProxyUDP443": false}),
             serde_json::json!({"concurrency": 32768}),
             serde_json::json!({"xudpConcurrency": -32769}),
             serde_json::json!({"enabled": "true"}),
