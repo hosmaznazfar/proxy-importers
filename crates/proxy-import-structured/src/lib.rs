@@ -1855,6 +1855,7 @@ mod tests {
         feature = "sing-box-core",
         any(feature = "sing-box-1-14", feature = "sing-box-1-15")
     ))]
+    #[cfg(feature = "sing-box-core")]
     #[test]
     fn singbox_dns_only_profiles_are_archived_without_activation() {
         let input = r#"{
@@ -1905,6 +1906,7 @@ mod tests {
         feature = "sing-box-core",
         any(feature = "sing-box-1-14", feature = "sing-box-1-15")
     ))]
+    #[cfg(feature = "sing-box-core")]
     #[test]
     fn singbox_experimental_only_profiles_are_archived_without_activation() {
         let input = r#"{
@@ -1952,6 +1954,7 @@ mod tests {
         assert!(importer.import(&input, &ImportOptions::default()).is_err());
     }
 
+    #[cfg(feature = "sing-box-core")]
     #[test]
     fn singbox_shadowtls_versions_and_tls_are_preserved() {
         let input = r#"{"outbounds":[{"type":"shadowtls","tag":"shadowtls-v3","server":"shadowtls.fixture.invalid","server_port":443,"version":3,"password":"synthetic-shadowtls-password","tls":{"enabled":true,"server_name":"cover.fixture.invalid","alpn":["h2"]}}]}"#;
@@ -1991,6 +1994,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "sing-box-core")]
     #[test]
     fn singbox_snell_v4_and_v6_fields_are_validated_and_preserved() {
         let v4 = r#"{"outbounds":[{"type":"snell","tag":"snell-v4","server":"snell.fixture.invalid","server_port":443,"version":4,"psk":"synthetic-snell-psk","userkey":"synthetic-user-key","reuse":true,"network":"udp","obfs_mode":"http","obfs_host":"cover.fixture.invalid"}]}"#;
@@ -2047,6 +2051,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "sing-box-core")]
     #[test]
     fn singbox_ssh_password_and_private_key_fields_are_preserved() {
         let password = r#"{"outbounds":[{"type":"ssh","tag":"ssh-password","server":"ssh.fixture.invalid","password":"synthetic-ssh-password","user":"deploy","host_key":["ssh-ed25519 AAAATEST"],"host_key_algorithms":["ssh-ed25519"],"client_version":"SSH-2.0-fixture","cipher":["aes128-ctr"],"mac":["hmac-sha2-256"],"kex_algorithm":["curve25519-sha256"]}]}"#;
@@ -2126,6 +2131,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "sing-box-core")]
     #[test]
     fn singbox_non_outbound_root_sections_are_archived_without_flattening() {
         let input = r#"{
@@ -2168,6 +2174,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "sing-box-core")]
     #[test]
     fn singbox_outbounds_require_valid_root_entry_shapes() {
         for input in [
@@ -2184,6 +2191,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "sing-box-core")]
     #[test]
     fn singbox_non_outbound_root_sections_require_documented_container_types() {
         for (key, value) in [
@@ -2204,6 +2212,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "sing-box-core")]
     #[test]
     fn singbox_fixture() {
         let n=parse_profile(r#"{"outbounds":[{"type":"vless","server":"edge.invalid","server_port":443,"uuid":"fixture","tls":{"enabled":true,"server_name":"tls.invalid"}}]}"#).unwrap();
@@ -2213,6 +2222,7 @@ mod tests {
         assert_eq!(n[0].identity.as_ref().unwrap().expose(), "fixture");
         assert!(n[0].secret.is_none());
     }
+    #[cfg(feature = "sing-box-core")]
     #[test]
     fn singbox_tls_advanced_options_are_preserved_verbatim() {
         let input = r#"{"outbounds":[{"type":"vless","server":"tls.fixture.invalid","server_port":443,"uuid":"synthetic","tls":{"enabled":true,"server_name":"sni.fixture.invalid","min_version":"1.2","max_version":"1.3","cipher_suites":["TLS_AES_128_GCM_SHA256"],"fragment":true,"fragment_fallback_delay":"500ms","record_fragment":false,"kernel_tx":true,"handshake_timeout":"15s","ech":{"enabled":true,"config":["-----BEGIN ECH CONFIGS-----","AQ==","-----END ECH CONFIGS-----"]}}}]}"#;
@@ -2521,6 +2531,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "sing-box-core")]
     #[test]
     fn singbox_hysteria2_gecko_obfs_packet_sizes_are_preserved() {
         let input = r#"{"outbounds":[{"type":"hysteria2","server":"hy2.fixture.invalid","server_port":443,"password":"synthetic-password","obfs":{"type":"gecko","password":"synthetic-obfs","min_packet_size":512,"max_packet_size":1200},"tls":{"enabled":true}}]}"#;
@@ -2552,6 +2563,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "sing-box-core")]
     #[test]
     fn singbox_rejects_wrong_types_in_tls_and_transport_options() {
         for tls in [
@@ -2590,6 +2602,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "sing-box-core")]
     #[test]
     fn singbox_shadowsocks_keeps_method_and_password_separate() {
         let n=parse_profile(r#"{"outbounds":[{"type":"shadowsocks","server":"ss.invalid","server_port":8388,"method":"chacha20-ietf-poly1305","password":"synthetic-secret"}]}"#).unwrap();
@@ -2670,6 +2683,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "sing-box-core")]
     #[test]
     fn skips_direct() {
         assert_eq!(parse_profile(r#"{"outbounds":[{"type":"direct"},{"type":"vless","server":"x.invalid","server_port":1,"uuid":"x"}]}"#).unwrap().len(),1);
@@ -3522,6 +3536,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "sing-box-core")]
     #[test]
     fn accepts_single_outbound_and_outbound_arrays() {
         let single =
@@ -6435,6 +6450,7 @@ mod tests {
         not(feature = "sing-box-1-14"),
         not(feature = "sing-box-1-15")
     ))]
+    #[cfg(feature = "sing-box-core")]
     #[test]
     fn singbox_core_without_a_schema_track_rejects_singbox_profiles() {
         let input = r#"{"outbounds":[{"type":"vless","server":"no-schema.fixture.invalid","server_port":443,"uuid":"synthetic"}]}"#;
