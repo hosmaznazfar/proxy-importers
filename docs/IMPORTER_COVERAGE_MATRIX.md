@@ -1282,7 +1282,7 @@ The implementation is committed in `8ddbea9`, `865bdfc`, `b49c720`, `dca2fd0`, `
 | Freedom migration | Source semantics tested | Top-level outbound `targetStrategy` takes precedence; otherwise the built Freedom config strategy migrates to `sockopt.domainStrategy`. That built value selects `settings.targetStrategy` when nonempty, else `settings.domainStrategy`; explicit settings-level `targetStrategy: "asis"` suppresses a non-AS_IS `domainStrategy`. The selected migration overwrites an existing socket value. Freedom/direct are not imported as ProxyNodes. |
 | Outbound tag namespace | Validated before flattening | Nonempty tags are unique and case-sensitive; empty tags remain untagged; inbound/routing tags are not targets. Root `outbounds` must be an array. Per-outbound envelope failures remain outbound-local. |
 
-Implementation/test commits: `9ef2411`, `97ba2ae`, `19c14f4`, `c32cfad`, `c7b2123`, `855239e`, `d1e0a16`, `aeca22d`, `d7438d7`, `0a86b37`, `7a0b310`, `278cacf`, `8e08990`, `0d7df15`, `02fd36b`, `211ea8d`, `7d4e26e`, `88dd402`, `0cd7e8f`, `4452023`, `474d139`. Source-specific skip diagnostics distinguish removed `proxySettings` and Xray special-purpose outbound types. Maintainer-local verification is pending. The existing profile parser still projects supported nodes and skipped diagnostics; this work does not add complete source-profile archival or execute dependencies.
+Implementation/test commits: `9ef2411`, `97ba2ae`, `19c14f4`, `c32cfad`, `c7b2123`, `855239e`, `d1e0a16`, `aeca22d`, `d7438d7`, `0a86b37`, `7a0b310`, `278cacf`, `8e08990`, `0d7df15`, `02fd36b`, `211ea8d`, `7d4e26e`, `88dd402`, `0cd7e8f`, `4452023`, `474d139`, `4d9681e`. Source-specific skip diagnostics distinguish removed `proxySettings` and Xray special-purpose outbound types. Maintainer-local verification is pending. The existing profile parser still projects supported nodes and skipped diagnostics; this work does not add complete source-profile archival or execute dependencies.
 
 
 ### XR-6.6 call-site/recursion audit checkpoint
@@ -1296,3 +1296,15 @@ Implementation/test commits: `9ef2411`, `97ba2ae`, `19c14f4`, `c32cfad`, `c7b212
 | Alias/Extra handling | `method` wins `network`; XHTTP/SplitHTTP aliases follow the selected parser path; object `extra` replaces outer download settings and `extra: null` leaves them effective. |
 
 Malformed stream/TLS/socket containers are ignored by graph extraction and rejected by the per-outbound parser, preventing unrelated profile-wide errors. Graph edges are extracted only from schema-valid socket objects. Source-specific metadata remains inert; no runtime activation or secret-bearing diagnostics are introduced. Local verification is pending.
+
+
+### XR-6.7 final differential audit
+
+| Source area | Confirmed behavior | Importer boundary |
+|---|---|---|
+| Protocol loader | Lowercases protocol IDs before registry lookup. | Parser dispatch is case-insensitive. |
+| `sendThrough` / `dialerProxy` | `dialerProxy` takes precedence; send-through gateway is not applied when a dialer proxy is configured. | Both are preserved as inert source metadata; no network operation. |
+| Freedom strategy | Top-level outbound strategy wins; otherwise built Freedom strategy (`settings.targetStrategy` if nonempty, else `settings.domainStrategy`) migrates into `sockopt.domainStrategy`. | Effective enum is validated; no migration is applied to runtime config. |
+| Outbound manager | Duplicate nonempty tags rejected; empty tags are untagged; exact tag lookup; missing handler errors at dial time. | Graph checked early against outbound-only tags; cycle rejection is importer safety policy. |
+
+XR-6.5–XR-6.7 implementation/source audits are complete; maintainer-local checks remain pending. Unknown-field and explicit-null policies are intentionally stricter than Xray Go JSON decoding. No native runtime activation or complete profile archive is claimed.
