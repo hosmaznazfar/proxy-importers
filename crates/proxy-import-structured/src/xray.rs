@@ -1781,6 +1781,155 @@ fn xray_xhttp_room_size_sufficient(table_len: usize, from: i32, to: i32) -> bool
     total >= REQUIRED
 }
 
+fn valid_xray_xmux_settings(settings: &Value) -> bool {
+    if settings.is_null() { return true; }
+    let range_keys = ["maxConcurrency", "maxConnections", "cMaxReuseTimes", "hMaxRequestTimes", "hMaxReusableSecs"];
+    let parse_range = |value: &Value| if value.as_str() == Some("") { Some((0, 0)) } else { xray_i32_range(value) };
+    if !has_only_keys(settings, &["maxConcurrency", "maxConnections", "cMaxReuseTimes", "hMaxRequestTimes", "hMaxReusableSecs", "hKeepAlivePeriod"])
+        || range_keys.iter().any(|key| settings.get(*key).is_some_and(|value| parse_range(value).is_none()))
+        || settings.get("hKeepAlivePeriod").is_some_and(|value| value.as_i64().is_none()) { return false; }
+    let max_connections_to = settings.get("maxConnections").and_then(parse_range).map_or(0, |(_, to)| to);
+    let max_concurrency_to = settings.get("maxConcurrency").and_then(parse_range).map_or(0, |(_, to)| to);
+    !(max_connections_to > 0 && max_concurrency_to > 0)
+}
+fn xray_header_value_valid(value: &str) -> bool {
+    value.bytes().all(|byte| byte == b'\t' || (byte >= 0x20 && byte != 0x7f))
+}
+fn xray_header_name_valid(name: &str) -> bool {
+    !name.is_empty() && name.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte,
+        0x21 | 0x23 | 0x24 | 0x25 | 0x26 | 0x27 | 0x2a | 0x2b | 0x2d | 0x2e |
+        0x5e | 0x5f | 0x60 | 0x7c | 0x7e))
+}
+fn xray_der_tlv(input: &[u8]) -> Option<(u8, &[u8], &[u8])> {
+    let (&tag, rest) = input.split_first()?;
+    let (&first_len, rest) = rest.split_first()?;
+    let (length, rest) = if first_len & 0x80 == 0 { (first_len as usize, rest) } else {
+        let count = (first_len & 0x7f) as usize;
+        if count == 0 || count > std::mem::size_of::<usize>() || rest.len() < count || rest[0] == 0 { return None; }
+        let mut length = 0usize;
+        for byte in &rest[..count] { length = length.checked_mul(256)?.checked_add(*byte as usize)?; }
+        if length < 128 { return None; }
+        (length, &rest[count..])
+    };
+    if rest.len() < length { return None; }
+    Some((tag, &rest[..length], &rest[length..]))
+}
+fn xray_der_single(input: &[u8], tag: u8) -> Option<&[u8]> {
+    let (actual, content, rest) = xray_der_tlv(input)?;
+    (actual == tag && rest.is_empty()).then_some(content)
+}
+fn xray_warp_der_bytes(value: &str) -> Option<Vec<u8>> {
+    let value = value.trim();
+    let encoded = if value.starts_with("-----BEGIN ") {
+        let (_, body) = value.split_once('\n')?;
+        let (_, body) = body.rsplit_once("-----END ")?;
+        body.lines().collect::<String>()
+    } else { value.to_owned() };
+    let compact = encoded.bytes().filter(|byte| !byte.is_ascii_whitespace()).collect::<Vec<_>>();
+    STANDARD.decode(compact).ok()
+}
+fn xray_warp_private_key_valid(value: &str) -> bool {
+    const EC_PUBLIC_KEY_OID: &[u8] = &[0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01];
+    const PRIME256V1_OID: &[u8] = &[0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07];
+    let Some(der) = xray_warp_der_bytes(value) else { return false; };
+    let Some(outer) = xray_der_single(&der, 0x30) else { return false; };
+    let Some((tag, version, rest)) = xray_der_tlv(outer) else { return false; };
+    if tag != 0x02 || version != [0] { return false; }
+    let Some((tag, algorithm, rest)) = xray_der_tlv(rest) else { return false; };
+    if tag != 0x30 { return false; }
+    let Some((tag, oid, algorithm_rest)) = xray_der_tlv(algorithm) else { return false; };
+    if tag != 0x06 || oid != EC_PUBLIC_KEY_OID { return false; }
+    let Some((tag, curve, algorithm_rest)) = xray_der_tlv(algorithm_rest) else { return false; };
+    if tag != 0x06 || curve != PRIME256V1_OID || !algorithm_rest.is_empty() { return false; }
+    let Some((tag, private_key, rest)) = xray_der_tlv(rest) else { return false; };
+    if tag != 0x04 || !rest.is_empty() { return false; }
+    let Some(sec1) = xray_der_single(private_key, 0x30) else { return false; };
+    let Some((tag, version, rest)) = xray_der_tlv(sec1) else { return false; };
+    if tag != 0x02 || version != [1] { return false; }
+    let Some((tag, scalar, rest)) = xray_der_tlv(rest) else { return false; };
+    if tag != 0x04 || scalar.len() != 32 { return false; }
+    if rest.is_empty() { return true; }
+    let Some((tag, params, rest)) = xray_der_tlv(rest) else { return false; };
+    if tag != 0xa0 || !rest.is_empty() { return false; }
+    xray_der_single(params, 0x06) == Some(PRIME256V1_OID)
+}
+fn xray_warp_public_key_valid(value: &str) -> bool {
+    let Some(der) = xray_warp_der_bytes(value) else { return false; };
+    let Some(sequence) = xray_der_single(&der, 0x30) else { return false; };
+    let Some((tag, algorithm, rest)) = xray_der_tlv(sequence) else { return false; };
+    if tag != 0x30 { return false; }
+    let Some((tag, _, algorithm_rest)) = xray_der_tlv(algorithm) else { return false; };
+    if tag != 0x06 { return false; }
+    if !algorithm_rest.is_empty() {
+        let Some((_, _, rest)) = xray_der_tlv(algorithm_rest) else { return false; };
+        if !rest.is_empty() { return false; }
+    }
+    let Some((tag, bits, rest)) = xray_der_tlv(rest) else { return false; };
+    tag == 0x03 && !bits.is_empty() && bits[0] == 0 && rest.is_empty()
+}
+fn xray_ip_prefix_family(value: &str) -> Option<bool> {
+    use std::net::{IpAddr, Ipv4Addr};
+    let (address, prefix) = value.split_once('/').unwrap_or((value, ""));
+    let parsed = address.parse::<IpAddr>().ok()?;
+    if !prefix.is_empty() && prefix.parse::<u8>().ok()? > if parsed.is_ipv4() { 32 } else { 128 } { return None; }
+    Some(matches!(parsed, IpAddr::V4(Ipv4Addr { .. })))
+}
+fn valid_xray_masque_settings(settings: &Value) -> bool {
+    let Some(object) = settings.as_object() else { return false; };
+    if !has_only_keys(settings, &["host", "path", "user", "pass", "headers", "warp", "xmux"])
+        || ["host", "path", "user", "pass"].iter().any(|key| !optional_string(object.get(*key)))
+        || object.get("headers").is_some_and(|value| !value.is_null() && !value.is_object())
+        || !valid_xray_xmux_settings(object.get("xmux").unwrap_or(&Value::Null)) { return false; }
+    let host = object.get("host").and_then(Value::as_str).unwrap_or("");
+    if !host.is_empty() {
+        let Ok(parsed) = url::Url::parse(&format!("https://{host}")) else { return false; };
+        if parsed.host_str().is_none() || !parsed.username().is_empty() || parsed.password().is_some()
+            || parsed.path() != "/" || parsed.query().is_some() || parsed.fragment().is_some() { return false; }
+    }
+    let path = object.get("path").and_then(Value::as_str).unwrap_or("");
+    if !path.is_empty() {
+        let expanded = path.replace("{?target,ipproto}", "?target=*&ipproto=*")
+            .replace("{?ipproto,target}", "?ipproto=*&target=*")
+            .replace("{&target,ipproto}", "&target=*&ipproto=*")
+            .replace("{&ipproto,target}", "&ipproto=*&target=*")
+            .replace("{target}", "*").replace("{ipproto}", "*");
+        if !expanded.starts_with('/') || expanded.contains(['{', '}']) { return false; }
+    }
+    let user = object.get("user").and_then(Value::as_str).unwrap_or("");
+    let pass = object.get("pass").and_then(Value::as_str).unwrap_or("");
+    let has_basic_auth = !user.is_empty() || !pass.is_empty();
+    if has_basic_auth && user.contains(':') { return false; }
+    if let Some(headers) = object.get("headers").filter(|value| !value.is_null()) {
+        for (name, value) in headers.as_object().unwrap() {
+            let Some(value) = value.as_str() else { return false; };
+            if !xray_header_name_valid(name) || !xray_header_value_valid(value) { return false; }
+            match name.to_ascii_lowercase().as_str() {
+                "host" | "capsule-protocol" => return false,
+                "authorization" if has_basic_auth => return false,
+                _ => {}
+            }
+        }
+    }
+    if let Some(warp) = object.get("warp").filter(|value| !value.is_null()) {
+        if !has_only_keys(warp, &["privateKey", "publicKey", "address"])
+            || !optional_string(warp.get("privateKey")) || !optional_string(warp.get("publicKey"))
+            || warp.get("address").is_none_or(|value| value.as_array().is_none_or(|items| items.is_empty() || items.iter().any(|item| !item.is_string())))
+            || has_basic_auth { return false; }
+        let private_key = warp.get("privateKey").and_then(Value::as_str).unwrap_or("");
+        let public_key = warp.get("publicKey").and_then(Value::as_str).unwrap_or("");
+        if !xray_warp_private_key_valid(private_key) || !xray_warp_public_key_valid(public_key) { return false; }
+        let mut ipv4 = false;
+        let mut ipv6 = false;
+        for address in warp.get("address").and_then(Value::as_array).unwrap() {
+            let Some(is_v4) = xray_ip_prefix_family(address.as_str().unwrap()) else { return false; };
+            if is_v4 && ipv4 || !is_v4 && ipv6 { return false; }
+            ipv4 |= is_v4;
+            ipv6 |= !is_v4;
+        }
+    }
+    true
+}
+
 fn valid_xray_xhttp_settings(settings: &Value) -> bool {
     fn valid_fields(settings: &Value, allow_unknown_fields: bool) -> bool {
         let Some(object) = settings.as_object() else {
@@ -2642,10 +2791,9 @@ fn parse_xray_stream_settings_inner(
         }
         "masque" => {
             if let Some(settings) = object.get("masqueSettings") {
-                if !settings.is_object() {
+                if !valid_xray_masque_settings(settings) {
                     return None;
                 }
-                // Field-level MASQUE validation is deliberately completed in XR-5.
                 push_option(&mut entries, "xrayMasqueSettings", settings);
             }
         }
