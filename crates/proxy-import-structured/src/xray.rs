@@ -1419,7 +1419,7 @@ fn parse_xray_stream_settings(
         push_option(&mut entries, "xraySockopt", sockopt);
     }
     // Xray's current schema calls this field "method"; older configs use
-    // "network". Accept both spellings, but never resolve conflicting aliases.
+    // "network". Method wins when both are present, matching upstream Build().
     let network_value = object.get("network").and_then(Value::as_str);
     let method_value = object.get("method").and_then(Value::as_str);
     if object
@@ -1479,9 +1479,10 @@ fn parse_xray_stream_settings(
         "masqueSettings",
         "xdriveSettings",
     ];
-    if all_transport_settings.iter().any(|key| {
-        object.contains_key(*key) && !transport_settings.contains(key)
-    }) || (object.contains_key("rawSettings") && object.contains_key("tcpSettings"))
+    if all_transport_settings
+        .iter()
+        .any(|key| object.contains_key(*key) && !transport_settings.contains(key))
+        || (object.contains_key("rawSettings") && object.contains_key("tcpSettings"))
         || (object.contains_key("xhttpSettings") && object.contains_key("splithttpSettings"))
     {
         return None;
@@ -1525,13 +1526,9 @@ fn parse_xray_stream_settings(
             }
         }
         "ws" => {
-            if [
-                "grpcSettings",
-                "httpupgradeSettings",
-                "xhttpSettings",
-            ]
-            .iter()
-            .any(|key| object.contains_key(*key))
+            if ["grpcSettings", "httpupgradeSettings", "xhttpSettings"]
+                .iter()
+                .any(|key| object.contains_key(*key))
             {
                 return None;
             }
@@ -1653,13 +1650,9 @@ fn parse_xray_stream_settings(
             }
         }
         "grpc" => {
-            if [
-                "wsSettings",
-                "httpupgradeSettings",
-                "xhttpSettings",
-            ]
-            .iter()
-            .any(|key| object.contains_key(*key))
+            if ["wsSettings", "httpupgradeSettings", "xhttpSettings"]
+                .iter()
+                .any(|key| object.contains_key(*key))
             {
                 return None;
             }
@@ -1722,13 +1715,9 @@ fn parse_xray_stream_settings(
             push_option(&mut entries, "xrayGrpcSettings", settings);
         }
         "httpupgrade" => {
-            if [
-                "wsSettings",
-                "grpcSettings",
-                "xhttpSettings",
-            ]
-            .iter()
-            .any(|key| object.contains_key(*key))
+            if ["wsSettings", "grpcSettings", "xhttpSettings"]
+                .iter()
+                .any(|key| object.contains_key(*key))
             {
                 return None;
             }
@@ -1757,13 +1746,9 @@ fn parse_xray_stream_settings(
             push_option(&mut entries, "xrayHttpUpgradeSettings", settings);
         }
         "xhttp" => {
-            if [
-                "wsSettings",
-                "grpcSettings",
-                "httpupgradeSettings",
-            ]
-            .iter()
-            .any(|key| object.contains_key(*key))
+            if ["wsSettings", "grpcSettings", "httpupgradeSettings"]
+                .iter()
+                .any(|key| object.contains_key(*key))
             {
                 return None;
             }
@@ -2214,9 +2199,7 @@ fn parse_xray_stream_settings(
             }
         }
         "reality" => {
-            if !matches!(network, "raw" | "xhttp" | "grpc")
-                || object.contains_key("tlsSettings")
-            {
+            if !matches!(network, "raw" | "xhttp" | "grpc") || object.contains_key("tlsSettings") {
                 return None;
             }
             entries.push(OptionEntry {
@@ -2486,8 +2469,7 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
         }) {
             return None;
         }
-        let stream = v.get("streamSettings")?;
-        let mut entries = parse_xray_stream_settings(Some(stream), p)?;
+        let mut entries = parse_xray_stream_settings(v.get("streamSettings"), p)?;
         if let Some(remote_dns) = remote_dns {
             push_option(&mut entries, "xrayRemoteDNS", remote_dns);
         }
@@ -2781,7 +2763,9 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
             .unwrap_or("raw");
         if transport.eq_ignore_ascii_case("xdrive")
             && (encryption == "none"
-                || flow.and_then(Value::as_str).is_some_and(|flow| !flow.is_empty())
+                || flow
+                    .and_then(Value::as_str)
+                    .is_some_and(|flow| !flow.is_empty())
                 || settings.get("testpre").and_then(Value::as_u64).unwrap_or(0) != 0)
         {
             return None;
@@ -3045,7 +3029,10 @@ mod transport_registry_tests {
             }));
             let node = parse_xray(&source).expect("registered SplitHTTP alias");
             assert_eq!(node.option("type").and_then(Value::as_str), Some("xhttp"));
-            assert_eq!(node.option("host").and_then(Value::as_str), Some("cover.fixture.invalid"));
+            assert_eq!(
+                node.option("host").and_then(Value::as_str),
+                Some("cover.fixture.invalid")
+            );
             assert_eq!(node.option("path").and_then(Value::as_str), Some("/split"));
             assert_eq!(
                 node.option("xrayXhttpSettings"),
@@ -3092,12 +3079,22 @@ mod transport_registry_tests {
             assert!(parse_xray(&source).is_none(), "method {method}");
         }
 
-        let conflicting_aliases = vless(serde_json::json!({
+        // Method overrides legacy network in upstream StreamConfig.Build.
+        let method_override = vless(serde_json::json!({
             "network": "tcp",
             "method": "websocket",
             "wsSettings": {}
         }));
-        assert!(parse_xray(&conflicting_aliases).is_none());
+        let node = parse_xray(&method_override).expect("method overrides legacy network");
+        assert_eq!(node.option("type").and_then(Value::as_str), Some("ws"));
+
+        // Non-selected transport settings remain rejected rather than ignored.
+        let mismatched_settings = vless(serde_json::json!({
+            "network": "tcp",
+            "method": "websocket",
+            "tcpSettings": {}
+        }));
+        assert!(parse_xray(&mismatched_settings).is_none());
     }
 
     #[test]
@@ -3169,8 +3166,7 @@ mod transport_registry_tests {
         assert!(parse_xray(&no_encryption).is_none());
 
         let mut flow = source.clone();
-        flow["settings"]["vnext"][0]["users"][0]["flow"] =
-            Value::String("xtls-rprx-vision".into());
+        flow["settings"]["vnext"][0]["users"][0]["flow"] = Value::String("xtls-rprx-vision".into());
         assert!(parse_xray(&flow).is_none());
 
         let mut testpre = source.clone();
@@ -4595,8 +4591,14 @@ mod finalmask_schema_tests {
         );
 
         let mut legacy_only = base.clone();
-        legacy_only["streamSettings"].as_object_mut().unwrap().remove("method");
-        legacy_only["streamSettings"].as_object_mut().unwrap().remove("splithttpSettings");
+        legacy_only["streamSettings"]
+            .as_object_mut()
+            .unwrap()
+            .remove("method");
+        legacy_only["streamSettings"]
+            .as_object_mut()
+            .unwrap()
+            .remove("splithttpSettings");
         legacy_only["streamSettings"]["network"] = serde_json::json!("websocket");
         legacy_only["streamSettings"]["wsSettings"] = serde_json::json!({"path": "/legacy"});
         let parsed = parse_xray(&legacy_only).expect("legacy network remains supported");
@@ -4630,5 +4632,4 @@ mod finalmask_schema_tests {
         });
         assert!(parse_xray(&input).is_none());
     }
-
 }

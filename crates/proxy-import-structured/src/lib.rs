@@ -3395,7 +3395,7 @@ mod tests {
             r#"{"method":"mkcp","kcpSettings":{"seed":false}}"#,
             r#"{"method":"mkcp","kcpSettings":{"unknown":true}}"#,
             r#"{"method":"raw","rawSettings":{"acceptProxyProtocol":true}}"#,
-            r#"{"network":"ws","method":"mkcp","kcpSettings":{}}"#,
+            r#"{"network":"ws","method":"mkcp","wsSettings":{}}"#,
         ] {
             let input = format!(
                 r#"{{"outbounds":[{{"protocol":"vless","settings":{{"vnext":[{{"address":"edge.invalid","port":443,"users":[{{"id":"synthetic","encryption":"none"}}]}}]}},"streamSettings":{stream}}}]}}"#
@@ -3404,6 +3404,17 @@ mod tests {
             assert!(parsed.nodes.is_empty(), "{stream}");
             assert_eq!(parsed.skipped.len(), 1, "{stream}");
         }
+
+        // Legacy network disagreement is overridden by method; only settings
+        // belonging to the selected transport are admitted.
+        let overridden_network = r#"{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"edge.invalid","port":443,"users":[{"id":"synthetic","encryption":"none"}]}]},"streamSettings":{"network":"ws","method":"mkcp","kcpSettings":{}}}]}"#;
+        let parsed = parse_profile_detailed(overridden_network).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert_eq!(
+            parsed.nodes[0].option("type").and_then(Value::as_str),
+            Some("mkcp")
+        );
+        assert!(parsed.skipped.is_empty());
     }
 
     #[cfg(feature = "xray")]
