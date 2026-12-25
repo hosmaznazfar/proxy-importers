@@ -28,8 +28,8 @@ Use two distinct executable paths; do not rely on a mutable PATH entry, shell al
 set -l SB114 /absolute/path/to/sing-box-1.14.11
 set -l SB115 /absolute/path/to/sing-box-1.15.0-beta.5
 
-test -x $SB114
-test -x $SB115
+test -x $SB114; or exit 1
+test -x $SB115; or exit 1
 
 $SB114 version
 $SB115 version
@@ -42,7 +42,9 @@ Record for each executable: release tag, complete version output, absolute path,
 | Track | Required version output | Absolute path | SHA-256 | Acquisition/build provenance | Execution date |
 |---|---|---|---|---|---|
 | Stable | `v1.14.11` | Pending | Pending | Pending | Pending |
-| Prerelease | `v1.15.0-beta.5` | Pending | Pending | Pending | Pending | The stable binary must identify exactly v1.14.11; the prerelease binary must identify exactly v1.15.0-beta.5. If the output reports a commit/build suffix, retain it verbatim. Do not silently substitute beta.6 or a later stable release.
+| Prerelease | `v1.15.0-beta.5` | Pending | Pending | Pending | Pending |
+
+The stable binary must identify exactly v1.14.11; the prerelease binary must identify exactly v1.15.0-beta.5. If the output reports a commit/build suffix, retain it verbatim. Do not silently substitute beta.6 or a later stable release.
 
 Run each fixture with its corresponding absolute executable, for example:
 
@@ -122,17 +124,6 @@ Save as `/tmp/sing-box-1.14-negative.json`. This is the same fixture with the 1.
 }
 ```
 
-Expected results:
-
-```fish
-sing-box check -c /tmp/sing-box-1.14-positive.json
-sing-box check -c /tmp/sing-box-1.14-negative.json
-sing-box check -c /tmp/sing-box-1.14-rotation-negative.json
-sing-box check -c /tmp/sing-box-1.14-bind-prefix-negative.json
-```
-
-The positive fixture must pass. The TLS pin, Naive connection-rotation and bind-prefix negative fixtures must fail: v1.14.11 does not define outbound TLS `certificate_sha256` or Naive `connection_rotation_interval`, and its `DialerOptions.Inet4BindAddress` is `*badoption.Addr`, not beta5's prefix-capable `BindAddress`.
-
 Save as `/tmp/sing-box-1.14-bind-prefix-negative.json`. Stable `badoption.Addr` accepts a single address, not a CIDR prefix:
 
 ```json
@@ -152,6 +143,18 @@ Save as `/tmp/sing-box-1.14-bind-prefix-negative.json`. Stable `badoption.Addr` 
 ```
 
 Expected: stable v1.14.11 rejects this fixture. The corresponding beta5 positive fixture below uses the same prefix form and must pass.
+
+
+Expected results:
+
+```fish
+sing-box check -c /tmp/sing-box-1.14-positive.json
+sing-box check -c /tmp/sing-box-1.14-negative.json
+sing-box check -c /tmp/sing-box-1.14-rotation-negative.json
+sing-box check -c /tmp/sing-box-1.14-bind-prefix-negative.json
+```
+
+The positive fixture must pass. The TLS pin, Naive connection-rotation and bind-prefix negative fixtures must fail: v1.14.11 does not define outbound TLS `certificate_sha256` or Naive `connection_rotation_interval`, and its `DialerOptions.Inet4BindAddress` is `*badoption.Addr`, not beta5's prefix-capable `BindAddress`.
 
 Save as `/tmp/sing-box-1.14-rotation-negative.json`. This isolates the beta-only Naive outbound option:
 
