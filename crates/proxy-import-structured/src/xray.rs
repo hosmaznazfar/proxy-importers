@@ -622,6 +622,16 @@ fn valid_xray_pinned_peer_sha256(value: Option<&Value>) -> bool {
     })
 }
 
+fn valid_xray_base64_raw_url_len(encoded: &str, expected_len: usize) -> bool {
+    let clean: String = encoded
+        .chars()
+        .filter(|c| *c != '\r' && *c != '\n')
+        .collect();
+    URL_SAFE_NO_PAD
+        .decode(clean)
+        .is_ok_and(|bytes| bytes.len() == expected_len)
+}
+
 fn valid_xray_ech_config_list(value: Option<&Value>) -> bool {
     value.is_none_or(|value| {
         let Some(config) = value.as_str() else {
@@ -2336,30 +2346,36 @@ fn parse_xray_stream_settings(
                 value: Value::String("reality".into()),
             });
             let settings = object.get("realitySettings")?;
-            if !optional_string(settings.get("publicKey"))
+            // Client-only REALITY boundary: server-only fields (dest/target/privateKey/
+            // serverNames/shortIds/etc.) are intentionally excluded by this allowlist.
+            if !has_only_keys(
+                settings,
+                &[
+                    "publicKey",
+                    "password",
+                    "shortId",
+                    "serverName",
+                    "fingerprint",
+                    "spiderX",
+                    "mldsa65Verify",
+                    "show",
+                    "masterKeyLog",
+                ],
+            ) || !optional_string(settings.get("publicKey"))
                 || !optional_string(settings.get("password"))
                 || !optional_string(settings.get("shortId"))
                 || !optional_string(settings.get("serverName"))
                 || !optional_string(settings.get("fingerprint"))
                 || !optional_string(settings.get("spiderX"))
                 || !optional_string(settings.get("mldsa65Verify"))
-                || !has_only_keys(
-                    settings,
-                    &[
-                        "publicKey",
-                        "password",
-                        "shortId",
-                        "serverName",
-                        "fingerprint",
-                        "spiderX",
-                        "mldsa65Verify",
-                    ],
-                )
+                || !optional_bool(settings.get("show"))
+                || !optional_string(settings.get("masterKeyLog"))
             {
                 return None;
             }
-            // Xray renamed the client-side publicKey field to password. Accept the
-            // legacy alias, but never choose silently when both spellings disagree.
+            // Xray renamed the client-side publicKey field to password. Upstream lets a
+            // non-empty password override publicKey; strict importer policy rejects
+            // conflicting non-empty spellings as ambiguous.
             if let (Some(public_key), Some(password)) =
                 (settings.get("publicKey"), settings.get("password"))
                 && password.as_str().is_some_and(|encoded| !encoded.is_empty())
@@ -2379,17 +2395,9 @@ fn parse_xray_stream_settings(
                         || short_id.len() % 2 != 0
                         || !short_id.bytes().all(|byte| byte.is_ascii_hexdigit())
                 })
-                || settings
-                    .get("fingerprint")
-                    .and_then(Value::as_str)
-                    .is_some_and(str::is_empty)
                 || reality_public_key
                     .and_then(Value::as_str)
-                    .is_none_or(|encoded| {
-                        URL_SAFE_NO_PAD
-                            .decode(encoded)
-                            .map_or(true, |bytes| bytes.len() != 32)
-                    })
+                    .is_none_or(|encoded| !valid_xray_base64_raw_url_len(encoded, 32))
                 || !valid_xray_tls_fingerprint(settings.get("fingerprint"), true)
                 || settings
                     .get("spiderX")
@@ -2399,10 +2407,7 @@ fn parse_xray_stream_settings(
                     .get("mldsa65Verify")
                     .and_then(Value::as_str)
                     .is_some_and(|encoded| {
-                        !encoded.is_empty()
-                            && URL_SAFE_NO_PAD
-                                .decode(encoded)
-                                .map_or(true, |bytes| bytes.len() != 1952)
+                        !encoded.is_empty() && !valid_xray_base64_raw_url_len(encoded, 1952)
                     })
             {
                 return None;
@@ -2410,9 +2415,29 @@ fn parse_xray_stream_settings(
             push_string_option(&mut entries, "pbk", reality_public_key);
             push_string_option(&mut entries, "sid", settings.get("shortId"));
             push_string_option(&mut entries, "sni", settings.get("serverName"));
-            push_string_option(&mut entries, "fp", settings.get("fingerprint"));
+            if let Some(fp) = settings
+                .get("fingerprint")
+                .and_then(Value::as_str)
+                .filter(|fp| !fp.is_empty())
+            {
+                push_option(&mut entries, "fp", &Value::String(fp.to_ascii_lowercase()));
+            }
             push_string_option(&mut entries, "spx", settings.get("spiderX"));
             push_string_option(&mut entries, "mldsa65Verify", settings.get("mldsa65Verify"));
+
+            let mut reality_extra = serde_json::Map::new();
+            for key in ["show", "masterKeyLog"] {
+                if let Some(value) = settings.get(key) {
+                    reality_extra.insert(key.to_owned(), value.clone());
+                }
+            }
+            if !reality_extra.is_empty() {
+                push_option(
+                    &mut entries,
+                    "xrayRealitySettings",
+                    &Value::Object(reality_extra),
+                );
+            }
         }
         _ => return None,
     }
@@ -5495,5 +5520,158 @@ mod xr31_tls_schema_tests {
         }
         assert!(parse_xray(&tls_outbound(serde_json::json!({"allowInsecure": true}))).is_none());
         assert!(parse_xray(&tls_outbound(serde_json::json!({"show": true}))).is_some());
+    }
+}
+
+#[cfg(test)]
+mod xr32_reality_schema_tests {
+    use super::*;
+
+    fn reality_outbound(transport: &str, reality: Value) -> Value {
+        serde_json::json!({
+            "protocol": "vless",
+            "settings": {
+                "vnext": [{
+                    "address": "reality-xr32.fixture.invalid",
+                    "port": 443,
+                    "users": [{
+                        "id": "00000000-0000-4000-8000-000000000001",
+                        "encryption": "none"
+                    }]
+                }]
+            },
+            "streamSettings": {
+                "method": transport,
+                "security": "reality",
+                "realitySettings": reality
+            }
+        })
+    }
+
+    #[test]
+    fn xray_reality_fingerprint_alias_and_password_rules_match_builder() {
+        let pbk = URL_SAFE_NO_PAD.encode([7_u8; 32]);
+        let alt_pbk = URL_SAFE_NO_PAD.encode([9_u8; 32]);
+
+        for r in [
+            serde_json::json!({"password": pbk}),
+            serde_json::json!({"password": pbk, "fingerprint": ""}),
+            serde_json::json!({"publicKey": pbk, "fingerprint": "random"}),
+            serde_json::json!({"publicKey": pbk, "fingerprint": "hellorandomizedalpn"}),
+            serde_json::json!({"publicKey": pbk, "fingerprint": "ChRoMe"}),
+            serde_json::json!({"password": pbk, "publicKey": pbk}),
+        ] {
+            let parsed =
+                parse_xray(&reality_outbound("raw", r.clone())).unwrap_or_else(|| panic!("{r}"));
+            assert_eq!(parsed.option("pbk"), Some(&serde_json::json!(pbk)));
+        }
+        assert_eq!(
+            parse_xray(&reality_outbound(
+                "raw",
+                serde_json::json!({"password": pbk, "fingerprint": "ChRoMe"})
+            ))
+            .and_then(|n| n.option("fp").cloned()),
+            Some(serde_json::json!("chrome"))
+        );
+        for bad in [
+            serde_json::json!({}),
+            serde_json::json!({"password": ""}),
+            serde_json::json!({"password": pbk, "fingerprint": "unsafe"}),
+            serde_json::json!({"password": pbk, "fingerprint": "hellogolang"}),
+            serde_json::json!({"password": pbk, "fingerprint": "not-a-fp"}),
+            serde_json::json!({"password": "std+base64/not-url-alphabet===="}),
+            serde_json::json!({"password": URL_SAFE_NO_PAD.encode([1_u8; 31])}),
+            serde_json::json!({"password": pbk, "publicKey": alt_pbk}),
+        ] {
+            assert!(
+                parse_xray(&reality_outbound("raw", bad.clone())).is_none(),
+                "{bad}"
+            );
+        }
+    }
+
+    #[test]
+    fn xray_reality_shortid_spiderx_mldsa_and_extra_fields_match_builder() {
+        let pbk = URL_SAFE_NO_PAD.encode([7_u8; 32]);
+        for good in [
+            serde_json::json!({"password": pbk, "shortId": ""}),
+            serde_json::json!({"password": pbk, "shortId": "0123456789abcdef"}),
+            serde_json::json!({"password": pbk, "shortId": "A1B2"}),
+            serde_json::json!({"password": pbk, "spiderX": ""}),
+            serde_json::json!({"password": pbk, "spiderX": "/path?p=1-5&c=2-4&t=1&i=5&r=10"}),
+            serde_json::json!({"password": pbk, "show": false, "masterKeyLog": "none"}),
+            serde_json::json!({"password": pbk, "mldsa65Verify": URL_SAFE_NO_PAD.encode(vec![3_u8; 1952])}),
+            serde_json::json!({"password": pbk, "mldsa65Verify": ""}),
+        ] {
+            assert!(
+                parse_xray(&reality_outbound("grpc", good.clone())).is_some(),
+                "{good}"
+            );
+        }
+        for bad in [
+            serde_json::json!({"password": pbk, "shortId": "abc"}),
+            serde_json::json!({"password": pbk, "shortId": "0123456789abcdef0"}),
+            serde_json::json!({"password": pbk, "shortId": "0g"}),
+            serde_json::json!({"password": pbk, "spiderX": "no-slash"}),
+            serde_json::json!({"password": pbk, "mldsa65Verify": URL_SAFE_NO_PAD.encode(vec![3_u8; 64])}),
+            serde_json::json!({"password": pbk, "show": "false"}),
+            serde_json::json!({"password": pbk, "privateKey": URL_SAFE_NO_PAD.encode([7_u8; 32])}),
+            serde_json::json!({"password": pbk, "serverNames": []}),
+            serde_json::json!({"password": pbk, "shortIds": []}),
+            serde_json::json!({"password": pbk, "target": "example.invalid:443"}),
+            serde_json::json!({"password": pbk, "xver": 1}),
+            serde_json::json!({"password": pbk, "mldsa65Seed": "x"}),
+            serde_json::json!({"password": pbk, "allowInsecure": false}),
+        ] {
+            assert!(
+                parse_xray(&reality_outbound("xhttp", bad.clone())).is_none(),
+                "{bad}"
+            );
+        }
+    }
+
+    #[test]
+    fn xray_reality_transport_compatibility_matches_stream_config_build() {
+        let pbk = URL_SAFE_NO_PAD.encode([7_u8; 32]);
+        for transport in ["raw", "tcp", "RAW", "xhttp", "splithttp", "grpc"] {
+            assert!(
+                parse_xray(&reality_outbound(
+                    transport,
+                    serde_json::json!({"password": pbk})
+                ))
+                .is_some(),
+                "REALITY transport {transport}"
+            );
+        }
+        for transport in [
+            "ws",
+            "kcp",
+            "mkcp",
+            "httpupgrade",
+            "hysteria",
+            "masque",
+            "xdrive",
+        ] {
+            assert!(
+                parse_xray(&reality_outbound(
+                    transport,
+                    serde_json::json!({"password": pbk})
+                ))
+                .is_none(),
+                "REALITY must reject transport {transport}"
+            );
+        }
+        let missing = serde_json::json!({
+            "protocol": "vless",
+            "settings": {
+                "vnext": [{
+                    "address": "reality-xr32.fixture.invalid",
+                    "port": 443,
+                    "users": [{"id": "00000000-0000-4000-8000-000000000001", "encryption": "none"}]
+                }]
+            },
+            "streamSettings": {"network": "tcp", "security": "reality"}
+        });
+        assert!(parse_xray(&missing).is_none());
     }
 }

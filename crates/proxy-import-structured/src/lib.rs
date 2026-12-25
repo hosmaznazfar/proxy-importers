@@ -3283,22 +3283,74 @@ mod tests {
             Some("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
         );
 
+        // Omitted or empty fingerprint defaults to HelloChrome_Auto in GetFingerprint.
         for reality in [
-            r#"{"password":"new-key","publicKey":"old-key","fingerprint":"chrome"}"#,
-            r#"{"password":"","shortId":"a1","fingerprint":"chrome"}"#,
-            r#"{"password":"key","shortId":"a1"}"#,
-            r#"{"fingerprint":"chrome","shortId":"a1"}"#,
-            r#"{"password":"key","fingerprint":"","shortId":"a1"}"#,
-            r#"{"password":"key","shortId":"abc"}"#,
-            r#"{"password":"key","shortId":"gg"}"#,
-            r#"{"password":"key","shortId":"0123456789abcdef00"}"#,
-            r#"{"password":"key","shortId":"a1","show":true}"#,
-            r#"{"password":"key","shortId":"a1","allowInsecure":true}"#,
+            serde_json::json!({"password": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}),
+            serde_json::json!({"password": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "fingerprint": ""}),
+            serde_json::json!({"password": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "fingerprint": "random"}),
         ] {
-            let input = format!(
-                r#"{{"outbounds":[{{"protocol":"vless","settings":{{"vnext":[{{"address":"reality.fixture.invalid","port":443,"users":[{{"id":"synthetic","encryption":"none"}}]}}]}},"streamSettings":{{"network":"tcp","security":"reality","realitySettings":{reality}}}}}]}}"#
-            );
-            let parsed = parse_profile_detailed(&input).unwrap();
+            let input = serde_json::json!({
+                "outbounds": [{
+                    "protocol": "vless",
+                    "settings": {
+                        "vnext": [{
+                            "address": "reality.fixture.invalid",
+                            "port": 443,
+                            "users": [{"id": "synthetic", "encryption": "none"}]
+                        }]
+                    },
+                    "streamSettings": {
+                        "network": "tcp",
+                        "security": "reality",
+                        "realitySettings": reality
+                    }
+                }]
+            })
+            .to_string();
+            assert_eq!(parse_profile(&input).unwrap().len(), 1, "{input}");
+        }
+
+        let mut with_show = serde_json::json!({
+            "outbounds": [{
+                "protocol": "vless",
+                "settings": {
+                    "vnext": [{
+                        "address": "reality.fixture.invalid",
+                        "port": 443,
+                        "users": [{"id": "synthetic", "encryption": "none"}]
+                    }]
+                },
+                "streamSettings": {
+                    "network": "tcp",
+                    "security": "reality",
+                    "realitySettings": {"password": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "show": true, "masterKeyLog": "/synthetic/reality-key.log"}
+                }
+            }]
+        });
+        let parsed_show = parse_profile(&with_show.to_string()).unwrap();
+        assert_eq!(
+            parsed_show[0].option("xrayRealitySettings"),
+            Some(&serde_json::json!({"show": true, "masterKeyLog": "/synthetic/reality-key.log"}))
+        );
+
+        for reality in [
+            serde_json::json!({"password": "short", "publicKey": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}),
+            serde_json::json!({"password": "", "shortId": "a1", "fingerprint": "chrome"}),
+            serde_json::json!({"password": "key", "shortId": "a1"}),
+            serde_json::json!({"fingerprint": "chrome", "shortId": "a1"}),
+            serde_json::json!({"password": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "fingerprint": "unknown"}),
+            serde_json::json!({"password": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "fingerprint": "hellogolang"}),
+            serde_json::json!({"password": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "fingerprint": "unsafe"}),
+            serde_json::json!({"password": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "shortId": "abc"}),
+            serde_json::json!({"password": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "shortId": "gg"}),
+            serde_json::json!({"password": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "shortId": "0123456789abcdef00"}),
+            serde_json::json!({"password": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "shortId": "a1", "show": "true"}),
+            serde_json::json!({"password": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "shortId": "a1", "masterKeyLog": 7}),
+            serde_json::json!({"password": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "shortId": "a1", "allowInsecure": true}),
+            serde_json::json!({"password": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "shortId": "a1", "dest": "target.invalid:443"}),
+        ] {
+            with_show["outbounds"][0]["streamSettings"]["realitySettings"] = reality.clone();
+            let parsed = parse_profile_detailed(&with_show.to_string()).unwrap();
             assert!(parsed.nodes.is_empty(), "{reality}");
             assert_eq!(parsed.skipped.len(), 1, "{reality}");
         }
