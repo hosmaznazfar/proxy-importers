@@ -3996,8 +3996,9 @@ fn collect_xray_dialer_proxy_refs(stream: &Value, depth: usize, refs: &mut Vec<S
         .and_then(Value::as_str)
         .is_some_and(|security| security.eq_ignore_ascii_case("tls"));
     if uses_tls
-        && let Some(tls) = object.get("tlsSettings")
-        && let Some(tls) = tls.as_object()
+        && let Some(tls_value) = object.get("tlsSettings")
+        && valid_xray_tls_config(tls_value)
+        && let Some(tls) = tls_value.as_object()
     {
         let ech_uses_dns = tls
             .get("echConfigList")
@@ -10082,6 +10083,14 @@ mod xr6_dialer_proxy_graph_tests {
                 "tlsSettings": {
                     "echConfigList": "example.com+https://1.1.1.1/dns-query",
                     "echSockopt": {"dialerProxy": "missing", "unknown": true}
+                }
+            }),
+            serde_json::json!({
+                "security": "tls",
+                "tlsSettings": {
+                    "echConfigList": "example.com+https://1.1.1.1/dns-query",
+                    "echSockopt": {"dialerProxy": "missing"},
+                    "unknown": true
                 }
             }),
         ];
