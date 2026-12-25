@@ -6099,7 +6099,9 @@ fn valid_singbox_rule_set(value: &Value, version: SingBoxVersion) -> bool {
                     path.is_empty() || tags.len() == 1 || path.contains("{tag}")
                 })
                 && valid_singbox_rule_set_format(value.get("format"), url)
-                && optional_string(value.get("initial_path"))
+                && value
+                    .get("initial_path")
+                    .is_none_or(|path| path.is_null() || path.as_str().is_some())
                 && valid_singbox_badoption_duration(value.get("update_interval"))
                 && valid_singbox_http_client_options(http_client, version)
                 && !http_client.is_some_and(|client| {
@@ -16071,12 +16073,16 @@ fn valid_singbox_debug_options(value: &Value) -> bool {
         && value
             .get("max_threads")
             .is_none_or(|number| number.is_null() || number.as_i64().is_some_and(|n| n > 0))
-        && optional_bool(value.get("panic_on_fault"))
+        && value
+            .get("panic_on_fault")
+            .is_none_or(|field| field.is_null() || field.as_bool().is_some())
         && optional_string(value.get("trace_back"))
         && value
             .get("memory_limit")
             .is_none_or(valid_singbox_memory_bytes)
-        && optional_bool(value.get("oom_killer"))
+        && value
+            .get("oom_killer")
+            .is_none_or(|field| field.is_null() || field.as_bool().is_some())
 }
 
 pub(super) fn valid_singbox_certificate_options(value: &Value) -> bool {
