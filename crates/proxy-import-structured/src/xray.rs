@@ -3011,6 +3011,172 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
 }
 
 #[cfg(test)]
+mod transport_registry_tests {
+    use super::*;
+
+    fn vless(stream: Value) -> Value {
+        serde_json::json!({
+            "protocol": "vless",
+            "settings": {
+                "vnext": [{
+                    "address": "transport.fixture.invalid",
+                    "port": 443,
+                    "users": [{
+                        "id": "00000000-0000-4000-8000-000000000001",
+                        "encryption": "mlkem768x25519plus.native.0rtt.synthetic-key"
+                    }]
+                }]
+            },
+            "streamSettings": stream
+        })
+    }
+
+    #[test]
+    fn xray_transport_aliases_are_case_insensitive_and_splithttp_settings_are_accepted() {
+        for method in ["xhttp", "splithttp", "XHTTP", "SPLITHTTP"] {
+            let source = vless(serde_json::json!({
+                "method": method,
+                "security": "none",
+                "splithttpSettings": {
+                    "host": "cover.fixture.invalid",
+                    "path": "/split",
+                    "mode": "stream-up"
+                }
+            }));
+            let node = parse_xray(&source).expect("registered SplitHTTP alias");
+            assert_eq!(node.option("type").and_then(Value::as_str), Some("xhttp"));
+            assert_eq!(node.option("host").and_then(Value::as_str), Some("cover.fixture.invalid"));
+            assert_eq!(node.option("path").and_then(Value::as_str), Some("/split"));
+            assert_eq!(
+                node.option("xrayXhttpSettings"),
+                Some(&source["streamSettings"]["splithttpSettings"])
+            );
+        }
+
+        for (alias, expected) in [
+            ("tcp", "raw"),
+            ("RAW", "raw"),
+            ("websocket", "ws"),
+            ("WS", "ws"),
+            ("kcp", "mkcp"),
+            ("MKCP", "mkcp"),
+        ] {
+            let source = vless(serde_json::json!({"method": alias, "security": "none"}));
+            let node = parse_xray(&source).expect("registered transport alias");
+            assert_eq!(node.option("type").and_then(Value::as_str), Some(expected));
+        }
+    }
+
+    #[test]
+    fn xray_transport_settings_aliases_and_removed_methods_are_strict() {
+        let both_split_aliases = vless(serde_json::json!({
+            "network": "xhttp",
+            "xhttpSettings": {},
+            "splithttpSettings": {}
+        }));
+        assert!(parse_xray(&both_split_aliases).is_none());
+
+        let wrong_settings = vless(serde_json::json!({
+            "network": "ws",
+            "grpcSettings": {}
+        }));
+        assert!(parse_xray(&wrong_settings).is_none());
+
+        for method in ["http", "h2", "h3", "quic", "xtls", "unknown"] {
+            let source = vless(serde_json::json!({"method": method}));
+            assert!(parse_xray(&source).is_none(), "method {method}");
+        }
+
+        let conflicting_aliases = vless(serde_json::json!({
+            "network": "tcp",
+            "method": "websocket",
+            "wsSettings": {}
+        }));
+        assert!(parse_xray(&conflicting_aliases).is_none());
+    }
+
+    #[test]
+    fn xray_masque_transport_is_bound_to_masque_outbound_and_tls() {
+        let source = serde_json::json!({
+            "protocol": "masque",
+            "settings": {
+                "address": "masque.fixture.invalid",
+                "port": 443,
+                "remoteDNS": ["1.1.1.1", "2606:4700:4700::1111"]
+            },
+            "streamSettings": {
+                "method": "masque",
+                "security": "tls",
+                "masqueSettings": {
+                    "host": "cover.fixture.invalid",
+                    "path": "/.well-known/masque/ip/{target}/{ipproto}/"
+                }
+            }
+        });
+        let node = parse_xray(&source).expect("MASQUE outbound with MASQUE transport");
+        assert_eq!(
+            node.option("xrayMasqueSettings"),
+            Some(&source["streamSettings"]["masqueSettings"])
+        );
+        assert_eq!(
+            node.option("xrayRemoteDNS"),
+            Some(&source["settings"]["remoteDNS"])
+        );
+
+        let mut wrong_security = source.clone();
+        wrong_security["streamSettings"]["security"] = Value::String("none".into());
+        assert!(parse_xray(&wrong_security).is_none());
+
+        let mut wrong_protocol = source;
+        wrong_protocol["protocol"] = Value::String("vless".into());
+        wrong_protocol["settings"] = serde_json::json!({
+            "vnext": [{
+                "address": "masque.fixture.invalid",
+                "port": 443,
+                "users": [{
+                    "id": "00000000-0000-4000-8000-000000000001",
+                    "encryption": "none"
+                }]
+            }]
+        });
+        assert!(parse_xray(&wrong_protocol).is_none());
+    }
+
+    #[test]
+    fn xray_xdrive_transport_is_vless_only_and_preserved_source_specifically() {
+        let source = vless(serde_json::json!({
+            "method": "xdrive",
+            "security": "tls",
+            "xdriveSettings": {
+                "service": "local",
+                "remoteFolder": "synthetic-folder"
+            }
+        }));
+        let node = parse_xray(&source).expect("VLESS XDrive transport");
+        assert_eq!(
+            node.option("xrayXdriveSettings"),
+            Some(&source["streamSettings"]["xdriveSettings"])
+        );
+
+        let mut reality = source.clone();
+        reality["streamSettings"]["security"] = Value::String("reality".into());
+        reality["streamSettings"]["realitySettings"] = serde_json::json!({"password": "synthetic"});
+        assert!(parse_xray(&reality).is_none());
+
+        let mut non_vless = source;
+        non_vless["protocol"] = Value::String("vmess".into());
+        non_vless["settings"] = serde_json::json!({
+            "vnext": [{
+                "address": "transport.fixture.invalid",
+                "port": 443,
+                "users": [{"id": "synthetic", "alterId": 0}]
+            }]
+        });
+        assert!(parse_xray(&non_vless).is_none());
+    }
+}
+
+#[cfg(test)]
 mod xhttp_schema_tests {
     use super::*;
 
