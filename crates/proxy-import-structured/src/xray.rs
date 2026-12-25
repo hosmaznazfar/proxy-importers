@@ -1346,7 +1346,8 @@ fn valid_xray_tcp_settings(value: &Value) -> bool {
         let Some(kind) = header.get("type").and_then(Value::as_str) else {
             return false;
         };
-        match kind {
+        // tcpHeaderLoader.LoadWithID lowercases the selected creator id.
+        match kind.to_ascii_lowercase().as_str() {
             "none" => has_only_keys(header, &["type"]),
             "http" => {
                 has_only_keys(header, &["type", "request", "response"])
@@ -1360,6 +1361,140 @@ fn valid_xray_tcp_settings(value: &Value) -> bool {
             _ => false,
         }
     })
+}
+
+fn valid_xray_ws_headers(value: Option<&Value>) -> bool {
+    value.is_none_or(|headers| {
+        headers
+            .as_object()
+            .is_some_and(|map| map.values().all(Value::is_string))
+    })
+}
+
+/// Match Go's strconv.Atoi on 64-bit platforms: optional sign and decimal
+/// digits only, fitting in i64 (callers apply Go's int32/uint32 cast semantics).
+fn xray_go_atoi(value: &str) -> Option<i64> {
+    let digits = value
+        .strip_prefix('+')
+        .or_else(|| value.strip_prefix('-'))
+        .unwrap_or(value);
+    if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    value.parse::<i64>().ok()
+}
+
+fn xray_query_unescape(value: &str) -> Option<String> {
+    let bytes = value.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        match bytes[index] {
+            b'+' => {
+                out.push(b' ');
+                index += 1;
+            }
+            b'%' => {
+                let hex = value.get(index + 1..index + 3)?;
+                let mut chars = hex.chars();
+                let high = chars.next()?.to_digit(16)?;
+                let low = chars.next()?.to_digit(16)?;
+                out.push(((high << 4) | low) as u8);
+                index += 3;
+            }
+            byte => {
+                out.push(byte);
+                index += 1;
+            }
+        }
+    }
+    String::from_utf8(out).ok()
+}
+
+fn xray_query_escape(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    for byte in value.as_bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                out.push(*byte as char);
+            }
+            b' ' => out.push('+'),
+            other => out.push_str(&format!("%{other:02X}")),
+        }
+    }
+    out
+}
+
+fn valid_xray_url_escapes(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    let mut index = 0;
+    while index < bytes.len() {
+        if bytes[index] == b'%' {
+            if index + 2 >= bytes.len()
+                || !bytes[index + 1].is_ascii_hexdigit()
+                || !bytes[index + 2].is_ascii_hexdigit()
+            {
+                return false;
+            }
+            index += 3;
+        } else {
+            index += 1;
+        }
+    }
+    true
+}
+
+/// Mirror WebSocketConfig.Build / HttpUpgradeConfig.Build early-data handling:
+/// when the parsed URL query has a non-empty first `ed` value, parse it as an
+/// int (`0` on error), cast to uint32, remove `ed` from the query, and re-encode.
+fn extract_xray_path_ed(path: &str) -> (String, Option<u32>) {
+    if path.chars().any(char::is_control) || !valid_xray_url_escapes(path) {
+        return (path.to_owned(), None);
+    }
+    let (without_fragment, fragment_suffix) = match path.find('#') {
+        Some(index) => (&path[..index], &path[index..]),
+        None => (path, ""),
+    };
+    let Some(query_index) = without_fragment.find('?') else {
+        return (path.to_owned(), None);
+    };
+    let base = &without_fragment[..query_index];
+    let raw_query = &without_fragment[query_index + 1..];
+    let mut first_ed: Option<String> = None;
+    let mut pairs: Vec<(String, String)> = Vec::new();
+    for part in raw_query.split('&') {
+        if part.is_empty() {
+            continue;
+        }
+        let (raw_key, raw_value) = part.split_once('=').unwrap_or((part, ""));
+        let (Some(key), Some(value)) =
+            (xray_query_unescape(raw_key), xray_query_unescape(raw_value))
+        else {
+            continue;
+        };
+        if key == "ed" {
+            if first_ed.is_none() {
+                first_ed = Some(value);
+            }
+            continue;
+        }
+        pairs.push((key, value));
+    }
+    let Some(ed_raw) = first_ed.filter(|value| !value.is_empty()) else {
+        return (path.to_owned(), None);
+    };
+    let ed = xray_go_atoi(&ed_raw).unwrap_or(0) as u32;
+    pairs.sort_by(|left, right| left.0.cmp(&right.0));
+    let encoded = pairs
+        .into_iter()
+        .map(|(key, value)| format!("{}={}", xray_query_escape(&key), xray_query_escape(&value)))
+        .collect::<Vec<_>>()
+        .join("&");
+    let separator = if encoded.is_empty() { "" } else { "?" };
+    (
+        format!("{base}{separator}{encoded}{fragment_suffix}"),
+        Some(ed),
+    )
 }
 
 /// Convert the Xray streamSettings subset understood by the shared adapters into
@@ -1526,22 +1661,8 @@ fn parse_xray_stream_settings(
             }
         }
         "ws" => {
-            if ["grpcSettings", "httpupgradeSettings", "xhttpSettings"]
-                .iter()
-                .any(|key| object.contains_key(*key))
-            {
-                return None;
-            }
-            let settings = object.get("wsSettings")?;
-            if !optional_string(settings.get("path"))
-                || !optional_string(settings.get("host"))
-                || !optional_bool(settings.get("acceptProxyProtocol"))
-                || settings.get("heartbeatPeriod").is_some_and(|value| {
-                    value.as_u64().is_none_or(|number| number > u32::MAX as u64)
-                })
-                || !optional_number(settings.get("maxEarlyData"))
-                || !optional_string(settings.get("earlyDataHeaderName"))
-                || !has_only_keys(
+            if let Some(settings) = object.get("wsSettings") {
+                if !has_only_keys(
                     settings,
                     &[
                         "path",
@@ -1549,42 +1670,51 @@ fn parse_xray_stream_settings(
                         "headers",
                         "acceptProxyProtocol",
                         "heartbeatPeriod",
-                        "maxEarlyData",
-                        "earlyDataHeaderName",
                     ],
-                )
-            {
-                return None;
+                ) || !optional_string(settings.get("path"))
+                    || !optional_string(settings.get("host"))
+                    || !optional_bool(settings.get("acceptProxyProtocol"))
+                    || settings.get("heartbeatPeriod").is_some_and(|value| {
+                        value.as_u64().is_none_or(|number| number > u32::MAX as u64)
+                    })
+                    || !valid_xray_ws_headers(settings.get("headers"))
+                {
+                    return None;
+                }
+                if let Some(path) = settings.get("path").and_then(Value::as_str) {
+                    let (cleaned_path, ed) = extract_xray_path_ed(path);
+                    entries.push(OptionEntry {
+                        key: "path".into(),
+                        value: Value::String(cleaned_path),
+                    });
+                    if let Some(ed) = ed {
+                        entries.push(OptionEntry {
+                            key: "ed".into(),
+                            value: Value::String(ed.to_string()),
+                        });
+                    }
+                }
+                let direct_host = settings
+                    .get("host")
+                    .and_then(Value::as_str)
+                    .filter(|host| !host.is_empty());
+                let header_host =
+                    settings
+                        .get("headers")
+                        .and_then(Value::as_object)
+                        .and_then(|map| {
+                            map.iter()
+                                .find(|(key, _)| key.eq_ignore_ascii_case("host"))
+                                .and_then(|(_, value)| value.as_str())
+                        });
+                if let Some(host) = direct_host.or(header_host) {
+                    entries.push(OptionEntry {
+                        key: "host".into(),
+                        value: Value::String(host.to_owned()),
+                    });
+                }
+                push_option(&mut entries, "xrayWsSettings", settings);
             }
-            let headers = settings.get("headers");
-            if headers.is_some_and(|headers| {
-                headers
-                    .as_object()
-                    .is_none_or(|map| map.values().any(|value| !value.is_string()))
-            }) {
-                return None;
-            }
-            let header_host = headers.and_then(Value::as_object).and_then(|map| {
-                map.iter()
-                    .find(|(key, _)| key.eq_ignore_ascii_case("host"))
-                    .map(|(_, value)| value)
-            });
-            let direct_host = settings.get("host").and_then(Value::as_str).unwrap_or("");
-            let effective_host = if direct_host.is_empty() {
-                header_host.and_then(Value::as_str)
-            } else {
-                Some(direct_host)
-            };
-            push_string_option(&mut entries, "path", settings.get("path"));
-            push_string_option(&mut entries, "ed", settings.get("maxEarlyData"));
-            push_string_option(&mut entries, "eh", settings.get("earlyDataHeaderName"));
-            if let Some(host) = effective_host {
-                entries.push(OptionEntry {
-                    key: "host".into(),
-                    value: Value::String(host.to_owned()),
-                });
-            }
-            push_option(&mut entries, "xrayWsSettings", settings);
         }
         "mkcp" => {
             if [
@@ -1650,31 +1780,13 @@ fn parse_xray_stream_settings(
             }
         }
         "grpc" => {
-            if ["wsSettings", "httpupgradeSettings", "xhttpSettings"]
-                .iter()
-                .any(|key| object.contains_key(*key))
-            {
-                return None;
-            }
-            let settings = object.get("grpcSettings")?;
-            let int32_fields = [
-                "idle_timeout",
-                "health_check_timeout",
-                "initial_windows_size",
-            ];
-            if !optional_string(settings.get("serviceName"))
-                || !optional_string(settings.get("authority"))
-                || !optional_string(settings.get("user_agent"))
-                || !optional_bool(settings.get("multiMode"))
-                || !optional_bool(settings.get("permit_without_stream"))
-                || int32_fields.iter().any(|key| {
-                    settings.get(*key).is_some_and(|value| {
-                        value
-                            .as_i64()
-                            .is_none_or(|number| i32::try_from(number).is_err())
-                    })
-                })
-                || !has_only_keys(
+            if let Some(settings) = object.get("grpcSettings") {
+                let int32_fields = [
+                    "idle_timeout",
+                    "health_check_timeout",
+                    "initial_windows_size",
+                ];
+                if !has_only_keys(
                     settings,
                     &[
                         "serviceName",
@@ -1686,64 +1798,93 @@ fn parse_xray_stream_settings(
                         "permit_without_stream",
                         "user_agent",
                     ],
-                )
-            {
-                return None;
-            }
-            push_string_option(&mut entries, "serviceName", settings.get("serviceName"));
-            push_string_option(&mut entries, "authority", settings.get("authority"));
-            push_string_option(&mut entries, "grpcUserAgent", settings.get("user_agent"));
-            for (source, target) in [
-                ("idle_timeout", "grpcIdleTimeout"),
-                ("health_check_timeout", "grpcHealthCheckTimeout"),
-                ("initial_windows_size", "grpcInitialWindowsSize"),
-                ("permit_without_stream", "grpcPermitWithoutStream"),
-            ] {
-                if let Some(value) = settings.get(source) {
-                    entries.push(OptionEntry {
-                        key: target.into(),
-                        value: value.clone(),
-                    });
-                }
-            }
-            if settings.get("multiMode").and_then(Value::as_bool) == Some(true) {
-                entries.push(OptionEntry {
-                    key: "mode".into(),
-                    value: Value::String("multi".into()),
-                });
-            }
-            push_option(&mut entries, "xrayGrpcSettings", settings);
-        }
-        "httpupgrade" => {
-            if ["wsSettings", "grpcSettings", "xhttpSettings"]
-                .iter()
-                .any(|key| object.contains_key(*key))
-            {
-                return None;
-            }
-            let settings = object.get("httpupgradeSettings")?;
-            if !optional_string(settings.get("host"))
-                || !optional_string(settings.get("path"))
-                || !optional_bool(settings.get("acceptProxyProtocol"))
-                || !has_only_keys(
-                    settings,
-                    &["host", "path", "headers", "acceptProxyProtocol"],
-                )
-            {
-                return None;
-            }
-            if let Some(headers) = settings.get("headers") {
-                let headers = headers.as_object()?;
-                if headers
-                    .iter()
-                    .any(|(key, value)| key.eq_ignore_ascii_case("host") || !value.is_string())
+                ) || !optional_string(settings.get("serviceName"))
+                    || !optional_string(settings.get("authority"))
+                    || !optional_string(settings.get("user_agent"))
+                    || !optional_bool(settings.get("multiMode"))
+                    || !optional_bool(settings.get("permit_without_stream"))
+                    || int32_fields.iter().any(|key| {
+                        settings.get(*key).is_some_and(|value| {
+                            value
+                                .as_i64()
+                                .is_none_or(|number| i32::try_from(number).is_err())
+                        })
+                    })
                 {
                     return None;
                 }
+                push_string_option(&mut entries, "serviceName", settings.get("serviceName"));
+                push_string_option(&mut entries, "authority", settings.get("authority"));
+                push_string_option(&mut entries, "grpcUserAgent", settings.get("user_agent"));
+                // Upstream Build clamps non-positive timeout and negative window values to 0;
+                // the unmodified source object remains preserved in xrayGrpcSettings.
+                for (source, target, clamp_non_positive) in [
+                    ("idle_timeout", "grpcIdleTimeout", true),
+                    ("health_check_timeout", "grpcHealthCheckTimeout", true),
+                    ("initial_windows_size", "grpcInitialWindowsSize", false),
+                    ("permit_without_stream", "grpcPermitWithoutStream", false),
+                ] {
+                    if let Some(value) = settings.get(source) {
+                        let value = if value.is_boolean() {
+                            value.clone()
+                        } else {
+                            let number = value.as_i64()?;
+                            let number = if (clamp_non_positive && number <= 0)
+                                || (!clamp_non_positive && number < 0)
+                            {
+                                0
+                            } else {
+                                number
+                            };
+                            Value::from(number)
+                        };
+                        entries.push(OptionEntry {
+                            key: target.into(),
+                            value,
+                        });
+                    }
+                }
+                if settings.get("multiMode").and_then(Value::as_bool) == Some(true) {
+                    entries.push(OptionEntry {
+                        key: "mode".into(),
+                        value: Value::String("multi".into()),
+                    });
+                }
+                push_option(&mut entries, "xrayGrpcSettings", settings);
             }
-            push_string_option(&mut entries, "host", settings.get("host"));
-            push_string_option(&mut entries, "path", settings.get("path"));
-            push_option(&mut entries, "xrayHttpUpgradeSettings", settings);
+        }
+        "httpupgrade" => {
+            if let Some(settings) = object.get("httpupgradeSettings") {
+                if !has_only_keys(
+                    settings,
+                    &["host", "path", "headers", "acceptProxyProtocol"],
+                ) || !optional_string(settings.get("host"))
+                    || !optional_string(settings.get("path"))
+                    || !optional_bool(settings.get("acceptProxyProtocol"))
+                    || !valid_xray_ws_headers(settings.get("headers"))
+                    || settings
+                        .get("headers")
+                        .and_then(Value::as_object)
+                        .is_some_and(|map| map.keys().any(|key| key.eq_ignore_ascii_case("host")))
+                {
+                    return None;
+                }
+                push_string_option(&mut entries, "host", settings.get("host"));
+                if let Some(path) = settings.get("path").and_then(Value::as_str) {
+                    let (cleaned_path, ed) = extract_xray_path_ed(path);
+                    entries.push(OptionEntry {
+                        key: "path".into(),
+                        value: Value::String(cleaned_path),
+                    });
+                    if let Some(ed) = ed {
+                        entries.push(OptionEntry {
+                            key: "ed".into(),
+                            value: Value::String(ed.to_string()),
+                        });
+                    }
+                }
+                push_option(&mut entries, "xrayHttpUpgradeSettings", settings);
+            }
         }
         "xhttp" => {
             if ["wsSettings", "grpcSettings", "httpupgradeSettings"]
@@ -2009,9 +2150,10 @@ fn parse_xray_stream_settings(
         if let Some(header) = settings.get("header")
             && let Some(header_type) = header.get("type").and_then(Value::as_str)
         {
+            let header_type = header_type.to_ascii_lowercase();
             entries.push(OptionEntry {
                 key: "headerType".into(),
-                value: Value::String(header_type.to_owned()),
+                value: Value::String(header_type.clone()),
             });
             if header_type == "http"
                 && let Some(request) = header.get("request")
@@ -3194,6 +3336,164 @@ mod transport_registry_tests {
             }]
         });
         assert!(parse_xray(&non_vless).is_none());
+    }
+}
+
+#[cfg(test)]
+mod xr23_transport_schema_tests {
+    use super::*;
+
+    fn vless(stream: Value) -> Value {
+        serde_json::json!({
+            "protocol": "vless",
+            "settings": {
+                "vnext": [{
+                    "address": "xr23.fixture.invalid",
+                    "port": 443,
+                    "users": [{"id": "00000000-0000-4000-8000-000000000001", "encryption": "none"}]
+                }]
+            },
+            "streamSettings": stream
+        })
+    }
+
+    #[test]
+    fn xray_path_ed_extraction_matches_upstream_url_rules() {
+        assert_eq!(
+            extract_xray_path_ed("/socket?ed=2560&foo=bar"),
+            ("/socket?foo=bar".to_owned(), Some(2560))
+        );
+        assert_eq!(
+            extract_xray_path_ed("/socket?foo=a&ed=bad#frag"),
+            ("/socket?foo=a#frag".to_owned(), Some(0))
+        );
+        assert_eq!(
+            extract_xray_path_ed("/socket?ed=-1"),
+            ("/socket".to_owned(), Some(u32::MAX))
+        );
+        assert_eq!(
+            extract_xray_path_ed("/socket?ed=&ed=5"),
+            ("/socket?ed=&ed=5".to_owned(), None)
+        );
+        assert_eq!(
+            extract_xray_path_ed("/socket?z=1&ed=7&a=b%20c"),
+            ("/socket?a=b+c&z=1".to_owned(), Some(7))
+        );
+        assert_eq!(
+            extract_xray_path_ed("/socket?plain=1"),
+            ("/socket?plain=1".to_owned(), None)
+        );
+    }
+
+    #[test]
+    fn xray_ws_and_httpupgrade_optional_settings_and_source_keys() {
+        let ws_no_settings = vless(serde_json::json!({"method": "ws"}));
+        let node = parse_xray(&ws_no_settings).expect("ws defaults without wsSettings");
+        assert_eq!(node.option("type"), Some(&serde_json::json!("ws")));
+
+        let ws_ed = vless(serde_json::json!({
+            "method": "ws",
+            "wsSettings": {"path": "/ws?ed=2048&hostHint=x", "headers": {"host": "hdr.invalid"}}
+        }));
+        let node = parse_xray(&ws_ed).expect("valid ws with ed query");
+        assert_eq!(
+            node.option("path"),
+            Some(&serde_json::json!("/ws?hostHint=x"))
+        );
+        assert_eq!(node.option("ed"), Some(&serde_json::json!("2048")));
+        assert_eq!(node.option("host"), Some(&serde_json::json!("hdr.invalid")));
+
+        for rejected_field in ["maxEarlyData", "earlyDataHeaderName"] {
+            let invalid = vless(serde_json::json!({
+                "method": "ws",
+                "wsSettings": {rejected_field: 2560}
+            }));
+            assert!(parse_xray(&invalid).is_none(), "{rejected_field}");
+        }
+
+        let upgrade_no_settings = vless(serde_json::json!({"method": "httpupgrade"}));
+        assert!(parse_xray(&upgrade_no_settings).is_some());
+
+        let upgrade_ed = vless(serde_json::json!({
+            "method": "httpupgrade",
+            "httpupgradeSettings": {"path": "/up?ed=1024"}
+        }));
+        let node = parse_xray(&upgrade_ed).expect("valid httpupgrade ed");
+        assert_eq!(node.option("path"), Some(&serde_json::json!("/up")));
+        assert_eq!(node.option("ed"), Some(&serde_json::json!("1024")));
+    }
+
+    #[test]
+    fn xray_grpc_optional_settings_and_clamped_normalized_options() {
+        let grpc_default = vless(serde_json::json!({"method": "grpc"}));
+        let node = parse_xray(&grpc_default).expect("grpc defaults without grpcSettings");
+        assert_eq!(node.option("type"), Some(&serde_json::json!("grpc")));
+        assert!(node.option("xrayGrpcSettings").is_none());
+
+        let grpc_negative = vless(serde_json::json!({
+            "method": "grpc",
+            "grpcSettings": {
+                "idle_timeout": -10,
+                "health_check_timeout": -1,
+                "initial_windows_size": -64,
+                "permit_without_stream": true
+            }
+        }));
+        let node = parse_xray(&grpc_negative).expect("negative grpc values clamped upstream");
+        assert_eq!(node.option("grpcIdleTimeout"), Some(&serde_json::json!(0)));
+        assert_eq!(
+            node.option("grpcHealthCheckTimeout"),
+            Some(&serde_json::json!(0))
+        );
+        assert_eq!(
+            node.option("grpcInitialWindowsSize"),
+            Some(&serde_json::json!(0))
+        );
+        assert_eq!(
+            node.option("grpcPermitWithoutStream"),
+            Some(&serde_json::json!(true))
+        );
+        assert_eq!(
+            node.option("xrayGrpcSettings"),
+            Some(&serde_json::json!({
+                "idle_timeout": -10,
+                "health_check_timeout": -1,
+                "initial_windows_size": -64,
+                "permit_without_stream": true
+            }))
+        );
+    }
+
+    #[test]
+    fn xray_tcp_header_case_insensitivity_and_mkcp_boundaries() {
+        for (header_type, expected) in [("HTTP", "http"), ("None", "none")] {
+            let source = vless(serde_json::json!({
+                "method": "raw",
+                "rawSettings": {"header": {"type": header_type}}
+            }));
+            let node = parse_xray(&source).expect("case-insensitive header type");
+            assert_eq!(
+                node.option("headerType"),
+                Some(&serde_json::json!(expected))
+            );
+        }
+
+        for (kcp, valid) in [
+            (serde_json::json!({}), true),
+            (serde_json::json!({"mtu": 21, "maxSendingWindow": 21}), true),
+            (
+                serde_json::json!({"mtu": 21, "maxSendingWindow": 20}),
+                false,
+            ),
+            (
+                serde_json::json!({"uplinkCapacity": 0, "downlinkCapacity": 0}),
+                true,
+            ),
+            (serde_json::json!({"header": {"type": "srtp"}}), true),
+        ] {
+            let source = vless(serde_json::json!({"method": "mkcp", "kcpSettings": kcp}));
+            assert_eq!(parse_xray(&source).is_some(), valid, "{kcp}");
+        }
     }
 }
 
