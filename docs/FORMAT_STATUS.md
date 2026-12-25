@@ -1229,3 +1229,5 @@ Regression tests were added/updated in `xray.rs` and `lib.rs`. Maintainer-local 
 
 
 XR-1 follow-up: VMess `alterId` is a legacy V2RayN compatibility field, not part of Xray v26.11.9's `VMessAccount`; it is now retained only as `xrayLegacyAlterId`, not generic `aid`. VLESS Encryption is required and constrained to the tagged `none`/ML-KEM forms; Flow is limited to the two tagged accepted values. VLESS `seed`, `reverse`, `testpre`, and `testseed` remain unsupported/rejected by this standalone node projection.
+
+XR-1 VLESS advanced fields: flattened `seed`, `reverse`, `testpre`, and `testseed` now receive type/schema checks and are retained as source-specific `xrayVless*` options. The reverse sniffing subobject is checked against its tagged fields. This is preservation only; runtime/adapter support is not implied.
