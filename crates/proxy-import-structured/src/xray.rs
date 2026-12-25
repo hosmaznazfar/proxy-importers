@@ -1757,7 +1757,6 @@ fn extract_xray_path_ed(path: &str) -> (String, Option<u32>) {
     )
 }
 
-
 fn xray_xhttp_room_size_sufficient(table_len: usize, from: i32, to: i32) -> bool {
     const REQUIRED: u128 = 2u128 << 30;
     if from <= 0 || to < from || table_len == 0 {
