@@ -2209,4 +2209,4 @@ The importer preserves `sendThrough`, `targetStrategy`, mux and sockopt source d
 
 Intentional compatibility boundaries: unknown fields and explicit nulls are stricter than Xray's default Go JSON decoding; `proxySettings` is rejected even when null; malformed entries are skipped individually; unsupported special-purpose outbounds are not turned into ProxyNodes; complete profile archival is not implemented. Maintainer-local verification remains pending.
 
-Final XR-6.7 audit commit: `4d9681e4e6ddee83ff99a60e1ee5d659d209cad4`.
+Final XR-6.7 audit documentation commit: `4d9681e4e6ddee83ff99a60e1ee5d659d209cad4`.
