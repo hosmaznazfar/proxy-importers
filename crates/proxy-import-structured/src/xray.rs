@@ -6625,6 +6625,8 @@ mod xr44_finalmask_xdns_realm_tests {
     fn xdns_domain_checks_match_new_domain_limits() {
         assert!(valid_xray_xdns_domain("example.com", None, None, None));
         assert!(valid_xray_xdns_domain("xn--bcher-kva.example", None, None, None));
+        assert!(valid_xray_xdns_domain("bücher.example", None, None, None));
+        assert!(valid_xray_xdns_domain("a.b.c", None, None, None));
         assert!(valid_xray_xdns_domain("", None, None, None));
         assert!(!valid_xray_xdns_domain("example.com.", None, None, None));
         assert!(!valid_xray_xdns_domain("bad..example", None, None, None));
@@ -6642,6 +6644,26 @@ mod xr44_finalmask_xdns_realm_tests {
         for address in ["ftp://dns.example", "udp://", "udp://host:invalid", "https://%"] {
             assert!(!valid_xray_xdns_resolver_address(address), "{address}");
         }
+    }
+
+    #[test]
+    fn xmc_builder_requires_nonempty_texture_fields_but_does_not_verify_signature() {
+        let valid = serde_json::json!({
+            "udp": [{"type": "xmc", "settings": {
+                "password": "xmc-password",
+                "profiles": [{
+                    "username": "Player_1",
+                    "uuid": "00000000-0000-4000-8000-000000000001",
+                    "texturesValue": "not-cryptographically-checked",
+                    "texturesSignature": "also-not-cryptographically-checked"
+                }]
+            }}]
+        });
+        assert!(valid_xray_finalmask(&valid));
+        let mut missing_signature = valid.clone();
+        missing_signature["udp"][0]["settings"]["profiles"][0]["texturesSignature"] =
+            serde_json::json!("");
+        assert!(!valid_xray_finalmask(&missing_signature));
     }
 
     #[test]
