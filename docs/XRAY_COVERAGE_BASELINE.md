@@ -136,3 +136,6 @@ The six conventional outbound families now use per-protocol root/server/user all
 Legacy root `mux` now validates signed-int16 concurrency values and the full `reject`/`allow`/`skip` enum. It is retained as `xrayLegacyMux` because the pinned Xray builder warns that this legacy field is ignored. Twelve synthetic VLESS integration fixtures were corrected to include required `encryption: "none"`.
 
 Regression tests cover the alias leak, special-purpose/non-node outbound rejection, VLESS ID/Encryption/Flow, protocol-specific key/user validation, metadata, VMess experiments, HTTP headers and mux. Local Cargo verification is pending; XR-1 is not closed. Remaining work includes the legacy VMess `alterId` classification, VLESS advanced fields, deeper cipher/credential edges and full fixture closure. Native Xray validation remains XR-7.
+
+
+**XR-1 follow-up:** the VMess `alterId` compatibility field is retained as `xrayLegacyAlterId` only; it is not emitted as generic `aid`, because the pinned Xray VMess account struct does not define it. VLESS now requires supported Encryption and validates the tagged Flow values. The remaining VLESS advanced fields `seed`, `reverse`, `testpre`, and `testseed` are not accepted by this standalone projection.
