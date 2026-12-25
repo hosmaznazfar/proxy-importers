@@ -1354,4 +1354,11 @@ Freedom/direct outbound settings receive type/enum checks for their separate `ta
 
 Per-outbound parsing validates the common envelope and skips malformed entries individually. The separate profile graph validator checks the outbound-only tag namespace, preserves case-sensitive nonempty tags, permits repeated empty tags, rejects malformed tag types, and does not resolve references against inbound/routing tags. No socket/interface operation or strategy application occurs. This is not complete profile archival.
 
-Implementation/test commits: `9ef2411`, `97ba2ae`, `19c14f4`, `c32cfad`, `c7b2123`, `855239e`, `d1e0a16`, `aeca22d`, `d7438d7`. Source-specific skip diagnostics now distinguish removed `proxySettings`, Freedom/direct, WireGuard, MASQUE and DNS outbounds. Local Xray-only, structured all-features, workspace, formatting and warning-denied Clippy verification is pending.
+Implementation/test commits: `9ef2411`, `97ba2ae`, `19c14f4`, `c32cfad`, `c7b2123`, `855239e`, `d1e0a16`, `aeca22d`, `d7438d7`, `0a86b37`, `7a0b310`, `278cacf`, `8e08990`, `0d7df15`. Source-specific skip diagnostics now distinguish removed `proxySettings`, Freedom/direct, WireGuard, MASQUE and DNS outbounds. Local Xray-only, structured all-features, workspace, formatting and warning-denied Clippy verification is pending.
+
+
+## Xray v26.11.9 XR-6.6 call-site audit checkpoint (2026-12-25; maintainer verification pending)
+
+The call-site review covers standalone Xray parsing, profile parsing before outbound flattening, top-level and nested XHTTP/SplitHTTP `downloadSettings`, TLS ECH `echSockopt`, outbound `mux`, and XDrive mux prerequisites. The graph extractor is now schema-neutral: it extracts edges only from socket objects accepted by the same `valid_xray_sockopt` validator used by parsing, and ignores malformed stream/TLS/socket containers so the affected outbound is skipped locally. `extra: null` correctly leaves outer `downloadSettings` effective; object-valued `extra` replaces the outer settings. The nested parser and graph traversal both enforce recursion bounds.
+
+Duplicate envelope/mux validation was removed, and the same domain-strategy enum helper now serves top-level target strategy and socket/Freedom strategy checks. Preservation remains inert source data only; diagnostics are static and do not include source values. XR-6.6 audit regressions cover malformed schemas, ECH/socket call sites, nested aliases/Extra and special outbound branches. Local verification remains pending.
