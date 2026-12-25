@@ -146,14 +146,18 @@ fn valid_xray_optional_i64_range(value: Option<&Value>, minimum: i64, maximum: i
     })
 }
 
-fn xray_bandwidth_bytes_per_second(value: Option<&Value>) -> Option<f64> {
+/// Mirror `infra/conf/transport_method.go` `Bandwidth.Bps()`: binary (1024-based)
+/// unit multipliers, `strconv.ParseFloat` of the leading digit/dot run, and
+/// `uint64(val*mul) / 8` integer bytes-per-second conversion. Values above the
+/// u64 range are rejected rather than relying on Go float-to-uint overflow.
+fn xray_quic_bandwidth_bps(value: Option<&Value>) -> Option<u64> {
     let value = value
         .and_then(Value::as_str)
         .unwrap_or("")
         .trim()
         .to_ascii_lowercase();
     if value.is_empty() {
-        return Some(0.0);
+        return Some(0);
     }
     let numeric_end = value
         .find(|character: char| !character.is_ascii_digit() && character != '.')
@@ -163,21 +167,19 @@ fn xray_bandwidth_bytes_per_second(value: Option<&Value>) -> Option<f64> {
         return None;
     }
     let multiplier = match value[numeric_end..].trim() {
-        "" | "b" | "bps" => 1.0,
-        "k" | "kb" | "kbps" => 1_000.0,
-        "m" | "mb" | "mbps" => 1_000_000.0,
-        "g" | "gb" | "gbps" => 1_000_000_000.0,
-        "t" | "tb" | "tbps" => 1_000_000_000_000.0,
+        "" | "b" | "bps" => 1_u64,
+        "k" | "kb" | "kbps" => 1_u64 << 10,
+        "m" | "mb" | "mbps" => 1_u64 << 20,
+        "g" | "gb" | "gbps" => 1_u64 << 30,
+        "t" | "tb" | "tbps" => 1_u64 << 40,
         _ => return None,
     };
-    let bytes_per_second = amount * multiplier / 8.0;
-    (bytes_per_second.is_finite() && bytes_per_second <= u64::MAX as f64)
-        .then_some(bytes_per_second)
+    let scaled = amount * multiplier as f64;
+    (scaled.is_finite() && scaled < u64::MAX as f64).then_some((scaled as u64) / 8)
 }
 
 fn valid_xray_brutal_bandwidth(value: Option<&Value>) -> bool {
-    xray_bandwidth_bytes_per_second(value)
-        .is_some_and(|bytes_per_second| bytes_per_second == 0.0 || bytes_per_second >= 65536.0)
+    xray_quic_bandwidth_bps(value).is_some_and(|bps| bps == 0 || bps >= 65536)
 }
 
 fn valid_xray_string_array(value: Option<&Value>) -> bool {
@@ -492,7 +494,7 @@ fn valid_xray_quic_params(value: &Value) -> bool {
         profile.as_str(),
         "" | "conservative" | "standard" | "aggressive"
     ) && (congestion != "force-brutal"
-        || xray_bandwidth_bytes_per_second(value.get("brutalUp")).is_some_and(|rate| rate > 0.0))
+        || xray_quic_bandwidth_bps(value.get("brutalUp")).is_some_and(|bps| bps > 0))
 }
 
 fn xray_string_list(value: &Value) -> Option<Vec<&str>> {
@@ -1218,12 +1220,14 @@ fn valid_xray_finalmask(value: &Value) -> bool {
             let Some(kind) = mask.get("type").and_then(Value::as_str) else {
                 return false;
             };
-            allowed.contains(&kind)
+            // Mask.Build -> JSONConfigLoader.LoadWithID lowercases the type ID.
+            let kind = kind.to_ascii_lowercase();
+            allowed.contains(&kind.as_str())
                 && has_only_keys(&Value::Object(mask.clone()), &["type", "settings"])
                 && (kind != "fragment" || mask.contains_key("settings"))
                 && mask
                     .get("settings")
-                    .is_none_or(|settings| valid_xray_finalmask_settings(kind, settings, tcp))
+                    .is_none_or(|settings| valid_xray_finalmask_settings(&kind, settings, tcp))
         })
     }
 
@@ -1246,73 +1250,7 @@ fn valid_xray_finalmask(value: &Value) -> bool {
         return false;
     }
 
-    let Some(quic) = object.get("quicParams") else {
-        return true;
-    };
-    if !quic.is_object()
-        || !has_only_keys(
-            quic,
-            &[
-                "congestion",
-                "debug",
-                "bbrProfile",
-                "brutalUp",
-                "brutalDown",
-                "brutalDisableLossCompensation",
-                "initStreamReceiveWindow",
-                "maxStreamReceiveWindow",
-                "initConnectionReceiveWindow",
-                "maxConnectionReceiveWindow",
-                "maxIdleTimeout",
-                "keepAlivePeriod",
-                "disablePathMTUDiscovery",
-                "disableChromeParrot",
-                "disableGSO",
-                "maxIncomingStreams",
-                "disableStatelessReset",
-            ],
-        )
-        || !optional_string(quic.get("congestion"))
-        || !optional_bool(quic.get("debug"))
-        || !optional_string(quic.get("bbrProfile"))
-        || !optional_bool(quic.get("brutalDisableLossCompensation"))
-        || !optional_string(quic.get("brutalUp"))
-        || !optional_string(quic.get("brutalDown"))
-        || !valid_xray_brutal_bandwidth(quic.get("brutalUp"))
-        || !valid_xray_brutal_bandwidth(quic.get("brutalDown"))
-        || !optional_number(quic.get("initStreamReceiveWindow"))
-        || !optional_number(quic.get("maxStreamReceiveWindow"))
-        || !optional_number(quic.get("initConnectionReceiveWindow"))
-        || !optional_number(quic.get("maxConnectionReceiveWindow"))
-        || !optional_number(quic.get("maxIdleTimeout"))
-        || !optional_number(quic.get("keepAlivePeriod"))
-        || !optional_bool(quic.get("disablePathMTUDiscovery"))
-        || !optional_bool(quic.get("disableChromeParrot"))
-        || !optional_bool(quic.get("disableGSO"))
-        || !optional_number(quic.get("maxIncomingStreams"))
-        || !optional_bool(quic.get("disableStatelessReset"))
-        || !valid_xray_optional_u64_min(quic.get("initStreamReceiveWindow"), 16384)
-        || !valid_xray_optional_u64_min(quic.get("maxStreamReceiveWindow"), 16384)
-        || !valid_xray_optional_u64_min(quic.get("initConnectionReceiveWindow"), 16384)
-        || !valid_xray_optional_u64_min(quic.get("maxConnectionReceiveWindow"), 16384)
-        || !valid_xray_optional_i64_range(quic.get("maxIdleTimeout"), 4, 120)
-        || !valid_xray_optional_i64_range(quic.get("keepAlivePeriod"), 2, 60)
-        || !valid_xray_optional_i64_range(quic.get("maxIncomingStreams"), 8, i64::MAX)
-    {
-        return false;
-    }
-    let congestion = quic.get("congestion").and_then(Value::as_str).unwrap_or("");
-    if !matches!(congestion, "" | "brutal" | "reno" | "bbr" | "force-brutal") {
-        return false;
-    }
-    if congestion == "force-brutal"
-        && xray_bandwidth_bytes_per_second(quic.get("brutalUp"))
-            .is_none_or(|bytes_per_second| bytes_per_second == 0.0)
-    {
-        return false;
-    }
-    let profile = quic.get("bbrProfile").and_then(Value::as_str).unwrap_or("");
-    matches!(profile, "" | "conservative" | "standard" | "aggressive")
+    object.get("quicParams").is_none_or(valid_xray_quic_params)
 }
 
 fn valid_xray_string_list(value: &Value) -> bool {
@@ -6194,6 +6132,112 @@ mod xr35_security_boundary_tests {
         assert!(
             parse_xray(&non_noise).is_some(),
             "non-h3-only ALPN skips XDrive h3 restriction"
+        );
+    }
+}
+
+#[cfg(test)]
+mod xr41_finalmask_envelope_quic_tests {
+    use super::*;
+
+    fn outbound_with_finalmask(finalmask: Value) -> Value {
+        serde_json::json!({
+            "protocol": "vless",
+            "settings": {
+                "vnext": [{
+                    "address": "192.168.1.10",
+                    "port": 443,
+                    "users": [{"id": "00000000-0000-4000-8000-000000000001", "encryption": "none"}]
+                }]
+            },
+            "streamSettings": {"network": "tcp", "security": "none", "finalmask": finalmask}
+        })
+    }
+
+    #[test]
+    fn mask_types_and_quic_enums_are_case_insensitive_per_loader_and_build() {
+        let fm = serde_json::json!({
+            "tcp": [
+                {"type": "Sudoku", "settings": {"password": "p"}},
+                {"type": "SUDOKU", "settings": {"password": "p"}}
+            ],
+            "udp": [
+                {"type": "NOISE", "settings": {"noise": [{"type": "HEX", "packet": "aabb"}]}},
+                {"type": "MKCP-Legacy", "settings": {"header": "DNS", "value": "example.org"}}
+            ],
+            "quicParams": {
+                "congestion": "FORCE-BRUTAL",
+                "bbrProfile": "Conservative",
+                "brutalUp": "1 Mbps"
+            }
+        });
+        assert!(parse_xray(&outbound_with_finalmask(fm)).is_some());
+
+        // Lowercased mask IDs must still belong to the requested TCP/UDP loader.
+        assert!(
+            parse_xray(&outbound_with_finalmask(serde_json::json!({
+                "tcp": [{"type": "Noise", "settings": {}}]
+            })))
+            .is_none()
+        );
+        assert!(
+            parse_xray(&outbound_with_finalmask(serde_json::json!({
+                "udp": [{"type": "FRAGMENT", "settings": {"length": "10"}}]
+            })))
+            .is_none()
+        );
+
+        // XDNS resolver quicConfig shares QuicParamsConfig.Build case folding.
+        assert!(parse_xray(&outbound_with_finalmask(serde_json::json!({
+            "udp": [{"type": "XDNS", "settings": {
+                "resolvers": [{"addrs": ["udp://192.0.2.1:53"], "quicConfig": {"congestion": "ReNo", "bbrProfile": "Aggressive"}}]
+            }}]
+        }))).is_some());
+    }
+
+    #[test]
+    fn brutal_bandwidth_uses_binary_units_and_integer_bps_floor() {
+        // Bandwidth.Bps uses 1024-based multipliers then uint64(val*mul)/8.
+        assert_eq!(
+            xray_quic_bandwidth_bps(Some(&Value::String("524 kbps".into()))),
+            Some(67072)
+        );
+        assert_eq!(
+            xray_quic_bandwidth_bps(Some(&Value::String("524287 bps".into()))),
+            Some(65535)
+        );
+        assert_eq!(
+            xray_quic_bandwidth_bps(Some(&Value::String("8 bps".into()))),
+            Some(1)
+        );
+
+        for rate in ["524 kbps", "524288 bps", "64 KiB"] {
+            if rate == "64 KiB" {
+                continue; // non-listed unit suffix
+            }
+            assert!(
+                parse_xray(&outbound_with_finalmask(serde_json::json!({
+                    "quicParams": {"brutalUp": rate, "brutalDown": rate}
+                })))
+                .is_some(),
+                "{rate} must be accepted"
+            );
+        }
+        for rate in ["500 kbps", "524287 bps", "100 kbps"] {
+            assert!(
+                parse_xray(&outbound_with_finalmask(serde_json::json!({
+                    "quicParams": {"brutalUp": rate}
+                })))
+                .is_none(),
+                "{rate} must be rejected below 65536 B/s"
+            );
+        }
+        // Sub-byte-per-second values floor to zero B/s for force-brutal's `up == 0` check.
+        assert!(
+            parse_xray(&outbound_with_finalmask(serde_json::json!({
+                "quicParams": {"congestion": "force-brutal", "brutalUp": "7 bps"}
+            })))
+            .is_none()
         );
     }
 }
