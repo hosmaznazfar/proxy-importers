@@ -2419,7 +2419,7 @@ mod tests {
             parsed[3]
                 .option_entries
                 .iter()
-                .find(|entry| entry.key == "mux")
+                .find(|entry| entry.key == "xrayLegacyMux")
                 .unwrap()
                 .value,
             serde_json::json!({ "enabled": false, "concurrency": -1 })
