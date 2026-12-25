@@ -2301,9 +2301,10 @@ fn valid_xray_outbound_user_id(value: &str) -> bool {
 fn valid_xray_optional_u32_array(value: Option<&Value>) -> bool {
     value.is_none_or(|value| {
         value.as_array().is_some_and(|items| {
-            items
-                .iter()
-                .all(|item| item.as_u64().is_some_and(|number| number <= u32::MAX as u64))
+            items.iter().all(|item| {
+                item.as_u64()
+                    .is_some_and(|number| number <= u32::MAX as u64)
+            })
         })
     })
 }
@@ -2468,15 +2469,7 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
             .and_then(Value::as_str)
             .filter(|tag| !tag.is_empty() && *tag != "proxy")
             .map(str::to_owned);
-        return Some(node(
-            p,
-            server,
-            port,
-            name,
-            None,
-            auth,
-            entries,
-        ));
+        return Some(node(p, server, port, name, None, auth, entries));
     }
     let flattened = settings.get("address").is_some();
     let (root_keys, nested_key, server_keys) = match p {
@@ -2594,8 +2587,7 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
     } else {
         u32::MAX as u64
     };
-    if !optional_string(s.get("email"))
-        || !valid_xray_optional_unsigned(s.get("level"), level_max)
+    if !optional_string(s.get("email")) || !valid_xray_optional_unsigned(s.get("level"), level_max)
     {
         return None;
     }
@@ -2719,13 +2711,9 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
         } else {
             user.and_then(|user| user.get("flow"))
         };
-        if flow
-            .and_then(Value::as_str)
-            .is_some_and(|flow| {
-                !flow.is_empty()
-                    && !matches!(flow, "xtls-rprx-vision" | "xtls-rprx-vision-udp443")
-            })
-        {
+        if flow.and_then(Value::as_str).is_some_and(|flow| {
+            !flow.is_empty() && !matches!(flow, "xtls-rprx-vision" | "xtls-rprx-vision-udp443")
+        }) {
             return None;
         }
     }
@@ -2802,7 +2790,8 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
     let email = if flattened {
         s.get("email")
     } else {
-        user.and_then(|user| user.get("email")).or_else(|| s.get("email"))
+        user.and_then(|user| user.get("email"))
+            .or_else(|| s.get("email"))
     };
     let name = v
         .get("tag")
@@ -2850,7 +2839,8 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
     let level = if flattened {
         s.get("level")
     } else {
-        user.and_then(|user| user.get("level")).or_else(|| s.get("level"))
+        user.and_then(|user| user.get("level"))
+            .or_else(|| s.get("level"))
     };
     if let Some(level) = level {
         e.push(OptionEntry {
@@ -3504,8 +3494,14 @@ mod finalmask_schema_tests {
         for (key, invalid_value) in [
             ("seed", serde_json::json!(7)),
             ("reverse", serde_json::json!({"tag": ""})),
-            ("reverse", serde_json::json!({"tag": "ok", "sniffing": {"enabled": "yes"}})),
-            ("reverse", serde_json::json!({"tag": "ok", "sniffing": {"destOverride": ["unknown"]}})),
+            (
+                "reverse",
+                serde_json::json!({"tag": "ok", "sniffing": {"enabled": "yes"}}),
+            ),
+            (
+                "reverse",
+                serde_json::json!({"tag": "ok", "sniffing": {"destOverride": ["unknown"]}}),
+            ),
             ("testpre", serde_json::json!(4294967296_u64)),
             ("testseed", serde_json::json!([1, -1])),
             ("testseed", serde_json::json!("1,2,3")),
@@ -3519,14 +3515,20 @@ mod finalmask_schema_tests {
     #[test]
     fn xray_user_ids_follow_the_pinned_uuid_parser() {
         assert!(valid_xray_outbound_user_id("synthetic"));
-        assert!(valid_xray_outbound_user_id("00000000-0000-4000-8000-000000000001"));
-        assert!(valid_xray_outbound_user_id("00000000000040008000000000000001"));
+        assert!(valid_xray_outbound_user_id(
+            "00000000-0000-4000-8000-000000000001"
+        ));
+        assert!(valid_xray_outbound_user_id(
+            "00000000000040008000000000000001"
+        ));
         assert!(valid_xray_outbound_user_id(
             "00000000000000000000000000000000xxxx"
         ));
         assert!(!valid_xray_outbound_user_id(""));
         assert!(!valid_xray_outbound_user_id("x".repeat(31).as_str()));
-        assert!(!valid_xray_outbound_user_id("00000000-0000-4000-8000-00000000000z"));
+        assert!(!valid_xray_outbound_user_id(
+            "00000000-0000-4000-8000-00000000000z"
+        ));
 
         let source = serde_json::json!({
             "protocol": "vless",
@@ -3736,10 +3738,7 @@ mod finalmask_schema_tests {
                 "xudpProxyUDP443": "skip"
             });
             let parsed = parse_xray(&source).expect("valid legacy mux fields");
-            assert_eq!(
-                parsed.option("xrayLegacyMux"),
-                Some(&source["mux"])
-            );
+            assert_eq!(parsed.option("xrayLegacyMux"), Some(&source["mux"]));
         }
         for value in [-32769_i64, 32768_i64] {
             let mut source = base.clone();
@@ -3754,10 +3753,7 @@ mod finalmask_schema_tests {
         ignored_policy["mux"] = serde_json::json!({"xudpProxyUDP443": "future-value"});
         let parsed = parse_xray(&ignored_policy)
             .expect("legacy mux is ignored by the tagged outbound builder");
-        assert_eq!(
-            parsed.option("xrayLegacyMux"),
-            Some(&ignored_policy["mux"])
-        );
+        assert_eq!(parsed.option("xrayLegacyMux"), Some(&ignored_policy["mux"]));
     }
 
     #[test]
