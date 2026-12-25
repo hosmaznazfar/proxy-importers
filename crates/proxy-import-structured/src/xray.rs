@@ -7282,3 +7282,119 @@ mod xr51_xhttp_builder_tests {
         })));
     }
 }
+
+
+#[cfg(test)]
+mod xr53_xhttp_download_settings_tests {
+    use super::*;
+
+    fn outbound(stream_settings: Value) -> Value {
+        serde_json::json!({
+            "protocol": "vless",
+            "settings": {
+                "vnext": [{
+                    "address": "download.fixture.invalid",
+                    "port": 443,
+                    "users": [{
+                        "id": "00000000-0000-4000-8000-000000000001",
+                        "encryption": "none"
+                    }]
+                }]
+            },
+            "streamSettings": stream_settings
+        })
+    }
+
+    #[test]
+    fn xhttp_download_settings_are_validated_as_nested_stream_configs() {
+        let valid = outbound(serde_json::json!({
+            "method": "xhttp",
+            "xhttpSettings": {
+                "mode": "stream-up",
+                "downloadSettings": {
+                    "method": "ws",
+                    "wsSettings": {"path": "/download"}
+                }
+            }
+        }));
+        assert!(parse_xray(&valid).is_some());
+
+        let malformed = outbound(serde_json::json!({
+            "method": "xhttp",
+            "xhttpSettings": {
+                "downloadSettings": {
+                    "method": "ws",
+                    "wsSettings": {"unknownField": true}
+                }
+            }
+        }));
+        assert!(parse_xray(&malformed).is_none());
+
+        let null_pointer = outbound(serde_json::json!({
+            "method": "xhttp",
+            "xhttpSettings": {"downloadSettings": null}
+        }));
+        assert!(parse_xray(&null_pointer).is_some());
+    }
+
+    #[test]
+    fn xhttp_stream_one_rejects_non_null_download_settings() {
+        let forbidden = outbound(serde_json::json!({
+            "method": "xhttp",
+            "xhttpSettings": {
+                "mode": "stream-one",
+                "downloadSettings": {}
+            }
+        }));
+        assert!(parse_xray(&forbidden).is_none());
+
+        let allowed_null = outbound(serde_json::json!({
+            "method": "xhttp",
+            "xhttpSettings": {
+                "mode": "stream-one",
+                "downloadSettings": null
+            }
+        }));
+        assert!(parse_xray(&allowed_null).is_some());
+    }
+
+    #[test]
+    fn xhttp_extra_replaces_download_settings_and_outer_mode_wins() {
+        let ignored_outer_download = outbound(serde_json::json!({
+            "method": "xhttp",
+            "xhttpSettings": {
+                "mode": "stream-one",
+                "downloadSettings": {"method": "unknown"},
+                "extra": {"path": "/merged"}
+            }
+        }));
+        assert!(parse_xray(&ignored_outer_download).is_some());
+
+        let merged_download = outbound(serde_json::json!({
+            "method": "xhttp",
+            "xhttpSettings": {
+                "mode": "stream-one",
+                "extra": {
+                    "downloadSettings": {"method": "ws"}
+                }
+            }
+        }));
+        assert!(parse_xray(&merged_download).is_none());
+    }
+
+    #[test]
+    fn xhttp_nested_download_recursion_is_bounded() {
+        let mut nested = serde_json::json!({"method": "raw"});
+        for _ in 0..10 {
+            nested = serde_json::json!({
+                "method": "xhttp",
+                "xhttpSettings": {"downloadSettings": nested}
+            });
+        }
+        let source = outbound(serde_json::json!({
+            "method": "xhttp",
+            "xhttpSettings": {"downloadSettings": nested}
+        }));
+        assert!(parse_xray(&source).is_none());
+    }
+}
