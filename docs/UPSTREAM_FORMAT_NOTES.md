@@ -1802,7 +1802,7 @@ Pinned source refs: stable v1.14.11 and prerelease v1.15.0-beta.5. The native fi
 
 - option/experimental.go: stable CacheFileOptions does not define buffer_size or flush_interval; beta5 adds *byteformats.MemoryBytes and badoption.Duration. The beta cache fixture keeps enabled:false; it tests decoding and version gating, not cache creation or writes.
 - DebugOptions.OOMKiller is an optional pointer in both tags. The tagged checkDebugOptions rejects any non-nil pointer, including explicit false; absent or JSON null leaves it nil and is accepted. The non-null false negative and null positive deliberately pin this distinction.
-- Deprecated Clash API cache fields remain present as deprecated/omitted schema fields and are rejected by experimental constructor validation. This does not start a Clash API listener.
+- Deprecated Clash API cache fields remain present as deprecated/omitted schema fields; the tagged experimental/clashapi/server.go constructor rejects any of the legacy cache fields before listener startup. This does not start a Clash API listener.
 - V2Ray/Clash constructors and cache lifecycle are not part of native check acceptance. Do not start a service, create a listener, open a cache file, fetch a remote UI or mutate OOM-killer/runtime state for SB-7.
 
 ### Exact tagged source anchors
@@ -1814,6 +1814,7 @@ Pinned source refs: stable v1.14.11 and prerelease v1.15.0-beta.5. The native fi
 - [stable option/route.go](https://github.com/SagerNet/sing-box/blob/v1.14.11/option/route.go) / [beta5 option/route.go](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/option/route.go)
 - [beta5 option/outbound_reference.go](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/option/outbound_reference.go)
 - [stable root debug.go](https://github.com/SagerNet/sing-box/blob/v1.14.11/debug.go) / [beta5 root debug.go](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/debug.go)
+- [stable experimental/clashapi/server.go](https://github.com/SagerNet/sing-box/blob/v1.14.11/experimental/clashapi/server.go) / [beta5 experimental/clashapi/server.go](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/experimental/clashapi/server.go)
 - [stable option/rule_action.go](https://github.com/SagerNet/sing-box/blob/v1.14.11/option/rule_action.go) / [beta5 option/rule_action.go](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/option/rule_action.go)
 - [stable route/rule/rule_action.go](https://github.com/SagerNet/sing-box/blob/v1.14.11/route/rule/rule_action.go) / [beta5 route/rule/rule_action.go](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/route/rule/rule_action.go)
 - [stable route/rule/rule_default.go](https://github.com/SagerNet/sing-box/blob/v1.14.11/route/rule/rule_default.go) / [beta5 route/rule/rule_default.go](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/route/rule/rule_default.go)
