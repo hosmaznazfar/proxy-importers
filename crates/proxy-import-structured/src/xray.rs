@@ -124,6 +124,33 @@ fn valid_xray_outbound_envelope(value: &Value) -> bool {
     true
 }
 
+pub(super) fn xray_outbound_envelope_skip_reason(value: &Value) -> Option<&'static str> {
+    let object = value.as_object()?;
+    if object.contains_key("proxySettings") {
+        return Some("Xray outbound proxySettings is removed; use streamSettings.sockopt.dialerProxy");
+    }
+    if !valid_xray_domain_strategy(object.get("targetStrategy")) {
+        return Some("Xray outbound targetStrategy is not a supported domain strategy");
+    }
+    if !valid_xray_send_through(object.get("sendThrough")) {
+        return Some("Xray outbound sendThrough is not a supported IP, CIDR, origin, or srcip value");
+    }
+    if object
+        .get("mux")
+        .is_some_and(|mux| !mux.is_null() && !valid_xray_mux(mux))
+    {
+        return Some("Xray outbound mux does not match the v26.11.9 MuxConfig schema");
+    }
+    if matches!(
+        object.get("protocol").and_then(Value::as_str).unwrap_or("").to_ascii_lowercase().as_str(),
+        "direct" | "freedom"
+    ) && !valid_xray_freedom_settings(value)
+    {
+        return Some("Xray Freedom domain strategy fields are malformed or unsupported");
+    }
+    None
+}
+
 fn preserve_xray_outbound_envelope(value: &Value, entries: &mut Vec<OptionEntry>) {
     if let Some(send_through) = value.get("sendThrough") {
         push_option(entries, "xraySendThrough", send_through);
@@ -4024,7 +4051,10 @@ fn validate_xray_outbound_dialer_graph(outbounds: &[&Value]) -> bool {
             continue;
         };
         if !optional_string(object.get("tag")) {
-            return false;
+            // A malformed tag invalidates only this outbound projection. It
+            // cannot be entered into the profile's tag namespace; any other
+            // outbound that references it will still fail as a missing target.
+            continue;
         }
         if let Some(tag) = object
             .get("tag")
@@ -9690,7 +9720,8 @@ mod xr6_outbound_envelope_tests {
                 "tag": 7
             }]
         });
-        assert!(!validate_xray_profile_dialer_proxy_graph(&invalid_tag));
+        assert!(validate_xray_profile_dialer_proxy_graph(&invalid_tag));
+        assert!(parse_xray(&invalid_tag["outbounds"][0]).is_none());
 
         let invalid_root = serde_json::json!({"outbounds": "not-an-array"});
         assert!(!validate_xray_profile_dialer_proxy_graph(&invalid_root));
