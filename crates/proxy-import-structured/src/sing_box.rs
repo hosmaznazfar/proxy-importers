@@ -177,6 +177,40 @@ fn valid_go_duration(value: Option<&Value>) -> bool {
     value.is_none_or(|value| value.as_str().is_some_and(valid_go_duration_text))
 }
 
+fn valid_go_duration_is_zero(value: &str) -> bool {
+    if !valid_go_duration_text(value) {
+        return false;
+    }
+    let mut rest = value
+        .strip_prefix('+')
+        .or_else(|| value.strip_prefix('-'))
+        .unwrap_or(value);
+    if rest == "0" {
+        return true;
+    }
+    while !rest.is_empty() {
+        let number_end = rest
+            .char_indices()
+            .find_map(|(index, ch)| (!ch.is_ascii_digit() && ch != '.').then_some(index))
+            .unwrap_or(rest.len());
+        let Ok(amount) = rest[..number_end].parse::<f64>() else {
+            return false;
+        };
+        if amount != 0.0 {
+            return false;
+        }
+        rest = &rest[number_end..];
+        let Some(unit) = ["ns", "us", "µs", "μs", "ms", "s", "m", "h"]
+            .into_iter()
+            .find(|unit| rest.starts_with(*unit))
+        else {
+            return false;
+        };
+        rest = &rest[unit.len()..];
+    }
+    true
+}
+
 fn valid_singbox_badoption_duration(value: Option<&Value>) -> bool {
     value.is_none_or(|value| {
         value
