@@ -239,9 +239,7 @@ fn valid_singbox_badoption_duration_text(value: &str) -> bool {
     while !rest.is_empty() {
         let number_end = rest
             .char_indices()
-            .find_map(|(index, ch)| {
-                (!ch.is_ascii_digit() && ch != '.').then_some(index)
-            })
+            .find_map(|(index, ch)| (!ch.is_ascii_digit() && ch != '.').then_some(index))
             .unwrap_or(rest.len());
         if number_end == 0 {
             return false;
@@ -295,7 +293,8 @@ fn valid_nonnegative_go_duration(value: Option<&Value>) -> bool {
     value.is_none_or(|value| {
         value.as_str().is_some_and(|duration| {
             valid_go_duration_text(duration)
-                && (!duration.starts_with('-') || valid_singbox_badoption_duration_is_zero(duration))
+                && (!duration.starts_with('-')
+                    || valid_singbox_badoption_duration_is_zero(duration))
         })
     })
 }
@@ -818,9 +817,7 @@ fn valid_singbox_dial_fields_for_version(value: &Value, version: SingBoxVersion)
 fn valid_singbox_listable_strings(value: Option<&Value>) -> bool {
     value.is_none_or(|value| match value {
         Value::Null | Value::String(_) => true,
-        Value::Array(items) => items
-            .iter()
-            .all(|item| item.is_string() || item.is_null()),
+        Value::Array(items) => items.iter().all(|item| item.is_string() || item.is_null()),
         _ => false,
     })
 }
@@ -6095,9 +6092,8 @@ fn valid_singbox_rule_set(value: &Value, version: SingBoxVersion) -> bool {
                 ],
             ) && !url.is_empty()
                 && (tags.len() == 1 || url.contains("{tag}"))
-                && initial_path.is_none_or(|path| {
-                    path.is_empty() || tags.len() == 1 || path.contains("{tag}")
-                })
+                && initial_path
+                    .is_none_or(|path| path.is_empty() || tags.len() == 1 || path.contains("{tag}"))
                 && valid_singbox_rule_set_format(value.get("format"), url)
                 && value
                     .get("initial_path")
@@ -6112,9 +6108,9 @@ fn valid_singbox_rule_set(value: &Value, version: SingBoxVersion) -> bool {
                 && value
                     .get("download_detour")
                     .is_none_or(|detour| singbox_outbound_reference_tag(detour, version).is_some())
-                && !(http_client.is_some_and(|client| {
-                    !singbox_http_client_options_is_empty(client)
-                }) && download_detour.is_some_and(|detour| !detour.is_empty()))
+                && !(http_client
+                    .is_some_and(|client| !singbox_http_client_options_is_empty(client))
+                    && download_detour.is_some_and(|detour| !detour.is_empty()))
         }
         _ => false,
     }
@@ -7010,13 +7006,15 @@ pub(super) fn valid_singbox_route_options(value: &Value, version: SingBoxVersion
         || value
             .get("default_domain_resolver")
             .is_some_and(|resolver| !valid_singbox_domain_resolver(Some(resolver)))
-        || value.get("default_network_strategy").is_some_and(|strategy| {
-            !strategy.is_null()
-                && !valid_singbox_tls_enum(
-                    Some(strategy),
-                    &["", "default", "fallback", "hybrid"],
-                )
-        })
+        || value
+            .get("default_network_strategy")
+            .is_some_and(|strategy| {
+                !strategy.is_null()
+                    && !valid_singbox_tls_enum(
+                        Some(strategy),
+                        &["", "default", "fallback", "hybrid"],
+                    )
+            })
         || !valid_singbox_network_type(value.get("default_network_type"))
         || !valid_singbox_network_type(value.get("default_fallback_network_type"))
         || !valid_singbox_badoption_duration(value.get("default_fallback_delay"))
@@ -11062,7 +11060,9 @@ fn valid_singbox_http_outbound(value: &Value, version: SingBoxVersion) -> bool {
     } else {
         valid_go_duration(value.get("connection_rotation_interval"))
             && (http_version != 1
-                || valid_singbox_badoption_duration_value_is_zero(value.get("connection_rotation_interval")))
+                || valid_singbox_badoption_duration_value_is_zero(
+                    value.get("connection_rotation_interval"),
+                ))
             && match http_version {
                 0 | 2 => valid_singbox_http2_inbound_fields(value, false),
                 3 => valid_singbox_http2_inbound_fields(value, true),
@@ -12461,16 +12461,18 @@ fn valid_singbox_http_client_options(value: Option<&Value>, version: SingBoxVers
             && value
                 .get("keep_alive_period")
                 .is_none_or(|field| valid_singbox_badoption_duration_value_is_zero(Some(field)))
-            && value.get("stream_receive_window").is_none_or(Value::is_null)
+            && value
+                .get("stream_receive_window")
+                .is_none_or(Value::is_null)
             && value
                 .get("connection_receive_window")
                 .is_none_or(Value::is_null)
-            && value.get("max_concurrent_streams").is_none_or(|field| {
-                field.is_null() || field.as_i64() == Some(0)
-            })
-            && value.get("initial_packet_size").is_none_or(|field| {
-                field.is_null() || field.as_i64() == Some(0)
-            })
+            && value
+                .get("max_concurrent_streams")
+                .is_none_or(|field| field.is_null() || field.as_i64() == Some(0))
+            && value
+                .get("initial_packet_size")
+                .is_none_or(|field| field.is_null() || field.as_i64() == Some(0))
             && value
                 .get("disable_path_mtu_discovery")
                 .is_none_or(|field| field.is_null() || field.as_bool() == Some(false))
@@ -12503,9 +12505,7 @@ fn singbox_http_client_options_is_empty(value: &Value) -> bool {
         | "connect_timeout"
         | "tcp_keep_alive"
         | "tcp_keep_alive_interval"
-        | "fallback_delay" => {
-            valid_singbox_badoption_duration_value_is_zero(Some(field))
-        }
+        | "fallback_delay" => valid_singbox_badoption_duration_value_is_zero(Some(field)),
         "version" | "max_concurrent_streams" | "initial_packet_size" => {
             field.is_null() || field.as_i64() == Some(0)
         }
@@ -12542,15 +12542,10 @@ fn singbox_http_client_options_is_empty(value: &Value) -> bool {
         | "tcp_multi_path"
         | "disable_tcp_keep_alive"
         | "udp_fragment" => field.is_null() || field.as_bool() == Some(false),
-        "tag"
-        | "engine"
-        | "detour"
-        | "bind_interface"
-        | "inet4_bind_address"
-        | "inet6_bind_address"
-        | "protect_path"
-        | "netns"
-        | "domain_strategy" => field.is_null() || field.as_str() == Some(""),
+        "tag" | "engine" | "detour" | "bind_interface" | "inet4_bind_address"
+        | "inet6_bind_address" | "protect_path" | "netns" | "domain_strategy" => {
+            field.is_null() || field.as_str() == Some("")
+        }
         _ => true,
     })
 }
@@ -14651,9 +14646,9 @@ pub(super) fn valid_singbox_profile_references_for_import(
     };
     if let Some(http_clients) = root.get("http_clients").and_then(Value::as_array)
         && !http_clients.iter().all(|client| {
-            client
-                .as_object()
-                .is_some_and(|object| valid_singbox_http_client_dependencies(object, &http_client_context))
+            client.as_object().is_some_and(|object| {
+                valid_singbox_http_client_dependencies(object, &http_client_context)
+            })
         })
     {
         return false;
@@ -15923,21 +15918,14 @@ fn valid_singbox_dns_rule_action_reference(
     true
 }
 
-pub(super) fn valid_singbox_experimental_options(
-    value: &Value,
-    version: SingBoxVersion,
-) -> bool {
+pub(super) fn valid_singbox_experimental_options(value: &Value, version: SingBoxVersion) -> bool {
     has_only_keys(value, &["cache_file", "clash_api", "v2ray_api", "debug"])
-        && value
-            .get("cache_file")
-            .is_none_or(|cache_file| {
-                cache_file.is_null() || valid_singbox_cache_file(cache_file, version)
-            })
-        && value
-            .get("clash_api")
-            .is_none_or(|clash_api| {
-                clash_api.is_null() || valid_singbox_clash_api(clash_api, version)
-            })
+        && value.get("cache_file").is_none_or(|cache_file| {
+            cache_file.is_null() || valid_singbox_cache_file(cache_file, version)
+        })
+        && value.get("clash_api").is_none_or(|clash_api| {
+            clash_api.is_null() || valid_singbox_clash_api(clash_api, version)
+        })
         && value
             .get("v2ray_api")
             .is_none_or(|v2ray_api| v2ray_api.is_null() || valid_singbox_v2ray_api(v2ray_api))
@@ -15966,8 +15954,12 @@ fn valid_singbox_cache_file(value: &Value, version: SingBoxVersion) -> bool {
             "flush_interval",
         ],
     ) && (beta_fields
-        || (!value.as_object().is_some_and(|object| object.contains_key("buffer_size"))
-            && !value.as_object().is_some_and(|object| object.contains_key("flush_interval"))))
+        || (!value
+            .as_object()
+            .is_some_and(|object| object.contains_key("buffer_size"))
+            && !value
+                .as_object()
+                .is_some_and(|object| object.contains_key("flush_interval"))))
         && ["enabled", "store_fakeip", "store_rdrc", "store_dns"]
             .iter()
             .all(|key| optional_bool(value.get(*key)))
@@ -16041,9 +16033,7 @@ fn valid_singbox_v2ray_api(value: &Value) -> bool {
                         stats.get(*key).is_none_or(|items| {
                             items.is_null()
                                 || items.as_array().is_some_and(|items| {
-                                    items
-                                        .iter()
-                                        .all(|item| item.is_string() || item.is_null())
+                                    items.iter().all(|item| item.is_string() || item.is_null())
                                 })
                         })
                     }))
@@ -19044,7 +19034,7 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"connect_timeout":"0s"}),
             serde_json::json!({"max_concurrent_streams":0}),
             serde_json::json!({"version":0,"max_concurrent_streams":0}),
-            serde_json::json!({"version":null,"max_concurrent_streams":null})
+            serde_json::json!({"version":null,"max_concurrent_streams":null}),
         ] {
             assert!(valid_singbox_rule_set(
                 &serde_json::json!({
@@ -19057,7 +19047,7 @@ mod singbox_tls_schema_tests {
         for nonempty_http_client in [
             serde_json::json!({"engine":"go"}),
             serde_json::json!({"headers":{}}),
-            serde_json::json!({"stream_receive_window":0})
+            serde_json::json!({"stream_receive_window":0}),
         ] {
             assert!(!valid_singbox_rule_set(
                 &serde_json::json!({
@@ -19100,8 +19090,14 @@ mod singbox_tls_schema_tests {
                 "domain_resolver":{"server":"resolver","timeout":"1d"}
             }
         });
-        assert!(valid_singbox_rule_set(&remote_http_client_day_durations, v14));
-        assert!(valid_singbox_rule_set(&remote_http_client_day_durations, v15));
+        assert!(valid_singbox_rule_set(
+            &remote_http_client_day_durations,
+            v14
+        ));
+        assert!(valid_singbox_rule_set(
+            &remote_http_client_day_durations,
+            v15
+        ));
         assert!(valid_singbox_rule_set(
             &serde_json::json!({
                 "type":"remote","tag":"remote-memory-window",
@@ -19149,8 +19145,14 @@ mod singbox_tls_schema_tests {
                 "disable_path_mtu_discovery":true
             }
         });
-        assert!(valid_singbox_rule_set(&remote_http3_client_day_durations, v14));
-        assert!(valid_singbox_rule_set(&remote_http3_client_day_durations, v15));
+        assert!(valid_singbox_rule_set(
+            &remote_http3_client_day_durations,
+            v14
+        ));
+        assert!(valid_singbox_rule_set(
+            &remote_http3_client_day_durations,
+            v15
+        ));
         assert!(!valid_singbox_rule_set(
             &serde_json::json!({
                 "type":"remote","tag":"remote-invalid-window",
@@ -19204,7 +19206,7 @@ mod singbox_tls_schema_tests {
         for apple_http_client in [
             serde_json::json!({"engine":"apple","version":2}),
             serde_json::json!({"engine":"apple","version":0,"disable_version_fallback":false}),
-            serde_json::json!({"engine":"apple","idle_timeout":"0s","max_concurrent_streams":0})
+            serde_json::json!({"engine":"apple","idle_timeout":"0s","max_concurrent_streams":0}),
         ] {
             assert!(valid_singbox_rule_set(
                 &serde_json::json!({
@@ -19223,7 +19225,7 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"engine":"apple","stream_receive_window":0}),
             serde_json::json!({"engine":"apple","initial_packet_size":1200}),
             serde_json::json!({"engine":"apple","connection_rotation_interval":"0s"}),
-            serde_json::json!({"engine":"apple","connection_rotation_interval":"1s"})
+            serde_json::json!({"engine":"apple","connection_rotation_interval":"1s"}),
         ] {
             assert!(!valid_singbox_rule_set(
                 &serde_json::json!({
@@ -19511,8 +19513,14 @@ mod singbox_tls_schema_tests {
                 "disable_cache":true
             }]
         });
-        assert!(valid_singbox_dns_options(&dns_route_action_day_timeout, v14));
-        assert!(valid_singbox_dns_options(&dns_route_action_day_timeout, v15));
+        assert!(valid_singbox_dns_options(
+            &dns_route_action_day_timeout,
+            v14
+        ));
+        assert!(valid_singbox_dns_options(
+            &dns_route_action_day_timeout,
+            v15
+        ));
 
         let inbound_reality_day = serde_json::json!({
             "enabled":false,
