@@ -63,7 +63,7 @@ These are retained from the current format status and prior implementation notes
 
 1. **Mihomo v1.19.34** — importer implementation and maintainer-reported Rust validation are complete; M17 native differential validation remains explicitly pending and does not block starting the next importer phase. Do not mark Mihomo fully closed until the pinned native positive/negative fixtures pass.
 2. **sing-box 1.14.11 + 1.15.0-beta.5 — COMPLETE (2026-12-25)** — SB-1 through SB-6 Rust schema/profile coverage is complete for the pinned stable and prerelease tracks. SB-7 exact-binary native validation remains a separate acceptance gate; beta.5 remains prerelease, not stable or LTS.
-3. **Xray v26.11.9 — XR-0 through XR-5 complete (2026-12-25)** — XR-1 through XR-5 are maintainer-verified. XR-6.1–XR-6.4 code implementation is pushed and source-audited, pending maintainer-local verification; XR-6.5–XR-6.7 remain to be implemented. XR-7 (native validation) and XR-8 (final differential acceptance) remain.
+3. **Xray v26.11.9 — XR-0 through XR-5 and XR-6.1–XR-6.4 complete (2026-12-25)** — XR-1 through XR-5 and XR-6.1–XR-6.4 are maintainer-verified. XR-6.5–XR-6.7 remain active. XR-7 (native validation) and XR-8 (final differential acceptance) remain.
 4. **Cross-core structured regression** — compare equivalent profiles, field preservation, version gates and adapter outcomes for the three core importers.
 5. **OpenVPN, WireGuard and AmneziaWG** — complete their dedicated format/version coverage.
 6. **Mobile formats** — resume only after the three core importers and the preceding VPN-format stage are complete.
@@ -4358,7 +4358,7 @@ Acceptance: call-site inventory and differential audit in the docs; positive/neg
 
 **XR-6 execution rule:** before each sub-phase, inspect the plan and current parser, then research the exact pinned source and runtime consumer; implement in focused commits with synthetic positive/negative/boundary fixtures; update the plan/progress/matrix/upstream notes; audit every call site; and ask for local verification before declaring that sub-phase maintainer-verified. Keep the sequence XR-6.1 through XR-6.7 unless the source audit proves a dependency requires reordering.
 
-## Xray v26.11.9 XR-6.1–XR-6.4 implementation checkpoint (2026-12-25; local verification pending)
+## Xray v26.11.9 XR-6.1–XR-6.4 closure (2026-12-25; maintainer-verified)
 
 Pinned upstream: XTLS/Xray-core commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9`.
 
@@ -4372,4 +4372,4 @@ Pinned upstream: XTLS/Xray-core commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9
 
 **Implementation commits:** `8ddbea9b3adf851da077ae599a153173fe829b9c`, `865bdfcd24e1b413afeedc9924eb1759f9929b5d`, `b49c7201e445cda7c0390c3330ff308941c4fdf1`, `dca2fd029f4d62e7a1f33a2ded8d28c69c1dfafc`, `2d3f7a752c70884d2e5898d9c1806c7ee335e028`, `7b212519e601d1e8857a1b2b91430a35973a78ed`, `1f1950f3c0035de071346b1881987eb1e4c4518b`, `516b0e825bedda14c16075e98e13120c519e5d18`, `b047ff16e661d31cf660d64e37d73627dfe4cdb9`, `67b48ef1421e1d8d4eb5039d058c64feb979bcd2`, and `558271945a15fef9d0d13d68d91a80d4677fa20a`, `053be4c54cf9fc5563ab144f417a0378bbd522a`, `3ab0944c837a3b7808736734d984467b2dddbe67`, `2d0c7ac4c11ea599fddd963d2fa9d72e1a92c31a`, `b859c0423e6901fef279a97d5521044d23baa01b`, `d37fa2cd29accb566bc6e0140fe76b70896ff828`, `5ceeb71366ff9af3c9b6bf31c14452ccbed1e630`, `ed866d4f175723c6e2d6fccc2ac3de953e002f0e`, `7dfbdda7e4b14e35c6d5cecad9c1c88e11a459c2`, and `39ac5e9f18168f69a615e718b9bd6d6c8d0a13f4`, and `66bb90b4dc3a9b52d2610965b9d3b21908e995e6`, and `903c62691dc0d8c562c54730b18e70ae492d622a`, `107e6070061f8924b0b3ccf6ab1341a182eb5826`, and `647f136d6bd6390a0b9c3f215dc8c73f08325128`.
 
-**Disposition:** implementation and source review are complete, but maintainer-local formatting, focused Xray tests, structured all-features tests, full workspace tests and warning-denied Clippy have not yet been reported. Do not mark these sub-phases maintainer-verified until those checks pass. XR-6.5–XR-6.7 remain pending.
+**Disposition:** maintainer confirmed the latest local check set passed after the non-object sockopt graph-extraction correction and ECH fixture expectation update. XR-6.1–XR-6.4 are closed as maintainer-verified importer/schema work. XR-6.5–XR-6.7 remain pending. XR-7 native validation and XR-8 final differential acceptance remain separate.
