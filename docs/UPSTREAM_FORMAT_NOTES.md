@@ -1839,3 +1839,21 @@ The Xray source pin is tag `v26.11.9`, peeled commit `676eaf66f8f05d4d558ee7a74b
 Current-code differential: the importer already has Hysteria v2 and MASQUE *outbound* branches, and typed `sockopt` validation. It does not yet admit source transport aliases/settings for SplitHTTP, MASQUE transport or XDrive. The shared `proto` mapper maps `hysteria2`/`hy2` to a Hysteria2 enum, while Xray's pinned registry has no such outbound name and `parse_xray` does not explicitly reject the enum; XR-1 must reject it with a regression.
 
 This is source-schema evidence only. No Xray executable was run and no native acceptance claim is made.
+
+
+## Xray v26.11.9 outbound builder differential — XR-1 (2026-12-25)
+
+Exact-tag outbound registry and builder review used:
+- [`infra/conf/xray.go`](https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/xray.go): outbound loader registrations for block/blackhole, loopback, direct/freedom, HTTP, Shadowsocks, SOCKS, VLESS, VMess, Trojan, Hysteria, MASQUE, DNS and WireGuard.
+- [`infra/conf/vless.go`](https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/vless.go): one vnext and one user; UUID parsing; VLESS Flow only empty, `xtls-rprx-vision`, or `xtls-rprx-vision-udp443`; Encryption required as `none` or the supported ML-KEM encoding.
+- [`infra/conf/vmess.go`](https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/vmess.go): one vnext and one user; UUID parsing; account fields `id`, `security`, and `experiments`; unknown security strings fall back to AUTO in the builder.
+- [`infra/conf/trojan.go`](https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/trojan.go): one server, nonempty password, port/address required, and nonempty Flow is a removed feature.
+- [`infra/conf/shadowsocks.go`](https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/shadowsocks.go): one server, nonempty password, cipher builder validation, and separate Shadowsocks 2022 cipher handling.
+- [`infra/conf/socks.go`](https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/socks.go) and [`infra/conf/http.go`](https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/http.go): one server; at most one optional user; HTTP supports a `map[string]string` headers field.
+- [`infra/conf/hysteria.go`](https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/hysteria.go): client requires version 2, address and port.
+- [`infra/conf/masque.go`](https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/masque.go): client requires address/port and validates every `remoteDNS` entry as an IP literal.
+- [`infra/conf/xray.go`](https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/xray.go): legacy outbound `mux` is warned as ignored; `MuxConfig` uses signed int16 concurrency values and `reject`/`allow`/`skip`.
+
+The parser now enforces the registry boundary, per-protocol allowlists, source integer widths, user cardinality, VLESS ID/Flow/Encryption constraints, HTTP headers and the legacy mux shape. Legacy mux is retained as `xrayLegacyMux` rather than represented as active generic mux support. The shared protocol mapper remains unchanged for other source formats; Xray applies its own narrower registry filter.
+
+Outstanding XR-1 differential items include the exact legacy V2RayN-only VMess `alterId` behavior, VLESS `seed`/`reverse`/`testpre`/`testseed` fields, complete Shadowsocks cipher/key edge cases, and full positive/negative fixtures for all protocol builder constraints. This source review is pinned to v26.11.9; it is not native binary validation.
