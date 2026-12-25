@@ -1354,7 +1354,7 @@ Freedom/direct outbound settings receive type/enum checks for their separate `ta
 
 Per-outbound parsing validates the common envelope and skips malformed entries individually. The separate profile graph validator checks the outbound-only tag namespace, preserves case-sensitive nonempty tags, permits repeated empty tags, rejects malformed tag types, and does not resolve references against inbound/routing tags. No socket/interface operation or strategy application occurs. This is not complete profile archival.
 
-Implementation/test commits: `9ef2411`, `97ba2ae`, `19c14f4`, `c32cfad`, `c7b2123`, `855239e`, `d1e0a16`, `aeca22d`, `d7438d7`, `0a86b37`, `7a0b310`, `278cacf`, `8e08990`, `0d7df15`. Source-specific skip diagnostics now distinguish removed `proxySettings`, Freedom/direct, WireGuard, MASQUE and DNS outbounds. Local Xray-only, structured all-features, workspace, formatting and warning-denied Clippy verification is pending.
+Implementation/test commits: `9ef2411`, `97ba2ae`, `19c14f4`, `c32cfad`, `c7b2123`, `855239e`, `d1e0a16`, `aeca22d`, `d7438d7`, `0a86b37`, `7a0b310`, `278cacf`, `8e08990`, `0d7df15`, `02fd36b`, `211ea8d`, `7d4e26e`, `88dd402`. Source-specific skip diagnostics now distinguish removed `proxySettings`, Freedom/direct, WireGuard, MASQUE and DNS outbounds. Local Xray-only, structured all-features, workspace, formatting and warning-denied Clippy verification is pending.
 
 
 ## Xray v26.11.9 XR-6.6 call-site audit checkpoint (2026-12-25; maintainer verification pending)
