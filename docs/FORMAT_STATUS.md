@@ -1354,4 +1354,4 @@ Freedom/direct outbound settings receive type/enum checks for their separate `ta
 
 Per-outbound parsing validates the common envelope and skips malformed entries individually. The separate profile graph validator checks the outbound-only tag namespace, preserves case-sensitive nonempty tags, permits repeated empty tags, rejects malformed tag types, and does not resolve references against inbound/routing tags. No socket/interface operation or strategy application occurs. This is not complete profile archival.
 
-Implementation/test commits: `9ef2411`, `97ba2ae`, `19c14f4`. Local Xray-only, structured all-features, workspace, formatting and warning-denied Clippy verification is pending.
+Implementation/test commits: `9ef2411`, `97ba2ae`, `19c14f4`, `c32cfad`, `c7b2123`, `855239e`, `d1e0a16`, `aeca22d`. Source-specific skip diagnostics now distinguish removed `proxySettings`, Freedom/direct, WireGuard, MASQUE and DNS outbounds. Local Xray-only, structured all-features, workspace, formatting and warning-denied Clippy verification is pending.
