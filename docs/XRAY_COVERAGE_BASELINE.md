@@ -127,26 +127,26 @@ The repository history/status records maintainer-reported focused Xray tests, fo
 
 ## 7. XR-1 implementation checkpoint — outbound registry and first protocol schemas
 
-**Status:** implementation/source audit committed; maintainer-local verification pending.
+**Status:** COMPLETE — maintainer reported the Xray-only feature tests, all-features structured tests, embedded NapsternetV tests, workspace tests, formatting and warning-denied Clippy passed.
 
 The parser now admits only the pinned Xray client outbound identifiers `vless`, `vmess`, `trojan`, `shadowsocks`, `socks`, `http`, `hysteria`, and `masque`. The shared mapper aliases `hysteria2`, `hy2`, and `socks5` are rejected on the Xray path. Non-node entries `direct`, `freedom`, `block`, `blackhole`, `loopback`, `dns`, and device-level `wireguard` are not converted into ProxyNode records.
 
 The six conventional outbound families now use per-protocol root/server/user allowlists, enforce single-server cardinality, enforce one VLESS/VMess user and at most one optional SOCKS/HTTP user, reject malformed nested users, and type-check `level` against source integer widths. VLESS requires supported Encryption (`none` or tagged ML-KEM form), validates the v26.11.9 Flow allowlist and follows Xray's UUID parser behavior. VMess `experiments` is retained. HTTP outbound `headers` is validated as a string map and retained as `xrayHttpHeaders`. Source `email` and `level` metadata are retained as `xrayEmail` and `xrayLevel`.
 
-Legacy root `mux` validates JSON field types and signed-int16 concurrency values. Its `xudpProxyUDP443` string is not enum-restricted because the pinned outbound builder ignores the deprecated field without invoking `MuxConfig.Build`. It is retained as `xrayLegacyMux`. Existing VLESS integration fixtures were corrected to include required `encryption: "none"` where their assertions exercise transport/security or other independent fields.
+Legacy root `mux` validates JSON field types and signed-int16 concurrency values and is retained as `xrayLegacyMux` for the adapter boundary. The pinned outbound builder does invoke `MuxConfig.Build`; full defaulting and `xudpProxyUDP443` enum parity, plus XDrive mux constraints, remain XR-6. Existing VLESS integration fixtures were corrected to include required `encryption: "none"` where their assertions exercise transport/security or other independent fields.
 
-Regression tests cover the alias leak, special-purpose/non-node outbound rejection, VLESS ID/Encryption/Flow, protocol-specific key/user validation, metadata, VMess experiments, HTTP headers and mux. Local Cargo verification is pending; XR-1 is not closed. Remaining work includes VLESS advanced fields, deeper cipher/credential edges and full fixture closure. Legacy VMess `alterId` is now retained as `xrayLegacyAlterId`, not normalized as active `aid`. Native Xray validation remains XR-7.
+Regression tests cover the alias leak, special-purpose/non-node outbound rejection, VLESS ID/Encryption/Flow, protocol-specific key/user validation, metadata, VMess experiments, HTTP headers and mux. This earlier pending statement is superseded: the maintainer subsequently reported all XR-1 focused and workspace checks passed. VLESS advanced fields are now schema-checked and preserved; native Xray validation remains XR-7. Legacy VMess `alterId` is now retained as `xrayLegacyAlterId`, not normalized as active `aid`. Native Xray validation remains XR-7.
 
 
 **XR-1 follow-up:** the VMess `alterId` compatibility field is retained as `xrayLegacyAlterId` only; it is not emitted as generic `aid`, because the pinned Xray VMess account struct does not define it. VLESS now requires supported Encryption and validates the tagged Flow values. The remaining VLESS advanced fields `seed`, `reverse`, `testpre`, and `testseed` are not accepted by this standalone projection.
 
 **XR-1 VLESS advanced-field follow-up:** flattened `seed`, `reverse`, `testpre`, and `testseed` are now validated and retained as `xrayVlessSeed`, `xrayVlessReverse`, `xrayVlessTestPre`, and `xrayVlessTestSeed`. Reverse sniffing uses a strict tagged field/type allowlist. These are source-specific preservation entries; no runtime adapter support is implied.
 
-**XR-1.5 follow-up:** root `tag` type is checked; VLESS Reverse sniffing `destOverride` values are validated against the pinned protocol-name enum; legacy VMess `alterId` is preserved source-specifically in flattened and nested user forms; VLESS/SOCKS server/user cardinality regressions are present. Maintainer-local test/fmt/Clippy verification is still outstanding.
+**XR-1.5 follow-up:** root `tag` type is checked; VLESS Reverse sniffing `destOverride` values are validated against the pinned protocol-name enum; legacy VMess `alterId` is preserved source-specifically in flattened and nested user forms; VLESS/SOCKS server/user cardinality regressions are present. Maintainer-local test/fmt/Clippy verification subsequently passed, closing XR-1.
 
 VMess `experiments` is retained as `xrayVmessExperiments` to avoid treating this Xray-specific account field as a generic runtime option.
 
-**Local-test correction (2026-12-25):** the Xray-only test run revealed un-gated Sing-box tests and a Hysteria v2 regression introduced during XR-1 refactoring. Sing-box-only tests are now gated by `sing-box-core`, Hysteria v2 parsing is restored (auth remains optional), and legacy mux assertions now use `xrayLegacyMux`. The Xray-only dependency graph also makes `url` optional under the Sing-box feature. The maintainer must rerun the focused and workspace checks; no pass is claimed yet.
+**Local-test correction (2026-12-25):** the Xray-only test run revealed un-gated Sing-box tests and a Hysteria v2 regression introduced during XR-1 refactoring. Sing-box-only tests are now gated by `sing-box-core`, Hysteria v2 parsing is restored (auth remains optional), and legacy mux assertions now use `xrayLegacyMux`. The Xray-only dependency graph also makes `url` optional under the Sing-box feature. The maintainer must rerun the focused and workspace checks; the maintainer subsequently reported the focused and workspace checks passed, closing XR-1.
 
 
 ## XR-1 closure and XR-2 transport update — 2026-12-25
