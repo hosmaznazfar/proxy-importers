@@ -4577,6 +4577,8 @@ mod xr54_masque_schema_tests {
 
     const WARP_PRIVATE_KEY: &str = "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg0UCMbJv0v+CvzUX6rXaGLQcWHnb9/bLYPdy7qLQ3tluhRANCAATw1o+l3zlpsfkZl4+tY3M8kaIq9PFYd1ytqo8cahqOgMEdJsqHwVHwZ1LyEjkBiA8F+YHsfBMMrQ4EvdFXnJVM";
     const WARP_PUBLIC_KEY: &str = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEEkj+94QQGIZb5Xf+YjPPWFzQN7VIbWqXLf1WpjoHXDJl9Gf0Uv3y9H/lQy38YWYnhvBqwl1UcMYUmpAkN2U+Dw==";
+    const WARP_SEC1_PRIVATE_KEY: &str = "MHcCAQEEIOC4iUKgqZLAeWWW2X81MKnig57rwkLq7MeBOwm7VDw8oAoGCCqGSM49AwEHoUQDQgAEK1Z2dPvdPvC777FMN0RYplfJv+7dDnGoS410I7rqCPS8P/qLbh8sSyoworcC1bDJY6IKoPEIBLPW/qOsvfDygg==";
+    const WARP_SEC1_PUBLIC_KEY: &str = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEK1Z2dPvdPvC777FMN0RYplfJv+7dDnGoS410I7rqCPS8P/qLbh8sSyoworcC1bDJY6IKoPEIBLPW/qOsvfDygg==";
 
     fn masque(settings: Value) -> Value {
         serde_json::json!({
@@ -4640,6 +4642,25 @@ mod xr54_masque_schema_tests {
             }
         });
         assert!(parse_xray(&masque(warp.clone())).is_some());
+        let sec1_warp = serde_json::json!({
+            "warp": {
+                "privateKey": WARP_SEC1_PRIVATE_KEY,
+                "publicKey": WARP_SEC1_PUBLIC_KEY,
+                "address": ["172.16.0.2/32"]
+            }
+        });
+        assert!(parse_xray(&masque(sec1_warp)).is_some());
+        let pem_private = format!(
+            "-----BEGIN EC PRIVATE KEY-----\\n{}\\n-----END EC PRIVATE KEY-----",
+            WARP_SEC1_PRIVATE_KEY
+        );
+        assert!(parse_xray(&masque(serde_json::json!({
+            "warp": {
+                "privateKey": pem_private,
+                "publicKey": WARP_SEC1_PUBLIC_KEY,
+                "address": ["172.16.0.2/32"]
+            }
+        }))).is_some());
         assert!(parse_xray(&masque(serde_json::json!({
             "warp": {
                 "privateKey": WARP_PRIVATE_KEY,
