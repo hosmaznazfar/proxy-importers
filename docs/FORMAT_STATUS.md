@@ -1217,3 +1217,12 @@ Corrections to earlier Xray status prose:
 - A concrete protocol alias leak is queued for XR-1: the shared mapper maps `hysteria2`/`hy2` to `Protocol::Hysteria2`, and the Xray parser does not explicitly reject that enum although the pinned Xray outbound registry registers `hysteria`, not `hysteria2`.
 
 The current Xray parser is intentionally a constrained single-node projection: one endpoint and at most one user; strict root/settings allowlists; WireGuard and special-purpose outbounds are not flattened. TLS/REALITY and FinalMask have substantial schema coverage but retain documented semantic/native gaps. No Cargo commands or native Xray binary validation were run during XR-0; prior Rust verification statements remain maintainer-reported historical evidence, not XR-0 execution.
+
+
+## Xray XR-1 outbound schema checkpoint — 2026-12-25
+
+The current Xray outbound parser now uses a pinned-registry allowlist rather than accepting every protocol recognized by the shared mapper. It rejects the non-native aliases `hysteria2`, `hy2`, and `socks5`; special-purpose/non-node registry entries and WireGuard remain non-node/rejected.
+
+The first protocol-specific schema pass now has separate flattened and nested field allowlists for VLESS, VMess, Trojan, Shadowsocks, SOCKS and HTTP; validates source integer widths for `level`; enforces Xray's one-server cardinality and protocol-specific user cardinality; checks nested user types; and retains HTTP outbound headers, VMess experiments, email and level metadata. VLESS now requires supported encryption and only accepts the tagged builder's Flow values. Legacy `mux` is validated against its int16/enum schema and retained as `xrayLegacyMux`, explicitly source-only because the tagged builder ignores it.
+
+Regression tests were added/updated in `xray.rs` and `lib.rs`. Maintainer-local Cargo tests, formatting and warning-denied Clippy have not yet been reported for this checkpoint. XR-1 remains in progress.
