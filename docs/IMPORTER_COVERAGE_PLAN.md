@@ -4060,7 +4060,7 @@ Code and tests landed in `f05f3dcb44bf77352d37d817a33909a4d2b8fc23` (superseding
 
 ### XR-3 implementation checkpoint — TLS, REALITY and ECH (2026-12-25)
 
-**Status:** IN PROGRESS — XR-3.1 implemented in `dd900daae7c798f2d321e123709e919b0f7df8cb` and XR-3.2 implemented in `bdf48b8459e0e4768d9d8eb34b173cf818d1d440`, and XR-3.3 implemented in `fc45866cbcefe36d601c678dd5690655cf3981a5` (all agent-verified on Rust 1.100.1); XR-3.4–XR-3.5 active. Formal XR-3 closure will follow maintainer-local verification.
+**Status:** IN PROGRESS — XR-3.1 implemented in `dd900daae7c798f2d321e123709e919b0f7df8cb` and XR-3.2 implemented in `bdf48b8459e0e4768d9d8eb34b173cf818d1d440`, XR-3.3 implemented in `fc45866cbcefe36d601c678dd5690655cf3981a5`, and XR-3.4 implemented in `ed191f594cfddce1ac3f8db723f001ea3e07393e` (all agent-verified on Rust 1.100.1); XR-3.5 active. Formal XR-3 closure will follow maintainer-local verification.
 
 **Pinned source:** XTLS/Xray-core `v26.11.9` (peeled `676eaf66f8f05d4d558ee7a74b4736623d3feeb9`): `infra/conf/transport_security.go` (`TLSConfig`, `TLSCertConfig`, `REALITYConfig`), `transport/internet/tls/config.go` (`GetTLSConfig`, `ParseCurveName`, `IsFromMitm`, pin/certificate handling), `transport/internet/tls/tls.go` (`GetFingerprint` and `PresetFingerprints`/`ModernFingerprints`/`OtherFingerprints` plus `init()` random preset population), `transport/internet/tls/ech.go` (`ApplyECH`, `ConvertToGoECHKeys`, DNS query schemes), `infra/conf/transport_internet.go` (`StreamConfig.Build`), and `infra/conf/xray.go` (`validateOutboundTransportSecurity`, `requiresTransportSecurity`).
 
@@ -4068,7 +4068,7 @@ Code and tests landed in `f05f3dcb44bf77352d37d817a33909a4d2b8fc23` (superseding
 1. **XR-3.1 TLS schema, fingerprint registry, ALPN and certificate sources:** implemented in `dd900daae7c798f2d321e123709e919b0f7df8cb` (agent-verified). Reconciles `TLSConfig`/`TLSCertConfig` field types and builder checks, deduplicates the stream `tlsSettings` validation so `valid_xray_tls_config` is the single schema validator (also shared by FinalMask XDNS `tlsConfig` and Realm `tlsConfig`, which upstream also build via `TLSConfig.Build`), and normalizes emitted `fp` to lowercase like `strings.ToLower(c.Fingerprint)`.
 2. **XR-3.2 REALITY client fields, aliases and defaults:** implemented in `bdf48b8459e0e4768d9d8eb34b173cf818d1d440` (agent-verified).
 3. **XR-3.3 ECH key/config/resolver forms and ECH socket settings:** implemented in `fc45866cbcefe36d601c678dd5690655cf3981a5` (agent-verified).
-4. **XR-3.4 Outbound security/method compatibility:** pending — covers `StreamConfig.Build` security transport pairings plus `OutboundDetourConfig.Build` `validateOutboundTransportSecurity`.
+4. **XR-3.4 Outbound security/method compatibility:** implemented in `ed191f594cfddce1ac3f8db723f001ea3e07393e` (agent-verified) — covers `StreamConfig.Build` security transport pairings plus `OutboundDetourConfig.Build` `validateOutboundTransportSecurity`.
 5. **XR-3.5 Sensitive path/material boundaries, differential matrix and closure-readiness audit:** pending.
 
 **XR-3.1 findings and corrections (`dd900daae7c798f2d321e123709e919b0f7df8cb`):**
@@ -4118,3 +4118,25 @@ Audited `TLSConfig.Build` ECH handling (`infra/conf/transport_security.go`) agai
 - Because `valid_xray_tls_config` is shared, these rules also apply consistently to FinalMask XDNS resolver `tlsConfig` and Realm `tlsConfig`, which upstream also build through `TLSConfig.Build()`.
 
 Agent-run verification on Rust 1.100.1: Xray-only tests (68 passed), structured all-features lib tests (196 passed), workspace `--all-targets --all-features` tests, `cargo fmt --all -- --check`, warning-denied workspace Clippy, and isolated `sing-box-1-14`/`sing-box-1-15` checks all passed. Maintainer-local verification deferred to XR-3 closure.
+
+
+### XR-3.4 outbound security and transport compatibility audit (`ed191f594cfddce1ac3f8db723f001ea3e07393e`)
+
+Audited `StreamConfig.Build` security switch (`infra/conf/transport_internet.go`) and `OutboundDetourConfig.Build` -> `validateOutboundTransportSecurity` / `requiresTransportSecurity` (`infra/conf/xray.go`, lines 238–271 and 402) against exact v26.11.9 sources. Code and tests in `ed191f594cfddce1ac3f8db723f001ea3e07393e`.
+
+**New upstream rule implemented — `validateOutboundTransportSecurity`:**
+- Invoked by `OutboundDetourConfig.Build` on every outbound after protocol and stream builders run (also when `streamSettings` is omitted). If `StreamSettings.GetSecurityType()` is non-empty (i.e. `security` is `tls` or `reality`, case-insensitive) it passes.
+- When stream security is empty/none:
+  - **VLESS:** passes when effective `encryption` is non-empty and not `"none"` (i.e. ML-KEM `mlkem768x25519plus...`, reading `users[0].encryption` for vnext form or root `settings.encryption` for flattened form — `VLessOutboundConfig.Build` copies vnext encryption into `c.Encryption`). Otherwise `requiresTransportSecurity(vlessCfg.Address)` decides.
+  - **Trojan:** passes only when `requiresTransportSecurity(tjCfg.Servers[0].Address)` is false (Trojan has no client encryption option).
+  - **Other protocols** (`vmess`, `shadowsocks`, `socks`, `http`, etc.) are **not** gated by this upstream check — verified unchanged by regression test.
+- **`requiresTransportSecurity` exact semantics:**
+  - IP addresses: require security unless `ip.IsPrivate()` (RFC 1918 / RFC 4193 `fc00::/7`), `ip.IsLoopback()` (`127.0.0.0/8`, `::1`), or `ip.IsLinkLocalUnicast()` (`169.254.0.0/16`, `fe80::/10`). Public IPs, CGNAT `100.64.0.0/10` (not Go `IsPrivate`), and unspecified/multicast addresses require security.
+  - Domains: lowercased with one trailing `.` stripped, checked against `geodata.GetPrivateDomainMatcher()` (`common/geodata/consts.go`). Private domains are `Domain_Domain` suffix matches for `lan`, `localdomain`, `example`, `invalid`, `localhost`, `test`, `local`, `home.arpa`, `internal` OR dotless names matching `regexp:^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$`. Note `.com` public names like `example.com` are NOT matched by the bare `example` rule; single-label names starting with digits (`1host`), ending in `-` (`host-`), containing `_`, or longer than 63 characters also fail the dotless regex and require security.
+- Bracketed IPv6 strings (e.g. `[::1]`) are unbracketed for `IpAddr` parsing.
+
+**StreamConfig security compatibility verified unchanged:**
+- `""`/`"none"` (case-insensitive) = no security; `tls` optional `tlsSettings` (nil builds default `TLSConfig`); `reality` requires `realitySettings` and restricts protocol to TCP/RAW, SplitHTTP/XHTTP, and gRPC; `xtls` removed; unknown security strings rejected.
+- Hysteria and MASQUE transport methods continue to require `security: tls` under the importer's documented compatibility policy.
+
+Agent-run verification on Rust 1.100.1: Xray-only tests (71 passed), structured all-features lib tests (199 passed), workspace `--all-targets --all-features` tests (no existing fixture regressions), `cargo fmt --all -- --check`, warning-denied workspace Clippy, and isolated `sing-box-1-14`/`sing-box-1-15` checks all passed. Maintainer-local verification deferred to XR-3 closure.

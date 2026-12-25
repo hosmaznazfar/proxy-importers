@@ -1945,3 +1945,11 @@ Exact tag `v26.11.9` [transport_security.go](https://github.com/XTLS/Xray-core/b
 - `TLSConfig.Build` base64-Std-decodes non-empty `echServerKeys` (errors fail `Build`), copies `echConfigList` verbatim without validation, and builds non-nil `echSockopt` via `SocketConfig.Build()`.
 - `GetTLSConfig` calls `ApplyECH` only when `len(EchConfigList) > 0 || len(EchServerKeys) > 0` and logs (does not return) `ApplyECH` errors.
 - `ApplyECH` parses server keys via `ConvertToGoECHKeys` (`u16be` length-prefixed key + config records); for client `echConfigList`, `"://"` selects DNS resolution (`SplitN("+", 2)` domain/server split, `nameToQuery` must be non-empty, schemes `https://`/`h2c://` via HTTP/2 DoH or `udp://` via UDP/53; other schemes fail response unpack), otherwise standard base64 decode. Any failure results in dummy `{1,1,4,5,1,4}` ECH config so handshakes fail closed. No DNS/DoH query is executed during import.
+
+
+### Xray XR-3.4 outbound transport security source review (`ed191f594cfddce1ac3f8db723f001ea3e07393e`, 2026-12-25)
+
+Exact tag `v26.11.9` [xray.go](https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/xray.go) (`requiresTransportSecurity`, `validateOutboundTransportSecurity`, `OutboundDetourConfig.Build`) and [consts.go](https://github.com/XTLS/Xray-core/blob/v26.11.9/common/geodata/consts.go) (`privateDomainMatcher`):
+- `OutboundDetourConfig.Build` calls `validateOutboundTransportSecurity(rawConfig, senderSettings)` after `rawConfig.Build()` and `validateXDrive`. Any non-empty `StreamSettings.GetSecurityType()` (`tls` or `reality`) satisfies it; omitted `streamSettings` behaves as empty security.
+- VLESS is also exempt when `c.Encryption` (copied from `users[0].encryption` for vnext form, or root `settings.encryption` for flattened form) is non-empty and not `"none"`. Trojan has no encryption exemption and checks `Servers[0].Address`.
+- `requiresTransportSecurity` uses Go `net.IP.IsPrivate`/`IsLoopback`/`IsLinkLocalUnicast` for IP addresses (not `GetPrivateIPMatcher` CIDR lists), and `GetPrivateDomainMatcher` for lowercased domains with one trailing dot stripped. `Domain_Domain` rules match exact domain or dot-boundary subdomains; the dotless regex is `^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$`.
