@@ -1819,7 +1819,8 @@ fn xray_der_single(input: &[u8], tag: u8) -> Option<&[u8]> {
     (actual == tag && rest.is_empty()).then_some(content)
 }
 fn xray_warp_der_bytes(value: &str) -> Option<Vec<u8>> {
-    let value = value.trim();
+    let normalized = value.replace("\\r\\n", "\\n");
+    let value = normalized.trim();
     let encoded = if value.starts_with("-----BEGIN ") {
         let (_, body) = value.split_once('\n')?;
         let (body, _) = body.split_once("-----END ")?;
