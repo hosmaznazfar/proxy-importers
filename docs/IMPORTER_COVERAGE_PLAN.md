@@ -4255,3 +4255,16 @@ Pinned source research and implementation use Xray-core v26.11.9 commit `676eaf6
 - **Verification:** no assistant-side Cargo execution is claimed. Maintainer-local focused tests, format check, workspace tests and warning-denied Clippy remain required before XR-5.4/5.5 can be marked verified.
 
 XR-5.6 integration fixtures now cover top-level MASQUE/XDrive protocol pairings, method-selected settings, nested MASQUE/XDrive downloadSettings, stream-one prohibition, and nested XDrive schema enforcement without outbound-only mux checks. Complete the remaining XDrive H3/ALPN/default cross-product and call-site review. Keep XDrive mux prerequisites/defaults and all socket/dialer graph behavior in XR-6. XR-5.7 remains the full changed-call-site/source-diff audit and closure pass.
+
+
+### XR-5.7 final differential and call-site audit (2026-12-25; maintainer verification pending)
+
+The XR-5 implementation/source audit is complete:
+
+- **XHTTP:** all SplitHTTP fields, exact scalar/range types, extra merge/precedence, builder constraints, xmux/h2 parameters and recursive downloadSettings StreamConfig semantics are reconciled. The maintainer verified XR-5.1–XR-5.3 locally.
+- **MASQUE:** all seven transport settings fields, nested WARP fields, header/auth conflicts, supported path substitutions, key decoding/DER structure, address/prefix cardinality and xmux constraints are checked. The selected masqueSettings object is preserved unchanged.
+- **XDrive:** all declared config fields and nested S3 fields, uint32 widths, nullable fields, service registry, Google Drive secret cardinality, template RawMessage presence, S3 endpoint/region/bucket/remoteFolder/secrets constraints and xmux conflict rules are checked. The selected xdriveSettings object is preserved unchanged.
+- **Call sites:** the MASQUE/XDrive validators are invoked only for their selected transport settings and are reused by recursive nested downloadSettings parsing. Top-level protocol pairing is skipped only for nested StreamConfig, matching the source builder boundary. XDrive H3/ALPN and FinalMask restrictions are applied at both top-level and nested stream settings; H3-dependent mux defaults are documented and never materialized into importer options.
+- **Scope boundaries:** outbound XDrive mux prerequisites, socket options, dialer references/chains and mux activation remain XR-6. Native Xray executable validation remains XR-7. The importer does not instantiate transports, create local directories, contact S3/Google Drive, parse or execute XDrive templates, or perform WARP network/cryptographic operations.
+- **Preservation and diagnostics:** original advanced settings remain namespaced; WARP keys and provider credentials are not interpolated into validation messages. Strict unknown-field rejection is importer policy where Go's decoder would ignore unknown fields. JSON null behavior is matched for the Build-relevant fields where verified; selected pointer-null/unknown-field policy remains explicitly fail-closed.
+- **Verification:** no assistant-side Cargo execution is claimed. XR-5.4–XR-5.7 require the maintainer's local format, focused Xray, all-features structured, workspace and warning-denied Clippy checks. XR-5 is implementation-complete but not closed until those checks pass.
