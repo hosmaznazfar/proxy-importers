@@ -2166,6 +2166,6 @@ Pinned source: XTLS/Xray-core commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9`.
 
 ### Importer checkpoint
 
-The implementation validates the common outbound envelope before profile graph resolution, validates outbound tag types and namespace behavior, rejects removed `proxySettings`, and preserves `sendThrough` and `targetStrategy` as inert source-specific node options. It does not resolve interfaces, execute CIDR routing, apply domain strategies, create sockets, instantiate handlers, or archive the complete source profile. Unsupported special-purpose outbounds remain skipped.
+The per-outbound parser validates the common outbound envelope and skips malformed entries individually; the separate profile graph pass validates outbound tag types and namespace behavior before flattening. The parser rejects removed `proxySettings` and preserves `sendThrough` and `targetStrategy` as inert source-specific node options. It does not resolve interfaces, execute CIDR routing, apply domain strategies, create sockets, instantiate handlers, or archive the complete source profile. Unsupported special-purpose outbounds remain skipped.
 
 Implementation/test commits: `9ef2411a059e0f6530e1aa0f7b266a05e79d593b`, `97ba2ae4c241478fd0af8cd15f8be87e1d050761`, `19c14f42ebbacda684efffb80448a68ebce7e63f`. Maintainer-local focused Xray tests, formatting, full workspace tests and warning-denied Clippy are pending.
