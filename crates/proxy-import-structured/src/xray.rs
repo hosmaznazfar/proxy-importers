@@ -7564,6 +7564,33 @@ mod xr53_xhttp_download_settings_tests {
     }
 
     #[test]
+    fn nested_xdrive_h3_keeps_stream_build_finalmask_constraints() {
+        let make = |mask: Value| {
+            outbound(serde_json::json!({
+                "method": "xhttp",
+                "xhttpSettings": {
+                    "downloadSettings": {
+                        "method": "xdrive",
+                        "security": "tls",
+                        "tlsSettings": {"alpn": "h3"},
+                        "xdriveSettings": {"service": "google-drive"},
+                        "finalmask": mask
+                    }
+                }
+            }))
+        };
+        let noise = make(serde_json::json!({
+            "udp": [{"type": "noise", "settings": {}}]
+        }));
+        assert!(parse_xray(&noise).is_some());
+
+        let non_noise = make(serde_json::json!({
+            "udp": [{"type": "mkcp-legacy", "settings": {}}]
+        }));
+        assert!(parse_xray(&non_noise).is_none());
+    }
+
+    #[test]
     fn xhttp_nested_download_recursion_is_bounded() {
         let mut nested = serde_json::json!({"method": "raw"});
         for _ in 0..10 {
