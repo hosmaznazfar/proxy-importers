@@ -5,6 +5,7 @@
 # Import format status
 
 **Current sing-box checkpoint (2026-12-25):** SB-1 through SB-6 Rust schema/profile coverage is maintainer-verified on stable v1.14.11 and prerelease v1.15.0-beta.5. SB-7.1 through SB-7.4 native differential procedures and source-backed fixtures have been prepared and committed; exact-binary execution, version output, binary digests and per-fixture results remain pending maintainer verification. This checkpoint does not claim that either native binary has been run.
+**SB-7.4 importer parity regression (2026-12-25):** added `singbox_empty_regex_lists_match_native_non_null_slice_semantics`, covering empty domain/process-path/package-name regex arrays in route, DNS and headless rules for both schema tracks. Empty lists are accepted but instantiate no regex matcher; malformed Go regex compilation remains native-only. Maintainer-local Rust tests are pending.
 
 > Coverage audit: this page records the current implementation baseline and known limits. sing-box is tracked against both v1.14.11 (stable baseline) and v1.15.0-beta.5 (prerelease audit track); 1.15 is not labelled stable or LTS until upstream confirms that status. The dated protocol/field evidence matrix and completion sequence are maintained in [IMPORTER_COVERAGE_MATRIX.md](IMPORTER_COVERAGE_MATRIX.md) and [IMPORTER_COVERAGE_PLAN.md](IMPORTER_COVERAGE_PLAN.md). Matrix classifications are preliminary until their fixtures and native-validation evidence are complete.
 
