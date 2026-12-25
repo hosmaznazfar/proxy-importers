@@ -2431,11 +2431,13 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
             "email",
             "ota",
             "isKeyFile",
+            "headers",
         ],
     ) {
         return None;
     }
-    if !optional_bool(s.get("ota"))
+    if (!flattened && s.get("headers").is_some())
+        || !optional_bool(s.get("ota"))
         || !optional_bool(s.get("isKeyFile"))
         || !optional_string(s.get("id"))
         || !optional_string(s.get("flow"))
