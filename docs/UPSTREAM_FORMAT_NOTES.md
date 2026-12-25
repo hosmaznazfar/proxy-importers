@@ -1777,3 +1777,42 @@ Pinned tags remain stable `v1.14.11` and prerelease `v1.15.0-beta.5`; beta5 is n
 - [stable route/rule/rule_item_package_name_regex.go](https://github.com/SagerNet/sing-box/blob/v1.14.11/route/rule/rule_item_package_name_regex.go) / [beta5 route/rule/rule_item_package_name_regex.go](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/route/rule/rule_item_package_name_regex.go)
 
 **SB-7.1–SB-7.4 evidence status:** source audit and fixture preparation are complete for this batch. Neither exact native binary was executed during this work; all expected pass/fail outcomes remain pending maintainer execution and reporting in `SING_BOX_NATIVE_VALIDATION.md`.
+
+
+## sing-box SB-7.5–SB-7.7 native constructor audit — 2026-12-25
+
+Pinned source refs: stable v1.14.11 and prerelease v1.15.0-beta.5. The native fixtures are intended for sing-box check; no service lifecycle or network operation is part of acceptance.
+
+### SB-7.5 RuleSet construction and file semantics
+
+- option/rule_set.go has materially matching RuleSet decoding in both tags. RuleSet.UnmarshalJSON requires at least one non-empty tag, validates type, infers source/binary format from the URL/path extension (.json / .srs) after extracting url.URL.Path, rejects unknown/missing formats, and enforces {tag} placeholders for multi-tag local paths, remote URLs and non-empty remote initial paths. Inline RuleSets cannot have multiple tags.
+- route/rule/rule_set_local.go: NewLocalRuleSet rejects empty inline rule sets and immediately loads local source or binary data. Source mode reads JSON into PlainRuleSetCompat; binary mode opens and parses SRS. Both upgrade the compatibility format and construct each headless rule, so missing files, malformed JSON, invalid headless rules and malformed SRS are native construction failures.
+- route/rule/rule_set_remote.go: NewRemoteRuleSet creates a descriptor and prepares URL/hash/cache metadata. Actual HTTP transport registration, cache restoration, initial-path loading and remote fetching happen in StartContext, not in the constructor. The SB-7.5 remote descriptor fixture is not a network test and must never be followed by service startup.
+- cmd/sing-box/cmd_rule_set_compile.go in both tags exposes sing-box rule-set compile [source-path] -o <output> and writes the native SRS binary. Generate independent stable and beta SRS files with the corresponding exact executable before testing local binary parsing.
+
+### SB-7.6 Route references and action constructors
+
+- option/route.go: stable RouteOptions.Final, GeoIP/Geosite download detours and nested references are strings; beta5 uses OutboundReference for these fields. option/outbound_reference.go accepts a string tag on both tracks and an object containing a tag on beta5. Object-form tests are prerelease-only positives and stable negatives; do not mark beta string references invalid.
+- option/rule_action.go: both tags decode the route action union and reject unknown action names. RouteOptionsActionOptions.UnmarshalJSON rejects an empty route-options object. Stable rejects simultaneous tls_fragment:true and tls_record_fragment:true as mutually exclusive; beta5 merges the legacy record-fragment boolean into the typed TLSFragment value and rejects conflicting active values.
+- route/rule/rule_action.go: both tags construct sniff actions by mapping names through a closed switch and return an error for an unknown sniffer. Stable registers tls/http/quic/dns/stun/bittorrent/dtls/ssh/rdp/ntp; beta5 additionally registers wireguard and tailscale-disco. These are native constructor differences, not merely schema enum annotations.
+- newRuleActionRouteOptions calls tlsspoof.ParseOptions; a spoof method without the required spoof configuration is rejected on both tags. The route-action fixtures also check outbound reference resolution, route-options non-empty validation, and the shared TLS spoof/fragment constructor constraints.
+
+### SB-7.7 Experimental option boundaries
+
+- option/experimental.go: stable CacheFileOptions does not define buffer_size or flush_interval; beta5 adds *byteformats.MemoryBytes and badoption.Duration. The beta cache fixture keeps enabled:false; it tests decoding and version gating, not cache creation or writes.
+- DebugOptions.OOMKiller is an optional pointer in both tags. The tagged checkDebugOptions rejects any non-nil pointer, including explicit false; absent or JSON null leaves it nil and is accepted. The non-null false negative and null positive deliberately pin this distinction.
+- Deprecated Clash API cache fields remain present as deprecated/omitted schema fields and are rejected by experimental constructor validation. This does not start a Clash API listener.
+- V2Ray/Clash constructors and cache lifecycle are not part of native check acceptance. Do not start a service, create a listener, open a cache file, fetch a remote UI or mutate OOM-killer/runtime state for SB-7.
+
+### Exact tagged source anchors
+
+- [stable option/rule_set.go](https://github.com/SagerNet/sing-box/blob/v1.14.11/option/rule_set.go) / [beta5 option/rule_set.go](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/option/rule_set.go)
+- [stable route/rule/rule_set_local.go](https://github.com/SagerNet/sing-box/blob/v1.14.11/route/rule/rule_set_local.go) / [beta5 route/rule/rule_set_local.go](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/route/rule/rule_set_local.go)
+- [stable route/rule/rule_set_remote.go](https://github.com/SagerNet/sing-box/blob/v1.14.11/route/rule/rule_set_remote.go) / [beta5 route/rule/rule_set_remote.go](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/route/rule/rule_set_remote.go)
+- [stable cmd/sing-box/cmd_rule_set_compile.go](https://github.com/SagerNet/sing-box/blob/v1.14.11/cmd/sing-box/cmd_rule_set_compile.go) / [beta5 cmd/sing-box/cmd_rule_set_compile.go](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/cmd/sing-box/cmd_rule_set_compile.go)
+- [stable option/route.go](https://github.com/SagerNet/sing-box/blob/v1.14.11/option/route.go) / [beta5 option/route.go](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/option/route.go)
+- [stable option/rule_action.go](https://github.com/SagerNet/sing-box/blob/v1.14.11/option/rule_action.go) / [beta5 option/rule_action.go](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/option/rule_action.go)
+- [stable route/rule/rule_action.go](https://github.com/SagerNet/sing-box/blob/v1.14.11/route/rule/rule_action.go) / [beta5 route/rule/rule_action.go](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/route/rule/rule_action.go)
+- [stable option/experimental.go](https://github.com/SagerNet/sing-box/blob/v1.14.11/option/experimental.go) / [beta5 option/experimental.go](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/option/experimental.go)
+
+**SB-7.5–SB-7.7 source audit:** source comparison and synthetic fixture preparation are complete for this batch. The maintainer must run the fixtures with both exact binaries and report every result before SB-7.8 can close.
