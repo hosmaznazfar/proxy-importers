@@ -4579,6 +4579,187 @@ mod xr24_transport_envelope_tests {
 }
 
 #[cfg(test)]
+mod xr56_advanced_transport_integration_tests {
+    use super::*;
+
+    fn vless(stream: Value) -> Value {
+        serde_json::json!({
+            "protocol": "vless",
+            "settings": {"vnext": [{
+                "address": "integration.fixture.invalid",
+                "port": 443,
+                "users": [{
+                    "id": "00000000-0000-4000-8000-000000000001",
+                    "encryption": "mlkem768x25519plus.native.0rtt.synthetic-key"
+                }]
+            }]},
+            "streamSettings": stream
+        })
+    }
+
+    fn outbound(stream: Value) -> Value {
+        serde_json::json!({
+            "protocol": "vless",
+            "settings": {"vnext": [{
+                "address": "integration.fixture.invalid",
+                "port": 443,
+                "users": [{
+                    "id": "00000000-0000-4000-8000-000000000001",
+                    "encryption": "mlkem768x25519plus.native.0rtt.synthetic-key"
+                }]
+            }]},
+            "streamSettings": stream
+        })
+    }
+
+    #[test]
+    fn nested_masque_is_stream_config_validated_without_top_level_protocol_pairing() {
+        let nested = vless(serde_json::json!({
+            "method": "xhttp",
+            "xhttpSettings": {
+                "downloadSettings": {
+                    "method": "masque",
+                    "security": "tls",
+                    "tlsSettings": {},
+                    "masqueSettings": {
+                        "path": "/.well-known/masque/ip/{target}/{ipproto}/"
+                    }
+                }
+            }
+        }));
+        assert!(parse_xray(&nested).is_some());
+
+        let missing_tls = vless(serde_json::json!({
+            "method": "xhttp",
+            "xhttpSettings": {
+                "downloadSettings": {
+                    "method": "masque",
+                    "security": "none",
+                    "masqueSettings": {}
+                }
+            }
+        }));
+        assert!(parse_xray(&missing_tls).is_none());
+
+        let stream_one = vless(serde_json::json!({
+            "method": "xhttp",
+            "xhttpSettings": {
+                "mode": "stream-one",
+                "downloadSettings": {
+                    "method": "masque",
+                    "security": "tls",
+                    "masqueSettings": {}
+                }
+            }
+        }));
+        assert!(parse_xray(&stream_one).is_none());
+    }
+
+    #[test]
+    fn top_level_masque_and_xdrive_transport_pairings_remain_protocol_scoped() {
+        let masque = serde_json::json!({
+            "protocol": "masque",
+            "settings": {"address": "masque.fixture.invalid", "port": 443},
+            "streamSettings": {
+                "method": "masque",
+                "security": "tls",
+                "tlsSettings": {},
+                "masqueSettings": {"path": "/custom/{target}/{ipproto}"}
+            }
+        });
+        assert!(parse_xray(&masque).is_some());
+
+        let vless_masque = vless(serde_json::json!({
+            "method": "masque",
+            "security": "tls",
+            "tlsSettings": {},
+            "masqueSettings": {}
+        }));
+        assert!(parse_xray(&vless_masque).is_none());
+
+        let vless_xdrive = vless(serde_json::json!({
+            "method": "xdrive",
+            "security": "tls",
+            "tlsSettings": {},
+            "xdriveSettings": {"service": "local"}
+        }));
+        assert!(parse_xray(&vless_xdrive).is_some());
+
+        let wrong_xdrive_protocol = serde_json::json!({
+            "protocol": "trojan",
+            "settings": {"servers": [{
+                "address": "integration.fixture.invalid",
+                "port": 443,
+                "password": "synthetic-password"
+            }]},
+            "streamSettings": {
+                "method": "xdrive",
+                "security": "tls",
+                "tlsSettings": {},
+                "xdriveSettings": {"service": "local"}
+            }
+        });
+        assert!(parse_xray(&wrong_xdrive_protocol).is_none());
+    }
+
+    #[test]
+    fn transport_settings_are_rejected_when_their_method_is_not_selected() {
+        let mut wrong_masque = vless(serde_json::json!({
+            "method": "raw",
+            "security": "tls",
+            "tlsSettings": {},
+            "masqueSettings": {}
+        }));
+        assert!(parse_xray(&wrong_masque).is_none());
+
+        let mut wrong_xdrive = vless(serde_json::json!({
+            "method": "raw",
+            "security": "tls",
+            "tlsSettings": {},
+            "xdriveSettings": {"service": "local"}
+        }));
+        assert!(parse_xray(&wrong_xdrive).is_none());
+
+        wrong_masque["streamSettings"]["method"] = serde_json::json!("masque");
+        wrong_masque["protocol"] = serde_json::json!("masque");
+        wrong_masque["settings"] = serde_json::json!({"address": "masque.fixture.invalid", "port": 443});
+        assert!(parse_xray(&wrong_masque).is_some());
+
+        wrong_xdrive["streamSettings"]["method"] = serde_json::json!("xdrive");
+        assert!(parse_xray(&wrong_xdrive).is_some());
+    }
+
+    #[test]
+    fn xdrive_settings_in_nested_streams_are_schema_checked_but_not_outbound_mux_checked() {
+        let nested = outbound(serde_json::json!({
+            "method": "xhttp",
+            "xhttpSettings": {
+                "downloadSettings": {
+                    "method": "xdrive",
+                    "security": "tls",
+                    "tlsSettings": {},
+                    "xdriveSettings": {"service": "google-drive", "secrets": ["id", "secret", "refresh"]}
+                }
+            }
+        }));
+        assert!(parse_xray(&nested).is_some());
+
+        let malformed = outbound(serde_json::json!({
+            "method": "xhttp",
+            "xhttpSettings": {
+                "downloadSettings": {
+                    "method": "xdrive",
+                    "security": "tls",
+                    "tlsSettings": {},
+                    "xdriveSettings": {"service": "google-drive", "secrets": ["id", "secret"]}
+                }
+            }
+        }));
+        assert!(parse_xray(&malformed).is_none());
+    }
+}
+
+#[cfg(test)]
 mod xr54_masque_schema_tests {
     use super::*;
 
