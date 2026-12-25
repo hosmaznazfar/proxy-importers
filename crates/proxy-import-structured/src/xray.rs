@@ -2372,8 +2372,19 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
             "email",
             "ota",
             "isKeyFile",
+            "headers",
         ],
     ) {
+        return None;
+    }
+    if settings.get("headers").is_some() && p != Protocol::Http {
+        return None;
+    }
+    if settings.get("headers").is_some_and(|headers| {
+        headers
+            .as_object()
+            .is_none_or(|headers| !headers.values().all(Value::is_string))
+    }) {
         return None;
     }
     let vnext = settings.get("vnext").and_then(Value::as_array);
@@ -2551,6 +2562,12 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
         .or_else(|| s.get("email").and_then(Value::as_str))
         .map(str::to_owned);
     let mut e = parse_xray_stream_settings(v.get("streamSettings"), p)?;
+    if let Some(headers) = settings.get("headers") {
+        e.push(OptionEntry {
+            key: "xrayHttpHeaders".into(),
+            value: headers.clone(),
+        });
+    }
     if s.get("ota").and_then(Value::as_bool) == Some(true) {
         e.push(OptionEntry {
             key: "ota".into(),
@@ -2986,6 +3003,45 @@ mod finalmask_schema_tests {
                 "Xray must reject non-registry protocol alias {protocol}"
             );
         }
+    }
+
+    #[test]
+    fn xray_http_outbound_headers_are_type_checked_and_preserved() {
+        let source = serde_json::json!({
+            "protocol": "http",
+            "settings": {
+                "servers": [{
+                    "address": "http.fixture.invalid",
+                    "port": 8080
+                }],
+                "headers": {
+                    "User-Agent": "synthetic-client",
+                    "X-Fixture": "preserved"
+                }
+            }
+        });
+        let parsed = parse_xray(&source).expect("valid HTTP outbound headers");
+        assert_eq!(
+            parsed.option("xrayHttpHeaders"),
+            Some(&serde_json::json!({
+                "User-Agent": "synthetic-client",
+                "X-Fixture": "preserved"
+            }))
+        );
+
+        for invalid_headers in [
+            serde_json::json!("not-an-object"),
+            serde_json::json!({"X-Fixture": 7}),
+            serde_json::json!({"X-Fixture": ["not", "a", "string"]}),
+        ] {
+            let mut invalid = source.clone();
+            invalid["settings"]["headers"] = invalid_headers;
+            assert!(parse_xray(&invalid).is_none());
+        }
+
+        let mut wrong_protocol = source;
+        wrong_protocol["protocol"] = serde_json::json!("socks");
+        assert!(parse_xray(&wrong_protocol).is_none());
     }
 
     #[test]
