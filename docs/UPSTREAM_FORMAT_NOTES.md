@@ -2209,7 +2209,7 @@ The importer preserves `sendThrough`, `targetStrategy`, mux and sockopt source d
 
 Intentional compatibility boundaries: unknown fields and explicit nulls are stricter than Xray's default Go JSON decoding; `proxySettings` is rejected even when null; malformed entries are skipped individually; unsupported special-purpose outbounds are not turned into ProxyNodes; complete profile archival is not implemented. Maintainer-local verification remains pending.
 
-Final XR-6.7 audit documentation commit: `5d7856a6b69d41d9c7954227c7999a41e2b7543d`.
+
 
 
 Importer null handling: null `streamSettings` is treated as absent for generic and MASQUE parsing; Hysteria projection still requires a transport object for its auth/transport mapping. Null `mux` is treated as absent. Explicit null for `tag`, `sendThrough`, `targetStrategy` and `proxySettings` remains rejected under the stricter importer policy.
