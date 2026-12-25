@@ -6672,6 +6672,20 @@ mod xray_profile_dialer_proxy_integration_tests {
     }
 
     #[test]
+    fn xray_single_outbound_cannot_claim_an_unresolved_dialer_dependency() {
+        let standalone = r#"{
+            "protocol": "freedom",
+            "streamSettings": {
+                "sockopt": {"dialerProxy": "missing"}
+            }
+        }"#;
+        assert_eq!(
+            parse_profile_detailed(standalone).unwrap_err(),
+            ProfileError::InvalidProfileSection
+        );
+    }
+
+    #[test]
     fn xray_profile_rejects_duplicate_tags_and_cyclic_dialer_chains() {
         let duplicate = r#"{
             "outbounds": [
