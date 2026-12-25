@@ -1194,3 +1194,6 @@ Current missing transport schemas are `splithttp`/SplitHTTP settings, MASQUE tra
 - **Protocol-specific schemas:** separate allowlists and server/user cardinality checks are implemented for the six VLESS/VMess/Trojan/Shadowsocks/SOCKS/HTTP families. VLESS encryption/Flow and ID parsing, VMess experiments, level widths, HTTP headers and source metadata retention have new regressions.
 - **Legacy mux:** signed-int16 and enum validation now includes `xudpProxyUDP443: skip`; source object is retained as `xrayLegacyMux` because Xray v26.11.9 ignores the deprecated field.
 - **Verification:** implementation is committed, but maintainer-local tests/fmt/workspace/Clippy are pending. This is a progress checkpoint, not XR-1 completion.
+
+
+XR-1 follow-up: VLESS now enforces required tagged Encryption and supported Flow values. VMess `experiments` is retained; legacy V2RayN `alterId` is retained only as `xrayLegacyAlterId` because Xray v26.11.9's VMess account builder has no `alterId` field. VLESS `seed`, `reverse`, `testpre`, and `testseed` remain outside the standalone node projection.
