@@ -2748,18 +2748,22 @@ mod tests {
                 {"protocol":"wireguard","settings":{}},
                 {"protocol":"masque","settings":{}},
                 {"protocol":"dns","settings":{}},
-                {"protocol":"vless","settings":{},"targetStrategy":"useipv4v6v6"}
+                {"protocol":"vless","settings":{},"targetStrategy":"useipv4v6v6"},
+                {"protocol":"vless","settings":{},"tag":7},
+                {"protocol":"vless","settings":{},"streamSettings":7}
             ]}"#,
         )
         .unwrap();
         assert!(profile.nodes.is_empty());
-        assert_eq!(profile.skipped.len(), 6);
+        assert_eq!(profile.skipped.len(), 8);
         assert!(profile.skipped[0].reason.contains("proxySettings is removed"));
         assert!(profile.skipped[1].reason.contains("freedom outbound"));
         assert!(profile.skipped[2].reason.contains("Xray WireGuard"));
         assert!(profile.skipped[3].reason.contains("Xray MASQUE"));
         assert!(profile.skipped[4].reason.contains("Xray DNS"));
         assert!(profile.skipped[5].reason.contains("targetStrategy"));
+        assert!(profile.skipped[6].reason.contains("tag must be a string"));
+        assert!(profile.skipped[7].reason.contains("streamSettings must be an object"));
     }
 
     #[test]
