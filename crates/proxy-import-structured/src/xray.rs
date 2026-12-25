@@ -1828,7 +1828,7 @@ fn xray_warp_der_bytes(value: &str) -> Option<Vec<u8>> {
             .map_or(body, |(_, payload)| payload);
         body.lines().collect::<String>()
     } else { value.to_owned() };
-    let compact = encoded.bytes().filter(|byte| !matches!(byte, b'\r' | b'\n')).collect::<Vec<_>>();
+    let compact = encoded.bytes().filter(|byte| !matches!(*byte, b'\r' | b'\n')).collect::<Vec<_>>();
     STANDARD.decode(compact).ok()
 }
 fn xray_p256_private_scalar_valid(scalar: &[u8]) -> bool {
