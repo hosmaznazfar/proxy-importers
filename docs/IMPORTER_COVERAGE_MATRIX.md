@@ -1186,3 +1186,11 @@ Use [XRAY_COVERAGE_BASELINE.md](XRAY_COVERAGE_BASELINE.md) as the current author
 - call legacy HTTP/H2 a supported transport (the current method normalizer rejects `http` and `h2`, matching the pinned source's removed-feature behavior).
 
 Current missing transport schemas are `splithttp`/SplitHTTP settings, MASQUE transport settings, and XDrive settings. The parser also has a non-native `hysteria2`/`hy2` alias acceptance gap to reject in XR-1. Parser retention does not imply Proxyctl runtime support. Xray native binary acceptance remains unrecorded and is reserved for XR-7.
+
+
+## Xray XR-1 outbound matrix checkpoint — 2026-12-25
+
+- **Outbound registry:** current parser admission is limited to VLESS, VMess, Trojan, Shadowsocks, SOCKS, HTTP, Hysteria and MASQUE client nodes. Shared aliases `hysteria2`, `hy2`, and `socks5` are rejected for Xray. Direct/freedom, block/blackhole, loopback, DNS and device-level WireGuard are not flattened into ProxyNode.
+- **Protocol-specific schemas:** separate allowlists and server/user cardinality checks are implemented for the six VLESS/VMess/Trojan/Shadowsocks/SOCKS/HTTP families. VLESS encryption/Flow and ID parsing, VMess experiments, level widths, HTTP headers and source metadata retention have new regressions.
+- **Legacy mux:** signed-int16 and enum validation now includes `xudpProxyUDP443: skip`; source object is retained as `xrayLegacyMux` because Xray v26.11.9 ignores the deprecated field.
+- **Verification:** implementation is committed, but maintainer-local tests/fmt/workspace/Clippy are pending. This is a progress checkpoint, not XR-1 completion.
