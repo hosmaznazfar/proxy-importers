@@ -9576,6 +9576,24 @@ mod xr6_dialer_proxy_graph_tests {
         ]));
         assert!(validate_xray_profile_dialer_proxy_graph(&nested));
 
+        let legacy_alias = profile(serde_json::json!([
+            {
+                "protocol": "vless",
+                "tag": "outer",
+                "streamSettings": {
+                    "method": "splithttp",
+                    "xhttpSettings": {
+                        "downloadSettings": {
+                            "method": "raw",
+                            "sockopt": {"dialerProxy": "base"}
+                        }
+                    }
+                }
+            },
+            tagged_outbound("base", None)
+        ]));
+        assert!(validate_xray_profile_dialer_proxy_graph(&legacy_alias));
+
         let missing_nested = profile(serde_json::json!([
             {
                 "protocol": "vless",
