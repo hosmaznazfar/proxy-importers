@@ -2002,3 +2002,6 @@ These are Build/schema acceptance corrections only. Environment-dependent geodat
 
 
 The final standard-library cross-check used Go `net.SplitHostPort` and `net/netip` directly: `SplitHostPort` validates bracket placement and the last-colon separator but does not parse a numeric port or require a non-empty host; `netip.ParseAddr` splits at the first `%` and accepts any non-empty zone text, while `netip.ParsePrefix` rejects zones and rejects signed or multi-digit leading-zero prefix lengths. The importer mirrors these distinct rules for Realm STUN, Xicmp and UDPHop; Filter remains separate because its upstream `common/net.ParseAddress` uses `net.ParseIP`, strips brackets and trims surrounding whitespace.
+
+
+The XDNS domain check uses the direct Rust `idna::domain_to_ascii` API rather than `url::Host::parse`: WHATWG URL host parsing applies special IPv4 normalization to numeric-looking names (for example abbreviated IPv4 forms), while Xray calls Go `idna.ToASCII` and then separately passes the original string to `dnsmessage.NewName`. This keeps domain IDNA validation separate from URL authority parsing; residual IDNA profile differences remain for XR-7 differential classification.
