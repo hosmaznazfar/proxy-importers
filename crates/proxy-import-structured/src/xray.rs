@@ -4632,6 +4632,185 @@ mod xr54_masque_schema_tests {
 }
 
 #[cfg(test)]
+mod xr55_xdrive_schema_tests {
+    use super::*;
+
+    fn xdrive(settings: Value) -> Value {
+        serde_json::json!({
+            "protocol": "vless",
+            "settings": {"vnext": [{
+                "address": "xdrive.fixture.invalid",
+                "port": 443,
+                "users": [{
+                    "id": "00000000-0000-4000-8000-000000000001",
+                    "encryption": "mlkem768x25519plus.native.1rtt.synthetic"
+                }]
+            }]},
+            "streamSettings": {
+                "method": "xdrive",
+                "security": "tls",
+                "tlsSettings": {},
+                "xdriveSettings": settings
+            }
+        })
+    }
+
+    fn valid_s3() -> Value {
+        serde_json::json!({
+            "service": "s3",
+            "remoteFolder": "proxyctl-fixtures/",
+            "secrets": ["synthetic-access-key", "synthetic-secret-key"],
+            "s3": {
+                "endpoint": "https://s3.fixture.invalid",
+                "region": "us-east-1",
+                "bucket": "proxyctl-fixtures"
+            }
+        })
+    }
+
+    #[test]
+    fn xdrive_service_registry_and_service_specific_requirements_are_enforced() {
+        for settings in [
+            serde_json::json!({"service": "local"}),
+            serde_json::json!({"service": "google-drive", "secrets": ["id", "secret", "refresh"]}),
+            serde_json::json!({"service": "Google Drive", "secrets": ["id", "secret", "refresh"]}),
+            serde_json::json!({"service": "template", "template": null}),
+            serde_json::json!({"service": "template", "template": {"put": "/{name}"}}),
+            valid_s3(),
+        ] {
+            assert!(parse_xray(&xdrive(settings.clone())).is_some(), "{settings}");
+        }
+        for settings in [
+            serde_json::json!({}),
+            serde_json::json!({"service": "unknown"}),
+            serde_json::json!({"service": "google-drive", "secrets": ["id", "secret"]}),
+            serde_json::json!({"service": "google-drive", "secrets": ["id", "secret", "refresh", "extra"]}),
+            serde_json::json!({"service": "template"}),
+            serde_json::json!({"service": "s3"}),
+            serde_json::json!({"service": "s3", "s3": null}),
+            serde_json::json!({"service": "Google drive", "secrets": ["id", "secret", "refresh"]}),
+            serde_json::json!({"service": "local", "unknown": true}),
+        ] {
+            assert!(parse_xray(&xdrive(settings.clone())).is_none(), "{settings}");
+        }
+    }
+
+    #[test]
+    fn xdrive_unsigned_fields_match_uint32_and_null_zero_semantics() {
+        let keys = [
+            "segmentBytes", "flushIntervalMs", "pollIntervalMs", "maxPollIntervalMs",
+            "sessionTtlSeconds", "concurrency", "eagerWindowMs", "holeTimeoutMs",
+        ];
+        for key in keys {
+            let mut valid = serde_json::json!({"service": "local"});
+            valid[key] = serde_json::json!(4294967295u64);
+            assert!(parse_xray(&xdrive(valid.clone())).is_some(), "{key}: {valid}");
+            valid[key] = serde_json::json!(4294967296u64);
+            assert!(parse_xray(&xdrive(valid.clone())).is_none(), "{key}: {valid}");
+            valid[key] = Value::Null;
+            assert!(parse_xray(&xdrive(valid.clone())).is_some(), "{key}: {valid}");
+            valid[key] = serde_json::json!(-1);
+            assert!(parse_xray(&xdrive(valid.clone())).is_none(), "{key}: {valid}");
+            valid[key] = serde_json::json!("1");
+            assert!(parse_xray(&xdrive(valid.clone())).is_none(), "{key}: {valid}");
+        }
+        let reversed_poll_bounds = serde_json::json!({
+            "service": "local", "pollIntervalMs": 900, "maxPollIntervalMs": 10
+        });
+        assert!(parse_xray(&xdrive(reversed_poll_bounds)).is_some());
+    }
+
+    #[test]
+    fn xdrive_secrets_template_and_xmux_types_are_checked_without_leaking_values() {
+        assert!(parse_xray(&xdrive(serde_json::json!({
+            "service": "google-drive", "secrets": [null, null, null]
+        }))).is_some());
+        assert!(!parse_xray(&xdrive(serde_json::json!({
+            "service": "google-drive", "secrets": ["id", 1, "refresh"]
+        }))).is_some());
+        assert!(parse_xray(&xdrive(serde_json::json!({
+            "service": "template", "template": ["raw", 1, true]
+        }))).is_some());
+        assert!(parse_xray(&xdrive(serde_json::json!({
+            "service": "local", "xmux": null
+        }))).is_some());
+        assert!(parse_xray(&xdrive(serde_json::json!({
+            "service": "local",
+            "xmux": {"maxConnections": "1-2", "hKeepAlivePeriod": -1}
+        }))).is_some());
+        assert!(parse_xray(&xdrive(serde_json::json!({
+            "service": "local",
+            "xmux": {"maxConnections": "1-2", "maxConcurrency": "1-3"}
+        }))).is_none());
+        assert!(parse_xray(&xdrive(serde_json::json!({
+            "service": "local", "xmux": {"unknown": true}
+        }))).is_none());
+    }
+
+    #[test]
+    fn xdrive_s3_validation_matches_endpoint_bucket_prefix_and_secret_rules() {
+        assert!(parse_xray(&xdrive(valid_s3())).is_some());
+        let mut virtual_hosted = valid_s3();
+        virtual_hosted["s3"]["pathStyle"] = serde_json::json!(false);
+        assert!(parse_xray(&xdrive(virtual_hosted.clone())).is_some());
+
+        let mut invalid = valid_s3();
+        invalid["s3"]["endpoint"] = serde_json::json!("ftp://s3.fixture.invalid");
+        assert!(parse_xray(&xdrive(invalid)).is_none());
+        for endpoint in [
+            "https://user:pass@s3.fixture.invalid",
+            "https://s3.fixture.invalid?query=1",
+            "https://s3.fixture.invalid?",
+            "https://s3.fixture.invalid#fragment",
+            "https://s3.fixture.invalid#",
+            "https:///missing-host",
+        ] {
+            let mut invalid = valid_s3();
+            invalid["s3"]["endpoint"] = serde_json::json!(endpoint);
+            assert!(parse_xray(&xdrive(invalid)).is_none(), "{endpoint}");
+        }
+        for region in ["bad/region", "bad,region", "bad region", "bad\\tregion", "bad\\rregion"] {
+            let mut invalid = valid_s3();
+            invalid["s3"]["region"] = serde_json::json!(region);
+            assert!(parse_xray(&xdrive(invalid)).is_none(), "{region:?}");
+        }
+        for bucket in ["", ".", "..", "bucket/name", "bucket\\\\name", "bucket/"] {
+            let mut invalid = valid_s3();
+            invalid["s3"]["bucket"] = serde_json::json!(bucket);
+            assert!(parse_xray(&xdrive(invalid)).is_none(), "{bucket:?}");
+        }
+        for prefix in ["", "/", "/absolute", "folder//", "folder/../other", "folder\\\\other"] {
+            let mut invalid = valid_s3();
+            invalid["remoteFolder"] = serde_json::json!(prefix);
+            assert!(parse_xray(&xdrive(invalid)).is_none(), "{prefix:?}");
+        }
+        for secrets in [
+            serde_json::json!([]),
+            serde_json::json!(["only-one"]),
+            serde_json::json!(["", "secret"]),
+            serde_json::json!(["access", ""]),
+            serde_json::json!(["access", "secret", "token", "extra"]),
+            serde_json::json!(["bad/access", "secret"]),
+            serde_json::json!(["bad access", "secret"]),
+        ] {
+            let mut invalid = valid_s3();
+            invalid["secrets"] = secrets;
+            assert!(parse_xray(&xdrive(invalid.clone())).is_none(), "{invalid}");
+        }
+        for bucket in ["UpperCase", ".leading", "trailing.", "double..dot", "under_score"] {
+            let mut invalid = valid_s3();
+            invalid["s3"]["pathStyle"] = serde_json::json!(false);
+            invalid["s3"]["bucket"] = serde_json::json!(bucket);
+            assert!(parse_xray(&xdrive(invalid.clone())).is_none(), "{invalid}");
+        }
+        let mut ip_endpoint = valid_s3();
+        ip_endpoint["s3"]["pathStyle"] = serde_json::json!(false);
+        ip_endpoint["s3"]["endpoint"] = serde_json::json!("https://192.0.2.10");
+        assert!(parse_xray(&xdrive(ip_endpoint)).is_none());
+    }
+}
+
+#[cfg(test)]
 mod xr23_transport_schema_tests {
     use super::*;
 
