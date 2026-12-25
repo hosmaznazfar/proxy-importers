@@ -2499,6 +2499,8 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
                 "password",
                 "level",
                 "email",
+                "ota",
+                "isKeyFile",
             ][..],
         ),
         Protocol::Socks => (
