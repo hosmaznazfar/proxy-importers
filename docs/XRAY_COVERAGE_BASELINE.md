@@ -145,3 +145,5 @@ Regression tests cover the alias leak, special-purpose/non-node outbound rejecti
 **XR-1.5 follow-up:** root `tag` type is checked; VLESS Reverse sniffing `destOverride` values are validated against the pinned protocol-name enum; legacy VMess `alterId` is preserved source-specifically in flattened and nested user forms; VLESS/SOCKS server/user cardinality regressions are present. Maintainer-local test/fmt/Clippy verification is still outstanding.
 
 VMess `experiments` is retained as `xrayVmessExperiments` to avoid treating this Xray-specific account field as a generic runtime option.
+
+**Local-test correction (2026-12-25):** the Xray-only test run revealed un-gated Sing-box tests and a Hysteria v2 regression introduced during XR-1 refactoring. Sing-box-only tests are now gated by `sing-box-core`, Hysteria v2 parsing is restored (auth remains optional), and legacy mux assertions now use `xrayLegacyMux`. The Xray-only dependency graph also makes `url` optional under the Sing-box feature. The maintainer must rerun the focused and workspace checks; no pass is claimed yet.
