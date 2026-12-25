@@ -1986,11 +1986,21 @@ fn valid_xray_xhttp_settings(settings: &Value) -> bool {
         }
     }
 
+    // Return an owned value so the fallback lifetime is independent of the
+    // borrowed JSON string held by the effective merged settings object.
     let get_string = |key: &str, default: &str| {
-        effective.get(key).and_then(Value::as_str).unwrap_or(default)
+        effective
+            .get(key)
+            .and_then(Value::as_str)
+            .unwrap_or(default)
+            .to_owned()
     };
-    let mode = get_string("mode", "");
-    let mode = if mode.is_empty() { "auto" } else { mode };
+    let mode_value = get_string("mode", "");
+    let mode = if mode_value.is_empty() {
+        "auto"
+    } else {
+        mode_value.as_str()
+    };
     if !matches!(mode, "auto" | "packet-up" | "stream-up" | "stream-one") {
         return false;
     }
@@ -2014,20 +2024,20 @@ fn valid_xray_xhttp_settings(settings: &Value) -> bool {
 
     let padding_placement = get_string("xPaddingPlacement", "");
     if !matches!(
-        padding_placement,
+        padding_placement.as_str(),
         "" | "cookie" | "header" | "query" | "queryInHeader"
     ) {
         return false;
     }
     let padding_method = get_string("xPaddingMethod", "");
-    if !matches!(padding_method, "" | "repeat-x" | "tokenish") {
+    if !matches!(padding_method.as_str(), "" | "repeat-x" | "tokenish") {
         return false;
     }
     let uplink_placement = get_string("uplinkDataPlacement", "");
     if !matches!(
-        uplink_placement,
+        uplink_placement.as_str(),
         "" | "auto" | "body" | "cookie" | "header"
-    ) || (matches!(uplink_placement, "cookie" | "header") && mode != "packet-up")
+    ) || (matches!(uplink_placement.as_str(), "cookie" | "header") && mode != "packet-up")
     {
         return false;
     }
@@ -2037,7 +2047,7 @@ fn valid_xray_xhttp_settings(settings: &Value) -> bool {
     }
     for key in ["sessionIDPlacement", "seqPlacement"] {
         if !matches!(
-            get_string(key, ""),
+            get_string(key, "").as_str(),
             "" | "path" | "cookie" | "header" | "query"
         ) {
             return false;
@@ -2046,7 +2056,7 @@ fn valid_xray_xhttp_settings(settings: &Value) -> bool {
 
     let table = get_string("sessionIDTable", "");
     if !table.is_empty() {
-        let table_len = match table {
+        let table_len = match table.as_str() {
             "ALPHABET" => 26,
             "Alphabet" => 52,
             "BASE36" | "base36" => 36,
