@@ -1866,3 +1866,47 @@ XR-1 VLESS advanced-field follow-up: the flattened VLESS config's `seed`, `rever
 XR-1.5 differential follow-up: the outbound root `tag` is a string field; VLESS Reverse's `SniffingConfig.DestOverride` is a StringList whose builder accepts only HTTP, TLS, HTTPS, SSL, QUIC, FakeDNS, and FakeDNS+Others protocol names (case-insensitive). The parser now checks those names in addition to the reverse/sniffing object keys and field types. Legacy VMess `alterId` remains source-only metadata in both flattened and nested forms.
 
 The importer retains VMess `experiments` as `xrayVmessExperiments`, a source-specific archival option rather than a generic runtime option.
+
+## Xray v26.11.9 transport registry and settings differential — XR-2 (2026-12-25)
+
+Pinned source: XTLS/Xray-core tag `v26.11.9`, peeled commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9`.
+
+### Registry and StreamConfig
+
+- `infra/conf/transport_internet.go` `TransportProtocol.Build()` lowercases the method and maps `raw|tcp → tcp`, `xhttp|splithttp → splithttp`, `kcp|mkcp → mkcp`, `ws|websocket → websocket`, and accepts `grpc`, `httpupgrade`, `hysteria`, `masque`, and `xdrive`.
+- `http`, `h2`, `h3`, and `quic` are removed methods; `xtls` is removed security. They must not be accepted as active transport/security.
+- `StreamConfig` has distinct JSON fields for `rawSettings`, `tcpSettings`, `xhttpSettings`, `splithttpSettings`, `kcpSettings`, `grpcSettings`, `wsSettings`, `httpupgradeSettings`, `hysteriaSettings`, `masqueSettings`, `xdriveSettings`, and `sockopt`. RAW/TCP share `TCPConfig`; XHTTP/SplitHTTP share `SplitHTTPConfig`.
+- The source builder gives `method` precedence by assigning it to `network` when both exist. The importer deliberately rejects conflicting `method` and `network` values instead of silently choosing one; equal aliases are normalized case-insensitively.
+- `StreamConfig.Build()` builds each non-nil settings object into its corresponding transport config. The importer now checks that only the settings object matching the selected method is supplied, with the two documented alias pairs treated as mutually exclusive input spellings.
+
+### Transport/security compatibility
+
+- The tagged source limits REALITY to TCP/RAW, SplitHTTP/XHTTP and gRPC. The importer now applies that transport restriction.
+- The official transport compatibility reference requires TLS for Hysteria and MASQUE; the importer now rejects those methods with missing/none/REALITY security.
+- MASQUE transport is accepted only with the MASQUE outbound. XDrive is accepted only with VLESS. The importer retains the full transport object under `xrayMasqueSettings` or `xrayXdriveSettings`; this is source-specific preservation, not runtime adapter support.
+- `validateXDrive` additionally requires VLESS encryption other than `none`, rejects non-empty Flow and nonzero TestPre, and requires enabled mux unless VLESS Reverse is configured. The importer now checks the VLESS encryption/Flow/TestPre constraints. Mux defaulting, `xudpProxyUDP443` enum validation and XDrive's mux prerequisite remain explicitly assigned to XR-6.
+- `infra/conf/masque.go` defines the MASQUE client protocol settings (`address`, nonzero `port`, and IP-only `remoteDNS`) separately from the MASQUE transport's `masqueSettings` object. The parser now parses the outbound's `streamSettings` and retains the transport settings instead of rejecting all MASQUE stream settings.
+
+### Transport setting builders to audit
+
+- `TCPConfig`: `header` discriminator and `acceptProxyProtocol`.
+- `WebSocketConfig`: `host`, `path`, string headers, `acceptProxyProtocol`, `heartbeatPeriod`; builder also extracts `ed` from the path query and treats legacy `Host` header specially.
+- `GRPCConfig`: `authority`, `serviceName`, `multiMode`, snake-case timeout/window fields, `permit_without_stream`, `user_agent`; builder normalizes nonpositive/negative values.
+- `HttpUpgradeConfig`: host/path/headers/proxy-protocol; rejects Host in headers and extracts `ed` from path.
+- `KCPConfig`: unsigned 32-bit tuning values, optional string seed and header; builder enforces MTU ≥21, TTI 10–1000, congestion multiplier ≥1, and nonzero sending buffer.
+- `SplitHTTPConfig`: host/path/mode, headers, multiple range objects, padding/session/sequence/uplink placement defaults, xmux, downloadSettings, h2Params and extra. Its full nested semantic audit remains XR-5.
+- `HysteriaConfig`: version exactly 2, UDP idle timeout 0 or 2–600 (0 defaults to 60), and masquerade settings. Existing importer validation is partial; remaining field-by-field parity is part of XR-2/XR-5.
+- `MasqueConfig` and `XDriveConfig`: full field, enum, nested-object and builder validation remains XR-5.
+
+### Source links
+
+- [transport_internet.go](https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/transport_internet.go)
+- [transport_method.go](https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/transport_method.go)
+- [masque.go](https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/masque.go)
+- [xray.go](https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/xray.go)
+- [official transport compatibility reference](https://xtls.github.io/en/config/transport.html)
+- [official MASQUE transport reference](https://xtls.github.io/en/config/transports/masque.html)
+
+### XR-1 mux source-audit correction
+
+A prior checkpoint incorrectly stated that the outbound `mux` field was ignored by Xray v26.11.9. The pinned tag's `OutboundDetourConfig` contains `MuxSettings *MuxConfig`; `OutboundDetourConfig.Build()` calls `MuxSettings.Build()`, and `MuxConfig.Build()` applies defaults and validates `xudpProxyUDP443` against `reject|allow|skip`. The importer currently preserves this object under `xrayLegacyMux` and checks signed-int16 field widths, but does not yet mirror all builder behavior or activate it in Proxyctl. XR-6 must close this discrepancy, including XDrive's requirement for enabled mux (unless Reverse is configured). This correction supersedes the earlier statement that the enum builder is not invoked.
