@@ -4023,9 +4023,6 @@ fn validate_xray_outbound_dialer_graph(outbounds: &[&Value]) -> bool {
         let Some(object) = outbound.as_object() else {
             continue;
         };
-        if object.contains_key("protocol") && !valid_xray_outbound_envelope(outbound) {
-            return false;
-        }
         if !optional_string(object.get("tag")) {
             return false;
         }
@@ -4099,9 +4096,6 @@ pub(super) fn validate_xray_profile_dialer_proxy_graph(root: &Value) -> bool {
                 let refs: Vec<&Value> = outbounds.iter().collect();
                 validate_xray_outbound_dialer_graph(&refs)
             } else if object.contains_key("protocol") {
-                if !valid_xray_outbound_envelope(root) {
-                    return false;
-                }
                 // A single outbound has no profile tag namespace in which
                 // to resolve a nonempty dialerProxy reference.
                 let Some(stream) = object.get("streamSettings") else {
@@ -9687,7 +9681,8 @@ mod xr6_outbound_envelope_tests {
                 "proxySettings": {}
             }]
         });
-        assert!(!validate_xray_profile_dialer_proxy_graph(&invalid_removed_field));
+        assert!(validate_xray_profile_dialer_proxy_graph(&invalid_removed_field));
+        assert!(parse_xray(&invalid_removed_field["outbounds"][0]).is_none());
 
         let invalid_tag = serde_json::json!({
             "outbounds": [{
