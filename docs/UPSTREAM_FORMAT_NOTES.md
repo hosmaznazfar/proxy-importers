@@ -1876,7 +1876,7 @@ Pinned source: XTLS/Xray-core tag `v26.11.9`, peeled commit `676eaf66f8f05d4d558
 - `infra/conf/transport_internet.go` `TransportProtocol.Build()` lowercases the method and maps `raw|tcp → tcp`, `xhttp|splithttp → splithttp`, `kcp|mkcp → mkcp`, `ws|websocket → websocket`, and accepts `grpc`, `httpupgrade`, `hysteria`, `masque`, and `xdrive`.
 - `http`, `h2`, `h3`, and `quic` are removed methods; `xtls` is removed security. They must not be accepted as active transport/security.
 - `StreamConfig` has distinct JSON fields for `rawSettings`, `tcpSettings`, `xhttpSettings`, `splithttpSettings`, `kcpSettings`, `grpcSettings`, `wsSettings`, `httpupgradeSettings`, `hysteriaSettings`, `masqueSettings`, `xdriveSettings`, and `sockopt`. RAW/TCP share `TCPConfig`; XHTTP/SplitHTTP share `SplitHTTPConfig`.
-- The source builder gives `method` precedence by assigning it to `network` when both exist. The importer deliberately rejects conflicting `method` and `network` values instead of silently choosing one; equal aliases are normalized case-insensitively.
+- The source builder gives `method` precedence by assigning it to `network` when both exist. The importer follows that precedence: a differing legacy `network` value does not invalidate an otherwise valid selected `method` and its settings object.
 - `StreamConfig.Build()` builds each non-nil settings object into its corresponding transport config. The importer now checks that only the settings object matching the selected method is supplied, with the two documented alias pairs treated as mutually exclusive input spellings.
 
 ### Transport/security compatibility
@@ -1953,3 +1953,33 @@ Exact tag `v26.11.9` [xray.go](https://github.com/XTLS/Xray-core/blob/v26.11.9/i
 - `OutboundDetourConfig.Build` calls `validateOutboundTransportSecurity(rawConfig, senderSettings)` after `rawConfig.Build()` and `validateXDrive`. Any non-empty `StreamSettings.GetSecurityType()` (`tls` or `reality`) satisfies it; omitted `streamSettings` behaves as empty security.
 - VLESS is also exempt when `c.Encryption` (copied from `users[0].encryption` for vnext form, or root `settings.encryption` for flattened form) is non-empty and not `"none"`. Trojan has no encryption exemption and checks `Servers[0].Address`.
 - `requiresTransportSecurity` uses Go `net.IP.IsPrivate`/`IsLoopback`/`IsLinkLocalUnicast` for IP addresses (not `GetPrivateIPMatcher` CIDR lists), and `GetPrivateDomainMatcher` for lowercased domains with one trailing dot stripped. `Domain_Domain` rules match exact domain or dot-boundary subdomains; the dotless regex is `^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$`.
+
+
+## Xray v26.11.9 FinalMask builder differential — XR-4 (2026-12-25)
+
+Pinned source: [`infra/conf/transport_finalmask.go`](https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/transport_finalmask.go), [`infra/conf/common.go`](https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/common.go), [`common/geodata/rule_parser.go`](https://github.com/XTLS/Xray-core/blob/v26.11.9/common/geodata/rule_parser.go), [`common/geodata/geodat_loader.go`](https://github.com/XTLS/Xray-core/blob/v26.11.9/common/geodata/geodat_loader.go), and the FinalMask packages under [`transport/internet/finalmask`](https://github.com/XTLS/Xray-core/tree/v26.11.9/transport/internet/finalmask).
+
+### Registries, envelope and QUIC parameters
+
+- `tcpmaskLoader` registers `filter`, `header-custom`, `fragment`, `sudoku`, and `xmc`; `udpmaskLoader` registers `filter`, `header-custom`, `mkcp-legacy`, `noise`, `salamander`, `sudoku`, `xdns`, `xicmp`, `realm`, and `udphop`. `JSONConfigLoader.LoadWithID` lowercases the type ID before lookup.
+- `QuicParamsConfig.Build` lowercases congestion and BBR profile values before enum checks. `Bandwidth.Bps` uses binary units (1024-based), parses the numeric prefix as float64, converts `uint64(value * multiplier)`, then divides by 8. The importer now mirrors these conversions and the nonzero Brutal minimum with bounded overflow handling.
+- The parser retains the complete FinalMask JSON object under the source-specific `finalmask` option. It does not activate a mask or transport behavior.
+
+### Nested builder semantics and bounded checks
+
+- **Byte payloads:** `PraseByteSlice` maps default/`array` to Go JSON `[]byte` decoding (JSON byte arrays or standard-base64 JSON strings), `str` to UTF-8 bytes, `hex` to hex decoding, and `base64` to standard-base64 decoding. Go's JSON decoder treats null as a no-op for these non-pointer destinations; standard base64 decoding ignores CR/LF. The importer validates these shapes and encodings, including recursive custom-transform `bytes` arguments.
+- **Header-custom transforms:** upstream requires a non-empty transform op and at least one argument; each argument sets exactly one of bytes/u64/reuse/metadata/nested transform. Variable names follow `^[A-Za-z_][A-Za-z0-9_]*$`. The importer checks those shapes recursively with a depth cap as an importer safety limit.
+- **Noise:** `NoiseMask.Build` rejects simultaneous non-empty `script` and noise items, compiles scripts with `xlua.Compile`, decodes packet bytes, and parses `type: exp` segments (`b`, `r`, `rc`, `rd`, `t`, `c`, `n`). The importer now validates the bounded expression grammar and packet encodings. It does not embed/execute a Lua VM or compile `script`; script compile acceptance remains for XR-7 native validation.
+- **Filter:** `geodata.ParseIPRules` parses IP/CIDR rules, reverse prefixes, and `geoip:`/`ext:`/`ext-ip:` references. For external references, `checkFile` opens the configured GeoIP asset and searches for the requested code. The importer validates literal IP/CIDR and external-reference syntax, but deliberately does not open local assets or claim external file/code existence.
+- **XDNS:** `XDNS.Build` calls `xdns.NewDomain`, which performs IDNA validation, creates a DNS wire name from the original domain, applies name/label limits, and calculates encoded capacity (minimum 17 decoded bytes). The importer validates IDNA host form, DNS labels/wire-name bounds, the source capacity formula, and uint16 EDNS0 semantics. Resolver addresses are parsed by Go `url.Parse`; absent schemes default to UDP, and supported schemes are `udp`, `tcp`, and `https`. The importer performs structural URL parsing with the Rust `url` crate; unusual Go/Rust URL edge cases remain differential items for XR-7.
+- **Realm:** `Realm.Build` parses `realm://` and `realm+http://`, requires host, non-empty unescaped user token and path ID, and validates each STUN server with `net.SplitHostPort`. The importer now parses Realm URLs structurally and retains its explicit STUN host/port checks.
+- **XMC:** `XMCProfile.Build` validates the Minecraft username pattern and UUID and requires non-empty `texturesValue` and `texturesSignature`. `XMC.Build` requires profiles and a non-empty password, then derives an RSA key. The pinned Build code does **not** cryptographically verify `texturesSignature`; no such importer check is missing. The importer does not derive/store an RSA key.
+- **Environment boundary:** filter external data lookup and Lua compilation are not performed during import. Source-object preservation is not runtime support.
+
+### Current implementation commits
+
+- `f53661fbed4f7f1d547a39b66e1c4264a6f5ee12`: case-insensitive FinalMask type IDs/QUIC enums and binary Brutal bandwidth conversion.
+- `5c03175f2a86b8090786e640972fd4fb77202c55`, `00675294e32650b3a0822949b8b3a72ef0c6cd94`, `6f2a452f271053353adad5f6b2564c85bc189431`, `e98d76f3acbd2991b4bf8afe3d49ad290e66e579`: packet byte decoding, noise-expression parsing and regression coverage.
+- `1bc094a31941115955e6ef6827ce626cb0b845ea`, `5aa9668e0df4db17f399cadf9ae4eb3a1a87119e`, `b4c3004fcb458d53d00d93e75965b95acc57968e`, `4824973ae22fda584680d0a591feae26d45220cc`, `7d4d092f5fab849c89b87b49b6d6988e8db05248`, `63c36a61d23d5d7b601b573d9916820caeacd7aa`: filter rule syntax, XDNS/Realm parsing and tests.
+
+Maintainer-local formatting, Xray-only/all-features/workspace tests and warning-denied Clippy are pending before XR-4 closure. Native Xray validation remains XR-7.
