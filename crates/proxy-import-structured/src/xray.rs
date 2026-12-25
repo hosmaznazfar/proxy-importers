@@ -3875,7 +3875,11 @@ fn validate_xray_outbound_dialer_graph(outbounds: &[Value]) -> bool {
         let Some(object) = outbound.as_object() else {
             continue;
         };
-        if let Some(tag) = object.get("tag").and_then(Value::as_str) {
+        if let Some(tag) = object
+            .get("tag")
+            .and_then(Value::as_str)
+            .filter(|tag| !tag.is_empty())
+        {
             if tags.insert(tag.to_owned(), index).is_some() {
                 return false;
             }
