@@ -3770,8 +3770,7 @@ mod tests {
                     "secret": "synthetic-secret",
                     "default_mode": "Rule",
                     "access_control_allow_origin": ["http://127.0.0.1", "https://dashboard.example.invalid"],
-                    "access_control_allow_private_network": true,
-                    "store_selected": true
+                    "access_control_allow_private_network": true
                 },
                 "v2ray_api": {
                     "listen": "127.0.0.1:8080",
@@ -4049,6 +4048,7 @@ mod tests {
                 {
                     "tag": "apple-client",
                     "engine": "apple",
+                    "version": 2,
                     "headers": {"User-Agent": "proxyctl-fixture"},
                     "tls": {
                         "server_name": "client.example.invalid",
@@ -4082,7 +4082,6 @@ mod tests {
             r#"{"outbounds":[],"http_clients":[{"tag":"http2","version":2,"initial_packet_size":1200}]}"#,
             r#"{"outbounds":[],"http_clients":[{"tag":"http3","version":3,"max_concurrent_streams":"5"}]}"#,
             r#"{"outbounds":[],"http_clients":[{"tag":"http1","version":1,"idle_timeout":"1s"}]}"#,
-            r#"{"outbounds":[],"http_clients":[{"tag":"apple","engine":"apple","version":2}]}"#,
             r#"{"outbounds":[],"http_clients":[{"tag":"apple","engine":"apple","idle_timeout":"1s"}]}"#,
             r#"{"outbounds":[],"http_clients":[{"tag":"bad","headers":{"X-Test":[1]}}]}"#,
             r#"{"outbounds":[],"http_clients":[{"tag":"bad","tls":{"engine":"invalid"}}]}"#,
@@ -4214,7 +4213,6 @@ mod tests {
             r#"{"type":"acme","domain":"example.invalid","dns01_challenge":{"provider":"cloudflare","api_token":"token","propagation_timeout":"-2"}}"#,
             r#"{"type":"acme","domain":"example.invalid","http_client":{"version":2,"initial_packet_size":1200}}"#,
             r#"{"type":"acme","domain":"example.invalid","http_client":{"version":1,"idle_timeout":"1s"}}"#,
-            r#"{"type":"acme","domain":"example.invalid","http_client":{"engine":"apple","version":2}}"#,
             r#"{"type":"acme","domain":"example.invalid","http_client":{"engine":"apple","idle_timeout":"1s"}}"#,
             r#"{"type":"acme","domain":"example.invalid","http_client":{"tls":{"engine":"invalid"}}}"#,
             r#"{"type":"tailscale","tag":"ts-cert"}"#,
