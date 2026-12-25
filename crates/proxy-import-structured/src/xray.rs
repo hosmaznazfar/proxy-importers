@@ -3073,7 +3073,12 @@ mod transport_registry_tests {
             ("kcp", Some("mkcp")),
             ("MKCP", Some("mkcp")),
         ] {
-            let source = vless(serde_json::json!({"method": alias, "security": "none"}));
+            let stream = if expected == Some("ws") {
+                serde_json::json!({"method": alias, "security": "none", "wsSettings": {}})
+            } else {
+                serde_json::json!({"method": alias, "security": "none"})
+            };
+            let source = vless(stream);
             let node = parse_xray(&source).expect("registered transport alias");
             assert_eq!(node.option("type").and_then(Value::as_str), expected);
         }
@@ -3181,7 +3186,13 @@ mod transport_registry_tests {
         assert!(parse_xray(&flow).is_none());
 
         let mut testpre = source.clone();
-        testpre["settings"]["vnext"][0]["users"][0]["testpre"] = Value::from(1);
+        testpre["settings"] = serde_json::json!({
+            "address": "transport.fixture.invalid",
+            "port": 443,
+            "id": "00000000-0000-4000-8000-000000000001",
+            "encryption": "mlkem768x25519plus.native.0rtt.synthetic-key",
+            "testpre": 1
+        });
         assert!(parse_xray(&testpre).is_none());
 
         let mut reality = source.clone();
