@@ -3964,9 +3964,7 @@ pub(super) fn validate_xray_profile_dialer_proxy_graph(root: &Value) -> bool {
         Value::Object(object) => {
             if let Some(outbounds) = object.get("outbounds") {
                 let Some(outbounds) = outbounds.as_array() else {
-                    return !object
-                        .get("protocol")
-                        .is_some_and(|_| object.contains_key("outbounds"));
+                    return !object.contains_key("protocol");
                 };
                 if !outbounds
                     .iter()
