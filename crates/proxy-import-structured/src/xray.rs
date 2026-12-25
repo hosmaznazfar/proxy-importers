@@ -203,10 +203,18 @@ fn valid_xray_xdns_domain(
     {
         return false;
     }
-    let labels: Vec<_> = if domain.is_empty() { Vec::new() } else { domain.split('.').collect() };
-    if labels.iter().any(|label| label.is_empty() || label.len() > 63) {
+    let labels: Vec<_> = if domain.is_empty() {
+        Vec::new()
+    } else {
+        domain.split('.').collect()
+    };
+    if labels
+        .iter()
+        .any(|label| label.is_empty() || label.len() > 63)
+    {
         return false;
     }
+
     let len_limit = len_limit.and_then(Value::as_i64).unwrap_or(0);
     let label_limit = label_limit.and_then(Value::as_i64).unwrap_or(0);
     if !(0..=255).contains(&len_limit) || !(0..=63).contains(&label_limit) {
@@ -214,6 +222,7 @@ fn valid_xray_xdns_domain(
     }
     let len_limit = if len_limit == 0 { 255 } else { len_limit };
     let label_limit = if label_limit == 0 { 63 } else { label_limit };
+
     // dnsmessage.Name.Length replaces the input's inter-label dots with
     // one length octet per label and appends the root octet: len(domain) + 2.
     let name_length = if domain.is_empty() {
@@ -232,13 +241,23 @@ fn valid_xray_xdns_domain(
     if encoded_length * 5 / 8 < 17 {
         return false;
     }
-    let edns0 = edns0.and_then(Value::as_i64).unwrap_or(0).rem_euclid(1 << 16);
+
+    let edns0 = edns0
+        .and_then(Value::as_i64)
+        .unwrap_or(0)
+        .rem_euclid(1 << 16);
     edns0 == 0 || (512..=4096).contains(&edns0)
 }
 
 fn valid_xray_xdns_resolver_address(address: &str) -> bool {
-    let candidate = if address.contains("://") { address.to_owned() } else { format!("udp://{address}") };
-    let Some((scheme, _)) = candidate.split_once("://") else { return false; };
+    let candidate = if address.contains("://") {
+        address.to_owned()
+    } else {
+        format!("udp://{address}")
+    };
+    let Some((scheme, _)) = candidate.split_once("://") else {
+        return false;
+    };
     matches!(scheme, "udp" | "tcp" | "https") && url::Url::parse(&candidate).is_ok()
 }
 
@@ -252,17 +271,25 @@ fn valid_xray_stun_server(value: &str) -> bool {
                 .strip_prefix(':')
                 .is_some_and(|port| !port.contains(':'))
     } else {
-        value.rsplit_once(':').is_some_and(|(host, port)| {
-            !host.contains(':') && !port.contains(':')
-        })
+        value
+            .rsplit_once(':')
+            .is_some_and(|(host, port)| !host.contains(':') && !port.contains(':'))
     }
 }
 
 fn valid_xray_realm_url(value: &str) -> bool {
-    let Some((scheme, _)) = value.split_once("://") else { return false; };
-    if !matches!(scheme, "realm" | "realm+http") { return false; }
-    let Ok(url) = url::Url::parse(value) else { return false; };
-    if url.host_str().is_none_or(str::is_empty) { return false; }
+    let Some((scheme, _)) = value.split_once("://") else {
+        return false;
+    };
+    if !matches!(scheme, "realm" | "realm+http") {
+        return false;
+    }
+    let Ok(url) = url::Url::parse(value) else {
+        return false;
+    };
+    if url.host_str().is_none_or(str::is_empty) {
+        return false;
+    }
     let token_present = !url.username().is_empty()
         || url.password().is_some_and(|password| !password.is_empty());
     let id = url.path().strip_prefix('/').unwrap_or(url.path());
@@ -286,7 +313,9 @@ fn valid_xray_ip_rule(rule: &str) -> bool {
             let Some((file, code)) = reference.split_once(':') else {
                 return false;
             };
-            return !file.is_empty() && !code.is_empty() && !code.trim_start_matches('!').is_empty();
+            return !file.is_empty()
+                && !code.is_empty()
+                && !code.trim_start_matches('!').is_empty();
         }
     }
 
@@ -313,6 +342,95 @@ fn valid_xray_ip_rule_array(value: Option<&Value>) -> bool {
             })
         })
     })
+}
+
+fn valid_xray_range(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| xray_i32_range(value).is_some())
+}
+
+fn valid_xray_port_list(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| {
+        if let Some(number) = value.as_u64() {
+            return number <= u32::MAX as u64;
+        }
+        let Some(list) = value.as_str() else {
+            return false;
+        };
+        list.split(',').all(|part| {
+            let part = part.trim();
+            if part.is_empty() {
+                return true;
+            }
+            if let Some(name) = part.strip_prefix("env:") {
+                return !name.is_empty();
+            }
+            let (from, to) = part.split_once('-').unwrap_or((part, part));
+            from.parse::<u16>().is_ok() && to.parse::<u16>().is_ok()
+        })
+    })
+}
+
+fn valid_xray_packet_bytes(value: Option<&Value>, kind: Option<&str>) -> bool {
+    let Some(value) = value else {
+        return true;
+    };
+    let kind = kind.unwrap_or("").to_ascii_lowercase();
+    match kind.as_str() {
+        "" | "array" => {
+            if value.is_null() {
+                true
+            } else if let Some(items) = value.as_array() {
+                items.iter().all(|item| {
+                    item.is_null()
+                        || item.as_u64().is_some_and(|byte| byte <= u8::MAX as u64)
+                })
+            } else if let Some(encoded) = value.as_str() {
+                let clean: String = encoded
+                    .chars()
+                    .filter(|character| *character != '\r' && *character != '\n')
+                    .collect();
+                STANDARD.decode(clean).is_ok()
+            } else {
+                false
+            }
+        }
+        "str" => value.is_null() || value.is_string(),
+        "hex" => {
+            value.is_null()
+                || value.as_str().is_some_and(|encoded| {
+                    encoded.len() % 2 == 0
+                        && encoded.bytes().all(|byte| byte.is_ascii_hexdigit())
+                })
+        }
+        "base64" => {
+            value.is_null()
+                || value.as_str().is_some_and(|encoded| {
+                    let clean: String = encoded
+                        .chars()
+                        .filter(|character| *character != '\r' && *character != '\n')
+                        .collect();
+                    STANDARD.decode(clean).is_ok()
+                })
+        }
+        _ => false,
+    }
+}
+
+fn xray_parse_range_string(value: &str) -> Option<(i32, i32)> {
+    if let Ok(number) = value.parse::<i32>() {
+        return Some((number, number));
+    }
+    if value.is_empty() {
+        return Some((0, 0));
+    }
+    let split = if let Some(stripped) = value.strip_prefix('-') {
+        stripped.find('-').map(|index| index + 1)?
+    } else {
+        value.find('-')?
+    };
+    let from = value[..split].parse::<i32>().ok()?;
+    let to = value[split + 1..].parse::<i32>().ok()?;
+    Some((from, to))
 }
 
 fn xray_i32_range(value: &Value) -> Option<(i32, i32)> {
