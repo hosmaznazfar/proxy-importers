@@ -41,6 +41,96 @@ fn valid_xray_mux(value: &Value) -> bool {
             .is_none_or(|policy| matches!(policy, "" | "reject" | "allow" | "skip"))
 }
 
+fn valid_xray_domain_strategy(value: Option<&Value>) -> bool {
+    optional_string(value)
+        && value
+            .and_then(Value::as_str)
+            .is_none_or(|strategy| {
+                matches!(
+                    strategy.to_ascii_lowercase().as_str(),
+                    ""
+                        | "asis"
+                        | "useip"
+                        | "useipv4"
+                        | "useipv6"
+                        | "useipv4v6"
+                        | "useipv6v4"
+                        | "forceip"
+                        | "forceipv4"
+                        | "forceipv6"
+                        | "forceipv4v6"
+                        | "forceipv6v4"
+                )
+            })
+}
+
+fn valid_xray_send_through(value: Option<&Value>) -> bool {
+    let Some(value) = value else {
+        return true;
+    };
+    let Some(raw) = value.as_str() else {
+        return false;
+    };
+    if raw.is_empty() {
+        return false;
+    }
+    let (address, has_cidr) = raw
+        .split_once('/')
+        .map_or((raw, false), |(address, _)| (address, true));
+    if has_cidr {
+        // ParseSendThough splits at '/', stores the suffix as ViaCidr, and
+        // does not validate the suffix in OutboundDetourConfig.Build().
+        return !address.is_empty();
+    }
+    address.parse::<std::net::IpAddr>().is_ok() || matches!(address, "origin" | "srcip")
+}
+
+fn valid_xray_freedom_settings(outbound: &Value) -> bool {
+    let settings = outbound.get("settings");
+    let Some(settings) = settings else {
+        return true;
+    };
+    let Some(settings) = settings.as_object() else {
+        return false;
+    };
+    valid_xray_domain_strategy(settings.get("targetStrategy"))
+        && valid_xray_domain_strategy(settings.get("domainStrategy"))
+}
+
+fn valid_xray_outbound_envelope(value: &Value) -> bool {
+    let Some(object) = value.as_object() else {
+        return false;
+    };
+    let Some(protocol) = object.get("protocol").and_then(Value::as_str) else {
+        return false;
+    };
+    if protocol.is_empty()
+        || !optional_string(object.get("tag"))
+        || !valid_xray_send_through(object.get("sendThrough"))
+        || !valid_xray_domain_strategy(object.get("targetStrategy"))
+        || object.contains_key("proxySettings")
+        || object
+            .get("streamSettings")
+            .is_some_and(|stream| !stream.is_object())
+        || object.get("mux").is_some_and(|mux| !valid_xray_mux(mux))
+    {
+        return false;
+    }
+    if matches!(protocol.to_ascii_lowercase().as_str(), "direct" | "freedom") {
+        return valid_xray_freedom_settings(value);
+    }
+    true
+}
+
+fn preserve_xray_outbound_envelope(value: &Value, entries: &mut Vec<OptionEntry>) {
+    if let Some(send_through) = value.get("sendThrough") {
+        push_option(entries, "xraySendThrough", send_through);
+    }
+    if let Some(target_strategy) = value.get("targetStrategy") {
+        push_option(entries, "xrayTargetStrategy", target_strategy);
+    }
+}
+
 fn valid_xray_sockopt(value: &Value) -> bool {
     let Some(object) = value.as_object() else {
         return false;
@@ -3931,6 +4021,12 @@ fn validate_xray_outbound_dialer_graph(outbounds: &[&Value]) -> bool {
         let Some(object) = outbound.as_object() else {
             continue;
         };
+        if object.contains_key("protocol") && !valid_xray_outbound_envelope(outbound) {
+            return false;
+        }
+        if !optional_string(object.get("tag")) {
+            return false;
+        }
         if let Some(tag) = object
             .get("tag")
             .and_then(Value::as_str)
@@ -3990,7 +4086,7 @@ pub(super) fn validate_xray_profile_dialer_proxy_graph(root: &Value) -> bool {
         Value::Object(object) => {
             if let Some(outbounds) = object.get("outbounds") {
                 let Some(outbounds) = outbounds.as_array() else {
-                    return !object.contains_key("protocol");
+                    return false;
                 };
                 if !outbounds
                     .iter()
@@ -4001,6 +4097,9 @@ pub(super) fn validate_xray_profile_dialer_proxy_graph(root: &Value) -> bool {
                 let refs: Vec<&Value> = outbounds.iter().collect();
                 validate_xray_outbound_dialer_graph(&refs)
             } else if object.contains_key("protocol") {
+                if !valid_xray_outbound_envelope(root) {
+                    return false;
+                }
                 // A single outbound has no profile tag namespace in which
                 // to resolve a nonempty dialerProxy reference.
                 let Some(stream) = object.get("streamSettings") else {
@@ -4043,8 +4142,19 @@ pub(super) fn validate_xray_profile_dialer_proxy_graph(root: &Value) -> bool {
 }
 
 pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
-    if !has_only_keys(v, &["protocol", "tag", "settings", "streamSettings", "mux"])
-        || !optional_string(v.get("tag"))
+    if !has_only_keys(
+        v,
+        &[
+            "protocol",
+            "tag",
+            "settings",
+            "streamSettings",
+            "mux",
+            "sendThrough",
+            "targetStrategy",
+            "proxySettings",
+        ],
+    ) || !valid_xray_outbound_envelope(v)
     {
         return None;
     }
@@ -4086,6 +4196,7 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
             return None;
         }
         let mut entries = parse_xray_stream_settings(v.get("streamSettings"), p)?;
+        preserve_xray_outbound_envelope(v, &mut entries);
         if let Some(remote_dns) = remote_dns {
             push_option(&mut entries, "xrayRemoteDNS", remote_dns);
         }
@@ -4112,6 +4223,7 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
         }
         let stream = v.get("streamSettings")?;
         let mut entries = parse_xray_stream_settings(Some(stream), p)?;
+        preserve_xray_outbound_envelope(v, &mut entries);
         let auth = stream
             .get("hysteriaSettings")?
             .get("auth")
@@ -4508,6 +4620,7 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
         .or_else(|| email.and_then(Value::as_str))
         .map(str::to_owned);
     let mut e = parse_xray_stream_settings(v.get("streamSettings"), p)?;
+    preserve_xray_outbound_envelope(v, &mut e);
     if !validate_xray_outbound_transport_security(p, v, s, flattened, user, &server) {
         return None;
     }
