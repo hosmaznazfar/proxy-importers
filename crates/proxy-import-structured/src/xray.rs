@@ -2301,7 +2301,9 @@ fn valid_xray_optional_unsigned(value: Option<&Value>, maximum: u64) -> bool {
 }
 
 pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
-    if !has_only_keys(v, &["protocol", "tag", "settings", "streamSettings", "mux"]) {
+    if !has_only_keys(v, &["protocol", "tag", "settings", "streamSettings", "mux"])
+        || !optional_string(v.get("tag"))
+    {
         return None;
     }
     let mux = v.get("mux").filter(|value| !value.is_null());
@@ -3170,6 +3172,27 @@ mod finalmask_schema_tests {
                 "Xray must reject non-registry protocol alias {protocol}"
             );
         }
+    }
+
+    #[test]
+    fn xray_outbound_tag_must_match_native_string_field() {
+        let source = serde_json::json!({
+            "protocol": "vless",
+            "settings": {
+                "vnext": [{
+                    "address": "tag.fixture.invalid",
+                    "port": 443,
+                    "users": [{
+                        "id": "00000000-0000-4000-8000-000000000001",
+                        "encryption": "none"
+                    }]
+                }]
+            }
+        });
+        assert!(parse_xray(&source).is_some());
+        let mut invalid = source;
+        invalid["tag"] = serde_json::json!(123);
+        assert!(parse_xray(&invalid).is_none());
     }
 
     #[test]
