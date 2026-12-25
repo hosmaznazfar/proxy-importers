@@ -9538,6 +9538,18 @@ mod xr6_dialer_proxy_graph_tests {
             tagged_outbound("top", Some("middle"))
         ]));
         assert!(validate_xray_profile_dialer_proxy_graph(&backward));
+
+        let wrapped_profiles = serde_json::json!([
+            {"outbounds": [tagged_outbound("first", Some("second"))]},
+            {"outbounds": [tagged_outbound("second", None)]}
+        ]);
+        assert!(validate_xray_profile_dialer_proxy_graph(&wrapped_profiles));
+
+        let mixed_profile = serde_json::json!([
+            {"outbounds": [tagged_outbound("first", Some("second"))]},
+            tagged_outbound("second", None)
+        ]);
+        assert!(validate_xray_profile_dialer_proxy_graph(&mixed_profile));
     }
 
     #[test]
