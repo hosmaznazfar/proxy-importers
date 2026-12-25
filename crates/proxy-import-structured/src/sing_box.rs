@@ -22320,6 +22320,38 @@ mod singbox_tls_schema_tests {
     }
 
     #[test]
+    fn singbox_empty_regex_lists_match_native_non_null_slice_semantics() {
+        let v14 = SingBoxVersion::V1_14_10;
+        let v15 = SingBoxVersion::V1_15_0Beta4;
+        for version in [v14, v15] {
+            let route = serde_json::json!({
+                "rules": [{
+                    "domain_regex": [],
+                    "process_path_regex": [],
+                    "package_name_regex": [],
+                    "action": "reject"
+                }]
+            });
+            assert!(valid_singbox_route_options(&route, version));
+
+            let headless = serde_json::json!({
+                "domain_regex": [],
+                "process_path_regex": [],
+                "package_name_regex": []
+            });
+            assert!(valid_singbox_headless_rule(&headless, version, 0));
+
+            let dns = serde_json::json!({
+                "domain_regex": [],
+                "process_path_regex": [],
+                "package_name_regex": [],
+                "server": "local-dns"
+            });
+            assert!(valid_singbox_dns_rule(&dns, version, 0));
+        }
+    }
+
+    #[test]
     fn singbox_domain_matchers_reject_empty_values_across_rule_families() {
         let v14 = SingBoxVersion::V1_14_10;
         for (empty, dns_rule) in [
