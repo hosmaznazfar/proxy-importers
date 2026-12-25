@@ -1317,7 +1317,7 @@ mod tests {
             document.nodes[0]
                 .option_entries
                 .iter()
-                .any(|entry| entry.key == "mux")
+                .any(|entry| entry.key == "xrayLegacyMux")
         );
         assert!(
             !document.nodes[0]
