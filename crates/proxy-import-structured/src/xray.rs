@@ -1296,27 +1296,44 @@ fn valid_xray_finalmask_settings(kind: &str, settings: &Value, tcp: bool) -> boo
                             domain,
                             &["names", "lenLimit", "labelLimit", "types", "edns0"],
                         ) && valid_xray_string_array(domain.get("names"))
-                            && domain.get("lenLimit").is_none_or(|n| {
-                                n.as_i64().is_some_and(|v| (0..=255).contains(&v))
+                            && domain.get("lenLimit").is_none_or(|value| {
+                                value
+                                    .as_i64()
+                                    .is_some_and(|value| i32::try_from(value).is_ok())
                             })
-                            && domain.get("labelLimit").is_none_or(|n| {
-                                n.as_i64().is_some_and(|v| (0..=63).contains(&v))
+                            && domain.get("labelLimit").is_none_or(|value| {
+                                value
+                                    .as_i64()
+                                    .is_some_and(|value| i32::try_from(value).is_ok())
                             })
-                            && domain.get("edns0").is_none_or(|n| {
-                                n.as_i64().is_some_and(|value| i32::try_from(value).is_ok())
+                            && domain.get("edns0").is_none_or(|value| {
+                                value
+                                    .as_i64()
+                                    .is_some_and(|value| i32::try_from(value).is_ok())
                             })
                             && domain.get("names").is_none_or(|names| {
                                 names.as_array().is_some_and(|names| {
-                                    names.iter().all(|name| {
-                                        name.as_str().is_some_and(|name| {
-                                            valid_xray_xdns_domain(
-                                                name,
-                                                domain.get("lenLimit"),
-                                                domain.get("labelLimit"),
-                                                domain.get("edns0"),
-                                            )
-                                        })
-                                    })
+                                    names.is_empty()
+                                        || ((domain.get("lenLimit").is_none_or(|value| {
+                                            value.as_i64().is_some_and(|value| {
+                                                (0..=255).contains(&value)
+                                            })
+                                        }))
+                                            && (domain.get("labelLimit").is_none_or(|value| {
+                                                value.as_i64().is_some_and(|value| {
+                                                    (0..=63).contains(&value)
+                                                })
+                                            }))
+                                            && names.iter().all(|name| {
+                                                name.as_str().is_some_and(|name| {
+                                                    valid_xray_xdns_domain(
+                                                        name,
+                                                        domain.get("lenLimit"),
+                                                        domain.get("labelLimit"),
+                                                        domain.get("edns0"),
+                                                    )
+                                                })
+                                            }))
                                 })
                             })
                             && domain.get("types").is_none_or(|v| {
@@ -6680,6 +6697,32 @@ mod xr43_finalmask_filter_rule_tests {
                 "type": "filter",
                 "settings": {
                     "blockedSourceIPs": ["192.0.2.0/129"]
+                }
+            }]
+        })));
+
+        // XDNS only builds NewDomain for configured names. Unused domain
+        // limits are typed during JSON unmarshal but not semantically checked.
+        assert!(valid_xray_finalmask(&serde_json::json!({
+            "udp": [{
+                "type": "xdns",
+                "settings": {
+                    "domains": [{
+                        "lenLimit": -1,
+                        "labelLimit": 99,
+                        "edns0": 5000
+                    }]
+                }
+            }]
+        })));
+        assert!(!valid_xray_finalmask(&serde_json::json!({
+            "udp": [{
+                "type": "xdns",
+                "settings": {
+                    "domains": [{
+                        "names": ["example.com"],
+                        "lenLimit": -1
+                    }]
                 }
             }]
         })));
