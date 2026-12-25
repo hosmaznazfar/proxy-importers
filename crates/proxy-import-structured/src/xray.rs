@@ -321,7 +321,7 @@ fn valid_xray_realm_url(value: &str) -> bool {
     // Go's url.User.String() distinguishes an absent userinfo ("@") from
     // an explicitly empty password (":@"). Rust's URL parser normalizes the
     // latter, so inspect the original authority to retain that distinction.
-    let authority = remainder.split(|character| matches!(character, '/' | '?' | '#')).next().unwrap_or("");
+    let authority = remainder.split(['/', '?', '#']).next().unwrap_or("");
     let token_present = authority
         .rsplit_once('@')
         .is_some_and(|(userinfo, _)| !userinfo.is_empty());
@@ -2082,12 +2082,18 @@ fn valid_xray_s3_settings(settings: &Value, remote_folder: &str, secrets: &[Stri
         return false;
     }
     let path_style = s3.get("pathStyle").and_then(Value::as_bool).unwrap_or(true);
-    if !path_style {
-        if endpoint_host_is_ip(&url) || bucket.bytes().any(|byte| {
-            !(byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'-' | b'.'))
-        }) || bucket.contains("..") || bucket.starts_with('.') || bucket.ends_with('.') {
-            return false;
-        }
+    if !path_style
+        && (endpoint_host_is_ip(&url)
+            || bucket.bytes().any(|byte| {
+                !(byte.is_ascii_lowercase()
+                    || byte.is_ascii_digit()
+                    || matches!(byte, b'-' | b'.'))
+            })
+            || bucket.contains("..")
+            || bucket.starts_with('.')
+            || bucket.ends_with('.'))
+    {
+        return false;
     }
     let prefix = remote_folder.strip_suffix('/').unwrap_or(remote_folder);
     if !xray_s3_name_valid(prefix) || prefix.starts_with('/') {
@@ -2133,12 +2139,15 @@ fn valid_xray_xdrive_settings(settings: &Value) -> bool {
         }
         Some(_) => return false,
     };
-    if let Some(s3) = object.get("s3").filter(|value| !value.is_null()) {
-        if !has_only_keys(s3, &["endpoint", "region", "bucket", "pathStyle"])
-            || ["endpoint", "region", "bucket"].iter().any(|key| !optional_string(s3.get(*key)))
-            || s3.get("pathStyle").is_some_and(|value| !value.is_null() && !value.is_boolean()) {
-            return false;
-        }
+    if let Some(s3) = object.get("s3").filter(|value| !value.is_null())
+        && (!has_only_keys(s3, &["endpoint", "region", "bucket", "pathStyle"])
+            || ["endpoint", "region", "bucket"]
+                .iter()
+                .any(|key| !optional_string(s3.get(*key)))
+            || s3.get("pathStyle")
+                .is_some_and(|value| !value.is_null() && !value.is_boolean()))
+    {
+        return false;
     }
     if !valid_xray_xmux_settings(object.get("xmux").unwrap_or(&Value::Null)) {
         return false;
