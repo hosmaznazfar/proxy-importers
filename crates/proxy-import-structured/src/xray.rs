@@ -2364,18 +2364,17 @@ fn parse_xray_stream_settings_inner(
                 if !valid_xray_xhttp_settings(settings) {
                     return None;
                 }
-                let effective_mode = settings.get("extra").and_then(Value::as_object)
-                    .and_then(|extra| extra.get("mode"))
-                    .and_then(Value::as_str)
-                    .filter(|_| settings.get("mode").and_then(Value::as_str).is_none())
-                    .or_else(|| settings.get("mode").and_then(Value::as_str))
-                    .unwrap_or("");
-                let effective_mode = if effective_mode.is_empty() { "auto" } else { effective_mode };
-                if let Some(download) = settings.get("extra").and_then(Value::as_object)
-                    .and_then(|extra| extra.get("downloadSettings"))
-                    .or_else(|| settings.get("downloadSettings"))
-                    .filter(|value| !value.is_null())
-                {
+                // Extra replaces the complete SplitHTTPConfig before only the
+                // outer host/path/mode fields are copied back. Therefore an outer
+                // downloadSettings is ignored whenever extra is present.
+                let effective_mode = settings.get("mode").and_then(Value::as_str).unwrap_or("");
+                let effective_download = match settings.get("extra") {
+                    Some(Value::Object(extra)) => extra.get("downloadSettings"),
+                    Some(Value::Null) => None,
+                    Some(_) => None,
+                    None => settings.get("downloadSettings"),
+                };
+                if let Some(download) = effective_download.filter(|value| !value.is_null()) {
                     if effective_mode == "stream-one"
                         || parse_xray_stream_settings_inner(Some(download), protocol, depth + 1, true).is_none()
                     {
