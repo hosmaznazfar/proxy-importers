@@ -2414,70 +2414,73 @@ fn parse_xray_stream_settings_inner(
             {
                 return None;
             }
-            let settings = object.get("hysteriaSettings")?;
-            if !has_only_keys(
-                settings,
-                &["version", "auth", "udpIdleTimeout", "masquerade"],
-            ) || settings.get("version").and_then(Value::as_u64) != Some(2)
-                || !optional_string(settings.get("auth"))
-            {
-                return None;
-            }
-            if let Some(timeout) = settings.get("udpIdleTimeout") {
-                let timeout = timeout.as_u64()?;
-                if timeout != 0 && !(2..=600).contains(&timeout) {
-                    return None;
-                }
-            }
-            if let Some(masquerade) = settings.get("masquerade") {
+            if let Some(settings) = object.get("hysteriaSettings") {
                 if !has_only_keys(
-                    masquerade,
-                    &[
-                        "type",
-                        "dir",
-                        "url",
-                        "rewriteHost",
-                        "xForwarded",
-                        "insecure",
-                        "content",
-                        "headers",
-                        "statusCode",
-                    ],
-                ) || !optional_string(masquerade.get("type"))
-                    || !optional_string(masquerade.get("dir"))
-                    || !optional_string(masquerade.get("url"))
-                    || !optional_bool(masquerade.get("rewriteHost"))
-                    || !optional_bool(masquerade.get("xForwarded"))
-                    || !optional_bool(masquerade.get("insecure"))
-                    || !optional_string(masquerade.get("content"))
-                    || !optional_number(masquerade.get("statusCode"))
+                    settings,
+                    &["version", "auth", "udpIdleTimeout", "masquerade"],
+                ) || settings.get("version").and_then(Value::as_u64) != Some(2)
+                    || !optional_string(settings.get("auth"))
                 {
                     return None;
                 }
-                if masquerade
-                    .get("type")
-                    .and_then(Value::as_str)
-                    .is_some_and(|kind| !matches!(kind, "" | "file" | "proxy" | "string"))
-                    || masquerade.get("statusCode").is_some_and(|value| {
-                        value.as_i64().is_none_or(|n| i32::try_from(n).is_err())
-                    })
-                {
-                    return None;
-                }
-                if let Some(headers) = masquerade.get("headers") {
-                    let headers = headers.as_object()?;
-                    if headers.values().any(|value| !value.is_string()) {
+                if let Some(timeout) = settings.get("udpIdleTimeout") {
+                    let timeout = timeout.as_u64()?;
+                    if timeout != 0 && !(2..=600).contains(&timeout) {
                         return None;
                     }
                 }
-                push_option(&mut entries, "hysteriaMasquerade", masquerade);
-            }
-            entries.push(OptionEntry {
-                key: "hysteriaVersion".into(),
-                value: Value::Number(2.into()),
-            });
-            if let Some(timeout) = settings.get("udpIdleTimeout") {
-                push_option(&mut entries, "hysteriaUdpIdleTimeout", timeout);
+                if let Some(masquerade) = settings.get("masquerade") {
+                    if !has_only_keys(
+                        masquerade,
+                        &[
+                            "type",
+                            "dir",
+                            "url",
+                            "rewriteHost",
+                            "xForwarded",
+                            "insecure",
+                            "content",
+                            "headers",
+                            "statusCode",
+                        ],
+                    ) || !optional_string(masquerade.get("type"))
+                        || !optional_string(masquerade.get("dir"))
+                        || !optional_string(masquerade.get("url"))
+                        || !optional_bool(masquerade.get("rewriteHost"))
+                        || !optional_bool(masquerade.get("xForwarded"))
+                        || !optional_bool(masquerade.get("insecure"))
+                        || !optional_string(masquerade.get("content"))
+                        || !optional_number(masquerade.get("statusCode"))
+                    {
+                        return None;
+                    }
+                    if masquerade
+                        .get("type")
+                        .and_then(Value::as_str)
+                        .is_some_and(|kind| !matches!(kind, "" | "file" | "proxy" | "string"))
+                        || masquerade.get("statusCode").is_some_and(|value| {
+                            value.as_i64().is_none_or(|n| i32::try_from(n).is_err())
+                        })
+                    {
+                        return None;
+                    }
+                    if let Some(headers) = masquerade.get("headers") {
+                        let headers = headers.as_object()?;
+                        if headers.values().any(|value| !value.is_string()) {
+                            return None;
+                        }
+                    }
+                    push_option(&mut entries, "hysteriaMasquerade", masquerade);
+                }
+                entries.push(OptionEntry {
+                    key: "hysteriaVersion".into(),
+                    value: Value::Number(2.into()),
+                });
+                if let Some(timeout) = settings.get("udpIdleTimeout") {
+                    push_option(&mut entries, "hysteriaUdpIdleTimeout", timeout);
+                }
+            } else if !nested {
+                return None;
             }
         }
         "masque" => {
