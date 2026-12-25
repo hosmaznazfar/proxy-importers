@@ -2786,6 +2786,18 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
         }) {
             return None;
         }
+        let transport = v
+            .get("streamSettings")
+            .and_then(|stream| stream.get("method").or_else(|| stream.get("network")))
+            .and_then(Value::as_str)
+            .unwrap_or("raw");
+        if transport.eq_ignore_ascii_case("xdrive")
+            && (encryption == "none"
+                || flow.and_then(Value::as_str).is_some_and(|flow| !flow.is_empty())
+                || s.get("testpre").and_then(Value::as_u64).unwrap_or(0) != 0)
+        {
+            return None;
+        }
     }
     if p == Protocol::Shadowsocks
         && !s
@@ -3157,6 +3169,20 @@ mod transport_registry_tests {
             node.option("xrayXdriveSettings"),
             Some(&source["streamSettings"]["xdriveSettings"])
         );
+
+        let mut no_encryption = source.clone();
+        no_encryption["settings"]["vnext"][0]["users"][0]["encryption"] =
+            Value::String("none".into());
+        assert!(parse_xray(&no_encryption).is_none());
+
+        let mut flow = source.clone();
+        flow["settings"]["vnext"][0]["users"][0]["flow"] =
+            Value::String("xtls-rprx-vision".into());
+        assert!(parse_xray(&flow).is_none());
+
+        let mut testpre = source.clone();
+        testpre["settings"]["vnext"][0]["users"][0]["testpre"] = Value::from(1);
+        assert!(parse_xray(&testpre).is_none());
 
         let mut reality = source.clone();
         reality["streamSettings"]["security"] = Value::String("reality".into());
