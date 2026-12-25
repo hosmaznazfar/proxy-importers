@@ -10091,6 +10091,77 @@ mod xr6_dialer_proxy_graph_tests {
     }
 
     #[test]
+    fn xray_profile_graph_follows_effective_method_and_ignores_invalid_aliases() {
+        let method_wins = profile(serde_json::json!([{
+            "protocol": "vless",
+            "tag": "outer",
+            "streamSettings": {
+                "method": "raw",
+                "network": "xhttp",
+                "xhttpSettings": {
+                    "downloadSettings": {
+                        "method": "raw",
+                        "sockopt": {"dialerProxy": "missing"}
+                    }
+                }
+            }
+        }]));
+        assert!(validate_xray_profile_dialer_proxy_graph(&method_wins));
+
+        let network_fallback = profile(serde_json::json!([{
+            "protocol": "vless",
+            "tag": "outer",
+            "streamSettings": {
+                "network": "xhttp",
+                "xhttpSettings": {
+                    "downloadSettings": {
+                        "method": "raw",
+                        "sockopt": {"dialerProxy": "missing"}
+                    }
+                }
+            }
+        }]));
+        assert!(!validate_xray_profile_dialer_proxy_graph(&network_fallback));
+
+        let null_method = profile(serde_json::json!([{
+            "protocol": "vless",
+            "tag": "outer",
+            "streamSettings": {
+                "method": null,
+                "network": "xhttp",
+                "xhttpSettings": {
+                    "downloadSettings": {
+                        "method": "raw",
+                        "sockopt": {"dialerProxy": "missing"}
+                    }
+                }
+            }
+        }]));
+        assert!(validate_xray_profile_dialer_proxy_graph(&null_method));
+
+        let conflicting_aliases = profile(serde_json::json!([{
+            "protocol": "vless",
+            "tag": "outer",
+            "streamSettings": {
+                "method": "xhttp",
+                "xhttpSettings": {
+                    "downloadSettings": {
+                        "method": "raw",
+                        "sockopt": {"dialerProxy": "missing"}
+                    }
+                },
+                "splithttpSettings": {
+                    "downloadSettings": {
+                        "method": "raw",
+                        "sockopt": {"dialerProxy": "also-missing"}
+                    }
+                }
+            }
+        }]));
+        assert!(validate_xray_profile_dialer_proxy_graph(&conflicting_aliases));
+    }
+
+    #[test]
     fn xray_profile_graph_uses_outer_download_when_splithttp_extra_is_null() {
         let nested = profile(serde_json::json!([
             {
