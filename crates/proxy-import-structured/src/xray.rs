@@ -1828,6 +1828,18 @@ fn xray_warp_der_bytes(value: &str) -> Option<Vec<u8>> {
     let compact = encoded.bytes().filter(|byte| !byte.is_ascii_whitespace()).collect::<Vec<_>>();
     STANDARD.decode(compact).ok()
 }
+fn xray_p256_private_scalar_valid(scalar: &[u8]) -> bool {
+    const ORDER: &[u8] = &[
+        0xff, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00,
+        0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+        0xbc, 0xe6, 0xfa, 0xad, 0xa7, 0x17, 0x9e, 0x84,
+        0xf3, 0xb9, 0xca, 0xc2, 0xfc, 0x63, 0x25, 0x51,
+    ];
+    scalar.len() == 32 && scalar.iter().any(|byte| *byte != 0) && scalar < ORDER
+}
+fn xray_warp_public_point_valid(bits: &[u8]) -> bool {
+    bits.len() == 66 && bits[0] == 0 && bits[1] == 0x04
+}
 fn xray_warp_pkcs8_private_key_valid(value: &str) -> bool {
     const EC_PUBLIC_KEY_OID: &[u8] = &[0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01];
     const PRIME256V1_OID: &[u8] = &[0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07];
@@ -1847,7 +1859,7 @@ fn xray_warp_pkcs8_private_key_valid(value: &str) -> bool {
     let Some((tag, version, rest)) = xray_der_tlv(sec1) else { return false; };
     if tag != 0x02 || version != [1] { return false; }
     let Some((tag, scalar, rest)) = xray_der_tlv(rest) else { return false; };
-    if tag != 0x04 || scalar.len() != 32 { return false; }
+    if tag != 0x04 || !xray_p256_private_scalar_valid(scalar) { return false; }
     let mut remaining = rest;
     while !remaining.is_empty() {
         let Some((tag, params, tail)) = xray_der_tlv(remaining) else { return false; };
@@ -1855,7 +1867,7 @@ fn xray_warp_pkcs8_private_key_valid(value: &str) -> bool {
             0xa0 if xray_der_single(params, 0x06) == Some(PRIME256V1_OID) => {}
             0xa1 => {
                 let Some(bits) = xray_der_single(params, 0x03) else { return false; };
-                if bits.is_empty() || bits[0] != 0 { return false; }
+                if !xray_warp_public_point_valid(bits) { return false; }
             }
             _ => return false,
         }
@@ -1870,7 +1882,7 @@ fn xray_warp_sec1_private_key_valid(value: &str) -> bool {
     let Some((tag, version, rest)) = xray_der_tlv(sequence) else { return false; };
     if tag != 0x02 || version != [1] { return false; }
     let Some((tag, scalar, mut rest)) = xray_der_tlv(rest) else { return false; };
-    if tag != 0x04 || scalar.len() != 32 { return false; }
+    if tag != 0x04 || !xray_p256_private_scalar_valid(scalar) { return false; }
     let mut has_curve = false;
     while !rest.is_empty() {
         let Some((tag, params, tail)) = xray_der_tlv(rest) else { return false; };
