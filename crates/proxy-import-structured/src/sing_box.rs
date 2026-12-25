@@ -16072,7 +16072,7 @@ fn valid_singbox_debug_options(value: &Value) -> bool {
             .is_none_or(valid_singbox_memory_bytes)
         && value
             .get("oom_killer")
-            .is_none_or(|field| field.is_null() || field.as_bool().is_some())
+            .is_none_or(Value::is_null)
 }
 
 pub(super) fn valid_singbox_certificate_options(value: &Value) -> bool {
@@ -19404,18 +19404,24 @@ mod singbox_tls_schema_tests {
             }),
             v15
         ));
-        assert!(valid_singbox_experimental_options(
-            &serde_json::json!({"debug": {"oom_killer": false}}),
-            v14
-        ));
-        assert!(valid_singbox_experimental_options(
-            &serde_json::json!({"debug": {"oom_killer": true}}),
-            v14
-        ));
-        assert!(!valid_singbox_experimental_options(
-            &serde_json::json!({"debug": {"oom_killer": "yes"}}),
-            v14
-        ));
+        for version in [v14, v15] {
+            assert!(valid_singbox_experimental_options(
+                &serde_json::json!({"debug": {"oom_killer": null}}),
+                version
+            ));
+            assert!(!valid_singbox_experimental_options(
+                &serde_json::json!({"debug": {"oom_killer": false}}),
+                version
+            ));
+            assert!(!valid_singbox_experimental_options(
+                &serde_json::json!({"debug": {"oom_killer": true}}),
+                version
+            ));
+            assert!(!valid_singbox_experimental_options(
+                &serde_json::json!({"debug": {"oom_killer": "yes"}}),
+                version
+            ));
+        }
         assert!(!valid_singbox_experimental_options(
             &serde_json::json!({"debug": {"memory_limit": "a lot"}}),
             v14
