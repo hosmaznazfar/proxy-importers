@@ -4416,7 +4416,7 @@ The final pass reread the pinned `OutboundDetourConfig`, `FreedomConfig`, `Socke
 
 ### Intentional importer boundaries
 
-Supported outbound protocols are projected as ProxyNodes only when their endpoint/settings schema is accepted. Freedom/direct, DNS, WireGuard, loopback and blackhole/block remain special-purpose skipped entries with static diagnostics. Hysteria and MASQUE keep their dedicated importer branches and preserve the common envelope metadata. `sendThrough`, `targetStrategy`, mux and sockopt data are stored as source-specific options; no sockets, interfaces, DNS, routes, mux runtime or outbound handlers are created.
+Supported outbound protocols are projected as ProxyNodes only when their endpoint/settings schema is accepted. Freedom/direct, DNS, WireGuard, loopback and blackhole/block remain special-purpose skipped entries with static diagnostics. Hysteria and MASQUE keep their dedicated importer branches and preserve the common envelope metadata. `sendThrough`, `targetStrategy`, mux and sockopt data are stored as source-specific options; the tag graph is validation-only, not a linked dependency model, and each `dialerProxy` string remains inside `xraySockopt`. No sockets, interfaces, DNS, routes, mux runtime or outbound handlers are created.
 
 Xray's Go JSON decoder ignores unknown struct fields, while the importer deliberately rejects unknown fields in supported schemas. Explicit null is also stricter for scalar/pointer fields such as `tag`, `sendThrough`, `targetStrategy` and removed `proxySettings`; null `streamSettings` and `mux` remain accepted as nil pointers. The importer does not claim complete profile archival: it validates the profile graph and then projects supported nodes plus skipped diagnostics.
 
