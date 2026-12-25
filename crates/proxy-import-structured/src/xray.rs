@@ -209,6 +209,18 @@ fn xray_i32_range(value: &Value) -> Option<(i32, i32)> {
     Some((left.min(right), left.max(right)))
 }
 
+fn valid_xray_netip_addr(value: &str) -> bool {
+    if value.parse::<std::net::IpAddr>().is_ok() {
+        return true;
+    }
+    let Some((address, zone)) = value.rsplit_once('%') else {
+        return false;
+    };
+    !zone.is_empty()
+        && zone.bytes().all(|byte| byte.is_ascii_graphic())
+        && address.parse::<std::net::Ipv6Addr>().is_ok()
+}
+
 fn valid_xray_xdns_domain(
     domain: &str,
     len_limit: Option<&Value>,
@@ -1056,9 +1068,7 @@ fn valid_xray_finalmask_settings(kind: &str, settings: &Value, tcp: bool) -> boo
                 .and_then(Value::as_array)
                 .is_none_or(|ips| {
                     ips.iter().all(|value| {
-                        value
-                            .as_str()
-                            .is_some_and(|ip| ip.parse::<std::net::IpAddr>().is_ok())
+                        value.as_str().is_some_and(valid_xray_netip_addr)
                     })
                 })
         }
@@ -1245,7 +1255,7 @@ fn valid_xray_finalmask_settings(kind: &str, settings: &Value, tcp: bool) -> boo
                 .is_none_or(|ips| {
                     ips.iter().all(|value| {
                         value.as_str().is_some_and(|ip| {
-                            if ip.parse::<std::net::IpAddr>().is_ok() {
+                            if valid_xray_netip_addr(ip) {
                                 return true;
                             }
                             let Some((host, prefix)) = ip.split_once('/') else {
@@ -1254,7 +1264,9 @@ fn valid_xray_finalmask_settings(kind: &str, settings: &Value, tcp: bool) -> boo
                             host.parse::<std::net::IpAddr>()
                                 .ok()
                                 .zip(prefix.parse::<u8>().ok())
-                                .is_some_and(|(addr, p)| p <= if addr.is_ipv4() { 32 } else { 128 })
+                                .is_some_and(|(addr, prefix)| {
+                                    prefix <= if addr.is_ipv4() { 32 } else { 128 }
+                                })
                         })
                     })
                 })
