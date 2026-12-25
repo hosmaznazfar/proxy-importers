@@ -1887,157 +1887,153 @@ fn parse_xray_stream_settings(
             }
         }
         "xhttp" => {
-            if ["wsSettings", "grpcSettings", "httpupgradeSettings"]
-                .iter()
-                .any(|key| object.contains_key(*key))
-            {
-                return None;
-            }
-            let settings = object
+            if let Some(settings) = object
                 .get("xhttpSettings")
-                .or_else(|| object.get("splithttpSettings"))?;
-            let string_fields = [
-                "host",
-                "path",
-                "mode",
-                "xPaddingKey",
-                "xPaddingHeader",
-                "xPaddingPlacement",
-                "xPaddingMethod",
-                "uplinkHTTPMethod",
-                "sessionIDPlacement",
-                "sessionIDKey",
-                "sessionIDTable",
-                "seqPlacement",
-                "seqKey",
-                "uplinkDataPlacement",
-                "uplinkDataKey",
-            ];
-            let bool_fields = ["xPaddingObfsMode", "noGRPCHeader", "noSSEHeader"];
-            let integer_fields = ["scMaxBufferedPosts", "serverMaxHeaderBytes"];
-            let range_fields = [
-                "xPaddingBytes",
-                "sessionIDLength",
-                "uplinkChunkSize",
-                "scMaxEachPostBytes",
-                "scMinPostsIntervalMs",
-                "scStreamUpServerSecs",
-            ];
-            let allowed_fields = [
-                "host",
-                "path",
-                "mode",
-                "headers",
-                "xPaddingBytes",
-                "xPaddingObfsMode",
-                "xPaddingKey",
-                "xPaddingHeader",
-                "xPaddingPlacement",
-                "xPaddingMethod",
-                "uplinkHTTPMethod",
-                "sessionIDPlacement",
-                "sessionIDKey",
-                "sessionIDTable",
-                "sessionIDLength",
-                "seqPlacement",
-                "seqKey",
-                "uplinkDataPlacement",
-                "uplinkDataKey",
-                "uplinkChunkSize",
-                "noGRPCHeader",
-                "noSSEHeader",
-                "scMaxEachPostBytes",
-                "scMinPostsIntervalMs",
-                "scMaxBufferedPosts",
-                "scStreamUpServerSecs",
-                "serverMaxHeaderBytes",
-                "xmux",
-                "downloadSettings",
-                "h2Params",
-                "extra",
-            ];
-            let valid_range = |range: &Value| {
-                has_only_keys(range, &["from", "to"])
-                    && ["from", "to"].iter().all(|key| {
-                        range.get(*key).is_none_or(|value| {
-                            value
-                                .as_i64()
-                                .is_some_and(|number| i32::try_from(number).is_ok())
-                        })
-                    })
-            };
-            if string_fields
-                .iter()
-                .any(|key| !optional_string(settings.get(*key)))
-                || bool_fields
-                    .iter()
-                    .any(|key| !optional_bool(settings.get(*key)))
-                || integer_fields.iter().any(|key| {
-                    settings.get(*key).is_some_and(|value| {
-                        value.as_i64().is_none_or(|number| {
-                            number < 0
-                                || (*key == "serverMaxHeaderBytes"
-                                    && i32::try_from(number).is_err())
-                        })
-                    })
-                })
-                || range_fields
-                    .iter()
-                    .any(|key| settings.get(*key).is_some_and(|value| !valid_range(value)))
-                || !has_only_keys(settings, &allowed_fields)
+                .or_else(|| object.get("splithttpSettings"))
             {
-                return None;
-            }
-            if let Some(headers) = settings.get("headers") {
-                let headers = headers.as_object()?;
-                if headers.values().any(|value| !value.is_string()) {
+                let string_fields = [
+                    "host",
+                    "path",
+                    "mode",
+                    "xPaddingKey",
+                    "xPaddingHeader",
+                    "xPaddingPlacement",
+                    "xPaddingMethod",
+                    "uplinkHTTPMethod",
+                    "sessionIDPlacement",
+                    "sessionIDKey",
+                    "sessionIDTable",
+                    "seqPlacement",
+                    "seqKey",
+                    "uplinkDataPlacement",
+                    "uplinkDataKey",
+                ];
+                let bool_fields = ["xPaddingObfsMode", "noGRPCHeader", "noSSEHeader"];
+                let integer_fields = ["scMaxBufferedPosts", "serverMaxHeaderBytes"];
+                let range_fields = [
+                    "xPaddingBytes",
+                    "sessionIDLength",
+                    "uplinkChunkSize",
+                    "scMaxEachPostBytes",
+                    "scMinPostsIntervalMs",
+                    "scStreamUpServerSecs",
+                ];
+                let allowed_fields = [
+                    "host",
+                    "path",
+                    "mode",
+                    "headers",
+                    "xPaddingBytes",
+                    "xPaddingObfsMode",
+                    "xPaddingKey",
+                    "xPaddingHeader",
+                    "xPaddingPlacement",
+                    "xPaddingMethod",
+                    "uplinkHTTPMethod",
+                    "sessionIDPlacement",
+                    "sessionIDKey",
+                    "sessionIDTable",
+                    "sessionIDLength",
+                    "seqPlacement",
+                    "seqKey",
+                    "uplinkDataPlacement",
+                    "uplinkDataKey",
+                    "uplinkChunkSize",
+                    "noGRPCHeader",
+                    "noSSEHeader",
+                    "scMaxEachPostBytes",
+                    "scMinPostsIntervalMs",
+                    "scMaxBufferedPosts",
+                    "scStreamUpServerSecs",
+                    "serverMaxHeaderBytes",
+                    "xmux",
+                    "downloadSettings",
+                    "h2Params",
+                    "extra",
+                ];
+                let valid_range = |range: &Value| {
+                    has_only_keys(range, &["from", "to"])
+                        && ["from", "to"].iter().all(|key| {
+                            range.get(*key).is_none_or(|value| {
+                                value
+                                    .as_i64()
+                                    .is_some_and(|number| i32::try_from(number).is_ok())
+                            })
+                        })
+                };
+                if string_fields
+                    .iter()
+                    .any(|key| !optional_string(settings.get(*key)))
+                    || bool_fields
+                        .iter()
+                        .any(|key| !optional_bool(settings.get(*key)))
+                    || integer_fields.iter().any(|key| {
+                        settings.get(*key).is_some_and(|value| {
+                            value.as_i64().is_none_or(|number| {
+                                number < 0
+                                    || (*key == "serverMaxHeaderBytes"
+                                        && i32::try_from(number).is_err())
+                            })
+                        })
+                    })
+                    || range_fields
+                        .iter()
+                        .any(|key| settings.get(*key).is_some_and(|value| !valid_range(value)))
+                    || !has_only_keys(settings, &allowed_fields)
+                {
                     return None;
                 }
-            }
-            if let Some(xmux) = settings.get("xmux") {
-                let range_keys = [
-                    "maxConcurrency",
-                    "maxConnections",
-                    "cMaxReuseTimes",
-                    "hMaxRequestTimes",
-                    "hMaxReusableSecs",
-                ];
-                if !has_only_keys(
-                    xmux,
-                    &[
+                if let Some(headers) = settings.get("headers") {
+                    let headers = headers.as_object()?;
+                    if headers.values().any(|value| !value.is_string()) {
+                        return None;
+                    }
+                }
+                if let Some(xmux) = settings.get("xmux") {
+                    let range_keys = [
                         "maxConcurrency",
                         "maxConnections",
                         "cMaxReuseTimes",
                         "hMaxRequestTimes",
                         "hMaxReusableSecs",
-                        "hKeepAlivePeriod",
-                    ],
-                ) || range_keys
-                    .iter()
-                    .any(|key| xmux.get(*key).is_some_and(|value| !valid_range(value)))
-                    || xmux
-                        .get("hKeepAlivePeriod")
-                        .is_some_and(|value| value.as_i64().is_none_or(|number| number < 0))
+                    ];
+                    if !has_only_keys(
+                        xmux,
+                        &[
+                            "maxConcurrency",
+                            "maxConnections",
+                            "cMaxReuseTimes",
+                            "hMaxRequestTimes",
+                            "hMaxReusableSecs",
+                            "hKeepAlivePeriod",
+                        ],
+                    ) || range_keys
+                        .iter()
+                        .any(|key| xmux.get(*key).is_some_and(|value| !valid_range(value)))
+                        || xmux
+                            .get("hKeepAlivePeriod")
+                            .is_some_and(|value| value.as_i64().is_none_or(|number| number < 0))
+                    {
+                        return None;
+                    }
+                }
+                if settings
+                    .get("downloadSettings")
+                    .is_some_and(|value| !value.is_object())
                 {
                     return None;
                 }
+                push_string_option(&mut entries, "host", settings.get("host"));
+                push_string_option(&mut entries, "path", settings.get("path"));
+                push_string_option(&mut entries, "mode", settings.get("mode"));
+                if let Some(extra) = settings.get("extra") {
+                    push_option(&mut entries, "extra", extra);
+                }
+                // Retain the full source schema, including fields that the shared
+                // ProxyNode and current adapters cannot represent. This is archival
+                // preservation only; it does not enable XHTTP in a destination core.
+                push_option(&mut entries, "xrayXhttpSettings", settings);
             }
-            if settings
-                .get("downloadSettings")
-                .is_some_and(|value| !value.is_object())
-            {
-                return None;
-            }
-            push_string_option(&mut entries, "host", settings.get("host"));
-            push_string_option(&mut entries, "path", settings.get("path"));
-            push_string_option(&mut entries, "mode", settings.get("mode"));
-            if let Some(extra) = settings.get("extra") {
-                push_option(&mut entries, "extra", extra);
-            }
-            // Retain the full source schema, including fields that the shared
-            // ProxyNode and current adapters cannot represent. This is archival
-            // preservation only; it does not enable XHTTP in a destination core.
-            push_option(&mut entries, "xrayXhttpSettings", settings);
         }
         "hysteria" => {
             if [
@@ -2119,20 +2115,22 @@ fn parse_xray_stream_settings(
             }
         }
         "masque" => {
-            let settings = object.get("masqueSettings")?;
-            if !settings.is_object() {
-                return None;
+            if let Some(settings) = object.get("masqueSettings") {
+                if !settings.is_object() {
+                    return None;
+                }
+                // Field-level MASQUE validation is deliberately completed in XR-5.
+                push_option(&mut entries, "xrayMasqueSettings", settings);
             }
-            // Field-level MASQUE validation is deliberately completed in XR-5.
-            push_option(&mut entries, "xrayMasqueSettings", settings);
         }
         "xdrive" => {
-            let settings = object.get("xdriveSettings")?;
-            if !settings.is_object() {
-                return None;
+            if let Some(settings) = object.get("xdriveSettings") {
+                if !settings.is_object() {
+                    return None;
+                }
+                // Field-level XDrive validation is deliberately completed in XR-5.
+                push_option(&mut entries, "xrayXdriveSettings", settings);
             }
-            // Field-level XDrive validation is deliberately completed in XR-5.
-            push_option(&mut entries, "xrayXdriveSettings", settings);
         }
         _ => return None,
     }
@@ -2429,6 +2427,50 @@ fn parse_xray_stream_settings(
         }
         _ => return None,
     }
+
+    // StreamConfig.Build rejects non-noise UDP masks for XDrive Google Drive over h3
+    // and rejects brutal/force-brutal congestion for any XDrive over h3.
+    let alpn_is_h3_only = match object.get("tlsSettings").and_then(|tls| tls.get("alpn")) {
+        Some(Value::String(list)) => list.split(',').collect::<Vec<_>>() == ["h3"],
+        Some(Value::Array(items)) => items.len() == 1 && items[0].as_str() == Some("h3"),
+        _ => false,
+    };
+    let xdrive_h3 = network == "xdrive" && security == "tls" && alpn_is_h3_only;
+    if xdrive_h3 && let Some(finalmask) = object.get("finalmask") {
+        let google_drive_service = object
+            .get("xdriveSettings")
+            .and_then(|settings| settings.get("service"))
+            .and_then(Value::as_str)
+            .is_some_and(|service| service == "google-drive" || service == "Google Drive");
+        if google_drive_service
+            && finalmask
+                .get("udp")
+                .and_then(Value::as_array)
+                .is_some_and(|masks| {
+                    masks.iter().any(|mask| {
+                        mask.get("type")
+                            .and_then(Value::as_str)
+                            .is_none_or(|kind| !kind.eq_ignore_ascii_case("noise"))
+                    })
+                })
+        {
+            return None;
+        }
+        if finalmask
+            .get("quicParams")
+            .and_then(|quic| quic.get("congestion"))
+            .and_then(Value::as_str)
+            .is_some_and(|congestion| {
+                matches!(
+                    congestion.to_ascii_lowercase().as_str(),
+                    "brutal" | "force-brutal"
+                )
+            })
+        {
+            return None;
+        }
+    }
+
     Some(entries)
 }
 
@@ -3336,6 +3378,146 @@ mod transport_registry_tests {
             }]
         });
         assert!(parse_xray(&non_vless).is_none());
+    }
+}
+
+#[cfg(test)]
+mod xr24_transport_envelope_tests {
+    use super::*;
+
+    fn vless(stream: Value) -> Value {
+        serde_json::json!({
+            "protocol": "vless",
+            "settings": {
+                "vnext": [{
+                    "address": "envelope.fixture.invalid",
+                    "port": 443,
+                    "users": [{
+                        "id": "00000000-0000-4000-8000-000000000001",
+                        "encryption": "mlkem768x25519plus.native.0rtt.synthetic-key"
+                    }]
+                }]
+            },
+            "streamSettings": stream
+        })
+    }
+
+    #[test]
+    fn xray_hysteria_transport_envelope_supports_non_hysteria_outbounds_with_tls() {
+        let cross_protocol = vless(serde_json::json!({
+            "method": "hysteria",
+            "security": "tls",
+            "tlsSettings": {"serverName": "hy.invalid"},
+            "hysteriaSettings": {"version": 2, "auth": "synthetic"}
+        }));
+        let node = parse_xray(&cross_protocol).expect("VLESS over hysteria transport with TLS");
+        assert_eq!(node.option("type"), Some(&serde_json::json!("hysteria")));
+        assert_eq!(node.option("hysteriaVersion"), Some(&serde_json::json!(2)));
+
+        for timeout in [0, 2, 600] {
+            let mut boundary = cross_protocol.clone();
+            boundary["streamSettings"]["hysteriaSettings"]["udpIdleTimeout"] =
+                serde_json::json!(timeout);
+            assert!(parse_xray(&boundary).is_some(), "timeout {timeout}");
+        }
+        for timeout in [1, 601, -1] {
+            let mut boundary = cross_protocol.clone();
+            boundary["streamSettings"]["hysteriaSettings"]["udpIdleTimeout"] =
+                serde_json::json!(timeout);
+            assert!(parse_xray(&boundary).is_none(), "timeout {timeout}");
+        }
+
+        let mut no_tls = cross_protocol.clone();
+        no_tls["streamSettings"]["security"] = serde_json::json!("none");
+        assert!(parse_xray(&no_tls).is_none());
+    }
+
+    #[test]
+    fn xray_masque_transport_envelope_defaults_and_binding() {
+        let base = serde_json::json!({
+            "protocol": "masque",
+            "settings": {"address": "masque.fixture.invalid", "port": 443},
+            "streamSettings": {
+                "method": "masque",
+                "security": "tls",
+                "tlsSettings": {"serverName": "masque.invalid"}
+            }
+        });
+        let node = parse_xray(&base).expect("MASQUE defaults without masqueSettings");
+        assert_eq!(node.option("type"), Some(&serde_json::json!("masque")));
+        assert!(node.option("xrayMasqueSettings").is_none());
+
+        let mut with_settings = base.clone();
+        with_settings["streamSettings"]["masqueSettings"] = serde_json::json!({"path": "/masque"});
+        assert!(parse_xray(&with_settings).is_some());
+
+        let mut non_tls = base.clone();
+        non_tls["streamSettings"]["security"] = serde_json::json!("none");
+        assert!(parse_xray(&non_tls).is_none());
+
+        let mut wrong_protocol = vless(serde_json::json!({
+            "method": "masque",
+            "security": "tls"
+        }));
+        assert!(parse_xray(&wrong_protocol).is_none());
+        wrong_protocol["streamSettings"]["masqueSettings"] = serde_json::json!({});
+        assert!(parse_xray(&wrong_protocol).is_none());
+    }
+
+    #[test]
+    fn xray_xdrive_h3_cross_field_constraints_match_stream_build() {
+        let base = vless(serde_json::json!({
+            "method": "xdrive",
+            "security": "tls",
+            "tlsSettings": {"alpn": ["h3"]},
+            "xdriveSettings": {"service": "google-drive"}
+        }));
+        assert!(parse_xray(&base).is_some());
+        let default_xdrive = vless(serde_json::json!({
+            "method": "xdrive",
+            "security": "tls"
+        }));
+        assert!(parse_xray(&default_xdrive).is_some());
+
+        let mut noise_only = base.clone();
+        noise_only["streamSettings"]["finalmask"] = serde_json::json!({"udp": [{"type": "noise"}]});
+        assert!(parse_xray(&noise_only).is_some());
+
+        let mut bad_udp = base.clone();
+        bad_udp["streamSettings"]["finalmask"] =
+            serde_json::json!({"udp": [{"type": "noise"}, {"type": "salamander"}]});
+        assert!(parse_xray(&bad_udp).is_none());
+
+        // Deprecated service alias is normalized by XDriveConfig.Build before the h3 check.
+        let mut alias_gd = bad_udp.clone();
+        alias_gd["streamSettings"]["xdriveSettings"]["service"] = serde_json::json!("Google Drive");
+        assert!(parse_xray(&alias_gd).is_none());
+
+        // StringList ALPN written as scalar "h3" also equals ["h3"] upstream.
+        let mut scalar_alpn = bad_udp.clone();
+        scalar_alpn["streamSettings"]["tlsSettings"]["alpn"] = serde_json::json!("h3");
+        assert!(parse_xray(&scalar_alpn).is_none());
+
+        // Non-google-drive services allow other UDP masks over h3.
+        let mut local_service = bad_udp.clone();
+        local_service["streamSettings"]["xdriveSettings"]["service"] = serde_json::json!("local");
+        assert!(parse_xray(&local_service).is_some());
+
+        for congestion in ["brutal", "force-brutal"] {
+            let mut brutal = vless(serde_json::json!({
+                "method": "xdrive",
+                "security": "tls",
+                "tlsSettings": {"alpn": "h3"},
+                "xdriveSettings": {"service": "local"},
+                "finalmask": {"quicParams": {"congestion": congestion, "brutalUp": "1mbps"}}
+            }));
+            assert!(parse_xray(&brutal).is_none(), "{congestion}");
+            brutal["streamSettings"]["tlsSettings"]["alpn"] = serde_json::json!(["h3", "http/1.1"]);
+            assert!(
+                parse_xray(&brutal).is_some(),
+                "non-h3-only ALPN {congestion}"
+            );
+        }
     }
 }
 
