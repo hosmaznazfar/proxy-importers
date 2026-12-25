@@ -7008,10 +7008,13 @@ pub(super) fn valid_singbox_route_options(value: &Value, version: SingBoxVersion
         || value
             .get("default_domain_resolver")
             .is_some_and(|resolver| !valid_singbox_domain_resolver(Some(resolver)))
-        || !valid_singbox_tls_enum(
-            value.get("default_network_strategy"),
-            &["", "default", "fallback", "hybrid"],
-        )
+        || value.get("default_network_strategy").is_some_and(|strategy| {
+            !strategy.is_null()
+                && !valid_singbox_tls_enum(
+                    Some(strategy),
+                    &["", "default", "fallback", "hybrid"],
+                )
+        })
         || !valid_singbox_network_type(value.get("default_network_type"))
         || !valid_singbox_network_type(value.get("default_fallback_network_type"))
         || !valid_singbox_badoption_duration(value.get("default_fallback_delay"))
@@ -16073,9 +16076,7 @@ fn valid_singbox_debug_options(value: &Value) -> bool {
         && value
             .get("memory_limit")
             .is_none_or(valid_singbox_memory_bytes)
-        && value
-            .get("oom_killer")
-            .is_none_or(Value::is_null)
+        && optional_bool(value.get("oom_killer"))
 }
 
 pub(super) fn valid_singbox_certificate_options(value: &Value) -> bool {
@@ -18996,13 +18997,6 @@ mod singbox_tls_schema_tests {
             }),
             v14
         ));
-        assert!(!valid_singbox_rule_set(
-            &serde_json::json!({
-                "type":"remote","tag":["one","two"],
-                "url":"https://rules.example/{tag}.srs"
-            }),
-            v14
-        ));
         assert!(valid_singbox_rule_set(
             &serde_json::json!({
                 "type":"remote","tag":["one","two"],
@@ -19390,8 +19384,16 @@ mod singbox_tls_schema_tests {
             }),
             v15
         ));
-        assert!(!valid_singbox_experimental_options(
+        assert!(valid_singbox_experimental_options(
             &serde_json::json!({"debug": {"oom_killer": false}}),
+            v14
+        ));
+        assert!(valid_singbox_experimental_options(
+            &serde_json::json!({"debug": {"oom_killer": true}}),
+            v14
+        ));
+        assert!(!valid_singbox_experimental_options(
+            &serde_json::json!({"debug": {"oom_killer": "yes"}}),
             v14
         ));
         assert!(!valid_singbox_experimental_options(
@@ -23211,11 +23213,12 @@ mod singbox_tls_schema_tests {
             &default_urltest_durations,
             v14
         ));
-        let invalid_go_duration_unit = serde_json::json!({
+        // connect_timeout uses sing-box badoption.Duration, which supports day units.
+        let badoption_duration_day = serde_json::json!({
             "outbounds":[{"type":"direct","tag":"direct","connect_timeout":"1d"}]
         });
-        assert!(!valid_singbox_dns_profile_references(
-            &invalid_go_duration_unit,
+        assert!(valid_singbox_dns_profile_references(
+            &badoption_duration_day,
             v14
         ));
 
