@@ -147,3 +147,12 @@ Regression tests cover the alias leak, special-purpose/non-node outbound rejecti
 VMess `experiments` is retained as `xrayVmessExperiments` to avoid treating this Xray-specific account field as a generic runtime option.
 
 **Local-test correction (2026-12-25):** the Xray-only test run revealed un-gated Sing-box tests and a Hysteria v2 regression introduced during XR-1 refactoring. Sing-box-only tests are now gated by `sing-box-core`, Hysteria v2 parsing is restored (auth remains optional), and legacy mux assertions now use `xrayLegacyMux`. The Xray-only dependency graph also makes `url` optional under the Sing-box feature. The maintainer must rerun the focused and workspace checks; no pass is claimed yet.
+
+
+## XR-1 closure and XR-2 transport update — 2026-12-25
+
+XR-1 is now maintainer-verified: the maintainer reported the Xray-only feature tests, all-features structured tests, embedded NapsternetV tests, workspace tests, formatting and warning-denied Clippy passed after the follow-up fixes.
+
+The first XR-2 increment is committed and awaits maintainer verification. It adds case-insensitive transport normalization, the full registered method alias set, `splithttpSettings` alias handling, selected settings-object checks, MASQUE/XDrive transport pairing, Hysteria/MASQUE TLS requirements, REALITY transport restrictions, and XDrive VLESS encryption/Flow/TestPre checks. MASQUE/XDrive settings are preserved under source-specific keys; deep nested schemas remain XR-5. The previous XR-0 statement that these transport methods/settings were wholly missing is superseded by this checkpoint.
+
+**Mux source correction:** the exact v26.11.9 outbound builder does consume `MuxSettings` and calls `MuxConfig.Build()`; the earlier statement that outbound mux is ignored was incorrect. The importer currently preserves mux source-specifically and checks integer widths, but exact enum/defaulting and XDrive mux constraints remain XR-6.
