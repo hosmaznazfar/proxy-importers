@@ -3580,9 +3580,9 @@ mod tests {
         );
 
         for invalid in [
-            r#"{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"bad.invalid","port":443,"users":[{"id":"fixture"}]}]},"streamSettings":{"sockopt":null}}]}"#,
-            r#"{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"bad.invalid","port":443,"users":[{"id":"fixture"}]}]},"streamSettings":{"sockopt":[]}}]}"#,
-            r#"{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"bad.invalid","port":443,"users":[{"id":"fixture"}]}]},"streamSettings":{"sockopt":"mark"}}]}"#,
+            r#"{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"bad.invalid","port":443,"users":[{"id":"fixture","encryption":"none"}]}]},"streamSettings":{"sockopt":null}}]}"#,
+            r#"{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"bad.invalid","port":443,"users":[{"id":"fixture","encryption":"none"}]}]},"streamSettings":{"sockopt":[]}}]}"#,
+            r#"{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"bad.invalid","port":443,"users":[{"id":"fixture","encryption":"none"}]}]},"streamSettings":{"sockopt":"mark"}}]}"#,
         ] {
             assert!(parse_profile(invalid).unwrap().is_empty());
         }
