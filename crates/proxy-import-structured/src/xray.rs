@@ -4604,6 +4604,7 @@ mod finalmask_schema_tests {
 
         let mut legacy_only = base.clone();
         legacy_only["streamSettings"].as_object_mut().unwrap().remove("method");
+        legacy_only["streamSettings"].as_object_mut().unwrap().remove("splithttpSettings");
         legacy_only["streamSettings"]["network"] = serde_json::json!("websocket");
         legacy_only["streamSettings"]["wsSettings"] = serde_json::json!({"path": "/legacy"});
         let parsed = parse_xray(&legacy_only).expect("legacy network remains supported");
