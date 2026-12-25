@@ -16070,9 +16070,7 @@ fn valid_singbox_debug_options(value: &Value) -> bool {
         && value
             .get("memory_limit")
             .is_none_or(valid_singbox_memory_bytes)
-        && value
-            .get("oom_killer")
-            .is_none_or(Value::is_null)
+        && value.get("oom_killer").is_none_or(Value::is_null)
 }
 
 pub(super) fn valid_singbox_certificate_options(value: &Value) -> bool {
