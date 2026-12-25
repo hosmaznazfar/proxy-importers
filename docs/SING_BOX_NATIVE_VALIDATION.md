@@ -57,7 +57,7 @@ Keep stable and prerelease output in separate logs. For every command record the
 
 ## SB-7.2 — Outbound, transport and TLS differential
 
-## Preconditions
+### Preconditions
 
 Use two separate binaries or isolated installations. Before each fixture, record:
 
