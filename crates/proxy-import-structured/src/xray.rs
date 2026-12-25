@@ -1767,6 +1767,11 @@ fn xray_xhttp_room_size_sufficient(table_len: usize, from: i32, to: i32) -> bool
     if base == 1 {
         return (to as u128 - from as u128 + 1) >= REQUIRED;
     }
+    // For any alphabet with at least two symbols, 2^31 already meets the
+    // upstream 2<<30 threshold. Avoid iterating attacker-controlled i32 ranges.
+    if from >= 31 {
+        return true;
+    }
     let mut total = 0u128;
     let mut power = 1u128;
     for exponent in 1..=to {
@@ -1814,7 +1819,7 @@ fn valid_xray_xhttp_settings(settings: &Value) -> bool {
             || bool_fields.iter().any(|key| !optional_bool(object.get(*key)))
             || range_fields.iter().any(|key| {
                 object.get(*key).is_some_and(|value| {
-                    if value.as_str() == Some("") { true } else { xray_i32_range(value).is_some() == false }
+                    if value.as_str() == Some("") { true } else { xray_i32_range(value).is_none() }
                 })
             })
             || object.get("scMaxBufferedPosts").is_some_and(|value| value.as_i64().is_none())
