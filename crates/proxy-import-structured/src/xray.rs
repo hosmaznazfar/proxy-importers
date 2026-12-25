@@ -2267,7 +2267,7 @@ fn valid_xray_shadowsocks_method(method: &str) -> bool {
     )
 }
 
-fn valid_xray_uuid(value: &str) -> bool {
+fn valid_xray_outbound_user_id(value: &str) -> bool {
     let bytes = value.as_bytes();
     if (1..=30).contains(&bytes.len()) {
         // Xray's UUID parser derives a deterministic UUID from short names.
@@ -2799,7 +2799,7 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
         }
     }
     if matches!(p, Protocol::Vless | Protocol::Vmess)
-        && identity.is_none_or(|identity| !valid_xray_uuid(identity))
+        && identity.is_none_or(|identity| !valid_xray_outbound_user_id(identity))
     {
         return None;
     }
@@ -3236,12 +3236,12 @@ mod finalmask_schema_tests {
 
     #[test]
     fn xray_user_ids_follow_the_pinned_uuid_parser() {
-        assert!(valid_xray_uuid("synthetic"));
-        assert!(valid_xray_uuid("00000000-0000-4000-8000-000000000001"));
-        assert!(valid_xray_uuid("00000000000040008000000000000001"));
-        assert!(!valid_xray_uuid(""));
-        assert!(!valid_xray_uuid("x".repeat(31).as_str()));
-        assert!(!valid_xray_uuid("00000000-0000-4000-8000-00000000000z"));
+        assert!(valid_xray_outbound_user_id("synthetic"));
+        assert!(valid_xray_outbound_user_id("00000000-0000-4000-8000-000000000001"));
+        assert!(valid_xray_outbound_user_id("00000000000040008000000000000001"));
+        assert!(!valid_xray_outbound_user_id(""));
+        assert!(!valid_xray_outbound_user_id("x".repeat(31).as_str()));
+        assert!(!valid_xray_outbound_user_id("00000000-0000-4000-8000-00000000000z"));
 
         let source = serde_json::json!({
             "protocol": "vless",
