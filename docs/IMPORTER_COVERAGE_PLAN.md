@@ -63,7 +63,7 @@ These are retained from the current format status and prior implementation notes
 
 1. **Mihomo v1.19.34** — importer implementation and maintainer-reported Rust validation are complete; M17 native differential validation remains explicitly pending and does not block starting the next importer phase. Do not mark Mihomo fully closed until the pinned native positive/negative fixtures pass.
 2. **sing-box 1.14.11 + 1.15.0-beta.5 — COMPLETE (2026-12-25)** — SB-1 through SB-6 Rust schema/profile coverage is complete for the pinned stable and prerelease tracks. SB-7 exact-binary native validation remains a separate acceptance gate; beta.5 remains prerelease, not stable or LTS.
-3. **Xray v26.11.9 — XR-0 and XR-1 complete; XR-2 implementation underway (2026-12-25)** — XR-1 registry/protocol implementation and maintainer verification are complete; the first XR-2 transport-registry increment is committed and awaits maintainer-local verification.
+3. **Xray v26.11.9 — XR-0 and XR-1 complete; XR-2 in progress (2026-12-25)** — XR-1 registry/protocol implementation and maintainer verification are complete; the XR-2 transport-registry increment (XR-2.1 and initial XR-2.2 compatibility checks) is maintainer-verified on commit `abc0d952`. XR-2.3–XR-2.5 field-by-field schema reconciliation and closure remain open.
 4. **Cross-core structured regression** — compare equivalent profiles, field preservation, version gates and adapter outcomes for the three core importers.
 5. **OpenVPN, WireGuard and AmneziaWG** — complete their dedicated format/version coverage.
 6. **Mobile formats** — resume only after the three core importers and the preceding VPN-format stage are complete.
@@ -3966,7 +3966,7 @@ The exact-tag outbound registry and builder source review is recorded in `UPSTRE
 
 ### XR-2 implementation checkpoint — transport registry and method compatibility (2026-12-25)
 
-**Status:** first transport-registry increment committed; maintainer-local verification pending. This is not XR-2 closure.
+**Status:** first transport-registry increment maintainer-verified on commit `abc0d952` (2026-12-25); XR-2.1 complete and initial XR-2.2 checks passing. This is not XR-2 closure.
 
 Pinned source reviewed:
 - `infra/conf/transport_internet.go`: `TransportProtocol.Build`, `StreamConfig`, transport settings construction, TLS/REALITY constraints, and the XDrive/MASQUE outbound restrictions.
@@ -3985,8 +3985,8 @@ Committed in this increment:
 - Add alias, wrong-settings, removed-method, MASQUE/TLS, XDrive/VLESS and XDrive account-constraint regressions; update the Hysteria transport fixture to include TLS as required by the pinned transport compatibility documentation.
 
 **XR-2 checklist:**
-1. **XR-2.1 registry and alias normalization:** implemented; maintainer verification pending.
-2. **XR-2.2 selected settings object and method/security compatibility:** implemented for the current transport set; mux-dependent XDrive behavior remains XR-6.
+1. **XR-2.1 registry and alias normalization:** implemented and maintainer-verified on `abc0d952` (2026-12-25).
+2. **XR-2.2 selected settings object and method/security compatibility:** implemented for the current transport set and covered by the maintainer-verified `abc0d952` test run; cross-field/schema edge cases remain part of XR-2.3–XR-2.5 and mux-dependent XDrive behavior remains XR-6.
 3. **XR-2.3 RAW/TCP, WS, gRPC, HTTPUpgrade and mKCP field-by-field audit:** existing subsets remain under differential review; complete remaining type/range/unknown-field regressions before closure.
 4. **XR-2.4 Hysteria, MASQUE and XDrive transport envelopes:** basic method/transport pairing and preservation implemented; detailed nested MASQUE/XDrive validation remains XR-5.
 5. **XR-2.5 differential, diagnostics and maintainer verification:** pending; audit the complete transport matrix and changed code, then run focused Xray tests, feature builds, formatting, workspace tests and warning-denied Clippy.
@@ -4002,4 +4002,5 @@ The parser preserves MASQUE/XDrive transport objects only under Xray-specific op
 - Existing parser selection remains deliberately strict: one active transport-settings object is selected by the effective method; duplicate RAW/TCP or XHTTP/SplitHTTP settings aliases and unrelated transport settings are rejected rather than silently ignored.
 - MASQUE transport remains MASQUE-outbound-only; XDrive remains VLESS-only. REALITY remains restricted to RAW, XHTTP, and gRPC. Hysteria transport requires TLS.
 - XR-2 maintainer feedback and fix (2026-12-25): the maintainer's Rust 1.100.1 run on `7bd913bc` failed three Xray regressions in structured suites (174 passed / 3 failed on all-features) while other workspace suites and warning-denied Clippy passed. Two negative fixtures still assumed old alias-equality rejection after `method` precedence landed; they now assert method-override acceptance plus rejection of non-selected settings objects. Also fixed `98d98d3f` making `streamSettings` mandatory for MASQUE outbounds: `parse_xray` now passes `Option<&Value>` stream settings through so omitted `streamSettings` imports cleanly. Agent-run checks on Rust 1.100.1 passed Xray-only (49), structured all-features (177), workspace all-target/all-feature tests, `cargo fmt --all -- --check` (including prior XR-2 formatting drift), warning-denied Clippy, and isolated `sing-box-1-14`/`sing-box-1-15` checks.
-- XR-2 is still open; maintainer-local rerun on the updated commit is required for verification. Remaining work includes field-by-field settings schema reconciliation, cross-transport compatibility and unknown-field fixtures. MASQUE/XDrive nested schema completion remains XR-5. Native acceptance remains XR-7.
+- Maintainer-local verification (2026-12-25): the maintainer reran the full check set on `abc0d952` (Xray-only tests, structured all-features tests, workspace all-target/all-feature tests, `cargo fmt --all -- --check`, and warning-denied Clippy) and reported all passed. XR-2.1 and the current transport-registry increment are therefore maintainer-verified.
+- XR-2 remains open pending XR-2.3–XR-2.5: field-by-field settings schema reconciliation (RAW/TCP, WS, gRPC, HTTPUpgrade, mKCP), cross-transport compatibility/unknown-field fixtures, transport-matrix differential and diagnostics review, and final XR-2 maintainer verification. MASQUE/XDrive nested schema completion remains XR-5; XDrive mux prerequisites remain XR-6; native acceptance remains XR-7.
