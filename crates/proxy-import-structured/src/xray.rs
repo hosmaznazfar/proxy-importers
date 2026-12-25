@@ -5519,6 +5519,7 @@ mod xr55_xdrive_schema_tests {
     fn xdrive(settings: Value) -> Value {
         serde_json::json!({
             "protocol": "vless",
+            "mux": {"enabled": true},
             "settings": {"vnext": [{
                 "address": "xdrive.fixture.invalid",
                 "port": 443,
@@ -5534,6 +5535,83 @@ mod xr55_xdrive_schema_tests {
                 "xdriveSettings": settings
             }
         })
+    }
+
+    #[test]
+    fn xdrive_outbound_mux_prerequisites_and_reverse_exception_match_upstream() {
+        let base = xdrive(serde_json::json!({"service": "local"}));
+        assert!(parse_xray(&base).is_some());
+
+        let mut missing_mux = base.clone();
+        missing_mux.as_object_mut().unwrap().remove("mux");
+        assert!(parse_xray(&missing_mux).is_none());
+
+        for mux in [
+            serde_json::json!({"enabled": false}),
+            serde_json::json!({"enabled": true, "concurrency": -1}),
+            serde_json::json!({"enabled": true, "xudpConcurrency": -1}),
+            serde_json::json!({"enabled": true, "xudpProxyUDP443": "skip"}),
+        ] {
+            let mut invalid = base.clone();
+            invalid["mux"] = mux;
+            assert!(parse_xray(&invalid).is_none());
+        }
+
+        for policy in ["reject", "allow"] {
+            let mut valid = base.clone();
+            valid["mux"]["xudpProxyUDP443"] = serde_json::json!(policy);
+            assert!(parse_xray(&valid).is_some());
+        }
+
+        let reverse = serde_json::json!({
+            "protocol": "vless",
+            "settings": {
+                "address": "xdrive-reverse.fixture.invalid",
+                "port": 443,
+                "id": "00000000-0000-4000-8000-000000000001",
+                "encryption": "mlkem768x25519plus.native.1rtt.synthetic",
+                "reverse": {"tag": "reverse-tag"}
+            },
+            "streamSettings": {
+                "method": "xdrive",
+                "security": "tls",
+                "tlsSettings": {},
+                "xdriveSettings": {"service": "local"}
+            }
+        });
+        assert!(parse_xray(&reverse).is_some());
+
+        let mut reverse_with_mux = reverse.clone();
+        reverse_with_mux["mux"] = serde_json::json!({"enabled": false});
+        assert!(parse_xray(&reverse_with_mux).is_some());
+    }
+
+    #[test]
+    fn xdrive_rejects_nonzero_testpre_for_flattened_and_nested_accounts() {
+        let mut nested = xdrive(serde_json::json!({"service": "local"}));
+        nested["settings"]["vnext"][0]["users"][0]["testpre"] = serde_json::json!(1);
+        assert!(parse_xray(&nested).is_none());
+
+        let mut flattened = serde_json::json!({
+            "protocol": "vless",
+            "mux": {"enabled": true},
+            "settings": {
+                "address": "xdrive-flat.fixture.invalid",
+                "port": 443,
+                "id": "00000000-0000-4000-8000-000000000001",
+                "encryption": "mlkem768x25519plus.native.1rtt.synthetic",
+                "testpre": 1
+            },
+            "streamSettings": {
+                "method": "xdrive",
+                "security": "tls",
+                "tlsSettings": {},
+                "xdriveSettings": {"service": "local"}
+            }
+        });
+        assert!(parse_xray(&flattened).is_none());
+        flattened["settings"]["testpre"] = serde_json::json!(0);
+        assert!(parse_xray(&flattened).is_some());
     }
 
     fn valid_s3() -> Value {
