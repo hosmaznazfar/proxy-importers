@@ -18,7 +18,7 @@ sing-box = ["sing-box-core", "sing-box-1-14"]
 sing-box-core = ["dep:url"]
 sing-box-1-14 = ["sing-box-core"]
 sing-box-1-15 = ["sing-box-core"]
-xray = []
+xray = ["dep:url"]
 sip008 = []
 
 [dependencies]
