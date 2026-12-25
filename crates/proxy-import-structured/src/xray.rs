@@ -636,11 +636,13 @@ fn valid_xray_custom_item(value: &Value, tcp: bool) -> bool {
             0
         };
     count <= 1
-        && (value
+        && value
             .get("type")
             .and_then(Value::as_str)
-            .is_none_or(str::is_empty)
-            || value.get("packet").is_some())
+            .is_none_or(|kind| {
+                matches!(kind.to_ascii_lowercase().as_str(), "" | "array")
+                    || value.get("packet").is_some()
+            })
         && value.get("packet").is_none_or(|packet| {
             valid_xray_packet_bytes(
                 Some(packet),
@@ -1205,11 +1207,13 @@ fn valid_xray_finalmask_settings(kind: &str, settings: &Value, tcp: bool) -> boo
                             .get("rand")
                             .and_then(xray_i32_range)
                             .is_some_and(|(_, b)| b > 0))
-                    && (item
+                    && item
                         .get("type")
                         .and_then(Value::as_str)
-                        .is_none_or(str::is_empty)
-                        || item.get("packet").is_some())
+                        .is_none_or(|kind| {
+                            matches!(kind.to_ascii_lowercase().as_str(), "" | "array")
+                                || item.get("packet").is_some()
+                        })
                     && (item.get("type").and_then(Value::as_str).is_none_or(|kind| {
                         !kind.eq_ignore_ascii_case("exp") || item.get("packet").is_some()
                     }))
@@ -6843,6 +6847,26 @@ mod xr45_finalmask_optional_transform_and_port_tests {
             }),
             false
         ));
+        assert!(valid_xray_custom_item(
+            &serde_json::json!({"type": "array"}),
+            false
+        ));
+        assert!(!valid_xray_custom_item(
+            &serde_json::json!({"type": "str"}),
+            false
+        ));
+        assert!(valid_xray_finalmask(&serde_json::json!({
+            "udp": [{
+                "type": "noise",
+                "settings": {"noise": [{"type": "array"}]}
+            }]
+        })));
+        assert!(!valid_xray_finalmask(&serde_json::json!({
+            "udp": [{
+                "type": "noise",
+                "settings": {"noise": [{"type": "str"}]}
+            }]
+        })));
     }
 
     #[test]
