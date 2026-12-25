@@ -225,17 +225,10 @@ fn valid_xray_xdns_domain(
     label_limit: Option<&Value>,
     edns0: Option<&Value>,
 ) -> bool {
+    // Xray's Punycode IDNA profile does not enforce DNS label-length rules;
+    // NewDomain separately rejects consecutive dots and checks total name length.
     if domain.contains("..")
-        || domain.ends_with('.')
-        || domain.chars().any(char::is_whitespace)
         || (!domain.is_empty() && idna::domain_to_ascii(domain).is_err())
-    {
-        return false;
-    }
-    if !domain.is_empty()
-        && domain
-            .split('.')
-            .any(|label| label.is_empty() || label.len() > 63)
     {
         return false;
     }
@@ -248,13 +241,9 @@ fn valid_xray_xdns_domain(
     let len_limit = if len_limit == 0 { 255 } else { len_limit };
     let label_limit = if label_limit == 0 { 63 } else { label_limit };
 
-    // dnsmessage.Name.Length replaces the input's inter-label dots with
-    // one length octet per label and appends the root octet: len(domain) + 2.
-    let name_length = if domain.is_empty() {
-        1
-    } else {
-        domain.len() as i64 + 2
-    };
+    // dnsmessage.NewName receives domain + "." and stores that raw string;
+    // its Name.Length is therefore len(domain) + 1.
+    let name_length = domain.len() as i64 + 1;
     let available = len_limit - name_length - 1;
     if available < 0 {
         return false;
@@ -6709,20 +6698,20 @@ mod xr44_finalmask_xdns_realm_tests {
         assert!(valid_xray_xdns_domain("127.1", None, None, None));
         assert!(valid_xray_xdns_domain("1.2.3.999", None, None, None));
         assert!(valid_xray_xdns_domain("", None, None, None));
-        assert!(!valid_xray_xdns_domain(
+        assert!(valid_xray_xdns_domain(
             "example.com.",
+            None,
+            None,
+            None
+        ));
+        assert!(valid_xray_xdns_domain(
+            "a".repeat(64).as_str(),
             None,
             None,
             None
         ));
         assert!(!valid_xray_xdns_domain(
             "bad..example",
-            None,
-            None,
-            None
-        ));
-        assert!(!valid_xray_xdns_domain(
-            "a".repeat(64).as_str(),
             None,
             None,
             None
