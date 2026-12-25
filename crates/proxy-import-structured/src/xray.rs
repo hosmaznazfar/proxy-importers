@@ -9932,6 +9932,91 @@ mod xr6_dialer_proxy_graph_tests {
     }
 
     #[test]
+    fn xray_profile_graph_defers_malformed_stream_schemas_to_each_outbound() {
+        let make_outbound = |stream: Value| {
+            serde_json::json!({
+                "protocol": "vless",
+                "tag": "node",
+                "settings": {
+                    "vnext": [{
+                        "address": "graph-schema.fixture.invalid",
+                        "port": 443,
+                        "users": [{
+                            "id": "00000000-0000-4000-8000-000000000001",
+                            "encryption": "none"
+                        }]
+                    }]
+                },
+                "streamSettings": stream
+            })
+        };
+        let invalid_streams = [
+            serde_json::json!(7),
+            serde_json::json!([]),
+            serde_json::json!({"sockopt": 7}),
+            serde_json::json!({"sockopt": {"dialerProxy": 7}}),
+            serde_json::json!({"security": "tls", "tlsSettings": 7}),
+        ];
+        for stream in invalid_streams {
+            let outbound = make_outbound(stream);
+            let root = profile(serde_json::json!([outbound.clone()]));
+            assert!(validate_xray_profile_dialer_proxy_graph(&root));
+            assert!(
+                parse_xray(&outbound).is_none(),
+                "schema-invalid stream should be skipped by its outbound parser"
+            );
+        }
+    }
+
+    #[test]
+    fn xray_profile_graph_uses_outer_download_when_splithttp_extra_is_null() {
+        let nested = profile(serde_json::json!([
+            {
+                "protocol": "vless",
+                "tag": "outer",
+                "settings": {
+                    "vnext": [{
+                        "address": "extra-null.fixture.invalid",
+                        "port": 443,
+                        "users": [{
+                            "id": "00000000-0000-4000-8000-000000000001",
+                            "encryption": "none"
+                        }]
+                    }]
+                },
+                "streamSettings": {
+                    "method": "xhttp",
+                    "xhttpSettings": {
+                        "downloadSettings": {
+                            "method": "raw",
+                            "sockopt": {"dialerProxy": "base"}
+                        },
+                        "extra": null
+                    }
+                }
+            },
+            tagged_outbound("base", None)
+        ]));
+        assert!(validate_xray_profile_dialer_proxy_graph(&nested));
+
+        let missing = profile(serde_json::json!([{
+            "protocol": "vless",
+            "tag": "outer",
+            "streamSettings": {
+                "method": "xhttp",
+                "xhttpSettings": {
+                    "downloadSettings": {
+                        "method": "raw",
+                        "sockopt": {"dialerProxy": "missing"}
+                    },
+                    "extra": null
+                }
+            }
+        }]));
+        assert!(!validate_xray_profile_dialer_proxy_graph(&missing));
+    }
+
+    #[test]
     fn xray_profile_dialer_proxy_resolves_forward_and_backward_references() {
         let forward = profile(serde_json::json!([
             tagged_outbound("first", Some("second")),
