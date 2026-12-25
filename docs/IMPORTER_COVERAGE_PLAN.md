@@ -3868,3 +3868,7 @@ Corrections are committed in `eb62defbac59367e26388281b347da3aa0c6da4b` and `7e4
 ### SB-6.5/SB-6.6 follow-up nullable-field correction (2026-12-25)
 
 A second maintainer run isolated three remaining failures. Upstream `v1.14.11` and `v1.15.0-beta.5` both declare `DebugOptions.PanicOnFault` and `OOMKiller` as `*bool`, and `RuleSet.RemoteOptions.InitialPath` as a string that accepts JSON null through Go unmarshalling. The validator now accepts null for the two nullable debug booleans and nullable `initial_path`. The experimental archive fixture also now declares the `direct` outbound referenced by its `external_ui_download_detour`; reference closure correctly rejects a dangling detour. Commits: `f7062c8dd741ac5812cd63c828e7cd4e11dd83ce`, `77200177de6ef8cbf1248f5481efe43ec51f9d0d`. SB-6.5/SB-6.6 verification remains pending another maintainer test run.
+
+### SB-6.5/SB-6.6 follow-up HTTP-client version gate (2026-12-25)
+
+The next maintainer feature-matrix run isolated one remaining RuleSet regression: HTTP-client `version: 3` (HTTP/3/QUIC) was accepted by the stable v1.14 validator. The validator now rejects version 3 on v1.14 and retains it on the v1.15 beta track. Code commits: `3c62d414a40254f3ae6cb852f6cdfaa33375f03d`, `95720e2f2e8570634de88323b26de46a9ba241c9`. Maintainer verification remains pending; do not close SB-6.5/SB-6.6 until all feature, workspace, formatting and Clippy checks pass.
