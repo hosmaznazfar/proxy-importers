@@ -1486,10 +1486,10 @@ fn parse_xray_stream_settings(
     {
         return None;
     }
-    if network == "masque" && p != Protocol::Masque {
+    if network == "masque" && protocol != Protocol::Masque {
         return None;
     }
-    if network == "xdrive" && p != Protocol::Vless {
+    if network == "xdrive" && protocol != Protocol::Vless {
         return None;
     }
     if network != "hysteria" && object.contains_key("hysteriaSettings") {
