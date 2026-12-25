@@ -2230,6 +2230,8 @@ fn parse_xray_stream_settings_inner(
     {
         return None;
     }
+    // MASQUE/XDrive outbound protocol pairings are checked by
+    // OutboundDetourConfig.Build, not by nested StreamConfig.Build.
     if !nested && network == "masque" && protocol != Protocol::Masque {
         return None;
     }
