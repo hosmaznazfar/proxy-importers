@@ -39,6 +39,33 @@ fn valid_xray_sockopt(value: &Value) -> bool {
     let Some(object) = value.as_object() else {
         return false;
     };
+    if !has_only_keys(
+        value,
+        &[
+            "mark",
+            "tcpFastOpen",
+            "tproxy",
+            "acceptProxyProtocol",
+            "domainStrategy",
+            "dialerProxy",
+            "tcpKeepAliveInterval",
+            "tcpKeepAliveIdle",
+            "tcpCongestion",
+            "tcpWindowClamp",
+            "tcpMaxSeg",
+            "penetrate",
+            "tcpUserTimeout",
+            "v6only",
+            "interface",
+            "tcpMptcp",
+            "customSockopt",
+            "addressPortStrategy",
+            "happyEyeballs",
+            "trustedXForwardedFor",
+        ],
+    ) {
+        return false;
+    }
     let optional_i32 = |key: &str| {
         object.get(key).is_none_or(|value| {
             value
@@ -9384,6 +9411,12 @@ mod xr6_dialer_proxy_graph_tests {
         })));
         assert!(!valid_xray_sockopt(&serde_json::json!({
             "customSockopt": [null]
+        })));
+        assert!(!valid_xray_sockopt(&serde_json::json!({
+            "receiveOriginalDestAddress": true
+        })));
+        assert!(!valid_xray_sockopt(&serde_json::json!({
+            "unknownSocketOption": true
         })));
     }
 
