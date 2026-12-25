@@ -1963,8 +1963,7 @@ fn xray_ip_prefix_family(value: &str) -> Option<bool> {
 fn xray_url_has_userinfo(value: &str) -> bool {
     value
         .split_once("://")
-        .map(|(_, rest)| rest)
-        .unwrap_or("")
+        .map_or("", |(_, rest)| rest)
         .split(['/', '?', '#'])
         .next()
         .is_some_and(|authority| authority.contains('@'))
@@ -2004,9 +2003,16 @@ fn valid_xray_masque_settings(settings: &Value) -> bool {
     let has_basic_auth = !user.is_empty() || !pass.is_empty();
     if has_basic_auth && user.contains(':') { return false; }
     if let Some(headers) = object.get("headers").filter(|value| !value.is_null()) {
-        for (name, value) in headers.as_object().unwrap() {
-            let Some(value) = value.as_str().or_else(|| value.is_null().then_some("")) else { return false; };
-            if !xray_header_name_valid(name) || !xray_header_value_valid(value) { return false; }
+        let Some(headers) = headers.as_object() else {
+            return false;
+        };
+        for (name, value) in headers {
+            let Some(value) = value.as_str().or_else(|| value.is_null().then_some("")) else {
+                return false;
+            };
+            if !xray_header_name_valid(name) || !xray_header_value_valid(value) {
+                return false;
+            }
             match name.to_ascii_lowercase().as_str() {
                 "host" | "capsule-protocol" => return false,
                 "authorization" if has_basic_auth => return false,
@@ -2022,11 +2028,21 @@ fn valid_xray_masque_settings(settings: &Value) -> bool {
         let private_key = warp.get("privateKey").and_then(Value::as_str).unwrap_or("");
         let public_key = warp.get("publicKey").and_then(Value::as_str).unwrap_or("");
         if !xray_warp_private_key_valid(private_key) || !xray_warp_public_key_valid(public_key) { return false; }
+        let Some(addresses) = warp.get("address").and_then(Value::as_array) else {
+            return false;
+        };
         let mut ipv4 = false;
         let mut ipv6 = false;
-        for address in warp.get("address").and_then(Value::as_array).unwrap() {
-            let Some(is_v4) = xray_ip_prefix_family(address.as_str().unwrap()) else { return false; };
-            if is_v4 && ipv4 || !is_v4 && ipv6 { return false; }
+        for address in addresses {
+            let Some(address) = address.as_str() else {
+                return false;
+            };
+            let Some(is_v4) = xray_ip_prefix_family(address) else {
+                return false;
+            };
+            if is_v4 && ipv4 || !is_v4 && ipv6 {
+                return false;
+            }
             ipv4 |= is_v4;
             ipv6 |= !is_v4;
         }
