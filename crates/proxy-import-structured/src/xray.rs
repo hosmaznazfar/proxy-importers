@@ -2251,6 +2251,13 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
     }
     let mux = v.get("mux").filter(|value| !value.is_null());
     if let Some(mux) = mux {
+        let valid_i16 = |value: Option<&Value>| {
+            value.is_none_or(|value| {
+                value
+                    .as_i64()
+                    .is_some_and(|number| i16::try_from(number).is_ok())
+            })
+        };
         if !has_only_keys(
             mux,
             &[
@@ -2260,21 +2267,33 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
                 "xudpProxyUDP443",
             ],
         ) || !optional_bool(mux.get("enabled"))
-            || !optional_number(mux.get("concurrency"))
-            || !optional_number(mux.get("xudpConcurrency"))
+            || !valid_i16(mux.get("concurrency"))
+            || !valid_i16(mux.get("xudpConcurrency"))
             || !optional_string(mux.get("xudpProxyUDP443"))
         {
             return None;
         }
+        // Xray v26.11.9's legacy MuxConfig accepts reject, allow, and skip.
         if mux
             .get("xudpProxyUDP443")
             .and_then(Value::as_str)
-            .is_some_and(|value| !value.is_empty() && !matches!(value, "reject" | "allow"))
+            .is_some_and(|value| {
+                !value.is_empty() && !matches!(value, "reject" | "allow" | "skip")
+            })
         {
             return None;
         }
     }
-    let p = proto(v.get("protocol")?.as_str()?)?;
+    // Keep the shared protocol mapper's aliases out of the Xray-specific
+    // registry. Xray registers only these client outbound identifiers.
+    let protocol = v.get("protocol")?.as_str()?.to_ascii_lowercase();
+    if !matches!(
+        protocol.as_str(),
+        "vless" | "vmess" | "trojan" | "shadowsocks" | "socks" | "http" | "hysteria" | "masque"
+    ) {
+        return None;
+    }
+    let p = proto(&protocol)?;
     if matches!(
         p,
         Protocol::Tuic
@@ -2937,6 +2956,74 @@ mod finalmask_schema_tests {
             }
         });
         assert!(parse_xray(&invalid_masque).is_none());
+    }
+
+    #[test]
+    fn xray_outbound_registry_rejects_shared_mapper_aliases() {
+        for protocol in ["hysteria2", "hy2", "socks5"] {
+            let source = match protocol {
+                "hysteria2" | "hy2" => serde_json::json!({
+                    "protocol": protocol,
+                    "settings": {
+                        "address": "alias.fixture.invalid",
+                        "port": 443,
+                        "password": "synthetic-password"
+                    }
+                }),
+                "socks5" => serde_json::json!({
+                    "protocol": protocol,
+                    "settings": {
+                        "servers": [{
+                            "address": "alias.fixture.invalid",
+                            "port": 1080
+                        }]
+                    }
+                }),
+                _ => unreachable!(),
+            };
+            assert!(
+                parse_xray(&source).is_none(),
+                "Xray must reject non-registry protocol alias {protocol}"
+            );
+        }
+    }
+
+    #[test]
+    fn xray_legacy_mux_matches_v26_11_9_field_ranges_and_enum() {
+        let base = serde_json::json!({
+            "protocol": "vless",
+            "settings": {
+                "vnext": [{
+                    "address": "mux.fixture.invalid",
+                    "port": 443,
+                    "users": [{
+                        "id": "00000000-0000-4000-8000-000000000001",
+                        "encryption": "none"
+                    }]
+                }]
+            }
+        });
+        for value in [-32768_i64, 32767_i64] {
+            let mut source = base.clone();
+            source["mux"] = serde_json::json!({
+                "concurrency": value,
+                "xudpConcurrency": value,
+                "xudpProxyUDP443": "skip"
+            });
+            assert!(parse_xray(&source).is_some());
+        }
+        for value in [-32769_i64, 32768_i64] {
+            let mut source = base.clone();
+            source["mux"] = serde_json::json!({"concurrency": value});
+            assert!(parse_xray(&source).is_none());
+        }
+        let mut fractional = base.clone();
+        fractional["mux"] = serde_json::json!({"xudpConcurrency": 1.5});
+        assert!(parse_xray(&fractional).is_none());
+
+        let mut unknown_policy = base;
+        unknown_policy["mux"] = serde_json::json!({"xudpProxyUDP443": "passthrough"});
+        assert!(parse_xray(&unknown_policy).is_none());
     }
 
     #[test]
