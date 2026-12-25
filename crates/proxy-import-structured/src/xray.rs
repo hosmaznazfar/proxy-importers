@@ -2245,6 +2245,10 @@ fn valid_xray_shadowsocks_method(method: &str) -> bool {
     )
 }
 
+fn valid_xray_optional_unsigned(value: Option<&Value>, maximum: u64) -> bool {
+    value.is_none_or(|value| value.as_u64().is_some_and(|number| number <= maximum))
+}
+
 pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
     if !has_only_keys(v, &["protocol", "tag", "settings", "streamSettings", "mux"]) {
         return None;
@@ -2340,120 +2344,142 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
         return Some(node(p, server, port, name, None, None, entries));
     }
     let flattened = settings.get("address").is_some();
-    if p == Protocol::Hysteria {
-        if !flattened
-            || !has_only_keys(settings, &["version", "address", "port"])
-            || settings.get("version").and_then(Value::as_u64) != Some(2)
-        {
-            return None;
-        }
-    } else if settings.get("version").is_some() {
-        return None;
-    }
-    if !has_only_keys(
-        settings,
-        &[
+    let (root_keys, nested_key, server_keys) = match p {
+        Protocol::Vless => (
+            &[
+                "address", "port", "id", "flow", "encryption", "level", "email",
+            ][..],
             "vnext",
+            &["address", "port", "users"][..],
+        ),
+        Protocol::Vmess => (
+            &[
+                "address",
+                "port",
+                "id",
+                "security",
+                "experiments",
+                "alterId",
+                "level",
+                "email",
+            ][..],
+            "vnext",
+            &["address", "port", "users"][..],
+        ),
+        Protocol::Trojan => (
+            &["address", "port", "password", "flow", "level", "email"][..],
             "servers",
-            "address",
-            "port",
-            "version",
-            "users",
-            "id",
-            "flow",
-            "encryption",
-            "alterId",
-            "security",
-            "method",
-            "password",
-            "user",
-            "pass",
-            "level",
-            "email",
-            "ota",
-            "isKeyFile",
-            "headers",
-        ],
-    ) {
+            &["address", "port", "password", "flow", "level", "email"][..],
+        ),
+        Protocol::Shadowsocks => (
+            &[
+                "address",
+                "port",
+                "method",
+                "password",
+                "level",
+                "email",
+                "ota",
+                "isKeyFile",
+            ][..],
+            "servers",
+            &[
+                "address",
+                "port",
+                "method",
+                "password",
+                "level",
+                "email",
+            ][..],
+        ),
+        Protocol::Socks => (
+            &["address", "port", "user", "pass", "level", "email"][..],
+            "servers",
+            &["address", "port", "users"][..],
+        ),
+        Protocol::Http => (
+            &[
+                "address", "port", "user", "pass", "level", "email", "headers",
+            ][..],
+            "servers",
+            &["address", "port", "users"][..],
+        ),
+        _ => return None,
+    };
+    if !has_only_keys(settings, if flattened { root_keys } else { &[nested_key] }) {
         return None;
     }
-    if settings.get("headers").is_some() && p != Protocol::Http {
-        return None;
-    }
-    if settings.get("headers").is_some_and(|headers| {
-        headers
-            .as_object()
-            .is_none_or(|headers| !headers.values().all(Value::is_string))
-    }) {
-        return None;
-    }
-    let vnext = settings.get("vnext").and_then(Value::as_array);
-    let servers = settings.get("servers").and_then(Value::as_array);
-    if flattened && (vnext.is_some() || servers.is_some())
-        || vnext.is_some() && servers.is_some()
-        || vnext.is_some_and(|items| items.len() != 1)
-        || servers.is_some_and(|items| items.len() != 1)
+    if p == Protocol::Http
+        && settings.get("headers").is_some_and(|headers| {
+            headers
+                .as_object()
+                .is_none_or(|headers| !headers.values().all(Value::is_string))
+        })
     {
         return None;
     }
     let s = if flattened {
         settings
     } else {
-        settings
-            .get("vnext")
-            .and_then(Value::as_array)
-            .and_then(|a| a.first())
-            .or_else(|| {
-                settings
-                    .get("servers")
-                    .and_then(Value::as_array)
-                    .and_then(|a| a.first())
-            })
-            .unwrap_or(settings)
+        let records = settings.get(nested_key)?.as_array()?;
+        if records.len() != 1 {
+            return None;
+        }
+        records.first()?
     };
-    if !has_only_keys(
-        s,
-        &[
-            "address",
-            "port",
-            "version",
-            "users",
-            "id",
-            "flow",
-            "encryption",
-            "alterId",
-            "security",
-            "method",
-            "password",
-            "user",
-            "pass",
-            "level",
-            "email",
-            "ota",
-            "isKeyFile",
-            "headers",
-        ],
-    ) {
+    if !has_only_keys(s, if flattened { root_keys } else { server_keys }) {
         return None;
     }
-    if (!flattened && s.get("headers").is_some())
-        || !optional_bool(s.get("ota"))
-        || !optional_bool(s.get("isKeyFile"))
-        || !optional_string(s.get("id"))
-        || !optional_string(s.get("flow"))
-        || !optional_string(s.get("encryption"))
-        || !optional_number(s.get("alterId"))
-        || !optional_string(s.get("security"))
-        || !optional_string(s.get("method"))
-        || !optional_string(s.get("password"))
-        || !optional_string(s.get("user"))
-        || !optional_string(s.get("pass"))
-        || !optional_string(s.get("email"))
-        || !optional_number(s.get("level"))
-        || s.get("ota").and_then(Value::as_bool) == Some(true)
-        || s.get("isKeyFile").and_then(Value::as_bool) == Some(true)
+    let level_max = if matches!(p, Protocol::Trojan | Protocol::Shadowsocks) {
+        u8::MAX as u64
+    } else {
+        u32::MAX as u64
+    };
+    if !optional_string(s.get("email"))
+        || !valid_xray_optional_unsigned(s.get("level"), level_max)
     {
         return None;
+    }
+    match p {
+        Protocol::Vless => {
+            if !optional_string(s.get("id"))
+                || !optional_string(s.get("flow"))
+                || !optional_string(s.get("encryption"))
+            {
+                return None;
+            }
+        }
+        Protocol::Vmess => {
+            if !optional_string(s.get("id"))
+                || !optional_string(s.get("security"))
+                || !optional_string(s.get("experiments"))
+                || !valid_xray_optional_unsigned(s.get("alterId"), u32::MAX as u64)
+            {
+                return None;
+            }
+        }
+        Protocol::Trojan => {
+            if !optional_string(s.get("password")) || !optional_string(s.get("flow")) {
+                return None;
+            }
+        }
+        Protocol::Shadowsocks => {
+            if !optional_string(s.get("method"))
+                || !optional_string(s.get("password"))
+                || !optional_bool(s.get("ota"))
+                || !optional_bool(s.get("isKeyFile"))
+                || s.get("ota").and_then(Value::as_bool) == Some(true)
+                || s.get("isKeyFile").and_then(Value::as_bool) == Some(true)
+            {
+                return None;
+            }
+        }
+        Protocol::Socks | Protocol::Http => {
+            if !optional_string(s.get("user")) || !optional_string(s.get("pass")) {
+                return None;
+            }
+        }
+        _ => return None,
     }
     let server = s.get("address")?.as_str()?.to_owned();
     let port: u16 = s.get("port")?.as_u64()?.try_into().ok()?;
@@ -2463,29 +2489,56 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
     let users = if flattened {
         None
     } else {
+        if s.get("users").is_some_and(|users| !users.is_array()) {
+            return None;
+        }
         s.get("users").and_then(Value::as_array)
     };
-    if users.is_some_and(|users| users.len() != 1) {
-        return None;
+    match p {
+        Protocol::Vless | Protocol::Vmess => {
+            if !flattened && users.is_none_or(|users| users.len() != 1) {
+                return None;
+            }
+        }
+        Protocol::Socks | Protocol::Http => {
+            if users.is_some_and(|users| users.len() > 1) {
+                return None;
+            }
+        }
+        _ => {
+            if users.is_some() {
+                return None;
+            }
+        }
     }
     let user = users.and_then(|users| users.first());
-    if user.is_some_and(|user| {
-        !has_only_keys(
-            user,
-            &[
-                "id",
-                "flow",
-                "encryption",
-                "alterId",
-                "security",
-                "level",
-                "email",
-                "user",
-                "pass",
-            ],
-        )
-    }) {
-        return None;
+    if let Some(user) = user {
+        let (user_keys, valid_user_fields) = match p {
+            Protocol::Vless => (
+                &["id", "flow", "encryption", "level", "email"][..],
+                optional_string(user.get("id"))
+                    && optional_string(user.get("flow"))
+                    && optional_string(user.get("encryption")),
+            ),
+            Protocol::Vmess => (
+                &["id", "security", "experiments", "level", "email"][..],
+                optional_string(user.get("id"))
+                    && optional_string(user.get("security"))
+                    && optional_string(user.get("experiments")),
+            ),
+            Protocol::Socks | Protocol::Http => (
+                &["user", "pass", "level", "email"][..],
+                optional_string(user.get("user")) && optional_string(user.get("pass")),
+            ),
+            _ => return None,
+        };
+        if !has_only_keys(user, user_keys)
+            || !valid_user_fields
+            || !optional_string(user.get("email"))
+            || !valid_xray_optional_unsigned(user.get("level"), u32::MAX as u64)
+        {
+            return None;
+        }
     }
     if p == Protocol::Shadowsocks
         && !s
@@ -2561,13 +2614,35 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
         .get("tag")
         .and_then(Value::as_str)
         .filter(|tag| !tag.is_empty() && *tag != "proxy")
-        .or_else(|| s.get("email").and_then(Value::as_str))
+        .or_else(|| email.and_then(Value::as_str))
         .map(str::to_owned);
     let mut e = parse_xray_stream_settings(v.get("streamSettings"), p)?;
     if let Some(headers) = settings.get("headers") {
         e.push(OptionEntry {
             key: "xrayHttpHeaders".into(),
             value: headers.clone(),
+        });
+    }
+    let email = if flattened {
+        s.get("email")
+    } else {
+        user.and_then(|user| user.get("email")).or_else(|| s.get("email"))
+    };
+    if let Some(email) = email {
+        e.push(OptionEntry {
+            key: "xrayEmail".into(),
+            value: email.clone(),
+        });
+    }
+    let level = if flattened {
+        s.get("level")
+    } else {
+        user.and_then(|user| user.get("level")).or_else(|| s.get("level"))
+    };
+    if let Some(level) = level {
+        e.push(OptionEntry {
+            key: "xrayLevel".into(),
+            value: level.clone(),
         });
     }
     if s.get("ota").and_then(Value::as_bool) == Some(true) {
@@ -2621,6 +2696,17 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
         if let Some(x) = security {
             e.push(OptionEntry {
                 key: "scy".into(),
+                value: x.clone(),
+            });
+        }
+        let experiments = if flattened {
+            s.get("experiments")
+        } else {
+            user.and_then(|u| u.get("experiments"))
+        };
+        if let Some(x) = experiments {
+            e.push(OptionEntry {
+                key: "experiments".into(),
                 value: x.clone(),
             });
         }
