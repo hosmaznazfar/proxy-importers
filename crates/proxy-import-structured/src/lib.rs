@@ -2750,12 +2750,14 @@ mod tests {
                 {"protocol":"dns","settings":{}},
                 {"protocol":"vless","settings":{},"targetStrategy":"useipv4v6v6"},
                 {"protocol":"vless","settings":{},"tag":7},
-                {"protocol":"vless","settings":{},"streamSettings":7}
+                {"protocol":"vless","settings":{},"streamSettings":7},
+                {"protocol":"vless","settings":{},"mux":{"concurrency":32768}},
+                {"protocol":"vless","settings":{},"sendThrough":"localhost"}
             ]}"#,
         )
         .unwrap();
         assert!(profile.nodes.is_empty());
-        assert_eq!(profile.skipped.len(), 8);
+        assert_eq!(profile.skipped.len(), 10);
         assert!(profile.skipped[0].reason.contains("proxySettings is removed"));
         assert!(profile.skipped[1].reason.contains("freedom outbound"));
         assert!(profile.skipped[2].reason.contains("Xray WireGuard"));
@@ -2764,6 +2766,8 @@ mod tests {
         assert!(profile.skipped[5].reason.contains("targetStrategy"));
         assert!(profile.skipped[6].reason.contains("tag must be a string"));
         assert!(profile.skipped[7].reason.contains("streamSettings must be an object"));
+        assert!(profile.skipped[8].reason.contains("MuxConfig schema"));
+        assert!(profile.skipped[9].reason.contains("sendThrough"));
     }
 
     #[test]
