@@ -286,6 +286,28 @@ fn valid_xray_custom_var(value: Option<&Value>) -> bool {
     })
 }
 
+fn valid_xray_vless_encryption(value: &str) -> bool {
+    if value == "none" {
+        return true;
+    }
+    let parts: Vec<_> = value.split('.').collect();
+    if parts.len() < 4
+        || parts[0] != "mlkem768x25519plus"
+        || !matches!(parts[1], "native" | "xorpub" | "random")
+        || !matches!(parts[2], "1rtt" | "0rtt")
+    {
+        return false;
+    }
+    parts[3..].iter().all(|part| {
+        if part.len() < 20 {
+            return true;
+        }
+        URL_SAFE_NO_PAD
+            .decode(part)
+            .is_ok_and(|decoded| matches!(decoded.len(), 32 | 1184))
+    })
+}
+
 fn valid_xray_uuid(value: &str) -> bool {
     let value = value.strip_prefix("urn:uuid:").unwrap_or(value);
     let value = value
@@ -2579,6 +2601,31 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
             || !valid_user_fields
             || !optional_string(user.get("email"))
             || !valid_xray_optional_unsigned(user.get("level"), u32::MAX as u64)
+        {
+            return None;
+        }
+    }
+    if p == Protocol::Vless {
+        let encryption = if flattened {
+            s.get("encryption")
+        } else {
+            user.and_then(|user| user.get("encryption"))
+        }
+        .and_then(Value::as_str)?;
+        if !valid_xray_vless_encryption(encryption) {
+            return None;
+        }
+        let flow = if flattened {
+            s.get("flow")
+        } else {
+            user.and_then(|user| user.get("flow"))
+        };
+        if flow
+            .and_then(Value::as_str)
+            .is_some_and(|flow| {
+                !flow.is_empty()
+                    && !matches!(flow, "xtls-rprx-vision" | "xtls-rprx-vision-udp443")
+            })
         {
             return None;
         }
