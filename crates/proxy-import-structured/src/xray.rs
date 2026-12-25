@@ -1879,9 +1879,16 @@ fn xray_warp_public_key_valid(value: &str) -> bool {
 }
 fn xray_ip_prefix_family(value: &str) -> Option<bool> {
     use std::net::IpAddr;
-    let (address, prefix) = value.split_once('/').unwrap_or((value, ""));
+    let (address, prefix) = match value.split_once('/') {
+        Some((address, prefix)) if !prefix.is_empty() => (address, Some(prefix)),
+        Some(_) => return None,
+        None => (value, None),
+    };
     let parsed = address.parse::<IpAddr>().ok()?;
-    if !prefix.is_empty() && prefix.parse::<u8>().ok()? > if parsed.is_ipv4() { 32 } else { 128 } { return None; }
+    if let Some(prefix) = prefix
+        && prefix.parse::<u8>().ok()? > if parsed.is_ipv4() { 32 } else { 128 } {
+        return None;
+    }
     Some(matches!(parsed, IpAddr::V4(Ipv4Addr { .. })))
 }
 fn valid_xray_masque_settings(settings: &Value) -> bool {
@@ -4458,7 +4465,7 @@ mod xr54_masque_schema_tests {
             serde_json::json!({"path": "/{unsupported}"}),
             serde_json::json!({"headers": {"Host": "masque.fixture.invalid"}}),
             serde_json::json!({"headers": {"Capsule-Protocol": "?1"}}),
-            serde_json::json!({"headers": {"X-Test": "bad\\rvalue"}}),
+            serde_json::json!({"headers": {"X-Test": "bad\rvalue"}}),
             serde_json::json!({"headers": {"bad header": "x"}}),
             serde_json::json!({"xmux": {"maxConnections": "1-2", "maxConcurrency": "1-2"}}),
             serde_json::json!({"xmux": {"unknown": true}}),
