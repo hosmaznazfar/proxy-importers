@@ -61,7 +61,7 @@ Current parser mapping/disposition:
 - WireGuard is deliberately rejected as a standalone node: its interface and peer model cannot be represented faithfully by one endpoint/credential tuple.
 - `tuic`, `anytls`, `naive`, `wireguard`, and `juicity` are explicitly rejected by the parser.
 - SSR has no Xray outbound registry entry and no dedicated Xray mapping in the current shared protocol mapper.
-- **XR-1 must close a concrete alias bug:** `common::proto` maps `hysteria2` and `hy2` to `Protocol::Hysteria2`, but the Xray parser's explicit rejection list does not reject that enum. The generic server/password path can therefore admit a spelling that is not in the pinned Xray v26.11.9 outbound registry. Add a negative regression and reject both aliases in XR-1; do not describe them as supported Xray protocols.
+- **XR-1 closed the alias bug found in XR-0:** `common::proto` still maps `hysteria2`/`hy2` for other formats, but the Xray parser now applies its own outbound allowlist and rejects those aliases (as well as `socks5`).
 
 ### Current transport handling
 
@@ -103,7 +103,7 @@ The following earlier statements are superseded by this baseline:
 2. Earlier status prose described Xray `sockopt` as wholly opaque. It is preserved source-specifically, but the current parser performs a meaningful typed/enum/range validation subset.
 3. Earlier status prose described legacy HTTP/H2 transport as accepted. Current method normalization rejects `http` and `h2`; upstream also rejects `h3` and `quic`.
 4. The current importer remains deliberately narrower than the Xray outbound registry and `StreamConfig`. In particular, MASQUE transport, XDrive, SplitHTTP aliases/settings, outbound reference/dial fields, and full profile graph semantics are not implemented.
-5. The shared protocol mapper's `hysteria2`/`hy2` alias can leak into the Xray generic path even though those names are not in the pinned Xray outbound registry. XR-1 must close this as a parser rejection.
+5. XR-1 closes the shared-mapper `hysteria2`/`hy2` alias leak with an Xray-specific allowlist; `socks5` is rejected as a non-native Xray alias as well.
 
 ## 5. Remaining implementation and acceptance checklist
 
