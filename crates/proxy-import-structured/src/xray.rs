@@ -2506,10 +2506,10 @@ fn parse_xray_stream_settings_inner(
                 // Validate the originally decoded pointer shape even when Extra
                 // later replaces it. This is deliberately strict importer policy:
                 // the upstream JSON decoder sees both fields before Build merges Extra.
-                if let Some(download) = settings
+                let outer_download = settings
                     .get("downloadSettings")
-                    .filter(|value| !value.is_null())
-                {
+                    .filter(|value| !value.is_null());
+                if let Some(download) = outer_download {
                     if parse_xray_stream_settings_inner(
                         Some(download),
                         protocol,
@@ -2533,8 +2533,13 @@ fn parse_xray_stream_settings_inner(
                     None => settings.get("downloadSettings"),
                 };
                 if let Some(download) = effective_download.filter(|value| !value.is_null()) {
-                    if effective_mode == "stream-one"
-                        || parse_xray_stream_settings_inner(
+                    if effective_mode == "stream-one" {
+                        return None;
+                    }
+                    let already_validated = outer_download
+                        .is_some_and(|outer| std::ptr::eq(outer, download));
+                    if !already_validated
+                        && parse_xray_stream_settings_inner(
                             Some(download),
                             protocol,
                             depth + 1,
