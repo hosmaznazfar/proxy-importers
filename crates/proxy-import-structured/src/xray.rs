@@ -3869,7 +3869,12 @@ fn collect_xray_dialer_proxy_refs(
     // SocketConfig, so echSockopt.dialerProxy belongs to the same graph.
     if let Some(tls) = object.get("tlsSettings") {
         if let Some(tls) = tls.as_object() {
-            if let Some(sockopt) = tls.get("echSockopt")
+            let ech_uses_dns = tls
+                .get("echConfigList")
+                .and_then(Value::as_str)
+                .is_some_and(|value| value.contains("://"));
+            if ech_uses_dns
+                && let Some(sockopt) = tls.get("echSockopt")
                 && !collect_xray_socket_dialer_proxy_ref(sockopt, refs)
             {
                 return false;
@@ -9681,6 +9686,7 @@ mod xr6_dialer_proxy_graph_tests {
                 "streamSettings": {
                     "security": "tls",
                     "tlsSettings": {
+                        "echConfigList": "example.com+https://1.1.1.1/dns-query",
                         "echSockopt": {"dialerProxy": "base"}
                     }
                 }
@@ -9696,6 +9702,7 @@ mod xr6_dialer_proxy_graph_tests {
                 "streamSettings": {
                     "security": "tls",
                     "tlsSettings": {
+                        "echConfigList": "example.com+https://1.1.1.1/dns-query",
                         "echSockopt": {"dialerProxy": "missing"}
                     }
                 }
