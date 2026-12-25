@@ -2168,4 +2168,26 @@ Pinned source: XTLS/Xray-core commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9`.
 
 The per-outbound parser validates the common outbound envelope and skips malformed entries individually; the separate profile graph pass validates outbound tag types and namespace behavior before flattening. The parser rejects removed `proxySettings` and preserves `sendThrough` and `targetStrategy` as inert source-specific node options. It does not resolve interfaces, execute CIDR routing, apply domain strategies, create sockets, instantiate handlers, or archive the complete source profile. Unsupported special-purpose outbounds remain skipped.
 
-Implementation/test commits: `9ef2411a059e0f6530e1aa0f7b266a05e79d593b`, `97ba2ae4c241478fd0af8cd15f8be87e1d050761`, `19c14f42ebbacda684efffb80448a68ebce7e63f`, `c32cfad3440dbdc25afd227a683ce02f2ba295ba`, `c7b212326734970980180fce40c40f58dc9d2527`, `855239e0e3e3c124d859a4e0efb341b9867e7d82`, `d1e0a16dc804e2704112e4537059555ce227b6f7`, `aeca22d0a55f028221e4976b371c79b25e548999`, `d7438d795e4a4d6b8b31d1f03d2b16df15531680`. Source-specific skip diagnostics distinguish removed `proxySettings`, Freedom/direct, Xray WireGuard, Xray MASQUE and Xray DNS from similarly named sing-box types. Maintainer-local focused Xray tests, formatting, full workspace tests and warning-denied Clippy are pending.
+Implementation/test commits: `9ef2411a059e0f6530e1aa0f7b266a05e79d593b`, `97ba2ae4c241478fd0af8cd15f8be87e1d050761`, `19c14f42ebbacda684efffb80448a68ebce7e63f`, `c32cfad3440dbdc25afd227a683ce02f2ba295ba`, `c7b212326734970980180fce40c40f58dc9d2527`, `855239e0e3e3c124d859a4e0efb341b9867e7d82`, `d1e0a16dc804e2704112e4537059555ce227b6f7`, `aeca22d0a55f028221e4976b371c79b25e548999`, `d7438d795e4a4d6b8b31d1f03d2b16df15531680`, `0a86b3788874b8d6ebf85f4966534c579b343d8b`, `7a0b310bec30e812ec4ae0f0648a54f48206cc59`, `278cacf37c2d1f18ba17f2f28c5452a767c0e49a`, `8e08990344ad6de73190653f868fc71eb29c98f1`, `0d7df150ba4752f83a64e15a2ccae6813a381c59`. Source-specific skip diagnostics distinguish removed `proxySettings`, Freedom/direct, Xray WireGuard, Xray MASQUE and Xray DNS from similarly named sing-box types. Maintainer-local focused Xray tests, formatting, full workspace tests and warning-denied Clippy are pending.
+
+
+## Xray v26.11.9 XR-6.6 call-site and recursion audit (2026-12-25; local verification pending)
+
+### Validator call sites
+
+- `parse_xray` validates the common outbound envelope before protocol projection. The same envelope validator is reached for standalone objects and each profile outbound during the existing projection loop.
+- `parse_xray_stream_settings_inner` validates top-level `streamSettings.sockopt` and recursively selected XHTTP/SplitHTTP `downloadSettings` sockopt values. TLS validation routes `echSockopt` through the same `valid_xray_sockopt` schema.
+- `valid_xray_mux` is called once through the common outbound envelope validator. XDrive VLESS prerequisite checks consume its already-validated values; they do not repeat mux schema validation.
+- `valid_xray_domain_strategy` is shared by top-level outbound `targetStrategy`, Freedom settings and `sockopt.domainStrategy`.
+
+### Profile graph extraction
+
+The profile graph pass runs before outbound flattening but only extracts dependency edges. It uses the same socket schema validator as the parser before reading `dialerProxy`; malformed socket objects and malformed stream/TLS containers are ignored by graph extraction and remain per-outbound parser failures. A well-typed nonempty reference still must resolve against a nonempty outbound tag, and duplicate tags/cycles remain graph-level failures.
+
+XHTTP/SplitHTTP `method`/`network` precedence and `xhttpSettings`/`splithttpSettings` selection follow the parser's effective source path. An object-valued `extra` replaces outer settings for graph purposes; `extra: null` behaves as absent and leaves outer `downloadSettings` effective. Nested recursion is bounded; over-depth structures are left for the nested StreamConfig parser to reject locally.
+
+### Preservation and diagnostics
+
+`xraySockopt`, `xrayLegacyMux`, `xraySendThrough`, `xrayTargetStrategy`, `xrayXhttpSettings` and `xrayTlsSettings` remain source-specific data. This importer does not bind interfaces, create sockets, apply target/domain strategies, instantiate handlers, activate mux or execute dialer chains. Skip diagnostics use static descriptions and do not interpolate credentials or source values. No complete source-profile archival is claimed.
+
+Additional XR-6.6 implementation/test commits: `0a86b3788874b8d6ebf85f4966534c579b343d8b`, `7a0b310bec30e812ec4ae0f0648a54f48206cc59`, `278cacf37c2d1f18ba17f2f28c5452a767c0e49a`, `8e08990344ad6de73190653f868fc71eb29c98f1`, `0d7df150ba4752f83a64e15a2ccae6813a381c59`. Maintainer-local verification is pending.
