@@ -1197,3 +1197,5 @@ Current missing transport schemas are `splithttp`/SplitHTTP settings, MASQUE tra
 
 
 XR-1 follow-up: VLESS now enforces required tagged Encryption and supported Flow values. VMess `experiments` is retained; legacy V2RayN `alterId` is retained only as `xrayLegacyAlterId` because Xray v26.11.9's VMess account builder has no `alterId` field. VLESS `seed`, `reverse`, `testpre`, and `testseed` remain outside the standalone node projection.
+
+XR-1 VLESS advanced fields: flattened `seed`, `reverse`, `testpre`, and `testseed` are validated and retained as source-specific `xrayVlessSeed`, `xrayVlessReverse`, `xrayVlessTestPre`, and `xrayVlessTestSeed`. Reverse sniffing fields are type-checked; no runtime behavior is implied.
