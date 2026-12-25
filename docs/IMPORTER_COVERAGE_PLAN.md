@@ -3956,3 +3956,5 @@ Do not start XR-2 until XR-1's remaining protocol-specific checklist and local v
 
 
 **XR-1 follow-up correction (2026-12-25):** exact-tag `VMessAccount` has only `id`, `security`, and `experiments`; the old V2RayN `alterId` field is not native to Xray v26.11.9. The importer now retains it as `xrayLegacyAlterId` rather than emitting generic `aid`. The VLESS builder differential is also closed for required Encryption and the exact supported Flow values; the remaining VLESS advanced root fields (`seed`, `reverse`, `testpre`, `testseed`) remain explicitly unsupported by the standalone node parser.
+
+**XR-1 VLESS advanced-field update (2026-12-25):** flattened VLESS `seed`, `reverse`, `testpre`, and `testseed` are now type/schema checked and retained as `xrayVlessSeed`, `xrayVlessReverse`, `xrayVlessTestPre`, and `xrayVlessTestSeed`. The reverse sniffing object receives strict key/type checks. These are source-specific preservation fields, not proof of destination adapter/runtime support.
