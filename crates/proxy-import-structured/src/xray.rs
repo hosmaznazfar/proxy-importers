@@ -1873,9 +1873,6 @@ fn valid_xray_xhttp_settings(settings: &Value) -> bool {
                     .is_none_or(|number| i32::try_from(number).is_err())
             })
             || object
-                .get("extra")
-                .is_some_and(|value| !value.is_object() && !value.is_null())
-            || object
                 .get("downloadSettings")
                 .is_some_and(|value| !value.is_object() && !value.is_null())
         {
@@ -1933,6 +1930,14 @@ fn valid_xray_xhttp_settings(settings: &Value) -> bool {
     let Some(object) = settings.as_object() else {
         return false;
     };
+    // The outer Extra raw message must decode as a SplitHTTPConfig object (or
+    // null). Once decoded, its own nested Extra remains raw and is not decoded.
+    if object
+        .get("extra")
+        .is_some_and(|value| !value.is_object() && !value.is_null())
+    {
+        return false;
+    }
 
     // SplitHTTPConfig.Extra is unmarshaled into a fresh config. Only the outer
     // Host, Path and Mode are then copied over; other outer fields are ignored.
