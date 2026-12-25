@@ -1909,7 +1909,7 @@ fn parse_xray_stream_settings(
                     "uplinkDataKey",
                 ];
                 let bool_fields = ["xPaddingObfsMode", "noGRPCHeader", "noSSEHeader"];
-                let integer_fields = ["scMaxBufferedPosts", "serverMaxHeaderBytes"];
+                let integer_fields = ["serverMaxHeaderBytes"];
                 let range_fields = [
                     "xPaddingBytes",
                     "sessionIDLength",
@@ -1951,16 +1951,16 @@ fn parse_xray_stream_settings(
                     "h2Params",
                     "extra",
                 ];
-                let valid_range = |range: &Value| {
-                    has_only_keys(range, &["from", "to"])
-                        && ["from", "to"].iter().all(|key| {
-                            range.get(*key).is_none_or(|value| {
-                                value
-                                    .as_i64()
-                                    .is_some_and(|number| i32::try_from(number).is_ok())
-                            })
-                        })
+                // Upstream Int32Range.UnmarshalJSON accepts an int32 integer or a range
+                // string ("1-2", negative bounds, ""); it never accepts {"from","to"} objects.
+                let parse_range = |range: &Value| {
+                    if range.as_str() == Some("") {
+                        Some((0, 0))
+                    } else {
+                        xray_i32_range(range)
+                    }
                 };
+                let valid_range = |range: &Value| parse_range(range).is_some();
                 if string_fields
                     .iter()
                     .any(|key| !optional_string(settings.get(*key)))
@@ -1979,6 +1979,12 @@ fn parse_xray_stream_settings(
                     || range_fields
                         .iter()
                         .any(|key| settings.get(*key).is_some_and(|value| !valid_range(value)))
+                    || settings
+                        .get("scMaxBufferedPosts")
+                        .is_some_and(|value| value.as_i64().is_none())
+                    || settings
+                        .get("extra")
+                        .is_some_and(|value| !value.is_object() && !value.is_null())
                     || !has_only_keys(settings, &allowed_fields)
                 {
                     return None;
@@ -1997,6 +2003,16 @@ fn parse_xray_stream_settings(
                         "hMaxRequestTimes",
                         "hMaxReusableSecs",
                     ];
+                    let max_connections_to = xmux
+                        .get("maxConnections")
+                        .and_then(parse_range)
+                        .map(|(_, to)| to)
+                        .unwrap_or(0);
+                    let max_concurrency_to = xmux
+                        .get("maxConcurrency")
+                        .and_then(parse_range)
+                        .map(|(_, to)| to)
+                        .unwrap_or(0);
                     if !has_only_keys(
                         xmux,
                         &[
@@ -2012,7 +2028,8 @@ fn parse_xray_stream_settings(
                         .any(|key| xmux.get(*key).is_some_and(|value| !valid_range(value)))
                         || xmux
                             .get("hKeepAlivePeriod")
-                            .is_some_and(|value| value.as_i64().is_none_or(|number| number < 0))
+                            .is_some_and(|value| value.as_i64().is_none())
+                        || (max_connections_to > 0 && max_concurrency_to > 0)
                     {
                         return None;
                     }
@@ -2214,7 +2231,7 @@ fn parse_xray_stream_settings(
         return None;
     }
     match security.as_str() {
-        "none" => {
+        "" | "none" => {
             if object.contains_key("tlsSettings") || object.contains_key("realitySettings") {
                 return None;
             }
@@ -3382,6 +3399,177 @@ mod transport_registry_tests {
 }
 
 #[cfg(test)]
+mod xr25_transport_matrix_tests {
+    use super::*;
+
+    fn outbound(protocol: &str, stream: Value) -> Value {
+        let settings = match protocol {
+            "vless" => serde_json::json!({
+                "vnext": [{
+                    "address": "matrix.fixture.invalid",
+                    "port": 443,
+                    "users": [{
+                        "id": "00000000-0000-4000-8000-000000000001",
+                        "encryption": "mlkem768x25519plus.native.0rtt.synthetic-key"
+                    }]
+                }]
+            }),
+            "vmess" => serde_json::json!({
+                "vnext": [{
+                    "address": "matrix.fixture.invalid",
+                    "port": 443,
+                    "users": [{"id": "00000000-0000-4000-8000-000000000001"}]
+                }]
+            }),
+            _ => unreachable!(),
+        };
+        serde_json::json!({"protocol": protocol, "settings": settings, "streamSettings": stream})
+    }
+
+    #[test]
+    fn xray_transport_registry_matrix_canonical_options_and_aliases() {
+        let cases = [
+            ("raw", None),
+            ("RAW", None),
+            ("tcp", None),
+            ("ws", Some("ws")),
+            ("WebSocket", Some("ws")),
+            ("kcp", Some("mkcp")),
+            ("mKCP", Some("mkcp")),
+            ("grpc", Some("grpc")),
+            ("HTTPUpgrade", Some("httpupgrade")),
+            ("xhttp", Some("xhttp")),
+            ("SPLITHTTP", Some("xhttp")),
+        ];
+        for (alias, expected_option) in cases {
+            let source = outbound("vless", serde_json::json!({"network": alias}));
+            let node = parse_xray(&source).expect("registered transport alias");
+            assert_eq!(
+                node.option("type").and_then(Value::as_str),
+                expected_option,
+                "alias {alias}"
+            );
+        }
+
+        let vmess_ws = outbound("vmess", serde_json::json!({"method": "ws"}));
+        let node = parse_xray(&vmess_ws).expect("vmess ws");
+        assert_eq!(node.option("net").and_then(Value::as_str), Some("ws"));
+        assert!(node.option("type").is_none());
+
+        let xhttp_no_settings = outbound("vless", serde_json::json!({"method": "xhttp"}));
+        assert!(parse_xray(&xhttp_no_settings).is_some());
+    }
+
+    #[test]
+    fn xray_removed_unknown_methods_and_method_override_security_matrix() {
+        for removed in ["http", "h2", "h3", "quic", "xtls", "H2", "H3"] {
+            for field in ["network", "method"] {
+                let source = outbound(
+                    "vless",
+                    serde_json::json!({field: removed, "security": "tls"}),
+                );
+                assert!(parse_xray(&source).is_none(), "{field}={removed}");
+            }
+        }
+
+        for winning in ["http", "unknown-transport", ""] {
+            let source = outbound(
+                "vless",
+                serde_json::json!({"network": "ws", "method": winning, "wsSettings": {}}),
+            );
+            assert!(parse_xray(&source).is_none(), "method={winning}");
+        }
+
+        for security in ["", "none", "NONE", "None"] {
+            let source = outbound(
+                "vless",
+                serde_json::json!({"method": "ws", "security": security}),
+            );
+            assert!(parse_xray(&source).is_some(), "security={security}");
+        }
+        let tls_upper = outbound(
+            "vless",
+            serde_json::json!({"method": "grpc", "security": "TLS", "tlsSettings": {}}),
+        );
+        assert!(parse_xray(&tls_upper).is_some());
+        for bad_security in ["xtls", "unknown", "ssl"] {
+            let source = outbound(
+                "vless",
+                serde_json::json!({"method": "raw", "security": bad_security}),
+            );
+            assert!(parse_xray(&source).is_none(), "security={bad_security}");
+        }
+
+        let reality_ws = outbound(
+            "vless",
+            serde_json::json!({"method": "ws", "security": "reality", "realitySettings": {}}),
+        );
+        assert!(parse_xray(&reality_ws).is_none());
+        let unselected_tls = outbound(
+            "vless",
+            serde_json::json!({"method": "ws", "security": "none", "tlsSettings": {}}),
+        );
+        assert!(parse_xray(&unselected_tls).is_none());
+    }
+
+    #[test]
+    fn xray_xhttp_int32_range_and_xmux_schema_follow_upstream() {
+        for range in [
+            serde_json::json!(100),
+            serde_json::json!("100"),
+            serde_json::json!("100-200"),
+            serde_json::json!("200-100"),
+            serde_json::json!("-20--5"),
+            serde_json::json!(""),
+        ] {
+            let source = outbound(
+                "vless",
+                serde_json::json!({"method": "xhttp", "xhttpSettings": {"xPaddingBytes": range}}),
+            );
+            assert!(parse_xray(&source).is_some(), "range {range}");
+        }
+        for bad_range in [
+            serde_json::json!({"from": 100, "to": 200}),
+            serde_json::json!("100-abc"),
+            serde_json::json!(2147483648_i64),
+            serde_json::json!([100, 200]),
+        ] {
+            let source = outbound(
+                "vless",
+                serde_json::json!({"method": "xhttp", "xhttpSettings": {"xPaddingBytes": bad_range}}),
+            );
+            assert!(parse_xray(&source).is_none(), "bad range {bad_range}");
+        }
+
+        let conflict_xmux = outbound(
+            "vless",
+            serde_json::json!({
+                "method": "xhttp",
+                "xhttpSettings": {
+                    "xmux": {"maxConnections": "3-4", "maxConcurrency": 2}
+                }
+            }),
+        );
+        assert!(parse_xray(&conflict_xmux).is_none());
+
+        let mut non_conflict = outbound(
+            "vless",
+            serde_json::json!({
+                "method": "xhttp",
+                "xhttpSettings": {
+                    "xmux": {"maxConnections": 3, "maxConcurrency": 0, "hKeepAlivePeriod": -1},
+                    "scMaxBufferedPosts": -1
+                }
+            }),
+        );
+        assert!(parse_xray(&non_conflict).is_some());
+
+        non_conflict["streamSettings"]["xhttpSettings"]["extra"] = serde_json::json!([1, 2]);
+        assert!(parse_xray(&non_conflict).is_none());
+    }
+}
+
+#[cfg(test)]
 mod xr24_transport_envelope_tests {
     use super::*;
 
@@ -3702,15 +3890,15 @@ mod xhttp_schema_tests {
                     "path": "/xhttp",
                     "mode": "packet-up",
                     "headers": {"X-Test": "fixture"},
-                    "xPaddingBytes": {"from": 100, "to": 200},
+                    "xPaddingBytes": "100-200",
                     "xPaddingObfsMode": true,
                     "uplinkHTTPMethod": "POST",
                     "sessionIDPlacement": "header",
                     "sessionIDKey": "X-Session",
                     "uplinkDataPlacement": "header",
-                    "uplinkChunkSize": {"from": 1024, "to": 2048},
+                    "uplinkChunkSize": "1024-2048",
                     "noGRPCHeader": true,
-                    "xmux": {"maxConcurrency": {"from": 2, "to": 4}},
+                    "xmux": {"maxConcurrency": "2-4"},
                     "h2Params": {"initialWindowSize": 65535},
                     "extra": {"futureOption": "preserved"}
                 }
