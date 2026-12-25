@@ -2014,3 +2014,45 @@ One additional XDNS Build detail: `XDNS.Build` calls `NewDomain` only inside the
 
 
 XDNS `edns0` is first decoded as a Go `int32`; only then does `NewDomain` cast it to `uint16` and accept zero or 512–4096. The importer enforces signed-32-bit representability even when `names` is empty, but applies the uint16/range rule only when at least one name causes `NewDomain` to run.
+
+## Xray v26.11.9 XR-5.1–XR-5.3 source audit — SplitHTTP/XHTTP (2026-12-25)
+
+Pinned source: XTLS/Xray-core v26.11.9 (676eaf66f8f05d4d558ee7a74b4736623d3feeb9), principally infra/conf/transport_method.go, infra/conf/transport_internet.go, and infra/conf/common.go.
+
+### SplitHTTPConfig schema and merge behavior
+
+- SplitHTTPConfig fields are: host, path, mode, headers, xPaddingBytes, xPaddingObfsMode, xPaddingKey, xPaddingHeader, xPaddingPlacement, xPaddingMethod, uplinkHTTPMethod, sessionIDPlacement, sessionIDKey, sessionIDTable, sessionIDLength, seqPlacement, seqKey, uplinkDataPlacement, uplinkDataKey, uplinkChunkSize, noGRPCHeader, noSSEHeader, scMaxEachPostBytes, scMinPostsIntervalMs, scMaxBufferedPosts, scStreamUpServerSecs, serverMaxHeaderBytes, xmux, downloadSettings, h2Params, and extra.
+- Int32Range is a custom JSON decoder, not a {from,to} object: XR-2.5 established its accepted integer/string/range-string forms and empty-string zero form. XR-5 extends semantic checks without replacing this existing parser.
+- headers is map[string]string. Build rejects a case-insensitive Host key; do not apply unrelated transport header rules unless the source builder does so.
+- extra is json.RawMessage. When non-nil, Build unmarshals it into a fresh SplitHTTPConfig, then overwrites only Host, Path and Mode from the outer object and uses that merged config. Thus extra supplies the remaining fields; outer host/path/mode win. Invalid JSON/type/schema in extra fails the builder. Model effective merged validation while retaining the complete original input.
+
+### SplitHTTP Build defaults and constraints
+
+- Empty mode defaults to auto; accepted modes are auto, packet-up, stream-up and stream-one.
+- xPaddingBytes cannot be disabled by a nonzero range with either endpoint nonpositive. Empty range is the zero/default case.
+- Empty xPaddingKey defaults to x_padding; empty xPaddingHeader defaults to X-Padding.
+- xPaddingPlacement defaults to queryInHeader; accepted values: cookie, header, query, queryInHeader.
+- xPaddingMethod defaults to repeat-x; accepted values: repeat-x, tokenish.
+- uplinkDataPlacement defaults to auto; accepted values are auto, body, cookie, header. Cookie/header are allowed only in packet-up mode. Default key is x_data for cookie, X-Data for auto/header; body does not need a key.
+- uplinkHTTPMethod defaults to POST and is uppercased. GET is allowed only in packet-up; this source code does not impose a narrow HTTP method enum here.
+- sessionIDPlacement and seqPlacement default to path; accepted values are path, cookie, header, query. Non-path placement gets default keys (x_session/X-Session, x_seq/X-Seq) based on cookie/query vs header.
+- A nonempty sessionIDTable may be a predefined table name; it is expanded through splithttp.PredefinedTable. The table must be ASCII and the calculated room across sessionIDLength must be at least 2<<30; a supplied table also requires sessionIDLength.From > 0. Mirror roomSize safely.
+- serverMaxHeaderBytes rejects negative values. xmux.maxConnections.To > 0 and xmux.maxConcurrency.To > 0 cannot both be set. If the entire xmux object is zero, SplitHTTP defaults max connections to 3, max request times to 600–900 and max reusable seconds to 1800–3000; partial xmux objects do not receive those whole-struct defaults.
+- scMaxBufferedPosts and xmux.hKeepAlivePeriod are signed int64 fields and Build does not reject negative values. Avoid unsigned-only or positivity rules.
+- h2Params is copied as json.RawMessage into the SplitHTTP runtime config; trace its consumer before adding inner validation. Do not infer an HTTP/2 field schema from its name.
+- downloadSettings is *StreamConfig. A non-nil value is recursively built; it is rejected when mode is stream-one. This is XR-5.3.
+
+### Nested StreamConfig and recursion boundary
+
+- StreamConfig owns the same method/network/security and transport settings registry as top-level stream settings, including nested SplitHTTP, MASQUE and XDrive pointers. Validate nested selected settings using the same schema validators but bound recursion to avoid adversarial deeply nested downloadSettings JSON.
+- Upstream invokes DownloadSettings.Build() recursively and does not flatten or inherit its fields from the parent in this method. stream-one rejection is based on non-nil pointer presence, including an otherwise empty object.
+- The importer is archival/preservation-only: nested settings must not create active ProxyNode transports or trigger file/network/runtime behavior.
+
+### XR-5.1–XR-5.3 implementation checklist
+
+1. Implement full XHTTP field/type/enum/default and extra merge validation with regression tests.
+2. Implement all remaining source builder constraints, xmux defaults and h2Params raw-value handling; retain XR-2.5 range grammar.
+3. Implement recursive nested downloadSettings StreamConfig validation with a hard recursion bound, selected transport settings and stream-one rejection.
+4. Audit all call sites (standalone outbound and profile/archive paths), diagnostics and complete source-object preservation. Record strict importer-policy differences from Go JSON decoding explicitly.
+
+These are Build/schema acceptance rules only. The importer does not instantiate Xray transports, execute nested streams, contact endpoints, resolve runtime DNS, or activate XHTTP.
