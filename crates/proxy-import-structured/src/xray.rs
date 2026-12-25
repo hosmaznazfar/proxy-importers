@@ -2503,9 +2503,28 @@ fn parse_xray_stream_settings_inner(
                 if !valid_xray_xhttp_settings(settings) {
                     return None;
                 }
+                // Validate the originally decoded pointer shape even when Extra
+                // later replaces it. This is deliberately strict importer policy:
+                // the upstream JSON decoder sees both fields before Build merges Extra.
+                if let Some(download) = settings
+                    .get("downloadSettings")
+                    .filter(|value| !value.is_null())
+                {
+                    if parse_xray_stream_settings_inner(
+                        Some(download),
+                        protocol,
+                        depth + 1,
+                        true,
+                    )
+                    .is_none()
+                    {
+                        return None;
+                    }
+                }
+
                 // Extra replaces the complete SplitHTTPConfig before only the
-                // outer host/path/mode fields are copied back. Therefore an outer
-                // downloadSettings is ignored whenever extra is present.
+                // outer host/path/mode fields are copied back. The effective
+                // downloadSettings pointer therefore comes from Extra when present.
                 let effective_mode = settings.get("mode").and_then(Value::as_str).unwrap_or("");
                 let effective_download = match settings.get("extra") {
                     Some(Value::Object(extra)) => extra.get("downloadSettings"),
@@ -2515,7 +2534,13 @@ fn parse_xray_stream_settings_inner(
                 };
                 if let Some(download) = effective_download.filter(|value| !value.is_null()) {
                     if effective_mode == "stream-one"
-                        || parse_xray_stream_settings_inner(Some(download), protocol, depth + 1, true).is_none()
+                        || parse_xray_stream_settings_inner(
+                            Some(download),
+                            protocol,
+                            depth + 1,
+                            true,
+                        )
+                        .is_none()
                     {
                         return None;
                     }
