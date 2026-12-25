@@ -213,12 +213,10 @@ fn valid_xray_netip_addr(value: &str) -> bool {
     if value.parse::<std::net::IpAddr>().is_ok() {
         return true;
     }
-    let Some((address, zone)) = value.rsplit_once('%') else {
+    let Some((address, zone)) = value.split_once('%') else {
         return false;
     };
-    !zone.is_empty()
-        && zone.bytes().all(|byte| byte.is_ascii_graphic())
-        && address.parse::<std::net::Ipv6Addr>().is_ok()
+    !zone.is_empty() && address.parse::<std::net::Ipv6Addr>().is_ok()
 }
 
 fn valid_xray_xdns_domain(
@@ -6891,6 +6889,8 @@ mod xr46_finalmask_netip_zone_tests {
     #[test]
     fn netip_based_finalmask_fields_accept_scoped_ipv6_addresses() {
         assert!(valid_xray_netip_addr("fe80::1%eth0"));
+        assert!(valid_xray_netip_addr("fe80::1% "));
+        assert!(valid_xray_netip_addr("fe80::1%eth%0"));
         assert!(valid_xray_netip_addr("2001:db8::1"));
         assert!(!valid_xray_netip_addr("fe80::1%"));
         assert!(!valid_xray_netip_addr("192.0.2.1%eth0"));
