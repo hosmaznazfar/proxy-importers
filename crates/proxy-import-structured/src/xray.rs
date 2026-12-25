@@ -199,7 +199,7 @@ fn valid_xray_xdns_domain(
     if domain.contains("..")
         || domain.ends_with('.')
         || domain.chars().any(char::is_whitespace)
-        || url::Host::parse(domain).is_err()
+        || (!domain.is_empty() && url::Host::parse(domain).is_err())
     {
         return false;
     }
@@ -214,7 +214,13 @@ fn valid_xray_xdns_domain(
     }
     let len_limit = if len_limit == 0 { 255 } else { len_limit };
     let label_limit = if label_limit == 0 { 63 } else { label_limit };
-    let name_length = domain.len() as i64 + labels.len() as i64 + 1;
+    // dnsmessage.Name.Length counts label-length octets and the root octet,
+    // while the input's dots are separators rather than wire bytes.
+    let name_length = if domain.is_empty() {
+        1
+    } else {
+        domain.len() as i64 + labels.len() as i64
+    };
     let available = len_limit - name_length - 1;
     if available < 0 {
         return false;
