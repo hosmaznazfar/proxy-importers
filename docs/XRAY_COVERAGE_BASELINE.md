@@ -9,7 +9,7 @@ This document is the current XR-0 baseline. It supersedes earlier Xray statement
 
 ## 1. Scope and architecture boundary
 
-The importer reads Xray outbound JSON and projects only a constrained standalone proxy-node subset into the core-neutral model. It does not import an executable Xray profile: inbounds, routing, DNS, policy, observatory, balancers, services, reverse, and multi-object dependencies are outside this node extraction path unless separately represented as profile archive data.
+The importer reads Xray outbound JSON and projects only a constrained standalone proxy-node subset into the core-neutral model. The current Xray path returns parsed nodes and skipped-outbound diagnostics; it does not archive or execute Xray inbounds, routing, DNS, policy, observatory, balancers, services, reverse settings, or multi-object dependencies.
 
 A parsed node, a retained source object, and an Xray-native-valid configuration are three different claims. A source-specific `OptionEntry` is not proof that Proxyctl's adapter can emit or run the setting. No Xray native-binary acceptance is recorded by XR-0.
 
