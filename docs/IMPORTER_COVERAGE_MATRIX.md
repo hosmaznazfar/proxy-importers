@@ -1192,8 +1192,8 @@ XR-2 now recognizes `splithttp`/SplitHTTP, MASQUE and XDrive transport methods a
 
 - **Outbound registry:** current parser admission is limited to VLESS, VMess, Trojan, Shadowsocks, SOCKS, HTTP, Hysteria and MASQUE client nodes. Shared aliases `hysteria2`, `hy2`, and `socks5` are rejected for Xray. Direct/freedom, block/blackhole, loopback, DNS and device-level WireGuard are not flattened into ProxyNode.
 - **Protocol-specific schemas:** separate allowlists and server/user cardinality checks are implemented for the six VLESS/VMess/Trojan/Shadowsocks/SOCKS/HTTP families. VLESS encryption/Flow and ID parsing, VMess experiments, level widths, HTTP headers and source metadata retention have new regressions.
-- **Legacy mux:** JSON field types and signed-int16 concurrency widths are validated; `xudpProxyUDP443` is type-checked as a string but not enum-restricted because the v26.11.9 outbound builder ignores the deprecated field. The source object is retained as `xrayLegacyMux`.
-- **Verification:** implementation is committed, but maintainer-local tests/fmt/workspace/Clippy are pending. This is a progress checkpoint, not XR-1 completion.
+- **Legacy mux:** JSON field types and signed-int16 concurrency widths are validated; `xudpProxyUDP443` is type-checked as a string but its `reject|allow|skip` enum/default behavior is not yet mirrored; the v26.11.9 outbound builder does invoke `MuxConfig.Build()`. The source object is retained as `xrayLegacyMux`; complete mux and XDrive mux parity is deferred to XR-6.
+- **Verification:** maintainer-local focused Xray-only/all-feature tests, embedded NapsternetV tests, workspace tests, formatting and warning-denied Clippy passed; XR-1 is complete.
 
 
 XR-1 follow-up: VLESS now enforces required tagged Encryption and supported Flow values. VMess `experiments` is retained; legacy V2RayN `alterId` is retained only as `xrayLegacyAlterId` because Xray v26.11.9's VMess account builder has no `alterId` field. VLESS `seed`, `reverse`, `testpre`, and `testseed` are retained as source-specific `xrayVless*` options after schema checks; runtime support is not implied.
