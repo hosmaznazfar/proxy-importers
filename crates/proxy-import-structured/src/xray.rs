@@ -7564,6 +7564,21 @@ mod xr53_xhttp_download_settings_tests {
     }
 
     #[test]
+    fn nested_stream_config_keeps_optional_transport_settings_optional() {
+        let source = outbound(serde_json::json!({
+            "method": "xhttp",
+            "xhttpSettings": {
+                "downloadSettings": {
+                    "method": "hysteria",
+                    "security": "tls",
+                    "tlsSettings": {}
+                }
+            }
+        }));
+        assert!(parse_xray(&source).is_some());
+    }
+
+    #[test]
     fn nested_xdrive_h3_keeps_stream_build_finalmask_constraints() {
         let make = |mask: Value| {
             outbound(serde_json::json!({
