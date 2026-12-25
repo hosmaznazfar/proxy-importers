@@ -1905,12 +1905,12 @@ fn valid_xray_xhttp_settings(settings: &Value) -> bool {
                     "hMaxReusableSecs",
                     "hKeepAlivePeriod",
                 ],
-            ) || range_keys
-                .iter()
-                .any(|key| xmux.get(*key).is_some_and(|value| parse_range(value).is_none()))
-                || xmux
-                    .get("hKeepAlivePeriod")
-                    .is_some_and(|value| value.as_i64().is_none())
+            ) || range_keys.iter().any(|key| {
+                xmux.get(*key)
+                    .is_some_and(|value| parse_range(value).is_none())
+            }) || xmux
+                .get("hKeepAlivePeriod")
+                .is_some_and(|value| value.as_i64().is_none())
             {
                 return false;
             }
@@ -1978,12 +1978,8 @@ fn valid_xray_xhttp_settings(settings: &Value) -> bool {
                 }
             })
         };
-        let max_connections_to = parse_range("maxConnections")
-            .map(|(_, to)| to)
-            .unwrap_or(0);
-        let max_concurrency_to = parse_range("maxConcurrency")
-            .map(|(_, to)| to)
-            .unwrap_or(0);
+        let max_connections_to = parse_range("maxConnections").map(|(_, to)| to).unwrap_or(0);
+        let max_concurrency_to = parse_range("maxConcurrency").map(|(_, to)| to).unwrap_or(0);
         if max_connections_to > 0 && max_concurrency_to > 0 {
             return false;
         }
@@ -2139,11 +2135,9 @@ fn parse_xray_stream_settings_inner(
     if object
         .get("address")
         .is_some_and(|value| !value.is_string())
-        || object.get("port").is_some_and(|value| {
-            value
-                .as_u64()
-                .is_none_or(|port| port > u16::MAX as u64)
-        })
+        || object
+            .get("port")
+            .is_some_and(|value| value.as_u64().is_none_or(|port| port > u16::MAX as u64))
     {
         return None;
     }
@@ -2524,12 +2518,7 @@ fn parse_xray_stream_settings_inner(
                     .get("downloadSettings")
                     .filter(|value| !value.is_null());
                 if let Some(download) = outer_download {
-                    parse_xray_stream_settings_inner(
-                        Some(download),
-                        protocol,
-                        depth + 1,
-                        true,
-                    )?;
+                    parse_xray_stream_settings_inner(Some(download), protocol, depth + 1, true)?;
                 }
 
                 // Extra replaces the complete SplitHTTPConfig before only the
@@ -2546,8 +2535,8 @@ fn parse_xray_stream_settings_inner(
                     if effective_mode == "stream-one" {
                         return None;
                     }
-                    let already_validated = outer_download
-                        .is_some_and(|outer| std::ptr::eq(outer, download));
+                    let already_validated =
+                        outer_download.is_some_and(|outer| std::ptr::eq(outer, download));
                     if !already_validated
                         && parse_xray_stream_settings_inner(
                             Some(download),
@@ -7383,7 +7372,10 @@ mod xr51_xr52_xhttp_builder_tests {
 
     #[test]
     fn xray_int32_range_parser_accepts_negative_range_endpoints() {
-        assert_eq!(xray_i32_range(&serde_json::json!("-20--5")), Some((-20, -5)));
+        assert_eq!(
+            xray_i32_range(&serde_json::json!("-20--5")),
+            Some((-20, -5))
+        );
     }
 
     #[test]
