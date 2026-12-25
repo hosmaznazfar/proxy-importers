@@ -4060,14 +4060,14 @@ Code and tests landed in `f05f3dcb44bf77352d37d817a33909a4d2b8fc23` (superseding
 
 ### XR-3 implementation checkpoint — TLS, REALITY and ECH (2026-12-25)
 
-**Status:** IN PROGRESS — XR-3.1 implemented in `dd900daae7c798f2d321e123709e919b0f7df8cb` and XR-3.2 implemented in `bdf48b8459e0e4768d9d8eb34b173cf818d1d440` (both agent-verified on Rust 1.100.1); XR-3.3–XR-3.5 active. Formal XR-3 closure will follow maintainer-local verification.
+**Status:** IN PROGRESS — XR-3.1 implemented in `dd900daae7c798f2d321e123709e919b0f7df8cb` and XR-3.2 implemented in `bdf48b8459e0e4768d9d8eb34b173cf818d1d440`, and XR-3.3 implemented in `fc45866cbcefe36d601c678dd5690655cf3981a5` (all agent-verified on Rust 1.100.1); XR-3.4–XR-3.5 active. Formal XR-3 closure will follow maintainer-local verification.
 
 **Pinned source:** XTLS/Xray-core `v26.11.9` (peeled `676eaf66f8f05d4d558ee7a74b4736623d3feeb9`): `infra/conf/transport_security.go` (`TLSConfig`, `TLSCertConfig`, `REALITYConfig`), `transport/internet/tls/config.go` (`GetTLSConfig`, `ParseCurveName`, `IsFromMitm`, pin/certificate handling), `transport/internet/tls/tls.go` (`GetFingerprint` and `PresetFingerprints`/`ModernFingerprints`/`OtherFingerprints` plus `init()` random preset population), `transport/internet/tls/ech.go` (`ApplyECH`, `ConvertToGoECHKeys`, DNS query schemes), `infra/conf/transport_internet.go` (`StreamConfig.Build`), and `infra/conf/xray.go` (`validateOutboundTransportSecurity`, `requiresTransportSecurity`).
 
 **XR-3 checklist:**
 1. **XR-3.1 TLS schema, fingerprint registry, ALPN and certificate sources:** implemented in `dd900daae7c798f2d321e123709e919b0f7df8cb` (agent-verified). Reconciles `TLSConfig`/`TLSCertConfig` field types and builder checks, deduplicates the stream `tlsSettings` validation so `valid_xray_tls_config` is the single schema validator (also shared by FinalMask XDNS `tlsConfig` and Realm `tlsConfig`, which upstream also build via `TLSConfig.Build`), and normalizes emitted `fp` to lowercase like `strings.ToLower(c.Fingerprint)`.
 2. **XR-3.2 REALITY client fields, aliases and defaults:** implemented in `bdf48b8459e0e4768d9d8eb34b173cf818d1d440` (agent-verified).
-3. **XR-3.3 ECH key/config/resolver forms and ECH socket settings:** pending.
+3. **XR-3.3 ECH key/config/resolver forms and ECH socket settings:** implemented in `fc45866cbcefe36d601c678dd5690655cf3981a5` (agent-verified).
 4. **XR-3.4 Outbound security/method compatibility:** pending — covers `StreamConfig.Build` security transport pairings plus `OutboundDetourConfig.Build` `validateOutboundTransportSecurity`.
 5. **XR-3.5 Sensitive path/material boundaries, differential matrix and closure-readiness audit:** pending.
 
@@ -4096,3 +4096,25 @@ Audited `REALITYConfig.Build` client branch (`infra/conf/transport_security.go`)
 - **Transport pairing:** REALITY remains limited to RAW/TCP, XHTTP/SplitHTTP, and gRPC (case-insensitive, `method` precedence from XR-2.5) with `realitySettings` required and `tlsSettings` rejected; covered by an expanded transport matrix regression.
 
 Agent-run verification on Rust 1.100.1: Xray-only tests (65 passed), structured all-features lib tests (193 passed), workspace `--all-targets --all-features` tests, `cargo fmt --all -- --check`, warning-denied workspace Clippy, and isolated `sing-box-1-14`/`sing-box-1-15` checks all passed. Maintainer-local verification deferred to XR-3 closure.
+
+
+### XR-3.3 ECH key/config/resolver forms and ECH socket settings audit (`fc45866cbcefe36d601c678dd5690655cf3981a5`)
+
+Audited `TLSConfig.Build` ECH handling (`infra/conf/transport_security.go`) against runtime `ApplyECH` and `ConvertToGoECHKeys` (`transport/internet/tls/ech.go` and `transport/internet/tls/config.go`). Code and tests in `fc45866cbcefe36d601c678dd5690655cf3981a5`.
+
+**Critical Build vs runtime distinction:**
+- **`TLSConfig.Build` is the config-load acceptance boundary** (and therefore what `xray -test` in XR-7 exercises). In `Build`:
+  - Non-empty `echServerKeys` must decode via `base64.StdEncoding.DecodeString`; no other check is performed.
+  - `echConfigList` is assigned directly (`config.EchConfigList = c.ECHConfigList`) with **zero Build-time content validation** (any JSON string, including `""`, passes `Build`).
+  - Non-nil `echSockopt` must pass `c.ECHSocketSettings.Build()` (`SocketConfig` validation).
+- **`ApplyECH` runs later inside `GetTLSConfig` at dial/listen setup time**, and `GetTLSConfig` **logs** any `ApplyECH` error (`errors.LogError`) instead of failing config load. At runtime:
+  - `echServerKeys` bytes are parsed by `ConvertToGoECHKeys` as repeated `[u16be key_len][key][u16be config_len][config]` records.
+  - `echConfigList` forms are: (a) DNS resolver URL containing `"://"`, split on the first `"+"` into `domain+server` (overwriting the SNI-derived query name even if the left side is empty) or bare `server` (uses domain-valued `config.ServerName`); supported query schemes in `dnsQuery` are `https://`, `h2c://` (DoH over HTTP/2) and `udp://` (classic UDP DNS, default port 53); `nameToQuery` must be non-empty; or (b) direct `base64.StdEncoding` config list. On failure, `ApplyECH` installs the dummy fallback `{1,1,4,5,1,4}` so the ECH connection fails closed.
+
+**Corrections in this commit:**
+- `echServerKeys` now matches `Build` admission: optional/empty string or `base64.StdEncoding` (with `\r`/`\n` tolerance matching Go's decoder). The `ConvertToGoECHKeys` length-prefix framing check is removed from `Build`-time admission and documented as runtime-only.
+- `echConfigList` now matches `Build` admission: optional `string` (`optional_string` in the shared `valid_xray_tls_config` string checks). Removed `valid_xray_ech_config_list`, which had wrongly rejected `Build`-valid strings and disallowed bare resolver URLs with an empty explicit domain part. Runtime `ApplyECH` forms and schemes are documented above for native/runtime interpretation.
+- Both fields remain **preserved-only** under `xrayTlsSettings` (no generic Proxyctl option or runtime ECH dialer is activated by import). `echSockopt` continues to be validated by `valid_xray_sockopt` (matching `SocketConfig.Build()`; deep sockopt audit remains XR-6) and preserved in `xrayTlsSettings`.
+- Because `valid_xray_tls_config` is shared, these rules also apply consistently to FinalMask XDNS resolver `tlsConfig` and Realm `tlsConfig`, which upstream also build through `TLSConfig.Build()`.
+
+Agent-run verification on Rust 1.100.1: Xray-only tests (68 passed), structured all-features lib tests (196 passed), workspace `--all-targets --all-features` tests, `cargo fmt --all -- --check`, warning-denied workspace Clippy, and isolated `sing-box-1-14`/`sing-box-1-15` checks all passed. Maintainer-local verification deferred to XR-3 closure.
