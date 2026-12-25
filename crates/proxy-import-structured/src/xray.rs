@@ -2103,6 +2103,8 @@ fn parse_xray_stream_settings_inner(
     if !has_only_keys(
         stream,
         &[
+            "address",
+            "port",
             "network",
             "method",
             "security",
@@ -2125,7 +2127,26 @@ fn parse_xray_stream_settings_inner(
     ) {
         return None;
     }
+    if object
+        .get("address")
+        .is_some_and(|value| !value.is_string())
+        || object.get("port").is_some_and(|value| {
+            value
+                .as_u64()
+                .is_none_or(|port| port > u16::MAX as u64)
+        })
+    {
+        return None;
+    }
     let mut entries = Vec::new();
+    if !nested {
+        if let Some(address) = object.get("address") {
+            push_option(&mut entries, "xrayStreamAddress", address);
+        }
+        if let Some(port) = object.get("port") {
+            push_option(&mut entries, "xrayStreamPort", port);
+        }
+    }
     if let Some(finalmask) = object.get("finalmask") {
         if !valid_xray_finalmask(finalmask) {
             return None;
