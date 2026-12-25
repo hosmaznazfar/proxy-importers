@@ -242,6 +242,22 @@ fn valid_xray_xdns_resolver_address(address: &str) -> bool {
     matches!(scheme, "udp" | "tcp" | "https") && url::Url::parse(&candidate).is_ok()
 }
 
+fn valid_xray_stun_server(value: &str) -> bool {
+    if let Some(rest) = value.strip_prefix('[') {
+        let Some((host, suffix)) = rest.split_once(']') else {
+            return false;
+        };
+        !host.is_empty()
+            && suffix
+                .strip_prefix(':')
+                .is_some_and(|port| !port.contains(':'))
+    } else {
+        value.rsplit_once(':').is_some_and(|(host, port)| {
+            !host.contains(':') && !port.contains(':')
+        })
+    }
+}
+
 fn valid_xray_realm_url(value: &str) -> bool {
     let Some((scheme, _)) = value.split_once("://") else { return false; };
     if !matches!(scheme, "realm" | "realm+http") { return false; }
@@ -339,8 +355,7 @@ fn valid_xray_port_list(value: Option<&Value>) -> bool {
                 return !name.is_empty();
             }
             let (from, to) = part.split_once('-').unwrap_or((part, part));
-            from.parse::<u16>()
-                .is_ok_and(|from| to.parse::<u16>().is_ok_and(|to| from <= to))
+            from.parse::<u16>().is_ok() && to.parse::<u16>().is_ok()
         })
     })
 }
@@ -499,10 +514,22 @@ fn valid_xray_custom_transform(value: &Value, depth: usize) -> bool {
             {
                 return false;
             }
-            let count = ["bytes", "u64", "reuse", "metadata", "transform"]
-                .iter()
-                .filter(|key| arg.get(**key).is_some())
-                .count();
+            let count = usize::from(arg.get("bytes").is_some())
+                + usize::from(arg.get("u64").is_some_and(|number| !number.is_null()))
+                + usize::from(
+                    arg.get("reuse")
+                        .and_then(Value::as_str)
+                        .is_some_and(|value| !value.is_empty()),
+                )
+                + usize::from(
+                    arg.get("metadata")
+                        .and_then(Value::as_str)
+                        .is_some_and(|value| !value.is_empty()),
+                )
+                + usize::from(
+                    arg.get("transform")
+                        .is_some_and(|transform| !transform.is_null()),
+                );
             count == 1
                 && optional_string(arg.get("reuse"))
                 && valid_xray_custom_var(arg.get("reuse"))
@@ -623,10 +650,18 @@ fn valid_xray_custom_item(value: &Value, tcp: bool) -> bool {
             return false;
         }
     }
-    let count = ["packet", "reuse", "transform"]
-        .iter()
-        .filter(|key| value.get(**key).is_some())
-        .count()
+    let count = usize::from(value.get("packet").is_some())
+        + usize::from(
+            value
+                .get("reuse")
+                .and_then(Value::as_str)
+                .is_some_and(|reuse| !reuse.is_empty()),
+        )
+        + usize::from(
+            value
+                .get("transform")
+                .is_some_and(|transform| !transform.is_null()),
+        )
         + if value
             .get("rand")
             .and_then(Value::as_i64)
@@ -1364,11 +1399,7 @@ fn valid_xray_finalmask_settings(kind: &str, settings: &Value, tcp: bool) -> boo
                     .is_some_and(|a| {
                         !a.is_empty()
                             && a.iter().all(|v| {
-                                v.as_str().is_some_and(|s| {
-                                    s.rsplit_once(':').is_some_and(|(host, port)| {
-                                        !host.is_empty() && port.parse::<u16>().is_ok_and(|p| p > 0)
-                                    })
-                                })
+                                v.as_str().is_some_and(valid_xray_stun_server)
                             })
                     })
                 && settings.get("tlsConfig").is_none_or(valid_xray_tls_config)
@@ -6674,6 +6705,14 @@ mod xr44_finalmask_xdns_realm_tests {
         assert!(!valid_xray_realm_url("realm://@example.com/id"));
         assert!(!valid_xray_realm_url("realm://token@example.com/"));
         assert!(!valid_xray_realm_url("https://token@example.com/id"));
+
+        // net.SplitHostPort validates the host/port separator, not numeric port semantics.
+        assert!(valid_xray_stun_server("stun.example:3478"));
+        assert!(valid_xray_stun_server("stun.example:invalid"));
+        assert!(valid_xray_stun_server("stun.example:"));
+        assert!(valid_xray_stun_server("[2001:db8::1]:3478"));
+        assert!(!valid_xray_stun_server("stun.example"));
+        assert!(!valid_xray_stun_server("2001:db8::1:3478"));
     }
 }
 
