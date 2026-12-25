@@ -4268,3 +4268,92 @@ The XR-5 implementation/source audit is complete:
 - **Scope boundaries:** outbound XDrive mux prerequisites, socket options, dialer references/chains and mux activation remain XR-6. Native Xray executable validation remains XR-7. The importer does not instantiate transports, create local directories, contact S3/Google Drive, parse or execute XDrive templates, or perform WARP network/cryptographic operations.
 - **Preservation and diagnostics:** original advanced settings remain namespaced; WARP keys and provider credentials are not interpolated into validation messages. Strict unknown-field rejection is importer policy where Go's decoder would ignore unknown fields. JSON null behavior is matched for the Build-relevant fields where verified; selected pointer-null/unknown-field policy remains explicitly fail-closed.
 - **Verification:** the maintainer confirmed the complete local check set passed: Xray-only tests (111), structured all-features tests (239), workspace all-target/all-feature tests, formatting and warning-denied Clippy. The Clippy findings were corrected in commits `190fcd7e8153b8a53e9472d47c48fa31c13654bf` and `bc26cc534b9fbf4a7b853c2a3563adc3873a7d29`. **XR-5.1–XR-5.7 are formally closed and maintainer-verified (2026-12-25).** This closure covers Rust importer validation only; native Xray executable acceptance remains XR-7, and mux/socket/dialer graph semantics remain XR-6.
+
+
+## Xray v26.11.9 XR-6 implementation sequence — socket options, mux and outbound graph
+
+**Plan audit (2026-12-25):** XR-6 is now decomposed into source-backed sub-phases. The pinned source is XTLS/Xray-core commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9` (v26.11.9). Primary sources are `infra/conf/transport_sockopt.go`, `infra/conf/transport_internet.go`, `infra/conf/xray.go`, `transport/internet/config.proto`, `transport/internet/dialer.go`, and `app/proxyman/outbound/handler.go`. Use the exact pinned source and its called helpers/consumers as the acceptance boundary; current online documentation is supporting context, not a substitute for the tag.
+
+### XR-6.1 — complete outbound sockopt schema and Build parity
+
+Audit and validate every field of `streamSettings.sockopt` against `SocketConfig.Build()` and the generated socket protobuf:
+
+- `mark` signed int32; `tcpFastOpen` boolean-or-number handling and conversion boundaries; `tproxy` values/default behavior; `acceptProxyProtocol` (inbound-only and therefore invalid for outbound import); `domainStrategy` exact case-insensitive strategy set; `dialerProxy` nonempty/reference semantics; signed int32 keepalive, congestion-window, MSS and user-timeout fields; `tcpCongestion`; `penetrate`; `v6only`; `interface`; and `tcpMptcp`.
+- `addressPortStrategy` exact enum and default; `trustedXForwardedFor` string-list shape and transport applicability.
+- `happyEyeballs` nested allowlist, bool/uint32/uint64 widths, and source defaults (interleave 1, delay 0, max concurrent try 4).
+- `customSockopt` array entries: system/network/level/opt/value/type fields, exact source accepted types, and any restrictions imposed by Build or the actual platform consumer. Do not invent numeric parsing for string-valued level/opt fields.
+- Preserve the complete original object. Validate both top-level outbound stream settings and recursively nested XHTTP downloadSettings. Do not execute socket operations, resolve interfaces, mutate routes, set marks, or apply custom options.
+
+Acceptance: positive, negative, null/absence, boundary and alias/case fixtures for every field; no unsupported inbound-only behavior silently retained as active outbound configuration.
+
+### XR-6.2 — outbound mux schema and normalization
+
+Audit the top-level outbound `mux` object and `MuxConfig.Build()`:
+
+- `enabled` boolean; `concurrency` and `xudpConcurrency` signed int16; `xudpProxyUDP443` exact `reject`/`allow`/`skip` values and default `reject`.
+- Cover negative/zero/positive boundaries and distinguish configuration acceptance from runtime normalization/activation (including handler-side concurrency normalization and disabled behavior).
+- Keep this outbound mux separate from transport-level XHTTP/MASQUE/XDrive `xmux`. Do not conflate the two pooling systems.
+- Trace protocol-specific legacy mux fields/warnings at the pinned tag. Do not admit or normalize a legacy alias unless the exact v26.11.9 decoder and builder accept it.
+
+Acceptance: complete object preservation and field-level positive/negative/boundary fixtures; no mux manager or connections are created.
+
+### XR-6.3 — XDrive outbound prerequisites and protocol/transport cross-fields
+
+Complete the outbound-only checks in `validateXDrive()` that XR-5 intentionally deferred:
+
+- XDrive client transport requires a VLESS outbound, non-`none` encryption, empty Flow and zero TestPre.
+- For ordinary VLESS accounts, require mux enabled, nonnegative TCP and XUDP concurrency, and reject `xudpProxyUDP443: skip`; preserve the source exception for VLESS reverse accounts, which open their own mux.
+- Reconcile how the protocol account is decoded from the outbound settings before applying these checks; do not infer requirements from normalized node fields alone.
+- Re-audit MASQUE outbound pairing and the security validation call order so protocol/transport compatibility is enforced exactly once and on the correct selected stream settings.
+- Distinguish top-level outbound `mux` from XHTTP/MASQUE/XDrive transport `xmux`; record XDrive's H3-dependent defaults separately from explicit mux input.
+
+Acceptance: a protocol × transport × account-state × mux cross-product, including reverse-account exception and every rejected prerequisite. No transport is instantiated.
+
+### XR-6.4 — dialerProxy reference resolution and outbound chaining
+
+Trace `sockopt.dialerProxy` through the pinned `transport/internet/dialer.go` and outbound manager:
+
+- Validate its JSON type and empty/default behavior; resolve nonempty values against the profile's declared outbound tags, not proxy protocol names or node display names.
+- Check duplicate outbound tags, missing targets, self-reference and multi-outbound cycles. Verify the exact runtime behavior before deciding whether cycles are rejected as source-native errors or as an explicit fail-closed importer safety policy.
+- Preserve valid multi-hop chains and distinguish a dialer reference from `sendThrough`, `targetStrategy`, and the removed outbound `proxySettings` field.
+- Cover references to outbounds that appear later in the configuration, since lookup is by outbound manager/tag rather than a parser-order-only assumption.
+- Keep graph resolution at profile/archive level. A standalone ProxyNode must not pretend to contain or execute its dependency graph.
+
+Acceptance: positive chain fixtures, missing/duplicate/self/cycle negatives, forward-reference fixtures, and complete archived-profile preservation. No outbound handler is started.
+
+### XR-6.5 — outbound envelope, tag namespace and migration/compatibility edges
+
+Audit the complete outbound-level integration in `OutboundDetourConfig.Build()` and the root profile parser:
+
+- `protocol`, `tag`, `settings`, `streamSettings`, `proxySettings`, `mux`, `sendThrough`, and `targetStrategy` type/presence rules.
+- Duplicate/empty tag behavior and every reference namespace consumed by `dialerProxy`; do not treat unrelated inbound tags or routing tags as outbound targets unless the source manager does.
+- Explicitly reject removed `proxySettings`; audit the `targetStrategy` enum and its freedom-outbound migration into `sockopt.domainStrategy`, including conflict/precedence when both are supplied.
+- Trace protocol-specific legacy mux warnings and protocol builder behavior for every outbound type supported by this importer. Do not widen protocol support merely to make graph fixtures pass.
+- Preserve profile-level outbounds and dependencies without flattening chained or special-purpose outbounds into independent ProxyNodes.
+
+Acceptance: root/outbound positive and negative fixtures, tag/reference namespace tests, freedom migration precedence tests, removed-field tests, and source-backed diagnostics.
+
+### XR-6.6 — validator call-site, recursion and preservation audit
+
+Audit every path that can reach the changed validators:
+
+- Standalone Xray outbound parsing.
+- Profile/archive parsing and all outbound entries, including references between entries.
+- Top-level `streamSettings.sockopt` and nested `downloadSettings` StreamConfig sockopt.
+- Selected transport settings only; retain XR-5's selected-method and nested-stream boundaries.
+- Ensure no double-validation with conflicting semantics, no validation bypass through aliases/extra merges, no secret-bearing values in diagnostics, and no loss of original sockopt/mux/outbound objects.
+- Confirm that socket options, dialer chains and mux settings remain inert importer data and are not passed into runtime adapters by accident.
+
+Acceptance: call-site inventory and differential audit in the docs; positive/negative regression coverage for every newly wired call site.
+
+### XR-6.7 — final differential audit and closure
+
+- Re-read every touched source type, custom decoder, Build method, called helper and runtime consumer at the exact pinned commit.
+- Compare accepted/rejected input against the importer with documented exceptions for stricter unknown-field policy, explicit-null policy, and profile-only graph safety checks.
+- Review all changed code for dead validators, uncalled validation, duplicate checks, panic/overflow risks, recursion gaps, incorrect integer widths, and diagnostics that could expose credentials or private keys.
+- Update `IMPORTER_COVERAGE_PLAN.md`, `FORMAT_STATUS.md`, `IMPORTER_COVERAGE_MATRIX.md`, and `UPSTREAM_FORMAT_NOTES.md` with exact implementation commits and scope boundaries.
+- Request maintainer-local focused Xray tests, structured all-features tests, full workspace all-target/all-feature tests, `cargo fmt --all -- --check`, and warning-denied workspace Clippy. Mark XR-6 closed only after the maintainer reports all checks pass.
+
+**Explicit exclusions:** native `xray run -test` and exact-binary acceptance remain XR-7; final cross-version/differential acceptance remains XR-8. XR-6 does not create sockets, change routing/firewall/DNS, activate TUN, contact remote endpoints, create outbound handlers, or execute mux/dialer chains.
+
+**XR-6 execution rule:** before each sub-phase, inspect the plan and current parser, then research the exact pinned source and runtime consumer; implement in focused commits with synthetic positive/negative/boundary fixtures; update the plan/progress/matrix/upstream notes; audit every call site; and ask for local verification before declaring that sub-phase maintainer-verified. Keep the sequence XR-6.1 through XR-6.7 unless the source audit proves a dependency requires reordering.
