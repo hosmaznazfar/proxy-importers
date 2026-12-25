@@ -19222,6 +19222,7 @@ mod singbox_tls_schema_tests {
             serde_json::json!({"engine":"apple","idle_timeout":"1s"}),
             serde_json::json!({"engine":"apple","stream_receive_window":0}),
             serde_json::json!({"engine":"apple","initial_packet_size":1200}),
+            serde_json::json!({"engine":"apple","connection_rotation_interval":"0s"}),
             serde_json::json!({"engine":"apple","connection_rotation_interval":"1s"})
         ] {
             assert!(!valid_singbox_rule_set(
