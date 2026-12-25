@@ -3936,22 +3936,19 @@ fn validate_xray_outbound_transport_security(
 }
 
 fn collect_xray_socket_dialer_proxy_ref(sockopt: &Value, refs: &mut Vec<String>) -> bool {
-    // The profile graph validator only extracts references. Schema-invalid
-    // socket settings are rejected by the outbound parser and must not turn
-    // one unsupported outbound into a profile-wide structural error.
+    // The graph pass extracts references only from a socket object that
+    // passes the same schema validator used by the outbound parser. Invalid
+    // socket settings remain outbound-local failures, not profile errors.
+    if !valid_xray_sockopt(sockopt) {
+        return true;
+    }
     let Some(sockopt) = sockopt.as_object() else {
         return true;
     };
-    if let Some(target) = sockopt.get("dialerProxy") {
-        let Some(target) = target.as_str() else {
-            // The outbound parser owns the socket schema. A malformed
-            // dialerProxy value is not a graph edge and must remain an
-            // outbound-local validation failure.
-            return true;
-        };
-        if !target.is_empty() {
-            refs.push(target.to_owned());
-        }
+    if let Some(target) = sockopt.get("dialerProxy").and_then(Value::as_str)
+        && !target.is_empty()
+    {
+        refs.push(target.to_owned());
     }
     true
 }
