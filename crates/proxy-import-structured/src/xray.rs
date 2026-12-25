@@ -3189,6 +3189,46 @@ mod finalmask_schema_tests {
     }
 
     #[test]
+    fn xray_vless_requires_supported_encryption_and_flow() {
+        let source = serde_json::json!({
+            "protocol": "vless",
+            "settings": {
+                "vnext": [{
+                    "address": "vless-auth.fixture.invalid",
+                    "port": 443,
+                    "users": [{
+                        "id": "00000000-0000-4000-8000-000000000001",
+                        "encryption": "none"
+                    }]
+                }]
+            }
+        });
+        assert!(parse_xray(&source).is_some());
+
+        let mut missing_encryption = source.clone();
+        missing_encryption["settings"]["vnext"][0]["users"][0]
+            .as_object_mut()
+            .unwrap()
+            .remove("encryption");
+        assert!(parse_xray(&missing_encryption).is_none());
+
+        let mut unsupported_encryption = source.clone();
+        unsupported_encryption["settings"]["vnext"][0]["users"][0]["encryption"] =
+            serde_json::json!("aes-256-gcm");
+        assert!(parse_xray(&unsupported_encryption).is_none());
+
+        let mut unsupported_flow = source.clone();
+        unsupported_flow["settings"]["vnext"][0]["users"][0]["flow"] =
+            serde_json::json!("xtls-rprx-direct");
+        assert!(parse_xray(&unsupported_flow).is_none());
+
+        let mut valid_flow = source;
+        valid_flow["settings"]["vnext"][0]["users"][0]["flow"] =
+            serde_json::json!("xtls-rprx-vision-udp443");
+        assert!(parse_xray(&valid_flow).is_some());
+    }
+
+    #[test]
     fn xray_user_ids_follow_the_pinned_uuid_parser() {
         assert!(valid_xray_uuid("synthetic"));
         assert!(valid_xray_uuid("00000000-0000-4000-8000-000000000001"));
