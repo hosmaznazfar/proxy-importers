@@ -2261,7 +2261,7 @@ mod tests {
                     "settings": {
                         "address": "vless.flat.fixture.invalid",
                         "port": 5856,
-                        "id": "11111111-1111-4111-8111-111111111111",
+                        "id": "11111111-1111-4111-8111-111111111111", "encryption": "none",
                         "encryption": "mlkem768x25519plus.native.0rtt.synthetic-key",
                         "flow": "xtls-rprx-vision",
                         "email": "vless-user"
@@ -3041,7 +3041,7 @@ mod tests {
                         "vnext": [{
                             "address": "tls.fixture.invalid",
                             "port": 443,
-                            "users": [{"id": "synthetic-tls-user"}]
+                            "users": [{"id": "synthetic-tls-user", "encryption": "none"}]
                         }]
                     },
                     "streamSettings": {
@@ -3060,7 +3060,7 @@ mod tests {
                         "vnext": [{
                             "address": "reality.fixture.invalid",
                             "port": 443,
-                            "users": [{"id": "synthetic-reality-user"}]
+                            "users": [{"id": "synthetic-reality-user", "encryption": "none"}]
                         }]
                     },
                     "streamSettings": {
@@ -3106,7 +3106,7 @@ mod tests {
                     "vnext": [{
                         "address": "tls-pin.fixture.invalid",
                         "port": 443,
-                        "users": [{"id": "synthetic"}]
+                        "users": [{"id": "synthetic", "encryption": "none"}]
                     }]
                 },
                 "streamSettings": {
@@ -3164,7 +3164,7 @@ mod tests {
                     "vnext": [{
                         "address": "tls-advanced.fixture.invalid",
                         "port": 443,
-                        "users": [{"id": "synthetic-tls-user"}]
+                        "users": [{"id": "synthetic-tls-user", "encryption": "none"}]
                     }]
                 },
                 "streamSettings": {
@@ -3300,7 +3300,7 @@ mod tests {
                     "vnext": [{
                         "address": "mkcp.fixture.invalid",
                         "port": 443,
-                        "users": [{"id": "synthetic-mkcp-user"}]
+                        "users": [{"id": "synthetic-mkcp-user", "encryption": "none"}]
                     }]
                 },
                 "streamSettings": {
@@ -3349,7 +3349,7 @@ mod tests {
                     "vnext": [{
                         "address": "raw.fixture.invalid",
                         "port": 443,
-                        "users": [{"id": "synthetic-raw-user"}]
+                        "users": [{"id": "synthetic-raw-user", "encryption": "none"}]
                     }]
                 },
                 "streamSettings": {
