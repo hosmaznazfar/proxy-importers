@@ -293,10 +293,10 @@ fn valid_xray_stun_server(value: &str) -> bool {
         let Some((host, suffix)) = rest.split_once(']') else {
             return false;
         };
-        !host.is_empty()
-            && suffix
-                .strip_prefix(':')
-                .is_some_and(|port| !port.contains(':'))
+        let _ = host;
+        suffix
+            .strip_prefix(':')
+            .is_some_and(|port| !port.contains(':'))
     } else {
         value
             .rsplit_once(':')
@@ -6807,6 +6807,7 @@ mod xr44_finalmask_xdns_realm_tests {
         assert!(valid_xray_stun_server("stun.example:invalid"));
         assert!(valid_xray_stun_server("stun.example:"));
         assert!(valid_xray_stun_server("[2001:db8::1]:3478"));
+        assert!(valid_xray_stun_server("[]:3478"));
         assert!(!valid_xray_stun_server("stun.example"));
         assert!(!valid_xray_stun_server("2001:db8::1:3478"));
     }
