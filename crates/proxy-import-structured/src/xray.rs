@@ -9707,8 +9707,10 @@ mod xr6_outbound_envelope_tests {
     #[test]
     fn xray_freedom_domain_strategy_migration_precedence_matches_build() {
         // OutboundDetourConfig.Build first chooses its top-level targetStrategy.
-        // If that is AS_IS, it falls back to FreedomConfig.domainStrategy.
-        // A selected non-AS_IS value overwrites streamSettings.sockopt.domainStrategy.
+        // If that is AS_IS, it falls back to the built freedom.Config strategy;
+        // FreedomConfig.Build selects settings.targetStrategy when nonempty,
+        // otherwise settings.domainStrategy. A selected non-AS_IS value
+        // overwrites streamSettings.sockopt.domainStrategy.
         let both = serde_json::json!({
             "protocol": "freedom",
             "targetStrategy": "UseIPv4",
@@ -9760,6 +9762,9 @@ mod xr6_outbound_envelope_tests {
             "settings": {
                 "targetStrategy": "ASIS",
                 "domainStrategy": "ForceIPv4"
+            },
+            "streamSettings": {
+                "sockopt": {"domainStrategy": "UseIPv6"}
             }
         });
         assert!(valid_xray_outbound_envelope(&explicit_freedom_asis));
