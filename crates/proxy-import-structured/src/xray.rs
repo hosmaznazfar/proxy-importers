@@ -1391,7 +1391,10 @@ fn parse_xray_stream_settings(
             "httpSettings",
             "httpupgradeSettings",
             "xhttpSettings",
+            "splithttpSettings",
             "hysteriaSettings",
+            "masqueSettings",
+            "xdriveSettings",
             "sockopt",
         ],
     ) {
@@ -1428,14 +1431,18 @@ fn parse_xray_stream_settings(
         return None;
     }
     fn normalize_method(value: &str) -> Option<&'static str> {
-        match value {
+        match value.to_ascii_lowercase().as_str() {
             "tcp" | "raw" => Some("raw"),
             "ws" | "websocket" => Some("ws"),
             "kcp" | "mkcp" => Some("mkcp"),
             "grpc" => Some("grpc"),
             "httpupgrade" => Some("httpupgrade"),
-            "xhttp" => Some("xhttp"),
+            "xhttp" | "splithttp" => Some("xhttp"),
             "hysteria" => Some("hysteria"),
+            "masque" => Some("masque"),
+            "xdrive" => Some("xdrive"),
+            // These names were removed from the Xray transport registry.
+            "http" | "h2" | "h3" | "quic" | "xtls" => None,
             _ => None,
         }
     }
@@ -1452,6 +1459,44 @@ fn parse_xray_stream_settings(
         (None, Some(method)) => normalize_method(method)?,
         (None, None) => "raw",
     };
+    let transport_settings: &[&str] = match network {
+        "raw" => &["rawSettings", "tcpSettings"],
+        "ws" => &["wsSettings"],
+        "mkcp" => &["kcpSettings"],
+        "grpc" => &["grpcSettings"],
+        "httpupgrade" => &["httpupgradeSettings"],
+        "xhttp" => &["xhttpSettings", "splithttpSettings"],
+        "hysteria" => &["hysteriaSettings"],
+        "masque" => &["masqueSettings"],
+        "xdrive" => &["xdriveSettings"],
+        _ => return None,
+    };
+    let all_transport_settings = [
+        "rawSettings",
+        "tcpSettings",
+        "wsSettings",
+        "kcpSettings",
+        "grpcSettings",
+        "httpupgradeSettings",
+        "xhttpSettings",
+        "splithttpSettings",
+        "hysteriaSettings",
+        "masqueSettings",
+        "xdriveSettings",
+    ];
+    if all_transport_settings.iter().any(|key| {
+        object.contains_key(*key) && !transport_settings.contains(key)
+    }) || (object.contains_key("rawSettings") && object.contains_key("tcpSettings"))
+        || (object.contains_key("xhttpSettings") && object.contains_key("splithttpSettings"))
+    {
+        return None;
+    }
+    if network == "masque" && protocol != Protocol::Masque {
+        return None;
+    }
+    if network == "xdrive" && protocol != Protocol::Vless {
+        return None;
+    }
     if network != "hysteria" && object.contains_key("hysteriaSettings") {
         return None;
     }
@@ -1733,7 +1778,9 @@ fn parse_xray_stream_settings(
             {
                 return None;
             }
-            let settings = object.get("xhttpSettings")?;
+            let settings = object
+                .get("xhttpSettings")
+                .or_else(|| object.get("splithttpSettings"))?;
             let string_fields = [
                 "host",
                 "path",
@@ -1957,6 +2004,22 @@ fn parse_xray_stream_settings(
                 push_option(&mut entries, "hysteriaUdpIdleTimeout", timeout);
             }
         }
+        "masque" => {
+            let settings = object.get("masqueSettings")?;
+            if !settings.is_object() {
+                return None;
+            }
+            // Field-level MASQUE validation is deliberately completed in XR-5.
+            push_option(&mut entries, "xrayMasqueSettings", settings);
+        }
+        "xdrive" => {
+            let settings = object.get("xdriveSettings")?;
+            if !settings.is_object() {
+                return None;
+            }
+            // Field-level XDrive validation is deliberately completed in XR-5.
+            push_option(&mut entries, "xrayXdriveSettings", settings);
+        }
         _ => return None,
     }
 
@@ -2028,10 +2091,16 @@ fn parse_xray_stream_settings(
         push_option(&mut entries, "xrayTcpSettings", settings);
     }
     let security = match object.get("security") {
-        Some(value) => value.as_str()?,
-        None => "none",
+        Some(value) => value.as_str()?.to_ascii_lowercase(),
+        None => "none".to_owned(),
     };
-    match security {
+    if matches!(network, "hysteria" | "masque") && security != "tls" {
+        return None;
+    }
+    if security == "reality" && !matches!(network, "raw" | "xhttp" | "grpc") {
+        return None;
+    }
+    match security.as_str() {
         "none" => {
             if object.contains_key("tlsSettings") || object.contains_key("realitySettings") {
                 return None;
@@ -2157,7 +2226,9 @@ fn parse_xray_stream_settings(
             }
         }
         "reality" => {
-            if object.contains_key("tlsSettings") {
+            if !matches!(network, "raw" | "xhttp" | "grpc")
+                || object.contains_key("tlsSettings")
+            {
                 return None;
             }
             entries.push(OptionEntry {
