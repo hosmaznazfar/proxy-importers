@@ -25,7 +25,12 @@ fn valid_xray_mux(value: &Value) -> bool {
     };
     has_only_keys(
         value,
-        &["enabled", "concurrency", "xudpConcurrency", "xudpProxyUDP443"],
+        &[
+            "enabled",
+            "concurrency",
+            "xudpConcurrency",
+            "xudpProxyUDP443",
+        ],
     ) && optional_bool(object.get("enabled"))
         && valid_i16("concurrency")
         && valid_i16("xudpConcurrency")
@@ -3831,10 +3836,7 @@ fn validate_xray_outbound_transport_security(
     }
 }
 
-fn collect_xray_socket_dialer_proxy_ref(
-    sockopt: &Value,
-    refs: &mut Vec<String>,
-) -> bool {
+fn collect_xray_socket_dialer_proxy_ref(sockopt: &Value, refs: &mut Vec<String>) -> bool {
     // The profile graph validator only extracts references. Schema-invalid
     // socket settings are rejected by the outbound parser and must not turn
     // one unsupported outbound into a profile-wide structural error.
@@ -3852,11 +3854,7 @@ fn collect_xray_socket_dialer_proxy_ref(
     true
 }
 
-fn collect_xray_dialer_proxy_refs(
-    stream: &Value,
-    depth: usize,
-    refs: &mut Vec<String>,
-) -> bool {
+fn collect_xray_dialer_proxy_refs(stream: &Value, depth: usize, refs: &mut Vec<String>) -> bool {
     if depth > 8 {
         return false;
     }
@@ -4389,9 +4387,12 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
             .and_then(|stream| stream.get("method").or_else(|| stream.get("network")))
             .and_then(Value::as_str)
             .unwrap_or("raw");
-        if !flattened && user.is_some_and(|user| {
-            user.get("reverse").is_some_and(|reverse| !reverse.is_null())
-        }) {
+        if !flattened
+            && user.is_some_and(|user| {
+                user.get("reverse")
+                    .is_some_and(|reverse| !reverse.is_null())
+            })
+        {
             // The tagged outbound builder explicitly rejects Reverse on vnext
             // users; it is available only through the simplified outbound form.
             return None;
@@ -4402,15 +4403,10 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
             } else {
                 user.and_then(|user| user.get("testpre"))
             };
-            let reverse = flattened
-                && s.get("reverse").is_some_and(|reverse| !reverse.is_null());
+            let reverse = flattened && s.get("reverse").is_some_and(|reverse| !reverse.is_null());
             let mux_satisfies_xdrive = mux.is_some_and(|mux| {
                 mux.get("enabled").and_then(Value::as_bool) == Some(true)
-                    && mux
-                        .get("concurrency")
-                        .and_then(Value::as_i64)
-                        .unwrap_or(0)
-                        >= 0
+                    && mux.get("concurrency").and_then(Value::as_i64).unwrap_or(0) >= 0
                     && mux
                         .get("xudpConcurrency")
                         .and_then(Value::as_i64)
@@ -9422,7 +9418,6 @@ mod xr53_xhttp_download_settings_tests {
     }
 }
 
-
 #[cfg(test)]
 mod xr6_dialer_proxy_graph_tests {
     use super::*;
@@ -9607,11 +9602,14 @@ mod xr6_dialer_proxy_graph_tests {
             "protocol": "vless",
             "streamSettings": {"sockopt": {"dialerProxy": ""}}
         });
-        assert!(validate_xray_profile_dialer_proxy_graph(&standalone_without_reference));
+        assert!(validate_xray_profile_dialer_proxy_graph(
+            &standalone_without_reference
+        ));
 
-        let missing = profile(serde_json::json!([
-            tagged_outbound("first", Some("missing"))
-        ]));
+        let missing = profile(serde_json::json!([tagged_outbound(
+            "first",
+            Some("missing")
+        )]));
         assert!(!validate_xray_profile_dialer_proxy_graph(&missing));
 
         let duplicate = profile(serde_json::json!([
@@ -9628,9 +9626,7 @@ mod xr6_dialer_proxy_graph_tests {
         ]));
         assert!(validate_xray_profile_dialer_proxy_graph(&untagged));
 
-        let self_reference = profile(serde_json::json!([
-            tagged_outbound("self", Some("self"))
-        ]));
+        let self_reference = profile(serde_json::json!([tagged_outbound("self", Some("self"))]));
         assert!(!validate_xray_profile_dialer_proxy_graph(&self_reference));
 
         let cycle = profile(serde_json::json!([
@@ -9709,7 +9705,9 @@ mod xr6_dialer_proxy_graph_tests {
                 }
             }
         ]));
-        assert!(!validate_xray_profile_dialer_proxy_graph(&missing_ech_sockopt));
+        assert!(!validate_xray_profile_dialer_proxy_graph(
+            &missing_ech_sockopt
+        ));
 
         let unused_ech_sockopt = profile(serde_json::json!([
             {
@@ -9724,7 +9722,9 @@ mod xr6_dialer_proxy_graph_tests {
                 }
             }
         ]));
-        assert!(validate_xray_profile_dialer_proxy_graph(&unused_ech_sockopt));
+        assert!(validate_xray_profile_dialer_proxy_graph(
+            &unused_ech_sockopt
+        ));
 
         let missing_nested = profile(serde_json::json!([
             {
@@ -9765,6 +9765,8 @@ mod xr6_dialer_proxy_graph_tests {
             },
             tagged_outbound("base", None)
         ]));
-        assert!(validate_xray_profile_dialer_proxy_graph(&extra_overrides_download));
+        assert!(validate_xray_profile_dialer_proxy_graph(
+            &extra_overrides_download
+        ));
     }
 }

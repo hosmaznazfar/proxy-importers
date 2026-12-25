@@ -6639,7 +6639,6 @@ mod tests {
     }
 }
 
-
 #[cfg(all(test, feature = "xray"))]
 mod xray_profile_dialer_proxy_integration_tests {
     use super::*;
