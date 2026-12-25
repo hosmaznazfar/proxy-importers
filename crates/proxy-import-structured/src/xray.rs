@@ -6388,9 +6388,16 @@ mod xr42_finalmask_packet_and_noise_tests {
             assert!(!valid_xray_packet_bytes(Some(&value), None));
         }
 
+        assert!(valid_xray_packet_bytes(Some(&serde_json::json!([null, 255])), None));
         assert!(valid_xray_packet_bytes(Some(&serde_json::json!("hello")), Some("str")));
         assert!(valid_xray_packet_bytes(Some(&serde_json::json!("aabb")), Some("hex")));
+        assert!(valid_xray_packet_bytes(Some(&Value::Null), Some("hex")));
         assert!(valid_xray_packet_bytes(Some(&serde_json::json!("AQID")), Some("base64")));
+        assert!(valid_xray_packet_bytes(Some(&Value::Null), Some("base64")));
+        assert!(valid_xray_packet_bytes(
+            Some(&serde_json::json!("AQ\r\nID")),
+            Some("base64")
+        ));
         assert!(!valid_xray_packet_bytes(Some(&serde_json::json!("abc")), Some("hex")));
         assert!(!valid_xray_packet_bytes(Some(&serde_json::json!("%%%")), Some("base64")));
         assert!(!valid_xray_packet_bytes(Some(&serde_json::json!([1, 2])), Some("str")));
@@ -6439,6 +6446,18 @@ mod xr42_finalmask_packet_and_noise_tests {
             }}]
         });
         assert!(valid_xray_finalmask(&exp));
+        let uppercase_exp = serde_json::json!({
+            "udp": [{"type": "noise", "settings": {
+                "noise": [{"type": "EXP", "packet": "<r 10-20>"}]
+            }}]
+        });
+        assert!(valid_xray_finalmask(&uppercase_exp));
+        let valid_custom_hex = serde_json::json!({
+            "udp": [{"type": "header-custom", "settings": {
+                "client": [{"type": "HEX", "packet": "aabb"}]
+            }}]
+        });
+        assert!(valid_xray_finalmask(&valid_custom_hex));
 
         let invalid_exp = serde_json::json!({
             "udp": [{"type": "noise", "settings": {
