@@ -1233,3 +1233,5 @@ XR-1 follow-up: VMess `alterId` is a legacy V2RayN compatibility field, not part
 XR-1 VLESS advanced fields: flattened `seed`, `reverse`, `testpre`, and `testseed` now receive type/schema checks and are retained as source-specific `xrayVless*` options. The reverse sniffing subobject is checked against its tagged fields. This is preservation only; runtime/adapter support is not implied.
 
 XR-1.5 audit note: Xray outbound `tag` is type-checked as a string; VLESS Reverse sniffing `destOverride` values are checked against the tagged supported protocol names; legacy VMess `alterId` is preserved source-specifically in flattened and nested user forms. Cardinality regressions now cover multiple VLESS endpoints/users and SOCKS servers/users. Local test/fmt/Clippy verification remains pending.
+
+VMess `experiments` is retained under the source-specific `xrayVmessExperiments` option key; it is not emitted as a generic VMess runtime option.
