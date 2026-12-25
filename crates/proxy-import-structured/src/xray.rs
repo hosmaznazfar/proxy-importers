@@ -244,17 +244,22 @@ fn valid_xray_packet_bytes(value: Option<&Value>, kind: Option<&str>) -> bool {
     match kind.as_str() {
         "" | "array" => value.is_null()
             || value.as_array().is_some_and(|items| {
-                items
-                    .iter()
-                    .all(|item| item.as_u64().is_some_and(|byte| byte <= u8::MAX as u64))
+                items.iter().all(|item| {
+                    item.is_null()
+                        || item.as_u64().is_some_and(|byte| byte <= u8::MAX as u64)
+                })
             }),
         "str" => value.is_null() || value.is_string(),
-        "hex" => value.as_str().is_some_and(|encoded| {
+        "hex" => value.is_null() || value.as_str().is_some_and(|encoded| {
             encoded.len() % 2 == 0 && encoded.bytes().all(|byte| byte.is_ascii_hexdigit())
         }),
-        "base64" => value
-            .as_str()
-            .is_some_and(|encoded| STANDARD.decode(encoded).is_ok()),
+        "base64" => value.is_null() || value.as_str().is_some_and(|encoded| {
+            let clean: String = encoded
+                .chars()
+                .filter(|character| *character != '\r' && *character != '\n')
+                .collect();
+            STANDARD.decode(clean).is_ok()
+        }),
         _ => false,
     }
 }
