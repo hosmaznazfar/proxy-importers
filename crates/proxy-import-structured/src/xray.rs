@@ -9952,7 +9952,15 @@ mod xr6_dialer_proxy_graph_tests {
             serde_json::json!([]),
             serde_json::json!({"sockopt": 7}),
             serde_json::json!({"sockopt": {"dialerProxy": 7}}),
+            serde_json::json!({"sockopt": {"dialerProxy": "missing", "unknown": true}}),
             serde_json::json!({"security": "tls", "tlsSettings": 7}),
+            serde_json::json!({
+                "security": "tls",
+                "tlsSettings": {
+                    "echConfigList": "example.com+https://1.1.1.1/dns-query",
+                    "echSockopt": {"dialerProxy": "missing", "unknown": true}
+                }
+            }),
         ];
         for stream in invalid_streams {
             let outbound = make_outbound(stream);
