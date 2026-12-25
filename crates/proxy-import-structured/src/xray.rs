@@ -4651,7 +4651,7 @@ mod xr54_masque_schema_tests {
         });
         assert!(parse_xray(&masque(sec1_warp)).is_some());
         let pem_private = format!(
-            "-----BEGIN EC PRIVATE KEY-----\\n{}\\n-----END EC PRIVATE KEY-----",
+            "-----BEGIN EC PRIVATE KEY-----\n{}\n-----END EC PRIVATE KEY-----",
             WARP_SEC1_PRIVATE_KEY
         );
         assert!(parse_xray(&masque(serde_json::json!({
