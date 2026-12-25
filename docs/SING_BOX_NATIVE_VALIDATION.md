@@ -909,3 +909,324 @@ In beta5, `option/outbound_reference.go` defines `OutboundReference.UnmarshalJSO
 The SB-6 beta6 source overlay has the same relevant option and rule-set schema definitions as beta5. If beta6 is available locally, repeat the SB-6-specific beta-positive and common-negative fixtures with it as an additional compatibility check; do not substitute beta6 output for the pinned beta5 test record without recording the exact version.
 
 Remote RuleSet URL fetching, HTTP-client network behavior, cache-file writes, Clash/V2Ray API listener startup, route application and process-global debug effects are intentionally not exercised by these fixtures. Go RE2 regex compilation and the route-action TLS spoof constructor check remain the native-only checks described above.
+
+
+## SB-7.5 — RuleSet native parsing and file semantics (both versions)
+
+The tagged option.RuleSet.UnmarshalJSON validates type, tag, format and multi-tag placeholders. ruleSetDefaultFormat infers source from a .json URL/path and binary from .srs, using the URL path rather than query text. NewLocalRuleSet reads and parses local source or SRS files and rejects empty inline sets. NewRemoteRuleSet constructs the remote descriptor without fetching; remote transport and downloads are deferred to StartContext. Keep native check isolated from runtime startup.
+
+Create the source fixture and its binary form separately with each exact executable:
+
+~~~fish
+printf '%s\n' '{"version":1,"rules":[{"domain_suffix":["example.invalid"]}]}' > /tmp/sing-box-rule-set-source.json
+$SB114 rule-set compile /tmp/sing-box-rule-set-source.json -o /tmp/sing-box-rule-set-stable.srs
+$SB115 rule-set compile /tmp/sing-box-rule-set-source.json -o /tmp/sing-box-rule-set-beta.srs
+~~~
+
+Save as /tmp/sing-box-rule-set-inferred-source-positive.json:
+
+~~~json
+{
+  "route": {
+    "rule_set": [{
+      "type": "local",
+      "tag": "inferred-source",
+      "path": "/tmp/sing-box-rule-set-source.json"
+    }]
+  }
+}
+~~~
+
+Save as /tmp/sing-box-rule-set-inferred-binary-stable-positive.json and /tmp/sing-box-rule-set-inferred-binary-beta-positive.json respectively, changing only the path to the matching .srs file:
+
+~~~json
+{
+  "route": {
+    "rule_set": [{
+      "type": "local",
+      "tag": "inferred-binary",
+      "path": "/tmp/sing-box-rule-set-stable.srs"
+    }]
+  }
+}
+~~~
+
+Save as /tmp/sing-box-rule-set-remote-inferred-format-positive.json. Query parameters must not affect extension inference; the .json URL path implies source format. Native check must not fetch this reserved .invalid URL:
+
+~~~json
+{
+  "route": {
+    "rule_set": [{
+      "type": "remote",
+      "tag": "remote-source",
+      "url": "https://rules.fixture.invalid/list.json?revision=1"
+    }]
+  }
+}
+~~~
+
+Save as /tmp/sing-box-rule-set-remote-no-format-negative.json:
+
+~~~json
+{
+  "route": {
+    "rule_set": [{
+      "type": "remote",
+      "tag": "remote-unknown",
+      "url": "https://rules.fixture.invalid/list.data"
+    }]
+  }
+}
+~~~
+
+Save as /tmp/sing-box-rule-set-local-missing-file-negative.json:
+
+~~~json
+{
+  "route": {
+    "rule_set": [{
+      "type": "local",
+      "tag": "missing-file",
+      "path": "/tmp/sing-box-rule-set-does-not-exist.json"
+    }]
+  }
+}
+~~~
+
+Save as /tmp/sing-box-rule-set-local-malformed-source-negative.json:
+
+~~~json
+{
+  "route": {
+    "rule_set": [{
+      "type": "local",
+      "tag": "malformed-source",
+      "path": "/tmp/sing-box-rule-set-malformed.json"
+    }]
+  }
+}
+~~~
+
+Create its malformed source file:
+
+~~~fish
+printf '%s\n' '{"version":1,"rules":[{"domain_suffix":[""]}]}' > /tmp/sing-box-rule-set-malformed.json
+~~~
+
+Run the following with both exact binaries; use the corresponding stable/beta .srs file in the two binary fixtures:
+
+~~~fish
+$SB114 check -c /tmp/sing-box-rule-set-inferred-source-positive.json
+$SB114 check -c /tmp/sing-box-rule-set-inferred-binary-stable-positive.json
+$SB115 check -c /tmp/sing-box-rule-set-inferred-source-positive.json
+$SB115 check -c /tmp/sing-box-rule-set-inferred-binary-beta-positive.json
+$SB114 check -c /tmp/sing-box-rule-set-remote-inferred-format-positive.json
+$SB115 check -c /tmp/sing-box-rule-set-remote-inferred-format-positive.json
+$SB114 check -c /tmp/sing-box-rule-set-remote-no-format-negative.json
+$SB115 check -c /tmp/sing-box-rule-set-remote-no-format-negative.json
+$SB114 check -c /tmp/sing-box-rule-set-local-missing-file-negative.json
+$SB115 check -c /tmp/sing-box-rule-set-local-missing-file-negative.json
+$SB114 check -c /tmp/sing-box-rule-set-local-malformed-source-negative.json
+$SB115 check -c /tmp/sing-box-rule-set-local-malformed-source-negative.json
+~~~
+
+Expected: source and binary local files pass on both tracks; the remote .json?revision=1 descriptor passes without a network request; unknown extension, missing local file and malformed local source fail on both. Re-run the existing inline empty/headless, missing-format, multiple-tag, duplicate-tag, placeholder and local-source fixtures in the earlier Route rule-set fixtures section. Do not treat successful remote descriptor construction as a download test.
+
+## SB-7.6 — Route references and action constructors (both versions)
+
+This sub-phase exercises option.RuleAction decoding and route/rule.NewRuleAction construction. Beta5 binds OutboundReference objects; stable uses string outbound tags. Both tracks compile sniff actions against a native sniffer registry, but beta5 adds wireguard and tailscale-disco. A successful sing-box check only constructs actions; it does not apply routing.
+
+Save as /tmp/sing-box-route-action-positive.json:
+
+~~~json
+{
+  "outbounds": [{"type":"direct","tag":"direct"}],
+  "route": {
+    "rules": [
+      {"domain_suffix":["example.invalid"],"action":"route","outbound":"direct"},
+      {"domain_suffix":["example.invalid"],"action":"route-options","override_port":443},
+      {"domain_suffix":["example.invalid"],"action":"sniff","sniffer":["tls","http"]},
+      {"domain_suffix":["example.invalid"],"action":"reject","method":"drop"}
+    ]
+  }
+}
+~~~
+
+Save as /tmp/sing-box-route-action-beta-object-positive.json. The outbound object form is beta5-only:
+
+~~~json
+{
+  "outbounds": [{"type":"direct","tag":"direct"}],
+  "route": {
+    "rules": [{
+      "domain_suffix":["example.invalid"],
+      "action":"route",
+      "outbound":{"tag":"direct"}
+    }]
+  }
+}
+~~~
+
+Save as /tmp/sing-box-route-action-beta-sniffers-positive.json. The two additional sniffer names are registered by beta5's constructor:
+
+~~~json
+{
+  "outbounds": [{"type":"direct","tag":"direct"}],
+  "route": {
+    "rules": [
+      {"domain_suffix":["example.invalid"],"action":"sniff","sniffer":"wireguard"},
+      {"domain_suffix":["example.invalid"],"action":"sniff","sniffer":"tailscale-disco"}
+    ]
+  }
+}
+~~~
+
+Save these independent negative fixtures:
+
+/tmp/sing-box-route-action-missing-outbound-negative.json:
+
+~~~json
+{
+  "outbounds": [{"type":"direct","tag":"direct"}],
+  "route": {
+    "rules": [{
+      "domain_suffix":["example.invalid"],
+      "action":"route",
+      "outbound":"missing-outbound"
+    }]
+  }
+}
+~~~
+
+/tmp/sing-box-route-action-empty-options-negative.json:
+
+~~~json
+{
+  "route": {
+    "rules": [{
+      "domain_suffix":["example.invalid"],
+      "action":"route-options"
+    }]
+  }
+}
+~~~
+
+/tmp/sing-box-route-action-unknown-sniffer-negative.json:
+
+~~~json
+{
+  "route": {
+    "rules": [{
+      "domain_suffix":["example.invalid"],
+      "action":"sniff",
+      "sniffer":"not-a-real-sniffer"
+    }]
+  }
+}
+~~~
+
+/tmp/sing-box-route-action-tls-spoof-dependency-negative.json:
+
+~~~json
+{
+  "route": {
+    "rules": [{
+      "domain_suffix":["example.invalid"],
+      "action":"route-options",
+      "tls_spoof_method":"wrong-checksum"
+    }]
+  }
+}
+~~~
+
+/tmp/sing-box-route-action-tls-fragment-conflict-negative.json:
+
+~~~json
+{
+  "route": {
+    "rules": [{
+      "domain_suffix":["example.invalid"],
+      "action":"route-options",
+      "override_port":443,
+      "tls_fragment":true,
+      "tls_record_fragment":true
+    }]
+  }
+}
+~~~
+
+Run positive common fixtures with both versions; run the object and beta-sniffer fixtures with beta5 (and expect the object and beta-only sniffers to fail on stable); run all common negative fixtures with both:
+
+~~~fish
+$SB114 check -c /tmp/sing-box-route-action-positive.json
+$SB115 check -c /tmp/sing-box-route-action-positive.json
+$SB115 check -c /tmp/sing-box-route-action-beta-object-positive.json
+$SB115 check -c /tmp/sing-box-route-action-beta-sniffers-positive.json
+$SB114 check -c /tmp/sing-box-route-action-beta-object-positive.json
+$SB114 check -c /tmp/sing-box-route-action-beta-sniffers-positive.json
+$SB114 check -c /tmp/sing-box-route-action-missing-outbound-negative.json
+$SB115 check -c /tmp/sing-box-route-action-missing-outbound-negative.json
+$SB114 check -c /tmp/sing-box-route-action-empty-options-negative.json
+$SB115 check -c /tmp/sing-box-route-action-empty-options-negative.json
+$SB114 check -c /tmp/sing-box-route-action-unknown-sniffer-negative.json
+$SB115 check -c /tmp/sing-box-route-action-unknown-sniffer-negative.json
+$SB114 check -c /tmp/sing-box-route-action-tls-spoof-dependency-negative.json
+$SB115 check -c /tmp/sing-box-route-action-tls-spoof-dependency-negative.json
+$SB114 check -c /tmp/sing-box-route-action-tls-fragment-conflict-negative.json
+$SB115 check -c /tmp/sing-box-route-action-tls-fragment-conflict-negative.json
+~~~
+
+Expected: common positive passes; beta object/sniffers pass only on beta5; common negatives fail on both. The beta5 sniff registry adds WireGuard and Tailscale discovery; stable does not. The TLS fragment conflict must fail on both, although stable models two booleans and beta5 merges the legacy tls_record_fragment flag into the typed fragment enum. Record any mismatch before changing importer behavior.
+
+## SB-7.7 — Experimental/runtime construction boundaries (both versions)
+
+These fixtures exercise option decoding and safe constructor validation only. Never invoke run, start a service, create a listener, enable cache writes, or apply debug options during this phase.
+
+Save as /tmp/sing-box-experimental-debug-null-positive.json. JSON null leaves the optional oom_killer pointer unset and is accepted:
+
+~~~json
+{
+  "outbounds": [{"type":"direct","tag":"direct"}],
+  "experimental": {"debug":{"oom_killer":null}}
+}
+~~~
+
+Retain and run the existing fixtures:
+
+- /tmp/sing-box-experimental-cache-beta-positive.json: beta5-only buffer_size and flush_interval; stable rejects these unknown fields. Cache is explicitly disabled.
+- /tmp/sing-box-experimental-debug-oom-negative.json: both versions reject a non-null oom_killer, including false.
+- /tmp/sing-box-experimental-clash-cache-negative.json: both versions reject the deprecated Clash API store_mode field during constructor validation.
+
+Run the null fixture on both binaries and all three existing experimental fixtures with their stated stable/beta expectations:
+
+~~~fish
+$SB114 check -c /tmp/sing-box-experimental-debug-null-positive.json
+$SB115 check -c /tmp/sing-box-experimental-debug-null-positive.json
+$SB114 check -c /tmp/sing-box-experimental-cache-beta-positive.json
+$SB115 check -c /tmp/sing-box-experimental-cache-beta-positive.json
+$SB114 check -c /tmp/sing-box-experimental-debug-oom-negative.json
+$SB115 check -c /tmp/sing-box-experimental-debug-oom-negative.json
+$SB114 check -c /tmp/sing-box-experimental-clash-cache-negative.json
+$SB115 check -c /tmp/sing-box-experimental-clash-cache-negative.json
+~~~
+
+Expected: debug null passes on both; cache beta fixture fails on stable and passes on beta5; non-null oom_killer and deprecated Clash cache fields fail on both. This phase deliberately does not test Clash/V2Ray listener startup, cache file creation, remote UI download, OOM-killer changes, or any other runtime side effect.
+
+## SB-7.8 — Final differential acceptance and closure
+
+Do not close SB-7 until the maintainer has run all SB-7.5, SB-7.6 and SB-7.7 commands above with the exact two executables and reported the outcomes. SB-7.1–SB-7.4 are recorded as maintainer-reported passing as of 2026-12-25; the executable metadata table above must still contain the exact version output, absolute paths, SHA-256 digests, provenance and execution date before the evidence record is complete.
+
+Use this acceptance ledger. Replace Pending only with an observed result and retain the command output in the maintainer's local evidence log.
+
+| Sub-phase | Stable v1.14.11 | Prerelease v1.15.0-beta.5 | Evidence state |
+|---|---|---|---|
+| SB-7.1 binary identity and provenance | Exact-version run reported; metadata pending | Exact-version run reported; metadata pending | Execution reported; provenance record incomplete |
+| SB-7.2 outbound/TLS differential | Pass reported | Pass reported | Maintainer-reported pass |
+| SB-7.3 DNS native semantics | Pass reported | Pass reported | Maintainer-reported pass |
+| SB-7.4 route matcher semantics | Pass reported | Pass reported | Maintainer-reported pass |
+| SB-7.5 RuleSet parse/file semantics | Pending | Pending | Not verified |
+| SB-7.6 route references/action constructors | Pending | Pending | Not verified |
+| SB-7.7 experimental construction boundaries | Pending | Pending | Not verified |
+| SB-7.8 final reconciliation | Pending | Pending | Blocked by SB-7.5–SB-7.7 and provenance metadata |
+
+Closure requires: every positive/negative fixture has an explicit per-version expected and observed result; every discrepancy is fixed in the importer or documented as a native-only/runtime/build-dependent distinction; Rust stable-only, prerelease-only, combined and all-feature tests pass; workspace all-target/all-feature tests pass; formatting and warning-denied Clippy pass; and the version/digest/provenance record is complete. A documented fixture is not a passing fixture. Native check does not establish connectivity or runtime behavior.
