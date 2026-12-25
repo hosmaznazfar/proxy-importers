@@ -3108,6 +3108,96 @@ mod finalmask_schema_tests {
     }
 
     #[test]
+    fn xray_protocol_specific_outbound_fields_and_users_are_strict() {
+        let vless = serde_json::json!({
+            "protocol": "vless",
+            "settings": {
+                "vnext": [{
+                    "address": "vless-schema.fixture.invalid",
+                    "port": 443,
+                    "users": [{
+                        "id": "00000000-0000-4000-8000-000000000001",
+                        "encryption": "none",
+                        "level": 7,
+                        "email": "vless-user"
+                    }]
+                }]
+            }
+        });
+        let parsed = parse_xray(&vless).expect("valid VLESS user metadata");
+        assert_eq!(parsed.option("xrayLevel"), Some(&serde_json::json!(7)));
+        assert_eq!(
+            parsed.option("xrayEmail"),
+            Some(&serde_json::json!("vless-user"))
+        );
+
+        let mut cross_protocol_field = vless.clone();
+        cross_protocol_field["settings"]["password"] = serde_json::json!("not-a-vless-field");
+        assert!(parse_xray(&cross_protocol_field).is_none());
+
+        let mut malformed_user = vless.clone();
+        malformed_user["settings"]["vnext"][0]["users"][0]["id"] = serde_json::json!(123);
+        assert!(parse_xray(&malformed_user).is_none());
+
+        let mut invalid_user_level = vless;
+        invalid_user_level["settings"]["vnext"][0]["users"][0]["level"] =
+            serde_json::json!(4294967296_u64);
+        assert!(parse_xray(&invalid_user_level).is_none());
+
+        let trojan = serde_json::json!({
+            "protocol": "trojan",
+            "settings": {
+                "servers": [{
+                    "address": "trojan-schema.fixture.invalid",
+                    "port": 443,
+                    "password": "synthetic-password",
+                    "level": 255
+                }]
+            }
+        });
+        assert!(parse_xray(&trojan).is_some());
+        let mut invalid_trojan_level = trojan.clone();
+        invalid_trojan_level["settings"]["servers"][0]["level"] = serde_json::json!(256);
+        assert!(parse_xray(&invalid_trojan_level).is_none());
+        let mut cross_protocol_trojan = trojan;
+        cross_protocol_trojan["settings"]["servers"][0]["method"] =
+            serde_json::json!("aes-256-gcm");
+        assert!(parse_xray(&cross_protocol_trojan).is_none());
+
+        let socks_without_auth = serde_json::json!({
+            "protocol": "socks",
+            "settings": {
+                "servers": [{
+                    "address": "socks-schema.fixture.invalid",
+                    "port": 1080,
+                    "users": []
+                }]
+            }
+        });
+        assert!(parse_xray(&socks_without_auth).is_some());
+
+        let mut malformed_socks_users = socks_without_auth;
+        malformed_socks_users["settings"]["servers"][0]["users"] =
+            serde_json::json!({"user": "not-an-array"});
+        assert!(parse_xray(&malformed_socks_users).is_none());
+
+        let mut invalid_socks_user = serde_json::json!({
+            "protocol": "socks",
+            "settings": {
+                "servers": [{
+                    "address": "socks-schema.fixture.invalid",
+                    "port": 1080,
+                    "users": [{"user": 7, "pass": "synthetic-password"}]
+                }]
+            }
+        });
+        assert!(parse_xray(&invalid_socks_user).is_none());
+        invalid_socks_user["settings"]["servers"][0]["users"] =
+            serde_json::json!([{"user": "synthetic-user", "pass": "synthetic-password"}]);
+        assert!(parse_xray(&invalid_socks_user).is_some());
+    }
+
+    #[test]
     fn xray_http_outbound_headers_are_type_checked_and_preserved() {
         let source = serde_json::json!({
             "protocol": "http",
