@@ -7110,3 +7110,132 @@ mod xr46_finalmask_netip_zone_tests {
         })));
     }
 }
+
+
+#[cfg(test)]
+mod xr51_xhttp_builder_tests {
+    use super::*;
+
+    #[test]
+    fn xhttp_defaults_and_supported_modes_are_admitted() {
+        for mode in ["", "auto", "packet-up", "stream-up", "stream-one"] {
+            let value = serde_json::json!({"mode": mode});
+            assert!(valid_xray_xhttp_settings(&value), "mode={mode}");
+        }
+        for mode in ["unknown", "stream", "packet"] {
+            let value = serde_json::json!({"mode": mode});
+            assert!(!valid_xray_xhttp_settings(&value), "mode={mode}");
+        }
+    }
+
+    #[test]
+    fn xhttp_builder_checks_padding_placement_and_method_dependencies() {
+        for placement in ["cookie", "header", "query", "queryInHeader"] {
+            assert!(valid_xray_xhttp_settings(&serde_json::json!({
+                "xPaddingPlacement": placement,
+                "mode": "packet-up"
+            })));
+        }
+        for placement in ["", "auto", "body", "cookie", "header"] {
+            let valid = valid_xray_xhttp_settings(&serde_json::json!({
+                "uplinkDataPlacement": placement,
+                "mode": "packet-up"
+            }));
+            assert!(valid, "packet-up placement={placement}");
+        }
+        assert!(!valid_xray_xhttp_settings(&serde_json::json!({
+            "uplinkDataPlacement": "header",
+            "mode": "stream-up"
+        })));
+        assert!(!valid_xray_xhttp_settings(&serde_json::json!({
+            "uplinkHTTPMethod": "GET",
+            "mode": "stream-up"
+        })));
+        assert!(valid_xray_xhttp_settings(&serde_json::json!({
+            "uplinkHTTPMethod": "get",
+            "mode": "packet-up"
+        })));
+        assert!(!valid_xray_xhttp_settings(&serde_json::json!({
+            "xPaddingPlacement": "body"
+        })));
+        assert!(!valid_xray_xhttp_settings(&serde_json::json!({
+            "xPaddingMethod": "unknown"
+        })));
+        assert!(!valid_xray_xhttp_settings(&serde_json::json!({
+            "xPaddingBytes": "0-10"
+        })));
+        assert!(!valid_xray_xhttp_settings(&serde_json::json!({
+            "headers": {"hOsT": "example.invalid"}
+        })));
+    }
+
+    #[test]
+    fn xhttp_session_table_checks_ascii_length_and_room() {
+        assert!(valid_xray_xhttp_settings(&serde_json::json!({
+            "sessionIDTable": "Base62",
+            "sessionIDLength": "5-10"
+        })));
+        assert!(!valid_xray_xhttp_settings(&serde_json::json!({
+            "sessionIDTable": "Base62"
+        })));
+        assert!(!valid_xray_xhttp_settings(&serde_json::json!({
+            "sessionIDTable": "x",
+            "sessionIDLength": "1-2"
+        })));
+        assert!(!valid_xray_xhttp_settings(&serde_json::json!({
+            "sessionIDTable": "é",
+            "sessionIDLength": "5-10"
+        })));
+    }
+
+    #[test]
+    fn xhttp_extra_uses_upstream_merge_precedence() {
+        let valid = serde_json::json!({
+            "host": "outer.example.invalid",
+            "path": "/outer",
+            "mode": "packet-up",
+            "headers": {"Host": "outer-header-is-ignored"},
+            "extra": {
+                "host": "inner.example.invalid",
+                "path": "/inner",
+                "mode": "stream-up",
+                "headers": {"X-Inner": "preserved"},
+                "uplinkDataPlacement": "header"
+            }
+        });
+        // The outer Host/Path/Mode win; the extra header and placement are used.
+        assert!(valid_xray_xhttp_settings(&valid));
+
+        let invalid = serde_json::json!({
+            "host": "outer.example.invalid",
+            "mode": "stream-up",
+            "extra": {
+                "uplinkDataPlacement": "header"
+            }
+        });
+        assert!(!valid_xray_xhttp_settings(&invalid));
+
+        let malformed = serde_json::json!({
+            "extra": {"xPaddingBytes": {"from": 1, "to": 2}}
+        });
+        assert!(!valid_xray_xhttp_settings(&malformed));
+    }
+
+    #[test]
+    fn xhttp_h2params_is_raw_json_and_xmux_uses_source_types() {
+        assert!(valid_xray_xhttp_settings(&serde_json::json!({
+            "h2Params": ["opaque", 1, true],
+            "scMaxBufferedPosts": -1,
+            "xmux": {"hKeepAlivePeriod": -1}
+        })));
+        assert!(!valid_xray_xhttp_settings(&serde_json::json!({
+            "serverMaxHeaderBytes": -1
+        })));
+        assert!(!valid_xray_xhttp_settings(&serde_json::json!({
+            "serverMaxHeaderBytes": 2147483648i64
+        })));
+        assert!(!valid_xray_xhttp_settings(&serde_json::json!({
+            "xmux": {"maxConnections": "1-2", "maxConcurrency": "1-3"}
+        })));
+    }
+}
