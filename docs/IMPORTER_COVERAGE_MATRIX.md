@@ -1251,3 +1251,5 @@ XR-4.1–XR-4.6 FinalMask schema/Build-boundary coverage is maintainer-verified 
 | Differential closure | Source-specific metadata preservation is present. | Complete pinned-source diff, regression matrix, docs and maintainer-local verification. | XR-5.7 pending |
 
 No XR-5 sub-phase is maintainer-verified until its local tests, workspace tests, formatting and warning-denied Clippy are reported passed. Preserved source settings do not imply Proxyctl adapter/runtime support.
+
+**XR-5.1–XR-5.3 implementation update (2026-12-25):** SplitHTTP/XHTTP schema and effective-extra validation, builder constraints, nested recursive downloadSettings StreamConfig validation, address/port fields, stream-one prohibition and nested XDrive H3 constraints are implemented with synthetic regression tests. Commits are recorded in the plan. These three sub-phases remain **implemented / maintainer verification pending**; no local test, formatting or Clippy success is claimed. XR-5.4/5.5 remain unimplemented.
