@@ -2328,16 +2328,8 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
         {
             return None;
         }
-        // Xray v26.11.9's legacy MuxConfig accepts reject, allow, and skip.
-        if mux
-            .get("xudpProxyUDP443")
-            .and_then(Value::as_str)
-            .is_some_and(|value| {
-                !value.is_empty() && !matches!(value, "reject" | "allow" | "skip")
-            })
-        {
-            return None;
-        }
+        // OutboundDetourConfig only warns that legacy mux is ignored; its
+        // MuxConfig.Build enum validation is not invoked on this path.
     }
     // Keep the shared protocol mapper's aliases out of the Xray-specific
     // registry. Xray registers only these client outbound identifiers.
@@ -3453,9 +3445,14 @@ mod finalmask_schema_tests {
         fractional["mux"] = serde_json::json!({"xudpConcurrency": 1.5});
         assert!(parse_xray(&fractional).is_none());
 
-        let mut unknown_policy = base;
-        unknown_policy["mux"] = serde_json::json!({"xudpProxyUDP443": "passthrough"});
-        assert!(parse_xray(&unknown_policy).is_none());
+        let mut ignored_policy = base;
+        ignored_policy["mux"] = serde_json::json!({"xudpProxyUDP443": "future-value"});
+        let parsed = parse_xray(&ignored_policy)
+            .expect("legacy mux is ignored by the tagged outbound builder");
+        assert_eq!(
+            parsed.option("xrayLegacyMux"),
+            Some(&ignored_policy["mux"])
+        );
     }
 
     #[test]
