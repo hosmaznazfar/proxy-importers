@@ -4996,9 +4996,9 @@ mod xr55_xdrive_schema_tests {
         assert!(parse_xray(&xdrive(serde_json::json!({
             "service": "google-drive", "secrets": [null, null, null]
         }))).is_some());
-        assert!(!parse_xray(&xdrive(serde_json::json!({
+        assert!(parse_xray(&xdrive(serde_json::json!({
             "service": "google-drive", "secrets": ["id", 1, "refresh"]
-        }))).is_some());
+        }))).is_none());
         assert!(parse_xray(&xdrive(serde_json::json!({
             "service": "template", "template": ["raw", 1, true]
         }))).is_some());
