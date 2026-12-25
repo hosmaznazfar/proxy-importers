@@ -4216,7 +4216,7 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
         }) {
             return None;
         }
-        let mut entries = parse_xray_stream_settings(v.get("streamSettings"), p)?;
+        let mut entries = parse_xray_stream_settings(v.get("streamSettings").filter(|stream| !stream.is_null()), p)?;
         preserve_xray_outbound_envelope(v, &mut entries);
         if let Some(remote_dns) = remote_dns {
             push_option(&mut entries, "xrayRemoteDNS", remote_dns);
@@ -4640,7 +4640,7 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
         .filter(|tag| !tag.is_empty() && *tag != "proxy")
         .or_else(|| email.and_then(Value::as_str))
         .map(str::to_owned);
-    let mut e = parse_xray_stream_settings(v.get("streamSettings"), p)?;
+    let mut e = parse_xray_stream_settings(v.get("streamSettings").filter(|stream| !stream.is_null()), p)?;
     preserve_xray_outbound_envelope(v, &mut e);
     if !validate_xray_outbound_transport_security(p, v, s, flattened, user, &server) {
         return None;
