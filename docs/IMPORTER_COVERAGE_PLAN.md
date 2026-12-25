@@ -4422,6 +4422,6 @@ Xray's Go JSON decoder ignores unknown struct fields, while the importer deliber
 
 **XR-6.5–XR-6.7 implementation/source audit is complete.** Maintainer-local `cargo fmt --all -- --check`, Xray-only tests, structured all-features tests, full workspace tests and warning-denied Clippy are still required before formally closing XR-6.5–XR-6.7. XR-7 native executable validation and XR-8 final acceptance remain separate.
 
-**Final audit commits:** `02fd36ba9be65feeaa3f732a64063a9f8e86f04f`, `211ea8d3bd2c82ae0adc913abd1060b78fd8db1a`, `0cd7e8fe3785f10080133016dbab204b463345eb`, `44520238799de5709186c0f25b76689d2ad815bf`, `474d1397306af2327844d00e83a4f57cded757dd`.
+**Final audit code commits:** `02fd36ba9be65feeaa3f732a64063a9f8e86f04f`, `211ea8d3bd2c82ae0adc913abd1060b78fd8db1a`, `0cd7e8fe3785f10080133016dbab204b463345eb`, `44520238799de5709186c0f25b76689d2ad815bf`, `474d1397306af2327844d00e83a4f57cded757dd`, `74e071a737a891dbc95a3b50acf91e9c1a8b8444`, `4ca48ea5aa9c47adbff35779d2d9fb24e3b0f890`.
 
 
