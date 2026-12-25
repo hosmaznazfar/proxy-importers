@@ -9612,6 +9612,62 @@ mod xr6_outbound_envelope_tests {
     }
 
     #[test]
+    fn xray_hysteria_and_masque_preserve_outbound_envelope_fields() {
+        let masque = serde_json::json!({
+            "protocol": "masque",
+            "sendThrough": "192.0.2.10",
+            "targetStrategy": "UseIPv6",
+            "settings": {
+                "address": "masque.fixture.invalid",
+                "port": 443
+            },
+            "streamSettings": {
+                "method": "masque",
+                "security": "tls",
+                "tlsSettings": {}
+            }
+        });
+        let parsed_masque = parse_xray(&masque).expect("valid MASQUE envelope");
+        assert_eq!(
+            parsed_masque.option("xraySendThrough"),
+            Some(&masque["sendThrough"])
+        );
+        assert_eq!(
+            parsed_masque.option("xrayTargetStrategy"),
+            Some(&masque["targetStrategy"])
+        );
+
+        let hysteria = serde_json::json!({
+            "protocol": "hysteria",
+            "sendThrough": "srcip",
+            "targetStrategy": "ForceIPv4",
+            "settings": {
+                "version": 2,
+                "address": "hysteria.fixture.invalid",
+                "port": 443
+            },
+            "streamSettings": {
+                "method": "hysteria",
+                "security": "tls",
+                "tlsSettings": {},
+                "hysteriaSettings": {
+                    "version": 2,
+                    "auth": "synthetic-hysteria-auth"
+                }
+            }
+        });
+        let parsed_hysteria = parse_xray(&hysteria).expect("valid Hysteria v2 envelope");
+        assert_eq!(
+            parsed_hysteria.option("xraySendThrough"),
+            Some(&hysteria["sendThrough"])
+        );
+        assert_eq!(
+            parsed_hysteria.option("xrayTargetStrategy"),
+            Some(&hysteria["targetStrategy"])
+        );
+    }
+
+    #[test]
     fn xray_outbound_envelope_rejects_removed_proxy_settings_and_bad_fields() {
         let base = vless_outbound();
         assert!(parse_xray(&base).is_some());
