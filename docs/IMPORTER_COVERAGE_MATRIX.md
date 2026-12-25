@@ -1280,6 +1280,6 @@ The implementation is committed in `8ddbea9`, `865bdfc`, `b49c720`, `dca2fd0`, `
 | `targetStrategy` | Typed enum validation | Case-insensitive Xray `DomainStrategy` values; preserved as `xrayTargetStrategy`, not applied by the importer. |
 | Removed `proxySettings` | Rejected | Presence is rejected, including explicit null under the importer's strict-null policy. Xray reports the setting as removed and points to `streamSettings.sockopt.dialerProxy`. |
 | Freedom migration | Source semantics tested | Top-level outbound `targetStrategy` takes precedence; otherwise `FreedomConfig.domainStrategy` migrates to `sockopt.domainStrategy` and overwrites an existing value. `FreedomConfig.targetStrategy` remains separate. Freedom/direct are not imported as ProxyNodes. |
-| Outbound tag namespace | Validated before flattening | Nonempty tags are unique and case-sensitive; empty tags remain untagged; inbound/routing tags are not targets. Root `outbounds` must be an array. |
+| Outbound tag namespace | Validated before flattening | Nonempty tags are unique and case-sensitive; empty tags remain untagged; inbound/routing tags are not targets. Root `outbounds` must be an array. Per-outbound envelope failures remain outbound-local. |
 
 Implementation/test commits: `9ef2411`, `97ba2ae`, `19c14f4`. Maintainer-local verification is pending. The existing profile parser still projects supported nodes and skipped diagnostics; this work does not add complete source-profile archival or execute dependencies.
