@@ -3054,16 +3054,16 @@ mod transport_registry_tests {
         }
 
         for (alias, expected) in [
-            ("tcp", "raw"),
-            ("RAW", "raw"),
-            ("websocket", "ws"),
-            ("WS", "ws"),
-            ("kcp", "mkcp"),
-            ("MKCP", "mkcp"),
+            ("tcp", None),
+            ("RAW", None),
+            ("websocket", Some("ws")),
+            ("WS", Some("ws")),
+            ("kcp", Some("mkcp")),
+            ("MKCP", Some("mkcp")),
         ] {
             let source = vless(serde_json::json!({"method": alias, "security": "none"}));
             let node = parse_xray(&source).expect("registered transport alias");
-            assert_eq!(node.option("type").and_then(Value::as_str), Some(expected));
+            assert_eq!(node.option("type").and_then(Value::as_str), expected);
         }
     }
 
