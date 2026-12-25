@@ -4422,7 +4422,7 @@ Xray's Go JSON decoder ignores unknown struct fields, while the importer deliber
 
 **XR-6.5–XR-6.7 implementation/source audit is complete.** Maintainer-local `cargo fmt --all -- --check`, Xray-only tests, structured all-features tests, full workspace tests and warning-denied Clippy are still required before formally closing XR-6.5–XR-6.7. XR-7 native executable validation and XR-8 final acceptance remain separate.
 
-**Final audit code commits:** `02fd36ba9be65feeaa3f732a64063a9f8e86f04f`, `211ea8d3bd2c82ae0adc913abd1060b78fd8db1a`, `0cd7e8fe3785f10080133016dbab204b463345eb`, `44520238799de5709186c0f25b76689d2ad815bf`, `474d1397306af2327844d00e83a4f57cded757dd`, `74e071a737a891dbc95a3b50acf91e9c1a8b8444`, `4ca48ea5aa9c47adbff35779d2d9fb24e3b0f890`, `dd0b82498a507697e58cfcfaa0711f79083e87b7`, `b3ce9107af91c919fca445b688cfa8274081a9f5`, `3d464c8a45b7c951c35f2ec67a477c2e2ddd956a`, `44534f203c58b3ac37d3a5fc561b2a059f05d6d1`, `2be6f5e691c37f0fb42710670461763e18654495`.
+**Final audit code commits:** `02fd36ba9be65feeaa3f732a64063a9f8e86f04f`, `211ea8d3bd2c82ae0adc913abd1060b78fd8db1a`, `0cd7e8fe3785f10080133016dbab204b463345eb`, `44520238799de5709186c0f25b76689d2ad815bf`, `474d1397306af2327844d00e83a4f57cded757dd`, `74e071a737a891dbc95a3b50acf91e9c1a8b8444`, `4ca48ea5aa9c47adbff35779d2d9fb24e3b0f890`, `dd0b82498a507697e58cfcfaa0711f79083e87b7`, `b3ce9107af91c919fca445b688cfa8274081a9f5`, `3d464c8a45b7c951c35f2ec67a477c2e2ddd956a`, `44534f203c58b3ac37d3a5fc561b2a059f05d6d1`, `2be6f5e691c37f0fb42710670461763e18654495`, `4b626b9814c84b020ee9b80a48ff238b5cd42712`, `a4200c029173175635c0c23e75bf4cd360421267`, `b666c69627dd2aaa4569505936431d3f43dd5dd1`.
 
 
 
