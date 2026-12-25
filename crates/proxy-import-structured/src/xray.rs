@@ -4872,7 +4872,12 @@ mod xr54_masque_schema_tests {
                 "address": ["172.16.0.2/32", "2001:db8::1/128"]
             }
         });
-        assert!(parse_xray(&masque(warp.clone())).is_some());
+        let warp_source = masque(warp.clone());
+        let warp_node = parse_xray(&warp_source).expect("valid WARP settings");
+        assert_eq!(
+            warp_node.option("xrayMasqueSettings"),
+            Some(&warp_source["streamSettings"]["masqueSettings"])
+        );
         let sec1_warp = serde_json::json!({
             "warp": {
                 "privateKey": WARP_SEC1_PRIVATE_KEY,
@@ -5064,7 +5069,12 @@ mod xr55_xdrive_schema_tests {
 
     #[test]
     fn xdrive_s3_validation_matches_endpoint_bucket_prefix_and_secret_rules() {
-        assert!(parse_xray(&xdrive(valid_s3())).is_some());
+        let s3_source = xdrive(valid_s3());
+        let s3_node = parse_xray(&s3_source).expect("valid S3 service settings");
+        assert_eq!(
+            s3_node.option("xrayXdriveSettings"),
+            Some(&s3_source["streamSettings"]["xdriveSettings"])
+        );
         let mut empty_fragment = valid_s3();
         empty_fragment["s3"]["endpoint"] = serde_json::json!("https://s3.fixture.invalid#");
         assert!(parse_xray(&xdrive(empty_fragment)).is_some());
