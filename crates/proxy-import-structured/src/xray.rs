@@ -4586,7 +4586,7 @@ mod transport_registry_tests {
     use super::*;
 
     fn vless(stream: Value) -> Value {
-        serde_json::json!({
+        let mut outbound = serde_json::json!({
             "protocol": "vless",
             "settings": {
                 "vnext": [{
@@ -4599,7 +4599,16 @@ mod transport_registry_tests {
                 }]
             },
             "streamSettings": stream
-        })
+        });
+        if stream
+            .get("method")
+            .or_else(|| stream.get("network"))
+            .and_then(Value::as_str)
+            .is_some_and(|method| method.eq_ignore_ascii_case("xdrive"))
+        {
+            outbound["mux"] = serde_json::json!({"enabled": true});
+        }
+        outbound
     }
 
     #[test]
@@ -4959,7 +4968,7 @@ mod xr24_transport_envelope_tests {
     use super::*;
 
     fn vless(stream: Value) -> Value {
-        serde_json::json!({
+        let mut outbound = serde_json::json!({
             "protocol": "vless",
             "settings": {
                 "vnext": [{
@@ -4972,7 +4981,16 @@ mod xr24_transport_envelope_tests {
                 }]
             },
             "streamSettings": stream
-        })
+        });
+        if stream
+            .get("method")
+            .or_else(|| stream.get("network"))
+            .and_then(Value::as_str)
+            .is_some_and(|method| method.eq_ignore_ascii_case("xdrive"))
+        {
+            outbound["mux"] = serde_json::json!({"enabled": true});
+        }
+        outbound
     }
 
     #[test]
@@ -5099,7 +5117,7 @@ mod xr56_advanced_transport_integration_tests {
     use super::*;
 
     fn vless(stream: Value) -> Value {
-        serde_json::json!({
+        let mut outbound = serde_json::json!({
             "protocol": "vless",
             "settings": {"vnext": [{
                 "address": "integration.fixture.invalid",
@@ -5110,7 +5128,16 @@ mod xr56_advanced_transport_integration_tests {
                 }]
             }]},
             "streamSettings": stream
-        })
+        });
+        if stream
+            .get("method")
+            .or_else(|| stream.get("network"))
+            .and_then(Value::as_str)
+            .is_some_and(|method| method.eq_ignore_ascii_case("xdrive"))
+        {
+            outbound["mux"] = serde_json::json!({"enabled": true});
+        }
+        outbound
     }
 
     fn outbound(stream: Value) -> Value {
@@ -5757,7 +5784,7 @@ mod xr23_transport_schema_tests {
     use super::*;
 
     fn vless(stream: Value) -> Value {
-        serde_json::json!({
+        let mut outbound = serde_json::json!({
             "protocol": "vless",
             "settings": {
                 "vnext": [{
@@ -5767,7 +5794,16 @@ mod xr23_transport_schema_tests {
                 }]
             },
             "streamSettings": stream
-        })
+        });
+        if stream
+            .get("method")
+            .or_else(|| stream.get("network"))
+            .and_then(Value::as_str)
+            .is_some_and(|method| method.eq_ignore_ascii_case("xdrive"))
+        {
+            outbound["mux"] = serde_json::json!({"enabled": true});
+        }
+        outbound
     }
 
     #[test]
@@ -9227,5 +9263,192 @@ mod xr53_xhttp_download_settings_tests {
             "xhttpSettings": {"downloadSettings": nested}
         }));
         assert!(parse_xray(&source).is_none());
+    }
+}
+
+
+#[cfg(test)]
+mod xr6_dialer_proxy_graph_tests {
+    use super::*;
+
+    #[test]
+    fn xray_sockopt_matches_source_types_and_preserves_nonactivating_values() {
+        let value = serde_json::json!({
+            "mark": i32::MIN,
+            "tcpFastOpen": 2147483648_u64,
+            "tproxy": "future-value",
+            "acceptProxyProtocol": true,
+            "domainStrategy": "UseIPv6V4",
+            "dialerProxy": "edge",
+            "happyEyeballs": {
+                "prioritizeIPv6": true,
+                "tryDelayMs": u64::MAX,
+                "interleave": u32::MAX,
+                "maxConcurrentTry": u32::MAX
+            },
+            "customSockopt": [{
+                "system": "linux",
+                "network": "tcp",
+                "level": "SOL_TCP",
+                "opt": "TCP_NODELAY",
+                "value": "1",
+                "type": "int"
+            }],
+            "trustedXForwardedFor": ["192.0.2.1"]
+        });
+        assert!(valid_xray_sockopt(&value));
+        assert!(!valid_xray_sockopt(&serde_json::json!({
+            "happyEyeballs": {"tryDelayMs": -1}
+        })));
+        assert!(!valid_xray_sockopt(&serde_json::json!({
+            "customSockopt": [null]
+        })));
+    }
+
+    #[test]
+    fn xray_mux_matches_mux_config_build_enum_and_signed_widths() {
+        for policy in ["", "reject", "allow", "skip"] {
+            assert!(valid_xray_mux(&serde_json::json!({
+                "enabled": true,
+                "concurrency": i16::MIN,
+                "xudpConcurrency": i16::MAX,
+                "xudpProxyUDP443": policy
+            })));
+        }
+        for invalid in [
+            serde_json::json!({"xudpProxyUDP443": "Reject"}),
+            serde_json::json!({"xudpProxyUDP443": "future"}),
+            serde_json::json!({"concurrency": 32768}),
+            serde_json::json!({"xudpConcurrency": -32769}),
+            serde_json::json!({"enabled": "true"}),
+            serde_json::json!({"unknown": true}),
+        ] {
+            assert!(!valid_xray_mux(&invalid), "{invalid}");
+        }
+    }
+
+    fn profile(outbounds: Value) -> Value {
+        serde_json::json!({"outbounds": outbounds})
+    }
+
+    fn tagged_outbound(tag: &str, dialer_proxy: Option<&str>) -> Value {
+        let mut outbound = serde_json::json!({
+            "protocol": "freedom",
+            "tag": tag,
+            "settings": {}
+        });
+        if let Some(target) = dialer_proxy {
+            outbound["streamSettings"] = serde_json::json!({
+                "method": "raw",
+                "sockopt": {"dialerProxy": target}
+            });
+        }
+        outbound
+    }
+
+    #[test]
+    fn xray_profile_dialer_proxy_resolves_forward_and_backward_references() {
+        let forward = profile(serde_json::json!([
+            tagged_outbound("first", Some("second")),
+            tagged_outbound("second", Some("third")),
+            tagged_outbound("third", None)
+        ]));
+        assert!(validate_xray_profile_dialer_proxy_graph(&forward));
+
+        let backward = profile(serde_json::json!([
+            tagged_outbound("base", None),
+            tagged_outbound("middle", Some("base")),
+            tagged_outbound("top", Some("middle"))
+        ]));
+        assert!(validate_xray_profile_dialer_proxy_graph(&backward));
+    }
+
+    #[test]
+    fn xray_profile_dialer_proxy_rejects_missing_duplicate_self_and_cycles() {
+        let missing = profile(serde_json::json!([
+            tagged_outbound("first", Some("missing"))
+        ]));
+        assert!(!validate_xray_profile_dialer_proxy_graph(&missing));
+
+        let duplicate = profile(serde_json::json!([
+            tagged_outbound("same", None),
+            tagged_outbound("same", None)
+        ]));
+        assert!(!validate_xray_profile_dialer_proxy_graph(&duplicate));
+
+        let self_reference = profile(serde_json::json!([
+            tagged_outbound("self", Some("self"))
+        ]));
+        assert!(!validate_xray_profile_dialer_proxy_graph(&self_reference));
+
+        let cycle = profile(serde_json::json!([
+            tagged_outbound("first", Some("second")),
+            tagged_outbound("second", Some("third")),
+            tagged_outbound("third", Some("first"))
+        ]));
+        assert!(!validate_xray_profile_dialer_proxy_graph(&cycle));
+    }
+
+    #[test]
+    fn xray_profile_dialer_proxy_traverses_effective_nested_download_settings() {
+        let nested = profile(serde_json::json!([
+            {
+                "protocol": "vless",
+                "tag": "outer",
+                "streamSettings": {
+                    "method": "xhttp",
+                    "sockopt": {"dialerProxy": "base"},
+                    "xhttpSettings": {
+                        "downloadSettings": {
+                            "method": "raw",
+                            "sockopt": {"dialerProxy": "base"}
+                        }
+                    }
+                }
+            },
+            tagged_outbound("base", None)
+        ]));
+        assert!(validate_xray_profile_dialer_proxy_graph(&nested));
+
+        let missing_nested = profile(serde_json::json!([
+            {
+                "protocol": "vless",
+                "tag": "outer",
+                "streamSettings": {
+                    "method": "xhttp",
+                    "xhttpSettings": {
+                        "downloadSettings": {
+                            "method": "raw",
+                            "sockopt": {"dialerProxy": "missing"}
+                        }
+                    }
+                }
+            }
+        ]));
+        assert!(!validate_xray_profile_dialer_proxy_graph(&missing_nested));
+
+        let extra_overrides_download = profile(serde_json::json!([
+            {
+                "protocol": "vless",
+                "tag": "outer",
+                "streamSettings": {
+                    "method": "xhttp",
+                    "xhttpSettings": {
+                        "downloadSettings": {
+                            "method": "raw",
+                            "sockopt": {"dialerProxy": "discarded"}
+                        },
+                        "extra": {
+                            "downloadSettings": {
+                                "method": "raw",
+                                "sockopt": {"dialerProxy": "base"}
+                            }
+                        }
+                    }
+                }
+            },
+            tagged_outbound("base", None)
+        ]));
+        assert!(validate_xray_profile_dialer_proxy_graph(&extra_overrides_download));
     }
 }
