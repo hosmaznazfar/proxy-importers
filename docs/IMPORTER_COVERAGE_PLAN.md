@@ -4276,7 +4276,7 @@ The XR-5 implementation/source audit is complete:
 
 ### XR-6.1 — complete outbound sockopt schema and Build parity
 
-Audit and validate every field of `streamSettings.sockopt` against `SocketConfig.Build()` and the generated socket protobuf:
+Audit and validate every field of both `streamSettings.sockopt` and TLS `echSockopt` against `SocketConfig.Build()` and the generated socket protobuf:
 
 - `mark` signed int32; `tcpFastOpen` boolean-or-number handling and conversion boundaries; `tproxy` values/default behavior; `acceptProxyProtocol` (typed bool; the tagged JSON struct and Build accept/copy it, even though its practical semantics are listener-oriented); `domainStrategy` exact case-insensitive strategy set; `dialerProxy` nonempty/reference semantics; signed int32 keepalive, congestion-window, MSS and user-timeout fields; `tcpCongestion`; `penetrate`; `v6only`; `interface`; and `tcpMptcp`.
 - `addressPortStrategy` exact enum and default; `trustedXForwardedFor` string-list shape and transport applicability.
