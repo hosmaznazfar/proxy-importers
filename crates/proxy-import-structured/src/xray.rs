@@ -293,13 +293,17 @@ fn valid_xray_stun_server(value: &str) -> bool {
         let Some((_, suffix)) = rest.split_once(']') else {
             return false;
         };
-        suffix
-            .strip_prefix(':')
-            .is_some_and(|port| !port.contains(':'))
+        !rest.contains('[')
+            && suffix.strip_prefix(':').is_some_and(|port| {
+                !port.contains(':') && !port.contains('[') && !port.contains(']')
+            })
     } else {
-        value
-            .rsplit_once(':')
-            .is_some_and(|(host, port)| !host.contains(':') && !port.contains(':'))
+        value.rsplit_once(':').is_some_and(|(host, port)| {
+            !host.contains(':')
+                && !port.contains(':')
+                && !value.contains('[')
+                && !value.contains(']')
+        })
     }
 }
 
@@ -6809,6 +6813,8 @@ mod xr44_finalmask_xdns_realm_tests {
         assert!(valid_xray_stun_server("[]:3478"));
         assert!(!valid_xray_stun_server("stun.example"));
         assert!(!valid_xray_stun_server("2001:db8::1:3478"));
+        assert!(!valid_xray_stun_server("[::1]:3478]"));
+        assert!(!valid_xray_stun_server("host[bad]:3478"));
     }
 }
 
