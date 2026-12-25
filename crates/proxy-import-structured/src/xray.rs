@@ -228,7 +228,7 @@ fn valid_xray_xdns_domain(
     if domain.contains("..")
         || domain.ends_with('.')
         || domain.chars().any(char::is_whitespace)
-        || (!domain.is_empty() && url::Host::parse(domain).is_err())
+        || (!domain.is_empty() && idna::domain_to_ascii(domain).is_err())
     {
         return false;
     }
@@ -6706,6 +6706,8 @@ mod xr44_finalmask_xdns_realm_tests {
             None
         ));
         assert!(valid_xray_xdns_domain("a.b.c", None, None, None));
+        assert!(valid_xray_xdns_domain("127.1", None, None, None));
+        assert!(valid_xray_xdns_domain("1.2.3.999", None, None, None));
         assert!(valid_xray_xdns_domain("", None, None, None));
         assert!(!valid_xray_xdns_domain(
             "example.com.",
