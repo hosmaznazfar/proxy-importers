@@ -2741,6 +2741,30 @@ mod tests {
         assert!(!diagnostics.contains("private-value"));
     }
 
+    #[cfg(feature = "xray")]
+    #[test]
+    fn xray_skipped_outbounds_report_removed_fields_and_core_specific_types() {
+        let profile = parse_profile_detailed(
+            r#"{"outbounds":[
+                {"protocol":"vless","settings":{},"proxySettings":{}},
+                {"protocol":"freedom","settings":{}},
+                {"protocol":"wireguard","settings":{}},
+                {"protocol":"masque","settings":{}},
+                {"protocol":"dns","settings":{}},
+                {"protocol":"vless","settings":{},"targetStrategy":"useipv4v6v6"}
+            ]}"#,
+        )
+        .unwrap();
+        assert!(profile.nodes.is_empty());
+        assert_eq!(profile.skipped.len(), 6);
+        assert!(profile.skipped[0].reason.contains("proxySettings is removed"));
+        assert!(profile.skipped[1].reason.contains("freedom outbound"));
+        assert!(profile.skipped[2].reason.contains("Xray WireGuard"));
+        assert!(profile.skipped[3].reason.contains("Xray MASQUE"));
+        assert!(profile.skipped[4].reason.contains("Xray DNS"));
+        assert!(profile.skipped[5].reason.contains("targetStrategy"));
+    }
+
     #[test]
     fn structured_profiles_reject_empty_server_and_zero_port() {
         let input = r#"{"outbounds":[{"type":"vless","server":"","server_port":443,"uuid":"synthetic"},{"type":"vless","server":"edge.invalid","server_port":0,"uuid":"synthetic"},{"protocol":"vless","settings":{"vnext":[{"address":"","port":443,"users":[{"id":"synthetic","encryption":"none"}]}]}}]}"#;
