@@ -1733,3 +1733,44 @@ The importer only validates and archives these sections. It does not read local 
 The final implementation review checked the two pinned schema tracks and the beta.6 compatibility overlay against the exact tagged option structs, decoders, runtime constructors and reference graph. The route-only archive regression asserts no proxy nodes are emitted, the original route rule/action remains in `profile.sections["sing-box"].fields["route"]`, and the report carries the explicit route-not-activated reason. The experimental archive regression asserts cache-file, Clash API, V2Ray API and debug values survive in the profile section; the report carries the explicit experimental-not-activated reason. The broader route-root and experimental fixtures also cover strict malformed input and archive retention. Therefore profile import preserves source data without enabling route/DNS/rule-set behavior, opening cache files or API listeners, fetching remote rule sets, or applying process-global debug options.
 
 The maintainer confirmed all SB-6.7 stable, beta, combined-feature, all-feature, workspace, formatting and warning-denied Clippy checks passed after correcting the positive archive fixture to omit non-null `debug.oom_killer` and adding the corresponding negative case. SB-6.1–SB-6.8 are closed for Rust schema/profile validation. Native Go RE2 compilation, native rule-set file parsing, exact route-action constructor checks and service/runtime construction remain separate native-binary checks in `SING_BOX_NATIVE_VALIDATION.md`.
+
+
+## sing-box SB-7.1–SB-7.4 native differential source audit — 2026-12-25
+
+Pinned tags remain stable `v1.14.11` and prerelease `v1.15.0-beta.5`; beta5 is not stable or LTS. The exact tagged upstream files were fetched and compared before preparing the SB-7.1–SB-7.4 native fixture set.
+
+### SB-7.2 outbound, transport and TLS
+
+- `option/outbound.go`: stable `DialerOptions.Detour` is a string and `AbstractDialerOptions.Inet4BindAddress`/`Inet6BindAddress` are `*badoption.Addr`. Beta5 changes detour to `OutboundReference` and bind addresses to `*BindAddress`; `BindAddress.UnmarshalText` accepts either an IP address or a CIDR prefix, converts a single-IP prefix to an address, and masks non-single prefixes. A `/24` bind prefix must therefore be rejected by stable and accepted by beta5. The existing beta positive fixture and new stable negative fixture assert this boundary.
+- `option/naive.go`: stable `NaiveOutboundOptions` has no `connection_rotation_interval`; beta5 embeds `ReceiveWindowOptions` and adds `ConnectionRotationInterval badoption.Duration`. The existing stable negative and beta positive fixtures cover this version gate.
+- `option/tls.go`: stable `OutboundTLSOptions.Fragment` and `RecordFragment` are independent booleans. Beta5 uses `_OutboundTLSOptions.Fragment TLSFragment`, retains `record_fragment` only through a custom unmarshaller, accepts the legacy boolean `fragment` form (`true` maps to `segment`), and rejects `fragment` plus `record_fragment: true` when both are active. Beta5 adds `certificate_sha256` to the outbound TLS struct; stable has `certificate_public_key_sha256` but not `certificate_sha256`. Native fixtures keep the version-specific acceptance boundary explicit.
+- These checks establish JSON decoding and constructor acceptance only. They do not prove a TLS handshake, certificate validity, remote reachability, or transport operation.
+
+### SB-7.3 DNS native semantics
+
+- `option/rule_dns.go` is the authoritative per-tag DNS rule option definition. Stable `SourceIPCIDR` is `badoption.Listable[string]`; beta5 changes it to `badoption.Listable[*badoption.Prefixable]`. Beta5 also adds `wireguard` and `tailscale-disco` to the DNS protocol matcher enum. Both tags retain listable `domain_regex`, `process_path_regex`, `package_name_regex`, `port_range` and `source_port_range` fields.
+- `route/rule/rule_dns.go` constructs DNS matchers and delegates domain, CIDR, port-range and regex semantics to shared route/rule matcher constructors. DNS rule construction rejects missing conditions and enforces response-match/action constraints before building the matcher.
+- `option/dns_record.go` defines `DNSRecordOptions.UnmarshalJSON`: string input first attempts standard Base64 decoding and DNS wire-record unpacking; otherwise it is parsed as a DNS zone record with `miekg/dns` `NewZoneParser`, a default TTL of 3600, and a required non-empty record. The added positive response-answer record and malformed record fixture exercise the zone-text path; binary Base64 remains a separate native path for follow-up if needed.
+- The exact `option/dns_record.go` and `route/rule/rule_dns.go` implementations are materially identical between the two pinned tags for the inspected record/matcher behavior. The beta DNS option struct changes the Prefixable source-CIDR representation and adds the beta protocol matcher values.
+
+### SB-7.4 route matcher native validation
+
+- `route/rule/rule_item_domain.go` rejects empty strings in `domain` and `domain_suffix` before constructing the domain matcher in both tags.
+- `route/rule/rule_item_domain_regex.go`, `rule_item_process_path_regex.go` and `rule_item_package_name_regex.go` all call Go `regexp.Compile` for each expression. Rust regex compilation is not a valid substitute for Go RE2 acceptance and must not be used to claim native parity.
+- The process/package metadata accessors differ across the pins even though the config regex constructor contract is the same: stable process-path matching reads `ProcessPath`, and package matching reads `AndroidPackageNames`; beta5 reads `ProcessPaths` and `PackageNames`. A successful `sing-box check` only constructs these matchers; it does not prove that the current host exposes process or Android package metadata.
+- Empty regex slices do not create matcher items. An otherwise empty rule therefore fails the upstream `IsValid`/constructor path for missing conditions; dedicated empty-list negatives were added alongside malformed-regex negatives.
+
+### Exact tagged source anchors
+
+- [stable option/outbound.go](https://github.com/SagerNet/sing-box/blob/v1.14.11/option/outbound.go) / [beta5 option/outbound.go](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/option/outbound.go)
+- [stable option/naive.go](https://github.com/SagerNet/sing-box/blob/v1.14.11/option/naive.go) / [beta5 option/naive.go](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/option/naive.go)
+- [stable option/tls.go](https://github.com/SagerNet/sing-box/blob/v1.14.11/option/tls.go) / [beta5 option/tls.go](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/option/tls.go)
+- [stable option/rule_dns.go](https://github.com/SagerNet/sing-box/blob/v1.14.11/option/rule_dns.go) / [beta5 option/rule_dns.go](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/option/rule_dns.go)
+- [stable option/dns_record.go](https://github.com/SagerNet/sing-box/blob/v1.14.11/option/dns_record.go) / [beta5 option/dns_record.go](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/option/dns_record.go)
+- [stable route/rule/rule_dns.go](https://github.com/SagerNet/sing-box/blob/v1.14.11/route/rule/rule_dns.go) / [beta5 route/rule/rule_dns.go](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/route/rule/rule_dns.go)
+- [stable route/rule/rule_item_domain.go](https://github.com/SagerNet/sing-box/blob/v1.14.11/route/rule/rule_item_domain.go) / [beta5 route/rule/rule_item_domain.go](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/route/rule/rule_item_domain.go)
+- [stable route/rule/rule_item_domain_regex.go](https://github.com/SagerNet/sing-box/blob/v1.14.11/route/rule/rule_item_domain_regex.go) / [beta5 route/rule/rule_item_domain_regex.go](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/route/rule/rule_item_domain_regex.go)
+- [stable route/rule/rule_item_process_path_regex.go](https://github.com/SagerNet/sing-box/blob/v1.14.11/route/rule/rule_item_process_path_regex.go) / [beta5 route/rule/rule_item_process_path_regex.go](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/route/rule/rule_item_process_path_regex.go)
+- [stable route/rule/rule_item_package_name_regex.go](https://github.com/SagerNet/sing-box/blob/v1.14.11/route/rule/rule_item_package_name_regex.go) / [beta5 route/rule/rule_item_package_name_regex.go](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/route/rule/rule_item_package_name_regex.go)
+
+**SB-7.1–SB-7.4 evidence status:** source audit and fixture preparation are complete for this batch. Neither exact native binary was executed during this work; all expected pass/fail outcomes remain pending maintainer execution and reporting in `SING_BOX_NATIVE_VALIDATION.md`.
