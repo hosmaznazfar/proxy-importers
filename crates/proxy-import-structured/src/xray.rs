@@ -10089,6 +10089,8 @@ mod xr6_dialer_proxy_graph_tests {
             serde_json::json!({"sockopt": {"dialerProxy": 7}}),
             serde_json::json!({"sockopt": {"dialerProxy": "missing", "unknown": true}}),
             serde_json::json!({"security": "tls", "tlsSettings": 7}),
+            serde_json::json!({"method": "unsupported", "sockopt": {"dialerProxy": "missing"}}),
+            serde_json::json!({"security": "unsupported", "sockopt": {"dialerProxy": "missing"}}),
             serde_json::json!({
                 "security": "tls",
                 "tlsSettings": {
@@ -10118,6 +10120,19 @@ mod xr6_dialer_proxy_graph_tests {
 
     #[test]
     fn xray_profile_graph_follows_effective_method_and_ignores_invalid_aliases() {
+        let method_wins_over_unknown_network = profile(serde_json::json!([{
+            "protocol": "vless",
+            "tag": "outer",
+            "streamSettings": {
+                "method": "raw",
+                "network": "unsupported",
+                "sockopt": {"dialerProxy": "missing"}
+            }
+        }]));
+        assert!(!validate_xray_profile_dialer_proxy_graph(
+            &method_wins_over_unknown_network
+        ));
+
         let method_wins = profile(serde_json::json!([{
             "protocol": "vless",
             "tag": "outer",
