@@ -614,7 +614,7 @@ Save as `/tmp/sing-box-route-matchers-positive.json`:
 
 Save these independent negative fixtures:
 
-`/tmp/sing-box-route-empty-domain-regex-list-negative.json` — an empty list supplies no matcher and leaves the rule without conditions:
+`/tmp/sing-box-route-empty-domain-regex-list-positive.json` — an empty non-null list passes the upstream default-rule zero-value check, but contributes no compiled matcher:
 
 ```json
 {
@@ -624,7 +624,7 @@ Save these independent negative fixtures:
 }
 ```
 
-`/tmp/sing-box-route-empty-process-path-regex-list-negative.json`:
+`/tmp/sing-box-route-empty-process-path-regex-list-positive.json`:
 
 ```json
 {
@@ -688,8 +688,8 @@ Run with both exact binaries:
 
 ```fish
 sing-box check -c /tmp/sing-box-route-matchers-positive.json
-sing-box check -c /tmp/sing-box-route-empty-domain-regex-list-negative.json
-sing-box check -c /tmp/sing-box-route-empty-process-path-regex-list-negative.json
+sing-box check -c /tmp/sing-box-route-empty-domain-regex-list-positive.json
+sing-box check -c /tmp/sing-box-route-empty-process-path-regex-list-positive.json
 sing-box check -c /tmp/sing-box-route-domain-empty-negative.json
 sing-box check -c /tmp/sing-box-route-domain-suffix-empty-negative.json
 sing-box check -c /tmp/sing-box-route-domain-regex-negative.json
@@ -697,7 +697,7 @@ sing-box check -c /tmp/sing-box-route-process-path-regex-negative.json
 sing-box check -c /tmp/sing-box-route-package-name-regex-negative.json
 ```
 
-The positive fixture must pass; each negative fixture must fail. Empty `domain_regex` and `process_path_regex` lists are not active conditions and therefore must not make an otherwise empty rule valid. The importer validates list/value types, rejects empty `domain` and `domain_suffix` entries across route, DNS, and headless rule schemas, and validates CIDR and port-range syntax. Regex compilation remains a native-only check because sing-box uses Go RE2; do not substitute Rust regex compilation, whose accepted syntax and semantics are not identical. A successful check proves construction/compilation only, not that a process-path or Android package matcher can observe metadata on the current host.
+The positive fixture must pass; each negative fixture must fail. The two empty-regex-list fixtures are expected to pass: the tagged `DefaultRule.IsValid` uses `reflect.DeepEqual`, so a decoded non-nil empty slice differs from the nil zero-value slice; the constructor then skips creating a matcher because its length is zero. This is an upstream accepted-but-no-matcher edge case, not evidence that the rule matches a useful condition. The importer validates list/value types, rejects empty `domain` and `domain_suffix` entries across route, DNS, and headless rule schemas, and validates CIDR and port-range syntax. Regex compilation remains a native-only check because sing-box uses Go RE2; do not substitute Rust regex compilation, whose accepted syntax and semantics are not identical. A successful check proves construction/compilation only, not that a process-path or Android package matcher can observe metadata on the current host.
 
 ## Rust feature-matrix acceptance
 
