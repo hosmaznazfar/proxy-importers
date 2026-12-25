@@ -1822,3 +1822,20 @@ Pinned source refs: stable v1.14.11 and prerelease v1.15.0-beta.5. The native fi
 - [stable option/experimental.go](https://github.com/SagerNet/sing-box/blob/v1.14.11/option/experimental.go) / [beta5 option/experimental.go](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/option/experimental.go)
 
 **SB-7.5–SB-7.7 source audit:** source comparison and synthetic fixture preparation are complete for this batch. The maintainer must run the fixtures with both exact binaries and report every result before SB-7.8 can close.
+
+
+## Xray v26.11.9 exact-tag source reconciliation — XR-0 (2026-12-25)
+
+The Xray source pin is tag `v26.11.9`, peeled commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9`. Exact-tag files reviewed for the current parser baseline:
+
+- [infra/conf/xray.go](https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/xray.go): outbound registry includes block/blackhole, loopback, direct/freedom, HTTP, Shadowsocks, SOCKS, VLESS, VMess, Trojan, Hysteria, MASQUE, DNS and WireGuard. Direct/block/loopback/DNS are not ordinary standalone proxy nodes; WireGuard is a device/tunnel schema.
+- [infra/conf/transport_internet.go](https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/transport_internet.go): `TransportProtocol.Build` accepts raw/tcp, xhttp/splithttp, kcp/mkcp, grpc, ws/websocket, httpupgrade, hysteria, masque and xdrive; http/h2/h3 and quic are removed. `StreamConfig` has `xhttpSettings`, legacy `splithttpSettings`, `masqueSettings`, `xdriveSettings`, and `sockopt`.
+- [infra/conf/transport_method.go](https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/transport_method.go): defines transport setting structs/builders for RAW/TCP, SplitHTTP/XHTTP, mKCP, gRPC, WebSocket, HTTPUpgrade, Hysteria, MASQUE and XDrive. This is the field-by-field source for XR-2 and XR-5.
+- [infra/conf/transport_security.go](https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/transport_security.go): TLS includes server name, ALPN, fingerprint, certificates, session resumption, root controls, min/max versions, cipher suites, curve preferences, master key log, SHA-256 pins, certificate-name verification, ECH server keys/config and ECH socket settings. Builder behavior rejects `allowInsecure: true` and enforces ALPN-fromMitm constraints.
+- [infra/conf/transport_sockopt.go](https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/transport_sockopt.go): confirms signed int32 socket fields, bool-or-number TFO, domain-strategy enum, nested Happy Eyeballs, customSockopt and trusted X-Forwarded-For.
+- [infra/conf/transport_finalmask.go](https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/transport_finalmask.go): confirms direction-specific registered mask types and deeper builder semantics, including Lua compilation, noise expression parsing and byte decoding that the importer currently does not fully reproduce.
+- [infra/conf/masque.go](https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/masque.go) and [infra/conf/hysteria.go](https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/hysteria.go): confirm client-side MASQUE address/port/IP-only remoteDNS and Hysteria version-2 outbound requirements.
+
+Current-code differential: the importer already has Hysteria v2 and MASQUE *outbound* branches, and typed `sockopt` validation. It does not yet admit source transport aliases/settings for SplitHTTP, MASQUE transport or XDrive. The shared `proto` mapper maps `hysteria2`/`hy2` to a Hysteria2 enum, while Xray's pinned registry has no such outbound name and `parse_xray` does not explicitly reject the enum; XR-1 must reject it with a regression.
+
+This is source-schema evidence only. No Xray executable was run and no native acceptance claim is made.
