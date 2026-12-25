@@ -1214,7 +1214,7 @@ Corrections to earlier Xray status prose:
 - `streamSettings.sockopt` is retained under `xraySockopt` and receives typed/range/enum validation through `valid_xray_sockopt`; it is not merely opaque at the importer boundary. It is still not authorization for runtime application.
 - Current stream-method normalization rejects removed `http`/`h2` values; the parser does not provide a current legacy HTTP/H2 transport branch.
 - The current parser still lacks Xray v26.11.9 `splithttp`, `masque` and `xdrive` transport aliases/settings, and does not cover the full Xray outbound registry or profile graph.
-- A concrete protocol alias leak is queued for XR-1: the shared mapper maps `hysteria2`/`hy2` to `Protocol::Hysteria2`, and the Xray parser does not explicitly reject that enum although the pinned Xray outbound registry registers `hysteria`, not `hysteria2`.
+- XR-0 identified a shared protocol-mapper alias leak for `hysteria2`/`hy2`; XR-1 closes it by applying the Xray-specific outbound allowlist, which also rejects `socks5`.
 
 The current Xray parser is intentionally a constrained single-node projection: one endpoint and at most one user; strict root/settings allowlists; WireGuard and special-purpose outbounds are not flattened. TLS/REALITY and FinalMask have substantial schema coverage but retain documented semantic/native gaps. No Cargo commands or native Xray binary validation were run during XR-0; prior Rust verification statements remain maintainer-reported historical evidence, not XR-0 execution.
 
@@ -1228,7 +1228,7 @@ The first protocol-specific schema pass now has separate flattened and nested fi
 Regression tests were added/updated in `xray.rs` and `lib.rs`. Maintainer-local Cargo tests, formatting and warning-denied Clippy have not yet been reported for this checkpoint. XR-1 remains in progress.
 
 
-XR-1 follow-up: VMess `alterId` is a legacy V2RayN compatibility field, not part of Xray v26.11.9's `VMessAccount`; it is now retained only as `xrayLegacyAlterId`, not generic `aid`. VLESS Encryption is required and constrained to the tagged `none`/ML-KEM forms; Flow is limited to the two tagged accepted values. VLESS `seed`, `reverse`, `testpre`, and `testseed` remain unsupported/rejected by this standalone node projection.
+XR-1 follow-up: VMess `alterId` is a legacy V2RayN compatibility field, not part of Xray v26.11.9's `VMessAccount`; it is now retained only as `xrayLegacyAlterId`, not generic `aid`. VLESS Encryption is required and constrained to the tagged `none`/ML-KEM forms; Flow is limited to the two tagged accepted values. VLESS `seed`, `reverse`, `testpre`, and `testseed` are validated and retained under source-specific `xrayVless*` keys; runtime support is not implied.
 
 XR-1 VLESS advanced fields: flattened `seed`, `reverse`, `testpre`, and `testseed` now receive type/schema checks and are retained as source-specific `xrayVless*` options. The reverse sniffing subobject is checked against its tagged fields. This is preservation only; runtime/adapter support is not implied.
 
