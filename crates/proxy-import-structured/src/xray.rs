@@ -4840,6 +4840,9 @@ mod xr54_masque_schema_tests {
         for settings in [
             serde_json::json!({"host": "https://masque.fixture.invalid"}),
             serde_json::json!({"host": "user@masque.fixture.invalid"}),
+            serde_json::json!({"host": "@masque.fixture.invalid"}),
+            serde_json::json!({"unknown": true}),
+            serde_json::json!({"headers": []}),
             serde_json::json!({"path": "connect-udp"}),
             serde_json::json!({"path": "/{unsupported}"}),
             serde_json::json!({"headers": {"Host": "masque.fixture.invalid"}}),
@@ -4848,6 +4851,12 @@ mod xr54_masque_schema_tests {
             serde_json::json!({"headers": {"bad header": "x"}}),
             serde_json::json!({"xmux": {"maxConnections": "1-2", "maxConcurrency": "1-2"}}),
             serde_json::json!({"xmux": {"unknown": true}}),
+            serde_json::json!({"warp": {
+                "privateKey": WARP_PRIVATE_KEY,
+                "publicKey": WARP_PUBLIC_KEY,
+                "address": ["172.16.0.2/32"],
+                "unknown": true
+            }}),
         ] {
             assert!(parse_xray(&masque(settings.clone())).is_none(), "{settings}");
         }
@@ -5085,6 +5094,12 @@ mod xr55_xdrive_schema_tests {
         let mut invalid = valid_s3();
         invalid["s3"]["endpoint"] = serde_json::json!("ftp://s3.fixture.invalid");
         assert!(parse_xray(&xdrive(invalid)).is_none());
+        let mut unknown_s3_field = valid_s3();
+        unknown_s3_field["s3"]["unknown"] = serde_json::json!(true);
+        assert!(parse_xray(&xdrive(unknown_s3_field)).is_none());
+        let mut wrong_path_style = valid_s3();
+        wrong_path_style["s3"]["pathStyle"] = serde_json::json!("true");
+        assert!(parse_xray(&xdrive(wrong_path_style)).is_none());
         for endpoint in [
             "https://user:pass@s3.fixture.invalid",
             "https://s3.fixture.invalid?query=1",
