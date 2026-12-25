@@ -3895,7 +3895,7 @@ fn collect_xray_dialer_proxy_refs(
     true
 }
 
-fn validate_xray_outbound_dialer_graph(outbounds: &[Value]) -> bool {
+fn validate_xray_outbound_dialer_graph(outbounds: &[&Value]) -> bool {
     if outbounds.len() > super::MAX_OUTBOUND_ENTRIES {
         return false;
     }
@@ -3961,43 +3961,58 @@ fn validate_xray_outbound_dialer_graph(outbounds: &[Value]) -> bool {
 
 pub(super) fn validate_xray_profile_dialer_proxy_graph(root: &Value) -> bool {
     match root {
-        Value::Object(object) => object
-            .get("outbounds")
-            .and_then(Value::as_array)
-            .is_none_or(|outbounds| {
+        Value::Object(object) => {
+            if let Some(outbounds) = object.get("outbounds") {
+                let Some(outbounds) = outbounds.as_array() else {
+                    return !object
+                        .get("protocol")
+                        .is_some_and(|_| object.contains_key("outbounds"));
+                };
                 if !outbounds
                     .iter()
                     .any(|outbound| outbound.get("protocol").is_some())
                 {
                     return true;
                 }
-                validate_xray_outbound_dialer_graph(outbounds)
-            }),
-        Value::Array(items) => {
-            if items.iter().any(|item| item.get("outbounds").is_some()) {
-                items.iter().all(|item| {
-                    let Some(outbounds) = item.get("outbounds") else {
-                        return true;
-                    };
-                    let Some(outbounds) = outbounds.as_array() else {
-                        return false;
-                    };
-                    if !outbounds
-                        .iter()
-                        .any(|outbound| outbound.get("protocol").is_some())
-                    {
-                        return true;
-                    }
-                    validate_xray_outbound_dialer_graph(outbounds)
-                })
-            } else if items
-                .iter()
-                .any(|outbound| outbound.get("protocol").is_some())
-            {
-                validate_xray_outbound_dialer_graph(items)
+                let refs: Vec<&Value> = outbounds.iter().collect();
+                validate_xray_outbound_dialer_graph(&refs)
+            } else if object.contains_key("protocol") {
+                // A single outbound has no profile tag namespace in which
+                // to resolve a nonempty dialerProxy reference.
+                let Some(stream) = object.get("streamSettings") else {
+                    return true;
+                };
+                if stream.is_null() {
+                    return true;
+                }
+                let mut refs = Vec::new();
+                collect_xray_dialer_proxy_refs(stream, 0, &mut refs) && refs.is_empty()
             } else {
                 true
             }
+        }
+        Value::Array(items) => {
+            // parse_profile_detailed_inner flattens wrapper objects and
+            // direct outbound objects into one list, so resolve their tags
+            // in that same combined namespace.
+            let mut outbounds = Vec::<&Value>::new();
+            for item in items {
+                if let Some(nested) = item.get("outbounds") {
+                    let Some(nested) = nested.as_array() else {
+                        return false;
+                    };
+                    outbounds.extend(nested.iter());
+                } else {
+                    outbounds.push(item);
+                }
+            }
+            if !outbounds
+                .iter()
+                .any(|outbound| outbound.get("protocol").is_some())
+            {
+                return true;
+            }
+            validate_xray_outbound_dialer_graph(&outbounds)
         }
         _ => true,
     }
@@ -9529,6 +9544,18 @@ mod xr6_dialer_proxy_graph_tests {
 
     #[test]
     fn xray_profile_dialer_proxy_rejects_missing_duplicate_self_and_cycles() {
+        let standalone = serde_json::json!({
+            "protocol": "vless",
+            "streamSettings": {"sockopt": {"dialerProxy": "missing"}}
+        });
+        assert!(!validate_xray_profile_dialer_proxy_graph(&standalone));
+
+        let standalone_without_reference = serde_json::json!({
+            "protocol": "vless",
+            "streamSettings": {"sockopt": {"dialerProxy": ""}}
+        });
+        assert!(validate_xray_profile_dialer_proxy_graph(&standalone_without_reference));
+
         let missing = profile(serde_json::json!([
             tagged_outbound("first", Some("missing"))
         ]));
