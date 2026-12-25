@@ -5316,6 +5316,7 @@ mod xr56_advanced_transport_integration_tests {
         assert!(parse_xray(&wrong_masque).is_some());
 
         wrong_xdrive["streamSettings"]["method"] = serde_json::json!("xdrive");
+        wrong_xdrive["mux"] = serde_json::json!({"enabled": true});
         assert!(parse_xray(&wrong_xdrive).is_some());
     }
 
