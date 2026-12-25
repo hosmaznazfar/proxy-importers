@@ -1962,6 +1962,15 @@ mod tests {
     #[test]
     fn singbox_shadowtls_versions_and_tls_are_preserved() {
         let input = r#"{"outbounds":[{"type":"shadowtls","tag":"shadowtls-v3","server":"shadowtls.fixture.invalid","server_port":443,"version":3,"password":"synthetic-shadowtls-password","tls":{"enabled":true,"server_name":"cover.fixture.invalid","alpn":["h2"]}}]}"#;
+        let root: Value = serde_json::from_str(input).unwrap();
+        assert!(
+            xray::validate_xray_profile_dialer_proxy_graph(&root),
+            "sockopt fixture must pass the profile dialer graph validator"
+        );
+        assert!(
+            xray::parse_xray(&root["outbounds"][0]).is_some(),
+            "sockopt fixture must pass the Xray outbound parser"
+        );
         let parsed = parse_profile(input).unwrap();
         assert_eq!(parsed.len(), 1);
         assert_eq!(parsed[0].protocol, Protocol::ShadowTls);
