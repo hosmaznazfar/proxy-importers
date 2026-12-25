@@ -7386,6 +7386,8 @@ mod xr51_xr52_xhttp_builder_tests {
 
     #[test]
     fn xhttp_session_table_checks_ascii_length_and_room() {
+        assert_eq!(xray_i32_range(&serde_json::json!("5-10")), Some((5, 10)));
+        assert!(xray_xhttp_room_size_sufficient(62, 5, 10));
         assert!(valid_xray_xhttp_settings(&serde_json::json!({
             "sessionIDTable": "Base62",
             "sessionIDLength": "5-10"
