@@ -1983,3 +1983,19 @@ Pinned source: [`infra/conf/transport_finalmask.go`](https://github.com/XTLS/Xra
 - `1bc094a31941115955e6ef6827ce626cb0b845ea`, `5aa9668e0df4db17f399cadf9ae4eb3a1a87119e`, `b4c3004fcb458d53d00d93e75965b95acc57968e`, `4824973ae22fda584680d0a591feae26d45220cc`, `7d4d092f5fab849c89b87b49b6d6988e8db05248`, `63c36a61d23d5d7b601b573d9916820caeacd7aa`: filter rule syntax, XDNS/Realm parsing and tests.
 
 Maintainer-local formatting, Xray-only/all-features/workspace tests and warning-denied Clippy are pending before XR-4 closure. Native Xray validation remains XR-7.
+
+
+### XR-4.5 source-parity corrections (2026-12-25)
+
+The final builder audit produced these additional corrections after the first XR-4.4 checkpoint:
+
+- **Noise script-only configs:** `NoiseMask.Build` accepts a non-empty `script` with the `noise` array omitted; it rejects only a non-empty noise slice alongside the script. The importer now admits the omitted-array case and preserves script text without compiling Lua. A present JSON `null` array remains rejected under the importer's strict-null policy.
+- **Omitted packet defaults:** `PraseByteSlice` returns immediately for an omitted/zero-length raw packet only for default/`array` types. Therefore `type: "array"` may omit `packet`; `str`, `hex`, and `base64` still fail when their required raw JSON value is absent. The importer now distinguishes these cases for both HeaderCustom and Noise.
+- **Custom kind counting:** `validateCustomItemSpec` and `buildCustomTransform` count non-empty `reuse` and `metadata`, not mere JSON key presence. Empty values no longer conflict with a packet/`u64`/nested transform or falsely satisfy the exactly-one-kind requirement.
+- **PortList:** `PortList.UnmarshalJSON` parses both endpoints of a range but does not reject a reversed range at Build time; `PortList.Ports()` later yields no values for it. Importer admission now mirrors this rather than adding an ordering rule.
+- **Realm STUN:** `net.SplitHostPort` checks host/port separator syntax and does not parse the port as a numeric 1–65535 value. Importer validation now checks that separator shape, including bracketed IPv6 and empty/nonnumeric port strings.
+- **Scoped IPv6:** `Xicmp.Build` and `UDPHop.Build` use `netip.ParseAddr`/`ParsePrefix`, which accepts scoped IPv6 address literals where the bare-address form is used. The importer now accepts scoped IPv6 for those fields while keeping Filter's `net.ParseIP`-based CIDR parser separate (Filter does not accept zones).
+- **Filter address normalization:** `common/net.ParseAddress` strips surrounding brackets and trims surrounding whitespace before `net.ParseIP`; Filter CIDR validation now mirrors those address forms.
+- **Realm userinfo:** `url.PathUnescape(u.User.String())` treats explicit empty-password userinfo (for example `:`) as a non-empty token. The importer accounts for a present empty password rather than rejecting it.
+
+These are Build/schema acceptance corrections only. Environment-dependent geodata asset lookup, Lua compilation, Xray native config acceptance and actual FinalMask runtime behavior remain outside importer execution and are classified separately for XR-7/XR-8.
