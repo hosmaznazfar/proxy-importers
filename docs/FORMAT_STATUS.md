@@ -1288,3 +1288,9 @@ Xray-only feature-build follow-up: Sing-box-specific test cases are now gated be
 
 
 **Xray XR-4.4 XDNS EDNS0 width correction (2026-12-25):** the source field is an `int32` before its uint16 cast. The importer now rejects values outside signed 32-bit JSON unmarshalling range, then applies the source's uint16 wrapping and accepted-value check. It also distinguishes unused domain configuration (no names, where only int32 widths apply) from configured names (where NewDomain applies range/capacity checks). Commits: `18fe47d6`, `6204dbcd`, `6aaf754c`, and `c6b097c4`.
+
+## Xray XR-4 maintainer-verified closure and XR-5 active phase (2026-12-25)
+
+The maintainer reports that the full local XR-4 verification set passed after fixes to the FinalMask noise-expression helper, XDNS/Realm URL validation and Clippy's even-length check. XR-4.1–XR-4.6 are closed and maintainer-verified; latest correction commit: 7b9d9f808176844bf8629ab130a081a1e31470f7. This records Rust importer verification only; native Xray binary validation remains XR-7.
+
+XR-5 is active. The agreed sequence is XR-5.1 SplitHTTP/XHTTP field schema and extra merge behavior; XR-5.2 builder constraints, ranges, xmux and h2Params; XR-5.3 recursive downloadSettings as a nested StreamConfig; XR-5.4 MASQUE transport schema; XR-5.5 XDrive service schemas; XR-5.6 cross-field integration; XR-5.7 final differential audit and closure readiness. Work is beginning with XR-5.1–XR-5.3. Existing XR-2.5 field-type/range checks are baseline and are not being duplicated. Mux activation/default policy, XDrive's mux prerequisite, sockopt and outbound graph references remain XR-6.
