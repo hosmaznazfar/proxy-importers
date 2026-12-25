@@ -2293,7 +2293,9 @@ fn valid_xray_outbound_user_id(value: &str) -> bool {
         }
         offset = end;
     }
-    offset == bytes.len()
+    // The pinned Go parser does not check for trailing bytes after the five
+    // UUID groups; preserve that exact acceptance behavior.
+    true
 }
 
 fn valid_xray_optional_u32_array(value: Option<&Value>) -> bool {
@@ -3481,6 +3483,9 @@ mod finalmask_schema_tests {
         assert!(valid_xray_outbound_user_id("synthetic"));
         assert!(valid_xray_outbound_user_id("00000000-0000-4000-8000-000000000001"));
         assert!(valid_xray_outbound_user_id("00000000000040008000000000000001"));
+        assert!(valid_xray_outbound_user_id(
+            "00000000000000000000000000000000xxxx"
+        ));
         assert!(!valid_xray_outbound_user_id(""));
         assert!(!valid_xray_outbound_user_id("x".repeat(31).as_str()));
         assert!(!valid_xray_outbound_user_id("00000000-0000-4000-8000-00000000000z"));
