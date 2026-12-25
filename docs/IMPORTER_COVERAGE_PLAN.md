@@ -3945,16 +3945,16 @@ Completed in the current implementation batch:
 
 New regression coverage is in `xray.rs` for registry aliases/non-node entries, VLESS UUID/encryption/Flow, protocol-specific fields and user shapes, HTTP headers, VMess experiments, level bounds, and legacy mux. Existing integration fixtures in `lib.rs` were adjusted for the required VLESS encryption field.
 
-Remaining XR-1 work:
-1. Complete field-by-field source review for every outbound struct and builder, including SOCKS/HTTP account combinations, Shadowsocks cipher/key behavior, Trojan credential/Flow constraints, Hysteria and MASQUE outbound edge cases, and all defaults.
-2. Keep legacy V2RayN VMess `alterId` source-specific as `xrayLegacyAlterId` (not generic `aid`); finish auditing any remaining legacy-only fields and do not imply they are Xray-native.
-3. Audit VLESS `seed`, `reverse`, `testpre`, and `testseed` source fields and document whether they remain unsupported/rejected or can be safely retained.
-4. Add remaining positive/negative/unknown-field fixtures and audit all skipped-entry diagnostics.
-5. Maintainer-local targeted Xray tests, `cargo fmt --all`, workspace all-target/all-feature tests and warning-denied Clippy are still required before XR-1 can be marked verified.
+XR-1 implementation checklist:
+1. **XR-1.1 registry closure:** implemented — pinned client outbound allowlist, shared alias rejection, and explicit non-node/special-purpose rejection.
+2. **XR-1.2 protocol-specific envelopes:** implemented — per-protocol flattened/nested allowlists, required endpoint fields, single-server cardinality, VLESS/VMess exactly one user, optional SOCKS/HTTP user cardinality, and malformed-user/type rejection.
+3. **XR-1.3 builder-facing constraints:** implemented in the importer subset — Xray UUID parsing behavior, required VLESS Encryption and supported Flow values, Trojan Flow/password rules, Shadowsocks method/password checks, source integer widths, Hysteria v2 version and MASQUE remote-DNS checks.
+4. **XR-1.4 source-only metadata and legacy fields:** implemented — HTTP headers, VMess experiments, email/level, VLESS seed/reverse/testpre/testseed, legacy VMess alterId and ignored legacy mux are retained under source-specific keys; no runtime support is implied.
+5. **XR-1.5 final differential and local verification:** pending — finish the changed-code/fixture/diagnostic audit, then maintainer-local targeted Xray tests, `cargo fmt --all`, workspace all-target/all-feature tests and warning-denied Clippy. Fix every reported issue before marking XR-1 verified.
 
-Do not start XR-2 until XR-1's remaining protocol-specific checklist and local verification are complete. Native executable acceptance remains XR-7.
+The exact-tag outbound registry and builder source review is recorded in `UPSTREAM_FORMAT_NOTES.md`. The current source/fixture implementation is committed, but XR-1 remains open until the maintainer-local verification gate passes. Do not start XR-2 before XR-1.5 is complete. Native executable acceptance remains XR-7.
 
 
-**XR-1 follow-up correction (2026-12-25):** exact-tag `VMessAccount` has only `id`, `security`, and `experiments`; the old V2RayN `alterId` field is not native to Xray v26.11.9. The importer now retains it as `xrayLegacyAlterId` rather than emitting generic `aid`. The VLESS builder differential is also closed for required Encryption and the exact supported Flow values; the remaining VLESS advanced root fields (`seed`, `reverse`, `testpre`, `testseed`) remain explicitly unsupported by the standalone node parser.
+**XR-1 follow-up correction (2026-12-25):** exact-tag `VMessAccount` has only `id`, `security`, and `experiments`; the old V2RayN `alterId` field is not native to Xray v26.11.9. The importer retains it as `xrayLegacyAlterId` rather than emitting generic `aid`. VLESS `seed`, `reverse`, `testpre`, and `testseed` are now schema-checked and retained source-specifically, with no adapter/runtime claim.
 
 **XR-1 VLESS advanced-field update (2026-12-25):** flattened VLESS `seed`, `reverse`, `testpre`, and `testseed` are now type/schema checked and retained as `xrayVlessSeed`, `xrayVlessReverse`, `xrayVlessTestPre`, and `xrayVlessTestSeed`. The reverse sniffing object receives strict key/type checks. These are source-specific preservation fields, not proof of destination adapter/runtime support.
