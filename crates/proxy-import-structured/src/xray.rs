@@ -281,7 +281,11 @@ fn valid_xray_xdns_resolver_address(address: &str) -> bool {
     let Some((scheme, _)) = candidate.split_once("://") else {
         return false;
     };
-    matches!(scheme, "udp" | "tcp" | "https") && url::Url::parse(&candidate).is_ok()
+    if !matches!(scheme, "udp" | "tcp" | "https") {
+        return false;
+    }
+    url::Url::parse(&candidate)
+        .is_ok_and(|url| url.host_str().is_some_and(|host| !host.is_empty()))
 }
 
 fn valid_xray_stun_server(value: &str) -> bool {
@@ -304,7 +308,7 @@ fn valid_xray_stun_server(value: &str) -> bool {
 }
 
 fn valid_xray_realm_url(value: &str) -> bool {
-    let Some((scheme, _)) = value.split_once("://") else {
+    let Some((scheme, remainder)) = value.split_once("://") else {
         return false;
     };
     if !matches!(scheme, "realm" | "realm+http") {
@@ -316,9 +320,14 @@ fn valid_xray_realm_url(value: &str) -> bool {
     if url.host_str().is_none_or(str::is_empty) {
         return false;
     }
-    // Go's User.String() is also non-empty for an explicit empty password
-    // ("user:") or password-only userinfo (":pass").
-    let token_present = !url.username().is_empty() || url.password().is_some();
+
+    // Go's url.User.String() distinguishes an absent userinfo ("@") from
+    // an explicitly empty password (":@"). Rust's URL parser normalizes the
+    // latter, so inspect the original authority to retain that distinction.
+    let authority = remainder.split(['/', '?', '#']).next().unwrap_or("");
+    let token_present = authority.rsplit_once('@').is_some_and(|(userinfo, _)| {
+        !userinfo.is_empty()
+    });
     let id = url.path().strip_prefix('/').unwrap_or(url.path());
     token_present && !id.is_empty()
 }
@@ -519,7 +528,7 @@ fn valid_xray_noise_expression(expression: &str) -> bool {
                     .or_else(|| compact.strip_prefix("0X"))
                     .unwrap_or(&compact);
                 !compact.is_empty()
-                    && compact.len() % 2 == 0
+                    && compact.len().is_multiple_of(2)
                     && compact.bytes().all(|byte| byte.is_ascii_hexdigit())
             }
             "r" | "rc" | "rd" => {
