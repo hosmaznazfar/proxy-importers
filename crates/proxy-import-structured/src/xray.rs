@@ -93,8 +93,19 @@ fn valid_xray_freedom_settings(outbound: &Value) -> bool {
     let Some(settings) = settings.as_object() else {
         return false;
     };
-    valid_xray_domain_strategy(settings.get("targetStrategy"))
-        && valid_xray_domain_strategy(settings.get("domainStrategy"))
+    let target_strategy = settings.get("targetStrategy");
+    let domain_strategy = settings.get("domainStrategy");
+    if !optional_string(target_strategy) || !optional_string(domain_strategy) {
+        return false;
+    }
+    // FreedomConfig.Build selects settings.targetStrategy when nonempty;
+    // settings.domainStrategy is only its fallback.
+    let selected = target_strategy
+        .and_then(Value::as_str)
+        .filter(|strategy| !strategy.is_empty())
+        .map(|_| target_strategy)
+        .unwrap_or(domain_strategy);
+    valid_xray_domain_strategy(selected)
 }
 
 fn valid_xray_outbound_envelope(value: &Value) -> bool {
@@ -9673,15 +9684,21 @@ mod xr6_outbound_envelope_tests {
         if !target_strategy.is_empty() && !target_strategy.eq_ignore_ascii_case("asis") {
             return Some(target_strategy);
         }
-        let freedom_domain_strategy = outbound
-            .get("settings")
-            .and_then(|settings| settings.get("domainStrategy"))
+        let settings = outbound.get("settings");
+        let freedom_target_strategy = settings
+            .and_then(|settings| settings.get("targetStrategy"))
             .and_then(Value::as_str)
             .unwrap_or("");
-        if !freedom_domain_strategy.is_empty()
-            && !freedom_domain_strategy.eq_ignore_ascii_case("asis")
-        {
-            Some(freedom_domain_strategy)
+        let freedom_strategy = if freedom_target_strategy.is_empty() {
+            settings
+                .and_then(|settings| settings.get("domainStrategy"))
+                .and_then(Value::as_str)
+                .unwrap_or("")
+        } else {
+            freedom_target_strategy
+        };
+        if !freedom_strategy.is_empty() && !freedom_strategy.eq_ignore_ascii_case("asis") {
+            Some(freedom_strategy)
         } else {
             None
         }
@@ -9723,15 +9740,51 @@ mod xr6_outbound_envelope_tests {
             Some("ForceIPv6")
         );
 
-        let no_migration_from_freedom_target = serde_json::json!({
+        let freedom_target_fallback = serde_json::json!({
             "protocol": "freedom",
-            "settings": {"targetStrategy": "ForceIPv6"}
+            "targetStrategy": "ASIS",
+            "settings": {
+                "targetStrategy": "ForceIPv6",
+                "domainStrategy": "ForceIPv4"
+            }
         });
-        assert!(valid_xray_outbound_envelope(&no_migration_from_freedom_target));
+        assert!(valid_xray_outbound_envelope(&freedom_target_fallback));
         assert_eq!(
-            expected_freedom_socket_migration(&no_migration_from_freedom_target),
+            expected_freedom_socket_migration(&freedom_target_fallback),
+            Some("ForceIPv6")
+        );
+
+        let explicit_freedom_asis = serde_json::json!({
+            "protocol": "freedom",
+            "targetStrategy": "ASIS",
+            "settings": {
+                "targetStrategy": "ASIS",
+                "domainStrategy": "ForceIPv4"
+            }
+        });
+        assert!(valid_xray_outbound_envelope(&explicit_freedom_asis));
+        assert_eq!(
+            expected_freedom_socket_migration(&explicit_freedom_asis),
             None
         );
+
+        let ignored_invalid_domain_strategy = serde_json::json!({
+            "protocol": "freedom",
+            "settings": {
+                "targetStrategy": "UseIPv4",
+                "domainStrategy": "not-a-strategy"
+            }
+        });
+        assert!(valid_xray_outbound_envelope(&ignored_invalid_domain_strategy));
+
+        let selected_invalid_target_strategy = serde_json::json!({
+            "protocol": "freedom",
+            "settings": {
+                "targetStrategy": "not-a-strategy",
+                "domainStrategy": "UseIPv4"
+            }
+        });
+        assert!(!valid_xray_outbound_envelope(&selected_invalid_target_strategy));
     }
 
     #[test]
