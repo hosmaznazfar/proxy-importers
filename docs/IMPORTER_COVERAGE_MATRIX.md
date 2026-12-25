@@ -1289,7 +1289,7 @@ Implementation/test commits: `9ef2411`, `97ba2ae`, `19c14f4`, `c32cfad`, `c7b212
 
 | Call site | Audit result |
 |---|---|
-| Standalone outbound and profile projection | Common envelope validation is applied per outbound; malformed entries remain skipped individually. Profile graph validation runs before flattening and is limited to tags/references. |
+| Standalone outbound and profile projection | Common envelope validation is applied per outbound; malformed entries remain skipped individually. The graph extractor shares the parser's stream envelope/transport normalization and only extracts references from schema-valid socket/TLS objects before flattening. |
 | Top-level and nested `sockopt` | Same closed `valid_xray_sockopt` schema; nested XHTTP/SplitHTTP download settings recurse with bounded depth. |
 | TLS ECH `echSockopt` | Same socket schema; graph edges are active only when TLS security is selected and ECH config is DNS-backed. |
 | Outbound `mux` / XDrive | Mux schema is validated once; XDrive checks consume validated values and apply source prerequisites. |
