@@ -1243,3 +1243,5 @@ Xray-only feature-build follow-up: Sing-box-specific test cases are now gated be
 
 
 **Xray XR-2 checkpoint (2026-12-25):** The transport registry is pinned to Xray-core v26.11.9 `infra/conf/transport_internet.go`. Parser correction committed: `method` takes precedence over legacy `network` exactly as upstream assigns `c.Network = c.Method`; disagreeing values are not a parser error when the selected method and settings are otherwise valid. Added a regression fixture for `method: splithttp` overriding `network: ws`, plus a legacy-only network fixture. Commits: `65d01158`, `4551a6b4`. Maintainer-local tests/formatting/Clippy are pending. XR-2 remains open.
+
+**Xray XR-2 removed-settings correction (2026-12-25):** removed the obsolete top-level `httpSettings` member from the accepted `streamSettings` allowlist. It had been admitted by the outer allowlist but was not parsed or preserved, allowing a silently ignored legacy field on transport branches that did not explicitly reject it. Added a regression fixture using VLESS/XDrive. Commit: `35c0778f`. Maintainer-local verification pending.
