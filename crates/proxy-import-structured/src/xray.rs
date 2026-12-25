@@ -1964,7 +1964,7 @@ fn xray_url_has_userinfo(value: &str) -> bool {
     value
         .split_once("://")
         .map_or("", |(_, rest)| rest)
-        .split(['/', '?', '#'])
+        .split(|character| matches!(character, '/' | '?' | '#'))
         .next()
         .is_some_and(|authority| authority.contains('@'))
 }
