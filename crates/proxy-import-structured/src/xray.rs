@@ -7489,13 +7489,14 @@ mod finalmask_schema_tests {
     fn xray_removed_http_settings_are_not_silently_ignored() {
         let input = serde_json::json!({
             "protocol": "vless",
+                "mux": {"enabled": true},
             "settings": {
                 "vnext": [{
                     "address": "removed-http.fixture.invalid",
                     "port": 443,
                     "users": [{
                         "id": "00000000-0000-4000-8000-000000000001",
-                        "encryption": "none"
+                        "encryption": "mlkem768x25519plus.native.1rtt.synthetic"
                     }]
                 }]
             },
@@ -8286,6 +8287,7 @@ mod xr35_security_boundary_tests {
         for (alpn, _) in cases {
             let source = serde_json::json!({
                 "protocol": "vless",
+                "mux": {"enabled": true},
                 "settings": {
                     "vnext": [{
                         "address": "xdrive-xr35.fixture.invalid",
@@ -8311,6 +8313,7 @@ mod xr35_security_boundary_tests {
         }
         let mut non_noise = serde_json::json!({
             "protocol": "vless",
+                "mux": {"enabled": true},
             "settings": {
                 "vnext": [{
                     "address": "xdrive-xr35.fixture.invalid",
