@@ -6830,3 +6830,32 @@ mod xr45_finalmask_optional_transform_and_port_tests {
         assert!(!valid_xray_port_list(Some(&serde_json::json!("1000-nope"))));
     }
 }
+
+#[cfg(test)]
+mod xr46_finalmask_netip_zone_tests {
+    use super::*;
+
+    #[test]
+    fn netip_based_finalmask_fields_accept_scoped_ipv6_addresses() {
+        assert!(valid_xray_netip_addr("fe80::1%eth0"));
+        assert!(valid_xray_netip_addr("2001:db8::1"));
+        assert!(!valid_xray_netip_addr("fe80::1%"));
+        assert!(!valid_xray_netip_addr("192.0.2.1%eth0"));
+
+        assert!(valid_xray_finalmask(&serde_json::json!({
+            "udp": [{
+                "type": "xicmp",
+                "settings": {"ips": ["fe80::1%eth0"]}
+            }]
+        })));
+        assert!(valid_xray_finalmask(&serde_json::json!({
+            "udp": [{
+                "type": "udphop",
+                "settings": {
+                    "mode": "intervalLocal",
+                    "remoteIPs": ["fe80::1%eth0"]
+                }
+            }]
+        })));
+    }
+}
