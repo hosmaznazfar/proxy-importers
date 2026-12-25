@@ -355,6 +355,11 @@ fn valid_xray_ip_rule(rule: &str) -> bool {
         Some(_) => return false,
         None => (rule, None),
     };
+    let address = address.trim();
+    let address = address
+        .strip_prefix('[')
+        .and_then(|address| address.strip_suffix(']'))
+        .unwrap_or(address);
     let Ok(address) = address.parse::<std::net::IpAddr>() else {
         return false;
     };
@@ -6614,6 +6619,9 @@ mod xr43_finalmask_filter_rule_tests {
             "192.0.2.1",
             "192.0.2.0/24",
             "2001:db8::/32",
+            "[2001:db8::1]",
+            "[2001:db8::]/64",
+            " 192.0.2.1 ",
             "!10.0.0.0/8",
             "!!127.0.0.1",
             "geoip:cn",
