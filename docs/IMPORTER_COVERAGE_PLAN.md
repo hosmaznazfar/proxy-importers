@@ -3917,7 +3917,7 @@ The maintainer's feature-matrix run passed the focused stable/beta validator tes
 1. **XR-0 — Baseline and coverage reconciliation (COMPLETE):** pin upstream source; inventory current parser and inline tests; reconcile historical status contradictions; classify implemented, preserved-only, unsupported, unverified and native-only behavior; publish the exact XR-1–XR-8 checklist.
 2. **XR-1 — Outbound registry and protocol schemas (COMPLETE; maintainer-verified 2026-12-25):** compare the exact `outboundConfigLoader` registry with the parser; validate VLESS, VMess, Trojan, Shadowsocks, SOCKS, HTTP, Hysteria v2 and MASQUE client settings; reject special-purpose/non-node protocols and non-native aliases. The Xray-specific registry allowlist closes the shared `hysteria2`/`hy2` mapper leak and rejects `socks5`; protocol-specific envelopes, credential/cardinality constraints, VLESS encryption/flow, Trojan flow, Shadowsocks cipher and source-only metadata regressions passed maintainer-local focused tests, feature tests, formatting, workspace tests and warning-denied Clippy. Xray mux enum/default semantics and XDrive mux activation remain explicitly deferred to XR-6.
 3. **XR-2 — Transport registry and schemas (COMPLETE; maintainer-verified 2026-12-25):** compare `TransportProtocol.Build` and `StreamConfig` field-by-field. Cover RAW/TCP, WebSocket, gRPC, HTTPUpgrade, mKCP, XHTTP, `splithttp` alias and `splithttpSettings`, Hysteria, MASQUE and XDrive; retain removed HTTP/H2/H3/QUIC rejection; validate transport/method/security compatibility and cross-field conflicts. Closed on `f05f3dcb` after the maintainer confirmed all local checks passed.
-4. **XR-3 — TLS, REALITY and ECH (IN PROGRESS):** audit TLS/REALITY fields, types, defaults, aliases, fingerprint registry, comma-separated pins, certificate representations, ECH key/config/resolver forms, ALPN constraints, security/method compatibility and sensitive path/material boundaries. Active after XR-2 closure; sub-phases XR-3.1–XR-3.5 below.
+4. **XR-3 — TLS, REALITY and ECH (IMPLEMENTATION COMPLETE; maintainer closure verification pending):** audit TLS/REALITY fields, types, defaults, aliases, fingerprint registry, comma-separated pins, certificate representations, ECH key/config/resolver forms, ALPN constraints, security/method compatibility and sensitive path/material boundaries. Implemented through `2b79aa6bb789fbce2aeae191104c802a6ef53253`; close after maintainer confirms local checks pass. Sub-phases XR-3.1–XR-3.5 below.
 5. **XR-4 — FinalMask completeness:** compare all registered TCP/UDP mask types and nested builders, QUIC parameters, byte/range semantics, Lua/noise expressions, custom packet decoding, XDNS domain/resolver behavior and XMC signature handling. Implement only safe bounded semantics; otherwise explicitly classify preserved-only gaps.
 6. **XR-5 — Advanced stream settings:** complete `splithttpSettings`, `masqueSettings`, `xdriveSettings`, nested XHTTP download transport, h2 parameters, aliases and malformed/unknown-field regressions. Distinguish source-schema acceptance from runtime adapter support.
 7. **XR-6 — Socket options and cross-references:** audit all `sockopt` and ECH socket fields, `mux`, `dialerProxy`, `sendThrough`, `proxySettings`, `targetStrategy`, outbound references and profile graph boundaries. Preserve security boundaries; no socket, route, DNS, interface or process behavior is applied during import.
@@ -4060,7 +4060,7 @@ Code and tests landed in `f05f3dcb44bf77352d37d817a33909a4d2b8fc23` (superseding
 
 ### XR-3 implementation checkpoint — TLS, REALITY and ECH (2026-12-25)
 
-**Status:** IN PROGRESS — XR-3.1 implemented in `dd900daae7c798f2d321e123709e919b0f7df8cb` and XR-3.2 implemented in `bdf48b8459e0e4768d9d8eb34b173cf818d1d440`, XR-3.3 implemented in `fc45866cbcefe36d601c678dd5690655cf3981a5`, and XR-3.4 implemented in `ed191f594cfddce1ac3f8db723f001ea3e07393e` (all agent-verified on Rust 1.100.1); XR-3.5 active. Formal XR-3 closure will follow maintainer-local verification.
+**Status:** IMPLEMENTATION COMPLETE — XR-3.1–XR-3.5 implemented and agent-verified on Rust 1.100.1 through `2b79aa6bb789fbce2aeae191104c802a6ef53253` (XR-3.1 `dd900daa`, XR-3.2 `bdf48b84`, XR-3.3 `fc45866c`, XR-3.4 `ed191f59`, XR-3.5 `2b79aa6b`). **XR-3 is not formally closed until the maintainer confirms the local check set.** Once confirmed, XR-4 (FinalMask completeness) is next.
 
 **Pinned source:** XTLS/Xray-core `v26.11.9` (peeled `676eaf66f8f05d4d558ee7a74b4736623d3feeb9`): `infra/conf/transport_security.go` (`TLSConfig`, `TLSCertConfig`, `REALITYConfig`), `transport/internet/tls/config.go` (`GetTLSConfig`, `ParseCurveName`, `IsFromMitm`, pin/certificate handling), `transport/internet/tls/tls.go` (`GetFingerprint` and `PresetFingerprints`/`ModernFingerprints`/`OtherFingerprints` plus `init()` random preset population), `transport/internet/tls/ech.go` (`ApplyECH`, `ConvertToGoECHKeys`, DNS query schemes), `infra/conf/transport_internet.go` (`StreamConfig.Build`), and `infra/conf/xray.go` (`validateOutboundTransportSecurity`, `requiresTransportSecurity`).
 
@@ -4069,7 +4069,7 @@ Code and tests landed in `f05f3dcb44bf77352d37d817a33909a4d2b8fc23` (superseding
 2. **XR-3.2 REALITY client fields, aliases and defaults:** implemented in `bdf48b8459e0e4768d9d8eb34b173cf818d1d440` (agent-verified).
 3. **XR-3.3 ECH key/config/resolver forms and ECH socket settings:** implemented in `fc45866cbcefe36d601c678dd5690655cf3981a5` (agent-verified).
 4. **XR-3.4 Outbound security/method compatibility:** implemented in `ed191f594cfddce1ac3f8db723f001ea3e07393e` (agent-verified) — covers `StreamConfig.Build` security transport pairings plus `OutboundDetourConfig.Build` `validateOutboundTransportSecurity`.
-5. **XR-3.5 Sensitive path/material boundaries, differential matrix and closure-readiness audit:** pending.
+5. **XR-3.5 Sensitive path/material boundaries, differential matrix and closure-readiness audit:** implemented in `2b79aa6bb789fbce2aeae191104c802a6ef53253` (agent-verified); maintainer-local verification run pending to close XR-3.
 
 **XR-3.1 findings and corrections (`dd900daae7c798f2d321e123709e919b0f7df8cb`):**
 - **Fingerprint registry:** the 64-name Rust table already matched the exact union of upstream's three fingerprint maps, but the validator wrongly excluded `"random"`, `"randomized"` and `"randomizednoalpn"`. Upstream `init()` populates those three `PresetFingerprints` entries with non-nil `ClientHelloID` values, and `GetFingerprint` only returns nil for unknown names and `"unsafe"` (which TLS `Build` explicitly exempts from the nil check). All 64 names plus empty/omitted (`""` -> `HelloChrome_Auto`) are now accepted for TLS. Emitted `fp` is lowercased to match `config.Fingerprint = strings.ToLower(...)`.
@@ -4140,3 +4140,38 @@ Audited `StreamConfig.Build` security switch (`infra/conf/transport_internet.go`
 - Hysteria and MASQUE transport methods continue to require `security: tls` under the importer's documented compatibility policy.
 
 Agent-run verification on Rust 1.100.1: Xray-only tests (71 passed), structured all-features lib tests (199 passed), workspace `--all-targets --all-features` tests (no existing fixture regressions), `cargo fmt --all -- --check`, warning-denied workspace Clippy, and isolated `sing-box-1-14`/`sing-box-1-15` checks all passed. Maintainer-local verification deferred to XR-3 closure.
+
+
+### XR-3.5 sensitive path/material boundaries and closure-readiness audit (`2b79aa6bb789fbce2aeae191104c802a6ef53253`)
+
+Code/test commit `2b79aa6bb789fbce2aeae191104c802a6ef53253` completes XR-3 implementation coverage. Reviewed every TLS/REALITY/ECH field and builder constraint against exact v26.11.9 `infra/conf/transport_security.go`, `transport/internet/tls/{config,tls,ech}.go`, `transport/internet/reality/{config,reality}.go`, `infra/conf/common.go` (`StringList`), `infra/conf/transport_internet.go` (`StreamConfig.Build`) and `infra/conf/xray.go` (`validateOutboundTransportSecurity`).
+
+**Sensitive path and material boundaries (verified by source inspection and regressions):**
+- The structured parser crate contains **no filesystem or network calls** (`std::fs`, `File::`, sockets, HTTP clients are all absent). It never reads `certificateFile`/`keyFile`, never opens or writes `masterKeyLog` files, never performs ECH DNS/DoH queries, and never parses X.509/PEM certificates or private keys cryptographically. Nonexistent or sensitive-looking paths parse purely as strings.
+- Source-local key/cert material (`certificates[].certificate`/`key`, `echServerKeys`, `masterKeyLog`, `show`) is retained only inside Xray-specific source metadata objects (`xrayTlsSettings`, `xrayRealitySettings`). It is not mapped into generic Proxyctl adapter options beyond the documented `sni`, `alpn`, `fp`, `pcs`, `vcn`, `pbk`, `sid`, `spx`, `mldsa65Verify` keys, and `parse_xray` returns `Option<ProxyNode>` so skip diagnostics are generic and never echo secret or PEM values.
+- XDrive h3 ALPN detection was consolidated onto `xray_string_list` (exact `StringList` comma-split semantics; case-sensitive `"h3"` single-element comparison matching `slices.Equal(*tlsSettings.ALPN, StringList{"h3"})`).
+
+**Deliberate strict-parser policies retained (stricter than upstream Go `json.Unmarshal`/Build, recorded for XR-7 native differential classification and XR-8 final acceptance):**
+- Unknown fields (`has_only_keys`) and non-selected security objects (e.g. `tlsSettings` when `security` is `none`, or `realitySettings` when `security` is `tls`) are rejected; upstream ignores unknown fields and unselected settings structs.
+- Duplicate/conflicting alias values (`password` vs non-empty `publicKey` disagreement) are rejected; upstream lets non-empty `password` overwrite `publicKey`.
+- REALITY is restricted to a **client-only** allowlist: server-mode fields (`dest`, `target`, `privateKey`, `serverNames`, `shortIds`, `type`, `xver`, `minClientVer`, `maxClientVer`, `maxTimeDiff`, `mldsa65Seed`, `limitFallbackUpload`, `limitFallbackDownload`) are rejected, including empty `serverNames: []`/`shortIds: []` arrays that upstream client Build tolerates.
+- Explicit `null` on scalar string/bool/int fields or settings objects (`realitySettings`, `tlsSettings`, `echSockopt`) is rejected by `optional_*`/object validators; Go `json.Unmarshal` leaves scalars at zero values or pointers at nil on `null`.
+- Non-source compatibility key `tlsSettings.show` is still accepted and preserved in `xrayTlsSettings` (required by existing `legacy_show` regression); it is not an upstream `TLSConfig` field.
+- TCP/RAW listener-side `acceptProxyProtocol` outbound boundary from XR-2 and `hysteriaSettings.version: 2` policy remain unchanged.
+
+**Build vs runtime-only behaviors documented (upstream `Build` accepts; runtime `GetTLSConfig`/`ApplyECH` handles or logs errors):**
+- `minVersion`/`maxVersion` strings (`1.0`–`1.3` mapped at runtime), `cipherSuites` (unknown colon-separated names skipped at runtime), `curvePreferences` (unknown curve names warned and skipped at runtime).
+- `echConfigList` content and `echServerKeys` `ConvertToGoECHKeys` framing (runtime `ApplyECH`, errors logged with fail-closed dummy ECH fallback).
+- `spiderX` `SpiderY` query parameters (`p`, `c`, `t`, `i`, `r` parsed best-effort with ignored errors at Build; `spiderX` defaults to `"/"` when empty and must start with `/`).
+- `pinnedPeerCertSha256` is validated as comma-separated 32-byte hex (colons/spaces trimmed) and its raw source string is preserved as `pcs`.
+
+**Agent-run verification on Rust 1.100.1 (`2b79aa6bb789fbce2aeae191104c802a6ef53253`):**
+- `cargo test -p proxy-import-structured --no-default-features --features xray`: 73 passed, 0 failed.
+- `cargo test -p proxy-import-structured --all-features`: 201 passed, 0 failed (lib suite).
+- `cargo test --workspace --all-targets --all-features`: all targets passed.
+- `cargo clippy --workspace --all-targets --all-features -- -D warnings`: clean.
+- `cargo fmt --all -- --check`: clean (all checks local; no GitHub Actions used).
+- Isolated `sing-box-1-14` and `sing-box-1-15` feature checks: clean.
+- Graphify not run: `graphify` binary and `graphify-out/graph.json` are absent in this environment.
+
+**XR-3 status:** all XR-3.1–XR-3.5 items are implemented and agent-verified. **Formal XR-3 closure awaits the maintainer's local verification run on `2b79aa6bb789fbce2aeae191104c802a6ef53253`.** After confirmation, XR-3 will be marked maintainer-verified/closed and XR-4 (FinalMask completeness) will start. Native Xray executable validation remains XR-7; XHTTP/MASQUE/XDrive nested details remain XR-5; socket/mux/cross-reference details remain XR-6.
