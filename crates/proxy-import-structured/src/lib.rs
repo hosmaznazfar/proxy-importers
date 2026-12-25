@@ -595,14 +595,23 @@ fn skip_reason(value: &Value) -> &'static str {
         "tor" => {
             return "Tor outbound launches a local Tor service and has no standalone ProxyNode mapping";
         }
-        "direct" | "freedom" => {
+        "direct" if object.contains_key("protocol") => {
             return "Xray direct/freedom outbound configures local dialer behavior and is not a standalone proxy node";
         }
-        "loopback" => {
+        "direct" => {
+            return "direct outbound configures local dialer behavior and is not a standalone proxy node";
+        }
+        "freedom" => {
+            return "Xray freedom outbound configures local dialer behavior and is not a standalone proxy node";
+        }
+        "loopback" if object.contains_key("protocol") => {
             return "Xray loopback outbound is a local service loop and is not a standalone proxy node";
         }
-        "blackhole" | "block" => {
+        "blackhole" | "block" if object.contains_key("protocol") => {
             return "Xray blackhole/block outbound is a local policy sink and is not a standalone proxy node";
+        }
+        "blackhole" | "block" => {
+            return "block outbound is a local policy sink and is not a standalone proxy node";
         }
         "block" => {
             return "block outbound is a local policy sink and is not a standalone proxy node";
