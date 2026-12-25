@@ -123,3 +123,16 @@ XR-0 is an inventory/documentation phase only. It does not waive the separate si
 ## 6. Verification state
 
 The repository history/status records maintainer-reported focused Xray tests, formatting, full workspace tests and warning-denied Clippy for the existing batches. XR-0 did not run Cargo commands and does not independently verify those reports. No exact Xray native binary, binary digest, or native `xray run -test` result has been recorded in this baseline.
+
+
+## 7. XR-1 implementation checkpoint — outbound registry and first protocol schemas
+
+**Status:** implementation/source audit committed; maintainer-local verification pending.
+
+The parser now admits only the pinned Xray client outbound identifiers `vless`, `vmess`, `trojan`, `shadowsocks`, `socks`, `http`, `hysteria`, and `masque`. The shared mapper aliases `hysteria2`, `hy2`, and `socks5` are rejected on the Xray path. Non-node entries `direct`, `freedom`, `block`, `blackhole`, `loopback`, `dns`, and device-level `wireguard` are not converted into ProxyNode records.
+
+The six conventional outbound families now use per-protocol root/server/user allowlists, enforce single-server cardinality, enforce one VLESS/VMess user and at most one optional SOCKS/HTTP user, reject malformed nested users, and type-check `level` against source integer widths. VLESS requires supported Encryption (`none` or tagged ML-KEM form), validates the v26.11.9 Flow allowlist and follows Xray's UUID parser behavior. VMess `experiments` is retained. HTTP outbound `headers` is validated as a string map and retained as `xrayHttpHeaders`. Source `email` and `level` metadata are retained as `xrayEmail` and `xrayLevel`.
+
+Legacy root `mux` now validates signed-int16 concurrency values and the full `reject`/`allow`/`skip` enum. It is retained as `xrayLegacyMux` because the pinned Xray builder warns that this legacy field is ignored. Twelve synthetic VLESS integration fixtures were corrected to include required `encryption: "none"`.
+
+Regression tests cover the alias leak, special-purpose/non-node outbound rejection, VLESS ID/Encryption/Flow, protocol-specific key/user validation, metadata, VMess experiments, HTTP headers and mux. Local Cargo verification is pending; XR-1 is not closed. Remaining work includes the legacy VMess `alterId` classification, VLESS advanced fields, deeper cipher/credential edges and full fixture closure. Native Xray validation remains XR-7.
