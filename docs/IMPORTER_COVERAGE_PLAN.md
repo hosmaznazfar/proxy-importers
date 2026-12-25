@@ -3881,3 +3881,8 @@ The maintainer's next matrix run showed the previous version-3 gate was incorrec
 ### SB-6.5/SB-6.6 maintainer verification and SB-6.7 constructor correction (2026-12-25)
 
 The maintainer confirmed that the stable v1.14, beta v1.15, combined-feature, all-feature, workspace, formatting and warning-denied Clippy checks all passed for SB-6.5/SB-6.6. Those two sub-phases are now maintainer-verified. During the SB-6.7 source audit, the exact tagged `debug.go` files revealed that `checkDebugOptions` rejects `OOMKiller != nil`; therefore even an explicit `oom_killer: false` is invalid, while absent or JSON `null` is accepted. The previous validator incorrectly accepted both boolean values. The validator and regression fixtures now match the constructor on both tracks. Exact tagged sources: [v1.14.11 debug.go](https://github.com/SagerNet/sing-box/blob/v1.14.11/debug.go) and [v1.15.0-beta.5 debug.go](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.5/debug.go). Code commit: `6bda5af1e116873a42c9dfc8cff75be96077d4fa`. SB-6.7 focused and full maintainer verification is pending.
+
+
+### SB-6.7 experimental archive fixture correction (2026-12-25)
+
+The maintainer's feature-matrix run passed the focused stable/beta validator tests but exposed one archive integration fixture that still supplied `debug.oom_killer: false`. This correctly fails the newly aligned constructor validator because the option must be absent or null. Removed the invalid field from the positive archive fixture and added it to the malformed-import cases, preserving direct coverage of rejection through the full import/archive path. Code commit: `183de5e45f69536cbce3a501754d3f15f940feaf`. SB-6.7 verification remains pending the maintainer rerun.
