@@ -236,7 +236,7 @@ Hysteria2 `realm-opts` now has a version-pinned schema based on Mihomo v1.19.34:
 Step 20 test-fixture correction: the valid Hysteria v1 port list now exercises the documented slash separator, and a duplicate invalid Hysteria2 private-key-only case was removed. No parser behavior changed; maintainer verification remains pending.
 
 
-Step 19 correction: ECH options are optional; Hysteria v1/v2 configurations without an `ech-opts` object continue to be accepted. The initial helper incorrectly treated absence as invalid; this follow-up restores the documented optional behavior. Test formatting was also normalized. Maintainer verification passed for XR-5.1–XR-5.3.
+Step 19 correction: ECH options are optional; Hysteria v1/v2 configurations without an `ech-opts` object continue to be accepted. The initial helper incorrectly treated absence as invalid; this follow-up restores the documented optional behavior. Test formatting was also normalized. Maintainer verification remains pending.
 
 
 ### Mihomo TUIC v4/v5 schema validation
@@ -271,7 +271,7 @@ The shared `ip-version` field is now restricted to `dual`, `ipv4`, `ipv6`, `ipv4
 
 ### Mihomo common outbound UDP flag (Step 32)
 
-The shared `udp` field now requires a YAML boolean and preserves its boolean type. Quoted strings, numbers, null and containers are rejected. No UDP default or runtime capability is inferred. Maintainer verification passed for XR-5.1–XR-5.3.
+The shared `udp` field now requires a YAML boolean and preserves its boolean type. Quoted strings, numbers, null and containers are rejected. No UDP default or runtime capability is inferred. Maintainer verification pending.
 
 
 ### Mihomo common interface, routing and TCP fields (Steps 33–35)
@@ -754,7 +754,7 @@ Gen-2 method byte 0 (recipient-private-key) and method byte 2 (AppKey) now recei
 
 ## NPVS passphrase KDF work bound — 2026-12-21
 
-A local 2,000,000-iteration PBKDF2 work ceiling is now reported as `ResourceLimitExceeded`, with preflight rejection before password derivation. This is intentionally stricter than the maintained reference inspector's 10,000,000 structural ceiling and is documented as an importer resource policy, not a source-format limit. Synthetic boundary regression: `e2db3da4`, `ae0d480a`. Maintainer verification passed for XR-5.1–XR-5.3.
+A local 2,000,000-iteration PBKDF2 work ceiling is now reported as `ResourceLimitExceeded`, with preflight rejection before password derivation. This is intentionally stricter than the maintained reference inspector's 10,000,000 structural ceiling and is documented as an importer resource policy, not a source-format limit. Synthetic boundary regression: `e2db3da4`, `ae0d480a`. Verification pending.
 
 
 ## NPVS Gen-2 authentication and record framing regressions — 2026-12-21
@@ -1278,7 +1278,7 @@ Xray-only feature-build follow-up: Sing-box-specific test cases are now gated be
 **Xray XR-4.5 final address-parser parity addendum (2026-12-25):** verified the pinned Go `net.SplitHostPort` implementation and corrected bracket/empty-host/empty-or-nonnumeric-port handling for Realm STUN servers; verified Go `netip.ParseAddr` accepts any non-empty scoped-IPv6 zone text and `netip.ParsePrefix` rejects zones, leading-zero multi-digit prefixes and signed prefixes. The importer now matches those distinctions for Xicmp/UDPHop, while Filter remains on its separate `net.ParseIP`-based parser. Commits: `fb2bd105`, `6cdd9e77`, `aeec7c27`, and `f10a702f`. Maintainer-local tests, formatting and Clippy remain pending.
 
 
-**Xray XR-4.4 IDNA parser refinement (2026-12-25):** replaced URL-host parsing as the XDNS domain validator with the direct `idna::domain_to_ascii` API, because WHATWG URL host parsing also applies special IPv4 normalization that Go's `idna.ToASCII` does not. Added regression coverage for numeric-looking domain labels (for example `127.1` and `1.2.3.999`). The Xray feature now enables the optional workspace `idna 1.1.0` dependency; lockfile updated. Commits: `1f4080c7`, `8ff0da1e`, `f4b5303f`, `865e14de`, and `adb91f04`. Maintainer-local verification passed for XR-5.1–XR-5.3.
+**Xray XR-4.4 IDNA parser refinement (2026-12-25):** replaced URL-host parsing as the XDNS domain validator with the direct `idna::domain_to_ascii` API, because WHATWG URL host parsing also applies special IPv4 normalization that Go's `idna.ToASCII` does not. Added regression coverage for numeric-looking domain labels (for example `127.1` and `1.2.3.999`). The Xray feature now enables the optional workspace `idna 1.1.0` dependency; lockfile updated. Commits: `1f4080c7`, `8ff0da1e`, `f4b5303f`, `865e14de`, and `adb91f04`. Maintainer-local verification remains pending.
 
 
 **Xray XR-4.4 XDNS Build-boundary correction (2026-12-25):** final source review established that Xray's `dnsmessage.NewName` stores the raw `domain + "."` string; Build checks total raw name length and the base32 capacity calculation but does not validate individual DNS label lengths or reject a single leading/trailing dot. The importer now mirrors the explicit consecutive-dot rejection, permissive IDNA conversion, raw name length and capacity checks. Regression tests cover trailing-dot and 64-byte-label acceptance. Commit: `e6c41291`. The IDNA profile can still differ at unusual Unicode code points; native differential validation remains XR-7.
@@ -1299,17 +1299,17 @@ XR-5 is active. The agreed sequence is XR-5.1 SplitHTTP/XHTTP field schema and e
 
 Implemented and source-audited SplitHTTP/XHTTP field validation, source enum/default/Build constraints, extra merge precedence, raw h2Params preservation, recursive downloadSettings StreamConfig validation, stream-one pointer handling, nested StreamConfig address/port types, and nested XDrive H3 constraints. Code/test commits: c8c7a5ed, b9f8ae49, 9e116c35, 40c4e841, 543f618d, 1e533046, 0959646c, a5f14b4f, 5c83a07a, d05d8219, 4cb08535, 16853b71, f2308e03, 51d76f8c, 4f59130c. Complete XHTTP source object is retained; top-level StreamConfig address/port are retained under source-specific keys. XR-5.1–XR-5.3 are maintainer-verified; the maintainer reported all focused Xray-only, structured all-features, workspace, formatting and warning-denied Clippy checks passed after commit `6cd033c`. The `sessionIDLength` field was added to the XHTTP allowlist after a regression exposed its omission.
 
-XR-5.1–XR-5.3 follow-up audit added StreamConfig address/port preservation, optional nested Hysteria settings, nested XDrive H3 FinalMask validation, and exact one-level SplitHTTP Extra decoding semantics (inner json.RawMessage remains opaque). Commits: 4cb08535, 16853b71, f2308e03, 51d76f8c, 4f59130c, 99400ac9, 64277b14, b47e1cab. Maintainer-local verification remains pending.
+XR-5.1–XR-5.3 follow-up audit added StreamConfig address/port preservation, optional nested Hysteria settings, nested XDrive H3 FinalMask validation, and exact one-level SplitHTTP Extra decoding semantics (inner json.RawMessage remains opaque). Commits: 4cb08535, 16853b71, f2308e03, 51d76f8c, 4f59130c, 99400ac9, 64277b14, b47e1cab. Maintainer-local verification passed for XR-5.1–XR-5.3.
 
-Final XR-5.1–XR-5.3 audit correction committed as b2f6932c: inner SplitHTTP Extra remains opaque json.RawMessage; the outer Extra object/null is the only decoded layer. Maintainer verification remains pending.
+Final XR-5.1–XR-5.3 audit correction committed as b2f6932c: inner SplitHTTP Extra remains opaque json.RawMessage; the outer Extra object/null is the only decoded layer. Maintainer verification passed for XR-5.1–XR-5.3.
 
-XR-5.3 strict nested-pointer correction: original outer downloadSettings is schema-validated even when Extra replaces it, matching the initial typed JSON decode boundary; stream-one rejection applies only to the effective merged pointer. This importer remains stricter for unsupported nested methods/unknown fields. Commits: 5f550c0b, b09d0a14. Maintainer verification pending.
+XR-5.3 strict nested-pointer correction: original outer downloadSettings is schema-validated even when Extra replaces it, matching the initial typed JSON decode boundary; stream-one rejection applies only to the effective merged pointer. This importer remains stricter for unsupported nested methods/unknown fields. Commits: 5f550c0b, b09d0a14. Maintainer verification passed for XR-5.1–XR-5.3.
 
-XR-5.3 avoids duplicate validation of the same nested downloadSettings object while retaining separate validation for original and Extra-replaced pointers. Commit: da994073. Maintainer verification pending.
+XR-5.3 avoids duplicate validation of the same nested downloadSettings object while retaining separate validation for original and Extra-replaced pointers. Commit: da994073. Maintainer verification passed for XR-5.1–XR-5.3.
 
-Added exhaustive SplitHTTP malformed-field-type regression coverage and completed nested download pointer recursion optimization/protocol-context comments. Commits: f027d9f9, da994073, 4ef7587d. Maintainer verification pending.
+Added exhaustive SplitHTTP malformed-field-type regression coverage and completed nested download pointer recursion optimization/protocol-context comments. Commits: f027d9f9, da994073, 4ef7587d. Maintainer verification passed for XR-5.1–XR-5.3.
 
-Fixed SplitHTTP effective config handling after maintainer tests: absent Extra retains all outer fields; object Extra replaces the config with outer Host/Path/Mode copied back; JSON null Extra decodes to a zero-value config before those three fields are copied. Added regression tests. Commits: f719e604, 0c22350f, 54d368ff. Verification pending.
+Fixed SplitHTTP effective config handling after maintainer tests: absent Extra retains all outer fields; object Extra replaces the config with outer Host/Path/Mode copied back; JSON null Extra decodes to a zero-value config before those three fields are copied. Added regression tests. Commits: f719e604, 0c22350f, 54d368ff. Maintainer verification passed for XR-5.1–XR-5.3.
 
 
 ### XR-5.4–XR-5.5 implementation checkpoint (2026-12-25; maintainer verification pending)
