@@ -2159,7 +2159,7 @@ Pinned source: XTLS/Xray-core commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9`.
 
 - The top-level outbound `targetStrategy` is converted into `SenderConfig.TargetStrategy` before protocol settings are built.
 - For a Freedom config, a non-AS_IS top-level outbound target strategy is migrated into `streamSettings.sockopt.domainStrategy` and the sender target strategy is reset to AS_IS.
-- If the top-level strategy is AS_IS, the builder falls back to `FreedomConfig.domainStrategy` (not `FreedomConfig.targetStrategy`). A selected non-AS_IS fallback is migrated to the same socket field.
+- If the top-level strategy is AS_IS, the builder falls back to the built `freedom.Config.DomainStrategy`. `FreedomConfig.Build()` computes that value from `settings.targetStrategy` when nonempty, otherwise `settings.domainStrategy`; an explicit settings-level `targetStrategy: "asis"` therefore suppresses a non-AS_IS `domainStrategy`. A selected non-AS_IS fallback is migrated to the same socket field.
 - The selected migration value overwrites an existing `streamSettings.sockopt.domainStrategy`; the top-level outbound strategy wins when both it and `FreedomConfig.domainStrategy` are non-AS_IS.
 - `FreedomConfig.targetStrategy` is separately consumed by `FreedomConfig.Build()` to populate the Freedom proxy config's domain strategy. It is not the socket-migration fallback.
 - The importer validates these strategy values and tests the source precedence, but direct/freedom remain unsupported special-purpose outbounds and are not materialized as ProxyNodes.
