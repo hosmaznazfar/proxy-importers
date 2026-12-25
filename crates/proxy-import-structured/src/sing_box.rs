@@ -12377,10 +12377,11 @@ fn valid_singbox_http_client_options(value: Option<&Value>, version: SingBoxVers
             .get("tag")
             .is_some_and(|tag| !optional_string(Some(tag)))
         || !valid_singbox_tls_enum(value.get("engine"), &["", "go", "apple"])
-        || value.get("version").is_some_and(|version| {
-            !version.is_null()
-                && (!matches!(version.as_i64(), Some(0..=3))
-                    || (version.as_i64() == Some(3) && version == SingBoxVersion::V1_14_10))
+        || value.get("version").is_some_and(|field_version| {
+            !field_version.is_null()
+                && (!matches!(field_version.as_i64(), Some(0..=3))
+                    || (field_version.as_i64() == Some(3)
+                        && version == SingBoxVersion::V1_14_10))
         })
         || !optional_bool(value.get("disable_version_fallback"))
         || !valid_singbox_headers(value.get("headers"))
