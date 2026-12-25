@@ -3992,3 +3992,13 @@ Committed in this increment:
 5. **XR-2.5 differential, diagnostics and maintainer verification:** pending; audit the complete transport matrix and changed code, then run focused Xray tests, feature builds, formatting, workspace tests and warning-denied Clippy.
 
 The parser preserves MASQUE/XDrive transport objects only under Xray-specific option keys; this does not imply Proxyctl adapter or runtime support. Exact source behavior is recorded in `UPSTREAM_FORMAT_NOTES.md`. Native Xray validation remains XR-7.
+
+
+### XR-2 implementation checkpoint — transport registry reconciliation (2026-12-25)
+
+- Pinned source: [Xray-core v26.11.9 `infra/conf/transport_internet.go`](https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/transport_internet.go).
+- The source accepts case-insensitive `raw`/`tcp`, `xhttp`/`splithttp`, `kcp`/`mkcp`, and `ws`/`websocket`; `grpc`, `httpupgrade`, `hysteria`, `masque`, and `xdrive` are distinct registered names. `http`, `h2`, `h3`, and `quic` are removed; `xtls` is removed security, not a transport.
+- Important differential correction: when both `method` and legacy `network` are present, Xray assigns `Method` over `Network`; it does not reject disagreement. The importer now follows that precedence and has a regression fixture where `method: splithttp` overrides `network: ws`.
+- Existing parser selection remains deliberately strict: one active transport-settings object is selected by the effective method; duplicate RAW/TCP or XHTTP/SplitHTTP settings aliases and unrelated transport settings are rejected rather than silently ignored.
+- MASQUE transport remains MASQUE-outbound-only; XDrive remains VLESS-only. REALITY remains restricted to RAW, XHTTP, and gRPC. Hysteria transport requires TLS.
+- XR-2 is still open. Remaining work includes field-by-field settings schema reconciliation, cross-transport compatibility and unknown-field fixtures. MASQUE/XDrive nested schema completion remains XR-5. Native acceptance remains XR-7.
