@@ -3864,12 +3864,13 @@ fn collect_xray_dialer_proxy_refs(
         .unwrap_or("raw")
         .to_ascii_lowercase();
     if matches!(method.as_str(), "xhttp" | "splithttp") {
-        let settings_key = if method == "xhttp" {
-            "xhttpSettings"
-        } else {
-            "splithttpSettings"
-        };
-        if let Some(settings) = object.get(settings_key) {
+        // Both JSON field names map to the same SplitHTTPConfig pointer.
+        // The stream parser rejects simultaneous aliases; either one can be
+        // selected regardless of which transport alias named the method.
+        if let Some(settings) = object
+            .get("xhttpSettings")
+            .or_else(|| object.get("splithttpSettings"))
+        {
             let Some(settings) = settings.as_object() else {
                 return settings.is_null();
             };
