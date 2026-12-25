@@ -63,7 +63,7 @@ These are retained from the current format status and prior implementation notes
 
 1. **Mihomo v1.19.34** — importer implementation and maintainer-reported Rust validation are complete; M17 native differential validation remains explicitly pending and does not block starting the next importer phase. Do not mark Mihomo fully closed until the pinned native positive/negative fixtures pass.
 2. **sing-box 1.14.11 + 1.15.0-beta.5 — COMPLETE (2026-12-25)** — SB-1 through SB-6 Rust schema/profile coverage is complete for the pinned stable and prerelease tracks. SB-7 exact-binary native validation remains a separate acceptance gate; beta.5 remains prerelease, not stable or LTS.
-3. **Xray v26.11.9 — XR-0 baseline audit complete (2026-12-25)** — the read-only inventory is complete; XR-1 implementation follows the published checklist after XR-0 review and the existing sing-box SB-7.8 native acceptance gate.
+3. **Xray v26.11.9 — XR-0 complete; XR-1 implementation underway (2026-12-25)** — registry aliases, protocol-specific outbound schemas, VLESS native-builder constraints, HTTP headers, metadata preservation and legacy mux validation are committed; maintainer-local verification is pending.
 4. **Cross-core structured regression** — compare equivalent profiles, field preservation, version gates and adapter outcomes for the three core importers.
 5. **OpenVPN, WireGuard and AmneziaWG** — complete their dedicated format/version coverage.
 6. **Mobile formats** — resume only after the three core importers and the preceding VPN-format stage are complete.
@@ -3927,3 +3927,29 @@ The maintainer's feature-matrix run passed the focused stable/beta validator tes
 **XR-0 findings requiring explicit follow-up:** (a) current parser accepts `hysteria2`/`hy2` through the shared protocol mapper even though the pinned Xray outbound registry only registers `hysteria`; reject those aliases in XR-1; (b) current parser lacks `splithttp`, `masque` and `xdrive` transport method support and their source settings fields; (c) older docs incorrectly classify current Hysteria/MASQUE outbound support, sockopt validation and HTTP/H2 handling; (d) `mux` numeric and enum behavior needs exact builder parity; (e) outbound dial/reference fields are currently excluded by the strict root allowlist.
 
 For each implementation subphase: inspect the plan and exact pinned source; add positive, negative, unknown-field and preservation tests; preserve full source objects where required; keep secrets out of fixtures/diagnostics; audit changed code and validator call sites; update status/matrix/upstream notes; then wait for maintainer-local focused tests, `cargo fmt --all`, full workspace all-target/all-feature tests and warning-denied Clippy before marking verification complete. Native Xray validation remains XR-7. Do not equate preserved-only data with normalized fields or runtime support.
+
+
+### XR-1 implementation checkpoint — outbound registry and first protocol schemas (2026-12-25)
+
+**Status:** implementation/source audit committed; maintainer-local tests, formatting and Clippy verification pending. This is not XR-1 closure.
+
+Completed in the current implementation batch:
+- Restrict Xray protocol dispatch to the pinned client outbound names `vless`, `vmess`, `trojan`, `shadowsocks`, `socks`, `http`, `hysteria`, and `masque`. Shared mapper aliases `hysteria2`, `hy2`, and `socks5` are rejected on the Xray path.
+- Explicitly test that `direct`, `freedom`, `block`, `blackhole`, `loopback`, `dns`, and device-level `wireguard` are not flattened into standalone ProxyNode records.
+- Replace the broad shared settings key union with per-protocol flattened/nested allowlists for VLESS, VMess, Trojan, Shadowsocks, SOCKS and HTTP. Enforce one server, one VLESS/VMess user, and at most one optional SOCKS/HTTP user; reject malformed user containers and cross-protocol fields.
+- Match the pinned Xray UUID parser's short-name behavior and validate UUID-shaped long IDs. Require VLESS encryption; validate `none` and the tagged ML-KEM format, and constrain VLESS Flow to the two values accepted by the v26.11.9 builder.
+- Preserve VMess `experiments`; type-check user/server `level` against the source uint32/byte widths and retain `email`/`level` as `xrayEmail`/`xrayLevel` metadata.
+- Add Xray HTTP outbound `headers` map validation and preserve it as `xrayHttpHeaders`.
+- Validate legacy root `mux` concurrency fields as signed int16 and accept `reject`, `allow`, or `skip`; preserve it as `xrayLegacyMux` because v26.11.9 logs that this legacy field is ignored.
+- Update twelve synthetic VLESS fixtures to include the now-required `encryption: "none"`, so their tests continue to exercise the intended transport/security behavior.
+
+New regression coverage is in `xray.rs` for registry aliases/non-node entries, VLESS UUID/encryption/Flow, protocol-specific fields and user shapes, HTTP headers, VMess experiments, level bounds, and legacy mux. Existing integration fixtures in `lib.rs` were adjusted for the required VLESS encryption field.
+
+Remaining XR-1 work:
+1. Complete field-by-field source review for every outbound struct and builder, including SOCKS/HTTP account combinations, Shadowsocks cipher/key behavior, Trojan credential/Flow constraints, Hysteria and MASQUE outbound edge cases, and all defaults.
+2. Resolve legacy V2RayN-only fields (including VMess `alterId`) as normalized, source-preserved, or explicitly rejected; do not imply they are Xray-native.
+3. Audit VLESS `seed`, `reverse`, `testpre`, and `testseed` source fields and document whether they remain unsupported/rejected or can be safely retained.
+4. Add remaining positive/negative/unknown-field fixtures and audit all skipped-entry diagnostics.
+5. Maintainer-local targeted Xray tests, `cargo fmt --all`, workspace all-target/all-feature tests and warning-denied Clippy are still required before XR-1 can be marked verified.
+
+Do not start XR-2 until XR-1's remaining protocol-specific checklist and local verification are complete. Native executable acceptance remains XR-7.
