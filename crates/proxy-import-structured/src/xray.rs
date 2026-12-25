@@ -2885,7 +2885,7 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
         };
         if let Some(x) = experiments {
             e.push(OptionEntry {
-                key: "experiments".into(),
+                key: "xrayVmessExperiments".into(),
                 value: x.clone(),
             });
         }
@@ -3613,7 +3613,7 @@ mod finalmask_schema_tests {
         });
         let parsed = parse_xray(&vmess).expect("valid VMess flattened outbound");
         assert_eq!(
-            parsed.option("experiments"),
+            parsed.option("xrayVmessExperiments"),
             Some(&serde_json::json!("synthetic-experiment"))
         );
 
