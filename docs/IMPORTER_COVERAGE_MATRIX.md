@@ -5,7 +5,7 @@
 **Companion plan:** [IMPORTER_COVERAGE_PLAN.md](IMPORTER_COVERAGE_PLAN.md)  
 **Purpose:** Separate source-runtime capabilities, importer parser behavior, normalized-model preservation, and destination-core compatibility. This is not a blanket compatibility promise.
 
-**Sing-box gate (2026-12-25):** SB-1 through SB-6 Rust schema/profile coverage is maintainer-verified on stable v1.14.11 and prerelease v1.15.0-beta.5. SB-7.1 through SB-7.4 source differential notes and native fixtures are documented; exact-binary execution and result records remain pending. The SB-7.2 fixtures cover the TLS and Naive version boundary plus stable address/beta prefix decoding; SB-7.3 covers DNS matcher/CIDR/port/Go-RE2 and response-RR parsing; SB-7.4 covers route matcher constructors, Go-RE2 and empty matcher lists. These are native acceptance procedures, not results. See `SING_BOX_NATIVE_VALIDATION.md`.
+**Sing-box gate (2026-12-25):** SB-1 through SB-6 Rust schema/profile coverage is maintainer-verified on stable v1.14.11 and prerelease v1.15.0-beta.5. The maintainer reports SB-7.1 through SB-7.4 native fixtures passed on both exact binaries. SB-7.5–SB-7.7 source-audited fixture sets are prepared; native execution is pending. SB-7.8 closure requires those results plus exact binary path/version/digest/provenance metadata. See `SING_BOX_NATIVE_VALIDATION.md`.
 
 ## 1. Version and evidence baseline
 
