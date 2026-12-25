@@ -1285,3 +1285,6 @@ Xray-only feature-build follow-up: Sing-box-specific test cases are now gated be
 
 
 **Xray XR-4.4 XDNS conditional builder validation (2026-12-25):** the importer now applies `lenLimit`/`labelLimit`/EDNS0 semantic checks only when a domain's `names` array is non-empty, matching `XDNS.Build` (which calls `NewDomain` only inside that loop), while still enforcing JSON `int32` widths regardless. Added positive/negative fixtures for unused out-of-range values versus a configured name. Commit: `c6b097c4`. Maintainer-local verification remains pending.
+
+
+**Xray XR-4.4 XDNS EDNS0 width correction (2026-12-25):** the source field is an `int32` before its uint16 cast. The importer now rejects values outside signed 32-bit JSON unmarshalling range, then applies the source's uint16 wrapping and accepted-value check. It also distinguishes unused domain configuration (no names, where only int32 widths apply) from configured names (where NewDomain applies range/capacity checks). Commits: `18fe47d6`, `6204dbcd`, `6aaf754c`, and `c6b097c4`.
