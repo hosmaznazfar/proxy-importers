@@ -495,14 +495,28 @@ fn valid_xray_quic_params(value: &Value) -> bool {
         || xray_bandwidth_bytes_per_second(value.get("brutalUp")).is_some_and(|rate| rate > 0.0))
 }
 
+fn xray_string_list(value: &Value) -> Option<Vec<&str>> {
+    match value {
+        Value::String(list) => Some(list.split(',').collect()),
+        Value::Array(items) => items.iter().map(Value::as_str).collect(),
+        _ => None,
+    }
+}
+
 fn valid_xray_tls_fingerprint(value: Option<&Value>, reality: bool) -> bool {
-    let Some(fingerprint) = value.and_then(Value::as_str) else {
-        return value.is_none() && !reality;
+    let Some(value) = value else {
+        // GetFingerprint("") returns HelloChrome_Auto in both TLS and REALITY.
+        return true;
+    };
+    let Some(fingerprint) = value.as_str() else {
+        return false;
     };
     if fingerprint.is_empty() {
-        return !reality;
+        return true;
     }
     let fingerprint = fingerprint.to_ascii_lowercase();
+    // Exact union of PresetFingerprints, ModernFingerprints and OtherFingerprints
+    // in transport/internet/tls/tls.go after init() populates the random presets.
     let known = [
         "chrome",
         "firefox",
@@ -569,12 +583,22 @@ fn valid_xray_tls_fingerprint(value: Option<&Value>, reality: bool) -> bool {
         "hellochrome_115_pq_psk",
         "hellochrome_120_pq",
     ];
-    known.contains(&fingerprint.as_str())
-        && !matches!(
-            fingerprint.as_str(),
-            "random" | "randomized" | "randomizednoalpn"
-        )
-        && (!reality || fingerprint != "unsafe")
+    if !known.contains(&fingerprint.as_str()) {
+        return false;
+    }
+    // REALITY Build rejects unsafe and hellogolang explicitly; TLS allows unsafe.
+    !reality || !matches!(fingerprint.as_str(), "unsafe" | "hellogolang")
+}
+
+fn valid_xray_alpn(value: Option<&Value>) -> bool {
+    value.is_none_or(|value| {
+        xray_string_list(value).is_some_and(|items| {
+            items.len() <= 1
+                || !items
+                    .iter()
+                    .any(|item| item.eq_ignore_ascii_case("fromMitm"))
+        })
+    })
 }
 
 fn valid_xray_pinned_peer_sha256(value: Option<&Value>) -> bool {
@@ -653,11 +677,54 @@ fn valid_xray_ech_server_keys(value: Option<&Value>) -> bool {
     })
 }
 
+fn valid_xray_tls_cert_config(value: &Value) -> bool {
+    if !has_only_keys(
+        value,
+        &[
+            "certificateFile",
+            "certificate",
+            "keyFile",
+            "key",
+            "usage",
+            "ocspStapling",
+            "oneTimeLoading",
+            "buildChain",
+        ],
+    ) {
+        return false;
+    }
+    // readFileOrString requires either a non-empty certificateFile or a non-empty
+    // certificate string slice; certificate/key are []string (not StringList).
+    let has_cert_source = value
+        .get("certificateFile")
+        .and_then(Value::as_str)
+        .is_some_and(|file| !file.is_empty())
+        || value
+            .get("certificate")
+            .and_then(Value::as_array)
+            .is_some_and(|certs| !certs.is_empty());
+    has_cert_source
+        && ["certificateFile", "keyFile", "usage"]
+            .iter()
+            .all(|key| optional_string(value.get(*key)))
+        && ["certificate", "key"]
+            .iter()
+            .all(|key| valid_xray_string_array(value.get(*key)))
+        && value
+            .get("ocspStapling")
+            .is_none_or(|n| n.as_u64().is_some())
+        && ["oneTimeLoading", "buildChain"]
+            .iter()
+            .all(|key| optional_bool(value.get(*key)))
+}
+
 fn valid_xray_tls_config(value: &Value) -> bool {
     if !has_only_keys(
         value,
         &[
             "allowInsecure",
+            // Legacy compatibility key retained for source preservation only; it is
+            // not a field on upstream TLSConfig (upstream ignores unknown keys).
             "show",
             "certificates",
             "serverName",
@@ -694,12 +761,8 @@ fn valid_xray_tls_config(value: &Value) -> bool {
         "minVersion",
         "maxVersion",
         "cipherSuites",
-        "fingerprint",
         "masterKeyLog",
-        "pinnedPeerCertSha256",
         "verifyPeerCertByName",
-        "echServerKeys",
-        "echConfigList",
     ];
     bools.iter().all(|key| optional_bool(value.get(*key)))
         && strings.iter().all(|key| optional_string(value.get(*key)))
@@ -708,48 +771,20 @@ fn valid_xray_tls_config(value: &Value) -> bool {
         && valid_xray_pinned_peer_sha256(value.get("pinnedPeerCertSha256"))
         && valid_xray_ech_server_keys(value.get("echServerKeys"))
         && valid_xray_ech_config_list(value.get("echConfigList"))
-        && ["alpn", "curvePreferences"].iter().all(|key| {
-            value
-                .get(*key)
-                .is_none_or(|item| item.is_string() || valid_xray_string_array(Some(item)))
-        })
+        && valid_xray_alpn(value.get("alpn"))
+        && value
+            .get("curvePreferences")
+            .is_none_or(optional_string_or_array_value)
         && value.get("certificates").is_none_or(|certs| {
-            certs.as_array().is_some_and(|certs| {
-                certs.iter().all(|cert| {
-                    has_only_keys(
-                        cert,
-                        &[
-                            "certificateFile",
-                            "certificate",
-                            "keyFile",
-                            "key",
-                            "usage",
-                            "ocspStapling",
-                            "oneTimeLoading",
-                            "buildChain",
-                        ],
-                    ) && ["certificateFile", "keyFile", "usage"]
-                        .iter()
-                        .all(|key| optional_string(cert.get(*key)))
-                        && ["certificate", "key"]
-                            .iter()
-                            .all(|key| valid_xray_string_array(cert.get(*key)))
-                        && cert
-                            .get("ocspStapling")
-                            .is_none_or(|n| n.as_u64().is_some())
-                        && ["oneTimeLoading", "buildChain"]
-                            .iter()
-                            .all(|key| optional_bool(cert.get(*key)))
-                })
-            })
+            certs
+                .as_array()
+                .is_some_and(|certs| certs.iter().all(valid_xray_tls_cert_config))
         })
         && value.get("echSockopt").is_none_or(valid_xray_sockopt)
-        && value
-            .get("alpn")
-            .and_then(Value::as_array)
-            .is_none_or(|items| {
-                !items.iter().any(|item| item.as_str() == Some("fromMitm")) || items.len() == 1
-            })
+}
+
+fn optional_string_or_array_value(value: &Value) -> bool {
+    optional_string_or_array(Some(value))
 }
 
 fn valid_xray_header_custom(settings: &Value, tcp: bool) -> bool {
@@ -2245,7 +2280,10 @@ fn parse_xray_stream_settings(
                 value: Value::String("tls".into()),
             });
             if let Some(settings) = object.get("tlsSettings") {
-                let advanced_keys = [
+                if !valid_xray_tls_config(settings) {
+                    return None;
+                }
+                const ADVANCED_KEYS: [&str; 14] = [
                     "show",
                     "rejectUnknownSni",
                     "minVersion",
@@ -2261,87 +2299,21 @@ fn parse_xray_stream_settings(
                     "echConfigList",
                     "echSockopt",
                 ];
-                let supported_keys = [
-                    "serverName",
-                    "alpn",
-                    "fingerprint",
-                    "allowInsecure",
-                    "pinnedPeerCertSha256",
-                    "verifyPeerCertByName",
-                ];
-                let all_keys = supported_keys
-                    .iter()
-                    .chain(advanced_keys.iter())
-                    .copied()
-                    .collect::<Vec<_>>();
-                if !optional_string(settings.get("serverName"))
-                    || !optional_string_or_array(settings.get("alpn"))
-                    || !optional_string(settings.get("fingerprint"))
-                    || settings
-                        .get("allowInsecure")
-                        .is_some_and(|value| value.as_bool().is_none_or(|enabled| enabled))
-                    || !optional_string(settings.get("pinnedPeerCertSha256"))
-                    || !optional_string(settings.get("verifyPeerCertByName"))
-                    || !valid_xray_tls_config(settings)
-                    || !optional_bool(settings.get("show"))
-                    || !optional_bool(settings.get("rejectUnknownSni"))
-                    || !optional_string(settings.get("minVersion"))
-                    || !optional_string(settings.get("maxVersion"))
-                    || !optional_string(settings.get("cipherSuites"))
-                    || !optional_bool(settings.get("useSystemCA"))
-                    || !optional_bool(settings.get("disableSystemRoot"))
-                    || !optional_bool(settings.get("enableSessionResumption"))
-                    || !optional_string_or_array(settings.get("curvePreferences"))
-                    || !optional_string(settings.get("masterKeyLog"))
-                    || !optional_string(settings.get("echServerKeys"))
-                    || !optional_string(settings.get("echConfigList"))
-                    || settings
-                        .get("echSockopt")
-                        .is_some_and(|value| !value.is_object())
-                    || settings.get("certificates").is_some_and(|value| {
-                        value.as_array().is_none_or(|certificates| {
-                            certificates.iter().any(|certificate| {
-                                let Some(certificate) = certificate.as_object() else {
-                                    return true;
-                                };
-                                !has_only_keys(
-                                    &Value::Object(certificate.clone()),
-                                    &[
-                                        "certificate",
-                                        "key",
-                                        "usage",
-                                        "ocspStapling",
-                                        "certificateFile",
-                                        "keyFile",
-                                        "oneTimeLoading",
-                                        "buildChain",
-                                    ],
-                                ) || !optional_string_or_array(certificate.get("certificate"))
-                                    || !optional_string_or_array(certificate.get("key"))
-                                    || !optional_string(certificate.get("usage"))
-                                    || certificate
-                                        .get("ocspStapling")
-                                        .is_some_and(|value| value.as_u64().is_none())
-                                    || !optional_string(certificate.get("certificateFile"))
-                                    || !optional_string(certificate.get("keyFile"))
-                                    || !optional_bool(certificate.get("oneTimeLoading"))
-                                    || !optional_bool(certificate.get("buildChain"))
-                            })
-                        })
-                    })
-                    || !has_only_keys(settings, &all_keys)
-                {
-                    return None;
-                }
                 push_string_option(&mut entries, "sni", settings.get("serverName"));
                 push_string_option(&mut entries, "alpn", settings.get("alpn"));
-                push_string_option(&mut entries, "fp", settings.get("fingerprint"));
+                if let Some(fp) = settings
+                    .get("fingerprint")
+                    .and_then(Value::as_str)
+                    .filter(|fp| !fp.is_empty())
+                {
+                    push_option(&mut entries, "fp", &Value::String(fp.to_ascii_lowercase()));
+                }
                 push_string_option(&mut entries, "insecure", settings.get("allowInsecure"));
                 push_string_option(&mut entries, "pcs", settings.get("pinnedPeerCertSha256"));
                 push_string_option(&mut entries, "vcn", settings.get("verifyPeerCertByName"));
 
                 let mut advanced_settings = serde_json::Map::new();
-                for key in advanced_keys {
+                for key in ADVANCED_KEYS {
                     if let Some(value) = settings.get(key) {
                         advanced_settings.insert(key.to_owned(), value.clone());
                     }
@@ -4836,7 +4808,6 @@ mod finalmask_schema_tests {
 
         for (key, invalid_value) in [
             ("fingerprint", serde_json::json!("not-a-real-fingerprint")),
-            ("fingerprint", serde_json::json!("random")),
             (
                 "pinnedPeerCertSha256",
                 serde_json::json!("not-a-sha256-pin"),
@@ -4884,6 +4855,13 @@ mod finalmask_schema_tests {
             assert!(parse_xray(&invalid).is_none(), "{key}");
         }
 
+        let mut random_fingerprint = source.clone();
+        random_fingerprint["streamSettings"]["tlsSettings"]["fingerprint"] =
+            serde_json::json!("random");
+        assert_eq!(
+            parse_xray(&random_fingerprint).and_then(|node| node.option("fp").cloned()),
+            Some(serde_json::json!("random"))
+        );
         let mut unsafe_fingerprint = source.clone();
         unsafe_fingerprint["streamSettings"]["tlsSettings"]["fingerprint"] =
             serde_json::json!("unsafe");
@@ -5301,5 +5279,221 @@ mod finalmask_schema_tests {
             }
         });
         assert!(parse_xray(&input).is_none());
+    }
+}
+
+#[cfg(test)]
+mod xr31_tls_schema_tests {
+    use super::*;
+
+    fn tls_outbound(tls: Value) -> Value {
+        serde_json::json!({
+            "protocol": "vless",
+            "settings": {
+                "vnext": [{
+                    "address": "tls-xr31.fixture.invalid",
+                    "port": 443,
+                    "users": [{
+                        "id": "00000000-0000-4000-8000-000000000001",
+                        "encryption": "none"
+                    }]
+                }]
+            },
+            "streamSettings": {
+                "network": "tcp",
+                "security": "tls",
+                "tlsSettings": tls
+            }
+        })
+    }
+
+    #[test]
+    fn xray_tls_fingerprint_registry_matches_v26_11_9_maps() {
+        let registry = [
+            "chrome",
+            "firefox",
+            "safari",
+            "ios",
+            "android",
+            "edge",
+            "360",
+            "qq",
+            "random",
+            "randomized",
+            "randomizednoalpn",
+            "unsafe",
+            "hellofirefox_120",
+            "hellofirefox_148",
+            "hellochrome_120",
+            "hellochrome_131",
+            "hellochrome_133",
+            "hellochrome_155",
+            "helloios_13",
+            "helloios_14",
+            "helloedge_106",
+            "hellosafari_26_3",
+            "hello360_11_0",
+            "helloqq_11_1",
+            "hellogolang",
+            "hellorandomized",
+            "hellorandomizedalpn",
+            "hellorandomizednoalpn",
+            "hellofirefox_auto",
+            "hellofirefox_55",
+            "hellofirefox_56",
+            "hellofirefox_63",
+            "hellofirefox_65",
+            "hellofirefox_99",
+            "hellofirefox_102",
+            "hellofirefox_105",
+            "hellochrome_auto",
+            "hellochrome_58",
+            "hellochrome_62",
+            "hellochrome_70",
+            "hellochrome_72",
+            "hellochrome_83",
+            "hellochrome_87",
+            "hellochrome_96",
+            "hellochrome_100",
+            "hellochrome_102",
+            "hellochrome_106_shuffle",
+            "helloios_auto",
+            "helloios_11_1",
+            "helloios_12_1",
+            "helloandroid_11_okhttp",
+            "helloedge_85",
+            "helloedge_auto",
+            "hellosafari_16_0",
+            "hellosafari_auto",
+            "hello360_auto",
+            "hello360_7_5",
+            "helloqq_auto",
+            "hellochrome_100_psk",
+            "hellochrome_112_psk_shuf",
+            "hellochrome_114_padding_psk_shuf",
+            "hellochrome_115_pq",
+            "hellochrome_115_pq_psk",
+            "hellochrome_120_pq",
+        ];
+        assert_eq!(registry.len(), 64);
+        for fp in registry {
+            let parsed = parse_xray(&tls_outbound(serde_json::json!({"fingerprint": fp})))
+                .unwrap_or_else(|| panic!("TLS fingerprint {fp} must be accepted"));
+            assert_eq!(parsed.option("fp"), Some(&serde_json::json!(fp)));
+            let upper = tls_outbound(serde_json::json!({"fingerprint": fp.to_ascii_uppercase()}));
+            assert!(
+                parse_xray(&upper).is_some(),
+                "case-insensitive fingerprint {fp}"
+            );
+        }
+        for fp in ["", "ChRoMe", "RANDOMIZEDNOALPN"] {
+            let parsed = parse_xray(&tls_outbound(serde_json::json!({"fingerprint": fp})))
+                .expect("empty or mixed-case fingerprint accepted");
+            if fp.is_empty() {
+                assert_eq!(parsed.option("fp"), None);
+            } else {
+                assert_eq!(
+                    parsed.option("fp"),
+                    Some(&serde_json::json!(fp.to_ascii_lowercase()))
+                );
+            }
+        }
+        assert!(parse_xray(&tls_outbound(serde_json::json!({}))).is_some());
+        for bad in [
+            serde_json::json!("hellochrome_999"),
+            serde_json::json!("randomized-alpn"),
+            serde_json::json!(true),
+            serde_json::json!(1),
+        ] {
+            assert!(
+                parse_xray(&tls_outbound(serde_json::json!({"fingerprint": bad}))).is_none(),
+                "{bad}"
+            );
+        }
+    }
+
+    #[test]
+    fn xray_tls_alpn_uses_string_list_and_frommitm_rule() {
+        for good in [
+            serde_json::json!("fromMitm"),
+            serde_json::json!("FROMMITM"),
+            serde_json::json!(["FromMitm"]),
+            serde_json::json!(["h2", "http/1.1"]),
+            serde_json::json!("h2,http/1.1"),
+            serde_json::json!(""),
+            serde_json::json!([]),
+        ] {
+            assert!(
+                parse_xray(&tls_outbound(serde_json::json!({"alpn": good}))).is_some(),
+                "alpn {good}"
+            );
+        }
+        for bad in [
+            serde_json::json!("fromMitm,h2"),
+            serde_json::json!("h2,FROMMITM"),
+            serde_json::json!(["h2", "frommitm"]),
+            serde_json::json!(["fromMitm", "http/1.1"]),
+            serde_json::json!(["h2", 7]),
+            serde_json::json!(7),
+        ] {
+            assert!(
+                parse_xray(&tls_outbound(serde_json::json!({"alpn": bad}))).is_none(),
+                "alpn {bad}"
+            );
+        }
+    }
+
+    #[test]
+    fn xray_tls_certificate_sources_types_and_pins_match_builder() {
+        for good in [
+            serde_json::json!([{"certificateFile": "/nonexistent/read-only-check.pem"}]),
+            serde_json::json!([{"certificate": ["-----BEGIN CERTIFICATE-----"]}]),
+            serde_json::json!([{"certificate": [""]}]),
+            serde_json::json!([{"certificateFile": "", "certificate": ["pem"]}]),
+            serde_json::json!([{"certificateFile": "cert.pem", "usage": "VeRiFy"}]),
+            serde_json::json!([{"certificate": ["ca"], "key": ["key"], "usage": "unknown-falls-back"}]),
+            serde_json::json!([]),
+        ] {
+            assert!(
+                parse_xray(&tls_outbound(serde_json::json!({"certificates": good}))).is_some(),
+                "certificates {good}"
+            );
+        }
+        for bad in [
+            serde_json::json!([{}]),
+            serde_json::json!([{"certificate": []}]),
+            serde_json::json!([{"certificateFile": ""}]),
+            serde_json::json!([{"key": ["only-key"]}]),
+            serde_json::json!([{"certificate": "single-string-not-slice"}]),
+            serde_json::json!([{"key": "single-key-string"}]),
+            serde_json::json!([{"certificate": ["ok"], "ocspStapling": -1}]),
+            serde_json::json!([{"certificate": ["ok"], "ocspStapling": "18446744073709551616"}]),
+            serde_json::json!([{"certificate": ["ok"], "oneTimeLoading": 1}]),
+            serde_json::json!([{"certificate": ["ok"], "buildChain": "true"}]),
+            serde_json::json!([{"certificate": ["ok"], "extra": true}]),
+        ] {
+            assert!(
+                parse_xray(&tls_outbound(serde_json::json!({"certificates": bad}))).is_none(),
+                "certificates {bad}"
+            );
+        }
+
+        let sha = "AB:CD".repeat(16);
+        let good_pin = format!(" {sha} , , {} ", "ef".repeat(32));
+        let parsed = parse_xray(&tls_outbound(
+            serde_json::json!({"pinnedPeerCertSha256": good_pin, "allowInsecure": false}),
+        ))
+        .expect("colon-separated and whitespace-trimmed SHA-256 pins accepted");
+        assert_eq!(parsed.option("pcs"), Some(&serde_json::json!(good_pin)));
+        for bad_pin in ["zz".repeat(32), "ab".repeat(31), "ab".repeat(33)] {
+            assert!(
+                parse_xray(&tls_outbound(
+                    serde_json::json!({"pinnedPeerCertSha256": bad_pin})
+                ))
+                .is_none()
+            );
+        }
+        assert!(parse_xray(&tls_outbound(serde_json::json!({"allowInsecure": true}))).is_none());
+        assert!(parse_xray(&tls_outbound(serde_json::json!({"show": true}))).is_some());
     }
 }
