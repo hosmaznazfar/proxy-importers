@@ -1822,7 +1822,7 @@ fn valid_xray_xhttp_settings(settings: &Value) -> bool {
                 value.as_i64().is_none_or(|number| number < 0 || i32::try_from(number).is_err())
             })
             || object.get("extra").is_some_and(|value| !value.is_object() && !value.is_null())
-            || object.get("downloadSettings").is_some_and(|value| !value.is_object())
+            || object.get("downloadSettings").is_some_and(|value| !value.is_object() && !value.is_null())
         {
             return false;
         }
@@ -1963,6 +1963,18 @@ fn parse_xray_stream_settings(
     value: Option<&Value>,
     protocol: Protocol,
 ) -> Option<Vec<OptionEntry>> {
+    parse_xray_stream_settings_inner(value, protocol, 0, false)
+}
+
+fn parse_xray_stream_settings_inner(
+    value: Option<&Value>,
+    protocol: Protocol,
+    depth: usize,
+    nested: bool,
+) -> Option<Vec<OptionEntry>> {
+    if depth > 8 {
+        return None;
+    }
     let Some(stream) = value else {
         return Some(Vec::new());
     };
@@ -2080,10 +2092,10 @@ fn parse_xray_stream_settings(
     {
         return None;
     }
-    if network == "masque" && protocol != Protocol::Masque {
+    if !nested && network == "masque" && protocol != Protocol::Masque {
         return None;
     }
-    if network == "xdrive" && protocol != Protocol::Vless {
+    if !nested && network == "xdrive" && protocol != Protocol::Vless {
         return None;
     }
     if network != "hysteria" && object.contains_key("hysteriaSettings") {
@@ -2351,6 +2363,24 @@ fn parse_xray_stream_settings(
             {
                 if !valid_xray_xhttp_settings(settings) {
                     return None;
+                }
+                let effective_mode = settings.get("extra").and_then(Value::as_object)
+                    .and_then(|extra| extra.get("mode"))
+                    .and_then(Value::as_str)
+                    .filter(|_| settings.get("mode").and_then(Value::as_str).is_none())
+                    .or_else(|| settings.get("mode").and_then(Value::as_str))
+                    .unwrap_or("");
+                let effective_mode = if effective_mode.is_empty() { "auto" } else { effective_mode };
+                if let Some(download) = settings.get("extra").and_then(Value::as_object)
+                    .and_then(|extra| extra.get("downloadSettings"))
+                    .or_else(|| settings.get("downloadSettings"))
+                    .filter(|value| !value.is_null())
+                {
+                    if effective_mode == "stream-one"
+                        || parse_xray_stream_settings_inner(Some(download), protocol, depth + 1, true).is_none()
+                    {
+                        return None;
+                    }
                 }
                 push_string_option(&mut entries, "host", settings.get("host"));
                 push_string_option(&mut entries, "path", settings.get("path"));
@@ -2713,7 +2743,7 @@ fn parse_xray_stream_settings(
         .and_then(|tls| tls.get("alpn"))
         .and_then(xray_string_list)
         .is_some_and(|items| items == ["h3"]);
-    let xdrive_h3 = network == "xdrive" && security == "tls" && alpn_is_h3_only;
+    let xdrive_h3 = !nested && network == "xdrive" && security == "tls" && alpn_is_h3_only;
     if xdrive_h3 && let Some(finalmask) = object.get("finalmask") {
         let google_drive_service = object
             .get("xdriveSettings")
