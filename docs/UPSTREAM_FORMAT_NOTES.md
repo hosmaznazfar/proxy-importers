@@ -2008,3 +2008,6 @@ The XDNS domain check uses the direct Rust `idna::domain_to_ascii` API rather th
 
 
 **XDNS Build-vs-runtime correction:** the pinned `dnsmessage.NewName` stores the raw `domain + "."` string and sets `Name.Length` from its byte length; it does not encode individual labels or reject a label longer than 63 bytes at this stage. Xray's `NewDomain` explicitly rejects `strings.Contains(domain, "..")`, but does not reject one leading/trailing dot before `NewName`. The importer therefore accepts a trailing dot and long individual labels when IDNA conversion and the total `lenLimit`/capacity checks pass. The previous description of per-label DNS wire validation was too strong; any later DNS message packing failure belongs to runtime behavior, not this Build admission boundary.
+
+
+One additional XDNS Build detail: `XDNS.Build` calls `NewDomain` only inside the loop over each domain's `Names` slice. Thus `lenLimit`, `labelLimit`, and `edns0` receive their semantic range/capacity checks only when that slice contains at least one name; when it is absent or empty, only JSON destination-type widths are enforced. The importer mirrors this conditional validation while still checking `int32` representability for the fields during schema validation.
