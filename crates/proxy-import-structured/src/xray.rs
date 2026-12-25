@@ -6712,10 +6712,16 @@ mod xr44_finalmask_xdns_realm_tests {
             None,
             None
         ));
-        assert!(!valid_xray_xdns_domain(
+        assert!(valid_xray_xdns_domain(
             "example.com",
             None,
             Some(&serde_json::json!(1)),
+            None
+        ));
+        assert!(!valid_xray_xdns_domain(
+            "example.com",
+            None,
+            Some(&serde_json::json!(64)),
             None
         ));
         assert!(!valid_xray_xdns_domain(
