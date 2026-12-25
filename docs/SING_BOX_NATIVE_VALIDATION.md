@@ -1,6 +1,6 @@
 # sing-box native differential validation
 
-**Status:** SB-7.1–SB-7.4 documented and source-audited; exact-binary maintainer execution pending  
+**Status:** SB-7.1–SB-7.4 maintainer-reported passing; SB-7.5–SB-7.7 fixtures source-audited and awaiting exact-binary execution; SB-7.8 closure pending  
 **Pinned stable target:** sing-box v1.14.11  
 **Pinned prerelease target:** sing-box v1.15.0-beta.5  
 **Purpose:** Compare importer assumptions with each exact native configuration validator. This guide does not claim either binary has been run by the importer maintainers.
@@ -9,14 +9,14 @@
 
 | Sub-phase | Scope | Current state |
 |---|---|---|
-| **SB-7.1 — Exact binary and provenance baseline** | Record exact stable/prerelease executable versions, source release/tag, binary paths and SHA-256 digests; isolate the binaries and preserve command/output evidence. | Procedure and recording template added; maintainer execution pending. |
-| **SB-7.2 — Outbound, transport and TLS differential** | Exercise stable/beta positive and negative configurations, including TLS field gates, Naive connection rotation, bind-address IP-versus-prefix decoding and TLS custom-unmarshal constraints. | Source differential and fixtures documented; maintainer execution pending. |
-| **SB-7.3 — DNS native semantics** | Exercise DNS matcher construction, CIDR/port grammar, Go RE2, DNS response RR zone/base64 parsing and malformed response records. | Source differential and fixtures documented; maintainer execution pending. |
-| **SB-7.4 — Route matcher native validation** | Exercise domain/domain-suffix empties, domain/process-path/package-name Go RE2 compilation, and empty matcher lists. | Source differential and fixtures documented; maintainer execution pending. |
-| **SB-7.5 — RuleSet native parsing and file semantics** | Validate inline/local/remote RuleSet construction, format inference, multi-tag placeholders and actual local source-file parsing. | Existing fixture set retained; not part of this batch. |
-| **SB-7.6 — Route references and action constructors** | Validate cross-section references, versioned OutboundReference forms and constructor-only action constraints. | Existing fixture set retained; not part of this batch. |
-| **SB-7.7 — Experimental/runtime construction boundaries** | Validate cache/debug/Clash API constructor constraints without starting listeners or mutating runtime state. | Existing fixture set retained; not part of this batch. |
-| **SB-7.8 — Final differential acceptance** | Reconcile every result with importer fixtures, record deviations and close native acceptance only after both exact binaries complete the full matrix. | Not started. |
+| **SB-7.1 — Exact binary and provenance baseline** | Record exact stable/prerelease executable versions, source release/tag, binary paths and SHA-256 digests; isolate the binaries and preserve command/output evidence. | Exact-version execution reported; path/digest/provenance metadata still pending. |
+| **SB-7.2 — Outbound, transport and TLS differential** | Exercise stable/beta positive and negative configurations, including TLS field gates, Naive connection rotation, bind-address IP-versus-prefix decoding and TLS custom-unmarshal constraints. | Maintainer-reported pass on both exact tracks (2026-12-25). |
+| **SB-7.3 — DNS native semantics** | Exercise DNS matcher construction, CIDR/port grammar, Go RE2, DNS response RR zone/base64 parsing and malformed response records. | Maintainer-reported pass on both exact tracks (2026-12-25). |
+| **SB-7.4 — Route matcher native validation** | Exercise domain/domain-suffix empties, domain/process-path/package-name Go RE2 compilation, and empty matcher lists. | Maintainer-reported pass on both exact tracks (2026-12-25). |
+| **SB-7.5 — RuleSet native parsing and file semantics** | Validate inline/local/remote RuleSet construction, format inference, multi-tag placeholders and actual local source-file parsing. | Source-backed fixture set added; exact-binary execution pending. |
+| **SB-7.6 — Route references and action constructors** | Validate cross-section references, versioned OutboundReference forms and constructor-only action constraints. | Source-backed fixture set added, including beta-only sniffer registrations; exact-binary execution pending. |
+| **SB-7.7 — Experimental/runtime construction boundaries** | Validate cache/debug/Clash API constructor constraints without starting listeners or mutating runtime state. | Existing version-gate fixtures plus debug-null positive added; exact-binary execution pending. |
+| **SB-7.8 — Final differential acceptance** | Reconcile every result with importer fixtures, record deviations and close native acceptance only after both exact binaries complete the full matrix. | Acceptance ledger added; blocked on SB-7.5–SB-7.7 execution and provenance metadata. |
 
 A sub-phase is not native-verified merely because its fixture and command are documented. Only maintainer-reported runs of the exact pinned executables can close the native acceptance gate.
 
@@ -25,8 +25,8 @@ A sub-phase is not native-verified merely because its fixture and command are do
 Use two distinct executable paths; do not rely on a mutable PATH entry, shell alias, package-manager symlink or a single binary that is replaced between runs. Adjust the paths to the actual local installations:
 
 ```fish
-set -l SB114 /absolute/path/to/sing-box-1.14.11
-set -l SB115 /absolute/path/to/sing-box-1.15.0-beta.5
+set -gx SB114 /absolute/path/to/sing-box-1.14.11
+set -gx SB115 /absolute/path/to/sing-box-1.15.0-beta.5
 
 test -x $SB114; or exit 1
 test -x $SB115; or exit 1
