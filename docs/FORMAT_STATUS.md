@@ -1226,3 +1226,6 @@ The current Xray outbound parser now uses a pinned-registry allowlist rather tha
 The first protocol-specific schema pass now has separate flattened and nested field allowlists for VLESS, VMess, Trojan, Shadowsocks, SOCKS and HTTP; validates source integer widths for `level`; enforces Xray's one-server cardinality and protocol-specific user cardinality; checks nested user types; and retains HTTP outbound headers, VMess experiments, email and level metadata. VLESS now requires supported encryption and only accepts the tagged builder's Flow values. Legacy `mux` is validated against its int16/enum schema and retained as `xrayLegacyMux`, explicitly source-only because the tagged builder ignores it.
 
 Regression tests were added/updated in `xray.rs` and `lib.rs`. Maintainer-local Cargo tests, formatting and warning-denied Clippy have not yet been reported for this checkpoint. XR-1 remains in progress.
+
+
+XR-1 follow-up: VMess `alterId` is a legacy V2RayN compatibility field, not part of Xray v26.11.9's `VMessAccount`; it is now retained only as `xrayLegacyAlterId`, not generic `aid`. VLESS Encryption is required and constrained to the tagged `none`/ML-KEM forms; Flow is limited to the two tagged accepted values. VLESS `seed`, `reverse`, `testpre`, and `testseed` remain unsupported/rejected by this standalone node projection.
