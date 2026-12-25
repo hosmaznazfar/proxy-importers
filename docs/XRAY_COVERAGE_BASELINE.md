@@ -139,3 +139,5 @@ Regression tests cover the alias leak, special-purpose/non-node outbound rejecti
 
 
 **XR-1 follow-up:** the VMess `alterId` compatibility field is retained as `xrayLegacyAlterId` only; it is not emitted as generic `aid`, because the pinned Xray VMess account struct does not define it. VLESS now requires supported Encryption and validates the tagged Flow values. The remaining VLESS advanced fields `seed`, `reverse`, `testpre`, and `testseed` are not accepted by this standalone projection.
+
+**XR-1 VLESS advanced-field follow-up:** flattened `seed`, `reverse`, `testpre`, and `testseed` are now validated and retained as `xrayVlessSeed`, `xrayVlessReverse`, `xrayVlessTestPre`, and `xrayVlessTestSeed`. Reverse sniffing uses a strict tagged field/type allowlist. These are source-specific preservation entries; no runtime adapter support is implied.
