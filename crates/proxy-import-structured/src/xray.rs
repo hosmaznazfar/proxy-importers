@@ -140,6 +140,15 @@ pub(super) fn xray_outbound_envelope_skip_reason(value: &Value) -> Option<&'stat
     if object.contains_key("proxySettings") {
         return Some("Xray outbound proxySettings is removed; use streamSettings.sockopt.dialerProxy");
     }
+    if !optional_string(object.get("tag")) {
+        return Some("Xray outbound tag must be a string");
+    }
+    if object
+        .get("streamSettings")
+        .is_some_and(|stream| !stream.is_null() && !stream.is_object())
+    {
+        return Some("Xray outbound streamSettings must be an object");
+    }
     if !valid_xray_domain_strategy(object.get("targetStrategy")) {
         return Some("Xray outbound targetStrategy is not a supported domain strategy");
     }
