@@ -1282,3 +1282,6 @@ Xray-only feature-build follow-up: Sing-box-specific test cases are now gated be
 
 
 **Xray XR-4.4 XDNS Build-boundary correction (2026-12-25):** final source review established that Xray's `dnsmessage.NewName` stores the raw `domain + "."` string; Build checks total raw name length and the base32 capacity calculation but does not validate individual DNS label lengths or reject a single leading/trailing dot. The importer now mirrors the explicit consecutive-dot rejection, permissive IDNA conversion, raw name length and capacity checks. Regression tests cover trailing-dot and 64-byte-label acceptance. Commit: `e6c41291`. The IDNA profile can still differ at unusual Unicode code points; native differential validation remains XR-7.
+
+
+**Xray XR-4.4 XDNS conditional builder validation (2026-12-25):** the importer now applies `lenLimit`/`labelLimit`/EDNS0 semantic checks only when a domain's `names` array is non-empty, matching `XDNS.Build` (which calls `NewDomain` only inside that loop), while still enforcing JSON `int32` widths regardless. Added positive/negative fixtures for unused out-of-range values versus a configured name. Commit: `c6b097c4`. Maintainer-local verification remains pending.
