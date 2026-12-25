@@ -2406,7 +2406,19 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
         ),
         _ => return None,
     };
-    if !has_only_keys(settings, if flattened { root_keys } else { &[nested_key] }) {
+    let nested_root_keys: &[&str] = if p == Protocol::Http {
+        &["servers", "headers"]
+    } else {
+        &[nested_key]
+    };
+    if !has_only_keys(
+        settings,
+        if flattened {
+            root_keys
+        } else {
+            nested_root_keys
+        },
+    ) {
         return None;
     }
     if p == Protocol::Http
