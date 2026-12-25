@@ -7472,6 +7472,53 @@ mod xr53_xhttp_download_settings_tests {
     }
 
     #[test]
+    fn nested_stream_config_validates_and_preserves_address_and_port() {
+        let valid = outbound(serde_json::json!({
+            "method": "xhttp",
+            "xhttpSettings": {
+                "downloadSettings": {
+                    "address": "download-origin.fixture.invalid",
+                    "port": 8443,
+                    "method": "ws",
+                    "wsSettings": {"path": "/download"}
+                }
+            }
+        }));
+        assert!(parse_xray(&valid).is_some());
+
+        let invalid_port = outbound(serde_json::json!({
+            "method": "xhttp",
+            "xhttpSettings": {
+                "downloadSettings": {"address": "download.fixture.invalid", "port": 65536}
+            }
+        }));
+        assert!(parse_xray(&invalid_port).is_none());
+
+        let invalid_address = outbound(serde_json::json!({
+            "method": "xhttp",
+            "xhttpSettings": {
+                "downloadSettings": {"address": 123, "port": 443}
+            }
+        }));
+        assert!(parse_xray(&invalid_address).is_none());
+
+        let top_level = outbound(serde_json::json!({
+            "address": "stream-origin.fixture.invalid",
+            "port": 9443,
+            "method": "ws"
+        }));
+        let parsed = parse_xray(&top_level).expect("top-level StreamConfig address/port");
+        assert_eq!(
+            parsed.option("xrayStreamAddress"),
+            Some(&serde_json::json!("stream-origin.fixture.invalid"))
+        );
+        assert_eq!(
+            parsed.option("xrayStreamPort"),
+            Some(&serde_json::json!(9443))
+        );
+    }
+
+    #[test]
     fn xhttp_stream_one_rejects_non_null_download_settings() {
         let forbidden = outbound(serde_json::json!({
             "method": "xhttp",
