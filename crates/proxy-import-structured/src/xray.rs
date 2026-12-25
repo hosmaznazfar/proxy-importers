@@ -3831,6 +3831,24 @@ fn validate_xray_outbound_transport_security(
     }
 }
 
+fn collect_xray_socket_dialer_proxy_ref(
+    sockopt: &Value,
+    refs: &mut Vec<String>,
+) -> bool {
+    let Some(sockopt) = sockopt.as_object() else {
+        return sockopt.is_null();
+    };
+    if let Some(target) = sockopt.get("dialerProxy") {
+        let Some(target) = target.as_str() else {
+            return false;
+        };
+        if !target.is_empty() {
+            refs.push(target.to_owned());
+        }
+    }
+    true
+}
+
 fn collect_xray_dialer_proxy_refs(
     stream: &Value,
     depth: usize,
@@ -3842,17 +3860,21 @@ fn collect_xray_dialer_proxy_refs(
     let Some(object) = stream.as_object() else {
         return false;
     };
-    if let Some(sockopt) = object.get("sockopt") {
-        if let Some(sockopt) = sockopt.as_object() {
-            if let Some(target) = sockopt.get("dialerProxy") {
-                let Some(target) = target.as_str() else {
-                    return false;
-                };
-                if !target.is_empty() {
-                    refs.push(target.to_owned());
-                }
+    if let Some(sockopt) = object.get("sockopt")
+        && !collect_xray_socket_dialer_proxy_ref(sockopt, refs)
+    {
+        return false;
+    }
+    // TLS ECH DNS lookups also use internet.DialSystem with this
+    // SocketConfig, so echSockopt.dialerProxy belongs to the same graph.
+    if let Some(tls) = object.get("tlsSettings") {
+        if let Some(tls) = tls.as_object() {
+            if let Some(sockopt) = tls.get("echSockopt")
+                && !collect_xray_socket_dialer_proxy_ref(sockopt, refs)
+            {
+                return false;
             }
-        } else if !sockopt.is_null() {
+        } else if !tls.is_null() {
             return false;
         }
     }
@@ -9651,6 +9673,35 @@ mod xr6_dialer_proxy_graph_tests {
             tagged_outbound("base", None)
         ]));
         assert!(validate_xray_profile_dialer_proxy_graph(&legacy_alias));
+
+        let ech_sockopt = profile(serde_json::json!([
+            {
+                "protocol": "vless",
+                "tag": "outer",
+                "streamSettings": {
+                    "security": "tls",
+                    "tlsSettings": {
+                        "echSockopt": {"dialerProxy": "base"}
+                    }
+                }
+            },
+            tagged_outbound("base", None)
+        ]));
+        assert!(validate_xray_profile_dialer_proxy_graph(&ech_sockopt));
+
+        let missing_ech_sockopt = profile(serde_json::json!([
+            {
+                "protocol": "vless",
+                "tag": "outer",
+                "streamSettings": {
+                    "security": "tls",
+                    "tlsSettings": {
+                        "echSockopt": {"dialerProxy": "missing"}
+                    }
+                }
+            }
+        ]));
+        assert!(!validate_xray_profile_dialer_proxy_graph(&missing_ech_sockopt));
 
         let missing_nested = profile(serde_json::json!([
             {
