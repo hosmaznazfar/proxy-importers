@@ -2763,8 +2763,10 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
             user.and_then(|u| u.get("alterId"))
         };
         if let Some(x) = alter_id {
+            // VMessAccount in Xray v26.11.9 has no alterId field. Keep
+            // this legacy V2RayN value source-specific instead of activating it.
             e.push(OptionEntry {
-                key: "aid".into(),
+                key: "xrayLegacyAlterId".into(),
                 value: x.clone(),
             });
         }
