@@ -6629,3 +6629,78 @@ mod tests {
         }));
     }
 }
+
+
+#[cfg(all(test, feature = "xray"))]
+mod xray_profile_dialer_proxy_integration_tests {
+    use super::*;
+
+    #[test]
+    fn xray_profile_rejects_unresolved_dialer_proxy_before_node_flattening() {
+        let valid = r#"{
+            "outbounds": [
+                {
+                    "protocol": "freedom",
+                    "tag": "first",
+                    "streamSettings": {
+                        "method": "raw",
+                        "sockopt": {"dialerProxy": "second"}
+                    }
+                },
+                {"protocol": "freedom", "tag": "second", "settings": {}}
+            ]
+        }"#;
+        let parsed = parse_profile_detailed(valid).expect("forward reference resolves");
+        assert_eq!(parsed.skipped.len(), 2);
+
+        let missing = r#"{
+            "outbounds": [
+                {
+                    "protocol": "freedom",
+                    "tag": "first",
+                    "streamSettings": {
+                        "method": "raw",
+                        "sockopt": {"dialerProxy": "absent"}
+                    }
+                }
+            ]
+        }"#;
+        assert_eq!(
+            parse_profile_detailed(missing).unwrap_err(),
+            ProfileError::InvalidProfileSection
+        );
+    }
+
+    #[test]
+    fn xray_profile_rejects_duplicate_tags_and_cyclic_dialer_chains() {
+        let duplicate = r#"{
+            "outbounds": [
+                {"protocol": "freedom", "tag": "same"},
+                {"protocol": "freedom", "tag": "same"}
+            ]
+        }"#;
+        assert_eq!(
+            parse_profile_detailed(duplicate).unwrap_err(),
+            ProfileError::InvalidProfileSection
+        );
+
+        let cycle = r#"{
+            "outbounds": [
+                {
+                    "protocol": "freedom",
+                    "tag": "first",
+                    "streamSettings": {"sockopt": {"dialerProxy": "second"}}
+                },
+                {
+                    "protocol": "freedom",
+                    "tag": "second",
+                    "streamSettings": {"sockopt": {"dialerProxy": "first"}}
+                }
+            ]
+        }"#;
+        assert_eq!(
+            parse_profile_detailed(cycle).unwrap_err(),
+            ProfileError::InvalidProfileSection
+        );
+    }
+}
