@@ -514,22 +514,16 @@ fn valid_xray_custom_transform(value: &Value, depth: usize) -> bool {
             {
                 return false;
             }
-            let count = usize::from(arg.get("bytes").is_some())
-                + usize::from(arg.get("u64").is_some_and(|number| !number.is_null()))
-                + usize::from(
-                    arg.get("reuse")
-                        .and_then(Value::as_str)
-                        .is_some_and(|value| !value.is_empty()),
-                )
-                + usize::from(
-                    arg.get("metadata")
-                        .and_then(Value::as_str)
-                        .is_some_and(|value| !value.is_empty()),
-                )
-                + usize::from(
-                    arg.get("transform")
-                        .is_some_and(|transform| !transform.is_null()),
-                );
+            let count = (arg.get("bytes").is_some() as usize)
+                + (arg.get("u64").is_some_and(|number| !number.is_null()) as usize)
+                + (arg.get("reuse")
+                    .and_then(Value::as_str)
+                    .is_some_and(|value| !value.is_empty()) as usize)
+                + (arg.get("metadata")
+                    .and_then(Value::as_str)
+                    .is_some_and(|value| !value.is_empty()) as usize)
+                + (arg.get("transform")
+                    .is_some_and(|transform| !transform.is_null()) as usize);
             count == 1
                 && optional_string(arg.get("reuse"))
                 && valid_xray_custom_var(arg.get("reuse"))
@@ -650,18 +644,14 @@ fn valid_xray_custom_item(value: &Value, tcp: bool) -> bool {
             return false;
         }
     }
-    let count = usize::from(value.get("packet").is_some())
-        + usize::from(
-            value
-                .get("reuse")
-                .and_then(Value::as_str)
-                .is_some_and(|reuse| !reuse.is_empty()),
-        )
-        + usize::from(
-            value
-                .get("transform")
-                .is_some_and(|transform| !transform.is_null()),
-        )
+    let count = (value.get("packet").is_some() as usize)
+        + (value
+            .get("reuse")
+            .and_then(Value::as_str)
+            .is_some_and(|reuse| !reuse.is_empty()) as usize)
+        + (value
+            .get("transform")
+            .is_some_and(|transform| !transform.is_null()) as usize)
         + if value
             .get("rand")
             .and_then(Value::as_i64)
