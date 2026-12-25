@@ -2466,7 +2466,7 @@ mod tests {
     #[cfg(feature = "xray")]
     #[test]
     fn xray_vnext_fixture() {
-        let n=parse_profile(r#"{"outbounds":[{"protocol":"vless","tag":"fixture","settings":{"vnext":[{"address":"vnext.invalid","port":443,"users":[{"id":"synthetic","flow":"xtls-rprx-vision"}]}]},"streamSettings":{"network":"tcp","security":"reality","realitySettings":{"serverName":"reality.invalid","password":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","fingerprint":"chrome"}}}]}"#).unwrap();
+        let n=parse_profile(r#"{"outbounds":[{"protocol":"vless","tag":"fixture","settings":{"vnext":[{"address":"vnext.invalid","port":443,"users":[{"id":"synthetic","encryption":"none","flow":"xtls-rprx-vision"}]}]},"streamSettings":{"network":"tcp","security":"reality","realitySettings":{"serverName":"reality.invalid","password":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","fingerprint":"chrome"}}}]}"#).unwrap();
         assert_eq!(n[0].server, "vnext.invalid");
         assert_eq!(n[0].option("flow").unwrap(), "xtls-rprx-vision");
         assert_eq!(n[0].option("security").unwrap(), "reality");
@@ -2476,7 +2476,7 @@ mod tests {
     #[cfg(feature = "xray")]
     #[test]
     fn xray_tcp_http_header_settings_are_preserved_without_dropping_unknown_headers() {
-        let input = r#"{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"tcp-http.fixture.invalid","port":443,"users":[{"id":"synthetic"}]}]},"streamSettings":{"network":"tcp","tcpSettings":{"header":{"type":"http","request":{"path":["/","/index"],"headers":{"Host":["front.fixture.invalid"]}}}}}}]}"#;
+        let input = r#"{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"tcp-http.fixture.invalid","port":443,"users":[{"id":"synthetic","encryption":"none"}]}]},"streamSettings":{"network":"tcp","tcpSettings":{"header":{"type":"http","request":{"path":["/","/index"],"headers":{"Host":["front.fixture.invalid"]}}}}}}]}"#;
         let parsed = parse_profile(input).unwrap();
         assert_eq!(parsed.len(), 1);
         assert_eq!(parsed[0].option("headerType").unwrap(), "http");
@@ -2497,7 +2497,7 @@ mod tests {
     #[cfg(feature = "xray")]
     #[test]
     fn xray_grpc_timeout_tuning_is_preserved_as_optional_node_options() {
-        let input = r#"{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"grpc.fixture.invalid","port":443,"users":[{"id":"synthetic"}]}]},"streamSettings":{"network":"grpc","grpcSettings":{"serviceName":"edge","authority":"front.fixture.invalid","multiMode":false,"idle_timeout":60,"health_check_timeout":20}}}]}"#;
+        let input = r#"{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"grpc.fixture.invalid","port":443,"users":[{"id":"synthetic","encryption":"none"}]}]},"streamSettings":{"network":"grpc","grpcSettings":{"serviceName":"edge","authority":"front.fixture.invalid","multiMode":false,"idle_timeout":60,"health_check_timeout":20}}}]}"#;
         let parsed = parse_profile(input).unwrap();
         assert_eq!(parsed[0].option("serviceName").unwrap(), "edge");
         assert_eq!(
@@ -2513,7 +2513,7 @@ mod tests {
     fn xray_rejects_non_string_network_and_security_fields() {
         for field in ["network", "security"] {
             let input = format!(
-                r#"{{"outbounds":[{{"protocol":"vless","settings":{{"vnext":[{{"address":"edge.invalid","port":443,"users":[{{"id":"synthetic"}}]}}]}},"streamSettings":{{"{field}":42}}}}]}}"#
+                r#"{{"outbounds":[{{"protocol":"vless","settings":{{"vnext":[{{"address":"edge.invalid","port":443,"users":[{{"id":"synthetic","encryption":"none"}}]}}]}},"streamSettings":{{"{field}":42}}}}]}}"#
             );
             let parsed = parse_profile_detailed(&input).unwrap();
             assert!(parsed.nodes.is_empty(), "{field}");
@@ -2582,7 +2582,7 @@ mod tests {
             r#"{"network":"tcp","security":"reality","realitySettings":{"shortId":123}}"#,
         ] {
             let input = format!(
-                r#"{{"outbounds":[{{"protocol":"vless","settings":{{"vnext":[{{"address":"edge.invalid","port":443,"users":[{{"id":"synthetic"}}]}}]}},"streamSettings":{stream}}}]}}"#
+                r#"{{"outbounds":[{{"protocol":"vless","settings":{{"vnext":[{{"address":"edge.invalid","port":443,"users":[{{"id":"synthetic","encryption":"none"}}]}}]}},"streamSettings":{stream}}}]}}"#
             );
             let parsed = parse_profile_detailed(&input).unwrap();
             assert!(parsed.nodes.is_empty(), "{stream}");
@@ -2695,7 +2695,7 @@ mod tests {
 
     #[test]
     fn structured_profiles_reject_empty_server_and_zero_port() {
-        let input = r#"{"outbounds":[{"type":"vless","server":"","server_port":443,"uuid":"synthetic"},{"type":"vless","server":"edge.invalid","server_port":0,"uuid":"synthetic"},{"protocol":"vless","settings":{"vnext":[{"address":"","port":443,"users":[{"id":"synthetic"}]}]}}]}"#;
+        let input = r#"{"outbounds":[{"type":"vless","server":"","server_port":443,"uuid":"synthetic"},{"type":"vless","server":"edge.invalid","server_port":0,"uuid":"synthetic"},{"protocol":"vless","settings":{"vnext":[{"address":"","port":443,"users":[{"id":"synthetic","encryption":"none"}]}]}}]}"#;
         let profile = parse_profile_detailed(input).unwrap();
         assert!(profile.nodes.is_empty());
         assert_eq!(profile.skipped.len(), 3);
@@ -3146,7 +3146,7 @@ mod tests {
             r#"{"allowInsecure":true}"#,
         ] {
             let input = format!(
-                r#"{{"outbounds":[{{"protocol":"vless","settings":{{"vnext":[{{"address":"tls-invalid.fixture.invalid","port":443,"users":[{{"id":"synthetic"}}]}}]}},"streamSettings":{{"network":"tcp","security":"tls","tlsSettings":{tls}}}}}]}}"#
+                r#"{{"outbounds":[{{"protocol":"vless","settings":{{"vnext":[{{"address":"tls-invalid.fixture.invalid","port":443,"users":[{{"id":"synthetic","encryption":"none"}}]}}]}},"streamSettings":{{"network":"tcp","security":"tls","tlsSettings":{tls}}}}}]}}"#
             );
             let parsed = parse_profile_detailed(&input).unwrap();
             assert!(parsed.nodes.is_empty(), "{tls}");
@@ -3251,7 +3251,7 @@ mod tests {
             r#"{"unexpectedTlsField":true}"#,
         ] {
             let input = format!(
-                r#"{{"outbounds":[{{"protocol":"vless","settings":{{"vnext":[{{"address":"tls-invalid.fixture.invalid","port":443,"users":[{{"id":"synthetic"}}]}}]}},"streamSettings":{{"network":"tcp","security":"tls","tlsSettings":{tls}}}}}]}}"#
+                r#"{{"outbounds":[{{"protocol":"vless","settings":{{"vnext":[{{"address":"tls-invalid.fixture.invalid","port":443,"users":[{{"id":"synthetic","encryption":"none"}}]}}]}},"streamSettings":{{"network":"tcp","security":"tls","tlsSettings":{tls}}}}}]}}"#
             );
             let parsed = parse_profile_detailed(&input).unwrap();
             assert!(parsed.nodes.is_empty(), "{tls}");
@@ -3262,7 +3262,7 @@ mod tests {
     #[cfg(feature = "xray")]
     #[test]
     fn xray_reality_accepts_password_alias_and_rejects_invalid_client_fields() {
-        let valid = r#"{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"reality.fixture.invalid","port":443,"users":[{"id":"synthetic"}]}]},"streamSettings":{"network":"tcp","security":"reality","realitySettings":{"password":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","shortId":"a1b2","fingerprint":"chrome"}}}]}"#;
+        let valid = r#"{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"reality.fixture.invalid","port":443,"users":[{"id":"synthetic","encryption":"none"}]}]},"streamSettings":{"network":"tcp","security":"reality","realitySettings":{"password":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","shortId":"a1b2","fingerprint":"chrome"}}}]}"#;
         let parsed = parse_profile(valid).unwrap();
         assert_eq!(
             parsed[0].option("pbk").and_then(Value::as_str),
@@ -3282,7 +3282,7 @@ mod tests {
             r#"{"password":"key","shortId":"a1","allowInsecure":true}"#,
         ] {
             let input = format!(
-                r#"{{"outbounds":[{{"protocol":"vless","settings":{{"vnext":[{{"address":"reality.fixture.invalid","port":443,"users":[{{"id":"synthetic"}}]}}]}},"streamSettings":{{"network":"tcp","security":"reality","realitySettings":{reality}}}}}]}}"#
+                r#"{{"outbounds":[{{"protocol":"vless","settings":{{"vnext":[{{"address":"reality.fixture.invalid","port":443,"users":[{{"id":"synthetic","encryption":"none"}}]}}]}},"streamSettings":{{"network":"tcp","security":"reality","realitySettings":{reality}}}}}]}}"#
             );
             let parsed = parse_profile_detailed(&input).unwrap();
             assert!(parsed.nodes.is_empty(), "{reality}");
@@ -3384,7 +3384,7 @@ mod tests {
             r#"{"network":"ws","method":"mkcp","kcpSettings":{}}"#,
         ] {
             let input = format!(
-                r#"{{"outbounds":[{{"protocol":"vless","settings":{{"vnext":[{{"address":"edge.invalid","port":443,"users":[{{"id":"synthetic"}}]}}]}},"streamSettings":{stream}}}]}}"#
+                r#"{{"outbounds":[{{"protocol":"vless","settings":{{"vnext":[{{"address":"edge.invalid","port":443,"users":[{{"id":"synthetic","encryption":"none"}}]}}]}},"streamSettings":{stream}}}]}}"#
             );
             let parsed = parse_profile_detailed(&input).unwrap();
             assert!(parsed.nodes.is_empty(), "{stream}");
@@ -3532,7 +3532,7 @@ mod tests {
 
         #[cfg(feature = "xray")]
         {
-            let xray_config_array = r#"[{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"xray.invalid","port":443,"users":[{"id":"synthetic"}]}]}}]}]"#;
+            let xray_config_array = r#"[{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"xray.invalid","port":443,"users":[{"id":"synthetic","encryption":"none"}]}]}}]}]"#;
             assert_eq!(
                 parse_profile(xray_config_array).unwrap()[0].server,
                 "xray.invalid"
