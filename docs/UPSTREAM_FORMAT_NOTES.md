@@ -1909,7 +1909,7 @@ Pinned source: XTLS/Xray-core tag `v26.11.9`, peeled commit `676eaf66f8f05d4d558
 
 ### XR-1 mux source-audit correction
 
-A prior checkpoint incorrectly stated that the outbound `mux` field was ignored by Xray v26.11.9. The pinned tag's `OutboundDetourConfig` contains `MuxSettings *MuxConfig`; `OutboundDetourConfig.Build()` calls `MuxSettings.Build()`, and `MuxConfig.Build()` applies defaults and validates `xudpProxyUDP443` against `reject|allow|skip`. The importer currently preserves this object under `xrayLegacyMux` and checks signed-int16 field widths, but does not yet mirror all builder behavior or activate it in Proxyctl. XR-6 must close this discrepancy, including XDrive's requirement for enabled mux (unless Reverse is configured). This correction supersedes the earlier statement that the enum builder is not invoked.
+A prior checkpoint incorrectly stated that the outbound `mux` field was ignored by Xray v26.11.9. The pinned tag's `OutboundDetourConfig` contains `MuxSettings *MuxConfig`; `OutboundDetourConfig.Build()` calls `MuxSettings.Build()`, and `MuxConfig.Build()` applies defaults and validates `xudpProxyUDP443` against `reject|allow|skip`. XR-6.2 now mirrors these builder-facing types and enum behavior in the importer while retaining the source object under `xrayLegacyMux`; it does not activate mux in Proxyctl. XR-6.3 also validates XDrive's enabled-mux prerequisite and the VLESS Reverse exception. Maintainer-local verification remains pending.
 
 
 ## Xray v26.11.9 transport registry — XR-2
@@ -2112,3 +2112,32 @@ The importer now validates the above MASQUE and XDrive Build-facing schema and p
 ## Xray v26.11.9 XR-5 final verification and closure (2026-12-25)
 
 The complete XR-5.1–XR-5.7 implementation and source/call-site audit is maintainer-verified. The maintainer reports the Xray-only structured suite passed (111 tests), the structured all-features suite passed (239 tests), the full workspace all-target/all-feature suite passed, `cargo fmt --all -- --check` passed, and workspace Clippy with `-D warnings` passed. The final Clippy follow-ups are `190fcd7e8153b8a53e9472d47c48fa31c13654bf` (MASQUE/XDrive validator style) and `bc26cc534b9fbf4a7b853c2a3563adc3873a7d29` (remaining URL character split). XR-5 is closed for Rust importer validation only. It does not imply runtime adapter support, provider access, transport activation or native Xray executable acceptance; outbound mux/socket/dialer graph work remains XR-6 and native validation remains XR-7.
+
+## Xray v26.11.9 XR-6.1–XR-6.4 source differential (2026-12-25; importer verification pending)
+
+Pinned tag/commit: XTLS/Xray-core `v26.11.9`, `676eaf66f8f05d4d558ee7a74b4736623d3feeb9`.
+
+### Socket options — `infra/conf/transport_sockopt.go`
+
+- The JSON `SocketConfig` struct includes mark (int32), TCP Fast Open (interface{}), tproxy, acceptProxyProtocol, domainStrategy, dialerProxy, TCP keepalive/congestion/window/MSS/user-timeout fields (int32/string), penetrate, v6only, interface, tcpMptcp, customSockopt entries, addressPortStrategy, happyEyeballs and trustedXForwardedFor.
+- TCP Fast Open accepts bool or JSON number (Go decodes the latter as float64); true maps to 256, false to -1, numeric values are upper-clamped at MaxInt32 before int32 conversion. The importer accepts finite numbers not below MinInt32 and preserves the original number rather than materializing the converted value.
+- Unknown tproxy strings map to Off; therefore importer validation intentionally checks string type but does not impose an enum that the upstream builder does not enforce.
+- Domain strategy and address/port strategy are case-insensitive exact enum switches. HappyEyeballs defaults are prioritizeIPv6=false, interleave=1, tryDelayMs=0 and maxConcurrentTry=4; fields are bool, uint32 and uint64. customSockopt fields are all strings; Build copies them without parsing level/opt/value into numbers.
+- `acceptProxyProtocol` is part of the JSON struct and Build copies it, so it remains accepted by the importer even though its practical semantics are listener-side. `receive_original_dest_address` exists in the protobuf but is not a field of this JSON config struct and is not accepted.
+- The importer adds a closed top-level allowlist and stricter explicit-null/unknown-field policy; it preserves the complete source object and never applies socket operations. The existing recursive StreamConfig path validates sockopt in XHTTP downloadSettings too.
+
+### Outbound mux and XDrive — `infra/conf/xray.go`, `app/proxyman/outbound/handler.go`
+
+- `MuxConfig.Build()` defaults empty `xudpProxyUDP443` to `reject`, accepts only the case-sensitive values `reject`, `allow`, and `skip`, and copies signed int16 concurrency fields into the runtime int32 config. `OutboundDetourConfig.Build()` invokes this builder whenever the mux pointer is non-nil, including when `enabled` is false.
+- Runtime handler behavior is separate from importer admission: with mux enabled, TCP concurrency below/equal 128 is normalized to 128; negative TCP concurrency disables mux. Negative XUDP concurrency disables XUDP, zero leaves XUDP absent, and positive values create an XUDP manager. UDP/443 policy is then used by dispatch. The importer preserves source input and does not materialize these runtime changes.
+- `validateXDrive()` requires outbound VLESS with non-`none` encryption, empty Flow and zero TestPre. For ordinary accounts it also requires mux enabled, nonnegative TCP/XUDP concurrency and a policy other than `skip`. A VLESS Reverse account bypasses the mux prerequisite because Reverse opens its own mux. The importer checks flattened and vnext-user TestPre locations and preserves this Reverse exception.
+- Nested XHTTP downloadSettings are only recursively passed through `StreamConfig.Build()`; the outbound-only `validateXDrive()` call occurs in `OutboundDetourConfig.Build()`, not for nested downloadSettings. Therefore nested XDrive does not inherit the top-level outbound mux prerequisite.
+
+### dialerProxy graph — `transport/internet/dialer.go`, `app/proxyman/outbound/outbound.go`
+
+- A nonempty `SocketConfig.DialerProxy` is resolved at dial time by `outbound.Manager.GetHandler(tag)`. Missing manager/handler returns a dial error. The `redirect()` helper appends an outbound context entry tagged with the selected target and dispatches that handler, so valid chains can contain multiple hops.
+- `Manager.AddHandler()` rejects duplicate nonempty tags with an existing-tag error. Empty tags are stored in the untagged-handler slice and are not duplicate map keys.
+- The pinned dialer path does not statically reject recursive dialerProxy cycles; recursive chains can dispatch repeatedly. The importer therefore rejects cycles as an explicit fail-closed safety policy, not as a claim about a native Xray schema error.
+- The importer resolves only outbound tags in the current Xray profile, including forward references and effective recursively nested XHTTP downloadSettings after SplitHTTP Extra replacement. It does not start handlers, dial, or execute the graph. `sendThrough`, `targetStrategy` and removed `proxySettings` remain XR-6.5.
+
+Implementation is committed through `8ddbea9`, `865bdfc`, `b49c720`, `dca2fd0`, `2d3f7a7`, `7b21251`, `1f1950f`, `516b0e8`, `b047ff1`, `67b48ef`, and `5582719`. This is source-backed implementation documentation only; maintainer-local Rust tests, formatting and warning-denied Clippy are still pending.
