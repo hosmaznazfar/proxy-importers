@@ -3947,9 +3947,12 @@ New regression coverage is in `xray.rs` for registry aliases/non-node entries, V
 
 Remaining XR-1 work:
 1. Complete field-by-field source review for every outbound struct and builder, including SOCKS/HTTP account combinations, Shadowsocks cipher/key behavior, Trojan credential/Flow constraints, Hysteria and MASQUE outbound edge cases, and all defaults.
-2. Resolve legacy V2RayN-only fields (including VMess `alterId`) as normalized, source-preserved, or explicitly rejected; do not imply they are Xray-native.
+2. Keep legacy V2RayN VMess `alterId` source-specific as `xrayLegacyAlterId` (not generic `aid`); finish auditing any remaining legacy-only fields and do not imply they are Xray-native.
 3. Audit VLESS `seed`, `reverse`, `testpre`, and `testseed` source fields and document whether they remain unsupported/rejected or can be safely retained.
 4. Add remaining positive/negative/unknown-field fixtures and audit all skipped-entry diagnostics.
 5. Maintainer-local targeted Xray tests, `cargo fmt --all`, workspace all-target/all-feature tests and warning-denied Clippy are still required before XR-1 can be marked verified.
 
 Do not start XR-2 until XR-1's remaining protocol-specific checklist and local verification are complete. Native executable acceptance remains XR-7.
+
+
+**XR-1 follow-up correction (2026-12-25):** exact-tag `VMessAccount` has only `id`, `security`, and `experiments`; the old V2RayN `alterId` field is not native to Xray v26.11.9. The importer now retains it as `xrayLegacyAlterId` rather than emitting generic `aid`. The VLESS builder differential is also closed for required Encryption and the exact supported Flow values; the remaining VLESS advanced root fields (`seed`, `reverse`, `testpre`, `testseed`) remain explicitly unsupported by the standalone node parser.
