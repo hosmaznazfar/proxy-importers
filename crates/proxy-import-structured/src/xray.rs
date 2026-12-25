@@ -7317,7 +7317,7 @@ mod xr46_finalmask_netip_zone_tests {
 }
 
 #[cfg(test)]
-mod xr51_xhttp_builder_tests {
+mod xr51_xr52_xhttp_builder_tests {
     use super::*;
 
     #[test]
