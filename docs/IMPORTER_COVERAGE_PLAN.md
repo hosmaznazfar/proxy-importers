@@ -3,7 +3,7 @@
 # Importer coverage completion plan
 
 **Status:** Audit and coverage implementation in progress  
-**Last reviewed:** 2026-12-24  
+**Last reviewed:** 2026-12-25  
 **Scope:** `proxy-importers` format parsing, core-neutral normalization, diagnostics, fixtures, and published crate releases. Proxyctl owns runtime-core compatibility, native configuration, validation, activation, and lifecycle.
 
 This document is the working plan for completing and accurately documenting importer coverage across the source formats and runtime ecosystems relevant to Proxyctl. It supplements the existing importer implementation/status documents; it does not replace their history or declare every listed protocol universally supported.
@@ -63,7 +63,7 @@ These are retained from the current format status and prior implementation notes
 
 1. **Mihomo v1.19.34** — importer implementation and maintainer-reported Rust validation are complete; M17 native differential validation remains explicitly pending and does not block starting the next importer phase. Do not mark Mihomo fully closed until the pinned native positive/negative fixtures pass.
 2. **sing-box 1.14.11 + 1.15.0-beta.5 — COMPLETE (2026-12-25)** — SB-1 through SB-6 Rust schema/profile coverage is complete for the pinned stable and prerelease tracks. SB-7 exact-binary native validation remains a separate acceptance gate; beta.5 remains prerelease, not stable or LTS.
-3. **Xray v26.11.9 — XR-0 through XR-5 complete (2026-12-25)** — XR-1 through XR-5 are maintainer-verified. XR-6 (socket options, mux and cross-references), XR-7 (native validation), and XR-8 (final differential acceptance) remain.
+3. **Xray v26.11.9 — XR-0 through XR-5 complete (2026-12-25)** — XR-1 through XR-5 are maintainer-verified. XR-6 is now decomposed into seven source-backed sub-phases (sockopt, outbound mux, XDrive prerequisites, dialerProxy graph, outbound envelope/migrations, call-site audit, and differential closure); XR-7 (native validation) and XR-8 (final differential acceptance) remain.
 4. **Cross-core structured regression** — compare equivalent profiles, field preservation, version gates and adapter outcomes for the three core importers.
 5. **OpenVPN, WireGuard and AmneziaWG** — complete their dedicated format/version coverage.
 6. **Mobile formats** — resume only after the three core importers and the preceding VPN-format stage are complete.
