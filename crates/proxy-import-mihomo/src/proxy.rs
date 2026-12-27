@@ -1463,8 +1463,8 @@ fn parse_port(value: &Value) -> Option<u16> {
 }
 
 fn valid_port_ranges(value: &str) -> bool {
-    !value.is_empty()
-        && value.len() <= 4096
+    value.is_empty()
+        || (value.len() <= 4096
         && value.split(',').all(|range| {
             if range.is_empty() {
                 return false;
@@ -1477,7 +1477,7 @@ fn valid_port_ranges(value: &str) -> bool {
                 }
             };
             matches!((start, end), (Some(start), Some(end)) if (1..=65535).contains(&start) && (1..=65535).contains(&end))
-        })
+        }))
 }
 
 // Mihomo v1.19.34 Hysteria2 uses common/utils.NewUnsignedRanges:
@@ -2087,11 +2087,14 @@ fn valid_hysteria_fields(v: &Value) -> Option<()> {
     {
         return None;
     }
-    if ["protocol", "obfs-protocol"].into_iter().any(|key| {
-        v.get(key)
-            .and_then(Value::as_str)
-            .is_some_and(|protocol| !matches!(protocol, "udp" | "wechat-video" | "faketcp"))
-    }) {
+    let effective_protocol = v
+        .get("obfs-protocol")
+        .and_then(Value::as_str)
+        .filter(|protocol| !protocol.is_empty())
+        .or_else(|| v.get("protocol").and_then(Value::as_str))
+        .filter(|protocol| !protocol.is_empty())
+        .unwrap_or("udp");
+    if !matches!(effective_protocol, "udp" | "wechat-video" | "faketcp") {
         return None;
     }
     if let Some(auth) = v.get("auth").and_then(Value::as_str)
