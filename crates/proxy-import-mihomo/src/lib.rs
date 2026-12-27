@@ -4598,6 +4598,16 @@ mod tests {
             );
         }
 
+        let weak_integer_fields = valid
+            .replace("port: 51820", "port: 51820.0")
+            .replace("mtu: 0", "mtu: '0'")
+            .replace("workers: 0", "workers: '0'")
+            .replace("persistent-keepalive: 25", "persistent-keepalive: '25'")
+            .replace("refresh-server-ip-interval: 60", "refresh-server-ip-interval: 60.0");
+        let parsed = parse_profile_detailed(&weak_integer_fields).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
         let null_ip_stack = valid.replace(
             "ip-stack:\n      mode: MIPS\n      congestion-controller: BBR3",
             "ip-stack: { mode: null, congestion-controller: null }",
