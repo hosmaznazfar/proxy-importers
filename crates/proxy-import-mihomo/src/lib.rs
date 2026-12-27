@@ -5538,7 +5538,7 @@ mod tests {
         let weak_boolean_fields = valid
             .replace(
                 "primary-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
-                "primary-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=\\n      sequence-watermarking-enabled: 1",
+                "primary-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=\n      sequence-watermarking-enabled: 1",
             )
             .replace("enabled: false", "enabled: 1");
         let parsed = parse_profile_detailed(&weak_boolean_fields).unwrap();
