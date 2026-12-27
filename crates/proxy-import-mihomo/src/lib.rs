@@ -2309,6 +2309,7 @@ mod tests {
     #[test]
     fn mihomo_shadowsocks_core_matches_pinned_method_registry() {
         let ciphers = [
+            "none",
             "aes-128-gcm",
             "aes-192-gcm",
             "aes-256-gcm",
@@ -2357,11 +2358,22 @@ mod tests {
             assert!(parsed.skipped.is_empty(), "{cipher}");
         }
 
+        for password in [None, Some(""), Some("   ")] {
+            let password_field = password.map_or(String::new(), |password| {
+                format!("    password: '{password}'\\n")
+            });
+            let yaml = format!(
+                "proxies:\\n  - name: ss-none\\n    type: ss\\n    server: ss.fixture.invalid\\n    port: 8388\\n    cipher: none\\n{password_field}"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert_eq!(parsed.nodes.len(), 1, "{password:?}");
+            assert!(parsed.skipped.is_empty(), "{password:?}");
+        }
+
         for cipher in [
             "AES-128-GCM",
             "aes-128-gcm ",
             "unknown-cipher",
-            "none",
             "2022-blake3-aes-192-gcm",
         ] {
             let yaml = format!(
