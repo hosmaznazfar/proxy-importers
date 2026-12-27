@@ -636,7 +636,7 @@ Additional M2 safeguards: total generated default junk is capped at 1 MiB per co
 | HTTP request | Host may include a port; runtime uses URL.Host but sets HTTP Host to URL.Hostname(). Method/path are written as HTTP request fields. | Valid domain/IP with optional valid port; HTTP token method; origin-form path, plus OPTIONS `*` | Local tests pending |
 | Headers | Ordered list of name/value/values; both value and values are appended by runtime. | Strict mapping, token header names, typed value(s), control-character rejection; preserve order and both forms | Local tests pending |
 | Flow control | Next-step candidates carry int32 weights and zero-based target indices; runtime total is int32 and out-of-range targets terminate the generator. | Positive weights, bounded sum, target index within steps | Local tests pending |
-| Wait/flags | WaitTime shares top-level TimeSpec; three step flags are booleans. | Checked uint64 arithmetic/duration conversion and strict boolean typing | Local tests pending |
+| Wait/flags | WaitTime shares top-level TimeSpec; three step flags are booleans. | Checked uint64 arithmetic/duration conversion; bool fields use the source weak-bool decoder (booleans or integer zero/nonzero) | Local tests pending |
 | ALPN/security modes | Carrier transport accepts only `h2`, `http/1.1` or empty ALPN; VMess security modes are mutually exclusive. | Validate effective ALPN from top-level or nested TLS config; reject TLSMirror combined with ShadowTLS, Restls, JLS or REALITY | Local tests pending |
 
 Batch-3 implementation commits are recorded in the format status log. The 256-entry collection limits and per-string bounds are importer safety policy, not Mihomo protocol maxima.
