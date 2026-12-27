@@ -5,7 +5,7 @@
 **Repository snapshot audited:** `hosmaznazfar/proxy-importers` main at `0645b85fec37e4608b0d74b617f29dd72248734a`.  
 **Pinned upstream:** `XTLS/Xray-core` tag `v26.11.9`, peeled commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9`.
 
-This document is the historical XR-0 baseline, updated with supersession notes where later phases (XR-1–XR-8) changed the inventory. The current Xray evidence state is recorded in [`IMPORTER_COVERAGE_PLAN.md`](IMPORTER_COVERAGE_PLAN.md), [`IMPORTER_COVERAGE_MATRIX.md`](IMPORTER_COVERAGE_MATRIX.md), [`FORMAT_STATUS.md`](FORMAT_STATUS.md), [`UPSTREAM_FORMAT_NOTES.md`](UPSTREAM_FORMAT_NOTES.md), and [`XRAY_NATIVE_VALIDATION.md`](XRAY_NATIVE_VALIDATION.md).
+This document is the historical XR-0 baseline, updated with supersession notes where later phases (XR-1–XR-8) changed the inventory. The current Xray evidence state is recorded in [`XRAY_COVERAGE_AUDIT.md`](XRAY_COVERAGE_AUDIT.md), [`IMPORTER_COVERAGE_PLAN.md`](IMPORTER_COVERAGE_PLAN.md), [`IMPORTER_COVERAGE_MATRIX.md`](IMPORTER_COVERAGE_MATRIX.md), [`FORMAT_STATUS.md`](FORMAT_STATUS.md), [`UPSTREAM_FORMAT_NOTES.md`](UPSTREAM_FORMAT_NOTES.md), and [`XRAY_NATIVE_VALIDATION.md`](XRAY_NATIVE_VALIDATION.md).
 
 ## 1. Scope and architecture boundary
 
@@ -65,7 +65,7 @@ Current parser mapping/disposition:
 
 ### Current transport handling
 
-**Current transport handling (superseded through XR-2/XR-5):** `parse_xray_stream_settings` recognizes `network`, `method`, `security`, `finalmask`, `tcpSettings`, `rawSettings`, `kcpSettings`, `tlsSettings`, `realitySettings`, `wsSettings`, `grpcSettings`, `httpSettings`, `httpupgradeSettings`, `xhttpSettings`, `splithttpSettings`, `hysteriaSettings`, `masqueSettings`, `xdriveSettings`, and `sockopt`.
+**Current transport handling (superseded through XR-2/XR-8):** the parser accepts the exact pinned `StreamConfig` JSON members: `address`, `port`, `network`, `method`, `security`, `finalmask`, `tcpSettings`, `rawSettings`, `kcpSettings`, `tlsSettings`, `realitySettings`, `wsSettings`, `grpcSettings`, `httpupgradeSettings`, `xhttpSettings`, `splithttpSettings`, `hysteriaSettings`, `masqueSettings`, `xdriveSettings`, and `sockopt`. The pinned `StreamConfig` has no `httpSettings` field; it is rejected by the current allowlist.
 
 Method normalization is case-insensitive and accepts `tcp`/`raw` → RAW, `ws`/`websocket` → WebSocket, `kcp`/`mkcp` → mKCP, `grpc`, `httpupgrade`, `xhttp`/`splithttp`, `hysteria`, `masque`, and `xdrive`. `method` takes precedence over legacy `network` when both are present (`StreamConfig.Build` assigns `Network = Method`); removed `http`/`h2`/`h3`/`quic` transports reject. Simultaneous `xhttpSettings`/`splithttpSettings` aliases reject, selected transport objects must match the selected method, and MASQUE/XDrive protocol/transport pairing and TLS requirements are enforced. The XR-0 statement that `splithttp`, `masque`, `xdrive`, and their settings were absent is superseded.
 
@@ -111,7 +111,7 @@ The following earlier statements are superseded by this baseline:
 
 XR-0 is an inventory/documentation phase only. It does not waive the separate sing-box SB-7.8 acceptance gate, and it does not authorize implementation claims or Xray native-validation claims. XR-1 implementation should begin after XR-0 review and the existing Sing-box native acceptance gate is closed.
 
-**Current phase status (2026-12-27):** XR-1 through XR-5 are maintainer-verified; XR-6.1–XR-6.4 are maintainer-verified; XR-6.5–XR-6.7 implementation/source audits are complete but maintainer-local verification remains pending. XR-7 exact-binary validation evidence and XR-8 differential reconciliation are recorded in [`XRAY_NATIVE_VALIDATION.md`](XRAY_NATIVE_VALIDATION.md) and the plan/matrix/status/upstream notes for code commit `3e7d32e2`; formal maintainer confirmation of the current batch remains pending.
+**Current phase status (2026-12-27):** XR-1–XR-5 and XR-6.1–XR-6.4 are maintainer-verified; XR-6.5–XR-6.7 implementation and source audits are complete but maintainer-local verification remains pending. XR-7 exact-binary validation and XR-8 source/coverage reconciliation are recorded; the latest code/evidence batch still requires maintainer-local confirmation. The scoped source coverage result is documented in [`XRAY_COVERAGE_AUDIT.md`](XRAY_COVERAGE_AUDIT.md).
 
 ## 6. Verification state
 
