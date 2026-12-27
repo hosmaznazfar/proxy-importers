@@ -3994,7 +3994,6 @@ mod tests {
     reality-opts:
       public-key: null
       short-id: null
-      servername: null
       support-x25519mlkem768: null
 "#;
         let parsed = parse_profile_detailed(inert_null_fields).unwrap();
@@ -4017,6 +4016,14 @@ mod tests {
         let parsed = parse_profile_detailed(active_null_fields).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
+
+        let unknown_null_field = inert_null_fields.replace(
+            "      public-key: null",
+            "      servername: null\n      public-key: null",
+        );
+        let parsed = parse_profile_detailed(&unknown_null_field).unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
     }
 
     #[test]
