@@ -3413,7 +3413,7 @@ The first implementation batch must start with source review, not assumptions fr
 
 ### M9 implementation checkpoint — partial slice landed (2026-12-22)
 
-- [x] Add strict, pinned cipher-method registry admission for Shadowsocks (classic AEAD, stream, and 2022 method names).
+- [x] Add pinned cipher-method registry admission for Shadowsocks (classic AEAD, stream, 2022 methods, and the registered `none` passthrough method); `none` does not require a password.
 - [x] Add regression coverage for all registered names, case sensitivity, unknown methods, optional UDP/UOT scalar types, and exact-empty versus whitespace-only password behavior.
 - [ ] Complete UOT version numeric/default parity after tracing the exact constants in the pinned sing v0.5.9 dependency.
 - [ ] Audit client-fingerprint, plugin activation boundaries and BasicOption/dialer fields in their assigned batches.
@@ -3422,6 +3422,9 @@ The first implementation batch must start with source review, not assumptions fr
 Commits: 3c2dba7f (validator), 103d33d6 (regressions). This checkpoint is not M9 closure.
 
 
+
+
+**M9 source-registry correction (2026-12-27):** direct inspection of `sing-shadowsocks2 v0.2.8` `cipher/method_none.go` showed that `none` is registered by `CreateMethod` and returns a no-encryption passthrough without consulting `MethodOptions.Password`. The importer had incorrectly excluded `none` and required a nonempty password for every cipher. It now admits the exact lowercase `none` registry entry with missing/null/empty/whitespace password values, while all encrypted methods still require a nonempty string. `NONE` remains invalid because registry lookup is case-sensitive. This is native source acceptance, not a recommendation to use an unencrypted proxy. Commits: `9247f1c4`, `4fe96450`, `0275bd74`. Local Rust verification remains pending.
 ### M10 execution checklist — remaining Shadowsocks plugins
 
 1. Re-read the pinned Shadowsocks constructor dispatch and all plugin option structs.
