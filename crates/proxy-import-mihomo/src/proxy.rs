@@ -953,7 +953,21 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     {
         return None;
     }
-    if !valid_tls_name(v.get("name-cert-verify"))
+    let name_cert_verify_supported = matches!(
+        protocol,
+        Protocol::Vless
+            | Protocol::Vmess
+            | Protocol::Trojan
+            | Protocol::Hysteria
+            | Protocol::Hysteria2
+            | Protocol::Tuic
+            | Protocol::AnyTls
+            | Protocol::Socks
+            | Protocol::Http
+            | Protocol::TrustTunnel
+            | Protocol::Masque
+    );
+    if (name_cert_verify_supported && !valid_tls_name(v.get("name-cert-verify")))
         || (matches!(protocol, Protocol::Vless | Protocol::Vmess)
             && !valid_tls_name(v.get("servername")))
         || (!matches!(
