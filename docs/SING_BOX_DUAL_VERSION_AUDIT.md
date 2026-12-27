@@ -1,9 +1,10 @@
 # sing-box dual-version schema audit
 
-**Status:** Active implementation phase  
-**Reviewed:** 2026-12-22  
-**Stable baseline:** sing-box v1.14.10  
-**Prerelease comparison:** sing-box v1.15.0-beta.4 (commit `cabe4b2`)  
+**Status:** Historical initial schema audit; current version pins and acceptance state are maintained in `IMPORTER_COVERAGE_PLAN.md`, `IMPORTER_COVERAGE_MATRIX.md` and `SING_BOX_NATIVE_VALIDATION.md`.  
+**Original review:** 2026-12-22  
+**Original stable baseline:** sing-box v1.14.10  
+**Original prerelease comparison:** sing-box v1.15.0-beta.4 (commit `cabe4b2`)  
+**Current pins:** stable v1.14.11 and prerelease v1.15.0-beta.5. The version-specific findings below are historical audit notes; use the current coverage matrix and plan for current status.  
 **Scope:** source JSON schema accepted by the structured importer. This does not imply Proxyctl runtime support.
 
 ## Version policy
