@@ -4550,6 +4550,8 @@ mod tests {
     persistent-keepalive: 25
     refresh-server-ip-interval: 60
     reserved: AQID
+    tls: true
+    skip-cert-verify: true
     ip-stack:
       mode: MIPS
       congestion-controller: BBR3
@@ -4571,6 +4573,18 @@ mod tests {
                 .unwrap(),
             60
         );
+        assert!(parsed.nodes[0].option("security").is_none());
+        assert!(parsed.nodes[0].option("insecure").is_none());
+        for key in ["tls", "skip-cert-verify"] {
+            assert_eq!(
+                parsed.nodes[0]
+                    .option_entries
+                    .iter()
+                    .find(|entry| entry.key == key)
+                    .map(|entry| &entry.value),
+                Some(&serde_json::Value::Bool(true))
+            );
+        }
 
         let null_ip_stack = valid.replace(
             "ip-stack:\n      mode: MIPS\n      congestion-controller: BBR3",
