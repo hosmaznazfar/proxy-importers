@@ -1,6 +1,6 @@
 # Xray native differential validation
 
-**Status:** XR-7 exact-binary matrix executed by the agent on 2026-12-27; XR-8 document/code reconciliation recorded in the coverage documents. Maintainer-local verification of XR-6.5–XR-6.7 and the current batch remains pending and is not claimed here.  
+**Status:** XR-7 exact-binary matrix executed on 2026-12-27; XR-8 native differential and source-coverage reconciliation recorded in [`XRAY_COVERAGE_AUDIT.md`](XRAY_COVERAGE_AUDIT.md) and the coverage documents. Maintainer-local verification of XR-6.5–XR-6.7 and the current Rust batch remains pending and is not claimed here.  
 **Pinned target:** XTLS/Xray-core v26.11.9, commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9`  
 **Purpose:** Compare importer assumptions with the exact pinned native configuration validator using synthetic, non-sensitive fixtures. This records configuration acceptance only; it does not validate runtime adapters or start network services.
 
