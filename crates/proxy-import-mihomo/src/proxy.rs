@@ -5329,9 +5329,17 @@ fn valid_mihomo_shadowsocks_fields(value: &Value) -> Option<()> {
         "chacha20-ietf",
         "xchacha20",
         "chacha20",
+        "none",
     ];
     let cipher = value.get("cipher")?.as_str()?;
-    if !CIPHERS.contains(&cipher) || value.get("password")?.as_str()?.is_empty() {
+    let password = match value.get("password") {
+        None | Some(Value::Null) => "",
+        Some(Value::String(password)) => password.as_str(),
+        _ => return None,
+    };
+    // sing-shadowsocks2's registered "none" method is a no-encryption
+    // passthrough and does not require or inspect a password.
+    if !CIPHERS.contains(&cipher) || (cipher != "none" && password.is_empty()) {
         return None;
     }
     for key in ["udp", "udp-over-tcp"] {
