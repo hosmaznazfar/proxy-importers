@@ -2349,8 +2349,9 @@ fn valid_wireguard_reserved(value: &Value) -> bool {
             items.is_empty()
                 || (items.len() == 3
                     && items.iter().all(|item| {
-                        mihomo_weak_int(Some(item))
-                            .is_some_and(|number| (0..=u8::MAX as i64).contains(&number))
+                        item.is_null()
+                            || mihomo_weak_int(Some(item))
+                                .is_some_and(|number| (0..=u8::MAX as i64).contains(&number))
                     }))
         }
         _ => false,
