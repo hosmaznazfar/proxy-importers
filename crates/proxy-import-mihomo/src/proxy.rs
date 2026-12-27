@@ -2347,9 +2347,10 @@ fn valid_wireguard_reserved(value: &Value) -> bool {
             .is_ok_and(|bytes| bytes.len() == 3),
         Value::Sequence(items) => {
             items.len() == 3
-                && items
-                    .iter()
-                    .all(|item| item.as_u64().is_some_and(|number| number <= u8::MAX as u64))
+                && items.iter().all(|item| {
+                    mihomo_weak_int(Some(item))
+                        .is_some_and(|number| (0..=u8::MAX as i64).contains(&number))
+                })
         }
         _ => false,
     }
