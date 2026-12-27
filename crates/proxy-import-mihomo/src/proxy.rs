@@ -2635,8 +2635,9 @@ fn valid_http_options(value: &Value) -> bool {
         return false;
     }
     if let Some(path) = value.get("path").filter(|path| !path.is_null()) {
+        // HTTPOptions.Path is []string in Mihomo; the weak structure
+        // decoder does not coerce a scalar string into a slice.
         let valid_path = match path {
-            Value::String(path) => valid_http_request_path(path, method),
             Value::Sequence(paths) => {
                 paths.len() <= 256
                     && paths.iter().all(|path| {
@@ -2825,9 +2826,10 @@ fn valid_h2_options(value: &Value) -> Option<Vec<String>> {
     {
         return None;
     }
+    // HTTP2Options.Host is []string; scalar strings are not decoded as
+    // slices by Mihomo's weak structure decoder.
     let hosts = match value.get("host") {
         None | Some(Value::Null) => Vec::new(),
-        Some(Value::String(host)) => vec![host.clone()],
         Some(Value::Sequence(hosts)) => hosts
             .iter()
             .map(Value::as_str)
