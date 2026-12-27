@@ -4438,6 +4438,16 @@ mod tests {
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
 
+        let null_optional_fields = valid
+            .replace("mtu: 0", "mtu: null")
+            .replace("workers: 0", "workers: null")
+            .replace("persistent-keepalive: 25", "persistent-keepalive: null")
+            .replace("refresh-server-ip-interval: 60", "refresh-server-ip-interval: null")
+            .replace("reserved: AQID", "reserved: null");
+        let parsed = parse_profile_detailed(&null_optional_fields).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
         for field in [
             "workers: -1",
             "persistent-keepalive: -1",
