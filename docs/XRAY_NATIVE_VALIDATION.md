@@ -1,6 +1,6 @@
 # Xray native differential validation
 
-**Status:** XR-7 exact-binary matrix executed on 2026-12-27; XR-8 native differential and source-coverage reconciliation recorded in [`XRAY_COVERAGE_AUDIT.md`](XRAY_COVERAGE_AUDIT.md) and the coverage documents. Maintainer-local verification of XR-6.5–XR-6.7 and the current Rust batch remains pending and is not claimed here.  
+**Status:** XR-7 exact-binary matrix, XR-8 native differential/source-coverage reconciliation, and maintainer-local Rust verification complete (2026-12-27). The maintainer confirmed all focused Xray, structured all-features, workspace, formatting, and warning-denied Clippy checks passed. This does not claim Proxyctl runtime-adapter or activation validation.  
 **Pinned target:** XTLS/Xray-core v26.11.9, commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9`  
 **Purpose:** Compare importer assumptions with the exact pinned native configuration validator using synthetic, non-sensitive fixtures. This records configuration acceptance only; it does not validate runtime adapters or start network services.
 
@@ -126,7 +126,7 @@ Supplemental native probes under `/tmp/opencode/xray-native/variants/` and `vari
 
 Code/test commit: `3e7d32e2` (`fix(xray): close XR-7 native differential gaps`), covering VLESS encryption native parity and keeping malformed Xray outbound entries outbound-local under all-features profile parsing.
 
-Agent-run verification on 2026-12-27 (not maintainer-reported; maintainer-local confirmation remains pending for XR-6.5–XR-6.7 and this batch):
+Agent-run verification on 2026-12-27 (initial evidence; subsequently confirmed by maintainer-local verification):
 
 - `cargo fmt --all -- --check`: passed
 - `cargo test -p proxy-import-structured --no-default-features --features xray`: passed, 138 tests
@@ -134,4 +134,4 @@ Agent-run verification on 2026-12-27 (not maintainer-reported; maintainer-local 
 - `cargo test --workspace --all-targets --all-features`: passed
 - `cargo clippy --workspace --all-targets --all-features -- -D warnings`: passed
 
-These checks cover importer/schema/parser behavior only. They do not add runtime adapter support or native runtime validation.
+The maintainer subsequently confirmed that the focused Xray tests, structured all-features tests, full workspace tests, formatting check, and warning-denied workspace Clippy all passed locally. These checks cover importer/schema/parser behavior only. They do not add runtime adapter support or native runtime activation validation.
