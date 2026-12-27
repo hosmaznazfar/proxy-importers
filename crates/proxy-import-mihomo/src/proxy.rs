@@ -1320,7 +1320,6 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
             });
             push_string_option(&mut entries, "pbk", reality.get("public-key"));
             push_string_option(&mut entries, "sid", reality.get("short-id"));
-            push_string_option(&mut entries, "sni", reality.get("servername"));
             if let Some(support) = reality.get("support-x25519mlkem768") {
                 push_option(&mut entries, "support-x25519mlkem768", support);
             }
@@ -1574,15 +1573,12 @@ fn valid_reality_opts(v: &Value) -> Option<()> {
         })
         || reality
             .get("support-x25519mlkem768")
-            .is_some_and(|value| !value.is_null() && !value.is_bool())
+            .is_some_and(|value| {
+                !value.is_null() && mihomo_weak_bool(Some(value), false).is_none()
+            })
         || !has_only_keys(
             reality,
-            &[
-                "public-key",
-                "short-id",
-                "servername",
-                "support-x25519mlkem768",
-            ],
+            &["public-key", "short-id", "support-x25519mlkem768"],
         )
     {
         return None;
