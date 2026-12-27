@@ -814,8 +814,8 @@ Do not label Mihomo fully covered until every admitted protocol/field has a docu
 
 | Area | Current disposition |
 |---|---|
-| Cipher names | Exact case-sensitive v1.19.34 sing-shadowsocks2 v0.2.8 method registry validated; classic AEAD, stream and 2022 names covered by regression. |
-| Password bytes | Exact-empty rejected; whitespace-only preserved. No key derivation or cipher initialization. |
+| Cipher names | Exact case-sensitive v1.19.34 sing-shadowsocks2 v0.2.8 method registry validated; classic AEAD, stream, 2022 names and `none` passthrough covered. `none` is unencrypted and does not require a password. |
+| Password bytes | Encrypted methods reject exact-empty passwords and preserve whitespace-only values; registered `none` accepts missing/null/empty/whitespace password because the source passthrough ignores it. No key derivation or cipher initialization. |
 | UDP / UDP-over-TCP | Optional bool scalar types checked; weak integer-to-bool compatibility follows shared Mihomo decoder. |
 | UDP-over-TCP version | Integer scalar shape checked; source default/current/legacy numeric values still pending dependency-constant confirmation. |
 | Plugin options / client fingerprint | Deferred to M10; no plugin validation claim from M9. |
