@@ -2,13 +2,13 @@
 
 # Importer coverage completion plan
 
-**Status:** Xray v26.11.9 importer coverage closed and maintainer-verified; broader importer roadmap remains in progress  
+**Status:** Xray v26.11.9 importer coverage closed; the three-core coverage gate still has Mihomo and sing-box verification work open  
 **Last reviewed:** 2026-12-27  
 **Scope:** `proxy-importers` format parsing, core-neutral normalization, diagnostics, fixtures, and published crate releases. Proxyctl owns runtime-core compatibility, native configuration, validation, activation, and lifecycle.
 
 This document is the working plan for completing and accurately documenting importer coverage across the source formats and runtime ecosystems relevant to Proxyctl. It supplements the existing importer implementation/status documents; it does not replace their history or declare every listed protocol universally supported.
 
-**Current sing-box gate (2026-12-25):** SB-1 through SB-6 Rust schema/profile coverage is maintainer-verified on both pinned schema tracks: stable v1.14.11 and prerelease v1.15.0-beta.5. SB-7 is the final Sing-box native exact-binary acceptance phase. The maintainer reports SB-7.1 through SB-7.4 passed on the exact stable v1.14.11 and prerelease v1.15.0-beta.5 binaries. SB-7.5 through SB-7.7 source-backed fixture procedures are now documented; their native runs and SB-7.8 reconciliation remain pending. Exact binary paths, complete version output, SHA-256 digests and provenance must still be captured in the evidence ledger. Keep both tracks independent; beta5 is prerelease, not stable or LTS. Public SingBoxVersion variant names remain unchanged for API compatibility and identify schema tracks rather than patch-level releases.
+**Current sing-box gate (reconciled 2026-12-27):** Rust schema implementation is present for stable v1.14.11 and prerelease v1.15.0-beta.5. SB-1–SB-4 and SB-6 are recorded as maintainer-verified; SB-5.1–SB-5.4 are verified, while SB-5.5–SB-5.7 remain explicitly pending maintainer-local Rust verification in the detailed evidence. Native stable v1.14.11 SB-7.1–SB-7.8 is closed in [SING_BOX_STABLE_1_14_11_CLOSURE.md](SING_BOX_STABLE_1_14_11_CLOSURE.md). Native prerelease beta.5 SB-7.1–SB-7.8 remains pending; do not infer beta native acceptance from stable results. Keep both tracks independent. Beta.5 is prerelease, not stable or LTS. Public SingBoxVersion variant names remain unchanged for API compatibility and identify schema tracks rather than patch-level releases.
 
 ## 1. Architecture boundaries — fixed decisions
 
@@ -22,6 +22,18 @@ This document is the working plan for completing and accurately documenting impo
 - Preserve the existing static importer registry and Cargo feature gates. No dynamic plugin system is planned.
 
 See also Proxyctl's [Multi-core expansion plan](https://github.com/hosmaznazfar/proxyctl/blob/main/docs/CORE_EXPANSION_PLAN.md) for runtime-core sequencing and acceptance.
+
+## 2A. Three-core coverage reconciliation — 2026-12-27
+
+This is the current acceptance summary. It intentionally distinguishes importer implementation, maintainer-local Rust verification, exact-source/native differential validation, and Proxyctl runtime activation.
+
+| Core | Pinned target | Importer/source audit | Maintainer Rust verification | Native differential | Remaining gate |
+|---|---|---|---|---|---|
+| Mihomo | v1.19.34 | M1–M16 implementation/source records exist; M15/M16 are the final cross-protocol/registry campaign. | M1–M14 verified; current M15/M16 campaign verification is still recorded pending in `FORMAT_STATUS.md`. | M17 positive/negative native fixture execution pending. | Verify M15/M16 locally, execute M17 against exact v1.19.34, then reconcile matrix/status. |
+| sing-box | v1.14.11 stable; v1.15.0-beta.5 prerelease | SB-1–SB-7 schema/fixture work exists; stable and prerelease tracks are kept separate. | SB-1–SB-4 and SB-6 verified; SB-5.1–SB-5.4 verified; SB-5.5–SB-5.7 still pending in detailed records. | Stable SB-7 closed; beta.5 SB-7 pending. | Verify SB-5.5–SB-5.7 Rust checks; optionally complete beta.5 native SB-7 and record its exact binary provenance. |
+| Xray | v26.11.9 | XR-0–XR-8 source audit, constrained outbound projection and native differential are complete. | Maintainer confirmed focused Xray, structured all-features, workspace, fmt and warning-denied Clippy checks passed on 2026-12-27. | XR-7/XR-8 complete; 39-fixture native matrix recorded. | No importer gate remains; Proxyctl adapter/runtime compatibility is separate. |
+
+**Cross-core work still open:** equivalent-profile regression across the three importers, shared-model preservation comparisons, version-gate consistency, and explicit adapter capability outcomes. The full Xray profile, WireGuard tunnel, multi-server expansion, certificate-file validation, Lua/geodata loading and runtime activation candidates are tracked separately in [FEATURES.md](FEATURES.md); they are not implicit completion criteria for the current single-node importer contract.
 
 ## 2. Baseline: existing implementation and known limits
 
@@ -61,8 +73,8 @@ These are retained from the current format status and prior implementation notes
 
 ## Active roadmap order (corrected 2026-12-21)
 
-1. **Mihomo v1.19.34** — importer implementation and maintainer-reported Rust validation are complete; M17 native differential validation remains explicitly pending and does not block starting the next importer phase. Do not mark Mihomo fully closed until the pinned native positive/negative fixtures pass.
-2. **sing-box 1.14.11 + 1.15.0-beta.5 — COMPLETE (2026-12-25)** — SB-1 through SB-6 Rust schema/profile coverage is complete for the pinned stable and prerelease tracks. SB-7 exact-binary native validation remains a separate acceptance gate; beta.5 remains prerelease, not stable or LTS.
+1. **Mihomo v1.19.34** — M1–M14 implementation and verification are recorded as complete; M15/M16 implementation is documented, but the latest `FORMAT_STATUS.md` still records the combined M15–M17 campaign as awaiting maintainer-local verification. M17 exact-version native positive/negative validation is pending. Do not mark Mihomo fully closed until the current batch verification and pinned native fixtures are recorded.
+2. **sing-box v1.14.11 stable + v1.15.0-beta.5 prerelease** — schema implementation is present on both tracks. SB-1–SB-4 and SB-6 are maintainer-verified; SB-5.1–SB-5.4 are verified; SB-5.5–SB-5.7 maintainer Rust verification remains pending in detailed records. Stable native SB-7 is complete; beta.5 native SB-7 remains pending. Beta.5 is prerelease, not stable or LTS.
 3. **Xray v26.11.9 — COMPLETE (2026-12-27)** — XR-0 through XR-8 implementation, source differential, native `xray run -test` matrix, documentation reconciliation, and maintainer-local Rust verification are complete. The maintainer confirmed the focused Xray tests, structured all-features tests, full workspace tests, formatting check, and warning-denied workspace Clippy all passed. See [XRAY_COVERAGE_AUDIT.md](XRAY_COVERAGE_AUDIT.md) and [XRAY_NATIVE_VALIDATION.md](XRAY_NATIVE_VALIDATION.md). This closes the importer acceptance gate only; Proxyctl runtime adapter/activation support remains a separate project responsibility.
 4. **Cross-core structured regression** — compare equivalent profiles, field preservation, version gates and adapter outcomes for the three core importers.
 5. **OpenVPN, WireGuard and AmneziaWG** — complete their dedicated format/version coverage.
@@ -96,7 +108,7 @@ Keep stable sing-box v1.14.11 and prerelease v1.15.0-beta.5 as independent schem
 The final source/diff pass also checked DERP single/listable string and object forms, numeric/object STUN forms, Hysteria Realm HTTP/2 settings, the OOM-killer default interval bounds, and all three ACME DNS-01 provider variants. Latest service/provider implementation and fixture work is committed through 135784a5dd8ed3958e94249469c7187aa5f7136a. SB-5.1 through SB-5.4 are implemented, source/diff-audited and maintainer-verified after the stable, beta, all-features, workspace, formatting and warning-denied Clippy checks passed. SB-5.5 through SB-5.7 are implemented and source/diff-audited; the full maintainer check set for SB-5.5 through SB-5.7 is pending.
 
 For every sub-phase: add positive and negative fixtures for both applicable tracks, preserve the complete original endpoint object, use secret-safe synthetic data, source/diff-audit all validator call sites, update the matrix/status/plan, and wait for maintainer-local focused tests, formatting, full workspace tests and warning-denied Clippy before marking verification complete. Native sing-box validation remains in SB-7; no daemon, VPN, interface, route, listener, certificate issuance, remote authentication or host-network mutation is performed during import.
-## SB-5 implementation sequence — services, certificate providers and shared root services (SB-5.1–SB-5.7 implemented; final verification pending)
+## SB-5 implementation sequence — services, certificate providers and shared root services (SB-5.1–SB-5.7 implemented; SB-5.5–SB-5.7 maintainer verification pending)
 
 Keep stable sing-box v1.14.11 and prerelease v1.15.0-beta.5 as independent schema tracks. Before implementation, compare each pinned `include/registry.go`, real registration files, build-tag stubs, option structs, custom JSON decoders, constructors and reference resolution. A registered schema remains importable even if a particular binary build uses a runtime stub; build availability must be recorded separately from schema registration.
 
