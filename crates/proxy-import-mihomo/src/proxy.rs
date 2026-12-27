@@ -868,19 +868,18 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         && (!matches!(
             protocol,
             Protocol::WireGuard | Protocol::Masque | Protocol::OpenVpn
-        ) || v
-            .get("remote-dns-resolve")
-            .is_some_and(|value| !value.is_bool())
-            || v.get("dns").is_some_and(|value| {
-                value.as_sequence().is_none_or(|servers| {
-                    servers.is_empty()
-                        || servers.iter().any(|server| {
-                            server.as_str().is_none_or(|text| {
-                                text.trim().is_empty() || text.chars().any(char::is_control)
-                            })
+        ) || v.get("remote-dns-resolve").is_some_and(|value| {
+            !value.is_null() && mihomo_weak_bool(Some(value), false).is_none()
+        }) || v.get("dns").is_some_and(|value| {
+            !value.is_null()
+                && value.as_sequence().is_none_or(|servers| {
+                    servers.iter().any(|server| {
+                        server.as_str().is_none_or(|text| {
+                            text.trim().is_empty() || text.chars().any(char::is_control)
                         })
+                    })
                 })
-            }))
+        }))
     {
         return None;
     }
@@ -903,16 +902,10 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     // AnyTLS has inherent TLS and no tls selector in AnyTLSOption. Keep
     // an unknown source tls value opaque; it must not activate VLESS/VMess
     // TLS-specific validation or change AnyTLS security-mode semantics.
-    let tls_enabled = protocol != Protocol::AnyTls
-        && if matches!(protocol, Protocol::Socks | Protocol::Http) {
-            mihomo_weak_bool(v.get("tls"), false)?
-        } else {
-            matches!(v.get("tls"), Some(Value::Bool(true)))
-                || v.get("tls").is_some_and(|tls| {
-                    tls.as_mapping().is_some()
-                        && tls.get("enabled").and_then(Value::as_bool) != Some(false)
-                })
-        };
+    let tls_enabled = matches!(
+        protocol,
+        Protocol::Vless | Protocol::Vmess | Protocol::Socks | Protocol::Http
+    ) && mihomo_weak_bool(v.get("tls"), false)?;
     let shadowsocks_tls_plugin = protocol == Protocol::Shadowsocks
         && v.get("plugin")
             .and_then(Value::as_str)
@@ -1002,12 +995,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         })
         || !optional_string_or_sequence(v.get("alpn"))
         || v.get("skip-cert-verify").is_some_and(|value| {
-            !value.is_null()
-                && if matches!(protocol, Protocol::Socks | Protocol::Http) {
-                    mihomo_weak_bool(Some(value), false).is_none()
-                } else {
-                    !value.is_bool()
-                }
+            !value.is_null() && mihomo_weak_bool(Some(value), false).is_none()
         })
     {
         return None;
@@ -1039,69 +1027,15 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         valid_mekya_options(mekya)?;
         push_option(&mut entries, "mekya_opts", mekya);
     }
-    if matches!(protocol, Protocol::Socks | Protocol::Http) {
-        if tls_enabled {
-            entries.push(OptionEntry {
-                key: "security".into(),
-                value: JsonValue::String("tls".into()),
-            });
-        }
-    } else if let Some(tls) = v.get("tls").filter(|_| protocol != Protocol::AnyTls) {
-        match tls {
-            Value::Bool(true) => entries.push(OptionEntry {
-                key: "security".into(),
-                value: JsonValue::String("tls".into()),
-            }),
-            Value::Bool(false) => {}
-            Value::Mapping(_) => {
-                if !valid_tls_name(tls.get("servername"))
-                    || !valid_tls_name(tls.get("server-name"))
-                    || !optional_string_or_sequence(tls.get("alpn"))
-                    || (tls.get("enabled").and_then(Value::as_bool) != Some(false)
-                        && !valid_client_fingerprint_value(tls.get("client-fingerprint")))
-                    || tls.get("enabled").is_some_and(|enabled| !enabled.is_bool())
-                    || values_conflict(tls.get("servername"), tls.get("server-name"))
-                    || values_conflict(
-                        tls.get("servername").or_else(|| tls.get("server-name")),
-                        v.get("servername"),
-                    )
-                    || values_conflict(tls.get("alpn"), v.get("alpn"))
-                    || values_conflict(tls.get("client-fingerprint"), v.get("client-fingerprint"))
-                {
-                    return None;
-                }
-                if !has_only_keys(
-                    tls,
-                    &[
-                        "enabled",
-                        "servername",
-                        "server-name",
-                        "alpn",
-                        "client-fingerprint",
-                    ],
-                ) {
-                    return None;
-                }
-                if tls.get("enabled").and_then(Value::as_bool) != Some(false) {
-                    entries.push(OptionEntry {
-                        key: "security".into(),
-                        value: JsonValue::String("tls".into()),
-                    });
-                }
-                push_string_option(
-                    &mut entries,
-                    "sni",
-                    tls.get("servername").or_else(|| tls.get("server-name")),
-                );
-                push_string_option(&mut entries, "alpn", tls.get("alpn"));
-                if tls.get("enabled").and_then(Value::as_bool) != Some(false) {
-                    push_client_fingerprint(&mut entries, tls.get("client-fingerprint"));
-                }
-            }
-            _ => return None,
-        }
+    if tls_enabled {
+        entries.push(OptionEntry {
+            key: "security".into(),
+            value: JsonValue::String("tls".into()),
+        });
     }
-    if protocol != Protocol::AnyTls && !entries.iter().any(|entry| entry.key == "sni") {
+    if matches!(protocol, Protocol::Vless | Protocol::Vmess)
+        && !entries.iter().any(|entry| entry.key == "sni")
+    {
         push_string_option(&mut entries, "sni", v.get("servername"));
     }
     if !entries.iter().any(|entry| entry.key == "alpn") {
@@ -1112,24 +1046,36 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     } else if !client_fingerprint_active && let Some(value) = v.get("client-fingerprint") {
         push_option(&mut entries, "client-fingerprint", value);
     }
-    if let Some(value) = v.get("skip-cert-verify") {
-        if matches!(protocol, Protocol::Socks | Protocol::Http) {
-            if !value.is_null() {
-                let normalized = Value::Bool(mihomo_weak_bool(Some(value), false)?);
-                push_string_option(&mut entries, "insecure", Some(&normalized));
-            }
-        } else {
-            push_string_option(&mut entries, "insecure", Some(value));
-        }
+    if let Some(value) = v.get("skip-cert-verify").filter(|value| !value.is_null()) {
+        let normalized = Value::Bool(mihomo_weak_bool(Some(value), false)?);
+        push_string_option(&mut entries, "insecure", Some(&normalized));
     }
+    let udp_option_supported = matches!(
+        protocol,
+        Protocol::Vless
+            | Protocol::Vmess
+            | Protocol::Trojan
+            | Protocol::Shadowsocks
+            | Protocol::ShadowsocksR
+            | Protocol::WireGuard
+            | Protocol::Snell
+            | Protocol::Mieru
+            | Protocol::TrustTunnel
+            | Protocol::Masque
+            | Protocol::OpenVpn
+            | Protocol::AnyTls
+            | Protocol::Socks
+    );
     for key in ["udp", "remote-dns-resolve", "dns"] {
         if let Some(value) = v.get(key) {
-            if key == "udp" && matches!(protocol, Protocol::Socks | Protocol::WireGuard) {
+            if key == "udp" && udp_option_supported {
                 entries.push(OptionEntry {
                     key: key.into(),
                     value: JsonValue::Bool(mihomo_weak_bool(Some(value), false)?),
                 });
-            } else if key == "remote-dns-resolve" && protocol == Protocol::WireGuard {
+            } else if key == "remote-dns-resolve"
+                && matches!(protocol, Protocol::WireGuard | Protocol::Masque | Protocol::OpenVpn)
+            {
                 entries.push(OptionEntry {
                     key: key.into(),
                     value: JsonValue::Bool(mihomo_weak_bool(Some(value), false)?),
