@@ -1126,17 +1126,15 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     for key in ["udp", "remote-dns-resolve", "dns"] {
         if let Some(value) = v.get(key) {
             if key == "udp" && udp_option_supported {
-                entries.push(OptionEntry {
-                    key: key.into(),
-                    value: JsonValue::Bool(mihomo_weak_bool(Some(value), false)?),
-                });
+                // Validate using Mihomo's weak bool conversion, but retain
+                // the original scalar in OptionEntry for source fidelity.
+                mihomo_weak_bool(Some(value), false)?;
+                push_option(&mut entries, key, value);
             } else if key == "remote-dns-resolve"
                 && matches!(protocol, Protocol::WireGuard | Protocol::Masque | Protocol::OpenVpn)
             {
-                entries.push(OptionEntry {
-                    key: key.into(),
-                    value: JsonValue::Bool(mihomo_weak_bool(Some(value), false)?),
-                });
+                mihomo_weak_bool(Some(value), false)?;
+                push_option(&mut entries, key, value);
             } else {
                 push_option(&mut entries, key, value);
             }
