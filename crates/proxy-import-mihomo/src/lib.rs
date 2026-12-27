@@ -1595,6 +1595,14 @@ mod tests {
             Some(&expected_reserved)
         );
 
+        let weak_reserved = valid.replace(
+            "reserved: [1, 2, 3]",
+            "reserved: [\"1\", 2.0, 3]",
+        );
+        let parsed = parse_profile_detailed(&weak_reserved).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
         for peer_fields in [
             "port: 0",
             "port: 65536",
