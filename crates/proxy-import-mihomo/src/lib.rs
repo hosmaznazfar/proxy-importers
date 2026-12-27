@@ -2031,13 +2031,14 @@ mod tests {
         assert!(parsed.skipped.is_empty());
         assert_eq!(parsed.nodes[0].option("security"), Some("tls"));
         assert_eq!(parsed.nodes[0].option("insecure"), Some("true"));
+        let expected_udp = serde_json::Value::from(1);
         assert_eq!(
             parsed.nodes[0]
                 .option_entries
                 .iter()
                 .find(|entry| entry.key == "udp")
                 .map(|entry| &entry.value),
-            Some(&serde_json::Value::Bool(true))
+            Some(&expected_udp)
         );
 
         let disabled = enabled
@@ -2049,6 +2050,15 @@ mod tests {
         assert!(parsed.skipped.is_empty());
         assert!(parsed.nodes[0].option("security").is_none());
         assert_eq!(parsed.nodes[0].option("insecure"), Some("false"));
+        let expected_udp = serde_json::Value::from(0);
+        assert_eq!(
+            parsed.nodes[0]
+                .option_entries
+                .iter()
+                .find(|entry| entry.key == "udp")
+                .map(|entry| &entry.value),
+            Some(&expected_udp)
+        );
 
         for field in ["tls: yes", "skip-cert-verify: yes", "udp: yes"] {
             let yaml = enabled.replace("tls: 1\n    skip-cert-verify: 1\n    udp: 1", field);
