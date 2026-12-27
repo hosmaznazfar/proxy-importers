@@ -736,7 +736,6 @@ fn optional_string(value: Option<&Value>) -> bool {
 fn optional_string_or_sequence(value: Option<&Value>) -> bool {
     value.is_none_or(|value| {
         value.is_null()
-            || value.is_string()
             || value
                 .as_sequence()
                 .is_some_and(|items| items.iter().all(Value::is_string))
