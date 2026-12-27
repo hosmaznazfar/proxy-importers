@@ -1112,7 +1112,12 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     }
     for key in ["udp", "remote-dns-resolve", "dns"] {
         if let Some(value) = v.get(key) {
-            if key == "udp" && protocol == Protocol::Socks && !value.is_null() {
+            if key == "udp" && matches!(protocol, Protocol::Socks | Protocol::WireGuard) {
+                entries.push(OptionEntry {
+                    key: key.into(),
+                    value: JsonValue::Bool(mihomo_weak_bool(Some(value), false)?),
+                });
+            } else if key == "remote-dns-resolve" && protocol == Protocol::WireGuard {
                 entries.push(OptionEntry {
                     key: key.into(),
                     value: JsonValue::Bool(mihomo_weak_bool(Some(value), false)?),
@@ -2302,14 +2307,13 @@ fn valid_ip_prefix(value: &str, expected_v6: Option<bool>) -> bool {
 }
 
 fn parse_allowed_ip_list(value: &Value) -> Option<Vec<String>> {
-    let values = match value {
-        Value::String(value) => value.split(',').map(str::to_owned).collect(),
-        Value::Sequence(values) => values
-            .iter()
-            .map(|value| value.as_str().map(str::to_owned))
-            .collect::<Option<Vec<_>>>()?,
-        _ => return None,
-    };
+    // Mihomo declares AllowedIPs as []string; its weak structure decoder
+    // does not convert comma-separated scalar strings into a slice.
+    let values = value
+        .as_sequence()?
+        .iter()
+        .map(|value| value.as_str().map(str::to_owned))
+        .collect::<Option<Vec<_>>>()?;
     values
         .iter()
         .all(|value| value.contains('/') && valid_ip_prefix(value, None))
@@ -2318,10 +2322,11 @@ fn parse_allowed_ip_list(value: &Value) -> Option<Vec<String>> {
 
 fn valid_wireguard_reserved(value: &Value) -> bool {
     match value {
-        Value::String(value) => {
-            let bytes = value.split(',').collect::<Vec<_>>();
-            bytes.len() == 3 && bytes.iter().all(|byte| byte.parse::<u8>().is_ok())
-        }
+        // []uint8 is the one slice type for which Mihomo's structure decoder
+        // accepts a scalar: it decodes that scalar as standard Base64 bytes.
+        Value::String(value) => STANDARD
+            .decode(value.replace(['\\r', '\\n'], ""))
+            .is_ok_and(|bytes| bytes.len() == 3),
         Value::Sequence(items) => {
             items.len() == 3
                 && items
@@ -3489,19 +3494,14 @@ fn valid_wireguard_simple(v: &Value) -> Option<()> {
                 .as_str()
                 .is_none_or(|key| !key.is_empty() && !valid_wireguard_key(key))
         })
-        || v.get("allowed-ips")
+        || v
+            .get("allowed-ips")
+            .filter(|value| !value.is_null())
             .is_some_and(|value| parse_allowed_ip_list(value).is_none())
         || v.get("reserved")
             .is_some_and(|reserved| !valid_wireguard_reserved(reserved))
     {
         return None;
-    }
-    for key in ["server", "public-key", "allowed-ips"] {
-        if v.get(key)
-            .is_some_and(|value| !value.is_string() && !value.is_sequence())
-        {
-            return None;
-        }
     }
     Some(())
 }
@@ -3524,7 +3524,19 @@ fn valid_wireguard_fields(v: &Value) -> Option<()> {
                 .as_str()
                 .is_none_or(|address| !valid_ip_prefix(address, Some(true)))
         })
-        || v.get("udp").is_some_and(|value| !value.is_bool())
+        || v
+            .get("udp")
+            .is_some_and(|value| !value.is_null() && mihomo_weak_bool(Some(value), false).is_none())
+        || v
+            .get("remote-dns-resolve")
+            .is_some_and(|value| !value.is_null() && mihomo_weak_bool(Some(value), false).is_none())
+        || v.get("dns").is_some_and(|value| {
+            !value.is_null()
+                && value
+                    .as_sequence()
+                    .is_none_or(|items| items.iter().any(|item| !item.is_string()))
+        })
+        || v.get("reserved").is_some_and(|reserved| !valid_wireguard_reserved(reserved))
         || v.get("mtu").is_some_and(|value| {
             let mtu = value
                 .as_i64()
@@ -3552,7 +3564,7 @@ fn valid_wireguard_fields(v: &Value) -> Option<()> {
     {
         return None;
     }
-    if let Some(ip_stack) = v.get("ip-stack") {
+    if let Some(ip_stack) = v.get("ip-stack").filter(|value| !value.is_null()) {
         if !has_only_keys(ip_stack, &["mode", "congestion-controller"]) {
             return None;
         }
@@ -3566,10 +3578,12 @@ fn valid_wireguard_fields(v: &Value) -> Option<()> {
             .and_then(Value::as_str)
             .unwrap_or_default()
             .to_ascii_lowercase();
-        if ip_stack.get("mode").is_some_and(|value| !value.is_string())
+        if ip_stack
+            .get("mode")
+            .is_some_and(|value| !value.is_null() && !value.is_string())
             || ip_stack
                 .get("congestion-controller")
-                .is_some_and(|value| !value.is_string())
+                .is_some_and(|value| !value.is_null() && !value.is_string())
             || !matches!(mode.as_str(), "" | "auto" | "mips" | "gvisor")
             || !matches!(congestion.as_str(), "" | "cubic" | "reno" | "bbr" | "bbr3")
         {
