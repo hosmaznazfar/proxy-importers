@@ -1554,20 +1554,22 @@ mod tests {
     ipv6: fd00::2/128
     private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
     pre-shared-key: 'invalid-base64!'
-    reserved: [1, 2]
+    reserved: [1, 2, 3]
     peers:
       - server: peer-one.fixture.invalid
         port: 51820
         public-key: AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=
-        allowed-ips: "0.0.0.0/1,128.0.0.0/1"
+        allowed-ips: [0.0.0.0/1, 128.0.0.0/1]
         pre-shared-key: AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=
         reserved: [1, 2, 3]
       - server: peer-two.fixture.invalid
         port: 51821
         public-key: AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=
         allowed-ips: [2000::/3]
-        reserved: '4,5,6'
-    udp: true
+        reserved: AQID
+    udp: 1
+    remote-dns-resolve: 1
+    dns: [1.1.1.1]
     mtu: 1408
 "#;
         let parsed = parse_profile_detailed(valid).unwrap();
@@ -1597,12 +1599,13 @@ mod tests {
             "server: bad/host",
             "pre-shared-key: 'invalid-base64!'",
             "allowed-ips: []",
+            "allowed-ips: '0.0.0.0/1,128.0.0.0/1'",
             "allowed-ips: '0.0.0.0/0,not-a-prefix'",
             "allowed-ips: '10.0.0.1'",
             "reserved: [1, 2]",
             "reserved: [1, 2, 256]",
-            "reserved: AQID",
             "reserved: '1,2'",
+            "reserved: '1,2,3'",
             "reserved: '1,2,256'",
             "unexpected: true",
         ] {
@@ -1633,6 +1636,15 @@ mod tests {
             assert!(parsed.nodes.is_empty(), "{peer_fields}");
             assert_eq!(parsed.skipped.len(), 1, "{peer_fields}");
         }
+
+        let invalid_top_level_reserved = valid.replacen(
+            "    reserved: [1, 2, 3]",
+            "    reserved: [1, 2]",
+            1,
+        );
+        let parsed = parse_profile_detailed(&invalid_top_level_reserved).unwrap();
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
 
         let duplicate = r#"proxies:
   - name: duplicate-wg-routes
@@ -3788,8 +3800,8 @@ mod tests {
     private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
     public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
     ip: 10.0.0.2/32
-    allowed-ips: "0.0.0.0/0,::/0"
-    remote-dns-resolve: true
+    allowed-ips: [0.0.0.0/0, ::/0]
+    remote-dns-resolve: 1
     dns: [1.1.1.1, tls://1.0.0.1]
 "#;
         let parsed = parse_profile_detailed(valid).unwrap();
@@ -3801,7 +3813,7 @@ mod tests {
         );
         assert_eq!(
             parsed.nodes[0].option("allowed-ips"),
-            Some(&serde_json::Value::String("0.0.0.0/0,::/0".into()))
+            Some(&serde_json::json!(["0.0.0.0/0", "::/0"]))
         );
         assert_eq!(
             parsed.nodes[0].option("dns"),
@@ -3812,7 +3824,6 @@ mod tests {
             "remote-dns-resolve: yes",
             "dns: 1.1.1.1",
             "dns: [1.1.1.1, 123]",
-            "dns: []",
         ] {
             let yaml = format!(
                 "proxies:\n  - name: invalid-wg-dns\n    type: wireguard\n    server: wg.fixture.invalid\n    port: 51820\n    private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n    public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n    ip: 10.0.0.2/32\n    {fields}\n"
@@ -3821,6 +3832,14 @@ mod tests {
             assert!(parsed.nodes.is_empty(), "{fields}");
             assert_eq!(parsed.skipped.len(), 1, "{fields}");
         }
+        let empty_dns = valid.replace(
+            "dns: [1.1.1.1, tls://1.0.0.1]",
+            "dns: []",
+        );
+        let parsed = parse_profile_detailed(&empty_dns).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
         let wrong_protocol = r#"proxies:
   - name: invalid-vless-dns
     type: vless
@@ -4380,6 +4399,7 @@ mod tests {
     workers: 0
     persistent-keepalive: 25
     refresh-server-ip-interval: 60
+    reserved: AQID
     ip-stack:
       mode: MIPS
       congestion-controller: BBR3
@@ -4402,6 +4422,22 @@ mod tests {
             60
         );
 
+        let null_ip_stack = valid.replace(
+            "ip-stack:\n      mode: MIPS\n      congestion-controller: BBR3",
+            "ip-stack: { mode: null, congestion-controller: null }",
+        );
+        let parsed = parse_profile_detailed(&null_ip_stack).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
+        let null_ip_stack_object = valid.replace(
+            "ip-stack:\n      mode: MIPS\n      congestion-controller: BBR3",
+            "ip-stack: null",
+        );
+        let parsed = parse_profile_detailed(&null_ip_stack_object).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
         for field in [
             "workers: -1",
             "persistent-keepalive: -1",
@@ -4418,7 +4454,9 @@ mod tests {
             "server: bad..host",
             "server: -bad.host",
             "reserved: '1,2'",
+            "reserved: '1,2,3'",
             "reserved: '1,2,256'",
+            "dns: 1.1.1.1",
         ] {
             let server = if field.starts_with("server:") {
                 ""
