@@ -2130,7 +2130,7 @@ fn valid_hysteria_fields(v: &Value) -> Option<()> {
         .into_iter()
         .any(|key| {
             v.get(key).is_some_and(|value| {
-                value.as_str().is_none_or(|text| {
+                !value.is_null() && value.as_str().is_none_or(|text| {
                     text.len() > 4096
                         || text.chars().any(|character| {
                             character.is_control()
