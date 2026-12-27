@@ -1206,7 +1206,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
                 })
             || options
                 .get("sequence-watermarking-enabled")
-                .is_some_and(|value| !value.is_null() && !value.is_bool())
+                .is_some_and(|value| !value.is_null() && mihomo_weak_bool(Some(value), false).is_none())
             || options
                 .get("defer-instance-derived-write-time")
                 .is_some_and(|value| !value.is_null() && !valid_tlsmirror_time_spec(value))
@@ -1216,7 +1216,7 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
                         || value.as_mapping().is_none()
                         || value
                             .get("enabled")
-                            .is_some_and(|enabled| !enabled.is_null() && !enabled.is_bool()))
+                            .is_some_and(|enabled| !enabled.is_null() && mihomo_weak_bool(Some(enabled), false).is_none()))
             })
             || options.get("connection-enrolment").is_some_and(|value| {
                 !value.is_null() && {
@@ -2729,7 +2729,7 @@ fn valid_ws_options(value: &Value) -> bool {
             .any(|key| {
                 value
                     .get(key)
-                    .is_some_and(|flag| !flag.is_null() && !flag.is_bool())
+                    .is_some_and(|flag| !flag.is_null() && mihomo_weak_bool(Some(flag), false).is_none())
             })
     {
         return false;
