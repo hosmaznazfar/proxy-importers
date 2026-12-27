@@ -1,22 +1,22 @@
 # sing-box native differential validation
 
-**Status:** SB-7.1–SB-7.4 maintainer-reported passing; SB-7.5–SB-7.7 fixtures source-audited and awaiting exact-binary execution; SB-7.8 closure pending  
+**Status (reconciled 2026-12-27):** Stable v1.14.11 SB-7.1–SB-7.8 is complete; prerelease v1.15.0-beta.5 native SB-7 remains pending. See `SING_BOX_STABLE_1_14_11_CLOSURE.md` for the stable evidence. Do not infer beta native parity from stable results.  
 **Pinned stable target:** sing-box v1.14.11  
 **Pinned prerelease target:** sing-box v1.15.0-beta.5  
-**Purpose:** Compare importer assumptions with each exact native configuration validator. SB-7.1–SB-7.4 results are recorded as maintainer-reported passes; SB-7.5–SB-7.7 remain unverified until their exact-binary runs are reported.
+**Purpose:** Compare importer assumptions with each exact native configuration validator. The stable track has a separate completed closure record; this file remains the procedure and outstanding ledger for prerelease beta.5.
 
 ## SB-7 sub-phase execution model
 
 | Sub-phase | Scope | Current state |
 |---|---|---|
-| **SB-7.1 — Exact binary and provenance baseline** | Record exact stable/prerelease executable versions, source release/tag, binary paths and SHA-256 digests; isolate the binaries and preserve command/output evidence. | Exact-version execution reported; path/digest/provenance metadata still pending. |
-| **SB-7.2 — Outbound, transport and TLS differential** | Exercise stable/beta positive and negative configurations, including TLS field gates, Naive connection rotation, bind-address IP-versus-prefix decoding and TLS custom-unmarshal constraints. | Maintainer-reported pass on both exact tracks (2026-12-25). |
-| **SB-7.3 — DNS native semantics** | Exercise DNS matcher construction, CIDR/port grammar, Go RE2, DNS response RR zone/base64 parsing and malformed response records. | Maintainer-reported pass on both exact tracks (2026-12-25). |
-| **SB-7.4 — Route matcher native validation** | Exercise domain/domain-suffix empties, domain/process-path/package-name Go RE2 compilation, and empty matcher lists. | Maintainer-reported pass on both exact tracks (2026-12-25). |
-| **SB-7.5 — RuleSet native parsing and file semantics** | Validate inline/local/remote RuleSet construction, format inference, multi-tag placeholders and actual local source-file parsing. | Source-backed fixture set added; exact-binary execution pending. |
-| **SB-7.6 — Route references and action constructors** | Validate cross-section references, versioned OutboundReference forms and constructor-only action constraints. | Source-backed fixture set added, including beta-only sniffer registrations; exact-binary execution pending. |
-| **SB-7.7 — Experimental/runtime construction boundaries** | Validate cache/debug/Clash API constructor constraints without starting listeners or mutating runtime state. | Existing version-gate fixtures plus debug-null positive added; exact-binary execution pending. |
-| **SB-7.8 — Final differential acceptance** | Reconcile every result with importer fixtures, record deviations and close native acceptance only after both exact binaries complete the full matrix. | Acceptance ledger added; blocked on SB-7.5–SB-7.7 execution and provenance metadata. |
+| **SB-7.1 — Exact binary and provenance baseline** | Record exact stable/prerelease executable versions, source release/tag, binary paths and SHA-256 digests; isolate the binaries and preserve command/output evidence. | Stable provenance recorded in the stable closure; beta.5 provenance and execution remain pending. |
+| **SB-7.2 — Outbound, transport and TLS differential** | Exercise stable/beta positive and negative configurations, including TLS field gates, Naive connection rotation, bind-address IP-versus-prefix decoding and TLS custom-unmarshal constraints. | Maintainer-reported pass on stable; beta.5 native execution pending. |
+| **SB-7.3 — DNS native semantics** | Exercise DNS matcher construction, CIDR/port grammar, Go RE2, DNS response RR zone/base64 parsing and malformed response records. | Maintainer-reported pass on stable; beta.5 native execution pending. |
+| **SB-7.4 — Route matcher native validation** | Exercise domain/domain-suffix empties, domain/process-path/package-name Go RE2 compilation, and empty matcher lists. | Maintainer-reported pass on stable; beta.5 native execution pending. |
+| **SB-7.5 — RuleSet native parsing and file semantics** | Validate inline/local/remote RuleSet construction, format inference, multi-tag placeholders and actual local source-file parsing. | Stable pass recorded in stable closure; beta.5 exact-binary execution pending. |
+| **SB-7.6 — Route references and action constructors** | Validate cross-section references, versioned OutboundReference forms and constructor-only action constraints. | Stable pass recorded in stable closure; beta.5 exact-binary execution pending. |
+| **SB-7.7 — Experimental/runtime construction boundaries** | Validate cache/debug/Clash API constructor constraints without starting listeners or mutating runtime state. | Stable pass recorded in stable closure; beta.5 exact-binary execution pending. |
+| **SB-7.8 — Final differential acceptance** | Reconcile every result with importer fixtures, record deviations and close native acceptance only after both exact binaries complete the full matrix. | Stable SB-7.8 closed; beta.5 reconciliation is pending its exact-binary fixture runs and provenance. |
 
 A sub-phase is not native-verified merely because its fixture and command are documented. Only maintainer-reported runs of the exact pinned executables can close the native acceptance gate.
 
@@ -1252,19 +1252,19 @@ Expected: debug null passes on both; cache beta fixture fails on stable and pass
 
 ## SB-7.8 — Final differential acceptance and closure
 
-Do not close SB-7 until the maintainer has run all SB-7.5, SB-7.6 and SB-7.7 commands above with the exact two executables and reported the outcomes. SB-7.1–SB-7.4 are recorded as maintainer-reported passing as of 2026-12-25; the executable metadata table above must still contain the exact version output, absolute paths, SHA-256 digests, provenance and execution date before the evidence record is complete.
+Stable v1.14.11 SB-7 is already closed; do not reopen it based on this prerelease checklist. Do not close beta.5 SB-7 until the maintainer has run all beta-specific SB-7.1–SB-7.7 commands with the exact v1.15.0-beta.5 executable and reported the outcomes. The stable provenance and results are recorded in `SING_BOX_STABLE_1_14_11_CLOSURE.md`; beta executable metadata and native fixture results remain pending.
 
 Use this acceptance ledger. Replace Pending only with an observed result and retain the command output in the maintainer's local evidence log.
 
 | Sub-phase | Stable v1.14.11 | Prerelease v1.15.0-beta.5 | Evidence state |
 |---|---|---|---|
-| SB-7.1 binary identity and provenance | Exact-version run reported; metadata pending | Exact-version run reported; metadata pending | Execution reported; provenance record incomplete |
-| SB-7.2 outbound/TLS differential | Pass reported | Pass reported | Maintainer-reported pass |
-| SB-7.3 DNS native semantics | Pass reported | Pass reported | Maintainer-reported pass |
-| SB-7.4 route matcher semantics | Pass reported | Pass reported | Maintainer-reported pass |
-| SB-7.5 RuleSet parse/file semantics | Pending | Pending | Not verified |
-| SB-7.6 route references/action constructors | Pending | Pending | Not verified |
-| SB-7.7 experimental construction boundaries | Pending | Pending | Not verified |
-| SB-7.8 final reconciliation | Pending | Pending | Blocked by SB-7.5–SB-7.7 and provenance metadata |
+| SB-7.1 binary identity and provenance | Complete; see stable closure | Pending | Stable provenance complete; beta provenance pending |
+| SB-7.2 outbound/TLS differential | Stable pass / closed | Pending | Stable complete; beta pending |
+| SB-7.3 DNS native semantics | Stable pass / closed | Pending | Stable complete; beta pending |
+| SB-7.4 route matcher semantics | Stable pass / closed | Pending | Stable complete; beta pending |
+| SB-7.5 RuleSet parse/file semantics | Stable pass / closed | Pending | Stable complete; beta pending |
+| SB-7.6 route references/action constructors | Stable pass / closed | Pending | Stable complete; beta pending |
+| SB-7.7 experimental construction boundaries | Stable pass / closed | Pending | Stable complete; beta pending |
+| SB-7.8 final reconciliation | Stable pass / closed | Pending | Stable complete; beta pending |
 
 Closure requires: every positive/negative fixture has an explicit per-version expected and observed result; every discrepancy is fixed in the importer or documented as a native-only/runtime/build-dependent distinction; Rust stable-only, prerelease-only, combined and all-feature tests pass; workspace all-target/all-feature tests pass; formatting and warning-denied Clippy pass; and the version/digest/provenance record is complete. A documented fixture is not a passing fixture. Native check does not establish connectivity or runtime behavior.
