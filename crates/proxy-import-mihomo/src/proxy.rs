@@ -995,7 +995,22 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         })
         || !optional_string_or_sequence(v.get("alpn"))
         || v.get("skip-cert-verify").is_some_and(|value| {
-            !value.is_null() && mihomo_weak_bool(Some(value), false).is_none()
+            !value.is_null()
+                && matches!(
+                    protocol,
+                    Protocol::Vless
+                        | Protocol::Vmess
+                        | Protocol::Trojan
+                        | Protocol::Hysteria
+                        | Protocol::Hysteria2
+                        | Protocol::Tuic
+                        | Protocol::AnyTls
+                        | Protocol::Socks
+                        | Protocol::Http
+                        | Protocol::TrustTunnel
+                        | Protocol::Masque
+                )
+                && mihomo_weak_bool(Some(value), false).is_none()
         })
     {
         return None;
@@ -1032,6 +1047,15 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
             key: "security".into(),
             value: JsonValue::String("tls".into()),
         });
+    } else if !matches!(
+        protocol,
+        Protocol::Vless | Protocol::Vmess | Protocol::Socks | Protocol::Http
+    ) {
+        if let Some(value) = v.get("tls").filter(|value| !value.is_null()) {
+            // Preserve a non-native field without treating it as a TLS
+            // selector for protocols whose native option struct has none.
+            push_option(&mut entries, "tls", value);
+        }
     }
     if matches!(protocol, Protocol::Vless | Protocol::Vmess)
         && !entries.iter().any(|entry| entry.key == "sni")
@@ -1047,8 +1071,26 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
         push_option(&mut entries, "client-fingerprint", value);
     }
     if let Some(value) = v.get("skip-cert-verify").filter(|value| !value.is_null()) {
-        let normalized = Value::Bool(mihomo_weak_bool(Some(value), false)?);
-        push_string_option(&mut entries, "insecure", Some(&normalized));
+        if matches!(
+            protocol,
+            Protocol::Vless
+                | Protocol::Vmess
+                | Protocol::Trojan
+                | Protocol::Hysteria
+                | Protocol::Hysteria2
+                | Protocol::Tuic
+                | Protocol::AnyTls
+                | Protocol::Socks
+                | Protocol::Http
+                | Protocol::TrustTunnel
+                | Protocol::Masque
+        ) {
+            let normalized = Value::Bool(mihomo_weak_bool(Some(value), false)?);
+            push_string_option(&mut entries, "insecure", Some(&normalized));
+        } else {
+            // Keep fields that are not declared by this outbound opaque.
+            push_option(&mut entries, "skip-cert-verify", value);
+        }
     }
     let udp_option_supported = matches!(
         protocol,
