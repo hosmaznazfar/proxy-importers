@@ -1816,6 +1816,8 @@ mod tests {
     fingerprint: null
     certificate: null
     private-key: null
+    tls: true
+    skip-cert-verify: 1
     alpn: null
     disable-mtu-discovery: null
     fast-open: null
@@ -1829,6 +1831,16 @@ mod tests {
         assert!(parsed.nodes[0].option("ports").is_none());
         assert!(parsed.nodes[0].option("hop_interval").is_none());
         assert!(parsed.nodes[0].option("recv_window").is_none());
+        assert!(parsed.nodes[0].option("security").is_none());
+        assert_eq!(parsed.nodes[0].option("insecure"), Some("true"));
+        assert_eq!(
+            parsed.nodes[0]
+                .option_entries
+                .iter()
+                .find(|entry| entry.key == "tls")
+                .map(|entry| &entry.value),
+            Some(&serde_json::Value::Bool(true))
+        );
 
         let empty_ports = yaml.replace("ports: null", "ports: \"\"");
         let parsed = parse_profile_detailed(&empty_ports).unwrap();
