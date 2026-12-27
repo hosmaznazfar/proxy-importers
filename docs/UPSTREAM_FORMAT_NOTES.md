@@ -2213,3 +2213,23 @@ Intentional compatibility boundaries: unknown fields and explicit nulls are stri
 
 
 Importer null handling: null `streamSettings` is treated as absent for generic and MASQUE parsing; Hysteria projection still requires a transport object for its auth/transport mapping. Null `mux` is treated as absent. Explicit null for `tag`, `sendThrough`, `targetStrategy` and `proxySettings` remains rejected under the stricter importer policy.
+
+## Xray v26.11.9 XR-7 native validation findings (2026-12-27)
+
+Pinned source checked: XTLS/Xray-core `v26.11.9`, commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9`. Exact binary provenance, commands, SHA-256, and the complete 39-fixture ledger are in [`XRAY_NATIVE_VALIDATION.md`](XRAY_NATIVE_VALIDATION.md).
+
+### VLESS encryption parsing and panic
+
+Sources: [`infra/conf/vless.go`](https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/vless.go) lines 339–373 and [`proxy/vless/encryption/common.go`](https://github.com/XTLS/Xray-core/blob/v26.11.9/proxy/vless/encryption/common.go) `ParsePadding` lines 223–256.
+
+- The builder splits `account.Encryption` on `.`, requires at least four segments, checks mode `native`/`xorpub`/`random`, checks `1rtt`/`0rtt`, and loops over suffix segments from index 3. Segments shorter than 20 characters are counted as padding; other segments are base64 raw-URL decoded and must produce 32 or 1184 bytes.
+- After that loop it slices `account.Encryption[27+len(s[2]):]`. If padding was counted, it slices `account.Padding = suffix[:padding-1]` and remainder `account.Encryption = suffix[padding:]`. A padding-only/short suffix leaves `padding` greater than the remaining suffix length and panics with a Go slice-bounds error (`slice bounds out of range [10:9]` at `infra/conf/vless.go:370` in the native fixture `negative-vless-short-padding-panics`, exit 2).
+- Valid padded-then-key forms such as `mlkem768x25519plus.native.1rtt.100-111-1111.<key>` and `...100-111-1111.75-0-111.<key>`, key-only forms, and two-key forms were accepted by the native validator (`exit 0`). Malformed padding or invalid key material was rejected (`exit 23`).
+- The importer now mirrors this suffix slicing using `valid_xray_vless_encryption_padding`/`valid_xray_vless_encryption_key`, validates padding syntax and bounds against `ParsePadding`, checks keys as 32/1184 bytes while tolerating CR/LF per Go base64, and rejects padding-only/short/malformed shapes safely instead of admitting them. Regression test: `xr7_vless_encryption_native_parity_tests::vless_encryption_padding_and_key_order_match_pinned_native_parser`. Code commit `3e7d32e2`.
+
+### Native differential classifications
+
+- Native `xray run -test` ignores unknown Go struct fields, accepts explicit nulls for string/pointer fields (including `proxySettings: null`), accepts unselected TLS settings objects, accepts differing REALITY `password`/`publicKey` with password precedence, and defers missing `dialerProxy` resolution to dial time with no static cycle check. The importer's corresponding stricter rejections are documented policies/safety rules rather than native schema claims.
+- Native build compiles Lua noise scripts with `xlua.Compile`; `negative-finalmask-invalid-lua` exits 23 while the schema-admitted importer preserves the script path/text and accepts the node because it does not embed a Lua VM. This is an explicit native-only validation boundary.
+- Native `positive-core` printed non-fatal deprecation warnings for gRPC, WebSocket, VMess, Trojan without Flow, and Shadowsocks without FS, then `Configuration OK.`; acceptance is not a recommendation of those deprecated features.
+- In all-features Rust builds, singleton sing-box root validation must not convert malformed Xray outbound entries into profile-wide errors; entries dispatching to Xray (string `protocol`, no string `type`) now receive per-outbound Xray envelope validation/diagnostics while sing-box typed root validation remains intact. Code commit `3e7d32e2`.

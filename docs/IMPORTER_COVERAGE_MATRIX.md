@@ -1311,3 +1311,18 @@ XR-6.5–XR-6.7 implementation/source audits are complete; maintainer-local chec
 
 
 Null `streamSettings`/`mux` pointer behavior is covered: generic and MASQUE parsing treat null stream settings as absent, while the Hysteria projection requires its transport object.
+
+## Xray v26.11.9 XR-7 native validation and XR-8 reconciliation (2026-12-27)
+
+Pinned target: XTLS/Xray-core `v26.11.9`, commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9`. Exact binary provenance, build command, SHA-256, commands, and complete fixture logs are recorded in [`XRAY_NATIVE_VALIDATION.md`](XRAY_NATIVE_VALIDATION.md).
+
+| Area | Evidence state | Result and boundary |
+|---|---|---|
+| Native positive differential | Agent-run exact pinned binary; 5/5 accepted (exit 0) | Core protocols/transports/TLS/ECH/REALITY/sockopt/mux/dialer graph, all FinalMask masks, Lua noise script, null `streamSettings`/`mux`, XDNS edge cases all accepted by native Xray and importer. |
+| Native strict-policy accepts | Agent-run exact pinned binary; 13/13 accepted (exit 0) | Importer deliberately rejects/skips unknown fields, explicit nulls, removed `proxySettings`, unselected TLS settings, REALITY password/publicKey conflict, and fail-closed missing/cyclic `dialerProxy`; these are documented importer policies, not native schema failures. |
+| Native rejects | Agent-run exact pinned binary; 21/21 rejected | 20 align with importer reject/skip behavior; invalid Lua noise script is native-only (`negative-finalmask-invalid-lua`, importer accepts because it has no Lua VM); VLESS short-padding input panics natively (exit 2) but is safely skipped by importer. |
+| VLESS encryption parity | Implemented/tested; agent-run checks | Importer mirrors pinned suffix slicing, validates padding and 32/1184-byte keys, accepts valid padded-then-key/key-only/two-key forms, and rejects padding-only/short or malformed forms. Regression test `xr7_vless_encryption_native_parity_tests`; code commit `3e7d32e2`. |
+| Profile entry local-skip boundary | Implemented/tested; agent-run checks | Sing-box-core root validation no longer rejects malformed Xray entries profile-wide in all-features builds; entries dispatching to Xray remain outbound-local, while typed sing-box root validation is retained. |
+| Local Rust verification | Agent-run 2026-12-27; maintainer confirmation pending | Xray-only 138 passed; structured all-features 266 passed; workspace all-target/all-feature tests passed; `cargo fmt --all -- --check` passed; workspace warning-denied Clippy passed. |
+
+XR-7 exact-binary evidence and XR-8 differential/doc reconciliation are recorded for code commit `3e7d32e2`. XR-6.5–XR-6.7 and the current batch still await maintainer-local confirmation; parser admission does not imply native acceptance or runtime adapter support.

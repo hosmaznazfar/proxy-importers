@@ -1376,3 +1376,14 @@ XR-6.5–XR-6.7 implementation and source audits are complete. Maintainer-local 
 
 
 Null `streamSettings` is treated as absent for generic and MASQUE parsing; the Hysteria node projection still requires its transport settings to recover the Hysteria v2 auth/transport fields. Null `mux` is treated as absent.
+
+## Xray v26.11.9 XR-7 native validation and XR-8 reconciliation — 2026-12-27
+
+Pinned target: XTLS/Xray-core `v26.11.9`, commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9`. Exact binary provenance, build command, version, SHA-256, and the 39-fixture ledger are in [`XRAY_NATIVE_VALIDATION.md`](XRAY_NATIVE_VALIDATION.md).
+
+- Built the exact pinned binary locally (`Xray 26.11.9`, commit `676eaf6`, Go `go1.27.5-X:nodwarf5 linux/amd64`, SHA-256 `05a0fa5ff956ec534fe8be50831410fc994bdf02f0cb7074bb384e2af4e3b55a`) and ran configuration-only `xray run -test` validation on synthetic `.invalid` fixtures. No service startup or network traffic was performed.
+- 5/5 positive fixtures were accepted by both native Xray and the importer (core protocol/transport/TLS/ECH/REALITY/sockopt/mux/dialer graph, all FinalMask masks, actual Lua noise script, null pointer cases, XDNS edge cases). Native emitted non-fatal deprecation warnings for gRPC, WebSocket, VMess, Trojan without Flow, and Shadowsocks without FS.
+- 13/13 native strict-policy accept cases remain intentionally stricter in the importer: unknown fields, explicit nulls (including `proxySettings: null`), removed `proxySettings`, unselected TLS settings, differing REALITY `password`/`publicKey`, and missing/cyclic `dialerProxy`. These are documented importer policies/safety rules, not native schema rejections.
+- 21/21 native rejects matched importer reject/skip behavior except invalid Lua noise script compilation, which is classified as a native-only check because the importer does not embed a Lua VM. The native VLESS short/padding-only suffix panic (`infra/conf/vless.go:370`, exit 2) is now safely rejected by the importer; valid padded-then-key, key-only, and two-key forms remain accepted.
+- Code commit `3e7d32e2` updates VLESS encryption suffix validation to mirror pinned Xray parsing and keeps malformed Xray outbound entries outbound-local under all-features profile parsing instead of rejecting them via sing-box root validation.
+- Agent-run 2026-12-27 checks passed: `cargo fmt --all -- --check`; Xray-only tests (138); structured all-features tests (266); workspace `--all-targets --all-features` tests; warning-denied workspace Clippy. Maintainer-local verification of XR-6.5–XR-6.7 and this batch remains pending; runtime adapter support is not implied.

@@ -5,13 +5,13 @@
 **Repository snapshot audited:** `hosmaznazfar/proxy-importers` main at `0645b85fec37e4608b0d74b617f29dd72248734a`.  
 **Pinned upstream:** `XTLS/Xray-core` tag `v26.11.9`, peeled commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9`.
 
-This document is the current XR-0 baseline. It supersedes earlier Xray statements in the coverage plan, status page, and matrix wherever those historical entries describe work as missing that is now present, or describe parser behavior inaccurately. Historical implementation notes remain useful as history, not as the current inventory.
+This document is the historical XR-0 baseline, updated with supersession notes where later phases (XR-1–XR-8) changed the inventory. The current Xray evidence state is recorded in [`IMPORTER_COVERAGE_PLAN.md`](IMPORTER_COVERAGE_PLAN.md), [`IMPORTER_COVERAGE_MATRIX.md`](IMPORTER_COVERAGE_MATRIX.md), [`FORMAT_STATUS.md`](FORMAT_STATUS.md), [`UPSTREAM_FORMAT_NOTES.md`](UPSTREAM_FORMAT_NOTES.md), and [`XRAY_NATIVE_VALIDATION.md`](XRAY_NATIVE_VALIDATION.md).
 
 ## 1. Scope and architecture boundary
 
 The importer reads Xray outbound JSON and projects only a constrained standalone proxy-node subset into the core-neutral model. The current Xray path returns parsed nodes and skipped-outbound diagnostics; it does not archive or execute Xray inbounds, routing, DNS, policy, observatory, balancers, services, reverse settings, or multi-object dependencies.
 
-A parsed node, a retained source object, and an Xray-native-valid configuration are three different claims. A source-specific `OptionEntry` is not proof that Proxyctl's adapter can emit or run the setting. No Xray native-binary acceptance is recorded by XR-0.
+A parsed node, a retained source object, and an Xray-native-valid configuration are three different claims. A source-specific `OptionEntry` is not proof that Proxyctl's adapter can emit or run the setting. XR-0 itself recorded no native-binary acceptance; XR-7 later recorded exact-binary configuration validation in [`XRAY_NATIVE_VALIDATION.md`](XRAY_NATIVE_VALIDATION.md), which still does not imply runtime adapter support.
 
 ## 2. Pinned upstream evidence
 
@@ -42,7 +42,7 @@ Implementation files:
 
 ### Outbound envelope and cardinality
 
-The current Xray node parser accepts only the root outbound keys `protocol`, `tag`, `settings`, `streamSettings`, and `mux`. It rejects unrecognized root fields, including Xray fields such as `sendThrough`, `proxySettings`, and `targetStrategy`; these are not currently normalized or retained by this path.
+The XR-0 parser accepted only the root outbound keys `protocol`, `tag`, `settings`, `streamSettings`, and `mux`. **Superseded by XR-6.5:** the current parser also validates and preserves `sendThrough` and `targetStrategy` as inert source-specific options, rejects removed `proxySettings` including explicit null, validates outbound-only tag namespace and dialer graph references, and treats null `streamSettings`/`mux` as absent while rejecting unknown fields and other explicit nulls under its stricter policy. See `IMPORTER_COVERAGE_PLAN.md` XR-6.5–XR-6.7 and `XRAY_NATIVE_VALIDATION.md`.
 
 For the conventional `vnext` or `servers` form, the parser accepts one server record and at most one user. Multiple endpoints/users are rejected rather than silently selecting the first. A flattened address/port settings form is also accepted for selected protocol cases. Full Xray profile graphs and multi-server semantics are not represented by one `ProxyNode`.
 
@@ -65,36 +65,27 @@ Current parser mapping/disposition:
 
 ### Current transport handling
 
-The current `parse_xray_stream_settings` allowlist includes `network`, `method`, `security`, `finalmask`, `tcpSettings`, `rawSettings`, `kcpSettings`, `tlsSettings`, `realitySettings`, `wsSettings`, `grpcSettings`, `httpSettings`, `httpupgradeSettings`, `xhttpSettings`, `hysteriaSettings`, and `sockopt`.
+**Current transport handling (superseded through XR-2/XR-5):** `parse_xray_stream_settings` recognizes `network`, `method`, `security`, `finalmask`, `tcpSettings`, `rawSettings`, `kcpSettings`, `tlsSettings`, `realitySettings`, `wsSettings`, `grpcSettings`, `httpSettings`, `httpupgradeSettings`, `xhttpSettings`, `splithttpSettings`, `hysteriaSettings`, `masqueSettings`, `xdriveSettings`, and `sockopt`.
 
-Current method normalization accepts:
-- `tcp` / `raw` → RAW
-- `ws` / `websocket` → WebSocket
-- `kcp` / `mkcp` → mKCP
-- `grpc`
-- `httpupgrade`
-- `xhttp`
-- `hysteria`
-
-Both `method` and legacy `network` are accepted when equal; conflicting aliases reject. Current code does **not** admit the pinned source's `splithttp`, `masque`, or `xdrive` method spellings. It also does not admit the source's `splithttpSettings`, `masqueSettings`, or `xdriveSettings` fields.
-
-The pinned source additionally recognizes `xhttp`/`splithttp`, `xdrive`, and `masque`; its `StreamConfig` includes both `xhttpSettings` and legacy `splithttpSettings`, plus `masqueSettings` and `xdriveSettings`. Xray's current source also treats `http`, `h2`, and `h3` as removed transport names and `quic` as removed. The old status wording that calls legacy HTTP/H2 a supported current importer transport is stale: the current parser's method normalizer rejects those values. `httpSettings` remains in the parser's field allowlist but there is no accepted `http` method branch.
+Method normalization is case-insensitive and accepts `tcp`/`raw` → RAW, `ws`/`websocket` → WebSocket, `kcp`/`mkcp` → mKCP, `grpc`, `httpupgrade`, `xhttp`/`splithttp`, `hysteria`, `masque`, and `xdrive`. `method` takes precedence over legacy `network` when both are present (`StreamConfig.Build` assigns `Network = Method`); removed `http`/`h2`/`h3`/`quic` transports reject. Simultaneous `xhttpSettings`/`splithttpSettings` aliases reject, selected transport objects must match the selected method, and MASQUE/XDrive protocol/transport pairing and TLS requirements are enforced. The XR-0 statement that `splithttp`, `masque`, `xdrive`, and their settings were absent is superseded.
 
 Current implemented transport subsets:
 - RAW/TCP: current `rawSettings` and legacy `tcpSettings` are mutually exclusive; typed header-authenticator validation and full source-object preservation exist.
-- WebSocket: host/path/headers/proxy-protocol/heartbeat plus compatibility early-data fields are checked and the source object is retained.
+- WebSocket: host/path/headers/proxy-protocol/heartbeat plus compatibility early-data fields are checked and the source object is retained; `?ed=` early-data parsing follows the pinned source.
 - gRPC: service/authority/user-agent, booleans and signed-int32 settings are checked and the source object is retained.
-- HTTPUpgrade: host/path/header/proxy-protocol subset is checked and retained.
+- HTTPUpgrade: host/path/header/proxy-protocol subset is checked and retained; `?ed=` handling follows the pinned source.
 - mKCP: selected tuning values, bounds/default relationships and source object are checked/preserved; removed legacy fields are rejected.
-- XHTTP: documented direct fields, ranges, selected nested xmux fields and source-object preservation exist. `downloadSettings` currently receives only an object-shape check; nested download transport semantics are not yet recursively validated. `extra` and other opaque source fields remain archival data, not normalized runtime support.
+- XHTTP/SplitHTTP: full selected schema, ranges, xmux mutual exclusion, h2Params raw preservation, effective `extra` replacement, and recursive `downloadSettings` StreamConfig validation (bounded depth, address/port types, sockopt, nested MASQUE/XDrive pairing) are implemented. `extra` is decoded one level as `json.RawMessage`/inner opaque data matching the pinned config behavior; preservation is not runtime activation.
 - Hysteria: separate v2 transport settings are validated and retained for the Hysteria outbound.
-- No current MASQUE transport or XDrive transport parser branch exists.
+- MASQUE transport: `masqueSettings` host/path template, headers, Basic auth conflicts, WARP key/IP structure, xmux validation, and source-object preservation are implemented (XR-5).
+- XDrive transport: `xdriveSettings` fields and uint32 widths, service registry/requirements, Google Drive secret cardinality, template raw presence, S3 validation, xmux, and source-object preservation are implemented (XR-5); nested downloadSettings XDrive is schema-validated without outbound-only mux prerequisites.
 
 ### Security, socket and FinalMask
 
 - TLS and REALITY have substantial v26.11.9-pinned validation. Current TLS pin/name fields are scalar comma-separated strings; `allowInsecure: true` is rejected as removed by the Xray builder. Advanced TLS settings are retained in `xrayTlsSettings` after the current allowlist/type checks. REALITY client password/publicKey alias handling, fingerprint, short ID, SpiderX and ML-DSA verification checks are implemented. Certificate files/PEM chains are not loaded or cryptographically checked.
-- `sockopt` is **not wholly opaque at the parser boundary**: current `valid_xray_sockopt` validates the documented selected field types, signed-int32 bounds, domain/address-port strategy enums, Happy Eyeballs nested fields, custom socket-option string members and trusted-X-Forwarded-For string arrays. The complete object is retained as `xraySockopt`. This is not authorization to apply privileged/network-mutating settings and does not establish adapter support.
-- FinalMask validates the v26.11.9 TCP/UDP registries and selected nested schemas for `filter`, `header-custom`, `fragment`, `sudoku`, `xmc`, `mkcp-legacy`, `noise`, `salamander`, `xdns`, `xicmp`, `realm`, and `udphop`, plus QUIC parameter structure and selected builder constraints. It retains the full object. Remaining gaps include Lua compilation, noise expression parsing, custom byte-payload decoding, full XDNS IDNA/domain/resolver URL semantics and XMC texture signature verification. Structural importer validation is not full native builder validation or runtime support.
+- `sockopt` is **not wholly opaque at the parser boundary**: current `valid_xray_sockopt` validates the complete tagged `SocketConfig` allowlist, signed-int32 bounds, TCP Fast Open bool/number semantics, domain/address-port strategy enums, Happy Eyeballs nested uint64/uint32 fields, custom socket-option string members and trusted-X-Forwarded-For string arrays. It applies to top-level `streamSettings.sockopt`, TLS `echSockopt`, and recursively nested XHTTP/SplitHTTP `downloadSettings`. The complete object is retained as `xraySockopt`. This is not authorization to apply privileged/network-mutating settings and does not establish adapter support.
+- Outbound `mux` validates `enabled`, signed int16 concurrency fields, and case-sensitive `xudpProxyUDP443` enum values and is preserved as `xrayLegacyMux`; it remains distinct from transport `xmux`. `sendThrough`/`targetStrategy` are typed and preserved as `xraySendThrough`/`xrayTargetStrategy`. XR-6.3 XDrive outbound mux prerequisites and XR-6.4 `dialerProxy` tag-graph resolution (forward references, missing targets, duplicate nonempty tags, self-reference/cycles) are implemented; cycles are an explicit importer safety policy.
+- FinalMask validates the v26.11.9 TCP/UDP registries and selected nested schemas for `filter`, `header-custom`, `fragment`, `sudoku`, `xmc`, `mkcp-legacy`, `noise`, `salamander`, `xdns`, `xicmp`, `realm`, and `udphop`, plus QUIC parameter structure and selected builder constraints. XR-4 added noise-expression grammar, custom byte-payload decoding, XDNS IDNA/domain-length/capacity/EDNS0/resolver URL checks, RealM URL parsing, boundary handling, and source-object preservation. Lua compilation remains intentionally native-only (not executed/preserved as compiled by the importer), and XMC texture signature verification is not a Build requirement in the pinned source. Structural importer validation is not full native builder validation or runtime support.
 
 ## 4. XR-0 reconciliation corrections
 
@@ -102,7 +93,7 @@ The following earlier statements are superseded by this baseline:
 1. Earlier coverage matrix prose said Xray Hysteria and MASQUE were missing. Both client paths now exist in `xray.rs`; Hysteria v2 is split between outbound and transport settings, and MASQUE is a dedicated address/port outbound.
 2. Earlier status prose described Xray `sockopt` as wholly opaque. It is preserved source-specifically, but the current parser performs a meaningful typed/enum/range validation subset.
 3. Earlier status prose described legacy HTTP/H2 transport as accepted. Current method normalization rejects `http` and `h2`; upstream also rejects `h3` and `quic`.
-4. The current importer remains deliberately narrower than the Xray outbound registry and `StreamConfig`. In particular, MASQUE transport, XDrive, SplitHTTP aliases/settings, outbound reference/dial fields, and full profile graph semantics are not implemented.
+4. **Superseded by XR-2/XR-5/XR-6:** MASQUE/XDrive transports, SplitHTTP aliases/settings, nested `downloadSettings`, outbound envelope fields (`sendThrough`, `targetStrategy`, removed `proxySettings`), `sockopt`/`mux`, and profile-level `dialerProxy` graph validation are now implemented. The importer still does not archive full Xray profiles, execute runtime behavior, or imply runtime adapter support.
 5. XR-1 closes the shared-mapper `hysteria2`/`hy2` alias leak with an Xray-specific allowlist; `socks5` is rejected as a non-native Xray alias as well.
 
 ## 5. Remaining implementation and acceptance checklist
@@ -120,9 +111,11 @@ The following earlier statements are superseded by this baseline:
 
 XR-0 is an inventory/documentation phase only. It does not waive the separate sing-box SB-7.8 acceptance gate, and it does not authorize implementation claims or Xray native-validation claims. XR-1 implementation should begin after XR-0 review and the existing Sing-box native acceptance gate is closed.
 
+**Current phase status (2026-12-27):** XR-1 through XR-5 are maintainer-verified; XR-6.1–XR-6.4 are maintainer-verified; XR-6.5–XR-6.7 implementation/source audits are complete but maintainer-local verification remains pending. XR-7 exact-binary validation evidence and XR-8 differential reconciliation are recorded in [`XRAY_NATIVE_VALIDATION.md`](XRAY_NATIVE_VALIDATION.md) and the plan/matrix/status/upstream notes for code commit `3e7d32e2`; formal maintainer confirmation of the current batch remains pending.
+
 ## 6. Verification state
 
-The repository history/status records maintainer-reported focused Xray tests, formatting, full workspace tests and warning-denied Clippy for the existing batches. XR-0 did not run Cargo commands and does not independently verify those reports. No exact Xray native binary, binary digest, or native `xray run -test` result has been recorded in this baseline.
+The repository history/status records maintainer-reported focused Xray tests, formatting, full workspace tests and warning-denied Clippy for the existing batches. XR-0 itself did not run Cargo commands. **Later XR-7/XR-8 evidence (2026-12-27):** exact pinned binary provenance, SHA-256 `05a0fa5ff956ec534fe8be50831410fc994bdf02f0cb7074bb384e2af4e3b55a`, and the 39-fixture `xray run -test` matrix are recorded in [`XRAY_NATIVE_VALIDATION.md`](XRAY_NATIVE_VALIDATION.md). Agent-run Rust checks on code commit `3e7d32e2` passed Xray-only (138), structured all-features (266), workspace all-target/all-features tests, `cargo fmt --all -- --check`, and warning-denied workspace Clippy; maintainer-local confirmation remains pending.
 
 
 ## 7. XR-1 implementation checkpoint — outbound registry and first protocol schemas

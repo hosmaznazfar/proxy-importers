@@ -4428,3 +4428,25 @@ Xray's Go JSON decoder ignores unknown struct fields, while the importer deliber
 
 
 XR-6.6's effective transport-path regressions also cover `method` over `network`, absent-method fallback to `network`, malformed explicit-null method containers, and conflicting XHTTP/SplitHTTP aliases. The graph extractor follows only the effective parser path and leaves malformed aliases to per-outbound validation.
+
+## Xray v26.11.9 XR-7 native validation and XR-8 differential reconciliation (2026-12-27)
+
+Pinned upstream remains XTLS/Xray-core `v26.11.9`, commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9`.
+
+### XR-7 exact-binary evidence
+
+The exact pinned binary was built locally from the clean tag checkout with Go `go1.27.5-X:nodwarf5` and recorded with full provenance, build command, version output, SHA-256 digest, and 39-fixture ledger in [`XRAY_NATIVE_VALIDATION.md`](XRAY_NATIVE_VALIDATION.md). Validation used configuration-only `xray run -test` commands on synthetic `.invalid` fixtures; no service startup, endpoint contact, or network traffic was performed.
+
+Matrix outcome (all matched expectations): 5/5 positive fixtures accepted by both native Xray and the importer (`positive-core`, `positive-finalmask`, `positive-noise-script`, `positive-null-pointers`, `positive-xdns-edge`); 13/13 native strict-policy accepts are deliberately rejected or skipped by the importer for documented unknown-field, explicit-null, removed-field, unselected-TLS, REALITY password-conflict, or fail-closed dialer-graph policy reasons; 21/21 native rejects matched by importer reject/skip behavior except `negative-finalmask-invalid-lua`, which remains explicitly classified as a native-only Lua compile check because the importer does not embed a Lua VM. Native `positive-core` emitted non-fatal deprecation warnings for gRPC, WebSocket, VMess, Trojan without Flow, and Shadowsocks without FS.
+
+### VLESS encryption native parity and panic mitigation
+
+The pinned `VLessOutboundConfig.Build` in `infra/conf/vless.go` slices `account.Encryption[27+len(s[2]):]` and subsequently splits padding from key material; a short/padding-only suffix triggers a native Go slice-bounds panic (`negative-vless-short-padding-panics`, exit 2 at `infra/conf/vless.go:370`). The importer now mirrors that suffix slicing, validates padding structure against `ParsePadding`/builder rules, validates 32-byte or 1184-byte raw-URL keys, accepts valid padded-then-key, key-only, and two-key forms, and rejects padding-only/short or malformed shapes without panicking. `valid_xray_vless_encryption_padding` and `valid_xray_vless_encryption_key` support the updated `valid_xray_vless_encryption`; regression test `xr7_vless_encryption_native_parity_tests::vless_encryption_padding_and_key_order_match_pinned_native_parser` covers positive and negative suffix shapes. Existing acceptance fixtures that used short synthetic keys were updated to a valid 43-character raw-URL base64 key.
+
+### XR-8 differential reconciliation and verification
+
+Profile all-features tests exposed a cross-feature issue: sing-box-core root validation rejected malformed Xray-tagged outbound entries profile-wide before per-outbound Xray envelope diagnostics could skip them. The singleton profile root check now excludes entries that dispatch to the Xray parser (string `protocol` with no string `type`) while retaining sing-box root validation for typed sing-box entries; malformed Xray envelopes therefore remain outbound-local in both Xray-only and all-features builds, matching the XR-6.5/XR-6.6 call-site boundary. Regression coverage is in the existing Xray call-site/envelope tests and sing-box root-shape tests.
+
+Code/test commit: `3e7d32e2` (`fix(xray): close XR-7 native differential gaps`). Docs add `XRAY_NATIVE_VALIDATION.md` and reconcile the Xray coverage documents.
+
+Agent-run verification on 2026-12-27 (not maintainer-reported): `cargo fmt --all -- --check` passed; `cargo test -p proxy-import-structured --no-default-features --features xray` passed (138 tests); `cargo test -p proxy-import-structured --all-features` passed (266 tests); `cargo test --workspace --all-targets --all-features` passed; `cargo clippy --workspace --all-targets --all-features -- -D warnings` passed. XR-6.5–XR-6.7 and the current XR-7/XR-8 batch still require maintainer-local confirmation before formal closure; this evidence does not claim runtime adapter support.
