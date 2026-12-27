@@ -5535,6 +5535,16 @@ mod tests {
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
 
+        let weak_boolean_fields = valid
+            .replace(
+                "primary-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+                "primary-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=\\n      sequence-watermarking-enabled: 1",
+            )
+            .replace("enabled: false", "enabled: 1");
+        let parsed = parse_profile_detailed(&weak_boolean_fields).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
         for fields in [
             "defer-instance-derived-write-time: { base-nanoseconds: -1 }",
             "transport-layer-padding: { enabled: 'false' }",
@@ -5678,6 +5688,15 @@ mod tests {
         let parsed = parse_profile_detailed(valid).unwrap();
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
+
+        let weak_boolean_flags = valid
+            .replace("connection-ready: true", "connection-ready: 1")
+            .replace("connection-recall-exit: true", "connection-recall-exit: 0")
+            .replace("h2-do-not-wait-for-download-finish: false", "h2-do-not-wait-for-download-finish: 1");
+        let parsed = parse_profile_detailed(&weak_boolean_flags).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
         let tlsmirror = parsed.nodes[0].option("tlsmirror_opts").unwrap();
         let steps = tlsmirror
             .get("embedded-traffic-generator")
