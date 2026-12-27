@@ -4236,6 +4236,13 @@ mod tests {
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
 
+        let weak_boolean_fields = version_three
+            .replace("random-trailers: true", "random-trailers: 1")
+            .replace("disable-cookies: false", "disable-cookies: 0");
+        let parsed = parse_profile_detailed(&weak_boolean_fields).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
         for fields in [
             "version: 2\n      j1: synthetic-junk",
             "version: 3\n      itime: 15",
