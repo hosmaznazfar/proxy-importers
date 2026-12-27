@@ -5350,10 +5350,10 @@ fn valid_mihomo_shadowsocks_fields(value: &Value) -> Option<()> {
             return None;
         }
     }
-    if value
-        .get("udp-over-tcp-version")
-        .is_some_and(|item| !item.is_null() && item.as_i64().is_none())
-    {
+    if value.get("udp-over-tcp-version").is_some_and(|item| {
+        !item.is_null()
+            && mihomo_weak_int(Some(item)).is_none_or(|version| !matches!(version, 0 | 1 | 2))
+    }) {
         return None;
     }
     Some(())
