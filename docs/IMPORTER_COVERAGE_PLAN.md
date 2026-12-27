@@ -2,8 +2,8 @@
 
 # Importer coverage completion plan
 
-**Status:** Audit and coverage implementation in progress  
-**Last reviewed:** 2026-12-25  
+**Status:** Xray v26.11.9 importer coverage closed and maintainer-verified; broader importer roadmap remains in progress  
+**Last reviewed:** 2026-12-27  
 **Scope:** `proxy-importers` format parsing, core-neutral normalization, diagnostics, fixtures, and published crate releases. Proxyctl owns runtime-core compatibility, native configuration, validation, activation, and lifecycle.
 
 This document is the working plan for completing and accurately documenting importer coverage across the source formats and runtime ecosystems relevant to Proxyctl. It supplements the existing importer implementation/status documents; it does not replace their history or declare every listed protocol universally supported.
@@ -63,7 +63,7 @@ These are retained from the current format status and prior implementation notes
 
 1. **Mihomo v1.19.34** — importer implementation and maintainer-reported Rust validation are complete; M17 native differential validation remains explicitly pending and does not block starting the next importer phase. Do not mark Mihomo fully closed until the pinned native positive/negative fixtures pass.
 2. **sing-box 1.14.11 + 1.15.0-beta.5 — COMPLETE (2026-12-25)** — SB-1 through SB-6 Rust schema/profile coverage is complete for the pinned stable and prerelease tracks. SB-7 exact-binary native validation remains a separate acceptance gate; beta.5 remains prerelease, not stable or LTS.
-3. **Xray v26.11.9 — XR-0 through XR-5 and XR-6.1–XR-6.4 complete (2026-12-25)** — XR-1 through XR-5 and XR-6.1–XR-6.4 are maintainer-verified. XR-6.5–XR-6.7 implementation and source audits are complete, pending maintainer-local verification. XR-7 (native validation) and XR-8 (final differential acceptance) remain.
+3. **Xray v26.11.9 — COMPLETE (2026-12-27)** — XR-0 through XR-8 implementation, source differential, native `xray run -test` matrix, documentation reconciliation, and maintainer-local Rust verification are complete. The maintainer confirmed the focused Xray tests, structured all-features tests, full workspace tests, formatting check, and warning-denied workspace Clippy all passed. See [XRAY_COVERAGE_AUDIT.md](XRAY_COVERAGE_AUDIT.md) and [XRAY_NATIVE_VALIDATION.md](XRAY_NATIVE_VALIDATION.md). This closes the importer acceptance gate only; Proxyctl runtime adapter/activation support remains a separate project responsibility.
 4. **Cross-core structured regression** — compare equivalent profiles, field preservation, version gates and adapter outcomes for the three core importers.
 5. **OpenVPN, WireGuard and AmneziaWG** — complete their dedicated format/version coverage.
 6. **Mobile formats** — resume only after the three core importers and the preceding VPN-format stage are complete.
