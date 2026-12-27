@@ -4631,6 +4631,11 @@ mod tests {
             );
         }
 
+        let null_reserved_byte = valid.replace("reserved: AQID", "reserved: [null, 2, 3]");
+        let parsed = parse_profile_detailed(&null_reserved_byte).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
         let weak_integer_fields = valid
             .replace("port: 51820", "port: 51820.0")
             .replace("mtu: 0", "mtu: '0'")
