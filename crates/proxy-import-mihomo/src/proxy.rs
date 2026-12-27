@@ -1461,6 +1461,11 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     Some(entries)
 }
 
+fn parse_wireguard_port(value: &Value) -> Option<u16> {
+    let port = u16::try_from(mihomo_weak_int(Some(value))?).ok()?;
+    (port != 0).then_some(port)
+}
+
 fn parse_port(value: &Value) -> Option<u16> {
     let value = if let Some(value) = value.as_u64() {
         value
@@ -3495,7 +3500,7 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
 
 fn valid_wireguard_simple(v: &Value) -> Option<()> {
     let server = v.get("server")?.as_str()?;
-    let port = parse_port(v.get("port")?)?;
+    let port = parse_wireguard_port(v.get("port")?)?;
     if !valid_wireguard_host(server)
         || port == 0
         || v.get("public-key")
@@ -3581,36 +3586,28 @@ fn valid_wireguard_fields(v: &Value) -> Option<()> {
             if value.is_null() {
                 return false;
             }
-            let mtu = value
-                .as_i64()
-                .or_else(|| value.as_u64().and_then(|number| i64::try_from(number).ok()));
+            let mtu = mihomo_weak_int(Some(value));
             mtu.is_none_or(|mtu| !(0..=65535).contains(&mtu))
         })
         || v.get("workers").is_some_and(|value| {
             if value.is_null() {
                 return false;
             }
-            let workers = value
-                .as_i64()
-                .or_else(|| value.as_u64().and_then(|number| i64::try_from(number).ok()));
+            let workers = mihomo_weak_int(Some(value));
             workers.is_none_or(|workers| workers < 0)
         })
         || v.get("persistent-keepalive").is_some_and(|value| {
             if value.is_null() {
                 return false;
             }
-            let seconds = value
-                .as_i64()
-                .or_else(|| value.as_u64().and_then(|number| i64::try_from(number).ok()));
+            let seconds = mihomo_weak_int(Some(value));
             seconds.is_none_or(|seconds| !(0..=65535).contains(&seconds))
         })
         || v.get("refresh-server-ip-interval").is_some_and(|value| {
             if value.is_null() {
                 return false;
             }
-            let seconds = value
-                .as_i64()
-                .or_else(|| value.as_u64().and_then(|number| i64::try_from(number).ok()));
+            let seconds = mihomo_weak_int(Some(value));
             seconds.is_none_or(|seconds| !(0..=i64::MAX / 1_000_000_000).contains(&seconds))
         })
     {
@@ -3672,7 +3669,7 @@ fn valid_wireguard_fields(v: &Value) -> Option<()> {
         }
         let server = peer.get("server")?.as_str()?;
         let public_key = peer.get("public-key")?.as_str()?;
-        let port = parse_port(peer.get("port")?)?;
+        let port = parse_wireguard_port(peer.get("port")?)?;
         if !valid_wireguard_host(server) || !valid_wireguard_key(public_key) || port == 0 {
             return None;
         }
@@ -3715,7 +3712,7 @@ fn wireguard_endpoint(v: &Value) -> Option<(String, u16)> {
         Some((server, port))
     } else {
         let server = v.get("server")?.as_str()?.to_owned();
-        let port = parse_port(v.get("port")?)?;
+        let port = parse_wireguard_port(v.get("port")?)?
         Some((server, port))
     }
 }
