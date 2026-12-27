@@ -1568,7 +1568,7 @@ fn valid_reality_opts(v: &Value) -> Option<()> {
     let Some(reality) = v.get("reality-opts").filter(|value| !value.is_null()) else {
         return Some(());
     };
-    if ["public-key", "short-id", "servername"]
+    if ["public-key", "short-id"]
         .into_iter()
         .any(|key| {
             reality
