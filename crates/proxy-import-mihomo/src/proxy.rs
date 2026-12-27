@@ -608,6 +608,18 @@ fn mihomo_weak_bool(value: Option<&Value>, default: bool) -> Option<bool> {
     }
 }
 
+fn mihomo_weak_string(value: Option<&Value>) -> Option<String> {
+    match value? {
+        Value::String(value) => Some(value.clone()),
+        Value::Number(number) => number
+            .as_i64()
+            .map(|value| value.to_string())
+            .or_else(|| number.as_u64().map(|value| value.to_string()))
+            .or_else(|| number.as_f64().map(|value| format!("{value:E}"))),
+        _ => None,
+    }
+}
+
 fn mihomo_weak_int(value: Option<&Value>) -> Option<i64> {
     match value? {
         Value::Null => None,
@@ -3238,7 +3250,8 @@ fn valid_amnezia_tag_spec(value: &str, version: i64) -> bool {
 fn valid_amnezia_generator_group(value: &Value, keys: &[&str], version: i64) -> Option<()> {
     for key in keys {
         if let Some(item) = value.get(*key).filter(|item| !item.is_null()) {
-            let text = item.as_str()?;
+            let text = mihomo_weak_string(Some(item))?;
+            let text = text.as_deref()?;
             if !text.is_empty() && !valid_amnezia_tag_spec(text, version) {
                 return None;
             }
@@ -3253,9 +3266,7 @@ fn valid_amnezia_generator_group(value: &Value, keys: &[&str], version: i64) -> 
 fn optional_amnezia_integer(value: &Value, key: &str) -> Option<i64> {
     match value.get(key) {
         Some(item) if item.is_null() => Some(0),
-        Some(item) => item
-            .as_i64()
-            .or_else(|| item.as_u64().and_then(|number| i64::try_from(number).ok())),
+        Some(item) => mihomo_weak_int(Some(item)),
         None => Some(0),
     }
 }
@@ -3297,7 +3308,7 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
         return None;
     }
     let version = match value.get("version") {
-        Some(version) if !version.is_null() => version.as_i64()?,
+        Some(version) if !version.is_null() => mihomo_weak_int(Some(version))?,
         _ => 0,
     };
     // Mihomo selects the v3 implementation only for exactly version 3;
@@ -3373,7 +3384,8 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
     }
     let header_protection_enabled = value
         .get("header-protection-key")
-        .and_then(Value::as_str)
+        .filter(|key| !key.is_null())
+        .and_then(|key| mihomo_weak_string(Some(key)))
         .filter(|key| !key.is_empty())
         .and_then(|key| STANDARD.decode(key.replace(['\r', '\n'], "")).ok())
         .is_some_and(|decoded| decoded.iter().any(|byte| *byte != 0));
@@ -3384,7 +3396,7 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
         .get("itime")
         .filter(|item| !item.is_null())
         .is_some_and(|item| {
-            item.as_i64()
+            mihomo_weak_int(Some(item))
                 .is_none_or(|seconds| !(0..=i64::MAX / 1_000_000_000).contains(&seconds))
         })
     {
@@ -3393,10 +3405,7 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
     let mut magic_headers = [(1_u32, 1_u32), (2, 2), (3, 3), (4, 4)];
     for (index, key) in ["h1", "h2", "h3", "h4"].into_iter().enumerate() {
         if let Some(item) = value.get(key).filter(|item| !item.is_null()) {
-            let text = item
-                .as_str()
-                .map(str::to_owned)
-                .or_else(|| item.as_u64().map(|number| number.to_string()))?;
+            let text = mihomo_weak_string(Some(item))?;
             let parsed = parse_amnezia_u32_range(&text, version >= 2)?;
             if parsed.0 > 4 {
                 magic_headers[index] = parsed;
@@ -3443,7 +3452,7 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
         .get("header-protection-key")
         .filter(|item| !item.is_null())
         .is_some_and(|item| {
-            item.as_str().is_none_or(|key| {
+            mihomo_weak_string(Some(item)).is_none_or(|key| {
                 !key.is_empty()
                     && !STANDARD
                         .decode(key.replace(['\r', '\n'], ""))
@@ -3468,8 +3477,8 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
     ] {
         if value.get(key).is_some_and(|item| {
             !item.is_null() && {
-                item.as_str().is_none_or(|text| {
-                    !text.is_empty() && parse_amnezia_u32_range(text, true).is_none()
+                mihomo_weak_string(Some(item)).is_none_or(|text| {
+                    !text.is_empty() && parse_amnezia_u32_range(&text, true).is_none()
                 })
             }
         }) {
