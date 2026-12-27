@@ -4436,7 +4436,7 @@ Supported outbound protocols are projected as ProxyNodes only when their endpoin
 
 Xray's Go JSON decoder ignores unknown struct fields, while the importer deliberately rejects unknown fields in supported schemas. Explicit null is also stricter for scalar/pointer fields such as `tag`, `sendThrough`, `targetStrategy` and removed `proxySettings`; null `streamSettings` and `mux` remain accepted as nil pointers. The importer does not claim complete profile archival: it validates the profile graph and then projects supported nodes plus skipped diagnostics.
 
-**XR-6.5–XR-6.7 implementation/source audit is complete.** Maintainer-local `cargo fmt --all -- --check`, Xray-only tests, structured all-features tests, full workspace tests and warning-denied Clippy are still required before formally closing XR-6.5–XR-6.7. XR-7 native executable validation and XR-8 final acceptance remain separate.
+**XR-6.5–XR-6.7 implementation/source audit is complete and maintainer-verified.** The maintainer confirmed formatting, focused Xray tests, structured all-features tests, full workspace tests and warning-denied Clippy passed. XR-7 native executable validation and XR-8 final differential reconciliation are also complete.
 
 **Final audit code commits:** `02fd36ba9be65feeaa3f732a64063a9f8e86f04f`, `211ea8d3bd2c82ae0adc913abd1060b78fd8db1a`, `0cd7e8fe3785f10080133016dbab204b463345eb`, `44520238799de5709186c0f25b76689d2ad815bf`, `474d1397306af2327844d00e83a4f57cded757dd`, `74e071a737a891dbc95a3b50acf91e9c1a8b8444`, `4ca48ea5aa9c47adbff35779d2d9fb24e3b0f890`, `dd0b82498a507697e58cfcfaa0711f79083e87b7`, `b3ce9107af91c919fca445b688cfa8274081a9f5`, `3d464c8a45b7c951c35f2ec67a477c2e2ddd956a`, `44534f203c58b3ac37d3a5fc561b2a059f05d6d1`, `2be6f5e691c37f0fb42710670461763e18654495`, `4b626b9814c84b020ee9b80a48ff238b5cd42712`, `a4200c029173175635c0c23e75bf4cd360421267`, `b666c69627dd2aaa4569505936431d3f43dd5dd1`.
 
@@ -4465,7 +4465,7 @@ Profile all-features tests exposed a cross-feature issue: sing-box-core root val
 
 Code/test commit: `3e7d32e2` (`fix(xray): close XR-7 native differential gaps`). Docs add `XRAY_NATIVE_VALIDATION.md` and reconcile the Xray coverage documents.
 
-Agent-run verification on 2026-12-27 (not maintainer-reported): `cargo fmt --all -- --check` passed; `cargo test -p proxy-import-structured --no-default-features --features xray` passed (138 tests); `cargo test -p proxy-import-structured --all-features` passed (266 tests); `cargo test --workspace --all-targets --all-features` passed; `cargo clippy --workspace --all-targets --all-features -- -D warnings` passed. XR-6.5–XR-6.7 and the current XR-7/XR-8 batch still require maintainer-local confirmation before formal closure; this evidence does not claim runtime adapter support.
+Agent-run verification on 2026-12-27 passed: `cargo fmt --all -- --check`; Xray-only tests (138); structured all-features tests (266); workspace `--all-targets --all-features` tests; and warning-denied workspace Clippy. The maintainer subsequently confirmed the focused Xray tests, structured all-features tests, full workspace tests, formatting and warning-denied Clippy all passed locally. XR-6.5–XR-6.7 and XR-7/XR-8 are closed for the current importer contract; this does not claim runtime adapter support.
 
 ## XR-8 final source-coverage audit — 2026-12-27
 
