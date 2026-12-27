@@ -1945,6 +1945,16 @@ mod tests {
             .map(|entry| &entry.value);
         assert!(ech.is_some());
 
+        let key = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+        let newline_key = format!("{}\\r\\n{}", &key[..20], &key[20..]);
+        let newline_yaml = valid.replace(
+            "public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            &format!("public-key: \"{newline_key}\""),
+        );
+        let parsed = parse_profile_detailed(&newline_yaml).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
         for fields in [
             "public-key: 'invalid-base64!'",
             "public-key: AQID",
