@@ -52,6 +52,7 @@ Selected transport settings only are accepted. Unknown fields, malformed selecte
 ## 3. TLS, REALITY, and ECH
 
 - TLS field allowlists and Build-facing types cover certificate entries, certificate/key strings and paths, server name, ALPN and `fromMitm` constraints, fingerprint registry/default behavior, min/max version strings, cipher suites, curve preferences, session/root/SNI flags, pin/name-verification strings, ECH server-key Base64, ECH config-list string admission, and `echSockopt`.
+- The legacy/debug TLS `show` key is an intentional compatibility extension for embedded client exports: it is not a field in the pinned `TLSConfig` struct, but is type-checked and retained source-specifically. `allowInsecure: true` is rejected because the pinned TLS builder treats it as a removed feature.
 - REALITY is restricted to the outbound/client field subset. Fingerprint defaults/registry, password/publicKey alias behavior, 32-byte public key, short-ID hex, SpiderX path, ML-DSA-65 verification material, and transport compatibility are checked. Conflicting nonempty aliases are an intentional stricter importer policy; native Xray gives `password` precedence.
 - Common TLS fields that map safely are normalized. Advanced TLS and REALITY objects remain in source-specific metadata; parser retention is not adapter support.
 - Certificate/key files are not opened; PEM/X.509 chains and key correspondence are not cryptographically validated; ECH DNS is not queried; no TLS or REALITY connection is made.
