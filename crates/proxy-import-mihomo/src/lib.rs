@@ -1930,6 +1930,27 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_alpn_requires_a_string_sequence() {
+        for alpn in ["h2", "123", "true", "{ name: h2 }"] {
+            let yaml = format!(
+                "proxies:\n  - name: scalar-alpn\n    type: vless\n    server: vless.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    alpn: {alpn}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{alpn}");
+            assert_eq!(parsed.skipped.len(), 1, "{alpn}");
+        }
+
+        for alpn in ["[h2, http/1.1]", "[]", "null"] {
+            let yaml = format!(
+                "proxies:\n  - name: sequence-alpn\n    type: vless\n    server: vless.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    alpn: {alpn}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert_eq!(parsed.nodes.len(), 1, "{alpn}");
+            assert!(parsed.skipped.is_empty(), "{alpn}");
+        }
+    }
+
+    #[test]
     fn hysteria_v1_preserves_explicit_empty_alpn_list() {
         let yaml = r#"proxies:
   - name: hysteria-empty-alpn
