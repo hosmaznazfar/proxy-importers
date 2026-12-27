@@ -2472,8 +2472,8 @@ mod tests {
         assert_eq!(parsed.nodes[1].secret, None);
 
         // HttpOption does not declare UDP. The pinned structure decoder
-        // rejects unknown fields, so the importer must not archive it as if
-        // the native parser would accept it.
+        // ignores unknown fields; this importer intentionally applies a
+        // stricter protocol allowlist and rejects the unsupported field.
         let http_udp = r#"proxies:
   - name: http-unsupported-udp
     type: http
