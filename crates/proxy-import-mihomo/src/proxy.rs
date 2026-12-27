@@ -3490,15 +3490,17 @@ fn valid_wireguard_simple(v: &Value) -> Option<()> {
             .and_then(Value::as_str)
             .is_none_or(|key| !valid_wireguard_key(key))
         || v.get("pre-shared-key").is_some_and(|value| {
-            value
-                .as_str()
-                .is_none_or(|key| !key.is_empty() && !valid_wireguard_key(key))
+            !value.is_null()
+                && value
+                    .as_str()
+                    .is_none_or(|key| !key.is_empty() && !valid_wireguard_key(key))
         })
         || v
             .get("allowed-ips")
             .filter(|value| !value.is_null())
             .is_some_and(|value| parse_allowed_ip_list(value).is_none())
         || v.get("reserved")
+            .filter(|value| !value.is_null())
             .is_some_and(|reserved| !valid_wireguard_reserved(reserved))
     {
         return None;
@@ -3507,6 +3509,27 @@ fn valid_wireguard_simple(v: &Value) -> Option<()> {
 }
 
 fn valid_wireguard_fields(v: &Value) -> Option<()> {
+    // Embedded WireGuardPeerOption fields are decoded even when peers make
+    // some top-level values inactive.
+    if v.get("server")
+        .is_some_and(|value| !value.is_null() && !value.is_string())
+        || v.get("port")
+            .is_some_and(|value| !value.is_null() && mihomo_weak_int(Some(value)).is_none())
+        || ["public-key", "pre-shared-key"]
+            .into_iter()
+            .any(|key| v.get(key).is_some_and(|value| !value.is_null() && !value.is_string()))
+        || v.get("allowed-ips").is_some_and(|value| {
+            !value.is_null()
+                && value
+                    .as_sequence()
+                    .is_none_or(|items| items.iter().any(|item| !item.is_string()))
+        })
+        || v.get("reserved")
+            .filter(|value| !value.is_null())
+            .is_some_and(|reserved| !valid_wireguard_reserved(reserved))
+    {
+        return None;
+    }
     if let Some(amnezia) = v.get("amnezia-wg-option").filter(|value| !value.is_null()) {
         valid_amnezia_wg_option(amnezia)?;
     }
@@ -3633,14 +3656,16 @@ fn valid_wireguard_fields(v: &Value) -> Option<()> {
             return None;
         }
         if peer.get("pre-shared-key").is_some_and(|value| {
-            value
-                .as_str()
-                .is_none_or(|key| !key.is_empty() && !valid_wireguard_key(key))
+            !value.is_null()
+                && value
+                    .as_str()
+                    .is_none_or(|key| !key.is_empty() && !valid_wireguard_key(key))
         }) {
             return None;
         }
         if peer
             .get("reserved")
+            .filter(|value| !value.is_null())
             .is_some_and(|reserved| !valid_wireguard_reserved(reserved))
         {
             return None;
