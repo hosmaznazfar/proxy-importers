@@ -3708,7 +3708,7 @@ fn wireguard_endpoint(v: &Value) -> Option<(String, u16)> {
         .and_then(|peers| peers.first())
     {
         let server = first.get("server")?.as_str()?.to_owned();
-        let port = parse_port(first.get("port")?)?;
+        let port = parse_wireguard_port(first.get("port")?)?;
         Some((server, port))
     } else {
         let server = v.get("server")?.as_str()?.to_owned();
