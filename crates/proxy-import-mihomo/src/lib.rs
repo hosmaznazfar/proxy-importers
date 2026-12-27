@@ -1795,6 +1795,43 @@ mod tests {
     }
 
     #[test]
+    fn hysteria_v1_optional_null_fields_follow_zero_defaults() {
+        let yaml = r#"proxies:
+  - name: hysteria-null-defaults
+    type: hysteria
+    server: hy1.fixture.invalid
+    port: 443
+    ports: null
+    protocol: null
+    obfs-protocol: null
+    auth: null
+    auth-str: null
+    obfs: null
+    up: "10 Mbps"
+    down: "20 Mbps"
+    up-speed: null
+    down-speed: null
+    sni: null
+    name-cert-verify: null
+    fingerprint: null
+    certificate: null
+    private-key: null
+    alpn: null
+    disable-mtu-discovery: null
+    fast-open: null
+    hop-interval: null
+    recv-window-conn: null
+    recv-window: null
+"#;
+        let parsed = parse_profile_detailed(yaml).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert!(parsed.nodes[0].option("ports").is_none());
+        assert!(parsed.nodes[0].option("hop_interval").is_none());
+        assert!(parsed.nodes[0].option("recv_window").is_none());
+    }
+
+    #[test]
     fn hysteria_v1_requires_both_effective_speed_strings() {
         for fields in ["up: '10 Mbps'", "down: '20 Mbps'"] {
             let yaml = format!(
