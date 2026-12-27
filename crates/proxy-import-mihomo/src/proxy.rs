@@ -2184,7 +2184,9 @@ fn valid_vless_encryption_padding(value: &str) -> bool {
         if !(0..=100).contains(&probability) || minimum < 0 || maximum < 0 {
             return false;
         }
-        if index == 0 && (minimum < 35 || maximum < 35) {
+        // Mihomo's ParsePadding requires the first padding probability to
+        // be at least 100, in addition to the 35-byte minimum bounds.
+        if index == 0 && (probability < 100 || minimum < 35 || maximum < 35) {
             return false;
         }
         if index % 2 == 0 {
