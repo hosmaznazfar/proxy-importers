@@ -5,7 +5,7 @@
 **Companion plan:** [IMPORTER_COVERAGE_PLAN.md](IMPORTER_COVERAGE_PLAN.md)  
 **Purpose:** Separate source-runtime capabilities, importer parser behavior, normalized-model preservation, and destination-core compatibility. This is not a blanket compatibility promise.
 
-**Three-core gate (reconciled 2026-12-27):** Xray v26.11.9 importer/native acceptance and maintainer Rust verification are closed. Mihomo v1.19.34 M17 native validation remains pending, and M15/M16 maintainer verification is still marked pending in `FORMAT_STATUS.md`. sing-box stable v1.14.11 native SB-7 is closed; prerelease v1.15.0-beta.5 native SB-7 remains pending. Detailed sing-box records also leave SB-5.5–SB-5.7 maintainer Rust verification open. See the per-core audit/validation documents linked below.
+**Three-core gate (reconciled 2026-12-27):** Xray v26.11.9 importer/native acceptance and maintainer Rust verification are closed. Mihomo v1.19.34 M17 native validation remains pending, and M15/M16 maintainer verification is still marked pending in `FORMAT_STATUS.md`. sing-box stable v1.14.11 native SB-7 is closed; prerelease beta.5 SB-7.1–SB-7.4 passes are reported while SB-7.5–SB-7.8 remain pending. Detailed sing-box records also leave SB-5.5–SB-5.7 maintainer Rust verification open. See the per-core audit/validation documents linked below.
 
 ## Current three-core acceptance snapshot (2026-12-27)
 
