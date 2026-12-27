@@ -5677,6 +5677,10 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
         // These native structs use servername, not sni; do not let an
         // unrelated scalar alias override the normalized server name.
         excluded.push("sni");
+    } else {
+        // Other outbound structs do not declare servername. Keep it opaque
+        // rather than translating it into their native sni field.
+        excluded.retain(|key| *key != "servername");
     }
     if p == Protocol::Ssh {
         excluded.retain(|key| {
