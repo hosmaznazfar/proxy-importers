@@ -3041,7 +3041,7 @@ This batch audits the v1.19.34 HTTP, HTTP/2, gRPC and WebSocket option structs a
 |---|---|---|
 | M4-01 | Empty HTTP method follows source GET default | Implemented; maintainer verified 2026-12-22 |
 | M4-02 | Non-empty HTTP method must be a bounded HTTP token | Implemented; maintainer verified 2026-12-22 |
-| M4-03 | HTTP path scalar and string-sequence input forms | Implemented; maintainer verified 2026-12-22 |
+| M4-03 | HTTP `path` is `[]string`: accept sequence form and reject scalar-string coercion | Implemented; prior maintainer verification 2026-12-22; 2026-12-27 source-audit correction awaits rerun |
 | M4-04 | Empty/null HTTP path list follows source / default | Implemented; maintainer verified 2026-12-22 |
 | M4-05 | HTTP path count and string-size bounds | Implemented; maintainer verified 2026-12-22 |
 | M4-06 | HTTP * request target is admitted only with OPTIONS | Implemented; maintainer verified 2026-12-22 |
@@ -3068,13 +3068,16 @@ This batch audits the v1.19.34 HTTP, HTTP/2, gRPC and WebSocket option structs a
 | M4-27 | Ping interval is bounded to a safe unsigned seconds range before duration conversion | Implemented; maintainer verified 2026-12-22 |
 | M4-28 | Max-connections/min-streams/max-streams may coexist; preserve source runtime precedence | Implemented; maintainer verified 2026-12-22 |
 | M4-29 | Reject unsupported grpc-mode; archive http-upgrade-opts without inventing a Mihomo transport | Implemented; maintainer verified 2026-12-22 |
-| M4-30 | Require network: h2; preserve H2 host list/order, apply www.example.com empty-list default and validate path | Implemented; maintainer verified 2026-12-22 |
+| M4-30 | Require network: h2; `host` is `[]string` (scalar rejected); preserve list/order, apply www.example.com empty-list default and validate path | Implemented; prior maintainer verification 2026-12-22; 2026-12-27 source-audit correction awaits rerun |
 
 Explicit null option objects and scalar/map/slice fields are treated as their Go zero values where the source does so. The complete raw HTTP/WS/gRPC/H2 option objects are retained, while normalized projections omit null scalar values. Batch 4 implementation commits: 342db88d, 303010bf, bca12e39, 2f36aad5, e6d7b5ba, 9cbca7a0, 14b9483b, a943ce5a, 1f62dd4e, 268d463e, 887ec344, 866bd7f1, 739ca3c3, 5ecb4b54, ed56acd9, 414f6546, 23fb5a44, c3ebfa2d, 9a8393a5, 7e1fdcb3, 15c39f77, 6b33d68e, 24e3684a, 87cc6600, 0ce1021f, c2996eb1, 61049626, e1587e9e, 4b10721e, 6a2e253a, 0e403efb. Follow-up regression fixes: 4a2b7e6b, a45b90f3, d5185211, 07033581, 2d450926.
 
 M4 implementation is complete at code/documentation level. Focused tests, fmt, full workspace tests, warning-denied Clippy and native Mihomo validation remain pending maintainer execution.
 
 
+
+
+**M4 slice-decoder source-audit correction (2026-12-27):** pinned `adapter/outbound/vmess.go` declares both `HTTPOptions.Path` and `HTTP2Options.Host` as `[]string`. `common/structure.Decoder.decodeSlice` rejects scalar strings for non-byte slices; the importer had accepted a scalar HTTP path and scalar H2 host. Both validators now require sequence input, with negative regressions for `path: /` and `host: h2.fixture.invalid`. Empty/null defaults and sequence preservation are unchanged. Source: `adapter/outbound/vmess.go` and `common/structure/structure.go` at v1.19.34. Commits: `1350d8b5`, `fd5268c9`. Local Rust verification remains pending.
 ## Mihomo-only completion batch 5 — 30 TLS identity and certificate checks
 
 This batch audits the distinction between the server-certificate SHA-256 pin (fingerprint) and the uTLS ClientHello profile (client-fingerprint), then follows the source TLS activation gates rather than validating dormant fields as if they were active.
