@@ -1,6 +1,6 @@
 # Mihomo v1.19.34 native differential validation
 
-**Status:** Prepared for maintainer execution; native validator results are pending.  
+**Status (2026-12-27):** M17 native validator results remain pending; no exact-v1.19.34 positive/negative run is recorded in this evidence file. The M15/M16 Rust verification state is tracked in `FORMAT_STATUS.md`.  
 **Pinned source:** [MetaCubeX/mihomo v1.19.34](https://github.com/MetaCubeX/mihomo/tree/v1.19.34)  
 **Related phases:** M15 cross-protocol TLS/transport, M16 outbound registry/disposition, M17 native differential validation.
 
