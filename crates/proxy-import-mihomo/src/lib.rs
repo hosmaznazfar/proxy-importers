@@ -5183,6 +5183,7 @@ mod tests {
         for fields in [
             "method: []",
             "method: 'BAD METHOD'",
+            "path: /",
             "path: [/, 123]",
             "path: [relative]",
             "headers: { Connection: [keep-alive, 123] }",
@@ -5343,6 +5344,7 @@ mod tests {
         );
 
         for fields in [
+            "host: h2.fixture.invalid",
             "host: [123]",
             "host: ['bad host']",
             "path: relative",
