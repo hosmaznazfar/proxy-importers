@@ -2360,10 +2360,10 @@ mod tests {
 
         for password in [None, Some(""), Some("   ")] {
             let password_field = password.map_or(String::new(), |password| {
-                format!("    password: '{password}'\\n")
+                format!("    password: '{password}'\n")
             });
             let yaml = format!(
-                "proxies:\\n  - name: ss-none\\n    type: ss\\n    server: ss.fixture.invalid\\n    port: 8388\\n    cipher: none\\n{password_field}"
+                "proxies:\n  - name: ss-none\n    type: ss\n    server: ss.fixture.invalid\n    port: 8388\n    cipher: none\n{password_field}"
             );
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert_eq!(parsed.nodes.len(), 1, "{password:?}");
