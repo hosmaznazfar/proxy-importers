@@ -1886,7 +1886,7 @@ mod tests {
             "public-key: 'invalid-base64!'",
             "public-key: AQID",
             "support-x25519mlkem768: yes",
-            "support-x25519mlkem768: 1",
+            "servername: reality-name.fixture.invalid",
             "short-id: xyz",
             "short-id: 123",
             "short-id: 0123456789abcdef0",
@@ -1903,6 +1903,19 @@ mod tests {
             let parsed = parse_profile_detailed(&yaml).unwrap();
             assert!(parsed.nodes.is_empty(), "{fields}");
             assert_eq!(parsed.skipped.len(), 1, "{fields}");
+        }
+
+        for support in ["0", "1", "-1"] {
+            let yaml = format!(
+                "proxies:\n  - name: reality-weak-bool\n    type: vless\n    server: reality.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    tls: true\n    reality-opts:\n      public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n      support-x25519mlkem768: {support}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert_eq!(parsed.nodes.len(), 1, "{support}");
+            assert!(parsed.skipped.is_empty(), "{support}");
+            assert_eq!(
+                parsed.nodes[0].option("support-x25519mlkem768"),
+                Some(&serde_json::json!(support.parse::<i64>().unwrap()))
+            );
         }
 
         for fields in ["enable: yes", "query-server-name: 123", "unexpected: true"] {
