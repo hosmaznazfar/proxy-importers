@@ -1325,7 +1325,7 @@ Malformed stream/TLS/socket containers are ignored by graph extraction and rejec
 | Freedom strategy | Top-level outbound strategy wins; otherwise built Freedom strategy (`settings.targetStrategy` if nonempty, else `settings.domainStrategy`) migrates into `sockopt.domainStrategy`. | Effective enum is validated; no migration is applied to runtime config. |
 | Outbound manager | Duplicate nonempty tags rejected; empty tags are untagged; exact tag lookup; missing handler errors at dial time. | Graph checked early against outbound-only tags; cycle rejection is importer safety policy. |
 
-XR-6.5–XR-6.7 implementation/source audits are complete; maintainer-local checks remain pending. Unknown-field and explicit-null policies are intentionally stricter than Xray Go JSON decoding. No native runtime activation or complete profile archive is claimed.
+XR-6.5–XR-6.7 implementation/source audits are complete and maintainer-verified (2026-12-27). Unknown-field and explicit-null policies are intentionally stricter than Xray Go JSON decoding. No native runtime activation or complete profile archive is claimed.
 
 
 Null `streamSettings`/`mux` pointer behavior is covered: generic and MASQUE parsing treat null stream settings as absent, while the Hysteria projection requires its transport object.
