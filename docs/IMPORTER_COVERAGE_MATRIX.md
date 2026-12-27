@@ -1226,7 +1226,7 @@ VMess `experiments` is retained as source-specific `xrayVmessExperiments`; no ge
 
 ## Xray XR-2 transport-registry checkpoint — 2026-12-25
 
-The parser recognizes Xray v26.11.9's case-insensitive transport names and aliases (RAW/TCP, WS/WebSocket, KCP/mKCP, XHTTP/SplitHTTP, gRPC, HTTPUpgrade, Hysteria, MASQUE and XDrive). It accepts the legacy `splithttpSettings` field as the XHTTP settings alias, rejects simultaneous alias objects and mismatched transport settings, and continues to reject removed HTTP/H2/H3/QUIC/XTLS methods. Hysteria and MASQUE require TLS; REALITY is limited to RAW, XHTTP/SplitHTTP and gRPC; MASQUE transport is bound to the MASQUE outbound and XDrive to VLESS. MASQUE outbound parsing accepts its separate transport settings object. XDrive VLESS encryption/Flow/TestPre restrictions are checked. MASQUE/XDrive nested builder schemas remain XR-5. XR-6.1–XR-6.4 are maintainer-verified. XR-6.5–XR-6.7 implementation and source audits are complete, pending maintainer-local verification. No runtime adapter support is implied.
+The parser recognizes Xray v26.11.9's case-insensitive transport names and aliases (RAW/TCP, WS/WebSocket, KCP/mKCP, XHTTP/SplitHTTP, gRPC, HTTPUpgrade, Hysteria, MASQUE and XDrive). It accepts the legacy `splithttpSettings` field as the XHTTP settings alias, rejects simultaneous alias objects and mismatched transport settings, and continues to reject removed HTTP/H2/H3/QUIC/XTLS methods. Hysteria and MASQUE require TLS; REALITY is limited to RAW, XHTTP/SplitHTTP and gRPC; MASQUE transport is bound to the MASQUE outbound and XDrive to VLESS. MASQUE outbound parsing accepts its separate transport settings object. XDrive VLESS encryption/Flow/TestPre restrictions are checked. MASQUE/XDrive nested builder schemas remain XR-5. XR-6.1–XR-6.4 are maintainer-verified. XR-6.5–XR-6.7 implementation and source audits are complete and maintainer-verified (2026-12-27). No runtime adapter support is implied.
 
 
 **Xray XR-2 evidence update (2026-12-25):** Transport alias registry and source precedence are checked against Xray-core v26.11.9 `infra/conf/transport_internet.go`. The importer now honors `method` over legacy `network` when both exist, with a regression fixture. Removed transports remain rejected. This is a Rust parser differential correction only; maintainer-local verification is pending and native Xray acceptance remains XR-7.
@@ -1290,7 +1290,7 @@ XR-5.1–XR-5.3 are maintainer-verified after the maintainer reported Xray-only 
 The implementation is committed in `8ddbea9`, `865bdfc`, `b49c720`, `dca2fd0`, `2d3f7a7`, `7b21251`, `1f1950f`, `516b0e8`, `b047ff1`, `67b48ef`, `5582719`, `053be4c`, `3ab0944`, `2d0c7ac`, `b859c04`, `d37fa2c`, `5ceeb71`, `ed866d4`, `7dfbdda`, `39ac5e9`, `66bb90b`, `903c626`, `107e607`, and `647f136`. XR-6.1–XR-6.4 are maintainer-verified; the maintainer confirmed the final Xray-only, structured all-features, workspace, formatting and warning-denied Clippy checks passed. XR-6.5–XR-6.7 implementation and source audits are complete, pending maintainer-local verification. XR-7 native validation and XR-8 final acceptance remain separate.
 
 
-## Xray XR-6.5 outbound envelope and tag namespace (implementation checkpoint; local verification pending)
+## Xray XR-6.5 outbound envelope and tag namespace (maintainer-verified 2026-12-27)
 
 | Area | Implementation state | Coverage and boundary |
 |---|---|---|
@@ -1300,7 +1300,7 @@ The implementation is committed in `8ddbea9`, `865bdfc`, `b49c720`, `dca2fd0`, `
 | Freedom migration | Source semantics tested | Top-level outbound `targetStrategy` takes precedence; otherwise the built Freedom config strategy migrates to `sockopt.domainStrategy`. That built value selects `settings.targetStrategy` when nonempty, else `settings.domainStrategy`; explicit settings-level `targetStrategy: "asis"` suppresses a non-AS_IS `domainStrategy`. The selected migration overwrites an existing socket value. Freedom/direct are not imported as ProxyNodes. |
 | Outbound tag namespace | Validated before flattening | Nonempty tags are unique and case-sensitive; empty tags remain untagged; inbound/routing tags are not targets. Root `outbounds` must be an array. Per-outbound envelope failures remain outbound-local. |
 
-Implementation/test commits: `9ef2411`, `97ba2ae`, `19c14f4`, `c32cfad`, `c7b2123`, `855239e`, `d1e0a16`, `aeca22d`, `d7438d7`, `0a86b37`, `7a0b310`, `278cacf`, `8e08990`, `0d7df15`, `02fd36b`, `211ea8d`, `7d4e26e`, `88dd402`, `0cd7e8f`, `4452023`, `474d139`, `74e071a`, `4ca48ea`, `dd0b824`, `b3ce910`, `3d464c8`, `44534f2`, `2be6f5e`, `4b626b9`, `a4200c0`, `b666c69`. Source-specific skip diagnostics distinguish removed `proxySettings` and Xray special-purpose outbound types. Maintainer-local verification is pending. The existing profile parser still projects supported nodes and skipped diagnostics; this work does not add complete source-profile archival or execute dependencies.
+Implementation/test commits: `9ef2411`, `97ba2ae`, `19c14f4`, `c32cfad`, `c7b2123`, `855239e`, `d1e0a16`, `aeca22d`, `d7438d7`, `0a86b37`, `7a0b310`, `278cacf`, `8e08990`, `0d7df15`, `02fd36b`, `211ea8d`, `7d4e26e`, `88dd402`, `0cd7e8f`, `4452023`, `474d139`, `74e071a`, `4ca48ea`, `dd0b824`, `b3ce910`, `3d464c8`, `44534f2`, `2be6f5e`, `4b626b9`, `a4200c0`, `b666c69`. Source-specific skip diagnostics distinguish removed `proxySettings` and Xray special-purpose outbound types. The maintainer subsequently confirmed the focused Xray tests, structured all-features tests, full workspace tests, formatting and warning-denied Clippy passed locally (2026-12-27). The existing profile parser still projects supported nodes and skipped diagnostics; this work does not add complete source-profile archival or execute dependencies.
 
 
 ### XR-6.6 call-site/recursion audit checkpoint
@@ -1313,10 +1313,10 @@ Implementation/test commits: `9ef2411`, `97ba2ae`, `19c14f4`, `c32cfad`, `c7b212
 | Outbound `mux` / XDrive | Mux schema is validated once; XDrive checks consume validated values and apply source prerequisites. |
 | Alias/Extra handling | `method` wins `network`; XHTTP/SplitHTTP aliases follow the selected parser path; object `extra` replaces outer download settings and `extra: null` leaves them effective. |
 
-Malformed stream/TLS/socket containers are ignored by graph extraction and rejected by the per-outbound parser, preventing unrelated profile-wide errors. Graph edges are extracted only from schema-valid socket objects. Source-specific metadata remains inert; the tag graph is validation-only, with `dialerProxy` retained inside `xraySockopt` rather than represented as linked dependencies. No runtime activation or secret-bearing diagnostics are introduced. Local verification is pending.
+Malformed stream/TLS/socket containers are ignored by graph extraction and rejected by the per-outbound parser, preventing unrelated profile-wide errors. Graph edges are extracted only from schema-valid socket objects. Source-specific metadata remains inert; the tag graph is validation-only, with `dialerProxy` retained inside `xraySockopt` rather than represented as linked dependencies. No runtime activation or secret-bearing diagnostics are introduced. The maintainer subsequently confirmed the focused Xray tests, structured all-features tests, full workspace tests, formatting and warning-denied Clippy passed locally (2026-12-27).
 
 
-### XR-6.7 final differential audit
+### XR-6.7 final differential audit (maintainer-verified 2026-12-27)
 
 | Source area | Confirmed behavior | Importer boundary |
 |---|---|---|
