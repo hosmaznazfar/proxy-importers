@@ -6114,12 +6114,12 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
         let mut wireguard_fields = vec![
             ("persistent-keepalive", "persistent_keepalive_interval"),
             ("mtu", "mtu"),
+            // Top-level reserved bytes configure the endpoint bind even when
+            // the profile uses the multi-peer form.
+            ("reserved", "reserved"),
         ];
         if !peers_nonempty {
-            wireguard_fields.extend([
-                ("pre-shared-key", "pre_shared_key"),
-                ("reserved", "reserved"),
-            ]);
+            wireguard_fields.push(("pre-shared-key", "pre_shared_key"));
         }
         for (source, target) in wireguard_fields {
             if let Some(value) = v.get(source) {
