@@ -3451,9 +3451,9 @@ fn valid_amnezia_wg_option(value: &Value) -> Option<()> {
             })
         })
         || ["random-trailers", "disable-cookies"].iter().any(|key| {
-            value
-                .get(key)
-                .is_some_and(|item| !item.is_null() && !item.is_bool())
+            value.get(key).is_some_and(|item| {
+                !item.is_null() && mihomo_weak_bool(Some(item), false).is_none()
+            })
         })
     {
         return None;
