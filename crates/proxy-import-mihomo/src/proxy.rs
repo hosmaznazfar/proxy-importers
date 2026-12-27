@@ -2074,11 +2074,10 @@ fn valid_hysteria_fields(v: &Value) -> Option<()> {
         "certificate",
         "private-key",
     ] {
-        if v.get(key).is_some_and(|value| {
-            !value.is_string()
-                && !((key == "fingerprint" || key == "certificate" || key == "private-key")
-                    && value.is_null())
-        }) {
+        if v
+            .get(key)
+            .is_some_and(|value| !value.is_null() && !value.is_string())
+        {
             return None;
         }
     }
