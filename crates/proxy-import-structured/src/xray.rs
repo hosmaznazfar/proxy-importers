@@ -43,25 +43,22 @@ fn valid_xray_mux(value: &Value) -> bool {
 
 fn valid_xray_domain_strategy(value: Option<&Value>) -> bool {
     optional_string(value)
-        && value
-            .and_then(Value::as_str)
-            .is_none_or(|strategy| {
-                matches!(
-                    strategy.to_ascii_lowercase().as_str(),
-                    ""
-                        | "asis"
-                        | "useip"
-                        | "useipv4"
-                        | "useipv6"
-                        | "useipv4v6"
-                        | "useipv6v4"
-                        | "forceip"
-                        | "forceipv4"
-                        | "forceipv6"
-                        | "forceipv4v6"
-                        | "forceipv6v4"
-                )
-            })
+        && value.and_then(Value::as_str).is_none_or(|strategy| {
+            matches!(
+                strategy.to_ascii_lowercase().as_str(),
+                "" | "asis"
+                    | "useip"
+                    | "useipv4"
+                    | "useipv6"
+                    | "useipv4v6"
+                    | "useipv6v4"
+                    | "forceip"
+                    | "forceipv4"
+                    | "forceipv6"
+                    | "forceipv4v6"
+                    | "forceipv6v4"
+            )
+        })
 }
 
 fn valid_xray_send_through(value: Option<&Value>) -> bool {
@@ -138,7 +135,9 @@ fn valid_xray_outbound_envelope(value: &Value) -> bool {
 pub(super) fn xray_outbound_envelope_skip_reason(value: &Value) -> Option<&'static str> {
     let object = value.as_object()?;
     if object.contains_key("proxySettings") {
-        return Some("Xray outbound proxySettings is removed; use streamSettings.sockopt.dialerProxy");
+        return Some(
+            "Xray outbound proxySettings is removed; use streamSettings.sockopt.dialerProxy",
+        );
     }
     if !optional_string(object.get("tag")) {
         return Some("Xray outbound tag must be a string");
@@ -153,7 +152,9 @@ pub(super) fn xray_outbound_envelope_skip_reason(value: &Value) -> Option<&'stat
         return Some("Xray outbound targetStrategy is not a supported domain strategy");
     }
     if !valid_xray_send_through(object.get("sendThrough")) {
-        return Some("Xray outbound sendThrough is not a supported IP, CIDR, origin, or srcip value");
+        return Some(
+            "Xray outbound sendThrough is not a supported IP, CIDR, origin, or srcip value",
+        );
     }
     if object
         .get("mux")
@@ -162,7 +163,12 @@ pub(super) fn xray_outbound_envelope_skip_reason(value: &Value) -> Option<&'stat
         return Some("Xray outbound mux does not match the v26.11.9 MuxConfig schema");
     }
     if matches!(
-        object.get("protocol").and_then(Value::as_str).unwrap_or("").to_ascii_lowercase().as_str(),
+        object
+            .get("protocol")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_ascii_lowercase()
+            .as_str(),
         "direct" | "freedom"
     ) && !valid_xray_freedom_settings(value)
     {
@@ -4246,7 +4252,10 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
         }) {
             return None;
         }
-        let mut entries = parse_xray_stream_settings(v.get("streamSettings").filter(|stream| !stream.is_null()), p)?;
+        let mut entries = parse_xray_stream_settings(
+            v.get("streamSettings").filter(|stream| !stream.is_null()),
+            p,
+        )?;
         preserve_xray_outbound_envelope(v, &mut entries);
         if let Some(remote_dns) = remote_dns {
             push_option(&mut entries, "xrayRemoteDNS", remote_dns);
@@ -4670,7 +4679,10 @@ pub(super) fn parse_xray(v: &Value) -> Option<ProxyNode> {
         .filter(|tag| !tag.is_empty() && *tag != "proxy")
         .or_else(|| email.and_then(Value::as_str))
         .map(str::to_owned);
-    let mut e = parse_xray_stream_settings(v.get("streamSettings").filter(|stream| !stream.is_null()), p)?;
+    let mut e = parse_xray_stream_settings(
+        v.get("streamSettings").filter(|stream| !stream.is_null()),
+        p,
+    )?;
     preserve_xray_outbound_envelope(v, &mut e);
     if !validate_xray_outbound_transport_security(p, v, s, flattened, user, &server) {
         return None;
@@ -9608,7 +9620,10 @@ mod xr6_outbound_envelope_tests {
         source["sendThrough"] = serde_json::json!("192.0.2.10");
         source["targetStrategy"] = serde_json::json!("UseIPv4");
         let parsed = parse_xray(&source).expect("valid outbound envelope");
-        assert_eq!(parsed.option("xraySendThrough"), Some(&source["sendThrough"]));
+        assert_eq!(
+            parsed.option("xraySendThrough"),
+            Some(&source["sendThrough"])
+        );
         assert_eq!(
             parsed.option("xrayTargetStrategy"),
             Some(&source["targetStrategy"])
@@ -9638,7 +9653,10 @@ mod xr6_outbound_envelope_tests {
             "2001:db8::10/64",
             "example.invalid/24",
         ] {
-            assert!(valid_xray_send_through(Some(&serde_json::json!(address))), "{address}");
+            assert!(
+                valid_xray_send_through(Some(&serde_json::json!(address))),
+                "{address}"
+            );
         }
         for address in ["", "edge.fixture.invalid", "localhost"] {
             assert!(
@@ -9647,8 +9665,12 @@ mod xr6_outbound_envelope_tests {
             );
         }
         assert!(!valid_xray_send_through(Some(&serde_json::json!(42))));
-        assert!(!valid_xray_domain_strategy(Some(&serde_json::json!("useipv4v6v6"))));
-        assert!(valid_xray_domain_strategy(Some(&serde_json::json!("FoRcEiPv6"))));
+        assert!(!valid_xray_domain_strategy(Some(&serde_json::json!(
+            "useipv4v6v6"
+        ))));
+        assert!(valid_xray_domain_strategy(Some(&serde_json::json!(
+            "FoRcEiPv6"
+        ))));
     }
 
     #[test]
@@ -9841,10 +9863,7 @@ mod xr6_outbound_envelope_tests {
             }
         });
         assert!(valid_xray_outbound_envelope(&both));
-        assert_eq!(
-            expected_freedom_socket_migration(&both),
-            Some("UseIPv4")
-        );
+        assert_eq!(expected_freedom_socket_migration(&both), Some("UseIPv4"));
 
         let fallback = serde_json::json!({
             "protocol": "freedom",
@@ -9898,7 +9917,9 @@ mod xr6_outbound_envelope_tests {
                 "domainStrategy": "not-a-strategy"
             }
         });
-        assert!(valid_xray_outbound_envelope(&ignored_invalid_domain_strategy));
+        assert!(valid_xray_outbound_envelope(
+            &ignored_invalid_domain_strategy
+        ));
 
         let selected_invalid_target_strategy = serde_json::json!({
             "protocol": "freedom",
@@ -9907,7 +9928,9 @@ mod xr6_outbound_envelope_tests {
                 "domainStrategy": "UseIPv4"
             }
         });
-        assert!(!valid_xray_outbound_envelope(&selected_invalid_target_strategy));
+        assert!(!valid_xray_outbound_envelope(
+            &selected_invalid_target_strategy
+        ));
     }
 
     #[test]
@@ -9919,7 +9942,9 @@ mod xr6_outbound_envelope_tests {
                 "proxySettings": {}
             }]
         });
-        assert!(validate_xray_profile_dialer_proxy_graph(&invalid_removed_field));
+        assert!(validate_xray_profile_dialer_proxy_graph(
+            &invalid_removed_field
+        ));
         assert!(parse_xray(&invalid_removed_field["outbounds"][0]).is_none());
 
         let invalid_tag = serde_json::json!({
@@ -9957,7 +9982,9 @@ mod xr6_outbound_envelope_tests {
                 }
             ]
         });
-        assert!(validate_xray_profile_dialer_proxy_graph(&case_sensitive_tags));
+        assert!(validate_xray_profile_dialer_proxy_graph(
+            &case_sensitive_tags
+        ));
     }
 }
 
@@ -10240,7 +10267,9 @@ mod xr6_dialer_proxy_graph_tests {
                 }
             }
         }]));
-        assert!(validate_xray_profile_dialer_proxy_graph(&conflicting_aliases));
+        assert!(validate_xray_profile_dialer_proxy_graph(
+            &conflicting_aliases
+        ));
     }
 
     #[test]
