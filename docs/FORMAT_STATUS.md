@@ -1210,7 +1210,7 @@ The maintainer confirmed all SB-6.7 corrections pass the complete stable/beta/co
 
 ## Xray v26.11.9 XR-0 reconciliation — 2026-12-25
 
-XR-0 is complete. The authoritative current inventory is [XRAY_COVERAGE_BASELINE.md](XRAY_COVERAGE_BASELINE.md), pinned to XTLS/Xray-core v26.11.9 commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9`.
+XR-0 is complete as the historical inventory phase. The original source pin and baseline are in [XRAY_COVERAGE_BASELINE.md](XRAY_COVERAGE_BASELINE.md); the current scoped source-to-parser result is [XRAY_COVERAGE_AUDIT.md](XRAY_COVERAGE_AUDIT.md), pinned to XTLS/Xray-core v26.11.9 commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9`.
 
 Corrections to earlier Xray status prose:
 - Hysteria v2 and MASQUE client outbound parser paths are already implemented; older matrix text calling them missing is historical/stale.
