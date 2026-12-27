@@ -1608,8 +1608,10 @@ fn valid_reality_opts(v: &Value) -> Option<()> {
         // field when public-key is empty.
         return Some(());
     }
+    // Go's base64 decoder ignores embedded CR/LF even for RawURLEncoding.
+    let encoded_public_key = public_key.replace(['\\r', '\\n'], "");
     if !URL_SAFE_NO_PAD
-        .decode(public_key)
+        .decode(encoded_public_key)
         .is_ok_and(|decoded| decoded.len() == 32)
     {
         return None;
