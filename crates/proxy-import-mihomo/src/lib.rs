@@ -1603,6 +1603,15 @@ mod tests {
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
 
+        for empty_reserved in [
+            valid.replace("reserved: [1, 2, 3]", "reserved: []"),
+            valid.replace("reserved: [1, 2, 3]", "reserved: ''"),
+        ] {
+            let parsed = parse_profile_detailed(&empty_reserved).unwrap();
+            assert_eq!(parsed.nodes.len(), 1);
+            assert!(parsed.skipped.is_empty());
+        }
+
         for peer_fields in [
             "port: 0",
             "port: 65536",
