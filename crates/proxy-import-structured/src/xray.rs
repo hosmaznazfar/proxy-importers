@@ -791,6 +791,46 @@ fn valid_xray_custom_var(value: Option<&Value>) -> bool {
     })
 }
 
+fn valid_xray_vless_encryption_padding(value: &str) -> bool {
+    if value.is_empty() {
+        return true;
+    }
+    let mut total_padding = 0_i128;
+    for (index, part) in value.split('.').enumerate() {
+        let values: Vec<_> = part.split('-').collect();
+        if values.len() < 3 || values[..3].iter().any(|value| value.is_empty()) {
+            return false;
+        }
+        let (Ok(probability), Ok(minimum), Ok(maximum)) = (
+            values[0].parse::<i64>(),
+            values[1].parse::<i64>(),
+            values[2].parse::<i64>(),
+        ) else {
+            return false;
+        };
+        if index == 0 && (probability < 100 || minimum < 35 || maximum < 35) {
+            return false;
+        }
+        if index.is_multiple_of(2) {
+            total_padding += i128::from(minimum.max(maximum));
+        }
+        if total_padding > 65_553 {
+            return false;
+        }
+    }
+    true
+}
+
+fn valid_xray_vless_encryption_key(part: &str) -> bool {
+    let clean: String = part
+        .chars()
+        .filter(|character| !matches!(character, '\r' | '\n'))
+        .collect();
+    URL_SAFE_NO_PAD
+        .decode(clean)
+        .is_ok_and(|decoded| matches!(decoded.len(), 32 | 1184))
+}
+
 fn valid_xray_vless_encryption(value: &str) -> bool {
     if value == "none" {
         return true;
@@ -803,14 +843,53 @@ fn valid_xray_vless_encryption(value: &str) -> bool {
     {
         return false;
     }
-    parts[3..].iter().all(|part| {
+
+    let mut padding_bytes = 0_usize;
+    for part in &parts[3..] {
         if part.len() < 20 {
-            return true;
+            let Some(next) = padding_bytes.checked_add(part.len() + 1) else {
+                return false;
+            };
+            padding_bytes = next;
+            continue;
         }
-        URL_SAFE_NO_PAD
-            .decode(part)
-            .is_ok_and(|decoded| matches!(decoded.len(), 32 | 1184))
-    })
+        if !valid_xray_vless_encryption_key(part) {
+            return false;
+        }
+    }
+
+    // Mirror VLessOutboundConfig.Build's suffix slicing. Xray panics when a
+    // padding-only suffix has no key segment; reject that shape safely.
+    let suffix_start = parts[0].len() + 1 + parts[1].len() + 1 + parts[2].len() + 1;
+    let Some(suffix) = value.get(suffix_start..) else {
+        return false;
+    };
+    let (padding, keys) = if padding_bytes > 0 {
+        let Some(padding_length) = padding_bytes.checked_sub(1) else {
+            return false;
+        };
+        let Some(padding) = suffix.get(..padding_length) else {
+            return false;
+        };
+        let Some(keys) = suffix.get(padding_bytes..) else {
+            return false;
+        };
+        (padding, keys)
+    } else {
+        ("", suffix)
+    };
+    if !valid_xray_vless_encryption_padding(padding) {
+        return false;
+    }
+
+    let mut key_count = 0_usize;
+    for key in keys.split('.') {
+        if !valid_xray_vless_encryption_key(key) {
+            return false;
+        }
+        key_count += 1;
+    }
+    key_count > 0
 }
 
 fn valid_xray_uuid(value: &str) -> bool {
@@ -4840,7 +4919,7 @@ mod transport_registry_tests {
                     "port": 443,
                     "users": [{
                         "id": "00000000-0000-4000-8000-000000000001",
-                        "encryption": "mlkem768x25519plus.native.0rtt.synthetic-key"
+                        "encryption": "mlkem768x25519plus.native.0rtt.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
                     }]
                 }]
             },
@@ -5016,7 +5095,7 @@ mod transport_registry_tests {
             "address": "transport.fixture.invalid",
             "port": 443,
             "id": "00000000-0000-4000-8000-000000000001",
-            "encryption": "mlkem768x25519plus.native.0rtt.synthetic-key",
+            "encryption": "mlkem768x25519plus.native.0rtt.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
             "testpre": 1
         });
         assert!(parse_xray(&testpre).is_none());
@@ -5051,7 +5130,7 @@ mod xr25_transport_matrix_tests {
                     "port": 443,
                     "users": [{
                         "id": "00000000-0000-4000-8000-000000000001",
-                        "encryption": "mlkem768x25519plus.native.0rtt.synthetic-key"
+                        "encryption": "mlkem768x25519plus.native.0rtt.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
                     }]
                 }]
             }),
@@ -5222,7 +5301,7 @@ mod xr24_transport_envelope_tests {
                     "port": 443,
                     "users": [{
                         "id": "00000000-0000-4000-8000-000000000001",
-                        "encryption": "mlkem768x25519plus.native.0rtt.synthetic-key"
+                        "encryption": "mlkem768x25519plus.native.0rtt.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
                     }]
                 }]
             },
@@ -5370,7 +5449,7 @@ mod xr56_advanced_transport_integration_tests {
                 "port": 443,
                 "users": [{
                     "id": "00000000-0000-4000-8000-000000000001",
-                    "encryption": "mlkem768x25519plus.native.0rtt.synthetic-key"
+                    "encryption": "mlkem768x25519plus.native.0rtt.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
                 }]
             }]},
             "streamSettings": stream
@@ -5394,7 +5473,7 @@ mod xr56_advanced_transport_integration_tests {
                 "port": 443,
                 "users": [{
                     "id": "00000000-0000-4000-8000-000000000001",
-                    "encryption": "mlkem768x25519plus.native.0rtt.synthetic-key"
+                    "encryption": "mlkem768x25519plus.native.0rtt.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
                 }]
             }]},
             "streamSettings": stream
@@ -5772,7 +5851,7 @@ mod xr55_xdrive_schema_tests {
                 "port": 443,
                 "users": [{
                     "id": "00000000-0000-4000-8000-000000000001",
-                    "encryption": "mlkem768x25519plus.native.1rtt.synthetic"
+                    "encryption": "mlkem768x25519plus.native.1rtt.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
                 }]
             }]},
             "streamSettings": {
@@ -5816,7 +5895,7 @@ mod xr55_xdrive_schema_tests {
                 "address": "xdrive-reverse.fixture.invalid",
                 "port": 443,
                 "id": "00000000-0000-4000-8000-000000000001",
-                "encryption": "mlkem768x25519plus.native.1rtt.synthetic",
+                "encryption": "mlkem768x25519plus.native.1rtt.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
                 "reverse": {"tag": "reverse-tag"}
             },
             "streamSettings": {
@@ -5846,7 +5925,7 @@ mod xr55_xdrive_schema_tests {
                 "address": "xdrive-flat.fixture.invalid",
                 "port": 443,
                 "id": "00000000-0000-4000-8000-000000000001",
-                "encryption": "mlkem768x25519plus.native.1rtt.synthetic",
+                "encryption": "mlkem768x25519plus.native.1rtt.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
                 "testpre": 1
             },
             "streamSettings": {
@@ -7712,7 +7791,7 @@ mod finalmask_schema_tests {
                     "port": 443,
                     "users": [{
                         "id": "00000000-0000-4000-8000-000000000001",
-                        "encryption": "mlkem768x25519plus.native.1rtt.synthetic"
+                        "encryption": "mlkem768x25519plus.native.1rtt.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
                     }]
                 }]
             },
@@ -8379,7 +8458,7 @@ mod xr34_security_compat_tests {
         assert!(parse_xray(&flat_insecure).is_none());
         let flat_enc = serde_json::json!({
             "protocol": "vless",
-            "settings": {"address": "example.com", "port": 443, "id": "00000000-0000-4000-8000-000000000001", "encryption": "mlkem768x25519plus.native.1rtt.short"},
+            "settings": {"address": "example.com", "port": 443, "id": "00000000-0000-4000-8000-000000000001", "encryption": "mlkem768x25519plus.native.1rtt.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"},
             "streamSettings": {"security": "none"}
         });
         assert!(parse_xray(&flat_enc).is_some());
@@ -8510,7 +8589,7 @@ mod xr35_security_boundary_tests {
                         "port": 443,
                         "users": [{
                             "id": "00000000-0000-4000-8000-000000000001",
-                            "encryption": "mlkem768x25519plus.native.1rtt.short"
+                            "encryption": "mlkem768x25519plus.native.1rtt.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
                         }]
                     }]
                 },
@@ -8536,7 +8615,7 @@ mod xr35_security_boundary_tests {
                     "port": 443,
                     "users": [{
                         "id": "00000000-0000-4000-8000-000000000001",
-                        "encryption": "mlkem768x25519plus.native.1rtt.short"
+                        "encryption": "mlkem768x25519plus.native.1rtt.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
                     }]
                 }]
             },
@@ -10608,5 +10687,77 @@ mod xr6_dialer_proxy_graph_tests {
         assert!(validate_xray_profile_dialer_proxy_graph(
             &separate_namespaces
         ));
+    }
+}
+
+#[cfg(test)]
+mod xr7_vless_encryption_native_parity_tests {
+    use super::*;
+
+    const KEY: &str = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+
+    fn vless_with_encryption(encryption: &str) -> Value {
+        serde_json::json!({
+            "protocol": "vless",
+            "settings": {
+                "vnext": [{
+                    "address": "vless.fixture.invalid",
+                    "port": 443,
+                    "users": [{
+                        "id": "00000000-0000-4000-8000-000000000001",
+                        "encryption": encryption
+                    }]
+                }]
+            },
+            "streamSettings": {"method": "raw", "security": "tls", "tlsSettings": {}}
+        })
+    }
+
+    #[test]
+    fn vless_encryption_padding_and_key_order_match_pinned_native_parser() {
+        for value in [
+            "none".to_string(),
+            format!("mlkem768x25519plus.native.1rtt.{KEY}"),
+            format!("mlkem768x25519plus.xorpub.0rtt.{KEY}"),
+            format!("mlkem768x25519plus.random.1rtt.100-111-1111.{KEY}"),
+            format!("mlkem768x25519plus.native.1rtt.100-111-1111.75-0-111.{KEY}"),
+            format!("mlkem768x25519plus.native.1rtt.{KEY}.{KEY}"),
+        ] {
+            assert!(valid_xray_vless_encryption(&value), "{value}");
+        }
+        assert!(
+            parse_xray(&vless_with_encryption(&format!(
+                "mlkem768x25519plus.native.1rtt.100-111-1111.{KEY}"
+            )))
+            .is_some()
+        );
+
+        for value in [
+            // The pinned native builder panics on padding-only suffixes.
+            "mlkem768x25519plus.native.1rtt.synthetic".to_string(),
+            "mlkem768x25519plus.native.1rtt.synthetic-key".to_string(),
+            "mlkem768x25519plus.native.1rtt.short".to_string(),
+            "mlkem768x25519plus.native.1rtt.x".to_string(),
+            "mlkem768x25519plus.native.1rtt.a.b".to_string(),
+            "mlkem768x25519plus.native.1rtt.".to_string(),
+            "mlkem768x25519plus.native.1rtt.100-111-1111".to_string(),
+            // Padding must be parseable and precede all key segments.
+            format!("mlkem768x25519plus.native.1rtt.pad.{KEY}"),
+            format!("mlkem768x25519plus.native.1rtt.99-35-35.{KEY}"),
+            format!("mlkem768x25519plus.native.1rtt.100-34-35.{KEY}"),
+            format!("mlkem768x25519plus.native.1rtt.100-35-34.{KEY}"),
+            format!("mlkem768x25519plus.native.1rtt.100-65554-65554.{KEY}"),
+            format!("mlkem768x25519plus.native.1rtt.{KEY}.100-111-1111"),
+            format!("mlkem768x25519plus.native.1rtt.{KEY}."),
+            "mlkem768x25519plus.native.1rtt.AQID".to_string(),
+            "mlkem768x25519plus.bad.1rtt.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA".to_string(),
+            "mlkem768x25519plus.native.bad.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA".to_string(),
+        ] {
+            assert!(!valid_xray_vless_encryption(&value), "{value}");
+            assert!(
+                parse_xray(&vless_with_encryption(&value)).is_none(),
+                "{value}"
+            );
+        }
     }
 }

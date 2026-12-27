@@ -181,6 +181,13 @@ fn parse_profile_detailed_inner(
             let Some(outbound) = outbound.as_object() else {
                 return true;
             };
+            if outbound.get("type").and_then(Value::as_str).is_none()
+                && outbound.get("protocol").and_then(Value::as_str).is_some()
+            {
+                // Xray entries keep envelope/tag failures outbound-local so
+                // one malformed entry does not invalidate unrelated nodes.
+                return false;
+            }
             outbound
                 .get("type")
                 .or_else(|| outbound.get("protocol"))
@@ -2303,7 +2310,7 @@ mod tests {
                         "address": "vless.flat.fixture.invalid",
                         "port": 5856,
                         "id": "11111111-1111-4111-8111-111111111111",
-                        "encryption": "mlkem768x25519plus.native.0rtt.synthetic-key",
+                        "encryption": "mlkem768x25519plus.native.0rtt.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
                         "flow": "xtls-rprx-vision",
                         "email": "vless-user"
                     },
@@ -2413,7 +2420,7 @@ mod tests {
         assert_eq!(parsed[0].server, "vless.flat.fixture.invalid");
         assert_eq!(
             parsed[0].option("encryption").unwrap(),
-            "mlkem768x25519plus.native.0rtt.synthetic-key"
+            "mlkem768x25519plus.native.0rtt.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
         );
         assert_eq!(parsed[0].option("flow").unwrap(), "xtls-rprx-vision");
         assert_eq!(parsed[0].option("sni").unwrap(), "play.google.com");
