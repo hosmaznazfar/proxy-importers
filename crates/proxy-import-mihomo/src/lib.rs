@@ -1589,9 +1589,10 @@ mod tests {
             .unwrap();
         assert_eq!(peers.as_array().unwrap().len(), 2);
         assert!(parsed.nodes[0].option("pre_shared_key").is_none());
+        let expected_reserved = serde_json::json!([1, 2, 3]);
         assert_eq!(
             parsed.nodes[0].option("reserved"),
-            Some(&serde_json::json!([1, 2, 3]))
+            Some(&expected_reserved)
         );
 
         for peer_fields in [
@@ -4587,6 +4588,7 @@ mod tests {
         );
         assert!(parsed.nodes[0].option("security").is_none());
         assert!(parsed.nodes[0].option("insecure").is_none());
+        let expected_true = serde_json::Value::Bool(true);
         for key in ["tls", "skip-cert-verify"] {
             assert_eq!(
                 parsed.nodes[0]
@@ -4594,7 +4596,7 @@ mod tests {
                     .iter()
                     .find(|entry| entry.key == key)
                     .map(|entry| &entry.value),
-                Some(&serde_json::Value::Bool(true))
+                Some(&expected_true)
             );
         }
 
