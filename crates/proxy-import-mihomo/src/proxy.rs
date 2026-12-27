@@ -3583,19 +3583,19 @@ fn valid_wireguard_fields(v: &Value) -> Option<()> {
             .is_some_and(|reserved| !valid_wireguard_reserved(reserved))
         || v.get("mtu").is_some_and(|value| {
             !value.is_null()
-                && mihomo_weak_int(Some(value)).is_none_or(|mtu| !(0..=65535).contains(&number))
+                && mihomo_weak_int(Some(value)).is_none_or(|mtu| !(0..=65535).contains(&mtu))
         })
         || v.get("workers").is_some_and(|value| {
             !value.is_null()
-                && mihomo_weak_int(Some(value)).is_none_or(|workers| number < 0)
+                && mihomo_weak_int(Some(value)).is_none_or(|workers| workers < 0)
         })
         || v.get("persistent-keepalive").is_some_and(|value| {
             !value.is_null()
-                && mihomo_weak_int(Some(value)).is_none_or(|seconds| !(0..=65535).contains(&number))
+                && mihomo_weak_int(Some(value)).is_none_or(|seconds| !(0..=65535).contains(&seconds))
         })
         || v.get("refresh-server-ip-interval").is_some_and(|value| {
             !value.is_null()
-                && mihomo_weak_int(Some(value)).is_none_or(|seconds| !(0..=i64::MAX / 1_000_000_000).contains(&number))
+                && mihomo_weak_int(Some(value)).is_none_or(|seconds| !(0..=i64::MAX / 1_000_000_000).contains(&seconds))
         })
     {
         return None;
