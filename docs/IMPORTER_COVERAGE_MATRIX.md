@@ -43,7 +43,7 @@ A D or P entry does not imply destination-core compatibility. A G entry does not
 
 ## 3. Protocol-level importer matrix — preliminary
 
-The matrix reflects current repository source inspection as of 2026-12-19. It is intentionally conservative. Field-level review is still required.
+The matrix reflects repository source inspection as of 2026-12-27. Xray v26.11.9 has a dedicated exact-tag source-to-parser audit; the other format rows remain preliminary where their own evidence is still open.
 
 | Normalized protocol | Share-link importer | sing-box JSON importer | Xray JSON importer | Mihomo YAML importer | Notes / follow-up |
 |---|---:|---:|---:|---:|---|
@@ -93,7 +93,7 @@ The matrix reflects current repository source inspection as of 2026-12-19. It is
 - Hysteria preserves upstream precedence: positive byte-rate fields override Mbps fallbacks; deprecated recv_window_conn/recv_window and disable_mtu_discovery retain their upstream fallback types; QUIC max_concurrent_streams is treated as uint64. Hysteria/Hysteria2 port hopping and Hysteria2 Realm remain profile-level where they do not produce one concrete ProxyNode server port.
 - These are importer schema/reference claims only. Maintainer cargo verification is pending for SB-3, and native binary validation remains in SB-7.
 
-### Source-code findings confirmed in this audit (2026-12-19)
+### Source-code findings confirmed in this audit (2026-12-27)
 
 The following details are based on the current importer implementation, not inferred from upstream protocol lists:
 
@@ -111,7 +111,7 @@ The following details are based on the current importer implementation, not infe
 
 These findings refine the wider matrix. The Xray v26.11.9 outbound/stream/TLS/REALITY/FinalMask/socket/envelope source audit is recorded in [XRAY_COVERAGE_AUDIT.md](XRAY_COVERAGE_AUDIT.md); the overall cross-format matrix remains preliminary because other importers and adapter-compatibility tracks are still open.
 
-## 4. Field-level audit — structured formats (2026-12-19)
+## 4. Field-level audit — structured formats (rolling; Xray v26.11.9 reconciled 2026-12-27)
 
 This table separates three outcomes:
 - **Normalized**: converted into a known shared option/model field.
