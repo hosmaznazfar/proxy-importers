@@ -5616,6 +5616,11 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
         // transport marker; retain it alongside the other Hysteria2 fields.
         excluded.retain(|key| *key != "obfs");
     }
+    if matches!(p, Protocol::Vless | Protocol::Vmess) {
+        // These native structs use servername, not sni; do not let an
+        // unrelated scalar alias override the normalized server name.
+        excluded.push("sni");
+    }
     if p == Protocol::Ssh {
         excluded.retain(|key| {
             !matches!(
