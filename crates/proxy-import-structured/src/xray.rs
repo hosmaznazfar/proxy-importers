@@ -9708,6 +9708,47 @@ mod xr6_outbound_envelope_tests {
     }
 
     #[test]
+    fn xray_outbound_envelope_rejects_unknown_keys_and_malformed_shapes() {
+        let mut unknown = vless_outbound();
+        unknown["unknownEnvelopeField"] = serde_json::json!(true);
+        assert!(parse_xray(&unknown).is_none());
+
+        for settings in [
+            serde_json::json!([]),
+            serde_json::json!("synthetic"),
+            serde_json::json!(42),
+            serde_json::json!(false),
+            Value::Null,
+        ] {
+            let mut source = vless_outbound();
+            source["settings"] = settings.clone();
+            assert!(parse_xray(&source).is_none(), "settings {settings}");
+        }
+
+        for stream in [
+            serde_json::json!([]),
+            serde_json::json!("synthetic"),
+            serde_json::json!(42),
+            serde_json::json!(false),
+        ] {
+            let mut source = vless_outbound();
+            source["streamSettings"] = stream.clone();
+            assert!(parse_xray(&source).is_none(), "streamSettings {stream}");
+        }
+
+        for mux in [
+            serde_json::json!([]),
+            serde_json::json!("synthetic"),
+            serde_json::json!(42),
+            serde_json::json!(false),
+        ] {
+            let mut source = vless_outbound();
+            source["mux"] = mux.clone();
+            assert!(parse_xray(&source).is_none(), "mux {mux}");
+        }
+    }
+
+    #[test]
     fn xray_outbound_envelope_rejects_removed_proxy_settings_and_bad_fields() {
         let base = vless_outbound();
         assert!(parse_xray(&base).is_some());
@@ -10490,6 +10531,53 @@ mod xr6_dialer_proxy_graph_tests {
         ]));
         assert!(validate_xray_profile_dialer_proxy_graph(
             &extra_overrides_download
+        ));
+    }
+
+    #[test]
+    fn xray_dialer_proxy_targets_only_use_the_outbound_tag_namespace() {
+        let inbound_tag_is_not_a_target = serde_json::json!({
+            "inbounds": [{"tag": "inbound-tag"}],
+            "outbounds": [{
+                "protocol": "freedom",
+                "tag": "first",
+                "streamSettings": {"sockopt": {"dialerProxy": "inbound-tag"}}
+            }],
+            "routing": {"rules": [{"outboundTag": "inbound-tag"}]}
+        });
+        assert!(!validate_xray_profile_dialer_proxy_graph(
+            &inbound_tag_is_not_a_target
+        ));
+
+        let routing_tag_is_not_a_target = serde_json::json!({
+            "outbounds": [{
+                "protocol": "freedom",
+                "tag": "first",
+                "streamSettings": {"sockopt": {"dialerProxy": "routing-tag"}}
+            }],
+            "routing": {
+                "rules": [{"ruleTag": "routing-tag"}],
+                "balancers": [{"tag": "routing-tag"}]
+            }
+        });
+        assert!(!validate_xray_profile_dialer_proxy_graph(
+            &routing_tag_is_not_a_target
+        ));
+
+        let separate_namespaces = serde_json::json!({
+            "inbounds": [{"tag": "first"}, {"tag": "second"}],
+            "outbounds": [
+                {
+                    "protocol": "freedom",
+                    "tag": "first",
+                    "streamSettings": {"sockopt": {"dialerProxy": "second"}}
+                },
+                {"protocol": "freedom", "tag": "second"}
+            ],
+            "routing": {"rules": [{"outboundTag": "first"}]}
+        });
+        assert!(validate_xray_profile_dialer_proxy_graph(
+            &separate_namespaces
         ));
     }
 }

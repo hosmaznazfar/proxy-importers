@@ -544,8 +544,8 @@ fn skip_reason(value: &Value) -> &'static str {
     }
     let kind = object
         .get("type")
-        .or_else(|| object.get("protocol"))
-        .and_then(Value::as_str);
+        .and_then(Value::as_str)
+        .or_else(|| object.get("protocol").and_then(Value::as_str));
     let Some(kind) = kind else {
         return "outbound entry has no recognized protocol field";
     };
@@ -6783,5 +6783,143 @@ mod xray_profile_dialer_proxy_integration_tests {
             parse_profile_detailed(cycle).unwrap_err(),
             ProfileError::InvalidProfileSection
         );
+    }
+}
+
+#[cfg(all(test, feature = "xray"))]
+mod xray_profile_call_site_integration_tests {
+    use super::*;
+
+    #[test]
+    fn xray_profile_call_sites_preserve_sockopt_mux_and_nested_stream_sources() {
+        let input = r#"{
+            "outbounds": [
+                {
+                    "protocol": "vless",
+                    "tag": "envelope-node",
+                    "sendThrough": "srcip",
+                    "targetStrategy": "UseIPv4",
+                    "mux": {
+                        "enabled": true,
+                        "concurrency": 4,
+                        "xudpConcurrency": 8,
+                        "xudpProxyUDP443": "allow"
+                    },
+                    "streamSettings": {
+                        "method": "xhttp",
+                        "security": "tls",
+                        "tlsSettings": {},
+                        "sockopt": {
+                            "mark": 7,
+                            "dialerProxy": "local-target"
+                        },
+                        "xhttpSettings": {
+                            "downloadSettings": {
+                                "method": "ws",
+                                "wsSettings": {"path": "/nested"},
+                                "sockopt": {"mark": 9}
+                            }
+                        }
+                    },
+                    "settings": {
+                        "vnext": [{
+                            "address": "envelope.fixture.invalid",
+                            "port": 443,
+                            "users": [{
+                                "id": "00000000-0000-4000-8000-000000000001",
+                                "encryption": "none"
+                            }]
+                        }]
+                    }
+                },
+                {"protocol": "freedom", "tag": "local-target"}
+            ]
+        }"#;
+        let source: Value = serde_json::from_str(input).unwrap();
+        let parsed = parse_profile_detailed(input).expect("valid profile call sites");
+        assert_eq!(parsed.nodes.len(), 1);
+        assert_eq!(parsed.skipped.len(), 1);
+
+        let node = &parsed.nodes[0];
+        let outbound = &source["outbounds"][0];
+        assert_eq!(
+            node.option("xraySockopt"),
+            Some(&outbound["streamSettings"]["sockopt"])
+        );
+        assert_eq!(node.option("xrayLegacyMux"), Some(&outbound["mux"]));
+        assert_eq!(
+            node.option("xraySendThrough"),
+            Some(&outbound["sendThrough"])
+        );
+        assert_eq!(
+            node.option("xrayTargetStrategy"),
+            Some(&outbound["targetStrategy"])
+        );
+        assert_eq!(
+            node.option("xrayXhttpSettings"),
+            Some(&outbound["streamSettings"]["xhttpSettings"])
+        );
+        assert!(node.options.contains_key("xraySendThrough"));
+        assert!(!node.options.contains_key("mark"));
+        assert!(!node.options.contains_key("dialerProxy"));
+        assert!(!node.options.contains_key("enabled"));
+    }
+
+    #[test]
+    fn xray_profile_nested_sockopt_failure_remains_a_skip_diagnostic() {
+        let input = r#"{
+            "outbounds": [{
+                "protocol": "vless",
+                "settings": {
+                    "vnext": [{
+                        "address": "nested-failure.fixture.invalid",
+                        "port": 443,
+                        "users": [{
+                            "id": "00000000-0000-4000-8000-000000000001",
+                            "encryption": "none"
+                        }]
+                    }]
+                },
+                "streamSettings": {
+                    "method": "xhttp",
+                    "xhttpSettings": {
+                        "downloadSettings": {
+                            "method": "raw",
+                            "sockopt": {"mark": 2147483648}
+                        }
+                    }
+                }
+            }]
+        }"#;
+        let parsed = parse_profile_detailed(input).expect("malformed transport skips the entry");
+        assert!(parsed.nodes.is_empty());
+        assert_eq!(parsed.skipped.len(), 1);
+        assert_eq!(
+            parsed.skipped[0].reason,
+            "outbound entry is missing valid endpoint or credential fields"
+        );
+    }
+
+    #[test]
+    fn xray_non_string_type_does_not_hide_xray_outbound_envelope_diagnostics() {
+        for (input, expected) in [
+            (
+                r#"{"outbounds":[{"type":42,"protocol":"freedom","proxySettings":{}}]}"#,
+                "proxySettings is removed",
+            ),
+            (
+                r#"{"outbounds":[{"type":null,"protocol":"freedom","targetStrategy":"future"}]}"#,
+                "targetStrategy is not a supported domain strategy",
+            ),
+        ] {
+            let parsed = parse_profile_detailed(input).expect("malformed outbound skips locally");
+            assert!(parsed.nodes.is_empty());
+            assert_eq!(parsed.skipped.len(), 1);
+            assert!(
+                parsed.skipped[0].reason.contains(expected),
+                "{input}: {}",
+                parsed.skipped[0].reason
+            );
+        }
     }
 }
