@@ -3748,7 +3748,7 @@ Types absent from the pinned switch (including Naive, Juicity, OpenConnect, stan
 
 ### M17 — native differential validation
 
-Added [MIHOMO_NATIVE_VALIDATION.md](MIHOMO_NATIVE_VALIDATION.md), with an exact-version precondition, a positive TLS/WebSocket/gRPC config fixture, a negative unknown-field fixture, native `mihomo -t -f` commands, and the Rust focused/workspace acceptance commands.
+Added [MIHOMO_NATIVE_VALIDATION.md](MIHOMO_NATIVE_VALIDATION.md), with an exact-version precondition, the positive TLS/WebSocket/gRPC smoke fixture, a negative wrong-type ALPN fixture (unknown fields are ignored by Mihomo's decoder), and an expanded M1 source-audit differential matrix for REALITY/VLESS, Hysteria v1, WireGuard and AmneziaWG. Native `mihomo -t -f` execution and the Rust focused/workspace acceptance commands remain pending.
 
 **M17 remains pending** until the maintainer runs both fixtures with a binary identifying as v1.19.34 and reruns the focused tests, formatting, full workspace tests, and warning-denied Clippy after pulling the campaign commits. Do not mark Mihomo complete or start the next core importer until those results are recorded.
 
