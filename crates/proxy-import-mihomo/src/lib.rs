@@ -4243,6 +4243,38 @@ mod tests {
         assert_eq!(parsed.nodes.len(), 1);
         assert!(parsed.skipped.is_empty());
 
+        let weak_scalar_fields = r#"proxies:
+  - name: wg-awg-weak-scalars
+    type: wireguard
+    server: wg.fixture.invalid
+    port: 51820
+    private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    ip: 10.0.0.2/32
+    amnezia-wg-option:
+      version: "3"
+      jc: "0"
+      jmin: "0"
+      jmax: "0"
+      s1: "12"
+      s2: 12.0
+      s3: 12
+      s4: 12
+      h1: 5
+      header-protection-key: AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=
+      content-padding-addition: 4
+      rekey-after-time: 120
+      rekey-timeout: 180
+      reject-after-time: 240
+      keepalive-timeout: 30
+      max-handshake-attempts: 5
+      random-trailers: 1
+      disable-cookies: 0
+"#;
+        let parsed = parse_profile_detailed(weak_scalar_fields).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+
         for fields in [
             "version: 2\n      j1: synthetic-junk",
             "version: 3\n      itime: 15",
