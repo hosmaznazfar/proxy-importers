@@ -1829,6 +1829,11 @@ mod tests {
         assert!(parsed.nodes[0].option("ports").is_none());
         assert!(parsed.nodes[0].option("hop_interval").is_none());
         assert!(parsed.nodes[0].option("recv_window").is_none());
+
+        let empty_ports = yaml.replace("ports: null", "ports: \"\"");
+        let parsed = parse_profile_detailed(&empty_ports).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
     }
 
     #[test]
@@ -1862,6 +1867,11 @@ mod tests {
             parsed.nodes[0].option("obfs_protocol").unwrap(),
             "wechat-video"
         );
+
+        let overridden_invalid = valid.replace("protocol: udp", "protocol: tcp");
+        let parsed = parse_profile_detailed(&overridden_invalid).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
 
         let invalid = valid.replace("obfs-protocol: wechat-video", "obfs-protocol: tcp");
         let parsed = parse_profile_detailed(&invalid).unwrap();
