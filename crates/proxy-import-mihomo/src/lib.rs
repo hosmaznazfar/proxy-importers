@@ -4613,6 +4613,10 @@ mod tests {
                 .unwrap(),
             60
         );
+        let newline_reserved = valid.replace("reserved: AQID", "reserved: \"AQ\\r\\nID\"");
+        let parsed = parse_profile_detailed(&newline_reserved).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
         assert!(parsed.nodes[0].option("security").is_none());
         assert!(parsed.nodes[0].option("insecure").is_none());
         let expected_true = serde_json::Value::Bool(true);
