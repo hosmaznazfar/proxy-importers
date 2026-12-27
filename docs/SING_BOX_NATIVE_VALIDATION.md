@@ -9,7 +9,7 @@
 
 | Sub-phase | Scope | Current state |
 |---|---|---|
-| **SB-7.1 — Exact binary and provenance baseline** | Record exact stable/prerelease executable versions, source release/tag, binary paths and SHA-256 digests; isolate the binaries and preserve command/output evidence. | Stable provenance recorded in the stable closure; beta.5 provenance and execution remain pending. |
+| **SB-7.1 — Exact binary and provenance baseline** | Record exact stable/prerelease executable versions, source release/tag, binary paths and SHA-256 digests; isolate the binaries and preserve command/output evidence. | Stable provenance recorded in the stable closure; beta.5 exact-version execution was reported, but binary path/digest/provenance metadata remain pending. |
 | **SB-7.2 — Outbound, transport and TLS differential** | Exercise stable/beta positive and negative configurations, including TLS field gates, Naive connection rotation, bind-address IP-versus-prefix decoding and TLS custom-unmarshal constraints. | Maintainer-reported pass on both stable and beta.5 (2026-12-25). |
 | **SB-7.3 — DNS native semantics** | Exercise DNS matcher construction, CIDR/port grammar, Go RE2, DNS response RR zone/base64 parsing and malformed response records. | Maintainer-reported pass on stable; beta.5 native execution pending. |
 | **SB-7.4 — Route matcher native validation** | Exercise domain/domain-suffix empties, domain/process-path/package-name Go RE2 compilation, and empty matcher lists. | Maintainer-reported pass on stable; beta.5 native execution pending. |
@@ -1258,7 +1258,7 @@ Use this acceptance ledger. Replace Pending only with an observed result and ret
 
 | Sub-phase | Stable v1.14.11 | Prerelease v1.15.0-beta.5 | Evidence state |
 |---|---|---|---|
-| SB-7.1 binary identity and provenance | Complete; see stable closure | Exact-version execution reported; metadata pending | Stable provenance complete; beta provenance pending |
+| SB-7.1 binary identity and provenance | Complete; see stable closure | Exact-version execution reported; path/digest/provenance pending | Stable provenance complete; beta provenance pending |
 | SB-7.2 outbound/TLS differential | Stable pass / closed | Pass reported | Stable complete; beta pass reported |
 | SB-7.3 DNS native semantics | Stable pass / closed | Pass reported | Stable complete; beta pass reported |
 | SB-7.4 route matcher semantics | Stable pass / closed | Pass reported | Stable complete; beta pass reported |
