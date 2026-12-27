@@ -1589,7 +1589,10 @@ mod tests {
             .unwrap();
         assert_eq!(peers.as_array().unwrap().len(), 2);
         assert!(parsed.nodes[0].option("pre_shared_key").is_none());
-        assert!(parsed.nodes[0].option("reserved").is_none());
+        assert_eq!(
+            parsed.nodes[0].option("reserved"),
+            Some(&serde_json::json!([1, 2, 3]))
+        );
 
         for peer_fields in [
             "port: 0",
