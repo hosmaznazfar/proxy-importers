@@ -2344,18 +2344,18 @@ fn valid_wireguard_reserved(value: &Value) -> bool {
         // accepts a scalar: it decodes that scalar as standard Base64 bytes.
         Value::String(value) => STANDARD
             .decode(value.replace(['\\r', '\\n'], ""))
-            .is_ok_and(|bytes| bytes.len() == 3),
+            .is_ok_and(|bytes| bytes.is_empty() || bytes.len() == 3),
         Value::Sequence(items) => {
-            items.len() == 3
-                && items.iter().all(|item| {
-                    mihomo_weak_int(Some(item))
-                        .is_some_and(|number| (0..=u8::MAX as i64).contains(&number))
-                })
+            items.is_empty()
+                || (items.len() == 3
+                    && items.iter().all(|item| {
+                        mihomo_weak_int(Some(item))
+                            .is_some_and(|number| (0..=u8::MAX as i64).contains(&number))
+                    }))
         }
         _ => false,
     }
 }
-
 fn valid_tlsmirror_time_spec(value: &Value) -> bool {
     if value.is_null() {
         return true;
