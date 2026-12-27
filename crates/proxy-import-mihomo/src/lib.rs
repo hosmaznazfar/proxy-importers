@@ -2002,6 +2002,50 @@ mod tests {
     }
 
     #[test]
+    fn mihomo_common_tls_and_udp_booleans_follow_weak_decoder() {
+        let enabled = r#"proxies:
+  - name: weak-boolean-enabled
+    type: vless
+    server: vless.fixture.invalid
+    port: 443
+    uuid: synthetic-id
+    tls: 1
+    skip-cert-verify: 1
+    udp: 1
+"#;
+        let parsed = parse_profile_detailed(enabled).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert_eq!(parsed.nodes[0].option("security"), Some("tls"));
+        assert_eq!(parsed.nodes[0].option("insecure"), Some("true"));
+        assert_eq!(
+            parsed.nodes[0]
+                .option_entries
+                .iter()
+                .find(|entry| entry.key == "udp")
+                .map(|entry| &entry.value),
+            Some(&serde_json::Value::Bool(true))
+        );
+
+        let disabled = enabled
+            .replace("tls: 1", "tls: 0")
+            .replace("skip-cert-verify: 1", "skip-cert-verify: 0")
+            .replace("udp: 1", "udp: 0");
+        let parsed = parse_profile_detailed(&disabled).unwrap();
+        assert_eq!(parsed.nodes.len(), 1);
+        assert!(parsed.skipped.is_empty());
+        assert!(parsed.nodes[0].option("security").is_none());
+        assert_eq!(parsed.nodes[0].option("insecure"), Some("false"));
+
+        for field in ["tls: yes", "skip-cert-verify: yes", "udp: yes"] {
+            let yaml = enabled.replace("tls: 1\n    skip-cert-verify: 1\n    udp: 1", field);
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{field}");
+            assert_eq!(parsed.skipped.len(), 1, "{field}");
+        }
+    }
+
+    #[test]
     fn mihomo_alpn_requires_a_string_sequence() {
         for alpn in ["h2", "123", "true", "{ name: h2 }"] {
             let yaml = format!(
