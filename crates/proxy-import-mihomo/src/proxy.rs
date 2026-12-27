@@ -1904,11 +1904,10 @@ fn valid_hysteria2_fields(v: &Value) -> Option<()> {
         "fingerprint",
         "bbr-profile",
     ] {
-        if v.get(key).is_some_and(|value| {
-            !value.is_string()
-                && !((key == "fingerprint" || key == "certificate" || key == "private-key")
-                    && value.is_null())
-        }) {
+        if v
+            .get(key)
+            .is_some_and(|value| !value.is_null() && !value.is_string())
+        {
             return None;
         }
     }
@@ -2104,16 +2103,17 @@ fn valid_hysteria_fields(v: &Value) -> Option<()> {
         STANDARD.decode(encoded).ok()?;
     }
     for key in ["disable-mtu-discovery", "fast-open"] {
-        if v.get(key).is_some_and(|value| !value.is_bool()) {
+        if v.get(key).is_some_and(|value| {
+            !value.is_null() && mihomo_weak_bool(Some(value), false).is_none()
+        }) {
             return None;
         }
     }
     for key in ["up-speed", "down-speed"] {
         if v.get(key).is_some_and(|value| {
-            let speed = value
-                .as_i64()
-                .or_else(|| value.as_u64().and_then(|number| i64::try_from(number).ok()));
-            speed.is_none_or(|speed| !(0..=i64::MAX / 125_000).contains(&speed))
+            !value.is_null()
+                && mihomo_weak_int(Some(value))
+                    .is_none_or(|speed| !(0..=i64::MAX / 125_000).contains(&speed))
         }) {
             return None;
         }
@@ -2146,19 +2146,15 @@ fn valid_hysteria_fields(v: &Value) -> Option<()> {
         return None;
     }
     if v.get("hop-interval").is_some_and(|value| {
-        let seconds = value
-            .as_i64()
-            .or_else(|| value.as_u64().and_then(|number| i64::try_from(number).ok()));
-        seconds.is_none_or(|seconds| !(0..=i64::MAX / 1_000_000_000).contains(&seconds))
+        !value.is_null()
+            && mihomo_weak_int(Some(value))
+                .is_none_or(|seconds| !(0..=i64::MAX / 1_000_000_000).contains(&seconds))
     }) {
         return None;
     }
     for key in ["recv-window-conn", "recv-window"] {
         if v.get(key).is_some_and(|value| {
-            let bytes = value
-                .as_i64()
-                .or_else(|| value.as_u64().and_then(|number| i64::try_from(number).ok()));
-            bytes.is_none_or(|bytes| bytes < 0)
+            !value.is_null() && mihomo_weak_int(Some(value)).is_none_or(|bytes| bytes < 0)
         }) {
             return None;
         }
@@ -6211,7 +6207,7 @@ pub(super) fn parse_proxy(v: &Value) -> Option<ProxyNode> {
             ("fast-open", "fast_open"),
             ("hop-interval", "hop_interval"),
         ] {
-            if let Some(value) = v.get(source) {
+            if let Some(value) = v.get(source).filter(|value| !value.is_null()) {
                 entries.retain(|entry| entry.key != target);
                 entries.push(OptionEntry {
                     key: target.into(),
