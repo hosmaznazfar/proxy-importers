@@ -3007,7 +3007,7 @@ This batch closes the explicit Step 45 nested TLSMirror traffic-generator gap ag
 | M3-16 | Single-value and multi-value header shapes | Implemented; maintainer verified 2026-12-22 |
 | M3-17 | Header value control-character/injection rejection | Implemented; maintainer verified 2026-12-22 |
 | M3-18 | Preserve the complete TLSMirror object, simultaneous value/values fields and header order in the imported node | Implemented; maintainer verified 2026-12-22 |
-| M3-19 | Connection-ready, connection-recall-exit and H2 download flags as booleans | Implemented; maintainer verified 2026-12-22 |
+| M3-19 | Connection-ready, connection-recall-exit, H2 download, transport-padding and sequence-watermarking flags using Mihomo weak-bool decoding (bool or integer zero/nonzero) | Implemented; prior maintainer verification 2026-12-22; 2026-12-27 source-audit correction awaits rerun |
 | M3-20 | Per-step wait-time schema and duration overflow | Implemented; maintainer verified 2026-12-22 |
 | M3-21 | Next-step sequence shape and candidate-count bound | Implemented; maintainer verified 2026-12-22 |
 | M3-22 | Candidate field allowlist | Implemented; maintainer verified 2026-12-22 |
@@ -3030,6 +3030,9 @@ The complete validated `tlsmirror-opts` object is now stored as `tlsmirror_opts`
 
 Maintainer verification follow-up — 2026-12-22: the first post-pull workspace run reported 15 Mihomo test failures and 17 warning-denied Clippy findings. The failure clusters exposed an H2 transport-selector collision, an outdated WebSocket fixture that omitted the required network selector, null WebSocket header handling, XHTTP download client-certificate validation leaking into TLS-disabled settings, top-level WireGuard pre-shared-key validation leaking into multi-peer mode, and numeric WireGuard fields being stringified. Follow-up commits 4a2b7e6b, a45b90f3 and d5185211 address those implementation defects; c4ca4321, 395e050d and 7ac28cd8 correct YAML fixtures and assertions. The maintainer must rerun focused Mihomo tests, fmt, workspace tests, Clippy and native Mihomo validation. Do not mark batches 4–6 verified until a clean rerun is reported.
 
+
+
+**M3 weak-bool source-audit correction (2026-12-27):** `adapter/parser.go` enables `WeaklyTypedInput` for all Mihomo outbound structs, and `common/structure.Decoder.decodeBool` accepts booleans plus signed/unsigned integer zero/nonzero values. The TLSMirror source fields `SequenceWatermarkingEnabled`, `TransportLayerPadding.Enabled`, and the three traffic-step flags are bools; the importer had required YAML booleans. These checks now use the shared weak-bool decoder while still rejecting string values such as `yes`/`'true'`. Added integer-value regressions for top-level, nested and per-step flags. Source: `adapter/parser.go`, `common/structure/structure.go`, `adapter/outbound/tlsmirror.go` at v1.19.34. Commits: `4334fe4a`, `9ab86ccd`, `e38f0e14`. Local Rust verification remains pending.
 ## Mihomo-only completion batch 4 — 30 common transport checks
 
 This batch audits the v1.19.34 HTTP, HTTP/2, gRPC and WebSocket option structs and their transport construction paths. It corrects importer behavior where the source runtime has defaults or precedence rules that differ from the earlier validator.
