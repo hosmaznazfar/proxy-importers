@@ -87,6 +87,8 @@ Code/test commit `3e7d32e2` has agent-run evidence recorded in the repository: X
 - Importer unknown-field and explicit-null handling is intentionally stricter than Go JSON decoding in documented cases. Native acceptance does not imply importer acceptance, and importer acceptance does not guarantee native acceptance for native-only checks such as Lua compilation.
 - Proxyctl adapter/runtime compatibility is a separate gate. Advanced source-specific options must not be described as runnable merely because they are parsed or retained.
 
+The six deferred capabilities and their proposed ownership/acceptance boundaries are tracked in [`FEATURES.md`](FEATURES.md); they are future roadmap items, not unimplemented fields inside the current constrained importer contract.
+
 ## Exact pinned upstream sources
 
 - [Outbound registry and `OutboundDetourConfig`](https://github.com/XTLS/Xray-core/blob/v26.11.9/infra/conf/xray.go)
