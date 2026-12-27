@@ -1839,6 +1839,7 @@ mod tests {
             "mlkem768x25519plus.native.1rtt.100-35-35",
             "mlkem768x25519plus.native.1rtt.AQID",
             "mlkem768x25519plus.native.1rtt.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.100-34-35",
+            "mlkem768x25519plus.native.1rtt.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.50-35-35",
             "mlkem768x25519plus.native.1rtt.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.100-65554-65554",
         ] {
             let yaml = format!(
