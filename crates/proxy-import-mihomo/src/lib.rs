@@ -2370,6 +2370,24 @@ mod tests {
             assert!(parsed.skipped.is_empty(), "{password:?}");
         }
 
+        for version in ["0", "1", "2", "2.0", "'0x2'"] {
+            let yaml = format!(
+                "proxies:\n  - name: ss-uot-version\n    type: ss\n    server: ss.fixture.invalid\n    port: 8388\n    cipher: aes-128-gcm\n    password: synthetic\n    udp-over-tcp-version: {version}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert_eq!(parsed.nodes.len(), 1, "{version}");
+            assert!(parsed.skipped.is_empty(), "{version}");
+        }
+
+        for version in ["-1", "3", "invalid", "[]"] {
+            let yaml = format!(
+                "proxies:\n  - name: ss-invalid-uot-version\n    type: ss\n    server: ss.fixture.invalid\n    port: 8388\n    cipher: aes-128-gcm\n    password: synthetic\n    udp-over-tcp-version: {version}\n"
+            );
+            let parsed = parse_profile_detailed(&yaml).unwrap();
+            assert!(parsed.nodes.is_empty(), "{version}");
+            assert_eq!(parsed.skipped.len(), 1, "{version}");
+        }
+
         for cipher in [
             "AES-128-GCM",
             "aes-128-gcm ",
