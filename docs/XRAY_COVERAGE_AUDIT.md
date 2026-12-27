@@ -77,7 +77,7 @@ Explicit native/environment boundaries: Lua scripts are not compiled by the impo
 
 `XRAY_NATIVE_VALIDATION.md` records exact binary provenance and 39 synthetic fixtures against the pinned v26.11.9 executable: 5 positive accepts, 13 native-accept/importer-stricter policy comparisons, and 21 native rejects. All 5 positive fixtures were accepted by both native Xray and the importer. Twenty native rejects align with importer reject/skip behavior; invalid Lua script compilation is intentionally native-only. The native VLESS short/padding-only encryption panic is safely rejected by the importer.
 
-Code/test commit `3e7d32e2` has agent-run evidence recorded in the repository: Xray-only tests (138), structured all-features tests (266), workspace all-target/all-feature tests, `cargo fmt --all -- --check`, and warning-denied workspace Clippy passed. These are recorded agent-run results, not a maintainer-local verification claim. XR-6.5–XR-6.7 and the latest XR-7/XR-8 batch remain pending maintainer confirmation.
+Code/test commit `3e7d32e2` has agent-run evidence recorded in the repository: Xray-only tests (138), structured all-features tests (266), workspace all-target/all-feature tests, `cargo fmt --all -- --check`, and warning-denied workspace Clippy passed. On 2026-12-27, the maintainer confirmed the focused Xray tests, structured all-features tests, full workspace tests, formatting check, and warning-denied workspace Clippy all passed locally. XR-6.5–XR-6.7, XR-7 and XR-8 are therefore closed for importer acceptance. This verification does not establish Proxyctl runtime-adapter compatibility or activation.
 
 ## 7. Remaining explicit exclusions
 
