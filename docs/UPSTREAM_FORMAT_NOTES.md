@@ -2233,3 +2233,20 @@ Sources: [`infra/conf/vless.go`](https://github.com/XTLS/Xray-core/blob/v26.11.9
 - Native build compiles Lua noise scripts with `xlua.Compile`; `negative-finalmask-invalid-lua` exits 23 while the schema-admitted importer preserves the script path/text and accepts the node because it does not embed a Lua VM. This is an explicit native-only validation boundary.
 - Native `positive-core` printed non-fatal deprecation warnings for gRPC, WebSocket, VMess, Trojan without Flow, and Shadowsocks without FS, then `Configuration OK.`; acceptance is not a recommendation of those deprecated features.
 - In all-features Rust builds, singleton sing-box root validation must not convert malformed Xray outbound entries into profile-wide errors; entries dispatching to Xray (string `protocol`, no string `type`) now receive per-outbound Xray envelope validation/diagnostics while sing-box typed root validation remains intact. Code commit `3e7d32e2`.
+
+## Xray v26.11.9 XR-8 final source-to-parser coverage audit (2026-12-27)
+
+Pinned upstream: XTLS/Xray-core `v26.11.9`, peeled commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9`. The consolidated importer coverage disposition is in [`XRAY_COVERAGE_AUDIT.md`](XRAY_COVERAGE_AUDIT.md).
+
+### Registry reconciliation
+
+- `infra/conf/xray.go` `outboundConfigLoader` registers `block`, `blackhole`, `loopback`, `direct`, `freedom`, `http`, `shadowsocks`, `socks`, `vless`, `vmess`, `trojan`, `hysteria`, `masque`, `dns`, and `wireguard`. The importer projects exactly VLESS, VMess, Trojan, Shadowsocks, SOCKS, HTTP, Hysteria v2 and MASQUE; it skips the seven special-purpose IDs. `hysteria2` is not a pinned outbound ID.
+- `infra/conf/transport_internet.go` `StreamConfig` declares the exact stream JSON envelope and `TransportProtocol.Build` aliases: RAW/TCP, XHTTP/SplitHTTP, mKCP, gRPC, WebSocket, HTTPUpgrade, Hysteria, MASQUE and XDrive. HTTP/H2/H3/QUIC are removed; unknown names reject. There is no `httpSettings` member in the pinned `StreamConfig`.
+- `infra/conf/transport_method.go` nested transport structs/builders, `infra/conf/transport_security.go` TLS/REALITY, `infra/conf/transport_sockopt.go` `SocketConfig`, and `infra/conf/transport_finalmask.go` TCP/UDP mask registries were compared with the current Rust validators and call sites.
+- FinalMask registration is TCP: `filter`, `header-custom`, `fragment`, `sudoku`, `xmc`; UDP: `filter`, `header-custom`, `mkcp-legacy`, `noise`, `salamander`, `sudoku`, `xdns`, `xicmp`, `realm`, `udphop`. All 12 unique types are present in the direction-aware validator, with `quicParams` validated separately.
+
+### Scope and acceptance boundary
+
+No missing declared field was identified within the constrained accepted outbound/stream/TLS/REALITY/FinalMask/socket/envelope schemas. Explicit rejections, source-specific retained objects, native-only checks, and environment-dependent checks are classified in `XRAY_COVERAGE_AUDIT.md`. This is not a claim that all native Xray-valid profiles are accepted: unknown-field/null policies are intentionally stricter, invalid Lua compilation remains native-only, and the node model does not represent inbounds, full profile sections, multi-server/user graphs or WireGuard tunnel/peer semantics.
+
+The exact binary provenance and 39-fixture native matrix are in [`XRAY_NATIVE_VALIDATION.md`](XRAY_NATIVE_VALIDATION.md). Agent-run Rust verification is recorded for code commit `3e7d32e2`; maintainer-local confirmation of XR-6.5–XR-6.7 and the latest batch remains pending.
