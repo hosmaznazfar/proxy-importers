@@ -3538,14 +3538,16 @@ fn valid_wireguard_fields(v: &Value) -> Option<()> {
         .is_none_or(|key| !valid_wireguard_key(key))
         || v.get("private-key").is_some_and(|value| !value.is_string())
         || v.get("ip").is_some_and(|value| {
-            value
-                .as_str()
-                .is_none_or(|address| !valid_ip_prefix(address, Some(false)))
+            !value.is_null()
+                && value
+                    .as_str()
+                    .is_none_or(|address| !valid_ip_prefix(address, Some(false)))
         })
         || v.get("ipv6").is_some_and(|value| {
-            value
-                .as_str()
-                .is_none_or(|address| !valid_ip_prefix(address, Some(true)))
+            !value.is_null()
+                && value
+                    .as_str()
+                    .is_none_or(|address| !valid_ip_prefix(address, Some(true)))
         })
         || v
             .get("udp")
@@ -3559,26 +3561,41 @@ fn valid_wireguard_fields(v: &Value) -> Option<()> {
                     .as_sequence()
                     .is_none_or(|items| items.iter().any(|item| !item.is_string()))
         })
-        || v.get("reserved").is_some_and(|reserved| !valid_wireguard_reserved(reserved))
+        || v
+            .get("reserved")
+            .filter(|value| !value.is_null())
+            .is_some_and(|reserved| !valid_wireguard_reserved(reserved))
         || v.get("mtu").is_some_and(|value| {
+            if value.is_null() {
+                return false;
+            }
             let mtu = value
                 .as_i64()
                 .or_else(|| value.as_u64().and_then(|number| i64::try_from(number).ok()));
             mtu.is_none_or(|mtu| !(0..=65535).contains(&mtu))
         })
         || v.get("workers").is_some_and(|value| {
+            if value.is_null() {
+                return false;
+            }
             let workers = value
                 .as_i64()
                 .or_else(|| value.as_u64().and_then(|number| i64::try_from(number).ok()));
             workers.is_none_or(|workers| workers < 0)
         })
         || v.get("persistent-keepalive").is_some_and(|value| {
+            if value.is_null() {
+                return false;
+            }
             let seconds = value
                 .as_i64()
                 .or_else(|| value.as_u64().and_then(|number| i64::try_from(number).ok()));
             seconds.is_none_or(|seconds| !(0..=65535).contains(&seconds))
         })
         || v.get("refresh-server-ip-interval").is_some_and(|value| {
+            if value.is_null() {
+                return false;
+            }
             let seconds = value
                 .as_i64()
                 .or_else(|| value.as_u64().and_then(|number| i64::try_from(number).ok()));
