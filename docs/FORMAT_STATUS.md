@@ -1216,7 +1216,7 @@ Corrections to earlier Xray status prose:
 - Hysteria v2 and MASQUE client outbound parser paths are already implemented; older matrix text calling them missing is historical/stale.
 - `streamSettings.sockopt` is retained under `xraySockopt` and receives typed/range/enum validation through `valid_xray_sockopt`; it is not merely opaque at the importer boundary. It is still not authorization for runtime application.
 - Current stream-method normalization rejects removed `http`/`h2` values; the parser does not provide a current legacy HTTP/H2 transport branch.
-- The current parser still lacks Xray v26.11.9 `splithttp`, `masque` and `xdrive` transport aliases/settings, and does not cover the full Xray outbound registry or profile graph.
+- **Superseded by XR-2/XR-5/XR-6:** the current parser implements SplitHTTP/XHTTP, MASQUE and XDrive transport aliases/settings, nested downloadSettings, socket/mux validation and outbound `dialerProxy` graph checks. It still does not project every special-purpose outbound or archive/execute the full Xray profile; see [XRAY_COVERAGE_AUDIT.md](XRAY_COVERAGE_AUDIT.md).
 - XR-0 identified a shared protocol-mapper alias leak for `hysteria2`/`hy2`; XR-1 closes it by applying the Xray-specific outbound allowlist, which also rejects `socks5`.
 
 The current Xray parser is intentionally a constrained single-node projection: one endpoint and at most one user; strict root/settings allowlists; WireGuard and special-purpose outbounds are not flattened. TLS/REALITY and FinalMask have substantial schema coverage but retain documented semantic/native gaps. No Cargo commands or native Xray binary validation were run during XR-0; prior Rust verification statements remain maintainer-reported historical evidence, not XR-0 execution.
